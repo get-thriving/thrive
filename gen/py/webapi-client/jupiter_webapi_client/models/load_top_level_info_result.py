@@ -42,6 +42,7 @@ class LoadTopLevelInfoResult:
     Attributes:
         env (Env): An environment for a jupiter application.
         hosting (Hosting): The type of hosting jupiter is run into.
+        needs_first_user (bool):
         user_feature_flag_controls (UserFeatureFlagsControls): Feature settings controls for the user.
         default_user_feature_flags (LoadTopLevelInfoResultDefaultUserFeatureFlags):
         deafult_workspace_name (str): The workspace name.
@@ -65,6 +66,7 @@ class LoadTopLevelInfoResult:
 
     env: Env
     hosting: Hosting
+    needs_first_user: bool
     user_feature_flag_controls: UserFeatureFlagsControls
     default_user_feature_flags: LoadTopLevelInfoResultDefaultUserFeatureFlags
     deafult_workspace_name: str
@@ -94,6 +96,8 @@ class LoadTopLevelInfoResult:
         env = self.env.value
 
         hosting = self.hosting.value
+
+        needs_first_user = self.needs_first_user
 
         user_feature_flag_controls = self.user_feature_flag_controls.to_dict()
 
@@ -200,6 +204,7 @@ class LoadTopLevelInfoResult:
             {
                 "env": env,
                 "hosting": hosting,
+                "needs_first_user": needs_first_user,
                 "user_feature_flag_controls": user_feature_flag_controls,
                 "default_user_feature_flags": default_user_feature_flags,
                 "deafult_workspace_name": deafult_workspace_name,
@@ -252,6 +257,8 @@ class LoadTopLevelInfoResult:
         env = Env(d.pop("env"))
 
         hosting = Hosting(d.pop("hosting"))
+
+        needs_first_user = d.pop("needs_first_user")
 
         user_feature_flag_controls = UserFeatureFlagsControls.from_dict(d.pop("user_feature_flag_controls"))
 
@@ -447,6 +454,7 @@ class LoadTopLevelInfoResult:
         load_top_level_info_result = cls(
             env=env,
             hosting=hosting,
+            needs_first_user=needs_first_user,
             user_feature_flag_controls=user_feature_flag_controls,
             default_user_feature_flags=default_user_feature_flags,
             deafult_workspace_name=deafult_workspace_name,

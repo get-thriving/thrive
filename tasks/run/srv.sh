@@ -40,6 +40,9 @@
 #USAGE flag "--webapi-email-sender <emailSender>" default="noop" help="Email sender for verification messages (ADR 0008)" {
 #USAGE   choices "noop" "resend"
 #USAGE }
+#USAGE flag "--hosting <hosting>" help="How the instance behaves: hosted-global (open sign-up, no admin pages), self-hosted (first user, then invites only) or local (every way is open, what the itests use). Default local; dev universe in pm2 run mode only (see ADR 0023)" {
+#USAGE   choices "hosted-global" "self-hosted" "local"
+#USAGE }
 #USAGE flag "--log <log>" default="info" help="Log output" {
 #USAGE   choices "info" "debug" "trace"
 #USAGE }
@@ -60,6 +63,7 @@
 : "${usage_auth_provider:=}"
 : "${usage_email_verification_strategy:=}"
 : "${usage_webapi_email_sender:=}"
+: "${usage_hosting:=}"
 
 set -e -o pipefail
 
@@ -97,4 +101,13 @@ else
     landing_port=$(get_free_port)
 fi
 
-run_jupiter_webapp "$usage_universe" "$instance" "$webapi_port" "$webapi_postgres_port" "$api_port" "$webui_port" "$published_port" "$docs_port" "$mcp_port" no-wait monit dev "$usage_source" "$usage_version" "$usage_run_mode" "$usage_clear_first" "${usage_webapi_storage_engine:-sqlite}" "${usage_telemetry:-local}" "${usage_webapi_search:-sql}" "${usage_crm:-noop}" "${usage_auth_provider:-local}" "${usage_webapi_email_sender:-noop}" "${usage_email_verification_strategy:-none}" "${usage_run_all_crons:-false}" "${usage_webapi_postgres_url:-}" "${usage_location_resolver:-noop}" "$landing_port"
+# The hosting is what the universe says, unless it is told otherwise. The dev universe is local,
+# which has every way of signing up open, and that is what an instance gets unless asked for
+# hosted-global or self-hosted. Other universes and the docker run mode have no say in it, and
+# refuse one.
+hosting="${usage_hosting}"
+if [[ -z "$hosting" && "$usage_universe" == "dev" && "$usage_run_mode" == "pm2" ]]; then
+    hosting=local
+fi
+
+run_jupiter_webapp "$usage_universe" "$instance" "$webapi_port" "$webapi_postgres_port" "$api_port" "$webui_port" "$published_port" "$docs_port" "$mcp_port" no-wait monit dev "$usage_source" "$usage_version" "$usage_run_mode" "$usage_clear_first" "${usage_webapi_storage_engine:-sqlite}" "${usage_telemetry:-local}" "${usage_webapi_search:-sql}" "${usage_crm:-noop}" "${usage_auth_provider:-local}" "${usage_webapi_email_sender:-noop}" "${usage_email_verification_strategy:-none}" "${usage_run_all_crons:-false}" "${usage_webapi_postgres_url:-}" "${usage_location_resolver:-noop}" "$landing_port" "$hosting"

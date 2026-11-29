@@ -22,7 +22,7 @@ def build_response_headers(
         UNIVERSE_HEADER: str(global_properties.universe),
         ENV_HEADER: global_properties.env.value,
         INSTANCE_HEADER: str(global_properties.instance),
-        HOSTING_HEADER: global_properties.universe.hosting.value,
+        HOSTING_HEADER: global_properties.hosting.value,
         VERSION_HEADER: str(global_properties.version),
     }
 

@@ -448,9 +448,7 @@ class JupiterWebApiAppForm(
         response.headers[UNIVERSE_HEADER] = str(self._global_properties.universe)
         response.headers[ENV_HEADER] = self._global_properties.env.value
         response.headers[INSTANCE_HEADER] = str(self._global_properties.instance)
-        response.headers[HOSTING_HEADER] = (
-            self._global_properties.universe.hosting.value
-        )
+        response.headers[HOSTING_HEADER] = self._global_properties.hosting.value
         response.headers[VERSION_HEADER] = self.api_version
 
     async def simple_login(

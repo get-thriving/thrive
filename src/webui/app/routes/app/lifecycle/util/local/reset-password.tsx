@@ -4,6 +4,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { redirect, useActionData, useNavigation } from "react-router";
 import { z } from "zod";
 import { parseForm } from "zodix";
+import { useCanStartWorkspace } from "@jupiter/core/auth/use-can-start-workspace";
 import { CommunityLink } from "@jupiter/core/infra/component/community-link";
 import { DocsHelp } from "@jupiter/core/infra/component/docs-help";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
@@ -72,6 +73,7 @@ export async function action({ request }: LoaderFunctionArgs) {
 }
 
 export default function ResetPassword() {
+  const canStartWorkspace = useCanStartWorkspace();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const inputsEnabled = navigation.state === "idle";
@@ -113,10 +115,14 @@ export default function ResetPassword() {
                       text: "Login",
                       link: "/app/lifecycle/login/local/login",
                     }),
-                    NavSingle({
-                      text: "New Workspace",
-                      link: "/app/lifecycle/init/local/create-user",
-                    }),
+                    ...(canStartWorkspace
+                      ? [
+                          NavSingle({
+                            text: "New Workspace",
+                            link: "/app/lifecycle/init/local/create-user",
+                          }),
+                        ]
+                      : []),
                   ],
                 }),
               ]}

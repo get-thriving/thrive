@@ -2,6 +2,7 @@ from enum import StrEnum
 
 
 class JupiterArchivalReason(StrEnum):
+    ADMIN = "admin"
     GC = "gc"
     SYNC = "sync"
     USER = "user"

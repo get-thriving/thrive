@@ -9,6 +9,7 @@ import {
 const input: AppMenuInput = {
   isAvailable: () => true,
   gamification: true,
+  admin: false,
   communityUrl: "https://community.example",
   docsUrl: "https://docs.example",
 };
@@ -65,6 +66,26 @@ describe("appMenuGroups", () => {
       "Community",
       "Help",
     ]);
+  });
+
+  it("has the admin pages after settings for an admin", () => {
+    const account = labels({ admin: true }).find(
+      (g) => g.section === "account",
+    );
+    expect(account?.entries).toEqual([
+      "Gamification",
+      "Account",
+      "Access",
+      "Settings",
+      "Admin",
+      "Community",
+      "Help",
+    ]);
+  });
+
+  it("leaves the admin pages out for anyone else", () => {
+    const all = labels().flatMap((group) => group.entries);
+    expect(all).not.toContain("Admin");
   });
 
   it("leaves gamification out for a user without it", () => {

@@ -41,6 +41,7 @@ from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLinkRepository,
 )
 from jupiter.core.users.root import User, UserNotFoundError
+from jupiter.core.users.service.create_local_user import CreateLocalUserService
 from jupiter.core.users.service.load_user_avatar_url import LoadUserAvatarUrlService
 from jupiter.core.utils.feature_flag_controls import infer_feature_flag_controls
 from jupiter.core.workspaces.name import WorkspaceName
@@ -67,6 +68,9 @@ class LoadTopLevelInfoResult(UseCaseResultBase):
 
     env: Env
     hosting: Hosting
+    # Whether the instance has no user yet, and so is waiting for its first, who
+    # sets it up. Never so for hosted, which anyone can sign up on.
+    needs_first_user: bool
     user_feature_flag_controls: UserFeatureFlagsControls
     default_user_feature_flags: UserFeatureFlags
     deafult_workspace_name: WorkspaceName
@@ -107,6 +111,9 @@ class LoadTopLevelInfoUseCase(
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
             linked_auth_methods: list[UserAuthMethod] = []
             user_avatar_url: ImageUrl | None = None
+            needs_first_user = await CreateLocalUserService(
+                self._ports, self._global_properties, self._time_provider
+            ).needs_first_user(uow)
             if context.auth_token is None:
                 user = None
                 workspace = None
@@ -150,7 +157,8 @@ class LoadTopLevelInfoUseCase(
 
         return LoadTopLevelInfoResult(
             env=self._global_properties.env,
-            hosting=self._global_properties.universe.hosting,
+            hosting=self._global_properties.hosting,
+            needs_first_user=needs_first_user,
             user_feature_flag_controls=user_feature_flags_controls,
             default_user_feature_flags=BASIC_USER_FEATURE_FLAGS,
             deafult_workspace_name=WorkspaceName("Work"),

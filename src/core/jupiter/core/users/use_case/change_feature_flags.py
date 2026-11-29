@@ -1,9 +1,6 @@
 """Change the user feature flags."""
 
-from typing import cast
-
 from jupiter.core.config import (
-    JupiterGlobalProperties,
     JupiterLoggedInMutationContext,
     JupiterTransactionalLoggedInMutationUseCase,
 )
@@ -43,9 +40,7 @@ class UserChangeFeatureFlagsUseCase(
         """Execute the command's action."""
         user = context.user
         # TODO(horia141): params
-        feature_flags_controls, _ = infer_feature_flag_controls(
-            cast(JupiterGlobalProperties, self._global_properties)
-        )
+        feature_flags_controls, _ = infer_feature_flag_controls(self._global_properties)
         user_feature_flags = {}
         for feature_flag in UserFeature:
             user_feature_flags[feature_flag] = feature_flag in args.feature_flags

@@ -44,7 +44,6 @@ import {
 import { EMPTY_CONTEXT } from "@jupiter/core/infra/top-level-context";
 import { BirthdaySelect } from "#/core/common/component/birthday-select";
 import { TimezoneSelect } from "#/core/common/component/timezone-select";
-import { getHosting } from "#/core/universe";
 import { handleActionApiError } from "@jupiter/core/infra/errors.server";
 import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
 
@@ -250,7 +249,7 @@ export default function InitCreateWorkspace() {
                 inputsEnabled={inputsEnabled}
                 featureFlagsControls={loaderData.workspaceFeatureFlagControls}
                 defaultFeatureFlags={loaderData.defaultWorkspaceFeatureFlags}
-                hosting={getHosting(globalProperties.universe)}
+                hosting={globalProperties.hosting}
               />
             </AccordionDetails>
           </Accordion>

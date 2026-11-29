@@ -4,7 +4,10 @@ import {
   type Tag,
   UserFeature,
 } from "@jupiter/webapi-client";
-import { Settings } from "@mui/icons-material";
+import {
+  AdminPanelSettings as AdminPanelSettingsIcon,
+  Settings,
+} from "@mui/icons-material";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import Logout from "@mui/icons-material/Logout";
 import HandshakeOutlinedIcon from "@mui/icons-material/HandshakeOutlined";
@@ -34,7 +37,10 @@ import type {
 import { Link, useOutlet } from "react-router";
 import { useAnimate } from "framer-motion";
 import { useContext, useEffect, useState } from "react";
-import { isUserFeatureAvailable } from "@jupiter/core/users/root";
+import {
+  isUserAdminAvailable,
+  isUserFeatureAvailable,
+} from "@jupiter/core/users/root";
 import { CollaborationLink } from "@jupiter/core/infra/component/collaboration-link";
 import { CommunityLink } from "@jupiter/core/infra/component/community-link";
 import { DocsHelp } from "@jupiter/core/infra/component/docs-help";
@@ -418,6 +424,19 @@ export default function Workspace() {
                 </ListItemIcon>
                 <ListItemText>Settings</ListItemText>
               </MenuItem>
+              {isUserAdminAvailable(loaderData.user, globalProperties) && (
+                <MenuItem
+                  id="admin"
+                  to="/app/workspace/admin"
+                  component={Link}
+                  onClick={handleAccountMenuClose}
+                >
+                  <ListItemIcon>
+                    <AdminPanelSettingsIcon />
+                  </ListItemIcon>
+                  <ListItemText>Admin</ListItemText>
+                </MenuItem>
+              )}
               <Divider />
               <MenuItem
                 component={"a"}

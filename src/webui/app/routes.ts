@@ -83,6 +83,14 @@ export default [
       "routes/app/lifecycle/init/local/create-user.tsx",
     ),
     route(
+      "lifecycle/init/local/create-first-user",
+      "routes/app/lifecycle/init/local/create-first-user.tsx",
+    ),
+    route(
+      "lifecycle/init/local/create-user-invite",
+      "routes/app/lifecycle/init/local/create-user-invite.tsx",
+    ),
+    route(
       "lifecycle/init/create-workspace",
       "routes/app/lifecycle/init/create-workspace.tsx",
     ),
@@ -387,6 +395,18 @@ export default [
         route("settings", "routes/app/workspace/calendar/settings.tsx"),
       ]),
       route("settings", "routes/app/workspace/settings.tsx"),
+      route("admin", "routes/app/workspace/admin.tsx", [
+        index("routes/app/workspace/admin/index.tsx"),
+        route("license", "routes/app/workspace/admin/license.tsx"),
+        route("users", "routes/app/workspace/admin/users.tsx", [
+          route("invite", "routes/app/workspace/admin/users/invite.tsx"),
+          route(
+            "invites/:id",
+            "routes/app/workspace/admin/users/invites/$id.tsx",
+          ),
+          route(":id", "routes/app/workspace/admin/users/$id.tsx"),
+        ]),
+      ]),
       route("account", "routes/app/workspace/account.tsx", [
         route("password", "routes/app/workspace/account/password.tsx"),
         route("api-key/:id", "routes/app/workspace/account/api-key/$id.tsx"),

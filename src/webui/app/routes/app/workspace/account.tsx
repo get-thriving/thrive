@@ -52,17 +52,18 @@ import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TimezoneSelect } from "@jupiter/core/common/component/timezone-select";
 import { GlobalPropertiesContext } from "@jupiter/core/config-client";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
+import { isUserAdminAvailable } from "@jupiter/core/users/root";
 import {
   ActionSingle,
   SectionActions,
 } from "@jupiter/core/infra/component/section-actions";
 import { StrataSection } from "@jupiter/core/infra/component/strata-section";
 import { UserAuthMethodTag } from "@jupiter/core/auth/component/user-auth-method-tag";
+import { authMethodName } from "@jupiter/core/auth/auth-method";
 import { AvatarPicker } from "@jupiter/core/users/components/avatar-picker";
 import { KeyBindingsEditor } from "@jupiter/core/users/components/key-bindings-editor";
 import { DEFAULT_KEY_BINDINGS } from "@jupiter/core/infra/strata/strata-key-defaults";
 import { strataKeyBindingsFrom } from "@jupiter/core/infra/strata/strata-key-bindings";
-import { getHosting } from "#/core/universe";
 import { handleActionApiError } from "@jupiter/core/infra/errors.server";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
@@ -298,12 +299,6 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 
-const METHOD_LABELS: Record<UserAuthMethod, string> = {
-  [UserAuthMethod.LOCAL]: "Email and password",
-  [UserAuthMethod.GOOGLE]: "Google",
-  [UserAuthMethod.APPLE]: "Apple",
-};
-
 const LINK_PATHS: Partial<Record<UserAuthMethod, string>> = {
   [UserAuthMethod.GOOGLE]: "/app/lifecycle/link/google/prepare",
   [UserAuthMethod.APPLE]: "/app/lifecycle/link/apple/prepare",
@@ -321,6 +316,11 @@ export default function Account() {
   const topLevelInfo = useContext(TopLevelInfoContext);
 
   const inputsEnabled = navigation.state === "idle";
+  // An admin is not allowed to close their account, which the server enforces.
+  const canCloseAccount = !isUserAdminAvailable(
+    topLevelInfo.user,
+    globalProperties,
+  );
 
   const [showCloseAccountDialog, setShowCloseAccountDialog] = useState(false);
 
@@ -487,7 +487,7 @@ export default function Account() {
               sx={{ alignItems: "center", justifyContent: "space-between" }}
             >
               <Typography>
-                {METHOD_LABELS[method]} {isLinked ? "(linked)" : ""}
+                {authMethodName(method)} {isLinked ? "(linked)" : ""}
               </Typography>
               {isLinked ? (
                 <Stack direction="row" spacing={1}>
@@ -570,7 +570,7 @@ export default function Account() {
           inputsEnabled={inputsEnabled}
           featureFlagsControls={topLevelInfo.userFeatureFlagControls}
           defaultFeatureFlags={loaderData.user.feature_flags}
-          hosting={getHosting(globalProperties.universe)}
+          hosting={globalProperties.hosting}
         />
       </StrataSection>
 
@@ -677,17 +677,24 @@ export default function Account() {
           </DialogActions>
         </Dialog>
 
-        <Box>
-          <Button
-            id="close-account-initialize"
-            variant="contained"
-            disabled={!inputsEnabled}
-            onClick={() => setShowCloseAccountDialog(true)}
-            color="error"
-          >
-            Close Account
-          </Button>
-        </Box>
+        {canCloseAccount ? (
+          <Box>
+            <Button
+              id="close-account-initialize"
+              variant="contained"
+              disabled={!inputsEnabled}
+              onClick={() => setShowCloseAccountDialog(true)}
+              color="error"
+            >
+              Close Account
+            </Button>
+          </Box>
+        ) : (
+          <Typography id="close-account-admin-note" variant="body1">
+            You are an admin of this instance, and admins can&apos;t close their
+            account.
+          </Typography>
+        )}
       </StrataSection>
 
       <NestedOutlet />

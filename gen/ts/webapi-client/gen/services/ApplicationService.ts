@@ -22,6 +22,10 @@ import type { GetAccessForEntityResult } from '../models/GetAccessForEntityResul
 import type { GetSummariesArgs } from '../models/GetSummariesArgs';
 import type { GetSummariesResult } from '../models/GetSummariesResult';
 import type { InitArgs } from '../models/InitArgs';
+import type { InitCreateFirstUserArgs } from '../models/InitCreateFirstUserArgs';
+import type { InitCreateFirstUserResult } from '../models/InitCreateFirstUserResult';
+import type { InitCreateUserInviteArgs } from '../models/InitCreateUserInviteArgs';
+import type { InitCreateUserInviteResult } from '../models/InitCreateUserInviteResult';
 import type { InitCreateUserLocalArgs } from '../models/InitCreateUserLocalArgs';
 import type { InitCreateUserLocalResult } from '../models/InitCreateUserLocalResult';
 import type { InitCreateUserOrLoginAppleArgs } from '../models/InitCreateUserOrLoginAppleArgs';
@@ -32,6 +36,8 @@ import type { InitCreateUserOrLoginGoogleNativeArgs } from '../models/InitCreate
 import type { InitCreateUserOrLoginGoogleResult } from '../models/InitCreateUserOrLoginGoogleResult';
 import type { InitCreateWorkspaceArgs } from '../models/InitCreateWorkspaceArgs';
 import type { InitCreateWorkspaceResult } from '../models/InitCreateWorkspaceResult';
+import type { InitLoadUserInviteArgs } from '../models/InitLoadUserInviteArgs';
+import type { InitLoadUserInviteResult } from '../models/InitLoadUserInviteResult';
 import type { InitResult } from '../models/InitResult';
 import type { InviteUsersToEntityArgs } from '../models/InviteUsersToEntityArgs';
 import type { InviteUsersToEntityResult } from '../models/InviteUsersToEntityResult';
@@ -144,7 +150,76 @@ export class ApplicationService {
         });
     }
     /**
+     * Use case for creating the first user of a self-hosted instance.
+     *
+     * Whoever gets here first sets the instance up, and is its admin. Once it has
+     * a user, archived ones included, this is closed for good, and people join
+     * through an invite from an admin.
+     *
+     * @param requestBody The input data
+     * @returns InitCreateFirstUserResult Successful response
+     * @throws ApiError
+     */
+    public initCreateFirstUser(
+        requestBody?: InitCreateFirstUserArgs,
+    ): CancelablePromise<InitCreateFirstUserResult> {
+        return this.httpRequest.request({
+            method: 'POST',
+            url: '/init-create-first-user',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Error response for EntityAlreadyExistsError, InvalidOAuthRequestError, InvalidOAuthGrantError`,
+                401: `Error response for ExpiredAuthTokenError, UserNotAllowedAccessToEntityError`,
+                404: `Error response for EntityNotFoundError`,
+                406: `Error response for UnavailableGloballyError, UnavailableForComponentError, UnavailableForContextError`,
+                409: `Error response for UserAlreadyExistsButIsArchivedError, TimePlanExistsForDatePeriodCombinationError, BigPlanMilestoneAlreadyExistsForDateError, JournalExistsForDatePeriodCombinationError, ContactAlreadyExistsError, TagAlreadyExistsError, EntityIsAlreadyActiveError, EntityIsAlreadyDraftError`,
+                410: `Error response for UserNotFoundError, WorkspaceNotFoundError`,
+                422: `Error response for JSONDecodeError, InputValidationError, MultiInputValidationError, RealmDecodingError, UserAlreadyExistsError, WorkspaceAlreadyExistsError, InvalidLoginCredentialsError, InvalidLoginMethodError, AuthLinkError, InvalidAPIKeyError, AspectInSignificantUseError, UserEmailAlreadyVerifiedError, ContactInSignificantUseError, InvalidEmailAttemptVerificationStateError, EmailAttemptVerificationExpiredError, NoActiveEmailVerificationAttemptError`,
+                426: `Error response for InvalidAuthTokenError`,
+                429: `Error response for TooManyEmailVerificationAttemptsError`,
+                502: `Error response for EmailSendError`,
+            },
+        });
+    }
+    /**
+     * Use case for creating a user from an invite, on a self-hosted instance.
+     *
+     * The invite has to be pending, and the user has to sign up with the address
+     * it is for. It is used up in the same transaction that creates the user.
+     *
+     * @param requestBody The input data
+     * @returns InitCreateUserInviteResult Successful response
+     * @throws ApiError
+     */
+    public initCreateUserInvite(
+        requestBody?: InitCreateUserInviteArgs,
+    ): CancelablePromise<InitCreateUserInviteResult> {
+        return this.httpRequest.request({
+            method: 'POST',
+            url: '/init-create-user-invite',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Error response for EntityAlreadyExistsError, InvalidOAuthRequestError, InvalidOAuthGrantError`,
+                401: `Error response for ExpiredAuthTokenError, UserNotAllowedAccessToEntityError`,
+                404: `Error response for EntityNotFoundError`,
+                406: `Error response for UnavailableGloballyError, UnavailableForComponentError, UnavailableForContextError`,
+                409: `Error response for UserAlreadyExistsButIsArchivedError, TimePlanExistsForDatePeriodCombinationError, BigPlanMilestoneAlreadyExistsForDateError, JournalExistsForDatePeriodCombinationError, ContactAlreadyExistsError, TagAlreadyExistsError, EntityIsAlreadyActiveError, EntityIsAlreadyDraftError`,
+                410: `Error response for UserNotFoundError, WorkspaceNotFoundError`,
+                422: `Error response for JSONDecodeError, InputValidationError, MultiInputValidationError, RealmDecodingError, UserAlreadyExistsError, WorkspaceAlreadyExistsError, InvalidLoginCredentialsError, InvalidLoginMethodError, AuthLinkError, InvalidAPIKeyError, AspectInSignificantUseError, UserEmailAlreadyVerifiedError, ContactInSignificantUseError, InvalidEmailAttemptVerificationStateError, EmailAttemptVerificationExpiredError, NoActiveEmailVerificationAttemptError`,
+                426: `Error response for InvalidAuthTokenError`,
+                429: `Error response for TooManyEmailVerificationAttemptsError`,
+                502: `Error response for EmailSendError`,
+            },
+        });
+    }
+    /**
      * Use case for creating a user and their local authentication information.
+     *
+     * Anyone can sign up this way, so it is for hosted. A self-hosted instance has
+     * its first user and then its invites.
+     *
      * @param requestBody The input data
      * @returns InitCreateUserLocalResult Successful response
      * @throws ApiError
@@ -301,6 +376,39 @@ export class ApplicationService {
         return this.httpRequest.request({
             method: 'POST',
             url: '/init-create-workspace',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Error response for EntityAlreadyExistsError, InvalidOAuthRequestError, InvalidOAuthGrantError`,
+                401: `Error response for ExpiredAuthTokenError, UserNotAllowedAccessToEntityError`,
+                404: `Error response for EntityNotFoundError`,
+                406: `Error response for UnavailableGloballyError, UnavailableForComponentError, UnavailableForContextError`,
+                409: `Error response for UserAlreadyExistsButIsArchivedError, TimePlanExistsForDatePeriodCombinationError, BigPlanMilestoneAlreadyExistsForDateError, JournalExistsForDatePeriodCombinationError, ContactAlreadyExistsError, TagAlreadyExistsError, EntityIsAlreadyActiveError, EntityIsAlreadyDraftError`,
+                410: `Error response for UserNotFoundError, WorkspaceNotFoundError`,
+                422: `Error response for JSONDecodeError, InputValidationError, MultiInputValidationError, RealmDecodingError, UserAlreadyExistsError, WorkspaceAlreadyExistsError, InvalidLoginCredentialsError, InvalidLoginMethodError, AuthLinkError, InvalidAPIKeyError, AspectInSignificantUseError, UserEmailAlreadyVerifiedError, ContactInSignificantUseError, InvalidEmailAttemptVerificationStateError, EmailAttemptVerificationExpiredError, NoActiveEmailVerificationAttemptError`,
+                426: `Error response for InvalidAuthTokenError`,
+                429: `Error response for TooManyEmailVerificationAttemptsError`,
+                502: `Error response for EmailSendError`,
+            },
+        });
+    }
+    /**
+     * Load an invite for the page where it is taken up.
+     *
+     * For someone who isn't signed in yet, so it gives what the page needs and the
+     * link already says: who the invite is for, who sent it, the note they left
+     * with it, and whether it can still be used. An invite that doesn't exist is not found.
+     *
+     * @param requestBody The input data
+     * @returns InitLoadUserInviteResult Successful response
+     * @throws ApiError
+     */
+    public initLoadUserInvite(
+        requestBody?: InitLoadUserInviteArgs,
+    ): CancelablePromise<InitLoadUserInviteResult> {
+        return this.httpRequest.request({
+            method: 'POST',
+            url: '/init-load-user-invite',
             body: requestBody,
             mediaType: 'application/json',
             errors: {

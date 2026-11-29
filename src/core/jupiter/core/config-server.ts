@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 
 import {
   Env,
+  Hosting,
   Instance,
   JupiterAuthProvider,
   JupiterCrmBackend,
@@ -13,12 +14,13 @@ import {
 import { config } from "dotenv";
 
 import { newOrGenerateInstance } from "#/core/instance";
-import { getHosting, isThriveUniverse } from "#/core/universe";
+import { effectiveHosting, isThriveUniverse } from "#/core/universe";
 
 export interface GlobalPropertiesServer {
   publicName: string;
   description: string;
   universe: Universe;
+  hosting: Hosting;
   env: Env;
   instance: Instance;
   version: string;
@@ -43,10 +45,14 @@ export interface GlobalPropertiesServer {
 function loadGlobalPropertiesOnServer(): GlobalPropertiesServer {
   config({ path: `${process.cwd()}/../Config.global` });
 
+  const universe = process.env.UNIVERSE as Universe;
+  const hosting = effectiveHosting(universe, process.env.HOSTING);
+
   const globalProperties = {
     publicName: process.env.PUBLIC_NAME as string,
     description: process.env.DESCRIPTION as string,
-    universe: process.env.UNIVERSE as Universe,
+    universe,
+    hosting,
     env: process.env.ENV as Env,
     instance: process.env.RENDER
       ? newOrGenerateInstance(
@@ -55,7 +61,11 @@ function loadGlobalPropertiesOnServer(): GlobalPropertiesServer {
         )
       : (process.env.INSTANCE as Instance),
     version: process.env.VERSION as string,
-    authProvider: (process.env.AUTH_PROVIDER ?? "local") as JupiterAuthProvider,
+    // Google and Apple are not for a self-hosted instance, whatever it says.
+    authProvider:
+      hosting === Hosting.SELF_HOSTED
+        ? JupiterAuthProvider.LOCAL
+        : ((process.env.AUTH_PROVIDER ?? "local") as JupiterAuthProvider),
     emailVerificationStrategy: (process.env.EMAIL_VERIFICATION_STRATEGY ??
       "none") as JupiterEmailVerificationStrategy,
     telemetry: (process.env.TELEMETRY ?? "local") as JupiterTelemetry,
@@ -127,7 +137,7 @@ export function logServiceStartupBanner(serviceName: string) {
   console.log(`  Universe: ${GLOBAL_PROPERTIES.universe}`);
   console.log(`  Environment: ${GLOBAL_PROPERTIES.env}`);
   console.log(`  Instance: ${GLOBAL_PROPERTIES.instance}`);
-  console.log(`  Hosting: ${getHosting(GLOBAL_PROPERTIES.universe)}`);
+  console.log(`  Hosting: ${GLOBAL_PROPERTIES.hosting}`);
   console.log("-".repeat(80));
   console.log(`  Auth Provider: ${GLOBAL_PROPERTIES.authProvider}`);
   console.log(

@@ -423,6 +423,23 @@ class GuestMutationUseCase(
 
     _auth_token_stamper: Final[AuthTokenStamper]
 
+    @staticmethod
+    def get_only_for_globally() -> list[EnumValue] | None:
+        """The global properties the use case is available in."""
+        return None
+
+    @staticmethod
+    def get_excluded_globally() -> list[EnumValue] | None:
+        """The global properties the use case is excluded from."""
+        return None
+
+    @property
+    def is_allowed_globally(self) -> bool:
+        """Whether this use case is allowed with the current global properties."""
+        return self._global_properties.allows(
+            self.get_only_for_globally(), self.get_excluded_globally()
+        )
+
     def __init__(
         self,
         ports: _PortsT,
@@ -448,6 +465,11 @@ class GuestMutationUseCase(
 
     async def _build_context(self, session: _GuestSessionT) -> _GuestMutationContextT:
         """Construct the context for the use case."""
+        if not self.is_allowed_globally:
+            raise UnavailableGloballyError(
+                "This action is not available in this environment"
+            )
+
         try:
             auth_token = (
                 self._auth_token_stamper.verify_auth_token_general(
@@ -510,6 +532,23 @@ class GuestReadonlyUseCase(
     _time_provider: Final[TimeProvider]
     _auth_token_stamper: Final[AuthTokenStamper]
 
+    @staticmethod
+    def get_only_for_globally() -> list[EnumValue] | None:
+        """The global properties the use case is available in."""
+        return None
+
+    @staticmethod
+    def get_excluded_globally() -> list[EnumValue] | None:
+        """The global properties the use case is excluded from."""
+        return None
+
+    @property
+    def is_allowed_globally(self) -> bool:
+        """Whether this use case is allowed with the current global properties."""
+        return self._global_properties.allows(
+            self.get_only_for_globally(), self.get_excluded_globally()
+        )
+
     def __init__(
         self,
         ports: _PortsT,
@@ -533,6 +572,11 @@ class GuestReadonlyUseCase(
 
     async def _build_context(self, session: _GuestSessionT) -> _GuestReadonlyContextT:
         """Construct the context for the use case."""
+        if not self.is_allowed_globally:
+            raise UnavailableGloballyError(
+                "This action is not available in this environment"
+            )
+
         try:
             auth_token = (
                 self._auth_token_stamper.verify_auth_token_general(
@@ -1149,6 +1193,40 @@ def readonly_use_case(  # type: ignore
         cls.get_only_for_use_case_context = lambda *args: only_for_use_case_context  # type: ignore
         cls.get_only_for_component = lambda *args: only_for_component  # type: ignore
         cls.get_excluded_component = lambda *args: exclude_component  # type: ignore
+        cls.get_only_for_globally = lambda *args: only_for_globally  # type: ignore
+        cls.get_excluded_globally = lambda *args: exclude_globally  # type: ignore
+        return cls
+
+    return decorator
+
+
+_GuestMutationUseCaseT = TypeVar("_GuestMutationUseCaseT", bound=GuestMutationUseCase[Any, Any, Any, Any, Any, Any, Any])  # type: ignore
+
+
+def guest_mutation_use_case(  # type: ignore
+    only_for_globally: list[EnumValue] | None = None,
+    exclude_globally: list[EnumValue] | None = None,
+) -> Callable[[type[_GuestMutationUseCaseT]], type[_GuestMutationUseCaseT]]:
+    """A decorator for guest use cases that scopes them to some global properties."""
+
+    def decorator(cls: type[_GuestMutationUseCaseT]) -> type[_GuestMutationUseCaseT]:  # type: ignore
+        cls.get_only_for_globally = lambda *args: only_for_globally  # type: ignore
+        cls.get_excluded_globally = lambda *args: exclude_globally  # type: ignore
+        return cls
+
+    return decorator
+
+
+_GuestReadonlyUseCaseT = TypeVar("_GuestReadonlyUseCaseT", bound=GuestReadonlyUseCase[Any, Any, Any, Any, Any, Any, Any])  # type: ignore
+
+
+def guest_readonly_use_case(  # type: ignore
+    only_for_globally: list[EnumValue] | None = None,
+    exclude_globally: list[EnumValue] | None = None,
+) -> Callable[[type[_GuestReadonlyUseCaseT]], type[_GuestReadonlyUseCaseT]]:
+    """A decorator for guest queries that scopes them to some global properties."""
+
+    def decorator(cls: type[_GuestReadonlyUseCaseT]) -> type[_GuestReadonlyUseCaseT]:  # type: ignore
         cls.get_only_for_globally = lambda *args: only_for_globally  # type: ignore
         cls.get_excluded_globally = lambda *args: exclude_globally  # type: ignore
         return cls

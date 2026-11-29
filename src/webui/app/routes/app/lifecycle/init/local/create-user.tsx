@@ -32,12 +32,14 @@ import { AUTH_TOKEN_NAME } from "@jupiter/core/infra/names";
 import { handleActionApiError } from "@jupiter/core/infra/errors.server";
 import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
 import { hasShellFeature, ShellFeature } from "@jupiter/core/frontdoor";
+import { hasOpenSignUp } from "@jupiter/core/hosting";
 
 import { ServicePropertiesContext } from "~/logic/config";
 import { useOAuthProviderButtonProps } from "~/logic/native-sign-in";
 import {
   emailVerificationVerifyUrl,
   redirectForLifecycleState,
+  signUpUrl,
 } from "~/routes/app/lifecycle/lifecycle-redirects.server";
 import { commitSession, getSession } from "~/sessions";
 
@@ -54,6 +56,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const result = await apiClient.application.loadTopLevelInfo({});
   if (result.user) {
     return redirectForLifecycleState(result);
+  }
+  // Self-hosted has its first user and then its invites, not open sign-up.
+  if (!hasOpenSignUp(result.hosting)) {
+    return redirect(signUpUrl(result));
   }
 
   return {};

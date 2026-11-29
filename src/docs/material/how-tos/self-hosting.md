@@ -336,6 +336,94 @@ sudo docker compose logs -f
 Thrive is built in such a way that it will ensure there's a smooth update, and
 allcomponents are updated and made compatible with the new version.
 
+## Admins And Users
+
+An instance can have more than one user, each with their own workspace and
+their own data. One of them is the **admin**, and looks after the instance for
+the others.
+
+Signing up on an instance is **by invite only**, and there is one way in at a
+time:
+
+* **A new instance has no users**, so opening it asks you to set it up. The
+  account you create there is the first one, and it is the admin. The login page
+  offers **Set Up Instance** for as long as there are no users.
+* **Once there is a user**, the set up page is closed for good, even if every
+  account is closed later. The login page has no link to start a workspace, and
+  the sign-up page is no longer there. The only way to get an account is an
+  invite from an admin, which comes as a link (see below).
+
+Signing in with Google or Apple is **not available on a self-hosted instance**.
+Setting `AUTH_PROVIDER` for it makes no difference, and there are no Google or
+Apple buttons. Everyone signs in with the email and password they signed up
+with.
+
+An admin can make other users admins (see below), but nobody can be demoted.
+Only admins see the **Admin** entry in the account menu, which opens the Admin
+pages. A narrow column lists the two places there are, and each opens beside it:
+
+* **Users** lists everyone on the instance: their name, email, role, and when
+  they joined. You're marked as _you_ in the list. Selecting someone shows their
+  details, and none of them are editable. Under it are the invites you have
+  made, with their status.
+* **License** is where the license of the instance will be managed. It is empty
+  for now.
+
+### Inviting someone
+
+Select **Invite** on the Users page, and give the email address of the person
+you'd like on the instance. You can also leave a note, which only admins see,
+such as who they are. Select **Create**.
+
+You get a page for the invite, with a link and a button to copy it. Send the
+link to the person. It's yours to send, as Thrive doesn't email it. The link
+opens a page that says you invited them, and asks for their name and a
+password. It only works with the email address you invited, and the address is
+already filled in.
+
+An invite is good for 30 days. It has one of these statuses, which you can see in
+the list and on the invite itself:
+
+* **Pending**: the person can still sign up with it.
+* **Used**: they signed up with it. The link doesn't work again.
+* **Expired**: 30 days passed without it being used. Make a new one.
+* **Revoked**: you took it back.
+
+To take an invite back, open it and select **Revoke**. You'll be asked to
+confirm. The link stops working at once, and can't be brought back: make a new
+invite. You can't revoke one that was used or has expired. An address can only
+have one pending invite, and an address that already has an account can't be
+invited.
+
+Anyone who has the link and the address can sign up, so take care where it
+ends up. The link is hard to guess, but it isn't secret once you've sent it.
+
+The link is built out of the address you gave the instance when you set it up
+(`DOMAIN`, or `WEBUI_SERVER_URL` if you set that one). If it's wrong, that's the
+place to fix it.
+
+### Removing a user
+
+Select the user in the Users list, and then **Remove**. You'll be asked to
+confirm. Removing a user archives their account and their workspace, and they
+won't be able to use Thrive again. It doesn't delete their data from the
+database, which is how closing your own account from the Account page works too.
+A removed user doesn't appear in the list any more.
+
+There are two people you can't remove from here: yourself, and another admin.
+Admins can't close their own account from the Account page either, so that the
+instance is never left without anyone to look after it.
+
+### Making a user an admin
+
+Select the user in the Users list, and then **Make admin**. You'll be asked to
+confirm. Admins see the Admin pages and can remove users, just as you can. Think
+twice before doing it: there is no way back. An admin can't be demoted, removed,
+or close their own account.
+
+> None of this applies to the [hosted version](https://get-thriving.com), which
+has no admin page.
+
 ## With A High-Level Hosting Service (Render, Vercel, Genezio, etc.)
 
 WIP

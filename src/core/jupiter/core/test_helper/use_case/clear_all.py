@@ -1,7 +1,5 @@
 """The command for clearing all branch and leaf type entities."""
 
-from typing import cast
-
 from jupiter.core.apps.crm.root import (
     THE_CRM_DOMAIN_REF_ID,
     CRMDomain,
@@ -43,7 +41,6 @@ from jupiter.core.common.sub.notes.collection import NoteCollection
 from jupiter.core.common.sub.notes.root import Note, NoteRepository
 from jupiter.core.common.timezone import Timezone
 from jupiter.core.config import (
-    JupiterGlobalProperties,
     JupiterLoggedInMutationContext,
     JupiterLoggedInMutationUseCase,
 )
@@ -128,9 +125,7 @@ class ClearAllUseCase(JupiterLoggedInMutationUseCase[ClearAllArgs, None]):
                 (
                     user_feature_flags_controls,
                     workspace_feature_flags_controls,
-                ) = infer_feature_flag_controls(
-                    cast(JupiterGlobalProperties, self._global_properties)
-                )
+                ) = infer_feature_flag_controls(self._global_properties)
 
                 home_config = await uow.get_for(HomeConfig).load_by_parent(
                     workspace.ref_id,

@@ -1,7 +1,8 @@
 """Service for creating or logging in a user once Apple has vouched for them."""
 
-from typing import Final, cast
+from typing import Final
 
+from jupiter.core.admin.domain import AdminDomain
 from jupiter.core.auth.service.check_email_not_taken_by_other_method import (
     CheckEmailNotTakenByOtherMethodService,
 )
@@ -26,6 +27,9 @@ from jupiter.core.config import (
 from jupiter.core.features import UserFeature
 from jupiter.core.gamification.score_log import ScoreLog
 from jupiter.core.users.root import User, UserAlreadyExistsButIsArchivedError
+from jupiter.core.users.service.decide_new_user_role import (
+    DecideNewUserRoleService,
+)
 from jupiter.core.users.sub.web_ui_settings.root import WebUiSettings
 from jupiter.core.utils.feature_flag_controls import infer_feature_flag_controls
 from jupiter.framework.auth.auth_token_ext import AuthTokenExt
@@ -131,7 +135,7 @@ class AppleLoginService:
         uow: DomainUnitOfWork,
     ) -> User:
         (user_feature_flags_controls, _) = infer_feature_flag_controls(
-            cast(JupiterGlobalProperties, self._global_properties)
+            self._global_properties
         )
 
         user_feature_flags = {}
@@ -154,6 +158,7 @@ class AppleLoginService:
 
         new_user = User.new_standard_user_apple(
             ctx=context.domain_context,
+            role=await DecideNewUserRoleService().do_it(uow),
             email_address=apple_user_info.email_address,
             name=apple_user_info.user_name,
             feature_flag_controls=user_feature_flags_controls,
@@ -178,6 +183,12 @@ class AppleLoginService:
             user_ref_id=new_user.ref_id,
         )
         await uow.get_for(ScoreLog).create(new_score_log)
+
+        new_admin_domain = AdminDomain.new_admin_domain(
+            ctx=context.domain_context,
+            user_ref_id=new_user.ref_id,
+        )
+        await uow.get_for(AdminDomain).create(new_admin_domain)
 
         new_web_ui_settings = WebUiSettings.new_web_ui_settings(
             ctx=context.domain_context,

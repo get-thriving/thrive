@@ -8,6 +8,7 @@ from attrs import field as _attrs_field
 
 from ..models.user_auth_method import UserAuthMethod
 from ..models.user_category import UserCategory
+from ..models.user_role import UserRole
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
@@ -28,6 +29,11 @@ class User:
         created_time (str): A timestamp in the application.
         last_modified_time (str): A timestamp in the application.
         category (UserCategory): The category of user.
+        role (UserRole): The role of a user on a deployment.
+
+            Different from the category, which marks app store review accounts. The
+            role says what a user may do, and is checked through the annotation on a use
+            case. On hosted deployments it grants nothing.
         email_address (str): An email address.
         name (str): The user name for a user of jupiter.
         timezone (str): A timezone in this domain.
@@ -45,6 +51,7 @@ class User:
     created_time: str
     last_modified_time: str
     category: UserCategory
+    role: UserRole
     email_address: str
     name: str
     timezone: str
@@ -68,6 +75,8 @@ class User:
         last_modified_time = self.last_modified_time
 
         category = self.category.value
+
+        role = self.role.value
 
         email_address = self.email_address
 
@@ -109,6 +118,7 @@ class User:
                 "created_time": created_time,
                 "last_modified_time": last_modified_time,
                 "category": category,
+                "role": role,
                 "email_address": email_address,
                 "name": name,
                 "timezone": timezone,
@@ -142,6 +152,8 @@ class User:
         last_modified_time = d.pop("last_modified_time")
 
         category = UserCategory(d.pop("category"))
+
+        role = UserRole(d.pop("role"))
 
         email_address = d.pop("email_address")
 
@@ -189,6 +201,7 @@ class User:
             created_time=created_time,
             last_modified_time=last_modified_time,
             category=category,
+            role=role,
             email_address=email_address,
             name=name,
             timezone=timezone,

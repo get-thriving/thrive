@@ -1,7 +1,5 @@
 """Use case for creating a workspace and linking it to an existing user."""
 
-from typing import cast
-
 from jupiter.core.apps.big_plans.collection import BigPlanCollection
 from jupiter.core.apps.chores.collection import ChoreCollection
 from jupiter.core.apps.docs.root import DocCollection
@@ -76,7 +74,6 @@ from jupiter.core.common.sub.tags.root import TagDomain
 from jupiter.core.common.sub.time_events.domain import TimeEventDomain
 from jupiter.core.common.timezone import Timezone
 from jupiter.core.config import (
-    JupiterGlobalProperties,
     JupiterGuestMutationContext,
     JupiterGuestMutationUseCase,
 )
@@ -155,7 +152,7 @@ class InitCreateWorkspaceUseCase(
     ) -> InitCreateWorkspaceResult:
         """Execute the command's action."""
         _, workspace_feature_flags_controls = infer_feature_flag_controls(
-            cast(JupiterGlobalProperties, self._global_properties)
+            self._global_properties
         )
 
         workspace_feature_flags = {}

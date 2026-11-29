@@ -33,7 +33,10 @@ import {
 } from "#/core/infra/strata/strata-app-menu-key";
 import { strataAppMenuLabels } from "#/core/infra/strata/strata-app-menu-labels";
 import { strataHintProgress } from "#/core/infra/strata/strata-hint-labels";
-import { isUserFeatureAvailable } from "#/core/users/root";
+import {
+  isUserAdminAvailable,
+  isUserFeatureAvailable,
+} from "#/core/users/root";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 
 const SECTION_TITLES = {
@@ -83,10 +86,13 @@ export function StrataAppMenu() {
         gamification:
           topLevelInfo.user !== undefined &&
           isUserFeatureAvailable(topLevelInfo.user, UserFeature.GAMIFICATION),
+        admin:
+          topLevelInfo.user !== undefined &&
+          isUserAdminAvailable(topLevelInfo.user, globalProperties),
         communityUrl: globalProperties.communityUrl,
         docsUrl: serviceLinks.docsUrl,
       }),
-    [topLevelInfo, globalProperties.communityUrl, serviceLinks.docsUrl],
+    [topLevelInfo, globalProperties, serviceLinks.docsUrl],
   );
   const entries = useMemo(
     () => groups.flatMap((group) => group.entries),

@@ -9,8 +9,10 @@ from jupiter.core.config import (
     JupiterGuestMutationContext,
     JupiterGuestMutationUseCase,
 )
+from jupiter.core.hosting import Hosting
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.secure import secure_class
+from jupiter.framework.use_case import guest_mutation_use_case
 from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
 
 
@@ -24,6 +26,7 @@ class InitCreateUserOrLoginAppleNativeArgs(UseCaseArgsBase):
     apple_user_json: str | None
 
 
+@guest_mutation_use_case(exclude_globally=[Hosting.SELF_HOSTED])
 @secure_class
 class InitCreateUserOrLoginAppleNativeUseCase(
     JupiterGuestMutationUseCase[

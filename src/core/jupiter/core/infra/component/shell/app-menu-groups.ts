@@ -1,5 +1,6 @@
 import type { WorkspaceFeature } from "@jupiter/webapi-client";
 import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined";
+import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutlineOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import SportsEsportsOutlinedIcon from "@mui/icons-material/SportsEsportsOutlined";
@@ -24,6 +25,8 @@ export interface AppMenuInput {
   isAvailable: (features: Array<WorkspaceFeature>) => boolean;
   /** The user has gamification, so its page is theirs to go to. */
   gamification: boolean;
+  /** The user is an admin of an instance, so the admin pages are theirs to go to. */
+  admin: boolean;
   /** Where the community is, off the app. */
   communityUrl: string;
   /** Where the help is, off the app. */
@@ -35,7 +38,7 @@ export interface AppMenuInput {
  * of entries. First the apps the workspace has enabled, as the rail lists them;
  * then the pages that support and are shared by them, as the rail's More menu
  * does; then what the right of the app bar has (gamification, account, access,
- * settings, community, help). A destination is listed once, in the last place
+ * settings, admin, community, help). A destination is listed once, in the last place
  * that has it, so the settings page the account menu calls Settings is not
  * also More Features; a group left with nothing is left out.
  */
@@ -88,6 +91,15 @@ export function appMenuGroups(input: AppMenuInput): AppMenuGroup[] {
           to: `${W}/settings`,
           icon: SettingsOutlinedIcon,
         }),
+        ...(input.admin
+          ? [
+              internal({
+                label: "Admin",
+                to: `${W}/admin`,
+                icon: AdminPanelSettingsOutlinedIcon,
+              }),
+            ]
+          : []),
         {
           label: "Community",
           to: input.communityUrl,

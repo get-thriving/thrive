@@ -10,6 +10,8 @@ from jupiter_webapi_client.api.test_helper.nuke_all import (
 from jupiter_webapi_client.client import AuthenticatedClient
 from jupiter_webapi_client.models.nuke_all_args import NukeAllArgs
 
+from itests.conftest import TestUser
+
 _FAKE_TOKEN = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTczNjI5MjEyNH0."  # nosec
 
 _GOOGLE_AUTH_STRATEGY = "local-google-apple"
@@ -71,3 +73,10 @@ def _nuke_all_around_test(webapi_url: str) -> Iterator[None]:
         yield
     finally:
         _nuke_all(webapi_url)
+
+
+@pytest.fixture(autouse=True)
+def _an_earlier_user_after_nuke(
+    _nuke_all_around_test: None, an_earlier_user: TestUser
+) -> None:
+    """Make the Google user the second of the instance, so not an admin."""

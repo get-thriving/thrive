@@ -1,5 +1,6 @@
 import {
   Env,
+  Hosting,
   Instance,
   JupiterAuthProvider,
   JupiterCrmBackend,
@@ -15,6 +16,7 @@ export interface GlobalPropertiesClient {
   publicName: string;
   description: string;
   universe: Universe;
+  hosting: Hosting;
   env: Env;
   instance: Instance;
   version: string;
@@ -32,6 +34,7 @@ export const GlobalPropertiesContext = createContext<GlobalPropertiesClient>({
   publicName: "FAKE-FAKE",
   description: "FAKE-FAKE",
   universe: "dev",
+  hosting: Hosting.LOCAL,
   env: Env.LOCAL,
   instance: "Main",
   version: "FAKE-FAKE",
@@ -52,6 +55,7 @@ export function serverToClientGlobalProperties(
     publicName: globalPropertiesServer.publicName,
     description: globalPropertiesServer.description,
     universe: globalPropertiesServer.universe,
+    hosting: globalPropertiesServer.hosting,
     env: globalPropertiesServer.env,
     instance: globalPropertiesServer.instance,
     version: globalPropertiesServer.version,

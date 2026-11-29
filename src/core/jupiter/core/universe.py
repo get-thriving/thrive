@@ -47,7 +47,7 @@ class Universe(AtomicValue[str]):
 
     @property
     def hosting(self) -> Hosting:
-        """The hosting of this universe."""
+        """The hosting this universe has by itself. See `effective_hosting`."""
         if self.is_thrive():
             return Hosting.HOSTED_GLOBAL
         if self.is_dev():

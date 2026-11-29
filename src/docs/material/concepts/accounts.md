@@ -79,7 +79,8 @@ unlink one. You always keep at least one.
 
 - **Linking Google or Apple.** You need to be signed in already. Press "Link"
   next to the method and sign in with the Google or Apple account you want to
-  add. A Google or Apple account can belong to only one Thrive account.
+  add. A Google or Apple account can belong to only one Thrive account. This
+  isn't available on a self-hosted instance, which signs in with a password.
 - **Adding a password.** If you signed up with Google or Apple, you can add a
   password once your email is verified. You'll get a new
   [recovery token](../how-tos/recover-your-account.md) to keep.

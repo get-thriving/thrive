@@ -27,6 +27,7 @@ import type { WorkspaceName } from './WorkspaceName';
 export type LoadTopLevelInfoResult = {
     env: Env;
     hosting: Hosting;
+    needs_first_user: boolean;
     user_feature_flag_controls: UserFeatureFlagsControls;
     default_user_feature_flags: Record<string, boolean>;
     deafult_workspace_name: WorkspaceName;

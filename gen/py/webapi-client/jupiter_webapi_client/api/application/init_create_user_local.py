@@ -113,6 +113,9 @@ def sync_detailed(
 ) -> Response[ErrorResponse | InitCreateUserLocalResult]:
     """Use case for creating a user and their local authentication information.
 
+    Anyone can sign up this way, so it is for hosted. A self-hosted instance has
+    its first user and then its invites.
+
     Args:
         body (InitCreateUserLocalArgs | Unset): Init create user (local auth) use case arguments.
 
@@ -142,6 +145,9 @@ def sync(
 ) -> ErrorResponse | InitCreateUserLocalResult | None:
     """Use case for creating a user and their local authentication information.
 
+    Anyone can sign up this way, so it is for hosted. A self-hosted instance has
+    its first user and then its invites.
+
     Args:
         body (InitCreateUserLocalArgs | Unset): Init create user (local auth) use case arguments.
 
@@ -165,6 +171,9 @@ async def asyncio_detailed(
     body: InitCreateUserLocalArgs | Unset = UNSET,
 ) -> Response[ErrorResponse | InitCreateUserLocalResult]:
     """Use case for creating a user and their local authentication information.
+
+    Anyone can sign up this way, so it is for hosted. A self-hosted instance has
+    its first user and then its invites.
 
     Args:
         body (InitCreateUserLocalArgs | Unset): Init create user (local auth) use case arguments.
@@ -192,6 +201,9 @@ async def asyncio(
     body: InitCreateUserLocalArgs | Unset = UNSET,
 ) -> ErrorResponse | InitCreateUserLocalResult | None:
     """Use case for creating a user and their local authentication information.
+
+    Anyone can sign up this way, so it is for hosted. A self-hosted instance has
+    its first user and then its invites.
 
     Args:
         body (InitCreateUserLocalArgs | Unset): Init create user (local auth) use case arguments.

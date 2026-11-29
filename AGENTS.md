@@ -35,6 +35,11 @@ Start all 7 services (WebAPI, API, MCP, WebUI, Published, Docs, Landing) via mis
 mise run run:srv --instance <instance-name>
 ```
 
+An instance is local (`--hosting local`, the default) and has every way of signing
+up open, as the itests need. `--hosting self-hosted` makes it a self-hosted one
+(first user, then invites only, admin pages) and `--hosting hosted-global` a
+hosted one (open sign-up, no admin pages). See ADR 0023.
+
 Then open the browser to the running instance:
 
 ```bash
@@ -71,6 +76,7 @@ Current topics include (non-exhaustive; browse the directory):
 | 0020 | Strata unit layout (partly superseded by 0021) |
 | 0021 | Strata layout: columns, sizes, headers |
 | 0022 | The landing page is a static site |
+| 0023 | Instance admins (roles on users, admin use cases) |
 
 ## Code layout
 

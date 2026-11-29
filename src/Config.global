@@ -12,6 +12,9 @@ HOSTED_GLOBAL_PUBLISHED_URL=https://published.get-thriving.com
 HOSTED_GLOBAL_WEBAPI_URL=https://webapi.infra.get-thriving.com
 HOSTED_GLOBAL_API_URL=https://api.get-thriving.com
 HOSTED_GLOBAL_MCP_URL=https://mcp.get-thriving.com
+# The page of the web UI where an invite is taken up, for links to it. The id of
+# the invite goes in its `invite` query parameter.
+WEBUI_INVITE_PATH=/app/lifecycle/init/local/create-user-invite
 COMMUNITY_URL=https://discord.gg/Y6PS7ZZ976
 SOURCE_URL=https://github.com/get-thriving/thrive
 SUPPORT_EMAIL=mike@get-thriving.com
@@ -23,6 +26,9 @@ TERMS_OF_SERVICE_URL=https://get-thriving.com/terms-conditions
 PRIVACY_POLICY_URL=https://get-thriving.com/privacy-policy
 AUTHOR="Mike Bestcat"
 COPYRIGHT="2026 Mike Bestcat"
+# How the instance is hosted (hosted-global, self-hosted or local), when it is not what the
+# universe says. Left unset, it is. `run:srv --hosting` sets it (ADR 0023).
+# HOSTING=
 # Backend blend (ADR 0008); dev universe uses local-first defaults.
 AUTH_PROVIDER=local
 EMAIL_VERIFICATION_STRATEGY=none

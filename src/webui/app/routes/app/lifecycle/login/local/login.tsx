@@ -4,6 +4,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import {
   redirectDocument,
   useActionData,
+  useLoaderData,
   useNavigation,
   useSearchParams,
 } from "react-router";
@@ -40,6 +41,7 @@ import { hasShellFeature, ShellFeature } from "@jupiter/core/frontdoor";
 
 import { ServicePropertiesContext } from "~/logic/config";
 import { useOAuthProviderButtonProps } from "~/logic/native-sign-in";
+import { signUpNav } from "~/routes/app/lifecycle/lifecycle-redirects.server";
 import { commitSession, getSession } from "~/sessions";
 
 const LoginFormSchema = z.object({
@@ -59,14 +61,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   const returnTo = oauthReturnToFromUrl(request.url);
 
-  if (session.has(AUTH_TOKEN_NAME)) {
-    const result = await apiClient.application.loadTopLevelInfo({});
-    if (result.user || result.workspace) {
-      return redirectDocument(returnTo ?? "/app/workspace");
-    }
+  const result = await apiClient.application.loadTopLevelInfo({});
+  if (session.has(AUTH_TOKEN_NAME) && (result.user || result.workspace)) {
+    return redirectDocument(returnTo ?? "/app/workspace");
   }
 
-  return {};
+  return { signUpNav: signUpNav(result) };
 }
 
 // @secureFn
@@ -100,6 +100,7 @@ export async function action({ request }: ActionFunctionArgs) {
 // @secureFn
 export default function Login() {
   const actionData = useActionData<typeof action>();
+  const loaderData = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const [queryRaw] = useSearchParams();
   const query = parseQuery(queryRaw, QuerySchema);
@@ -148,10 +149,14 @@ export default function Login() {
                 }),
                 NavMultipleCompact({
                   navs: [
-                    NavSingle({
-                      text: "New Workspace",
-                      link: "/app/lifecycle/init/local/create-user",
-                    }),
+                    ...(loaderData.signUpNav !== null
+                      ? [
+                          NavSingle({
+                            text: loaderData.signUpNav.text,
+                            link: loaderData.signUpNav.link,
+                          }),
+                        ]
+                      : []),
                     NavSingle({
                       text: "Reset Password",
                       link: "/app/lifecycle/util/local/reset-password",

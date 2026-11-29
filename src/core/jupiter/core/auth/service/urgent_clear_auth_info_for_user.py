@@ -49,8 +49,9 @@ class UrgentClearAuthInfoForUser:
         """Revoke the Apple refresh token.
 
         Apple requires this when an account is deleted. A failed HTTP call is
-        logged and does not stop the close. The daily job only sees unarchived
-        users, so this is the only attempt.
+        logged and does not stop the close, and the stored token is left as it
+        is: it is only cleared once Apple has accepted the revoke. The
+        clear-abandoned-users job tries again for closed accounts, until it does.
         """
         apple_oauth_client = self._apple_oauth_client
         if apple_oauth_client is None:
@@ -82,6 +83,7 @@ class UrgentClearAuthInfoForUser:
                 "user ref_id=%s",
                 user.ref_id,
             )
+            return
 
         auth_apple = auth_apple.revoke_refresh_token(
             ctx,

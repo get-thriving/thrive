@@ -3,6 +3,7 @@
 import abc
 from collections.abc import Iterable
 
+from jupiter.core.admin.domain import AdminDomain
 from jupiter.core.api_key.root import APIKey
 from jupiter.core.auth.auth_method import UserAuthMethod
 from jupiter.core.auth.sub.apple.root import AuthApple
@@ -22,6 +23,7 @@ from jupiter.core.mcp_key.root import MCPKey
 from jupiter.core.users.avatar import Avatar
 from jupiter.core.users.category import UserCategory
 from jupiter.core.users.name import UserName
+from jupiter.core.users.role import UserRole
 from jupiter.core.users.sub.web_ui_settings.root import WebUiSettings
 from jupiter.core.users.user_light import UserLight
 from jupiter.framework.base.entity_id import EntityId
@@ -49,6 +51,7 @@ class User(RootEntity):
     """A user of jupiter."""
 
     category: UserCategory
+    role: UserRole
     email_address: EmailAddress
     name: UserName
     # The picture the user chose, or None for the one generated from their name.
@@ -62,6 +65,7 @@ class User(RootEntity):
     auth_google = ContainsAtMostOne(AuthGoogle, user_ref_id=IsRefId())
     auth_apple = ContainsAtMostOne(AuthApple, user_ref_id=IsRefId())
     score_log = ContainsOne(ScoreLog, user_ref_id=IsRefId())
+    admin_domain = ContainsOne(AdminDomain, user_ref_id=IsRefId())
     web_ui_settings = ContainsOne(WebUiSettings, user_ref_id=IsRefId())
     api_keys = ContainsMany(APIKey, user_ref_id=IsRefId())
     mcp_keys = ContainsMany(MCPKey, user_ref_id=IsRefId())
@@ -74,6 +78,7 @@ class User(RootEntity):
     @create_entity_action
     def new_standard_user_local(
         ctx: DomainContext,
+        role: UserRole,
         email_address: EmailAddress,
         name: UserName,
         feature_flag_controls: UserFeatureFlagsControls,
@@ -84,6 +89,7 @@ class User(RootEntity):
         return User._create(
             ctx,
             category=UserCategory.STANDARD,
+            role=role,
             email_address=email_address,
             name=name,
             avatar_image_ref_id=None,
@@ -99,6 +105,7 @@ class User(RootEntity):
     @create_entity_action
     def new_app_store_review_user(
         ctx: DomainContext,
+        role: UserRole,
         email_address: EmailAddress,
         name: UserName,
         feature_flag_controls: UserFeatureFlagsControls,
@@ -107,6 +114,7 @@ class User(RootEntity):
         return User._create(
             ctx,
             category=UserCategory.APP_STORE_REVIEW,
+            role=role,
             email_address=email_address,
             name=name,
             avatar_image_ref_id=None,
@@ -122,6 +130,7 @@ class User(RootEntity):
     @create_entity_action
     def new_standard_user_google(
         ctx: DomainContext,
+        role: UserRole,
         email_address: EmailAddress,
         name: UserName,
         feature_flag_controls: UserFeatureFlagsControls,
@@ -132,6 +141,7 @@ class User(RootEntity):
         return User._create(
             ctx,
             category=UserCategory.STANDARD,
+            role=role,
             email_address=email_address,
             name=name,
             avatar_image_ref_id=None,
@@ -147,6 +157,7 @@ class User(RootEntity):
     @create_entity_action
     def new_standard_user_apple(
         ctx: DomainContext,
+        role: UserRole,
         email_address: EmailAddress,
         name: UserName,
         feature_flag_controls: UserFeatureFlagsControls,
@@ -157,6 +168,7 @@ class User(RootEntity):
         return User._create(
             ctx,
             category=UserCategory.STANDARD,
+            role=role,
             email_address=email_address,
             name=name,
             avatar_image_ref_id=None,
@@ -172,6 +184,11 @@ class User(RootEntity):
     def mark_verified(self, ctx: DomainContext) -> "User":
         """Mark the user's email as verified."""
         return self._new_version(ctx, verified=True)
+
+    @update_entity_action
+    def promote_to_admin(self, ctx: DomainContext) -> "User":
+        """Make the user an admin."""
+        return self._new_version(ctx, role=UserRole.ADMIN)
 
     @update_entity_action
     def sync_google_profile(
@@ -257,6 +274,10 @@ class UserEmailAlreadyVerifiedError(Exception):
 
 class UserRepository(RootEntityRepository[User], abc.ABC):
     """A repository for users."""
+
+    @abc.abstractmethod
+    async def has_any(self) -> bool:
+        """Whether there is any user at all, archived ones included."""
 
     @abc.abstractmethod
     async def load_by_email_address(self, email_address: EmailAddress) -> User:

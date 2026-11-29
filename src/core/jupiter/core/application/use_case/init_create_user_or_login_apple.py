@@ -7,12 +7,14 @@ from jupiter.core.config import (
     JupiterGuestMutationContext,
     JupiterGuestMutationUseCase,
 )
+from jupiter.core.hosting import Hosting
 from jupiter.core.users.root import User
 from jupiter.framework.auth.auth_token_ext import AuthTokenExt
 from jupiter.framework.progress_reporter.reporter import (
     ProgressReporter,
 )
 from jupiter.framework.secure import secure_class
+from jupiter.framework.use_case import guest_mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseArgsBase,
     UseCaseResultBase,
@@ -38,6 +40,7 @@ class InitCreateUserOrLoginAppleResult(UseCaseResultBase):
     auth_token_ext: AuthTokenExt
 
 
+@guest_mutation_use_case(exclude_globally=[Hosting.SELF_HOSTED])
 @secure_class
 class InitCreateUserOrLoginAppleUseCase(
     JupiterGuestMutationUseCase[

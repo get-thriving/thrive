@@ -1,5 +1,6 @@
 import { DocsHelpSubject } from "@jupiter/webapi-client";
 import { Typography } from "@mui/material";
+import { useCanStartWorkspace } from "@jupiter/core/auth/use-can-start-workspace";
 import { CommunityLink } from "@jupiter/core/infra/component/community-link";
 import { DocsHelp } from "@jupiter/core/infra/component/docs-help";
 import { makeRootErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
@@ -19,6 +20,7 @@ import {
 import { EMPTY_CONTEXT } from "@jupiter/core/infra/top-level-context";
 
 export default function UserAlreadyExists() {
+  const canStartWorkspace = useCanStartWorkspace();
   return (
     <StandaloneContainer>
       <SmartAppBar>
@@ -40,11 +42,15 @@ export default function UserAlreadyExists() {
               topLevelInfo={EMPTY_CONTEXT}
               inputsEnabled={true}
               actions={[
-                NavSingle({
-                  text: "Start a New Workspace",
-                  link: "/app/lifecycle/init/local/create-user",
-                  highlight: true,
-                }),
+                ...(canStartWorkspace
+                  ? [
+                      NavSingle({
+                        text: "Start a New Workspace",
+                        link: "/app/lifecycle/init/local/create-user",
+                        highlight: true,
+                      }),
+                    ]
+                  : []),
                 NavSingle({
                   text: "Login",
                   link: "/app/lifecycle/login/local/login",

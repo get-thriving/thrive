@@ -21,7 +21,6 @@ import {
 import { GlobalPropertiesContext } from "@jupiter/core/config-client";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-import { getHosting } from "#/core/universe";
 import { handleActionApiError } from "@jupiter/core/infra/errors.server";
 import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
@@ -168,7 +167,7 @@ export default function Settings() {
           inputsEnabled={inputsEnabled}
           featureFlagsControls={topLevelInfo.workspaceFeatureFlagControls}
           defaultFeatureFlags={loaderData.workspace.feature_flags}
-          hosting={getHosting(globalProperties.universe)}
+          hosting={globalProperties.hosting}
         />
       </StrataSection>
     </EntityPanel>

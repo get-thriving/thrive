@@ -321,7 +321,7 @@ async def main() -> None:
     rich_print(f"  Universe: {global_properties.universe}")
     rich_print(f"  Environment: {global_properties.env}")
     rich_print(f"  Instance: {global_properties.instance}")
-    rich_print(f"  Hosting: {global_properties.universe.hosting}")
+    rich_print(f"  Hosting: {global_properties.hosting}")
     rich_print("-" * 80)
     rich_print("Component Classes:")
     rich_print(f"  Auth Provider: {global_properties.auth_provider}")

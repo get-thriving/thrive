@@ -1,8 +1,15 @@
+import pytest
 from jupiter_webapi_client.models.init_result import InitResult
 from playwright.sync_api import Page, expect
 
 from itests.conftest import TestUser
 from itests.helpers import wait_for_hydration
+
+
+@pytest.fixture(autouse=True)
+def new_user(an_earlier_user: TestUser) -> TestUser:
+    """The user who closes their account, who is not the instance's first."""
+    return TestUser.new_random()
 
 
 def test_webui_lifecycle_local_close_account(

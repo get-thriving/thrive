@@ -1,7 +1,6 @@
 """UseCase for initialising the workspace."""
 
-from typing import cast
-
+from jupiter.core.admin.domain import AdminDomain
 from jupiter.core.apps.big_plans.collection import BigPlanCollection
 from jupiter.core.apps.chores.collection import ChoreCollection
 from jupiter.core.apps.docs.root import DocCollection
@@ -78,7 +77,6 @@ from jupiter.core.common.sub.tags.root import TagDomain
 from jupiter.core.common.sub.time_events.domain import TimeEventDomain
 from jupiter.core.common.timezone import Timezone
 from jupiter.core.config import (
-    JupiterGlobalProperties,
     JupiterGuestMutationContext,
     JupiterGuestMutationUseCase,
 )
@@ -90,6 +88,7 @@ from jupiter.core.gamification.score_log import ScoreLog
 from jupiter.core.gc.log import GCLog
 from jupiter.core.gen.log import GenLog
 from jupiter.core.home.config import HomeConfig
+from jupiter.core.hosting import Hosting
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.push_integrations.group import (
     PushIntegrationGroup,
@@ -105,7 +104,11 @@ from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLink,
 )
 from jupiter.core.users.name import UserName
+from jupiter.core.users.role import UserRole
 from jupiter.core.users.root import User
+from jupiter.core.users.service.decide_new_user_role import (
+    DecideNewUserRoleService,
+)
 from jupiter.core.users.sub.web_ui_settings.root import WebUiSettings
 from jupiter.core.utils.feature_flag_controls import infer_feature_flag_controls
 from jupiter.core.workspaces.name import WorkspaceName
@@ -117,6 +120,7 @@ from jupiter.framework.progress_reporter.reporter import (
 )
 from jupiter.framework.secure import secure_class
 from jupiter.framework.update_action import UpdateAction
+from jupiter.framework.use_case import guest_mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseArgsBase,
     UseCaseResultBase,
@@ -153,6 +157,7 @@ class InitResult(UseCaseResultBase):
     recovery_token: RecoveryTokenPlain
 
 
+@guest_mutation_use_case(exclude_globally=[Hosting.SELF_HOSTED])
 @secure_class
 class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
     """UseCase for initialising the workspace."""
@@ -168,9 +173,7 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
         (
             user_feature_flags_controls,
             workspace_feature_flags_controls,
-        ) = infer_feature_flag_controls(
-            cast(JupiterGlobalProperties, self._global_properties)
-        )
+        ) = infer_feature_flag_controls(self._global_properties)
 
         user_feature_flags = {}
         for user_feature in UserFeature:
@@ -201,6 +204,7 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
             if for_app_review:
                 new_user = User.new_app_store_review_user(
                     ctx=context.domain_context,
+                    role=UserRole.STANDARD,
                     email_address=args.user_email_address,
                     name=args.user_name,
                     feature_flag_controls=user_feature_flags_controls,
@@ -208,6 +212,7 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
             else:
                 new_user = User.new_standard_user_local(
                     ctx=context.domain_context,
+                    role=await DecideNewUserRoleService().do_it(uow),
                     email_address=args.user_email_address,
                     name=args.user_name,
                     feature_flag_controls=user_feature_flags_controls,
@@ -243,6 +248,12 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
                 user_ref_id=new_user.ref_id,
             )
             new_score_log = await uow.get_for(ScoreLog).create(new_score_log)
+
+            new_admin_domain = AdminDomain.new_admin_domain(
+                ctx=context.domain_context,
+                user_ref_id=new_user.ref_id,
+            )
+            await uow.get_for(AdminDomain).create(new_admin_domain)
 
             new_web_ui_settings = WebUiSettings.new_web_ui_settings(
                 ctx=context.domain_context,

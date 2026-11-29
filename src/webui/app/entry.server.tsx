@@ -12,7 +12,6 @@ import {
   VERSION_HEADER,
   AUTH_TOKEN_NAME,
 } from "@jupiter/core/infra/names";
-import { getHosting } from "#/core/universe";
 import { registerApiClients } from "@jupiter/core/infra/api-clients.server";
 
 import { SERVICE_PROPERTIES } from "~/logic/config.server";
@@ -64,10 +63,7 @@ export default function handleRequest(
           responseHeaders.set(UNIVERSE_HEADER, GLOBAL_PROPERTIES.universe);
           responseHeaders.set(ENV_HEADER, GLOBAL_PROPERTIES.env);
           responseHeaders.set(INSTANCE_HEADER, GLOBAL_PROPERTIES.instance);
-          responseHeaders.set(
-            HOSTING_HEADER,
-            getHosting(GLOBAL_PROPERTIES.universe),
-          );
+          responseHeaders.set(HOSTING_HEADER, GLOBAL_PROPERTIES.hosting);
           responseHeaders.set(VERSION_HEADER, GLOBAL_PROPERTIES.version);
           responseHeaders.set("X-Frame-Options", "DENY");
 

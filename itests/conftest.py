@@ -3,10 +3,24 @@
 import os
 import re
 import uuid
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import pytest
 import validators
+from jupiter_webapi_client.api.application.init import sync_detailed as init_sync
+from jupiter_webapi_client.api.test_helper.remove_all import (
+    sync_detailed as remove_all_sync,
+)
+from jupiter_webapi_client.client import AuthenticatedClient
+from jupiter_webapi_client.models.init_args import InitArgs
+from jupiter_webapi_client.models.init_result import InitResult
+from jupiter_webapi_client.models.remove_all_args import RemoveAllArgs
+from jupiter_webapi_client.models.workspace_feature import WorkspaceFeature
+
+from itests.helpers import get_parsed_from_response
+
+_FAKE_TOKEN = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTczNjI5MjEyNH0."  # nosec
 
 
 @pytest.fixture(scope="session")
@@ -43,6 +57,46 @@ class TestUser:
 def new_random_user() -> TestUser:
     """Create a new random test user."""
     return TestUser.new_random()
+
+
+@pytest.fixture()
+def an_earlier_user(webapi_url: str) -> Iterator[TestUser]:
+    """A user who signed up before the test's own.
+
+    The first user an instance ever has is its admin, and an admin can't close
+    their account. A test that closes the account of the user it made would be
+    refused if that user were the first, so it asks for this one, which takes
+    the role instead. It must be set up before the test's own user.
+    """
+    earlier = TestUser.new_random()
+    init_response = init_sync(
+        client=AuthenticatedClient(base_url=webapi_url, token=_FAKE_TOKEN),
+        body=InitArgs(
+            user_email_address=earlier.email,
+            user_name=earlier.name,
+            user_timezone="UTC",
+            user_feature_flags=[],
+            auth_password=earlier.password,
+            auth_password_repeat=earlier.password,
+            user_birthday="12 Sep",
+            user_birth_year=1990,
+            workspace_name="Earlier Workspace",
+            workspace_root_aspect_name="Root Aspect",
+            workspace_first_schedule_stream_name="Life",
+            workspace_feature_flags=[WorkspaceFeature.TODO_TASK],
+        ),
+    )
+    if init_response.status_code != 200:
+        raise Exception(init_response.content)
+
+    earlier_client = AuthenticatedClient(
+        base_url=webapi_url,
+        token=get_parsed_from_response(InitResult, init_response).auth_token_ext,
+    )
+    try:
+        yield earlier
+    finally:
+        remove_all_sync(client=earlier_client, body=RemoveAllArgs())
 
 
 @pytest.fixture(autouse=True, scope="session")

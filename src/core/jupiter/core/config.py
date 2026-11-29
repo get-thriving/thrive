@@ -35,6 +35,7 @@ from jupiter.core.common.search.mutation_log_record import SearchMutationLogReco
 from jupiter.core.common.search.storage_engine import SearchStorageEngine
 from jupiter.core.common.sub.images.image_store import ImageStore
 from jupiter.core.common.sub.locations.resolver.resolver import LocationResolver
+from jupiter.core.common.url_path import UrlPath, UrlPathDatabaseDecoder
 from jupiter.core.env import Env
 from jupiter.core.features import UserFeature, WorkspaceFeature
 from jupiter.core.hosting import Hosting
@@ -43,6 +44,7 @@ from jupiter.core.universe import Universe
 from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLinkRepository,
 )
+from jupiter.core.users.role import UserRole
 from jupiter.core.users.root import User
 from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.auth.auth_token import AuthToken
@@ -108,6 +110,8 @@ class JupiterGlobalProperties(GlobalProperties):
     public_name: str
     description: str
     universe: Universe
+    # How the instance is hosted. The universe says it, unless `HOSTING` does.
+    hosting: Hosting
     env: Env
     instance: Instance
     version: AppVersion
@@ -116,6 +120,8 @@ class JupiterGlobalProperties(GlobalProperties):
     telemetry: JupiterTelemetry
     crm_backend: JupiterCrmBackend
     location_resolver: JupiterLocationResolver
+    # The page of the web UI where an invite is taken up, for links to it.
+    webui_invite_path: UrlPath
 
     def allows(
         self, only_for: list[EnumValue] | None, excluded: list[EnumValue] | None
@@ -126,7 +132,7 @@ class JupiterGlobalProperties(GlobalProperties):
                 if isinstance(filter_val, Env):
                     return self.env == filter_val
                 elif isinstance(filter_val, Hosting):
-                    return self.universe.hosting == filter_val
+                    return self.hosting == filter_val
                 else:
                     raise Exception(f"Invalid filter type: {type(filter_val)}")
         if excluded is not None:
@@ -134,7 +140,7 @@ class JupiterGlobalProperties(GlobalProperties):
                 if isinstance(filter_val, Env):
                     return self.env != filter_val
                 elif isinstance(filter_val, Hosting):
-                    return self.universe.hosting != filter_val
+                    return self.hosting != filter_val
                 else:
                     raise Exception(f"Invalid filter type: {type(filter_val)}")
         return True
@@ -148,6 +154,39 @@ def load_config_project_env(config_project_path: Path) -> None:
         dotenv.load_dotenv(
             dotenv_path=config_project_secrets_path, verbose=True, override=True
         )
+
+
+def effective_hosting(universe: Universe, configured: str | None) -> Hosting:
+    """The hosting an instance really has, given what it was set to.
+
+    The universe says how it is hosted, unless `HOSTING` was set, which is how a
+    development instance is made to behave as hosted or self-hosted. Left empty,
+    it is what the universe says.
+    """
+    if configured is None or configured == "":
+        return universe.hosting
+    try:
+        return Hosting(configured)
+    except ValueError as err:
+        allowed = ", ".join(h.value for h in Hosting)
+        raise Exception(
+            f"Invalid HOSTING '{configured}', expected one of: {allowed}"
+        ) from err
+
+
+def effective_auth_provider(
+    configured: JupiterAuthProvider, hosting: Hosting
+) -> JupiterAuthProvider:
+    """The auth provider an instance really uses, given what it was set to.
+
+    A self-hosted instance is for the people its admin invites, who sign in with
+    a password. Google and Apple are not for it, whatever `AUTH_PROVIDER` says,
+    and everything that asks for the provider (the sign-in buttons, the
+    authorisation urls, the services that create or log in a user) follows.
+    """
+    if hosting == Hosting.SELF_HOSTED:
+        return JupiterAuthProvider.LOCAL
+    return configured
 
 
 def build_global_properties() -> JupiterGlobalProperties:
@@ -180,7 +219,11 @@ def build_global_properties() -> JupiterGlobalProperties:
     else:
         instance = Instance(cast(str, os.getenv("INSTANCE")))
     version = AppVersion(cast(str, os.getenv("VERSION")))
-    auth_provider = JupiterAuthProvider(cast(str, os.getenv("AUTH_PROVIDER", "local")))
+    hosting = effective_hosting(universe, os.getenv("HOSTING"))
+    auth_provider = effective_auth_provider(
+        JupiterAuthProvider(cast(str, os.getenv("AUTH_PROVIDER", "local"))),
+        hosting,
+    )
     email_verification_strategy = JupiterEmailVerificationStrategy(
         cast(str, os.getenv("EMAIL_VERIFICATION_STRATEGY", "none"))
     )
@@ -190,9 +233,14 @@ def build_global_properties() -> JupiterGlobalProperties:
         cast(str, os.getenv("LOCATION_RESOLVER", "noop"))
     )
 
+    webui_invite_path = UrlPathDatabaseDecoder().from_raw_str(
+        cast(str, os.getenv("WEBUI_INVITE_PATH"))
+    )
+
     return JupiterGlobalProperties(
         public_name=public_name,
         universe=universe,
+        hosting=hosting,
         env=env,
         instance=instance,
         description=description,
@@ -202,6 +250,7 @@ def build_global_properties() -> JupiterGlobalProperties:
         telemetry=telemetry,
         crm_backend=crm_backend,
         location_resolver=location_resolver,
+        webui_invite_path=webui_invite_path,
     )
 
 
@@ -414,6 +463,9 @@ class JupiterLoggedInMutationContext(LoggedInMutationContext):
                 if isinstance(filter_val, UserFeature):
                     if not self.user.is_feature_available(filter_val):
                         return filter_val
+                elif isinstance(filter_val, UserRole):
+                    if self.user.role != filter_val:
+                        return filter_val
                 elif isinstance(filter_val, WorkspaceFeature):
                     if not self.workspace.is_feature_available(filter_val):
                         return filter_val
@@ -421,6 +473,9 @@ class JupiterLoggedInMutationContext(LoggedInMutationContext):
                     for feature in filter_val:
                         if isinstance(feature, UserFeature):
                             if not self.user.is_feature_available(feature):
+                                return feature
+                        elif isinstance(feature, UserRole):
+                            if self.user.role != feature:
                                 return feature
                         elif isinstance(feature, WorkspaceFeature):
                             if not self.workspace.is_feature_available(feature):
@@ -481,6 +536,9 @@ class JupiterLoggedInReadonlyContext(LoggedInReadonlyContext):
                 if isinstance(filter_val, UserFeature):
                     if not self.user.is_feature_available(filter_val):
                         return filter_val
+                elif isinstance(filter_val, UserRole):
+                    if self.user.role != filter_val:
+                        return filter_val
                 elif isinstance(filter_val, WorkspaceFeature):
                     if not self.workspace.is_feature_available(filter_val):
                         return filter_val
@@ -488,6 +546,9 @@ class JupiterLoggedInReadonlyContext(LoggedInReadonlyContext):
                     for feature in filter_val:
                         if isinstance(feature, UserFeature):
                             if not self.user.is_feature_available(feature):
+                                return feature
+                        elif isinstance(feature, UserRole):
+                            if self.user.role != feature:
                                 return feature
                         elif isinstance(feature, WorkspaceFeature):
                             if not self.workspace.is_feature_available(feature):

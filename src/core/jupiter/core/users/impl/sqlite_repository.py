@@ -43,6 +43,11 @@ class SqliteUserRepository(SqliteRootEntityRepository[User], UserRepository):
             not_found_err_cls=UserNotFoundError,
         )
 
+    async def has_any(self) -> bool:
+        """Whether there is any user at all, archived ones included."""
+        query_stmt = select(self._table.c.ref_id).limit(1)
+        return (await self._connection.execute(query_stmt)).first() is not None
+
     async def load_by_email_address(self, email_address: EmailAddress) -> User:
         """Retrieve a user by their email address."""
         query_stmt = select(self._table).where(

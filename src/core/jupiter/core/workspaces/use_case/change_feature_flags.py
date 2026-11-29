@@ -1,9 +1,6 @@
 """Change the workspace feature flags."""
 
-from typing import cast
-
 from jupiter.core.config import (
-    JupiterGlobalProperties,
     JupiterLoggedInMutationContext,
     JupiterTransactionalLoggedInMutationUseCase,
 )
@@ -43,9 +40,7 @@ class WorkspaceChangeFeatureFlagsUseCase(
         """Execute the command's action."""
         workspace = context.workspace
         # TODO(horia141): params
-        _, feature_flags_controls = infer_feature_flag_controls(
-            cast(JupiterGlobalProperties, self._global_properties)
-        )
+        _, feature_flags_controls = infer_feature_flag_controls(self._global_properties)
         workspace_feature_flags = {}
         for feature_flag in WorkspaceFeature:
             workspace_feature_flags[feature_flag] = feature_flag in args.feature_flags

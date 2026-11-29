@@ -36,6 +36,23 @@ from .acknowledge_access_invite_args import AcknowledgeAccessInviteArgs
 from .acknowledge_access_invite_result import AcknowledgeAccessInviteResult
 from .add_local_auth_args import AddLocalAuthArgs
 from .add_local_auth_result import AddLocalAuthResult
+from .admin_create_invite_args import AdminCreateInviteArgs
+from .admin_create_invite_result import AdminCreateInviteResult
+from .admin_domain import AdminDomain
+from .admin_find_invites_args import AdminFindInvitesArgs
+from .admin_find_invites_result import AdminFindInvitesResult
+from .admin_find_users_args import AdminFindUsersArgs
+from .admin_find_users_result import AdminFindUsersResult
+from .admin_invite_summary import AdminInviteSummary
+from .admin_load_invite_args import AdminLoadInviteArgs
+from .admin_load_invite_result import AdminLoadInviteResult
+from .admin_load_user_args import AdminLoadUserArgs
+from .admin_load_user_result import AdminLoadUserResult
+from .admin_remove_user_args import AdminRemoveUserArgs
+from .admin_revoke_invite_args import AdminRevokeInviteArgs
+from .admin_user_details import AdminUserDetails
+from .admin_user_details_feature_flags import AdminUserDetailsFeatureFlags
+from .admin_user_summary import AdminUserSummary
 from .api_key_archive_args import APIKeyArchiveArgs
 from .api_key_create_args import APIKeyCreateArgs
 from .api_key_create_result import APIKeyCreateResult
@@ -541,6 +558,10 @@ from .inbox_task_update_result import InboxTaskUpdateResult
 from .inbox_tasks_summary import InboxTasksSummary
 from .indexed_location import IndexedLocation
 from .init_args import InitArgs
+from .init_create_first_user_args import InitCreateFirstUserArgs
+from .init_create_first_user_result import InitCreateFirstUserResult
+from .init_create_user_invite_args import InitCreateUserInviteArgs
+from .init_create_user_invite_result import InitCreateUserInviteResult
 from .init_create_user_local_args import InitCreateUserLocalArgs
 from .init_create_user_local_result import InitCreateUserLocalResult
 from .init_create_user_or_login_apple_args import InitCreateUserOrLoginAppleArgs
@@ -551,7 +572,11 @@ from .init_create_user_or_login_google_native_args import InitCreateUserOrLoginG
 from .init_create_user_or_login_google_result import InitCreateUserOrLoginGoogleResult
 from .init_create_workspace_args import InitCreateWorkspaceArgs
 from .init_create_workspace_result import InitCreateWorkspaceResult
+from .init_load_user_invite_args import InitLoadUserInviteArgs
+from .init_load_user_invite_result import InitLoadUserInviteResult
 from .init_result import InitResult
+from .invite import Invite
+from .invite_status import InviteStatus
 from .invite_users_to_entity_args import InviteUsersToEntityArgs
 from .invite_users_to_entity_result import InviteUsersToEntityResult
 from .invocation_history_entry import InvocationHistoryEntry
@@ -899,6 +924,7 @@ from .planned_time_and_effort_summary_hours_by_feasability import PlannedTimeAnd
 from .planned_time_and_effort_summary_score_by_feasability import PlannedTimeAndEffortSummaryScoreByFeasability
 from .principal_type import PrincipalType
 from .prm import PRM
+from .promote_to_admin_args import PromoteToAdminArgs
 from .publish_domain import PublishDomain
 from .publish_entity import PublishEntity
 from .publish_entity_activate_args import PublishEntityActivateArgs
@@ -1347,6 +1373,7 @@ from .user_feature_flags_controls_controls import UserFeatureFlagsControlsContro
 from .user_light import UserLight
 from .user_load_args import UserLoadArgs
 from .user_load_result import UserLoadResult
+from .user_role import UserRole
 from .user_score import UserScore
 from .user_score_at_date import UserScoreAtDate
 from .user_score_history import UserScoreHistory
@@ -1466,6 +1493,23 @@ __all__ = (
     "AcknowledgeAccessInviteResult",
     "AddLocalAuthArgs",
     "AddLocalAuthResult",
+    "AdminCreateInviteArgs",
+    "AdminCreateInviteResult",
+    "AdminDomain",
+    "AdminFindInvitesArgs",
+    "AdminFindInvitesResult",
+    "AdminFindUsersArgs",
+    "AdminFindUsersResult",
+    "AdminInviteSummary",
+    "AdminLoadInviteArgs",
+    "AdminLoadInviteResult",
+    "AdminLoadUserArgs",
+    "AdminLoadUserResult",
+    "AdminRemoveUserArgs",
+    "AdminRevokeInviteArgs",
+    "AdminUserDetails",
+    "AdminUserDetailsFeatureFlags",
+    "AdminUserSummary",
     "APIKeyArchiveArgs",
     "APIKeyCreateArgs",
     "APIKeyCreateResult",
@@ -1971,6 +2015,10 @@ __all__ = (
     "InboxTaskUpdateResult",
     "IndexedLocation",
     "InitArgs",
+    "InitCreateFirstUserArgs",
+    "InitCreateFirstUserResult",
+    "InitCreateUserInviteArgs",
+    "InitCreateUserInviteResult",
     "InitCreateUserLocalArgs",
     "InitCreateUserLocalResult",
     "InitCreateUserOrLoginAppleArgs",
@@ -1981,7 +2029,11 @@ __all__ = (
     "InitCreateUserOrLoginGoogleResult",
     "InitCreateWorkspaceArgs",
     "InitCreateWorkspaceResult",
+    "InitLoadUserInviteArgs",
+    "InitLoadUserInviteResult",
     "InitResult",
+    "Invite",
+    "InviteStatus",
     "InviteUsersToEntityArgs",
     "InviteUsersToEntityResult",
     "InvocationHistoryEntry",
@@ -2311,6 +2363,7 @@ __all__ = (
     "PlannedTimeAndEffortSummaryScoreByFeasability",
     "PrincipalType",
     "PRM",
+    "PromoteToAdminArgs",
     "PublishDomain",
     "PublishEntity",
     "PublishEntityActivateArgs",
@@ -2747,6 +2800,7 @@ __all__ = (
     "UserLight",
     "UserLoadArgs",
     "UserLoadResult",
+    "UserRole",
     "UserScore",
     "UserScoreAtDate",
     "UserScoreHistory",
