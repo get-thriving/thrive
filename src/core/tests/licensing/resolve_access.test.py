@@ -20,22 +20,22 @@ from jupiter.core.features import UserFeatureFlagsControls
 from jupiter.core.hosting import Hosting
 from jupiter.core.licensing.access import Access
 from jupiter.core.licensing.access_state import AccessState
+from jupiter.core.licensing.channel import LicenseChannel
 from jupiter.core.licensing.domain import LicenseDomain
+from jupiter.core.licensing.grace_days import LicenseGraceDays
+from jupiter.core.licensing.holder_kind import LicenseHolderKind
 from jupiter.core.licensing.impl.sqlite_repository import (
     SqliteLicenseDomainRepository,
     SqliteLicenseRepository,
 )
+from jupiter.core.licensing.jti import LicenseJti
+from jupiter.core.licensing.kid import LicenseKid
 from jupiter.core.licensing.license import License, LicenseRepository
-from jupiter.core.licensing.license_channel import LicenseChannel
-from jupiter.core.licensing.license_grace_days import LicenseGraceDays
-from jupiter.core.licensing.license_holder_kind import LicenseHolderKind
-from jupiter.core.licensing.license_jti import LicenseJti
-from jupiter.core.licensing.license_kid import LicenseKid
-from jupiter.core.licensing.license_seats import LicenseSeats
-from jupiter.core.licensing.license_source import LicenseSource
-from jupiter.core.licensing.license_token_text import LicenseTokenText
 from jupiter.core.licensing.licensee_name import LicenseeName
+from jupiter.core.licensing.seats import LicenseSeats
 from jupiter.core.licensing.service.resolve_access import ResolveAccessService
+from jupiter.core.licensing.source import LicenseSource
+from jupiter.core.licensing.token_text import LicenseTokenText
 from jupiter.core.users.impl.sqlite_repository import SqliteUserRepository
 from jupiter.core.users.name import UserName
 from jupiter.core.users.role import UserRole

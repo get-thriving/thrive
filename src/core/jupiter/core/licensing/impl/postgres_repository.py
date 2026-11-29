@@ -1,14 +1,14 @@
 """PostgreSQL variant — see `sqlite_repository.py` for SQLite."""
 
 from jupiter.core.licensing.domain import LicenseDomain, LicenseDomainRepository
+from jupiter.core.licensing.holder_kind import LicenseHolderKind
 from jupiter.core.licensing.license import (
     License,
     LicenseAlreadyExistsError,
     LicenseNotFoundError,
     LicenseRepository,
 )
-from jupiter.core.licensing.license_holder_kind import LicenseHolderKind
-from jupiter.core.licensing.license_status import LicenseStatus
+from jupiter.core.licensing.status import LicenseStatus
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.realm.realm import RealmCodecRegistry
 from jupiter.framework.storage.postgres.repository import (

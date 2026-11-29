@@ -5,16 +5,16 @@ from typing import Final
 
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.licensing.access_state import AccessState
-from jupiter.core.licensing.license_channel import LicenseChannel
-from jupiter.core.licensing.license_grace_days import LicenseGraceDays
-from jupiter.core.licensing.license_holder_kind import LicenseHolderKind
-from jupiter.core.licensing.license_jti import LicenseJti
-from jupiter.core.licensing.license_kid import LicenseKid
-from jupiter.core.licensing.license_seats import LicenseSeats
-from jupiter.core.licensing.license_source import LicenseSource
-from jupiter.core.licensing.license_status import LicenseStatus
-from jupiter.core.licensing.license_token_text import LicenseTokenText
+from jupiter.core.licensing.channel import LicenseChannel
+from jupiter.core.licensing.grace_days import LicenseGraceDays
+from jupiter.core.licensing.holder_kind import LicenseHolderKind
+from jupiter.core.licensing.jti import LicenseJti
+from jupiter.core.licensing.kid import LicenseKid
 from jupiter.core.licensing.licensee_name import LicenseeName
+from jupiter.core.licensing.seats import LicenseSeats
+from jupiter.core.licensing.source import LicenseSource
+from jupiter.core.licensing.status import LicenseStatus
+from jupiter.core.licensing.token_text import LicenseTokenText
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_name import EntityName
 from jupiter.framework.base.timestamp import Timestamp

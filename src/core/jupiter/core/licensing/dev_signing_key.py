@@ -9,7 +9,7 @@ nowhere else (ADR 0024).
 
 from typing import Final
 
-from jupiter.core.licensing.license_kid import LicenseKid
+from jupiter.core.licensing.kid import LicenseKid
 
 DEV_LICENSE_KID: Final[LicenseKid] = LicenseKid("dev-1")
 

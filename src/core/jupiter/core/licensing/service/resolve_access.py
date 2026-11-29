@@ -6,8 +6,8 @@ from jupiter.core.hosting import Hosting
 from jupiter.core.licensing.access import Access
 from jupiter.core.licensing.access_state import AccessState
 from jupiter.core.licensing.domain import LicenseDomain
+from jupiter.core.licensing.holder_kind import LicenseHolderKind
 from jupiter.core.licensing.license import License, LicenseRepository
-from jupiter.core.licensing.license_holder_kind import LicenseHolderKind
 from jupiter.core.users.category import UserCategory
 from jupiter.core.users.root import User
 from jupiter.framework.base.timestamp import Timestamp

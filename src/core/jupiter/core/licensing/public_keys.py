@@ -7,7 +7,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from jupiter.core.env import Env
 from jupiter.core.licensing.dev_signing_key import DEV_LICENSE_KID
-from jupiter.core.licensing.license_kid import LicenseKid
+from jupiter.core.licensing.kid import LicenseKid
 
 # The public half of `dev_signing_key.py`.
 _DEV_PUBLIC_KEY_PEM: Final[

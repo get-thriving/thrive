@@ -1,8 +1,8 @@
 """Where a user or an instance stands with its license, and what that gives."""
 
 from jupiter.core.licensing.access_state import AccessState
-from jupiter.core.licensing.license_seats import LicenseSeats
 from jupiter.core.licensing.licensee_name import LicenseeName
+from jupiter.core.licensing.seats import LicenseSeats
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.value import CompositeValue, value
 

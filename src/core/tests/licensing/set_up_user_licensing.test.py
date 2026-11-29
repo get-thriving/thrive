@@ -8,7 +8,9 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import jupiter.core
+from jupiter.core.licensing.channel import LicenseChannel
 from jupiter.core.licensing.domain import LicenseDomain
+from jupiter.core.licensing.holder_kind import LicenseHolderKind
 from jupiter.core.licensing.impl.sqlite_repository import (
     SqliteLicenseDomainRepository,
     SqliteLicenseRepository,
@@ -19,14 +21,12 @@ from jupiter.core.licensing.license import (
     License,
     LicenseRepository,
 )
-from jupiter.core.licensing.license_channel import LicenseChannel
-from jupiter.core.licensing.license_holder_kind import LicenseHolderKind
-from jupiter.core.licensing.license_seats import LicenseSeats
-from jupiter.core.licensing.license_source import LicenseSource
-from jupiter.core.licensing.license_status import LicenseStatus
+from jupiter.core.licensing.seats import LicenseSeats
 from jupiter.core.licensing.service.set_up_user_licensing import (
     SetUpUserLicensingService,
 )
+from jupiter.core.licensing.source import LicenseSource
+from jupiter.core.licensing.status import LicenseStatus
 from jupiter.core.users.impl.sqlite_repository import SqliteUserRepository
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.mutation_id import MutationId

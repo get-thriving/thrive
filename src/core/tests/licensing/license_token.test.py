@@ -10,23 +10,23 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.env import Env
+from jupiter.core.licensing.channel import LicenseChannel
+from jupiter.core.licensing.claims import LicenseClaims
 from jupiter.core.licensing.dev_signing_key import (
     DEV_LICENSE_KID,
     DEV_LICENSE_SIGNING_KEY_PEM,
 )
+from jupiter.core.licensing.grace_days import LicenseGraceDays
+from jupiter.core.licensing.holder_kind import LicenseHolderKind
 from jupiter.core.licensing.invalid_license_token_error import (
     InvalidLicenseTokenError,
 )
-from jupiter.core.licensing.license_channel import LicenseChannel
-from jupiter.core.licensing.license_claims import LicenseClaims
-from jupiter.core.licensing.license_grace_days import LicenseGraceDays
-from jupiter.core.licensing.license_holder_kind import LicenseHolderKind
-from jupiter.core.licensing.license_jti import LicenseJti
-from jupiter.core.licensing.license_kid import LicenseKid
-from jupiter.core.licensing.license_seats import LicenseSeats
-from jupiter.core.licensing.license_token_text import LicenseTokenText
+from jupiter.core.licensing.jti import LicenseJti
+from jupiter.core.licensing.kid import LicenseKid
 from jupiter.core.licensing.licensee_name import LicenseeName
 from jupiter.core.licensing.public_keys import trusted_public_keys
+from jupiter.core.licensing.seats import LicenseSeats
+from jupiter.core.licensing.token_text import LicenseTokenText
 from jupiter.core.licensing.verified_license import VerifiedLicense
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.timestamp import Timestamp

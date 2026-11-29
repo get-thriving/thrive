@@ -4,14 +4,16 @@ from collections.abc import Mapping
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from jupiter.core.licensing.claims import LicenseClaims
 from jupiter.core.licensing.invalid_license_token_error import (
     InvalidLicenseTokenError,
 )
-from jupiter.core.licensing.license_claims import LicenseClaims
-from jupiter.core.licensing.license_issuer_name import LICENSE_ISSUER
-from jupiter.core.licensing.license_kid import LicenseKid
-from jupiter.core.licensing.license_token_algorithm import LICENSE_TOKEN_ALGORITHM
-from jupiter.core.licensing.license_token_text import LicenseTokenText
+from jupiter.core.licensing.kid import LicenseKid
+from jupiter.core.licensing.token_text import (
+    LICENSE_ISSUER,
+    LICENSE_TOKEN_ALGORITHM,
+    LicenseTokenText,
+)
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.realm.realm import DatabaseRealm, only_in_realm
 from jupiter.framework.value import CompositeValue, value

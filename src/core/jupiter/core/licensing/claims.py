@@ -5,15 +5,15 @@ from typing import Final
 
 import pendulum
 from jupiter.core.common.email_address import EmailAddress
+from jupiter.core.licensing.channel import LicenseChannel
+from jupiter.core.licensing.grace_days import LicenseGraceDays
+from jupiter.core.licensing.holder_kind import LicenseHolderKind
 from jupiter.core.licensing.invalid_license_token_error import (
     InvalidLicenseTokenError,
 )
-from jupiter.core.licensing.license_channel import LicenseChannel
-from jupiter.core.licensing.license_grace_days import LicenseGraceDays
-from jupiter.core.licensing.license_holder_kind import LicenseHolderKind
-from jupiter.core.licensing.license_jti import LicenseJti
-from jupiter.core.licensing.license_seats import LicenseSeats
+from jupiter.core.licensing.jti import LicenseJti
 from jupiter.core.licensing.licensee_name import LicenseeName
+from jupiter.core.licensing.seats import LicenseSeats
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.errors import InputValidationError

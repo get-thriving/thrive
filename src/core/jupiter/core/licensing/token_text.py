@@ -5,10 +5,8 @@ from typing import Final
 import jwt
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
-from jupiter.core.licensing.license_claims import LicenseClaims
-from jupiter.core.licensing.license_issuer_name import LICENSE_ISSUER
-from jupiter.core.licensing.license_kid import LicenseKid
-from jupiter.core.licensing.license_token_algorithm import LICENSE_TOKEN_ALGORITHM
+from jupiter.core.licensing.claims import LicenseClaims
+from jupiter.core.licensing.kid import LicenseKid
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.realm.standard import (
     PrimitiveAtomicValueDatabaseDecoder,
@@ -17,6 +15,11 @@ from jupiter.framework.realm.standard import (
 from jupiter.framework.value import AtomicValue, hashable_value
 
 _MAX_LENGTH: Final[int] = 8000
+
+# Who signs licenses, as the `iss` claim says.
+LICENSE_ISSUER: Final[str] = "get-thriving.com"
+# How licenses are signed, as the `alg` header says.
+LICENSE_TOKEN_ALGORITHM: Final[str] = "EdDSA"
 
 
 @hashable_value

@@ -1,8 +1,8 @@
 """Set up what a new user has to do with licensing."""
 
 from jupiter.core.licensing.domain import LicenseDomain
+from jupiter.core.licensing.holder_kind import LicenseHolderKind
 from jupiter.core.licensing.license import License, LicenseRepository
-from jupiter.core.licensing.license_holder_kind import LicenseHolderKind
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.context import DomainContext
 from jupiter.framework.storage.repository import DomainUnitOfWork
