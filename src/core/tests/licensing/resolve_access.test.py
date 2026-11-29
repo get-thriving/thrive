@@ -35,7 +35,7 @@ from jupiter.core.licensing.license_seats import LicenseSeats
 from jupiter.core.licensing.license_source import LicenseSource
 from jupiter.core.licensing.license_token_text import LicenseTokenText
 from jupiter.core.licensing.licensee_name import LicenseeName
-from jupiter.core.licensing.resolver import AccessResolver
+from jupiter.core.licensing.service.resolve_access import ResolveAccessService
 from jupiter.core.users.impl.sqlite_repository import SqliteUserRepository
 from jupiter.core.users.name import UserName
 from jupiter.core.users.role import UserRole
@@ -207,11 +207,11 @@ async def _world() -> AsyncIterator[_World]:
 
 def _run(
     hosting: Hosting,
-    scenario: Callable[[_World, AccessResolver], Awaitable[Access]],
+    scenario: Callable[[_World, ResolveAccessService], Awaitable[Access]],
 ) -> Access:
     async def go() -> Access:
         async with _world() as world:
-            return await scenario(world, AccessResolver(hosting))
+            return await scenario(world, ResolveAccessService(hosting))
 
     return asyncio.run(go())
 
@@ -221,11 +221,11 @@ def _access_of(
     user_age_days: float,
     setup: Callable[[_World, User], Awaitable[None]] | None = None,
 ) -> Access:
-    async def scenario(world: _World, resolver: AccessResolver) -> Access:
+    async def scenario(world: _World, service: ResolveAccessService) -> Access:
         user = await world.user(user_age_days)
         if setup is not None:
             await setup(world, user)
-        return await resolver.resolve(world.uow, user, _NOW)
+        return await service.do_it(world.uow, user, _NOW)
 
     return _run(hosting, scenario)
 
@@ -278,12 +278,12 @@ class TestInitialLicense:
     def test_a_hosted_license_follows_each_user(self) -> None:
         """On hosted, a newcomer has their own 30 days, whoever came first."""
 
-        async def scenario(world: _World, resolver: AccessResolver) -> Access:
+        async def scenario(world: _World, service: ResolveAccessService) -> Access:
             old = await world.user(400)
             await world.initial(old, LicenseHolderKind.USER, days_ago=400)
             newcomer = await world.user(1)
             await world.initial(newcomer, LicenseHolderKind.USER, days_ago=1)
-            return await resolver.resolve(world.uow, newcomer, _NOW)
+            return await service.do_it(world.uow, newcomer, _NOW)
 
         assert _run(Hosting.HOSTED_GLOBAL, scenario).state == AccessState.TRIAL
 
@@ -293,11 +293,11 @@ class TestInitialLicense:
     ) -> None:
         """A newcomer joins the instance's license, which does not start over."""
 
-        async def scenario(world: _World, resolver: AccessResolver) -> Access:
+        async def scenario(world: _World, service: ResolveAccessService) -> Access:
             first = await world.user(40)
             await world.initial(first, LicenseHolderKind.INSTANCE, days_ago=40)
             newcomer = await world.user(1)
-            return await resolver.resolve(world.uow, newcomer, _NOW)
+            return await service.do_it(world.uow, newcomer, _NOW)
 
         assert _run(hosting, scenario).state == AccessState.READ_ONLY
 
@@ -307,11 +307,11 @@ class TestInitialLicense:
     ) -> None:
         """The instance's license is the instance's, not its first user's."""
 
-        async def scenario(world: _World, resolver: AccessResolver) -> Access:
+        async def scenario(world: _World, service: ResolveAccessService) -> Access:
             first = await world.user(5, archived=True)
             await world.initial(first, LicenseHolderKind.INSTANCE, days_ago=5)
             other = await world.user(1)
-            return await resolver.resolve(world.uow, other, _NOW)
+            return await service.do_it(world.uow, other, _NOW)
 
         assert _run(hosting, scenario).state == AccessState.TRIAL
 
@@ -452,11 +452,11 @@ class TestLicense:
     def test_a_hosted_license_belongs_to_one_user(self) -> None:
         """Someone else's license does not license you on hosted."""
 
-        async def scenario(world: _World, resolver: AccessResolver) -> Access:
+        async def scenario(world: _World, service: ResolveAccessService) -> Access:
             other = await world.user(300)
             await world.license(other, holder_kind=LicenseHolderKind.USER)
             me = await world.user(300)
-            return await resolver.resolve(world.uow, me, _NOW)
+            return await service.do_it(world.uow, me, _NOW)
 
         assert _run(Hosting.HOSTED_GLOBAL, scenario).state == AccessState.READ_ONLY
 
@@ -464,11 +464,11 @@ class TestLicense:
     def test_an_instance_license_covers_every_user(self, hosting: Hosting) -> None:
         """Whoever uploaded it, it applies to everybody on the instance."""
 
-        async def scenario(world: _World, resolver: AccessResolver) -> Access:
+        async def scenario(world: _World, service: ResolveAccessService) -> Access:
             admin = await world.user(300)
             await world.license(admin)
             someone_else = await world.user(5)
-            return await resolver.resolve(world.uow, someone_else, _NOW)
+            return await service.do_it(world.uow, someone_else, _NOW)
 
         assert _run(hosting, scenario).state == AccessState.LICENSED
 
@@ -502,9 +502,9 @@ class TestAppStoreReview:
     def test_always_licensed(self, hosting: Hosting) -> None:
         """Even long after anything would have ended."""
 
-        async def scenario(world: _World, resolver: AccessResolver) -> Access:
+        async def scenario(world: _World, service: ResolveAccessService) -> Access:
             reviewer = await world.user(900, app_store_review=True)
-            return await resolver.resolve(world.uow, reviewer, _NOW)
+            return await service.do_it(world.uow, reviewer, _NOW)
 
         access = _run(hosting, scenario)
 

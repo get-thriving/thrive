@@ -12,6 +12,7 @@ export type { OpenAPIConfig } from './core/OpenAPI';
 
 export type { AcceptAccessToEntityArgs } from './models/AcceptAccessToEntityArgs';
 export type { AcceptAccessToEntityResult } from './models/AcceptAccessToEntityResult';
+export type { Access } from './models/Access';
 export type { AccessDomain } from './models/AccessDomain';
 export type { AccessGrant } from './models/AccessGrant';
 export type { AccessInvite } from './models/AccessInvite';

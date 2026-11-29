@@ -1,4 +1,4 @@
-"""Working out where a user stands with their license."""
+"""Work out where a user stands with their license."""
 
 from typing import Final
 
@@ -14,7 +14,7 @@ from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.storage.repository import DomainUnitOfWork
 
 
-class AccessResolver:
+class ResolveAccessService:
     """Works out where a user stands with their license, never over the network.
 
     How it looks is decided by how the deployment is hosted:
@@ -37,7 +37,7 @@ class AccessResolver:
         """Constructor."""
         self._hosting = hosting
 
-    async def resolve(
+    async def do_it(
         self, uow: DomainUnitOfWork, user: User, right_now: Timestamp
     ) -> Access:
         """Where the user stands with their license, at the time."""

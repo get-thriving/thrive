@@ -1,7 +1,5 @@
 """What a license says."""
 
-from dataclasses import dataclass
-
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.licensing.license_channel import LicenseChannel
 from jupiter.core.licensing.license_grace_days import LicenseGraceDays
@@ -12,10 +10,13 @@ from jupiter.core.licensing.licensee_name import LicenseeName
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.errors import InputValidationError
+from jupiter.framework.realm.realm import DatabaseRealm, only_in_realm
+from jupiter.framework.value import CompositeValue, value
 
 
-@dataclass(frozen=True)
-class LicenseClaims:
+@value
+@only_in_realm(DatabaseRealm)
+class LicenseClaims(CompositeValue):
     """What a signed license says: who holds it, for how long, for how many users.
 
     Validity uses these dates and not the `exp` claim of a JWT, so that a library
@@ -35,7 +36,7 @@ class LicenseClaims:
     licensee_name: LicenseeName | None
     licensee_email: EmailAddress | None
 
-    def __post_init__(self) -> None:
+    def _validate(self) -> None:
         """Check the claims make sense together."""
         if self.holder_kind == LicenseHolderKind.USER:
             if self.holder_user_ref_id is None:

@@ -2,6 +2,7 @@
 
 from .accept_access_to_entity_args import AcceptAccessToEntityArgs
 from .accept_access_to_entity_result import AcceptAccessToEntityResult
+from .access import Access
 from .access_domain import AccessDomain
 from .access_grant import AccessGrant
 from .access_invite import AccessInvite
@@ -1477,6 +1478,7 @@ from .workspace_update_result import WorkspaceUpdateResult
 __all__ = (
     "AcceptAccessToEntityArgs",
     "AcceptAccessToEntityResult",
+    "Access",
     "AccessDomain",
     "AccessGrant",
     "AccessInvite",

@@ -1,15 +1,14 @@
 """Where a user or an instance stands with its license, and what that gives."""
 
-from dataclasses import dataclass
-
 from jupiter.core.licensing.access_state import AccessState
 from jupiter.core.licensing.license_seats import LicenseSeats
 from jupiter.core.licensing.licensee_name import LicenseeName
 from jupiter.framework.base.timestamp import Timestamp
+from jupiter.framework.value import CompositeValue, value
 
 
-@dataclass(frozen=True)
-class Access:
+@value
+class Access(CompositeValue):
     """Where a user or an instance stands with its license.
 
     A license grants everything, and the one everybody starts with lasts 30 days:

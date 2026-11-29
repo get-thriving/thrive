@@ -234,7 +234,7 @@ def test_a_signed_token_that_is_missing_something_is_refused() -> None:
 
 
 def test_an_expired_license_still_verifies() -> None:
-    """Validity is the resolver's business, so that expired ones can be shown."""
+    """Validity is the access service's business, so that expired ones can be shown."""
     claims = LicenseClaims(
         jti=LicenseJti.new_jti(),
         channel=LicenseChannel.SELF_HOSTED,
