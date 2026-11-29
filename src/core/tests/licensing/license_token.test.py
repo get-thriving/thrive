@@ -24,11 +24,10 @@ from jupiter.core.licensing.license_holder_kind import LicenseHolderKind
 from jupiter.core.licensing.license_jti import LicenseJti
 from jupiter.core.licensing.license_kid import LicenseKid
 from jupiter.core.licensing.license_seats import LicenseSeats
-from jupiter.core.licensing.license_token_signer import LicenseTokenSigner
 from jupiter.core.licensing.license_token_text import LicenseTokenText
-from jupiter.core.licensing.license_token_verifier import LicenseTokenVerifier
 from jupiter.core.licensing.licensee_name import LicenseeName
 from jupiter.core.licensing.public_keys import trusted_public_keys
+from jupiter.core.licensing.verified_license import VerifiedLicense
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.errors import InputValidationError
@@ -67,8 +66,14 @@ def _hosted_claims() -> LicenseClaims:
     )
 
 
-def _dev_signer() -> LicenseTokenSigner:
-    return LicenseTokenSigner(DEV_LICENSE_KID, DEV_LICENSE_SIGNING_KEY_PEM)
+def _dev_token(claims: LicenseClaims) -> LicenseTokenText:
+    return LicenseTokenText.from_claims(
+        claims, DEV_LICENSE_KID, DEV_LICENSE_SIGNING_KEY_PEM
+    )
+
+
+def _verify(token: LicenseTokenText, env: Env = Env.LOCAL) -> VerifiedLicense:
+    return VerifiedLicense.from_license_text(token, trusted_public_keys(env))
 
 
 def _new_key_pair() -> tuple[str, Any]:
@@ -94,9 +99,9 @@ def test_a_signed_license_verifies_and_says_what_it_was_signed_with(
     claims: LicenseClaims,
 ) -> None:
     """Signing then verifying gives back the same claims and the key id."""
-    token = _dev_signer().sign(claims)
+    token = _dev_token(claims)
 
-    verified = LicenseTokenVerifier.for_env(Env.LOCAL).verify(token)
+    verified = _verify(token)
 
     assert verified.claims == claims
     assert verified.kid == DEV_LICENSE_KID
@@ -108,70 +113,72 @@ def test_the_committed_dev_key_matches_its_public_half() -> None:
     trusted = trusted_public_keys(Env.LOCAL)
 
     assert DEV_LICENSE_KID in trusted
-    token = _dev_signer().sign(_instance_claims())
-    assert LicenseTokenVerifier(trusted).verify(token).kid == DEV_LICENSE_KID
+    token = _dev_token(_instance_claims())
+    assert VerifiedLicense.from_license_text(token, trusted).kid == DEV_LICENSE_KID
 
 
 def test_a_tampered_token_is_refused() -> None:
     """Changing what a license says, with the signature left alone, fails."""
-    header, payload, signature = str(_dev_signer().sign(_instance_claims())).split(".")
+    header, payload, signature = str(_dev_token(_instance_claims())).split(".")
     changed = _unsegment(payload)
     changed["seats"] = 5000
     forged = LicenseTokenText(".".join([header, _segment(changed), signature]))
 
     with pytest.raises(InvalidLicenseTokenError, match="signature"):
-        LicenseTokenVerifier.for_env(Env.LOCAL).verify(forged)
+        _verify(forged)
 
 
 def test_a_license_signed_by_somebody_else_is_refused() -> None:
     """A key we know by id but with another private half does not verify."""
     other_pem, _ = _new_key_pair()
-    forged = LicenseTokenSigner(DEV_LICENSE_KID, other_pem).sign(_instance_claims())
+    forged = LicenseTokenText.from_claims(
+        _instance_claims(), DEV_LICENSE_KID, other_pem
+    )
 
     with pytest.raises(InvalidLicenseTokenError, match="signature"):
-        LicenseTokenVerifier.for_env(Env.LOCAL).verify(forged)
+        _verify(forged)
 
 
 def test_an_unknown_key_id_is_refused() -> None:
     """A license signed with a key that is not in the registry is refused."""
     other_pem, _ = _new_key_pair()
-    token = LicenseTokenSigner(LicenseKid("not-known-1"), other_pem).sign(
-        _instance_claims()
+    token = LicenseTokenText.from_claims(
+        _instance_claims(), LicenseKid("not-known-1"), other_pem
     )
 
     with pytest.raises(InvalidLicenseTokenError, match="does not trust"):
-        LicenseTokenVerifier.for_env(Env.LOCAL).verify(token)
+        _verify(token)
 
 
 @pytest.mark.parametrize("env", [Env.LOCAL, Env.STAGING])
 def test_development_and_staging_trust_the_dev_key(env: Env) -> None:
     """Dev licenses are good in the places that are not production."""
-    token = _dev_signer().sign(_instance_claims())
+    token = _dev_token(_instance_claims())
 
-    assert LicenseTokenVerifier.for_env(env).verify(token).kid == DEV_LICENSE_KID
+    assert _verify(token, env).kid == DEV_LICENSE_KID
 
 
 def test_a_dev_key_license_is_refused_by_a_production_build() -> None:
     """Production trusts none of the development keys."""
-    token = _dev_signer().sign(_instance_claims())
+    token = _dev_token(_instance_claims())
 
     assert DEV_LICENSE_KID not in trusted_public_keys(Env.PRODUCTION)
     with pytest.raises(InvalidLicenseTokenError, match="does not trust"):
-        LicenseTokenVerifier.for_env(Env.PRODUCTION).verify(token)
+        _verify(token, Env.PRODUCTION)
 
 
-def test_a_verifier_trusts_exactly_the_keys_it_is_given() -> None:
+def test_verifying_trusts_exactly_the_keys_it_is_given() -> None:
     """With a production-like key, its licenses verify and the dev ones do not."""
     prod_pem, prod_public = _new_key_pair()
     prod_kid = LicenseKid("prod-test-1")
-    verifier = LicenseTokenVerifier({prod_kid: prod_public})
+    trusted = {prod_kid: prod_public}
 
-    good = LicenseTokenSigner(prod_kid, prod_pem).sign(_hosted_claims())
-    dev = _dev_signer().sign(_hosted_claims())
+    good = LicenseTokenText.from_claims(_hosted_claims(), prod_kid, prod_pem)
+    dev = _dev_token(_hosted_claims())
 
-    assert verifier.verify(good).kid == prod_kid
+    assert VerifiedLicense.from_license_text(good, trusted).kid == prod_kid
     with pytest.raises(InvalidLicenseTokenError):
-        verifier.verify(dev)
+        VerifiedLicense.from_license_text(dev, trusted)
 
 
 def test_text_that_is_not_a_license_is_refused() -> None:
@@ -179,7 +186,7 @@ def test_text_that_is_not_a_license_is_refused() -> None:
     with pytest.raises(InputValidationError, match="not a license"):
         LicenseTokenText("hello there")
     with pytest.raises(InvalidLicenseTokenError, match="not a license"):
-        LicenseTokenVerifier.for_env(Env.LOCAL).verify(LicenseTokenText("a.b.c"))
+        _verify(LicenseTokenText("a.b.c"))
 
 
 def test_a_token_that_says_another_algorithm_is_refused() -> None:
@@ -194,7 +201,7 @@ def test_a_token_that_says_another_algorithm_is_refused() -> None:
     )
 
     with pytest.raises(InvalidLicenseTokenError, match="not signed in a way"):
-        LicenseTokenVerifier.for_env(Env.LOCAL).verify(forged)
+        _verify(forged)
 
 
 def test_a_license_from_another_issuer_is_refused() -> None:
@@ -212,7 +219,7 @@ def test_a_license_from_another_issuer_is_refused() -> None:
     )
 
     with pytest.raises(InvalidLicenseTokenError):
-        LicenseTokenVerifier.for_env(Env.LOCAL).verify(forged)
+        _verify(forged)
 
 
 def test_a_signed_token_that_is_missing_something_is_refused() -> None:
@@ -230,7 +237,7 @@ def test_a_signed_token_that_is_missing_something_is_refused() -> None:
     )
 
     with pytest.raises(InvalidLicenseTokenError, match="missing something"):
-        LicenseTokenVerifier.for_env(Env.LOCAL).verify(incomplete)
+        _verify(incomplete)
 
 
 def test_an_expired_license_still_verifies() -> None:
@@ -248,9 +255,7 @@ def test_an_expired_license_still_verifies() -> None:
         licensee_email=None,
     )
 
-    verified = LicenseTokenVerifier.for_env(Env.LOCAL).verify(
-        _dev_signer().sign(claims)
-    )
+    verified = _verify(_dev_token(claims))
 
     assert verified.claims == claims
 
@@ -274,4 +279,4 @@ def test_claims_have_to_make_sense_together() -> None:
 def test_a_signer_needs_a_real_ed25519_key() -> None:
     """A bad key in config stops the process at startup."""
     with pytest.raises(Exception, match="not a valid PEM key"):
-        LicenseTokenSigner(DEV_LICENSE_KID, "not a key")
+        LicenseTokenText.from_claims(_instance_claims(), DEV_LICENSE_KID, "not a key")

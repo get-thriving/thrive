@@ -2,6 +2,13 @@
 
 from typing import Final
 
+import jwt
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import load_pem_private_key
+from jupiter.core.licensing.license_claims import LicenseClaims
+from jupiter.core.licensing.license_issuer_name import LICENSE_ISSUER
+from jupiter.core.licensing.license_kid import LicenseKid
+from jupiter.core.licensing.license_token_algorithm import LICENSE_TOKEN_ALGORITHM
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.realm.standard import (
     PrimitiveAtomicValueDatabaseDecoder,
@@ -17,7 +24,8 @@ class LicenseTokenText(AtomicValue[str]):
     """A signed license, as a JWT in its compact form.
 
     This is also the content of a `.thrive-license` file. It says nothing
-    about whether the signature is good: only `LicenseTokenVerifier` does.
+    about whether the signature is good: only `VerifiedLicense.from_license_text`
+    does.
     """
 
     the_token: str
@@ -27,6 +35,33 @@ class LicenseTokenText(AtomicValue[str]):
             raise InputValidationError("This is not a license")
         if self.the_token.count(".") != 2 or any(c.isspace() for c in self.the_token):
             raise InputValidationError("This is not a license")
+
+    @staticmethod
+    def from_claims(
+        claims: LicenseClaims, kid: LicenseKid, private_key_pem: str
+    ) -> "LicenseTokenText":
+        """Sign what a license says with an Ed25519 key, given in PEM.
+
+        Only the hosted deployment holds a signing key that counts, and only its
+        WebAPI and crons load it, from config. In development there is a key
+        committed to the repository for signing development licenses.
+
+        Fails if the key is not an Ed25519 private key.
+        """
+        try:
+            key = load_pem_private_key(private_key_pem.encode("utf-8"), password=None)
+        except (ValueError, TypeError) as err:
+            raise Exception("The license signing key is not a valid PEM key") from err
+        if not isinstance(key, Ed25519PrivateKey):
+            raise Exception("The license signing key has to be an Ed25519 key")
+        payload = {**claims.to_token_payload(), "iss": LICENSE_ISSUER}
+        token = jwt.encode(
+            payload,
+            key,
+            algorithm=LICENSE_TOKEN_ALGORITHM,
+            headers={"kid": str(kid)},
+        )
+        return LicenseTokenText(token)
 
     def __str__(self) -> str:
         """The string representation."""
