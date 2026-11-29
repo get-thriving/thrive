@@ -6,6 +6,7 @@
  * How a license got into a deployment.
  */
 export enum LicenseSource {
+    INITIAL = 'initial',
     STRIPE = 'stripe',
     MANUAL = 'manual',
     UPLOAD = 'upload',

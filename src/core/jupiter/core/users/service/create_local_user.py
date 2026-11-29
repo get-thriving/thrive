@@ -16,7 +16,9 @@ from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.config import JupiterGlobalProperties, JupiterPorts
 from jupiter.core.features import UserFeature
 from jupiter.core.gamification.score_log import ScoreLog
-from jupiter.core.licensing.domain import LicenseDomain
+from jupiter.core.licensing.service.set_up_user_licensing import (
+    SetUpUserLicensingService,
+)
 from jupiter.core.machine_access.domain import MachineAccessDomain
 from jupiter.core.users.name import UserName
 from jupiter.core.users.role import UserRole
@@ -138,11 +140,7 @@ class CreateLocalUserService:
         )
         await uow.get_for(AdminDomain).create(new_admin_domain)
 
-        new_license_domain = LicenseDomain.new_license_domain(
-            ctx=ctx,
-            user_ref_id=new_user.ref_id,
-        )
-        await uow.get_for(LicenseDomain).create(new_license_domain)
+        await SetUpUserLicensingService().do_it(ctx, uow, new_user.ref_id)
 
         new_machine_access_domain = MachineAccessDomain.new_machine_access_domain(
             ctx=ctx, user_ref_id=new_user.ref_id

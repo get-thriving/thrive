@@ -2,6 +2,7 @@ from enum import StrEnum
 
 
 class LicenseSource(StrEnum):
+    INITIAL = "initial"
     MANUAL = "manual"
     STRIPE = "stripe"
     UPLOAD = "upload"

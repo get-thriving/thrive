@@ -1,6 +1,7 @@
 """A license in force in a deployment."""
 
 import abc
+from typing import Final
 
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.licensing.access_state import AccessState
@@ -33,6 +34,10 @@ from jupiter.framework.storage.repository import (
     LeafEntityRepository,
 )
 
+INITIAL_LICENSE_DAYS: Final[int] = 30
+# What the initial license of an instance covers. A hosted one covers one user.
+INITIAL_INSTANCE_LICENSE_SEATS: Final[int] = 5
+
 
 @entity("LicenseDomain")
 @secure_class
@@ -58,9 +63,10 @@ class License(LeafSupportEntity):
     ends_at: Timestamp
     grace_days: LicenseGraceDays
     status: LicenseStatus
-    token: LicenseTokenText
+    # Not there for the initial license, which nobody signs.
+    token: LicenseTokenText | None
     jti: LicenseJti
-    kid: LicenseKid
+    kid: LicenseKid | None
     licensee_name: LicenseeName | None
     licensee_email: EmailAddress | None
 
@@ -82,7 +88,7 @@ class License(LeafSupportEntity):
         licensee_name: LicenseeName | None,
         licensee_email: EmailAddress | None,
     ) -> "License":
-        """Install a license. It starts out active."""
+        """Install a signed license. It starts out active."""
         return License._create(
             ctx,
             name=EntityName(f"License {jti}"),
@@ -100,6 +106,39 @@ class License(LeafSupportEntity):
             kid=kid,
             licensee_name=licensee_name,
             licensee_email=licensee_email,
+        )
+
+    @staticmethod
+    @create_entity_action
+    def new_initial_license(
+        ctx: DomainContext,
+        license_domain_ref_id: EntityId,
+        holder_kind: LicenseHolderKind,
+    ) -> "License":
+        """Give a user, or an instance, the license they start with.
+
+        It covers 30 days from now, with no grace, and carries no signature. A
+        user's covers one seat, an instance's a handful.
+        """
+        hosted = holder_kind == LicenseHolderKind.USER
+        jti = LicenseJti.new_jti()
+        return License._create(
+            ctx,
+            name=EntityName(f"License {jti}"),
+            license_domain=ParentLink(license_domain_ref_id),
+            holder_kind=holder_kind,
+            channel=LicenseChannel.HOSTED if hosted else LicenseChannel.SELF_HOSTED,
+            source=LicenseSource.INITIAL,
+            seats=LicenseSeats(1 if hosted else INITIAL_INSTANCE_LICENSE_SEATS),
+            starts_at=ctx.action_timestamp,
+            ends_at=ctx.action_timestamp.add_minutes(INITIAL_LICENSE_DAYS * 24 * 60),
+            grace_days=LicenseGraceDays(0),
+            status=LicenseStatus.ACTIVE,
+            token=None,
+            jti=jti,
+            kid=None,
+            licensee_name=None,
+            licensee_email=None,
         )
 
     @update_entity_action
@@ -120,6 +159,8 @@ class License(LeafSupportEntity):
     def access_state_at(self, right_now: Timestamp) -> AccessState | None:
         """What this license gives at the time, or None if it is not in force.
 
+        The initial license gives a trial.
+
         It is not in force before it starts, after its grace period, or when it
         was superseded or revoked.
         """
@@ -128,6 +169,8 @@ class License(LeafSupportEntity):
         if right_now < self.starts_at:
             return None
         if right_now < self.ends_at:
+            if self.source == LicenseSource.INITIAL:
+                return AccessState.TRIAL
             return AccessState.LICENSED
         if right_now < self.grace_ends_at:
             return AccessState.GRACE

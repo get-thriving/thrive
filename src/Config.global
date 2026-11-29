@@ -29,10 +29,6 @@ COPYRIGHT="2026 Mike Bestcat"
 # How the instance is hosted (hosted-global, self-hosted or local), when it is not what the
 # universe says. Left unset, it is. `run:srv --hosting` sets it (ADR 0023).
 # HOSTING=
-# The day licensing starts being enforced, as a date like 2027-01-31. Left empty,
-# nobody is refused anything for lack of a license. Once set, nobody's 30 day
-# trial ends before 30 days after it (ADR 0024).
-LICENSING_ENFORCED_FROM=
 # Backend blend (ADR 0008); dev universe uses local-first defaults.
 AUTH_PROVIDER=local
 EMAIL_VERIFICATION_STRATEGY=none

@@ -1,4 +1,4 @@
-"""Tests for the commerce token, licensing enforcement date and how they filter."""
+"""Tests for the commerce token and how it filters use cases."""
 
 from types import SimpleNamespace
 from typing import Any, cast
@@ -8,11 +8,9 @@ from jupiter.core.backend_blend import JupiterCommerceBackend
 from jupiter.core.config import (
     JupiterGlobalProperties,
     checked_commerce_backend,
-    checked_licensing_enforced_from,
 )
 from jupiter.core.env import Env
 from jupiter.core.hosting import Hosting
-from jupiter.framework.base.adate import ADate
 
 
 @pytest.mark.parametrize("hosting", list(Hosting))
@@ -87,23 +85,3 @@ def test_a_use_case_can_be_left_out_of_selling(
         )
         is allowed
     )
-
-
-@pytest.mark.parametrize("configured", [None, "", "   "])
-def test_enforcement_is_off_when_no_date_is_set(configured: str | None) -> None:
-    """Left empty, nobody is refused anything for lack of a license."""
-    assert checked_licensing_enforced_from(configured) is None
-
-
-def test_enforcement_date_is_read() -> None:
-    """A date is a day, like 2027-01-31."""
-    assert checked_licensing_enforced_from("2027-01-31") == ADate.from_components(
-        2027, 1, 31
-    )
-
-
-@pytest.mark.parametrize("configured", ["31/01/2027", "2027-13-45", "soon", "2027-1-3"])
-def test_enforcement_date_that_is_not_a_date_is_refused(configured: str) -> None:
-    """A typo stops startup rather than quietly meaning never."""
-    with pytest.raises(Exception, match="Invalid LICENSING_ENFORCED_FROM"):
-        checked_licensing_enforced_from(configured)

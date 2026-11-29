@@ -2,7 +2,6 @@
 
 import abc
 import os
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Generic, TypeVar, Union, cast
@@ -50,7 +49,6 @@ from jupiter.core.users.role import UserRole
 from jupiter.core.users.root import User
 from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.auth.auth_token import AuthToken
-from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import (
     BAD_REF_ID,
     EntityId,
@@ -59,7 +57,6 @@ from jupiter.framework.base.entity_id import (
 from jupiter.framework.base.trace_id import TraceId
 from jupiter.framework.component_properties import ComponentProperties
 from jupiter.framework.context import DomainContext
-from jupiter.framework.errors import InputValidationError
 from jupiter.framework.global_properties import GlobalProperties
 from jupiter.framework.ports import DomainPorts
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
@@ -125,9 +122,6 @@ class JupiterGlobalProperties(GlobalProperties):
     crm_backend: JupiterCrmBackend
     # Whether Thrive sells subscriptions (ADR 0024).
     commerce_backend: JupiterCommerceBackend
-    # From when licensing is enforced, if it is. Until then nobody is refused
-    # anything for lack of a license, and every trial counts from this day.
-    licensing_enforced_from: ADate | None
     location_resolver: JupiterLocationResolver
     # The page of the web UI where an invite is taken up, for links to it.
     webui_invite_path: UrlPath
@@ -216,26 +210,6 @@ def checked_commerce_backend(
     return commerce_backend
 
 
-_LICENSING_ENFORCED_FROM_FORMAT = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-
-
-def checked_licensing_enforced_from(configured: str | None) -> ADate | None:
-    """The day licensing is enforced from, or None while it is not."""
-    if configured is None or configured.strip() == "":
-        return None
-    if _LICENSING_ENFORCED_FROM_FORMAT.match(configured.strip()) is None:
-        raise Exception(
-            f"Invalid LICENSING_ENFORCED_FROM '{configured}', "
-            "expected a date like 2027-01-31 or nothing"
-        )
-    try:
-        return ADate.from_str(configured.strip())
-    except InputValidationError as err:
-        raise Exception(
-            f"Invalid LICENSING_ENFORCED_FROM '{configured}': {err}"
-        ) from err
-
-
 def effective_auth_provider(
     configured: JupiterAuthProvider, hosting: Hosting
 ) -> JupiterAuthProvider:
@@ -292,9 +266,6 @@ def build_global_properties() -> JupiterGlobalProperties:
     telemetry = JupiterTelemetry(cast(str, os.getenv("TELEMETRY", "local")))
     crm_backend = JupiterCrmBackend(cast(str, os.getenv("CRM", "noop")))
     commerce_backend = checked_commerce_backend(os.getenv("COMMERCE"), hosting)
-    licensing_enforced_from = checked_licensing_enforced_from(
-        os.getenv("LICENSING_ENFORCED_FROM")
-    )
     location_resolver = JupiterLocationResolver(
         cast(str, os.getenv("LOCATION_RESOLVER", "noop"))
     )
@@ -316,7 +287,6 @@ def build_global_properties() -> JupiterGlobalProperties:
         telemetry=telemetry,
         crm_backend=crm_backend,
         commerce_backend=commerce_backend,
-        licensing_enforced_from=licensing_enforced_from,
         location_resolver=location_resolver,
         webui_invite_path=webui_invite_path,
     )

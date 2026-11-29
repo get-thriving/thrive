@@ -89,7 +89,9 @@ from jupiter.core.gc.log import GCLog
 from jupiter.core.gen.log import GenLog
 from jupiter.core.home.config import HomeConfig
 from jupiter.core.hosting import Hosting
-from jupiter.core.licensing.domain import LicenseDomain
+from jupiter.core.licensing.service.set_up_user_licensing import (
+    SetUpUserLicensingService,
+)
 from jupiter.core.machine_access.domain import MachineAccessDomain
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.push_integrations.group import (
@@ -257,11 +259,9 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
             )
             await uow.get_for(AdminDomain).create(new_admin_domain)
 
-            new_license_domain = LicenseDomain.new_license_domain(
-                ctx=context.domain_context,
-                user_ref_id=new_user.ref_id,
+            await SetUpUserLicensingService().do_it(
+                context.domain_context, uow, new_user.ref_id
             )
-            await uow.get_for(LicenseDomain).create(new_license_domain)
 
             new_machine_access_domain = MachineAccessDomain.new_machine_access_domain(
                 ctx=context.domain_context,

@@ -6,6 +6,12 @@ its leaves: a hosted one sits under the license domain of its user, and the one
 an instance holds under the license domain of the admin who uploaded it. See
 ADR 0024.
 
+Everybody starts with a license of 30 days, which the users that exist get
+here, counting from now: every user who is not archived gets one for
+themselves, and the oldest of them also gets the one of the instance. Which of
+the two counts is the hosting's business, and the other is never looked at.
+Neither is signed.
+
 Revision ID: 195157973e97
 Revises: e1462b555f6f
 Create Date: 2026-11-29 19:50:14.807322
@@ -78,9 +84,9 @@ def upgrade() -> None:
             ends_at TIMESTAMP WITH TIME ZONE NOT NULL,
             grace_days INTEGER NOT NULL,
             status VARCHAR NOT NULL,
-            token VARCHAR NOT NULL,
+            token VARCHAR,
             jti VARCHAR NOT NULL,
-            kid VARCHAR NOT NULL,
+            kid VARCHAR,
             licensee_name VARCHAR,
             licensee_email VARCHAR,
             PRIMARY KEY (ref_id),
@@ -107,6 +113,42 @@ def upgrade() -> None:
         """
         CREATE INDEX ix_license_holder_kind_status
         ON license (holder_kind, status)
+        """
+    )
+
+    op.execute(
+        """
+        INSERT INTO license (
+            version, archived, created_time, last_modified_time, name,
+            license_domain_ref_id, holder_kind, channel, source, seats,
+            starts_at, ends_at, grace_days, status, jti
+        )
+        SELECT
+            1, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'License initial-user-' || ld.ref_id,
+            ld.ref_id, 'user', 'hosted', 'initial', 1,
+            CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '30 days', 0, 'active', 'initial-user-' || ld.ref_id
+        FROM license_domain ld
+        JOIN "user" u ON u.ref_id = ld.user_ref_id
+        WHERE u.archived = FALSE
+        """
+    )
+
+    op.execute(
+        """
+        INSERT INTO license (
+            version, archived, created_time, last_modified_time, name,
+            license_domain_ref_id, holder_kind, channel, source, seats,
+            starts_at, ends_at, grace_days, status, jti
+        )
+        SELECT
+            1, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'License initial-instance-' || ld.ref_id,
+            ld.ref_id, 'instance', 'self-hosted', 'initial', 5,
+            CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '30 days', 0, 'active', 'initial-instance-' || ld.ref_id
+        FROM license_domain ld
+        JOIN "user" u ON u.ref_id = ld.user_ref_id
+        WHERE u.archived = FALSE
+        ORDER BY u.ref_id
+        LIMIT 1
         """
     )
 

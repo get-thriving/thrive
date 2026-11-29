@@ -26,7 +26,6 @@ from jupiter.core.users.role import UserRole
 from jupiter.core.users.sub.web_ui_settings.root import WebUiSettings
 from jupiter.core.users.user_light import UserLight
 from jupiter.framework.base.entity_id import EntityId
-from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
     ContainsAtMostOne,
@@ -277,10 +276,6 @@ class UserRepository(RootEntityRepository[User], abc.ABC):
     @abc.abstractmethod
     async def has_any(self) -> bool:
         """Whether there is any user at all, archived ones included."""
-
-    @abc.abstractmethod
-    async def find_first_created_time(self) -> Timestamp | None:
-        """When the first user was created, archived ones included, or None."""
 
     @abc.abstractmethod
     async def load_by_email_address(self, email_address: EmailAddress) -> User:

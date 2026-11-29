@@ -11,7 +11,7 @@ class AccessState(EnumValue):
     LICENSED = "licensed"
     # The license ran out, and its grace period has not.
     GRACE = "grace"
-    # No license, and the trial has not ended.
+    # The initial license is in force, which lasts 30 days.
     TRIAL = "trial"
-    # No license and no trial. Reading, archiving and removing still work.
+    # No license in force. Reading, archiving and removing still work.
     READ_ONLY = "read-only"

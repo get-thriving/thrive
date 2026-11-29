@@ -40,7 +40,6 @@ from jupiter.core.users.impl.sqlite_repository import SqliteUserRepository
 from jupiter.core.users.name import UserName
 from jupiter.core.users.role import UserRole
 from jupiter.core.users.root import User, UserRepository
-from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.mutation_id import MutationId
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.base.trace_id import TraceId
@@ -154,6 +153,19 @@ class _World:
             )
         )
 
+    async def initial(
+        self, owner: User, holder_kind: LicenseHolderKind, days_ago: float
+    ) -> License:
+        """Give the owner's license domain the license it starts with."""
+        domain = await self.domains.load_by_parent(owner.ref_id)
+        return await self.licenses.create(
+            License.new_initial_license(
+                ctx=_ctx(_days(-days_ago)),
+                license_domain_ref_id=domain.ref_id,
+                holder_kind=holder_kind,
+            )
+        )
+
     async def supersede(self, lic: License) -> License:
         """Mark a license as superseded."""
         return await self.licenses.save(lic.supersede(_ctx(_NOW)))
@@ -196,11 +208,10 @@ async def _world() -> AsyncIterator[_World]:
 def _run(
     hosting: Hosting,
     scenario: Callable[[_World, AccessResolver], Awaitable[Access]],
-    enforced_from: ADate | None = None,
 ) -> Access:
     async def go() -> Access:
         async with _world() as world:
-            return await scenario(world, AccessResolver(hosting, enforced_from))
+            return await scenario(world, AccessResolver(hosting))
 
     return asyncio.run(go())
 
@@ -208,7 +219,6 @@ def _run(
 def _access_of(
     hosting: Hosting,
     user_age_days: float,
-    enforced_from: ADate | None = None,
     setup: Callable[[_World, User], Awaitable[None]] | None = None,
 ) -> Access:
     async def scenario(world: _World, resolver: AccessResolver) -> Access:
@@ -217,69 +227,100 @@ def _access_of(
             await setup(world, user)
         return await resolver.resolve(world.uow, user, _NOW)
 
-    return _run(hosting, scenario, enforced_from)
+    return _run(hosting, scenario)
 
 
-class TestTrial:
-    """No license: a trial, and then read-only."""
+class TestInitialLicense:
+    """Everybody starts with a license of 30 days, which is a trial."""
 
-    @pytest.mark.parametrize("hosting", list(Hosting))
-    def test_a_new_user_is_on_trial_for_30_days(self, hosting: Hosting) -> None:
-        """The trial runs 30 days from sign-up."""
-        access = _access_of(hosting, user_age_days=2)
+    @pytest.mark.parametrize(
+        ("hosting", "holder_kind"),
+        [
+            (Hosting.HOSTED_GLOBAL, LicenseHolderKind.USER),
+            (Hosting.SELF_HOSTED, LicenseHolderKind.INSTANCE),
+            (Hosting.LOCAL, LicenseHolderKind.INSTANCE),
+        ],
+    )
+    def test_it_is_a_trial_for_30_days(
+        self, hosting: Hosting, holder_kind: LicenseHolderKind
+    ) -> None:
+        """It covers 30 days from the day it was given."""
+
+        async def setup(world: _World, user: User) -> None:
+            await world.initial(user, holder_kind, days_ago=2)
+
+        access = _access_of(hosting, user_age_days=2, setup=setup)
 
         assert access.state == AccessState.TRIAL
         assert access.ends_at == _days(28)
-        assert access.seats is None
-        assert not access.blocks_changes
 
-    @pytest.mark.parametrize("hosting", list(Hosting))
-    def test_after_the_trial_it_is_read_only(self, hosting: Hosting) -> None:
-        """Once the trial ended, with no license, the state is read-only."""
-        access = _access_of(hosting, user_age_days=31)
+    @pytest.mark.parametrize(
+        ("hosting", "holder_kind"),
+        [
+            (Hosting.HOSTED_GLOBAL, LicenseHolderKind.USER),
+            (Hosting.SELF_HOSTED, LicenseHolderKind.INSTANCE),
+        ],
+    )
+    def test_after_30_days_it_is_read_only(
+        self, hosting: Hosting, holder_kind: LicenseHolderKind
+    ) -> None:
+        """It has no grace: once over, there is no license in force."""
+
+        async def setup(world: _World, user: User) -> None:
+            await world.initial(user, holder_kind, days_ago=31)
+
+        access = _access_of(hosting, user_age_days=31, setup=setup)
 
         assert access.state == AccessState.READ_ONLY
         assert access.is_read_only
         assert access.ends_at == _days(-1)
 
-    def test_a_hosted_trial_follows_each_user(self) -> None:
-        """On hosted, a newcomer has their own trial, whoever came first."""
+    def test_a_hosted_license_follows_each_user(self) -> None:
+        """On hosted, a newcomer has their own 30 days, whoever came first."""
 
         async def scenario(world: _World, resolver: AccessResolver) -> Access:
-            await world.user(400)
+            old = await world.user(400)
+            await world.initial(old, LicenseHolderKind.USER, days_ago=400)
             newcomer = await world.user(1)
+            await world.initial(newcomer, LicenseHolderKind.USER, days_ago=1)
             return await resolver.resolve(world.uow, newcomer, _NOW)
 
         assert _run(Hosting.HOSTED_GLOBAL, scenario).state == AccessState.TRIAL
 
     @pytest.mark.parametrize("hosting", _INSTANCES)
-    def test_an_instance_trial_starts_with_its_first_user(
+    def test_an_instance_has_one_license_for_all_its_users(
         self, hosting: Hosting
     ) -> None:
-        """On an instance, a newcomer joins a trial that is already running."""
+        """A newcomer joins the instance's license, which does not start over."""
 
         async def scenario(world: _World, resolver: AccessResolver) -> Access:
-            await world.user(40)
+            first = await world.user(40)
+            await world.initial(first, LicenseHolderKind.INSTANCE, days_ago=40)
             newcomer = await world.user(1)
             return await resolver.resolve(world.uow, newcomer, _NOW)
 
-        access = _run(hosting, scenario)
-
-        assert access.state == AccessState.READ_ONLY
-        assert access.ends_at == _days(-10)
+        assert _run(hosting, scenario).state == AccessState.READ_ONLY
 
     @pytest.mark.parametrize("hosting", _INSTANCES)
-    def test_archived_users_still_start_the_instance_trial(
+    def test_it_survives_the_account_it_sits_under_closing(
         self, hosting: Hosting
     ) -> None:
-        """Closing the first user's account does not restart the trial."""
+        """The instance's license is the instance's, not its first user's."""
 
         async def scenario(world: _World, resolver: AccessResolver) -> Access:
-            await world.user(40, archived=True)
-            admin = await world.user(1)
-            return await resolver.resolve(world.uow, admin, _NOW)
+            first = await world.user(5, archived=True)
+            await world.initial(first, LicenseHolderKind.INSTANCE, days_ago=5)
+            other = await world.user(1)
+            return await resolver.resolve(world.uow, other, _NOW)
 
-        assert _run(hosting, scenario).state == AccessState.READ_ONLY
+        assert _run(hosting, scenario).state == AccessState.TRIAL
+
+    def test_a_user_without_any_license_is_read_only(self) -> None:
+        """A user the backfill missed has nothing in force."""
+        access = _access_of(Hosting.HOSTED_GLOBAL, user_age_days=2)
+
+        assert access.state == AccessState.READ_ONLY
+        assert access.ends_at is None
 
 
 class TestLicense:
@@ -341,26 +382,28 @@ class TestLicense:
         assert grace.state == AccessState.GRACE
         assert grace.ends_at == _days(10)
         assert grace.seats == LicenseSeats(5)
-        assert not grace.blocks_changes
+        assert not grace.is_read_only
 
         over = _access_of(hosting, user_age_days=300, setup=past_grace)
         assert over.state == AccessState.READ_ONLY
 
-    def test_an_expired_license_falls_back_to_a_trial_still_running(self) -> None:
-        """A short comp for someone new does not end their trial early."""
+    def test_a_paid_license_takes_over_from_the_initial_one(self) -> None:
+        """A license installed later is the newest, and is the one in force."""
 
         async def setup(world: _World, user: User) -> None:
+            await world.initial(user, LicenseHolderKind.USER, days_ago=3)
             await world.license(
                 user,
                 holder_kind=LicenseHolderKind.USER,
-                starts_days=-6,
-                ends_days=-3,
-                grace_days=0,
+                seats=1,
+                installed_days_ago=1,
+                ends_days=364,
             )
 
-        access = _access_of(Hosting.HOSTED_GLOBAL, user_age_days=7, setup=setup)
+        access = _access_of(Hosting.HOSTED_GLOBAL, user_age_days=3, setup=setup)
 
-        assert access.state == AccessState.TRIAL
+        assert access.state == AccessState.LICENSED
+        assert access.ends_at == _days(364)
 
     @pytest.mark.parametrize(
         ("hosting", "holder_kind"),
@@ -457,68 +500,13 @@ class TestAppStoreReview:
 
     @pytest.mark.parametrize("hosting", list(Hosting))
     def test_always_licensed(self, hosting: Hosting) -> None:
-        """Even long after the trial, with enforcement on."""
+        """Even long after anything would have ended."""
 
         async def scenario(world: _World, resolver: AccessResolver) -> Access:
             reviewer = await world.user(900, app_store_review=True)
             return await resolver.resolve(world.uow, reviewer, _NOW)
 
-        access = _run(hosting, scenario, ADate.from_components(2020, 1, 1))
+        access = _run(hosting, scenario)
 
         assert access.state == AccessState.LICENSED
         assert access.ends_at is None
-        assert not access.blocks_changes
-
-
-class TestEnforcement:
-    """The result says whether licensing is being enforced."""
-
-    def test_it_is_off_without_a_date(self) -> None:
-        """Read-only is only a state until there is a date to enforce from."""
-        access = _access_of(Hosting.HOSTED_GLOBAL, user_age_days=900)
-
-        assert access.state == AccessState.READ_ONLY
-        assert not access.enforced
-        assert not access.blocks_changes
-
-    def test_it_is_off_before_the_date(self) -> None:
-        """A date in the future enforces nothing yet."""
-        in_ten_days = ADate.from_timestamp(_days(10))
-
-        assert not _access_of(Hosting.HOSTED_GLOBAL, 900, in_ten_days).enforced
-
-    def test_it_is_on_from_the_date(self) -> None:
-        """From the day on, read-only blocks changes."""
-        today = ADate.from_timestamp(_NOW)
-        access = _access_of(Hosting.HOSTED_GLOBAL, 900, today)
-
-        assert access.enforced
-        # They were older than the switch, so they get 30 days from it.
-        assert access.state == AccessState.TRIAL
-        assert not access.blocks_changes
-
-    def test_a_user_older_than_the_date_has_30_days_from_it(self) -> None:
-        """Existing users are not locked out the moment licensing is switched on."""
-        switched_on = ADate.from_timestamp(_days(-29))
-
-        in_trial = _access_of(Hosting.HOSTED_GLOBAL, 500, switched_on)
-        assert in_trial.state == AccessState.TRIAL
-        assert (
-            in_trial.ends_at
-            == switched_on.to_timestamp_at_start_of_day().add_minutes(30 * 24 * 60)
-        )
-
-        switched_on = ADate.from_timestamp(_days(-31))
-        over = _access_of(Hosting.HOSTED_GLOBAL, 500, switched_on)
-        assert over.state == AccessState.READ_ONLY
-        assert over.enforced
-        assert over.blocks_changes
-
-    def test_a_user_newer_than_the_date_has_30_days_from_signing_up(self) -> None:
-        """Someone who signed up after the switch has their own 30 days."""
-        switched_on = ADate.from_timestamp(_days(-200))
-
-        access = _access_of(Hosting.HOSTED_GLOBAL, 10, switched_on)
-
-        assert access.state == AccessState.TRIAL
-        assert access.ends_at == _days(20)
