@@ -68,7 +68,7 @@ import {
 } from "@jupiter/core/infra/component/section-actions";
 import { HabitInboxTasksWidget } from "@jupiter/core/apps/habits/component/inbox-tasks-widget";
 import { TimePlanViewWidget } from "@jupiter/core/apps/time_plans/component/widget";
-import { CalendarDailyWidget } from "@jupiter/core/calendar/component/calendar-daily-widget";
+import { CalendarDailyWidget } from "@jupiter/core/apps/calendar/component/calendar-daily-widget";
 import { HabitKeyHabitStreakWidget } from "@jupiter/core/apps/habits/component/key-habit-streak-widget";
 import { useBigScreen } from "@jupiter/core/infra/component/use-big-screen";
 import {
@@ -77,7 +77,7 @@ import {
   WidgetPropsNoGeometry,
 } from "@jupiter/core/home/component/common";
 import { EntityNoNothingCard } from "@jupiter/core/infra/component/entity-no-nothing-card";
-import { ScheduleDailyWidget } from "@jupiter/core/calendar/component/schedule-daily-widget";
+import { ScheduleDailyWidget } from "@jupiter/core/apps/calendar/component/schedule-daily-widget";
 import { HabitRandomWidget } from "@jupiter/core/apps/habits/component/random-widget";
 import { ChoreInboxTasksWidget } from "@jupiter/core/apps/chores/component/inbox-tasks-widget";
 import { TodoInboxTasksWidget } from "@jupiter/core/apps/todo/components/inbox-tasks-widget";

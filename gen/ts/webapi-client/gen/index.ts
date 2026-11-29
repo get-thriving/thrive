@@ -609,6 +609,7 @@ export type { LocationUpdateArgs } from './models/LocationUpdateArgs';
 export type { LocationUpdateResult } from './models/LocationUpdateResult';
 export type { LoginLocalArgs } from './models/LoginLocalArgs';
 export type { LoginLocalResult } from './models/LoginLocalResult';
+export type { MachineAccessDomain } from './models/MachineAccessDomain';
 export type { MCPKeyArchiveArgs } from './models/MCPKeyArchiveArgs';
 export type { MCPKeyCreateArgs } from './models/MCPKeyCreateArgs';
 export type { MCPKeyCreateResult } from './models/MCPKeyCreateResult';

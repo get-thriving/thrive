@@ -4,7 +4,7 @@ import type {
   TimePlanActivity,
 } from "@jupiter/webapi-client";
 
-import { calendarEventLinkKey } from "#/core/calendar/component/calendar-navigation";
+import { calendarEventLinkKey } from "#/core/apps/calendar/component/calendar-navigation";
 import { entityLinkStd, parseEntityLinkStd } from "#/core/common/entity-link";
 
 // Which of this plan's activities a calendar event belongs to, if any. Events

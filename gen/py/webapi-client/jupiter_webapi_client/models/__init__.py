@@ -742,6 +742,7 @@ from .location_update_args_name import LocationUpdateArgsName
 from .location_update_result import LocationUpdateResult
 from .login_local_args import LoginLocalArgs
 from .login_local_result import LoginLocalResult
+from .machine_access_domain import MachineAccessDomain
 from .mcp_key_archive_args import MCPKeyArchiveArgs
 from .mcp_key_create_args import MCPKeyCreateArgs
 from .mcp_key_create_result import MCPKeyCreateResult
@@ -2183,6 +2184,7 @@ __all__ = (
     "LocationUpdateResult",
     "LoginLocalArgs",
     "LoginLocalResult",
+    "MachineAccessDomain",
     "MCPKeyArchiveArgs",
     "MCPKeyCreateArgs",
     "MCPKeyCreateResult",

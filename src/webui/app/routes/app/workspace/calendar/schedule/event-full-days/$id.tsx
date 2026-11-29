@@ -16,7 +16,7 @@ import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 import { isCorePropertyEditable } from "@jupiter/core/apps/schedule/sub/event_full_days/root";
 import { EntityNoteEditor } from "@jupiter/core/infra/component/entity-note-editor";
-import { calendarLeafReturnLocation } from "@jupiter/core/calendar/component/calendar-navigation";
+import { calendarLeafReturnLocation } from "@jupiter/core/apps/calendar/component/calendar-navigation";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { GlobalError } from "@jupiter/core/infra/component/errors";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";

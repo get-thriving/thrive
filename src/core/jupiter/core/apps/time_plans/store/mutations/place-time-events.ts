@@ -13,8 +13,8 @@ import type {
 import { z } from "zod";
 
 import type { TimePlanMutation } from "#/core/apps/time_plans/store/mutation";
-import type { CalendarPlaceFields } from "#/core/calendar/component/event-drag";
-import { CALENDAR_PLACE_ACTIVITY_ACTION } from "#/core/calendar/component/event-drag";
+import type { CalendarPlaceFields } from "#/core/apps/calendar/component/event-drag";
+import { CALENDAR_PLACE_ACTIVITY_ACTION } from "#/core/apps/calendar/component/event-drag";
 import { entityLinkStd } from "#/core/common/entity-link";
 import {
   parseTimeEventBufferMins,

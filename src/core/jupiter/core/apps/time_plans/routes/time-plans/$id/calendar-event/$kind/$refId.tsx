@@ -39,7 +39,7 @@ import {
   occasionTimeEventName,
   timeEventInDayBlockParamsToTimezone,
 } from "#/core/common/sub/time_events/time-event";
-import { calendarEventWorkspacePathFromTimePlan } from "#/core/calendar/component/calendar-navigation";
+import { calendarEventWorkspacePathFromTimePlan } from "#/core/apps/calendar/component/calendar-navigation";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { StrataSection } from "#/core/infra/component/strata-section";

@@ -89,6 +89,7 @@ from jupiter.core.gc.log import GCLog
 from jupiter.core.gen.log import GenLog
 from jupiter.core.home.config import HomeConfig
 from jupiter.core.hosting import Hosting
+from jupiter.core.machine_access.domain import MachineAccessDomain
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.push_integrations.group import (
     PushIntegrationGroup,
@@ -254,6 +255,12 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
                 user_ref_id=new_user.ref_id,
             )
             await uow.get_for(AdminDomain).create(new_admin_domain)
+
+            new_machine_access_domain = MachineAccessDomain.new_machine_access_domain(
+                ctx=context.domain_context,
+                user_ref_id=new_user.ref_id,
+            )
+            await uow.get_for(MachineAccessDomain).create(new_machine_access_domain)
 
             new_web_ui_settings = WebUiSettings.new_web_ui_settings(
                 ctx=context.domain_context,

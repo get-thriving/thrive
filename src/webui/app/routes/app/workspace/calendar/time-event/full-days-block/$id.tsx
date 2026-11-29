@@ -24,7 +24,7 @@ import { z } from "zod";
 import { parseParams } from "zodix";
 import { parseEntityLinkStd } from "@jupiter/core/common/entity-link";
 import { occasionTimeEventName } from "@jupiter/core/common/sub/time_events/time-event";
-import { calendarLeafReturnLocation } from "@jupiter/core/calendar/component/calendar-navigation";
+import { calendarLeafReturnLocation } from "@jupiter/core/apps/calendar/component/calendar-navigation";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";

@@ -4,13 +4,11 @@ import abc
 from collections.abc import Iterable
 
 from jupiter.core.admin.domain import AdminDomain
-from jupiter.core.api_key.root import APIKey
 from jupiter.core.auth.auth_method import UserAuthMethod
 from jupiter.core.auth.sub.apple.root import AuthApple
 from jupiter.core.auth.sub.email_verification.root import EmailVerificationAttempt
 from jupiter.core.auth.sub.google.root import AuthGoogle
 from jupiter.core.auth.sub.local.root import AuthLocal
-from jupiter.core.auth.sub.oauth_grant.root import OAuthGrant
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.common.timezone import UTC, Timezone
 from jupiter.core.features import (
@@ -19,7 +17,7 @@ from jupiter.core.features import (
     UserFeatureFlagsControls,
 )
 from jupiter.core.gamification.score_log import ScoreLog
-from jupiter.core.mcp_key.root import MCPKey
+from jupiter.core.machine_access.domain import MachineAccessDomain
 from jupiter.core.users.avatar import Avatar
 from jupiter.core.users.category import UserCategory
 from jupiter.core.users.name import UserName
@@ -67,12 +65,10 @@ class User(RootEntity):
     score_log = ContainsOne(ScoreLog, user_ref_id=IsRefId())
     admin_domain = ContainsOne(AdminDomain, user_ref_id=IsRefId())
     web_ui_settings = ContainsOne(WebUiSettings, user_ref_id=IsRefId())
-    api_keys = ContainsMany(APIKey, user_ref_id=IsRefId())
-    mcp_keys = ContainsMany(MCPKey, user_ref_id=IsRefId())
+    machine_access_domain = ContainsOne(MachineAccessDomain, user_ref_id=IsRefId())
     email_verification_attempts = ContainsMany(
         EmailVerificationAttempt, user_ref_id=IsRefId()
     )
-    oauth_grants = ContainsMany(OAuthGrant, user_ref_id=IsRefId())
 
     @staticmethod
     @create_entity_action

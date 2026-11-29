@@ -18,9 +18,9 @@ import {
   EntityLink,
 } from "@jupiter/core/infra/component/entity-card";
 import { EntityStack } from "@jupiter/core/infra/component/entity-stack";
-import { ApiKeyView } from "@jupiter/core/api_key/components/api-key-view";
-import { McpKeyView } from "@jupiter/core/mcp_key/components/mcp-key-view";
-import { OAuthGrantView } from "@jupiter/core/auth/sub/oauth_grant/components/oauth-grant-view";
+import { ApiKeyView } from "@jupiter/core/machine_access/sub/api_key/components/api-key-view";
+import { McpKeyView } from "@jupiter/core/machine_access/sub/mcp_key/components/mcp-key-view";
+import { OAuthGrantView } from "@jupiter/core/machine_access/sub/oauth_grant/components/oauth-grant-view";
 import { Button, Stack, Typography } from "@mui/material";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { DocsHelp } from "#/core/infra/component/docs-help";

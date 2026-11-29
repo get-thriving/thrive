@@ -46,7 +46,7 @@ import {
   sortInboxTaskTimeEventsNaturally,
   timeEventInDayBlockToTimezone,
 } from "#/core/common/sub/time_events/time-event";
-import { TIME_PLAN_ACTIVITY_TIME_EVENT_PARAM } from "#/core/calendar/component/calendar-navigation";
+import { TIME_PLAN_ACTIVITY_TIME_EVENT_PARAM } from "#/core/apps/calendar/component/calendar-navigation";
 import {
   sortInboxTasksNaturally,
   type InboxTaskParent,

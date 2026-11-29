@@ -2,7 +2,6 @@
 
 import logging
 
-from jupiter.core.api_key.root import InvalidAPIKeyError
 from jupiter.core.application.use_case.login_local import (
     InvalidLoginCredentialsError,
     InvalidLoginMethodError,
@@ -25,10 +24,6 @@ from jupiter.core.auth.sub.email_verification.root import (
     NoActiveEmailVerificationAttemptError,
     TooManyEmailVerificationAttemptsError,
 )
-from jupiter.core.auth.sub.oauth_grant.root import (
-    InvalidOAuthGrantError,
-    InvalidOAuthRequestError,
-)
 from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,
 )
@@ -41,6 +36,11 @@ from jupiter.core.common.sub.publish.sub.entity.root import (
     EntityIsAlreadyDraftError,
 )
 from jupiter.core.common.sub.tags.sub.tag.root import TagAlreadyExistsError
+from jupiter.core.machine_access.sub.api_key.root import InvalidAPIKeyError
+from jupiter.core.machine_access.sub.oauth_grant.root import (
+    InvalidOAuthGrantError,
+    InvalidOAuthRequestError,
+)
 from jupiter.core.users.root import (
     UserAlreadyExistsButIsArchivedError,
     UserAlreadyExistsError,

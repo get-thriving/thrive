@@ -15,15 +15,15 @@ import { useContext, useEffect, useMemo, useState } from "react";
 import {
   CalendarNavigationProvider,
   timePlanCalendarNavigation,
-} from "#/core/calendar/component/calendar-navigation";
+} from "#/core/apps/calendar/component/calendar-navigation";
 import type {
   CalendarPlaceHandler,
   CalendarRescheduleHandler,
-} from "#/core/calendar/component/event-drag";
-import { CalendarEventDragProvider } from "#/core/calendar/component/event-drag";
-import { ViewAsCalendarDaily } from "#/core/calendar/component/view-as-calendar-daily";
-import { ViewAsCalendarWeekly } from "#/core/calendar/component/view-as-calendar-weekly";
-import { ViewAsScheduleDailyAndWeekly } from "#/core/calendar/component/view-as-schedule-daily-and-weekly";
+} from "#/core/apps/calendar/component/event-drag";
+import { CalendarEventDragProvider } from "#/core/apps/calendar/component/event-drag";
+import { ViewAsCalendarDaily } from "#/core/apps/calendar/component/view-as-calendar-daily";
+import { ViewAsCalendarWeekly } from "#/core/apps/calendar/component/view-as-calendar-weekly";
+import { ViewAsScheduleDailyAndWeekly } from "#/core/apps/calendar/component/view-as-schedule-daily-and-weekly";
 import { allDaysBetween } from "#/core/common/adate";
 import { TabPanel } from "#/core/infra/component/tab-panel";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";

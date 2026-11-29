@@ -20,11 +20,11 @@ import { PUBLISHED_ROUTE_PREFIX } from "@jupiter/core/common/sub/publish/publish
 import {
   CalendarNavigationProvider,
   publishedScheduleStreamCalendarNavigation,
-} from "@jupiter/core/calendar/component/calendar-navigation";
-import { View } from "@jupiter/core/calendar/component/shared";
-import { ViewAsCalendarDaily } from "@jupiter/core/calendar/component/view-as-calendar-daily";
-import { ViewAsCalendarWeekly } from "@jupiter/core/calendar/component/view-as-calendar-weekly";
-import { ViewAsScheduleDailyAndWeekly } from "@jupiter/core/calendar/component/view-as-schedule-daily-and-weekly";
+} from "@jupiter/core/apps/calendar/component/calendar-navigation";
+import { View } from "@jupiter/core/apps/calendar/component/shared";
+import { ViewAsCalendarDaily } from "@jupiter/core/apps/calendar/component/view-as-calendar-daily";
+import { ViewAsCalendarWeekly } from "@jupiter/core/apps/calendar/component/view-as-calendar-weekly";
+import { ViewAsScheduleDailyAndWeekly } from "@jupiter/core/apps/calendar/component/view-as-schedule-daily-and-weekly";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { NestingAwareBlock } from "@jupiter/core/infra/component/layout/nesting-aware-block";

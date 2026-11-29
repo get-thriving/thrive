@@ -60,7 +60,7 @@ import {
 import type {
   CalendarPlaceFields,
   CalendarRescheduleFields,
-} from "#/core/calendar/component/event-drag";
+} from "#/core/apps/calendar/component/event-drag";
 import {
   PLACE_TIME_EVENTS,
   placeTimeEventsArgsFromCalendar,

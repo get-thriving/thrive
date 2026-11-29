@@ -21,7 +21,7 @@ import {
 } from "@jupiter/core/common/sub/time_events/time-event";
 import { isCorePropertyEditable } from "@jupiter/core/apps/schedule/sub/event_in_day/root";
 import { EntityNoteEditor } from "@jupiter/core/infra/component/entity-note-editor";
-import { calendarLeafReturnLocation } from "@jupiter/core/calendar/component/calendar-navigation";
+import { calendarLeafReturnLocation } from "@jupiter/core/apps/calendar/component/calendar-navigation";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { GlobalError } from "@jupiter/core/infra/component/errors";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";

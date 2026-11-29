@@ -1,6 +1,5 @@
 """Exceptions handling for the Search mutation log drain do-all WebAPI cron."""
 
-from jupiter.core.api_key.root import InvalidAPIKeyError
 from jupiter.core.application.use_case.login_local import (
     InvalidLoginCredentialsError,
     InvalidLoginMethodError,
@@ -24,6 +23,7 @@ from jupiter.core.common.sub.publish.sub.entity.root import (
     EntityIsAlreadyDraftError,
 )
 from jupiter.core.common.sub.tags.sub.tag.root import TagAlreadyExistsError
+from jupiter.core.machine_access.sub.api_key.root import InvalidAPIKeyError
 from jupiter.core.users.root import (
     UserAlreadyExistsError,
     UserNotFoundError,

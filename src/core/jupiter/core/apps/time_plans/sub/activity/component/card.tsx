@@ -32,7 +32,7 @@ import {
   EntityFakeLink,
   EntityLink,
 } from "#/core/infra/component/entity-card";
-import { useCalendarPlaceActivity } from "#/core/calendar/component/event-drag";
+import { useCalendarPlaceActivity } from "#/core/apps/calendar/component/event-drag";
 import { CardCornerChipStack } from "#/core/infra/component/chips";
 import { TimePlanActivityFeasabilityTag } from "#/core/apps/time_plans/sub/activity/component/feasability-tag";
 import { TimePlanActivityKindTag } from "#/core/apps/time_plans/sub/activity/component/kind-tag";

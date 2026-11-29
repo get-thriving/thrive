@@ -33,7 +33,7 @@ import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 import {
   formatOAuthTimestamp,
   oauthGrantStatusLabel,
-} from "@jupiter/core/auth/sub/oauth_grant/components/oauth-grant-view";
+} from "@jupiter/core/machine_access/sub/oauth_grant/components/oauth-grant-view";
 import type { StrataLabelInput } from "@jupiter/core/infra/strata/strata-label";
 
 const ParamsSchema = z.object({

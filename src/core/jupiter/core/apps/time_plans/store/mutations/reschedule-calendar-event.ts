@@ -9,8 +9,8 @@ import type {
 } from "@jupiter/webapi-client";
 
 import type { TimePlanMutation } from "#/core/apps/time_plans/store/mutation";
-import type { CalendarRescheduleFields } from "#/core/calendar/component/event-drag";
-import { CALENDAR_RESCHEDULE_ACTION } from "#/core/calendar/component/event-drag";
+import type { CalendarRescheduleFields } from "#/core/apps/calendar/component/event-drag";
+import { CALENDAR_RESCHEDULE_ACTION } from "#/core/apps/calendar/component/event-drag";
 import { timeEventInDayBlockParamsToUtc } from "#/core/common/sub/time_events/time-event";
 
 export interface RescheduleCalendarEventArgs extends CalendarRescheduleFields {
