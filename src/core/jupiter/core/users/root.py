@@ -17,6 +17,7 @@ from jupiter.core.features import (
     UserFeatureFlagsControls,
 )
 from jupiter.core.gamification.score_log import ScoreLog
+from jupiter.core.licensing.domain import LicenseDomain
 from jupiter.core.machine_access.domain import MachineAccessDomain
 from jupiter.core.users.avatar import Avatar
 from jupiter.core.users.category import UserCategory
@@ -25,6 +26,7 @@ from jupiter.core.users.role import UserRole
 from jupiter.core.users.sub.web_ui_settings.root import WebUiSettings
 from jupiter.core.users.user_light import UserLight
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
     ContainsAtMostOne,
@@ -64,6 +66,7 @@ class User(RootEntity):
     auth_apple = ContainsAtMostOne(AuthApple, user_ref_id=IsRefId())
     score_log = ContainsOne(ScoreLog, user_ref_id=IsRefId())
     admin_domain = ContainsOne(AdminDomain, user_ref_id=IsRefId())
+    license_domain = ContainsOne(LicenseDomain, user_ref_id=IsRefId())
     web_ui_settings = ContainsOne(WebUiSettings, user_ref_id=IsRefId())
     machine_access_domain = ContainsOne(MachineAccessDomain, user_ref_id=IsRefId())
     email_verification_attempts = ContainsMany(
@@ -274,6 +277,10 @@ class UserRepository(RootEntityRepository[User], abc.ABC):
     @abc.abstractmethod
     async def has_any(self) -> bool:
         """Whether there is any user at all, archived ones included."""
+
+    @abc.abstractmethod
+    async def find_first_created_time(self) -> Timestamp | None:
+        """When the first user was created, archived ones included, or None."""
 
     @abc.abstractmethod
     async def load_by_email_address(self, email_address: EmailAddress) -> User:

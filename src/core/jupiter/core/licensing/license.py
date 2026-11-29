@@ -1,0 +1,158 @@
+"""A license in force in a deployment."""
+
+import abc
+
+from jupiter.core.common.email_address import EmailAddress
+from jupiter.core.licensing.access_state import AccessState
+from jupiter.core.licensing.license_channel import LicenseChannel
+from jupiter.core.licensing.license_grace_days import LicenseGraceDays
+from jupiter.core.licensing.license_holder_kind import LicenseHolderKind
+from jupiter.core.licensing.license_jti import LicenseJti
+from jupiter.core.licensing.license_kid import LicenseKid
+from jupiter.core.licensing.license_seats import LicenseSeats
+from jupiter.core.licensing.license_source import LicenseSource
+from jupiter.core.licensing.license_status import LicenseStatus
+from jupiter.core.licensing.license_token_text import LicenseTokenText
+from jupiter.core.licensing.licensee_name import LicenseeName
+from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.entity_name import EntityName
+from jupiter.framework.base.timestamp import Timestamp
+from jupiter.framework.context import DomainContext
+from jupiter.framework.entity import (
+    LeafSupportEntity,
+    ParentLink,
+    create_entity_action,
+    entity,
+    update_entity_action,
+)
+from jupiter.framework.realm.realm import DatabaseRealm, only_in_realm
+from jupiter.framework.secure import secure_class
+from jupiter.framework.storage.repository import (
+    EntityAlreadyExistsError,
+    EntityNotFoundError,
+    LeafEntityRepository,
+)
+
+
+@entity("LicenseDomain")
+@secure_class
+@only_in_realm(DatabaseRealm)
+class License(LeafSupportEntity):
+    """A license in force in a deployment: a signed token, and what it says.
+
+    It sits under the license domain of the user it was installed for, which on
+    hosted is who it is for. On an instance it sits under the license domain
+    of the admin who uploaded it, and applies to everybody. It has no link into
+    commerce: the `jti` is what ties it to the license that was issued.
+
+    Only decisions are stored (`status`). Whether it is current, in grace or
+    expired is worked out from its dates, when it is read.
+    """
+
+    license_domain: ParentLink
+    holder_kind: LicenseHolderKind
+    channel: LicenseChannel
+    source: LicenseSource
+    seats: LicenseSeats
+    starts_at: Timestamp
+    ends_at: Timestamp
+    grace_days: LicenseGraceDays
+    status: LicenseStatus
+    token: LicenseTokenText
+    jti: LicenseJti
+    kid: LicenseKid
+    licensee_name: LicenseeName | None
+    licensee_email: EmailAddress | None
+
+    @staticmethod
+    @create_entity_action
+    def new_license(
+        ctx: DomainContext,
+        license_domain_ref_id: EntityId,
+        holder_kind: LicenseHolderKind,
+        channel: LicenseChannel,
+        source: LicenseSource,
+        seats: LicenseSeats,
+        starts_at: Timestamp,
+        ends_at: Timestamp,
+        grace_days: LicenseGraceDays,
+        token: LicenseTokenText,
+        jti: LicenseJti,
+        kid: LicenseKid,
+        licensee_name: LicenseeName | None,
+        licensee_email: EmailAddress | None,
+    ) -> "License":
+        """Install a license. It starts out active."""
+        return License._create(
+            ctx,
+            name=EntityName(f"License {jti}"),
+            license_domain=ParentLink(license_domain_ref_id),
+            holder_kind=holder_kind,
+            channel=channel,
+            source=source,
+            seats=seats,
+            starts_at=starts_at,
+            ends_at=ends_at,
+            grace_days=grace_days,
+            status=LicenseStatus.ACTIVE,
+            token=token,
+            jti=jti,
+            kid=kid,
+            licensee_name=licensee_name,
+            licensee_email=licensee_email,
+        )
+
+    @update_entity_action
+    def supersede(self, ctx: DomainContext) -> "License":
+        """A newer license takes its place."""
+        return self._new_version(ctx, status=LicenseStatus.SUPERSEDED)
+
+    @update_entity_action
+    def revoke(self, ctx: DomainContext) -> "License":
+        """Take it back, for example after a refund."""
+        return self._new_version(ctx, status=LicenseStatus.REVOKED)
+
+    @property
+    def grace_ends_at(self) -> Timestamp:
+        """When the grace period after the license ends is over."""
+        return self.ends_at.add_minutes(self.grace_days.the_days * 24 * 60)
+
+    def access_state_at(self, right_now: Timestamp) -> AccessState | None:
+        """What this license gives at the time, or None if it is not in force.
+
+        It is not in force before it starts, after its grace period, or when it
+        was superseded or revoked.
+        """
+        if self.status != LicenseStatus.ACTIVE:
+            return None
+        if right_now < self.starts_at:
+            return None
+        if right_now < self.ends_at:
+            return AccessState.LICENSED
+        if right_now < self.grace_ends_at:
+            return AccessState.GRACE
+        return None
+
+
+class LicenseNotFoundError(EntityNotFoundError):
+    """Error raised when a license is not found."""
+
+
+class LicenseAlreadyExistsError(EntityAlreadyExistsError):
+    """Error raised when a license already exists."""
+
+
+class LicenseRepository(LeafEntityRepository[License], abc.ABC):
+    """A repository for licenses."""
+
+    @abc.abstractmethod
+    async def find_newest_active(
+        self,
+        holder_kind: LicenseHolderKind,
+        license_domain_ref_id: EntityId | None = None,
+    ) -> License | None:
+        """The newest active license for a kind of holder, if there is one.
+
+        With a license domain it looks only under that one, as hosted does for
+        the acting user. Without, it looks under all of them, as an instance does.
+        """

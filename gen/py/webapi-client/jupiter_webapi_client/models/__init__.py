@@ -12,6 +12,7 @@ from .access_request import AccessRequest
 from .access_request_load_args import AccessRequestLoadArgs
 from .access_request_load_result import AccessRequestLoadResult
 from .access_request_status import AccessRequestStatus
+from .access_state import AccessState
 from .access_status import AccessStatus
 from .access_status_reason import AccessStatusReason
 from .achieved_time_and_effort_summary import AchievedTimeAndEffortSummary
@@ -642,6 +643,7 @@ from .jupiter_archival_reason import JupiterArchivalReason
 from .jupiter_archive_crown_entity_args import JupiterArchiveCrownEntityArgs
 from .jupiter_archive_leaf_support_entity_args import JupiterArchiveLeafSupportEntityArgs
 from .jupiter_auth_provider import JupiterAuthProvider
+from .jupiter_commerce_backend import JupiterCommerceBackend
 from .jupiter_create_crown_entity_args import JupiterCreateCrownEntityArgs
 from .jupiter_create_leaf_support_entity_args import JupiterCreateLeafSupportEntityArgs
 from .jupiter_crm_backend import JupiterCrmBackend
@@ -665,6 +667,11 @@ from .key_big_plans_progress_home_widget_properties_kind import KeyBigPlansProgr
 from .key_habits_streaks_home_widget_properties import KeyHabitsStreaksHomeWidgetProperties
 from .key_habits_streaks_home_widget_properties_kind import KeyHabitsStreaksHomeWidgetPropertiesKind
 from .keyboard_action import KeyboardAction
+from .license_channel import LicenseChannel
+from .license_domain import LicenseDomain
+from .license_holder_kind import LicenseHolderKind
+from .license_source import LicenseSource
+from .license_status import LicenseStatus
 from .life_plan import LifePlan
 from .life_plan_eval_approach import LifePlanEvalApproach
 from .life_plan_eval_task_generation_in_advance_days import LifePlanEvalTaskGenerationInAdvanceDays
@@ -1480,6 +1487,7 @@ __all__ = (
     "AccessRequestLoadArgs",
     "AccessRequestLoadResult",
     "AccessRequestStatus",
+    "AccessState",
     "AccessStatus",
     "AccessStatusReason",
     "AchievedTimeAndEffortSummary",
@@ -2096,6 +2104,7 @@ __all__ = (
     "JupiterArchiveCrownEntityArgs",
     "JupiterArchiveLeafSupportEntityArgs",
     "JupiterAuthProvider",
+    "JupiterCommerceBackend",
     "JupiterCreateCrownEntityArgs",
     "JupiterCreateLeafSupportEntityArgs",
     "JupiterCrmBackend",
@@ -2119,6 +2128,11 @@ __all__ = (
     "KeyboardAction",
     "KeyHabitsStreaksHomeWidgetProperties",
     "KeyHabitsStreaksHomeWidgetPropertiesKind",
+    "LicenseChannel",
+    "LicenseDomain",
+    "LicenseHolderKind",
+    "LicenseSource",
+    "LicenseStatus",
     "LifePlan",
     "LifePlanEvalApproach",
     "LifePlanEvalTaskGenerationInAdvanceDays",

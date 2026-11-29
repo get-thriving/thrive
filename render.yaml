@@ -35,6 +35,11 @@ envVarGroups:
       - key: CRM
         value: resend
         previewValue: noop
+      # Only production sells. Previews share production's secrets, so they must
+      # never get hold of the live Stripe key (ADR 0024).
+      - key: COMMERCE
+        value: stripe
+        previewValue: noop
       - key: LOCATION_RESOLVER
         value: google-maps
       - key: WEBAPI_STORAGE_ENGINE

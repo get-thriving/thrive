@@ -2,6 +2,7 @@
 
 import abc
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Generic, TypeVar, Union, cast
@@ -22,6 +23,7 @@ from jupiter.core.auth.sub.email_verification.email_sender import EmailSender
 from jupiter.core.auth.sub.google.oauth_client import GoogleOauthClient
 from jupiter.core.backend_blend import (
     JupiterAuthProvider,
+    JupiterCommerceBackend,
     JupiterCrmBackend,
     JupiterEmailVerificationStrategy,
     JupiterLocationResolver,
@@ -48,6 +50,7 @@ from jupiter.core.users.role import UserRole
 from jupiter.core.users.root import User
 from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.auth.auth_token import AuthToken
+from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import (
     BAD_REF_ID,
     EntityId,
@@ -56,6 +59,7 @@ from jupiter.framework.base.entity_id import (
 from jupiter.framework.base.trace_id import TraceId
 from jupiter.framework.component_properties import ComponentProperties
 from jupiter.framework.context import DomainContext
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.global_properties import GlobalProperties
 from jupiter.framework.ports import DomainPorts
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
@@ -119,6 +123,11 @@ class JupiterGlobalProperties(GlobalProperties):
     email_verification_strategy: JupiterEmailVerificationStrategy
     telemetry: JupiterTelemetry
     crm_backend: JupiterCrmBackend
+    # Whether Thrive sells subscriptions (ADR 0024).
+    commerce_backend: JupiterCommerceBackend
+    # From when licensing is enforced, if it is. Until then nobody is refused
+    # anything for lack of a license, and every trial counts from this day.
+    licensing_enforced_from: ADate | None
     location_resolver: JupiterLocationResolver
     # The page of the web UI where an invite is taken up, for links to it.
     webui_invite_path: UrlPath
@@ -133,6 +142,8 @@ class JupiterGlobalProperties(GlobalProperties):
                     return self.env == filter_val
                 elif isinstance(filter_val, Hosting):
                     return self.hosting == filter_val
+                elif isinstance(filter_val, JupiterCommerceBackend):
+                    return self.commerce_backend == filter_val
                 else:
                     raise Exception(f"Invalid filter type: {type(filter_val)}")
         if excluded is not None:
@@ -141,6 +152,8 @@ class JupiterGlobalProperties(GlobalProperties):
                     return self.env != filter_val
                 elif isinstance(filter_val, Hosting):
                     return self.hosting != filter_val
+                elif isinstance(filter_val, JupiterCommerceBackend):
+                    return self.commerce_backend != filter_val
                 else:
                     raise Exception(f"Invalid filter type: {type(filter_val)}")
         return True
@@ -171,6 +184,55 @@ def effective_hosting(universe: Universe, configured: str | None) -> Hosting:
         allowed = ", ".join(h.value for h in Hosting)
         raise Exception(
             f"Invalid HOSTING '{configured}', expected one of: {allowed}"
+        ) from err
+
+
+def checked_commerce_backend(
+    configured: str | None, hosting: Hosting
+) -> JupiterCommerceBackend:
+    """The commerce backend an instance is set to, if that is allowed.
+
+    `COMMERCE` is a token like the others of ADR 0008, with `noop` when left
+    empty. A self-hosted instance can never sell, so it can't be set to
+    `stripe`: that stops it at startup rather than quietly selling nothing.
+    """
+    if configured is None or configured == "":
+        return JupiterCommerceBackend.NOOP
+    try:
+        commerce_backend = JupiterCommerceBackend(configured)
+    except ValueError as err:
+        allowed = ", ".join(c.value for c in JupiterCommerceBackend)
+        raise Exception(
+            f"Invalid COMMERCE '{configured}', expected one of: {allowed}"
+        ) from err
+    if (
+        commerce_backend == JupiterCommerceBackend.STRIPE
+        and hosting == Hosting.SELF_HOSTED
+    ):
+        raise Exception(
+            "COMMERCE=stripe is not allowed on a self-hosted instance, "
+            "which can never sell (ADR 0024)"
+        )
+    return commerce_backend
+
+
+_LICENSING_ENFORCED_FROM_FORMAT = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def checked_licensing_enforced_from(configured: str | None) -> ADate | None:
+    """The day licensing is enforced from, or None while it is not."""
+    if configured is None or configured.strip() == "":
+        return None
+    if _LICENSING_ENFORCED_FROM_FORMAT.match(configured.strip()) is None:
+        raise Exception(
+            f"Invalid LICENSING_ENFORCED_FROM '{configured}', "
+            "expected a date like 2027-01-31 or nothing"
+        )
+    try:
+        return ADate.from_str(configured.strip())
+    except InputValidationError as err:
+        raise Exception(
+            f"Invalid LICENSING_ENFORCED_FROM '{configured}': {err}"
         ) from err
 
 
@@ -229,6 +291,10 @@ def build_global_properties() -> JupiterGlobalProperties:
     )
     telemetry = JupiterTelemetry(cast(str, os.getenv("TELEMETRY", "local")))
     crm_backend = JupiterCrmBackend(cast(str, os.getenv("CRM", "noop")))
+    commerce_backend = checked_commerce_backend(os.getenv("COMMERCE"), hosting)
+    licensing_enforced_from = checked_licensing_enforced_from(
+        os.getenv("LICENSING_ENFORCED_FROM")
+    )
     location_resolver = JupiterLocationResolver(
         cast(str, os.getenv("LOCATION_RESOLVER", "noop"))
     )
@@ -249,6 +315,8 @@ def build_global_properties() -> JupiterGlobalProperties:
         email_verification_strategy=email_verification_strategy,
         telemetry=telemetry,
         crm_backend=crm_backend,
+        commerce_backend=commerce_backend,
+        licensing_enforced_from=licensing_enforced_from,
         location_resolver=location_resolver,
         webui_invite_path=webui_invite_path,
     )

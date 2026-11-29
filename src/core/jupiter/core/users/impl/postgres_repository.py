@@ -12,6 +12,7 @@ from jupiter.core.users.root import (
 )
 from jupiter.core.users.user_light import UserLight
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.timestamp import Timestamp, TimestampDatabaseDecoder
 from jupiter.framework.realm.realm import RealmCodecRegistry
 from jupiter.framework.storage.postgres.repository import (
     PostgresRootEntityRepository,
@@ -47,6 +48,14 @@ class PostgresUserRepository(PostgresRootEntityRepository[User], UserRepository)
         """Whether there is any user at all, archived ones included."""
         query_stmt = select(self._table.c.ref_id).limit(1)
         return (await self._connection.execute(query_stmt)).first() is not None
+
+    async def find_first_created_time(self) -> Timestamp | None:
+        """When the first user was created, archived ones included, or None."""
+        query_stmt = select(func.min(self._table.c.created_time))
+        created_time = (await self._connection.execute(query_stmt)).scalar()
+        if created_time is None:
+            return None
+        return TimestampDatabaseDecoder().decode(created_time)
 
     async def load_by_email_address(self, email_address: EmailAddress) -> User:
         """Retrieve a user by their email address."""

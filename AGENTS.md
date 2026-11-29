@@ -77,6 +77,7 @@ Current topics include (non-exhaustive; browse the directory):
 | 0021 | Strata layout: columns, sizes, headers |
 | 0022 | The landing page is a static site |
 | 0023 | Instance admins (roles on users, admin use cases) |
+| 0024 | Commerce and licensing (trial, read-only, signed licenses, Stripe) |
 
 ## Code layout
 
