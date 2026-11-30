@@ -11,8 +11,7 @@ signs with. Run from the root of the repository, by `mise run install`.
 import os
 from pathlib import Path
 
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from jupiter.core.licensing.private_key import LicensePrivateKey
 
 SECRETS = Path("secrets")
 PRIVATE = SECRETS / "license-dev-private.pem"
@@ -23,14 +22,7 @@ def main() -> None:
     if PRIVATE.exists():
         return
     SECRETS.mkdir(exist_ok=True)
-    key = Ed25519PrivateKey.generate()
-    PRIVATE.write_bytes(
-        key.private_bytes(
-            serialization.Encoding.PEM,
-            serialization.PrivateFormat.PKCS8,
-            serialization.NoEncryption(),
-        )
-    )
+    PRIVATE.write_text(LicensePrivateKey.generate().the_pem, encoding="utf-8")
     os.chmod(PRIVATE, 0o600)
 
 

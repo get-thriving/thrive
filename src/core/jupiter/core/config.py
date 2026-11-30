@@ -42,7 +42,8 @@ from jupiter.core.features import UserFeature, WorkspaceFeature
 from jupiter.core.hosting import Hosting
 from jupiter.core.instance import Instance
 from jupiter.core.licensing.kid import LicenseKid
-from jupiter.core.licensing.signing_keys import public_key_pem_of
+from jupiter.core.licensing.private_key import LicensePrivateKey
+from jupiter.core.licensing.signing_key import LicenseSigningKey
 from jupiter.core.universe import Universe
 from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLinkRepository,
@@ -127,11 +128,9 @@ class JupiterGlobalProperties(GlobalProperties):
     location_resolver: JupiterLocationResolver
     # The page of the web UI where an invite is taken up, for links to it.
     webui_invite_path: UrlPath
-    # The key this deployment signs licenses with, if it has one, as an id and the
-    # public half (ADR 0024). Only hosted has one that counts, and a developer's
-    # machine has one of its own. The private half is not kept here.
-    license_signing_kid: LicenseKid | None
-    license_signing_public_key_pem: str | None
+    # The key this deployment signs licenses with, if it has one (ADR 0024). Only
+    # hosted has one that counts, and a developer's machine has one of its own.
+    license_signing_key: LicenseSigningKey | None
 
     def allows(
         self, only_for: list[EnumValue] | None, excluded: list[EnumValue] | None
@@ -219,8 +218,8 @@ def checked_commerce_backend(
 
 def checked_license_signing_key(
     configured_kid: str | None, configured_private_key_pem: str | None
-) -> tuple[LicenseKid, str] | None:
-    """The id and public half of the key a deployment signs licenses with.
+) -> LicenseSigningKey | None:
+    """The key a deployment signs licenses with, from the two it is configured by.
 
     `LICENSE_SIGNING_KID` and `LICENSE_SIGNING_PRIVATE_KEY` come together or not
     at all, and the key has to be a real Ed25519 one: a bad one stops the process
@@ -235,7 +234,9 @@ def checked_license_signing_key(
             "LICENSE_SIGNING_KID and LICENSE_SIGNING_PRIVATE_KEY are set together "
             "or not at all"
         )
-    return LicenseKid(kid), public_key_pem_of(private_key_pem)
+    return LicenseSigningKey(
+        kid=LicenseKid(kid), private_key=LicensePrivateKey(private_key_pem)
+    )
 
 
 def effective_auth_provider(
@@ -321,12 +322,7 @@ def build_global_properties() -> JupiterGlobalProperties:
         commerce_backend=commerce_backend,
         location_resolver=location_resolver,
         webui_invite_path=webui_invite_path,
-        license_signing_kid=(
-            license_signing_key[0] if license_signing_key is not None else None
-        ),
-        license_signing_public_key_pem=(
-            license_signing_key[1] if license_signing_key is not None else None
-        ),
+        license_signing_key=license_signing_key,
     )
 
 

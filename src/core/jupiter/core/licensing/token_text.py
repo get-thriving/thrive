@@ -4,8 +4,7 @@ from typing import Final
 
 import jwt
 from jupiter.core.licensing.claims import LicenseClaims
-from jupiter.core.licensing.kid import LicenseKid
-from jupiter.core.licensing.signing_keys import load_license_signing_key
+from jupiter.core.licensing.signing_key import LicenseSigningKey
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.realm.standard import (
     PrimitiveAtomicValueDatabaseDecoder,
@@ -40,23 +39,15 @@ class LicenseTokenText(AtomicValue[str]):
 
     @staticmethod
     def from_claims(
-        claims: LicenseClaims, kid: LicenseKid, private_key_pem: str
+        claims: LicenseClaims, signing_key: LicenseSigningKey
     ) -> "LicenseTokenText":
-        """Sign what a license says with an Ed25519 key, given in PEM.
-
-        Only the hosted deployment holds a signing key that counts, and only its
-        WebAPI and crons load it, from config. A developer's machine signs with a
-        key of its own, which `mise run install` generates.
-
-        Fails if the key is not an Ed25519 private key.
-        """
-        key = load_license_signing_key(private_key_pem)
+        """Sign what a license says."""
         payload = {**claims.to_token_payload(), "iss": LICENSE_ISSUER}
         token = jwt.encode(
             payload,
-            key,
+            signing_key.private_key.the_pem,
             algorithm=LICENSE_TOKEN_ALGORITHM,
-            headers={"kid": str(kid)},
+            headers={"kid": str(signing_key.kid)},
         )
         return LicenseTokenText(token)
 

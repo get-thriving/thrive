@@ -6,14 +6,6 @@ from typing import Any
 
 import jwt
 import pytest
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import (
-    Ed25519PrivateKey,
-    Ed25519PublicKey,
-)
-from cryptography.hazmat.primitives.asymmetric.rsa import (
-    generate_private_key as rsa_generate_private_key,
-)
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.env import Env
 from jupiter.core.licensing.channel import LicenseChannel
@@ -26,9 +18,10 @@ from jupiter.core.licensing.invalid_license_token_error import (
 from jupiter.core.licensing.jti import LicenseJti
 from jupiter.core.licensing.kid import LicenseKid
 from jupiter.core.licensing.licensee_name import LicenseeName
+from jupiter.core.licensing.private_key import LicensePrivateKey
 from jupiter.core.licensing.public_keys import trusted_public_keys
 from jupiter.core.licensing.seats import LicenseSeats
-from jupiter.core.licensing.signing_keys import public_key_pem_of
+from jupiter.core.licensing.signing_key import LicenseSigningKey
 from jupiter.core.licensing.token_text import LicenseTokenText
 from jupiter.core.licensing.verified_license import VerifiedLicense
 from jupiter.framework.base.entity_id import EntityId
@@ -69,37 +62,19 @@ def _hosted_claims() -> LicenseClaims:
     )
 
 
-def _new_key_pair() -> tuple[str, str, Ed25519PublicKey]:
-    key = Ed25519PrivateKey.generate()
-    private_pem = key.private_bytes(
-        serialization.Encoding.PEM,
-        serialization.PrivateFormat.PKCS8,
-        serialization.NoEncryption(),
-    ).decode()
-    public_pem = (
-        key.public_key()
-        .public_bytes(
-            serialization.Encoding.PEM,
-            serialization.PublicFormat.SubjectPublicKeyInfo,
-        )
-        .decode()
-    )
-    return private_pem, public_pem, key.public_key()
-
-
 # What a developer's machine signs with, made up for the test.
 DEV_LICENSE_KID = LicenseKid("dev-1")
-_DEV_PRIVATE_PEM, _DEV_PUBLIC_PEM, _ = _new_key_pair()
+_DEV_KEY = LicenseSigningKey(
+    kid=DEV_LICENSE_KID, private_key=LicensePrivateKey.generate()
+)
 
 
 def _dev_token(claims: LicenseClaims) -> LicenseTokenText:
-    return LicenseTokenText.from_claims(claims, DEV_LICENSE_KID, _DEV_PRIVATE_PEM)
+    return LicenseTokenText.from_claims(claims, _DEV_KEY)
 
 
 def _verify(token: LicenseTokenText, env: Env = Env.LOCAL) -> VerifiedLicense:
-    return VerifiedLicense.from_license_text(
-        token, trusted_public_keys(env, DEV_LICENSE_KID, _DEV_PUBLIC_PEM)
-    )
+    return VerifiedLicense.from_license_text(token, trusted_public_keys(env, _DEV_KEY))
 
 
 def _segment(raw: dict[str, Any]) -> str:
@@ -126,7 +101,7 @@ def test_a_signed_license_verifies_and_says_what_it_was_signed_with(
 
 def test_the_signing_key_of_a_machine_is_trusted_outside_production() -> None:
     """What the machine signs with verifies against the public half of its key."""
-    trusted = trusted_public_keys(Env.LOCAL, DEV_LICENSE_KID, _DEV_PUBLIC_PEM)
+    trusted = trusted_public_keys(Env.LOCAL, _DEV_KEY)
 
     assert DEV_LICENSE_KID in trusted
     token = _dev_token(_instance_claims())
@@ -137,11 +112,9 @@ def test_a_machine_without_a_signing_key_trusts_no_dev_license() -> None:
     """With no signing key configured, a license signed with one is not trusted."""
     token = _dev_token(_instance_claims())
 
-    assert DEV_LICENSE_KID not in trusted_public_keys(Env.LOCAL, None, None)
+    assert DEV_LICENSE_KID not in trusted_public_keys(Env.LOCAL, None)
     with pytest.raises(InvalidLicenseTokenError, match="does not trust"):
-        VerifiedLicense.from_license_text(
-            token, trusted_public_keys(Env.LOCAL, None, None)
-        )
+        VerifiedLicense.from_license_text(token, trusted_public_keys(Env.LOCAL, None))
 
 
 def test_a_tampered_token_is_refused() -> None:
@@ -157,10 +130,10 @@ def test_a_tampered_token_is_refused() -> None:
 
 def test_a_license_signed_by_somebody_else_is_refused() -> None:
     """A key we know by id but with another private half does not verify."""
-    other_pem, _, _ = _new_key_pair()
-    forged = LicenseTokenText.from_claims(
-        _instance_claims(), DEV_LICENSE_KID, other_pem
+    other = LicenseSigningKey(
+        kid=DEV_LICENSE_KID, private_key=LicensePrivateKey.generate()
     )
+    forged = LicenseTokenText.from_claims(_instance_claims(), other)
 
     with pytest.raises(InvalidLicenseTokenError, match="signature"):
         _verify(forged)
@@ -168,10 +141,10 @@ def test_a_license_signed_by_somebody_else_is_refused() -> None:
 
 def test_an_unknown_key_id_is_refused() -> None:
     """A license signed with a key that is not in the registry is refused."""
-    other_pem, _, _ = _new_key_pair()
-    token = LicenseTokenText.from_claims(
-        _instance_claims(), LicenseKid("not-known-1"), other_pem
+    other = LicenseSigningKey(
+        kid=LicenseKid("not-known-1"), private_key=LicensePrivateKey.generate()
     )
+    token = LicenseTokenText.from_claims(_instance_claims(), other)
 
     with pytest.raises(InvalidLicenseTokenError, match="does not trust"):
         _verify(token)
@@ -189,20 +162,20 @@ def test_a_dev_key_license_is_refused_by_a_production_build() -> None:
     """Production trusts none of the development keys, even when handed one."""
     token = _dev_token(_instance_claims())
 
-    assert DEV_LICENSE_KID not in trusted_public_keys(
-        Env.PRODUCTION, DEV_LICENSE_KID, _DEV_PUBLIC_PEM
-    )
+    assert DEV_LICENSE_KID not in trusted_public_keys(Env.PRODUCTION, _DEV_KEY)
     with pytest.raises(InvalidLicenseTokenError, match="does not trust"):
         _verify(token, Env.PRODUCTION)
 
 
 def test_verifying_trusts_exactly_the_keys_it_is_given() -> None:
     """With a production-like key, its licenses verify and the dev ones do not."""
-    prod_pem, _, prod_public = _new_key_pair()
-    prod_kid = LicenseKid("prod-test-1")
-    trusted = {prod_kid: prod_public}
+    prod = LicenseSigningKey(
+        kid=LicenseKid("prod-test-1"), private_key=LicensePrivateKey.generate()
+    )
+    prod_kid = prod.kid
+    trusted = {prod_kid: prod.private_key.public_key()}
 
-    good = LicenseTokenText.from_claims(_hosted_claims(), prod_kid, prod_pem)
+    good = LicenseTokenText.from_claims(_hosted_claims(), prod)
     dev = _dev_token(_hosted_claims())
 
     assert VerifiedLicense.from_license_text(good, trusted).kid == prod_kid
@@ -235,13 +208,10 @@ def test_a_token_that_says_another_algorithm_is_refused() -> None:
 
 def test_a_license_from_another_issuer_is_refused() -> None:
     """Right key, but not ours to have signed."""
-    private_key = serialization.load_pem_private_key(
-        _DEV_PRIVATE_PEM.encode(), password=None
-    )
     forged = LicenseTokenText(
         jwt.encode(
             {"jti": "x", "iss": "evil.example.com"},
-            private_key,  # type: ignore[arg-type]
+            _DEV_KEY.private_key.the_pem,
             algorithm="EdDSA",
             headers={"kid": str(DEV_LICENSE_KID)},
         )
@@ -253,13 +223,10 @@ def test_a_license_from_another_issuer_is_refused() -> None:
 
 def test_a_signed_token_that_is_missing_something_is_refused() -> None:
     """Validly signed, but no seats or dates: it makes no sense."""
-    private_key = serialization.load_pem_private_key(
-        _DEV_PRIVATE_PEM.encode(), password=None
-    )
     incomplete = LicenseTokenText(
         jwt.encode(
             {"jti": "x", "iss": "get-thriving.com", "channel": "self-hosted"},
-            private_key,  # type: ignore[arg-type]
+            _DEV_KEY.private_key.the_pem,
             algorithm="EdDSA",
             headers={"kid": str(DEV_LICENSE_KID)},
         )
@@ -303,28 +270,3 @@ def test_claims_have_to_make_sense_together() -> None:
         LicenseClaims(**{**instance.__dict__, "channel": LicenseChannel.HOSTED})
     with pytest.raises(InputValidationError, match="end after it starts"):
         LicenseClaims(**{**instance.__dict__, "ends_at": _STARTS})
-
-
-def test_a_signer_needs_a_real_ed25519_key() -> None:
-    """A bad key in config stops the process at startup."""
-    with pytest.raises(Exception, match="not a valid PEM key"):
-        LicenseTokenText.from_claims(_instance_claims(), DEV_LICENSE_KID, "not a key")
-
-
-def test_the_public_half_of_a_signing_key_is_what_verifies_it() -> None:
-    """Deriving the public half from the private key gives the matching one."""
-    assert public_key_pem_of(_DEV_PRIVATE_PEM) == _DEV_PUBLIC_PEM
-
-
-def test_a_key_that_is_not_ed25519_has_no_public_half() -> None:
-    """A bad key in config can't be turned into a trusted one."""
-    with pytest.raises(Exception, match="not a valid PEM key"):
-        public_key_pem_of("not a key")
-    rsa = rsa_generate_private_key(public_exponent=65537, key_size=2048)
-    rsa_pem = rsa.private_bytes(
-        serialization.Encoding.PEM,
-        serialization.PrivateFormat.PKCS8,
-        serialization.NoEncryption(),
-    ).decode()
-    with pytest.raises(Exception, match="Ed25519"):
-        public_key_pem_of(rsa_pem)

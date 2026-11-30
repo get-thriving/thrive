@@ -3,12 +3,12 @@
 from collections.abc import Mapping
 
 import jwt
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from jupiter.core.licensing.claims import LicenseClaims
 from jupiter.core.licensing.invalid_license_token_error import (
     InvalidLicenseTokenError,
 )
 from jupiter.core.licensing.kid import LicenseKid
+from jupiter.core.licensing.public_key import LicensePublicKey
 from jupiter.core.licensing.token_text import (
     LICENSE_ISSUER,
     LICENSE_TOKEN_ALGORITHM,
@@ -30,7 +30,7 @@ class VerifiedLicense(CompositeValue):
 
     @staticmethod
     def from_license_text(
-        text: LicenseTokenText, trusted: Mapping[LicenseKid, Ed25519PublicKey]
+        text: LicenseTokenText, trusted: Mapping[LicenseKid, LicensePublicKey]
     ) -> "VerifiedLicense":
         """Check the signature of a license against the keys trusted, by key id.
 
@@ -63,7 +63,7 @@ class VerifiedLicense(CompositeValue):
         try:
             payload = jwt.decode(
                 raw,
-                public_key,
+                public_key.the_pem,
                 algorithms=[LICENSE_TOKEN_ALGORITHM],
                 issuer=LICENSE_ISSUER,
                 options={

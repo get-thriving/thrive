@@ -13,6 +13,7 @@ from jupiter.core.config import (
 from jupiter.core.env import Env
 from jupiter.core.hosting import Hosting
 from jupiter.core.licensing.kid import LicenseKid
+from jupiter.core.licensing.private_key import LicensePrivateKey
 
 
 @pytest.mark.parametrize("hosting", list(Hosting))
@@ -89,11 +90,7 @@ def test_a_use_case_can_be_left_out_of_selling(
     )
 
 
-_SIGNING_KEY_PEM = (
-    "-----BEGIN PRIVATE KEY-----\n"
-    "MC4CAQAwBQYDK2VwBCIEIFtLa3A+lRgLNWdBaNq5DDuZKxt4WsEXR1eullSWJEUM\n"
-    "-----END PRIVATE KEY-----\n"
-)
+_SIGNING_KEY_PEM = LicensePrivateKey.generate().the_pem
 
 
 @pytest.mark.parametrize("configured", [None, ""])
@@ -102,14 +99,13 @@ def test_no_signing_key_set_means_no_signing_key(configured: str | None) -> None
     assert checked_license_signing_key(configured, configured) is None
 
 
-def test_a_signing_key_gives_its_id_and_public_half() -> None:
-    """The private half is turned into what the deployment trusts."""
+def test_a_signing_key_has_its_id_and_the_private_key() -> None:
+    """The two it is configured by become one key."""
     checked = checked_license_signing_key("dev-1", _SIGNING_KEY_PEM)
 
     assert checked is not None
-    assert checked[0] == LicenseKid("dev-1")
-    assert checked[1].startswith("-----BEGIN PUBLIC KEY-----")
-    assert "PRIVATE" not in checked[1]
+    assert checked.kid == LicenseKid("dev-1")
+    assert checked.private_key.the_pem == _SIGNING_KEY_PEM.strip()
 
 
 @pytest.mark.parametrize(
