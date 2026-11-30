@@ -397,7 +397,9 @@ export default [
       route("settings", "routes/app/workspace/settings.tsx"),
       route("admin", "routes/app/workspace/admin.tsx", [
         index("routes/app/workspace/admin/index.tsx"),
-        route("license", "routes/app/workspace/admin/license.tsx"),
+        route("license", "routes/app/workspace/admin/license.tsx", [
+          route(":id", "routes/app/workspace/admin/license/$id.tsx"),
+        ]),
         route("users", "routes/app/workspace/admin/users.tsx", [
           route("invite", "routes/app/workspace/admin/users/invite.tsx"),
           route(

@@ -48,6 +48,7 @@ export default function Admin() {
       kind="trunk"
       key="admin"
       title="Admin"
+      selectionFollowsPage={true}
       returnLocation="/app/workspace"
     >
       <NestingAwareBlock>

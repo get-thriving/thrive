@@ -48,8 +48,10 @@ from .admin_find_users_result import AdminFindUsersResult
 from .admin_invite_summary import AdminInviteSummary
 from .admin_load_invite_args import AdminLoadInviteArgs
 from .admin_load_invite_result import AdminLoadInviteResult
+from .admin_load_license_args import AdminLoadLicenseArgs
 from .admin_load_license_info_args import AdminLoadLicenseInfoArgs
 from .admin_load_license_info_result import AdminLoadLicenseInfoResult
+from .admin_load_license_result import AdminLoadLicenseResult
 from .admin_load_user_args import AdminLoadUserArgs
 from .admin_load_user_result import AdminLoadUserResult
 from .admin_remove_user_args import AdminRemoveUserArgs
@@ -1521,8 +1523,10 @@ __all__ = (
     "AdminInviteSummary",
     "AdminLoadInviteArgs",
     "AdminLoadInviteResult",
+    "AdminLoadLicenseArgs",
     "AdminLoadLicenseInfoArgs",
     "AdminLoadLicenseInfoResult",
+    "AdminLoadLicenseResult",
     "AdminLoadUserArgs",
     "AdminLoadUserResult",
     "AdminRemoveUserArgs",

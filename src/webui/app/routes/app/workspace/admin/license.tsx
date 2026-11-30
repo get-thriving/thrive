@@ -16,7 +16,13 @@ import {
   CardBottomRightChipStack,
   SlimChip,
 } from "@jupiter/core/infra/component/chips";
+import {
+  EntityCard,
+  EntityLink,
+} from "@jupiter/core/infra/component/entity-card";
+import { EntityStack } from "@jupiter/core/infra/component/entity-stack";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
+import { NestedOutlet } from "@jupiter/core/infra/component/layout/nested-outlet";
 import { ReadOnlyField } from "@jupiter/core/infra/component/read-only-field";
 import { StrataSection } from "@jupiter/core/infra/component/strata-section";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
@@ -100,6 +106,7 @@ export default function AdminLicense() {
       kind="branch"
       key="admin/license"
       sectionsPanelId="admin-license"
+      showPosition={false}
       count={licenses.length}
       returnLocation="/app/workspace/admin"
       inputsEnabled={inputsEnabled}
@@ -158,23 +165,29 @@ export default function AdminLicense() {
             No license has been installed here yet.
           </Typography>
         ) : (
-          <Stack spacing={1.5} useFlexGap>
+          <EntityStack>
             {licenses.map((installed) => (
-              <Stack
+              <EntityCard
                 key={installed.ref_id}
-                id={`license-${installed.ref_id}`}
-                spacing={0.5}
+                entityId={`license-${installed.ref_id}`}
               >
-                <Typography variant="body1">
+                <EntityLink
+                  to={`/app/workspace/admin/license/${installed.ref_id}`}
+                >
                   {installed.licensee_name ??
                     licenseSourceName(installed.source)}
                   {" — "}
                   {installed.seats} {installed.seats === 1 ? "seat" : "seats"}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {licenseSourceName(installed.source)},{" "}
-                  {dateOf(installed.starts_at)} to {dateOf(installed.ends_at)}
-                </Typography>
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    component="span"
+                    sx={{ display: "block" }}
+                  >
+                    {licenseSourceName(installed.source)},{" "}
+                    {dateOf(installed.starts_at)} to {dateOf(installed.ends_at)}
+                  </Typography>
+                </EntityLink>
                 <CardBottomRightChipStack>
                   <SlimChip
                     label={
@@ -191,11 +204,13 @@ export default function AdminLicense() {
                     }
                   />
                 </CardBottomRightChipStack>
-              </Stack>
+              </EntityCard>
             ))}
-          </Stack>
+          </EntityStack>
         )}
       </StrataSection>
+
+      <NestedOutlet />
     </EntityPanel>
   );
 }

@@ -64,6 +64,7 @@ export default function AdminUsers() {
       kind="branch"
       key="admin/users"
       sectionsPanelId="admin-users"
+      showPosition={false}
       count={users.length}
       returnLocation="/app/workspace/admin"
       actions={

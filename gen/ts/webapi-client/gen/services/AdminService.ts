@@ -10,8 +10,10 @@ import type { AdminFindUsersArgs } from '../models/AdminFindUsersArgs';
 import type { AdminFindUsersResult } from '../models/AdminFindUsersResult';
 import type { AdminLoadInviteArgs } from '../models/AdminLoadInviteArgs';
 import type { AdminLoadInviteResult } from '../models/AdminLoadInviteResult';
+import type { AdminLoadLicenseArgs } from '../models/AdminLoadLicenseArgs';
 import type { AdminLoadLicenseInfoArgs } from '../models/AdminLoadLicenseInfoArgs';
 import type { AdminLoadLicenseInfoResult } from '../models/AdminLoadLicenseInfoResult';
+import type { AdminLoadLicenseResult } from '../models/AdminLoadLicenseResult';
 import type { AdminLoadUserArgs } from '../models/AdminLoadUserArgs';
 import type { AdminLoadUserResult } from '../models/AdminLoadUserResult';
 import type { AdminRemoveUserArgs } from '../models/AdminRemoveUserArgs';
@@ -129,6 +131,38 @@ export class AdminService {
         return this.httpRequest.request({
             method: 'POST',
             url: '/admin-load-invite',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Error response for EntityAlreadyExistsError, InvalidOAuthRequestError, InvalidOAuthGrantError`,
+                401: `Error response for ExpiredAuthTokenError, UserNotAllowedAccessToEntityError`,
+                404: `Error response for EntityNotFoundError`,
+                406: `Error response for UnavailableGloballyError, UnavailableForComponentError, UnavailableForContextError`,
+                409: `Error response for UserAlreadyExistsButIsArchivedError, TimePlanExistsForDatePeriodCombinationError, BigPlanMilestoneAlreadyExistsForDateError, JournalExistsForDatePeriodCombinationError, ContactAlreadyExistsError, TagAlreadyExistsError, EntityIsAlreadyActiveError, EntityIsAlreadyDraftError`,
+                410: `Error response for UserNotFoundError, WorkspaceNotFoundError`,
+                422: `Error response for JSONDecodeError, InputValidationError, MultiInputValidationError, RealmDecodingError, UserAlreadyExistsError, WorkspaceAlreadyExistsError, InvalidLoginCredentialsError, InvalidLoginMethodError, AuthLinkError, InvalidAPIKeyError, AspectInSignificantUseError, UserEmailAlreadyVerifiedError, ContactInSignificantUseError, InvalidEmailAttemptVerificationStateError, EmailAttemptVerificationExpiredError, NoActiveEmailVerificationAttemptError`,
+                426: `Error response for InvalidAuthTokenError`,
+                429: `Error response for TooManyEmailVerificationAttemptsError`,
+                502: `Error response for EmailSendError`,
+            },
+        });
+    }
+    /**
+     * Load one license of this instance, for an admin.
+     *
+     * Only the instance's licenses are its to show: the one each user starts with
+     * is theirs, and is found like a license that never was.
+     *
+     * @param requestBody The input data
+     * @returns AdminLoadLicenseResult Successful response
+     * @throws ApiError
+     */
+    public adminLoadLicense(
+        requestBody?: AdminLoadLicenseArgs,
+    ): CancelablePromise<AdminLoadLicenseResult> {
+        return this.httpRequest.request({
+            method: 'POST',
+            url: '/admin-load-license',
             body: requestBody,
             mediaType: 'application/json',
             errors: {

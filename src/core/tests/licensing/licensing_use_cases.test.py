@@ -21,6 +21,10 @@ from jupiter.core.admin.impl.sqlite_repository import (
 )
 from jupiter.core.admin.invite import Invite
 from jupiter.core.admin.service.count_seats_used import CountSeatsUsedService
+from jupiter.core.admin.use_case.load_license import (
+    AdminLoadLicenseArgs,
+    AdminLoadLicenseUseCase,
+)
 from jupiter.core.admin.use_case.load_license_info import (
     AdminLoadLicenseInfoArgs,
     AdminLoadLicenseInfoUseCase,
@@ -73,6 +77,7 @@ from jupiter.core.users.impl.sqlite_repository import SqliteUserRepository
 from jupiter.core.users.name import UserName
 from jupiter.core.users.role import UserRole
 from jupiter.core.users.root import User, UserRepository
+from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.mutation_id import MutationId
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.base.trace_id import TraceId
@@ -529,7 +534,8 @@ class TestWhereLicensingUseCasesAreAvailable:
     """Uploading and seeing the license is for admins of an instance."""
 
     @pytest.mark.parametrize(
-        "use_case", [UploadLicenseUseCase, AdminLoadLicenseInfoUseCase]
+        "use_case",
+        [UploadLicenseUseCase, AdminLoadLicenseInfoUseCase, AdminLoadLicenseUseCase],
     )
     def test_they_are_for_admins_and_not_for_hosted(self, use_case: Any) -> None:
         """Hosted has no admins, and a license page would mean nothing there."""
@@ -677,6 +683,67 @@ class TestLoadLicenseInfo:
         assert result.access.state == AccessState.READ_ONLY
         assert len(result.licenses) == 1
         assert result.seats_used == 1
+
+
+class TestLoadLicense:
+    """An admin opens one license of the instance."""
+
+    def _load(self, ref_id: Any, scenario_setup: Any) -> Any:
+        async def scenario(world_: World) -> Any:
+            admin = await world_.user(40)
+            known = await scenario_setup(world_, admin)
+            return await _use_case(AdminLoadLicenseUseCase)._perform_transactional_read(
+                world_.uow,
+                _readonly_context(admin),
+                AdminLoadLicenseArgs(ref_id=known if ref_id is None else ref_id),
+            )
+
+        return _run(scenario)
+
+    def test_it_shows_the_license_as_of_now(self) -> None:
+        """What is stored, where it stands, and where it came from."""
+
+        async def setup(world_: World, admin: User) -> Any:
+            return (await world_.license(admin, seats=9)).ref_id
+
+        result = self._load(None, setup)
+
+        assert result.license.seats == LicenseSeats(9)
+        assert result.license.status == LicenseStatus.ACTIVE
+        assert result.license.state == AccessState.LICENSED
+        assert result.license.source == LicenseSource.MANUAL
+
+    def test_a_replaced_license_can_still_be_opened(self) -> None:
+        """History is the point: it says it was replaced, and is not in force."""
+
+        async def setup(world_: World, admin: User) -> Any:
+            old = await world_.license(admin)
+            return (await world_.supersede(old)).ref_id
+
+        result = self._load(None, setup)
+
+        assert result.license.status == LicenseStatus.SUPERSEDED
+        assert result.license.state is None
+
+    def test_a_license_of_a_user_is_not_the_instances_to_show(self) -> None:
+        """The one each user starts with is found like one that never was."""
+
+        async def setup(world_: World, admin: User) -> Any:
+            return (
+                await world_.initial(admin, LicenseHolderKind.USER, days_ago=1)
+            ).ref_id
+
+        with pytest.raises(EntityNotFoundError):
+            self._load(None, setup)
+
+    def test_a_license_that_is_not_there_is_not_found(self) -> None:
+        """An id nobody has."""
+
+        async def setup(world_: World, admin: User) -> Any:
+            return None
+
+        with pytest.raises(EntityNotFoundError):
+            self._load(EntityId("9999"), setup)
 
 
 class TestCountSeatsUsed:

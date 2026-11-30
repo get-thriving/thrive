@@ -1,6 +1,7 @@
 import {
   type Access,
   AccessState,
+  LicenseChannel,
   LicenseSource,
   LicenseStatus,
 } from "@jupiter/webapi-client";
@@ -31,6 +32,15 @@ export function licenseSourceName(source: LicenseSource): string {
       return "Issued by hand";
     case LicenseSource.UPLOAD:
       return "Uploaded";
+  }
+}
+
+export function licenseChannelName(channel: LicenseChannel): string {
+  switch (channel) {
+    case LicenseChannel.HOSTED:
+      return "Hosted";
+    case LicenseChannel.SELF_HOSTED:
+      return "Self-hosted";
   }
 }
 
