@@ -24,12 +24,14 @@ class Access:
             ends_at (None | str | Unset):
             seats (int | None | Unset):
             licensee_name (None | str | Unset):
+            license_ref_id (None | str | Unset):
     """
 
     state: AccessState
     ends_at: None | str | Unset = UNSET
     seats: int | None | Unset = UNSET
     licensee_name: None | str | Unset = UNSET
+    license_ref_id: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -53,6 +55,12 @@ class Access:
         else:
             licensee_name = self.licensee_name
 
+        license_ref_id: None | str | Unset
+        if isinstance(self.license_ref_id, Unset):
+            license_ref_id = UNSET
+        else:
+            license_ref_id = self.license_ref_id
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -66,6 +74,8 @@ class Access:
             field_dict["seats"] = seats
         if licensee_name is not UNSET:
             field_dict["licensee_name"] = licensee_name
+        if license_ref_id is not UNSET:
+            field_dict["license_ref_id"] = license_ref_id
 
         return field_dict
 
@@ -101,11 +111,21 @@ class Access:
 
         licensee_name = _parse_licensee_name(d.pop("licensee_name", UNSET))
 
+        def _parse_license_ref_id(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        license_ref_id = _parse_license_ref_id(d.pop("license_ref_id", UNSET))
+
         access = cls(
             state=state,
             ends_at=ends_at,
             seats=seats,
             licensee_name=licensee_name,
+            license_ref_id=license_ref_id,
         )
 
         access.additional_properties = d

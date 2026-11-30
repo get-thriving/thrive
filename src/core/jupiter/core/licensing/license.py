@@ -189,13 +189,20 @@ class LicenseRepository(LeafEntityRepository[License], abc.ABC):
     """A repository for licenses."""
 
     @abc.abstractmethod
-    async def find_newest_active(
+    async def find_all_for_holder(
         self,
         holder_kind: LicenseHolderKind,
         license_domain_ref_id: EntityId | None = None,
-    ) -> License | None:
-        """The newest active license for a kind of holder, if there is one.
+        *,
+        only_active: bool = False,
+    ) -> list[License]:
+        """The licenses for a kind of holder, newest first.
 
         With a license domain it looks only under that one, as hosted does for
         the acting user. Without, it looks under all of them, as an instance does.
+        With `only_active` it leaves out the superseded and revoked ones.
         """
+
+    @abc.abstractmethod
+    async def find_by_jti(self, jti: LicenseJti) -> License | None:
+        """The license with this `jti`, if there is one."""

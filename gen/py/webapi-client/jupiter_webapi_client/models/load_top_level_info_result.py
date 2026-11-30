@@ -19,6 +19,7 @@ from ..models.workspace_feature import WorkspaceFeature
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.access import Access
     from ..models.load_top_level_info_result_default_user_feature_flags import (
         LoadTopLevelInfoResultDefaultUserFeatureFlags,
     )
@@ -54,6 +55,7 @@ class LoadTopLevelInfoResult:
         user_linked_auth_methods (list[UserAuthMethod]):
         user (None | Unset | User):
         user_avatar_url (None | str | Unset):
+        access (Access | None | Unset):
         user_score_overview (None | Unset | UserScoreOverview):
         workspace (None | Unset | Workspace):
         user_feature_hack (None | Unset | UserFeature):
@@ -78,6 +80,7 @@ class LoadTopLevelInfoResult:
     user_linked_auth_methods: list[UserAuthMethod]
     user: None | Unset | User = UNSET
     user_avatar_url: None | str | Unset = UNSET
+    access: Access | None | Unset = UNSET
     user_score_overview: None | Unset | UserScoreOverview = UNSET
     workspace: None | Unset | Workspace = UNSET
     user_feature_hack: None | Unset | UserFeature = UNSET
@@ -89,6 +92,7 @@ class LoadTopLevelInfoResult:
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        from ..models.access import Access  # noqa: PLC0415
         from ..models.user import User  # noqa: PLC0415
         from ..models.user_score_overview import UserScoreOverview  # noqa: PLC0415
         from ..models.workspace import Workspace  # noqa: PLC0415
@@ -133,6 +137,14 @@ class LoadTopLevelInfoResult:
             user_avatar_url = UNSET
         else:
             user_avatar_url = self.user_avatar_url
+
+        access: dict[str, Any] | None | Unset
+        if isinstance(self.access, Unset):
+            access = UNSET
+        elif isinstance(self.access, Access):
+            access = self.access.to_dict()
+        else:
+            access = self.access
 
         user_score_overview: dict[str, Any] | None | Unset
         if isinstance(self.user_score_overview, Unset):
@@ -220,6 +232,8 @@ class LoadTopLevelInfoResult:
             field_dict["user"] = user
         if user_avatar_url is not UNSET:
             field_dict["user_avatar_url"] = user_avatar_url
+        if access is not UNSET:
+            field_dict["access"] = access
         if user_score_overview is not UNSET:
             field_dict["user_score_overview"] = user_score_overview
         if workspace is not UNSET:
@@ -241,6 +255,7 @@ class LoadTopLevelInfoResult:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
+        from ..models.access import Access  # noqa: PLC0415
         from ..models.load_top_level_info_result_default_user_feature_flags import (
             LoadTopLevelInfoResultDefaultUserFeatureFlags,  # noqa: PLC0415
         )
@@ -314,6 +329,23 @@ class LoadTopLevelInfoResult:
             return cast(None | str | Unset, data)
 
         user_avatar_url = _parse_user_avatar_url(d.pop("user_avatar_url", UNSET))
+
+        def _parse_access(data: object) -> Access | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                access_type_0 = Access.from_dict(data)
+
+                return access_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(Access | None | Unset, data)
+
+        access = _parse_access(d.pop("access", UNSET))
 
         def _parse_user_score_overview(data: object) -> None | Unset | UserScoreOverview:
             if data is None:
@@ -466,6 +498,7 @@ class LoadTopLevelInfoResult:
             user_linked_auth_methods=user_linked_auth_methods,
             user=user,
             user_avatar_url=user_avatar_url,
+            access=access,
             user_score_overview=user_score_overview,
             workspace=workspace,
             user_feature_hack=user_feature_hack,

@@ -48,6 +48,8 @@ from .admin_find_users_result import AdminFindUsersResult
 from .admin_invite_summary import AdminInviteSummary
 from .admin_load_invite_args import AdminLoadInviteArgs
 from .admin_load_invite_result import AdminLoadInviteResult
+from .admin_load_license_info_args import AdminLoadLicenseInfoArgs
+from .admin_load_license_info_result import AdminLoadLicenseInfoResult
 from .admin_load_user_args import AdminLoadUserArgs
 from .admin_load_user_result import AdminLoadUserResult
 from .admin_remove_user_args import AdminRemoveUserArgs
@@ -582,6 +584,8 @@ from .invite_status import InviteStatus
 from .invite_users_to_entity_args import InviteUsersToEntityArgs
 from .invite_users_to_entity_result import InviteUsersToEntityResult
 from .invocation_history_entry import InvocationHistoryEntry
+from .issue_manual_license_args import IssueManualLicenseArgs
+from .issue_manual_license_result import IssueManualLicenseResult
 from .journal import Journal
 from .journal_archive_args import JournalArchiveArgs
 from .journal_change_time_config_args import JournalChangeTimeConfigArgs
@@ -673,6 +677,7 @@ from .license_domain import LicenseDomain
 from .license_holder_kind import LicenseHolderKind
 from .license_source import LicenseSource
 from .license_status import LicenseStatus
+from .license_summary import LicenseSummary
 from .life_plan import LifePlan
 from .life_plan_eval_approach import LifePlanEvalApproach
 from .life_plan_eval_task_generation_in_advance_days import LifePlanEvalTaskGenerationInAdvanceDays
@@ -1367,6 +1372,8 @@ from .travel_wish_update_result import TravelWishUpdateResult
 from .unlink_auth_method_args import UnlinkAuthMethodArgs
 from .update_grant_for_entity_args import UpdateGrantForEntityArgs
 from .update_grant_for_entity_result import UpdateGrantForEntityResult
+from .upload_license_args import UploadLicenseArgs
+from .upload_license_result import UploadLicenseResult
 from .user import User
 from .user_auth_method import UserAuthMethod
 from .user_avatar_clear_args import UserAvatarClearArgs
@@ -1514,6 +1521,8 @@ __all__ = (
     "AdminInviteSummary",
     "AdminLoadInviteArgs",
     "AdminLoadInviteResult",
+    "AdminLoadLicenseInfoArgs",
+    "AdminLoadLicenseInfoResult",
     "AdminLoadUserArgs",
     "AdminLoadUserResult",
     "AdminRemoveUserArgs",
@@ -2048,6 +2057,8 @@ __all__ = (
     "InviteUsersToEntityArgs",
     "InviteUsersToEntityResult",
     "InvocationHistoryEntry",
+    "IssueManualLicenseArgs",
+    "IssueManualLicenseResult",
     "Journal",
     "JournalArchiveArgs",
     "JournalChangeTimeConfigArgs",
@@ -2135,6 +2146,7 @@ __all__ = (
     "LicenseHolderKind",
     "LicenseSource",
     "LicenseStatus",
+    "LicenseSummary",
     "LifePlan",
     "LifePlanEvalApproach",
     "LifePlanEvalTaskGenerationInAdvanceDays",
@@ -2803,6 +2815,8 @@ __all__ = (
     "UnlinkAuthMethodArgs",
     "UpdateGrantForEntityArgs",
     "UpdateGrantForEntityResult",
+    "UploadLicenseArgs",
+    "UploadLicenseResult",
     "User",
     "UserAuthMethod",
     "UserAvatarClearArgs",

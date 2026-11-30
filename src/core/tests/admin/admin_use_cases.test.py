@@ -19,6 +19,7 @@ from jupiter.core.admin.use_case.find_users import (
     AdminFindUsersUseCase,
 )
 from jupiter.core.admin.use_case.load_invite import AdminLoadInviteUseCase
+from jupiter.core.admin.use_case.load_license_info import AdminLoadLicenseInfoUseCase
 from jupiter.core.admin.use_case.load_user import (
     AdminLoadUserArgs,
     AdminLoadUserUseCase,
@@ -72,6 +73,7 @@ ADMIN_USE_CASES = [
     AdminCreateInviteUseCase,
     AdminFindInvitesUseCase,
     AdminLoadInviteUseCase,
+    AdminLoadLicenseInfoUseCase,
     AdminRevokeInviteUseCase,
     AdminRemoveUserUseCase,
     PromoteToAdminUseCase,

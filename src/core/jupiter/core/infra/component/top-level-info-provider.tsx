@@ -34,6 +34,7 @@ export function TopLevelInfoProvider(
     user: props.user,
     userLinkedAuthMethods: props.userLinkedAuthMethods,
     userScoreOverview: props.userScoreOverview,
+    access: props.access,
     workspace: props.workspace,
   };
 

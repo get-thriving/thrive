@@ -22,6 +22,7 @@ import { ImagesService } from './services/ImagesService';
 import { InboxTasksService } from './services/InboxTasksService';
 import { InfraService } from './services/InfraService';
 import { JournalsService } from './services/JournalsService';
+import { LicenseService } from './services/LicenseService';
 import { LifePlanService } from './services/LifePlanService';
 import { LocationsService } from './services/LocationsService';
 import { McpKeyService } from './services/McpKeyService';
@@ -64,6 +65,7 @@ export class ApiClient {
     public readonly inboxTasks: InboxTasksService;
     public readonly infra: InfraService;
     public readonly journals: JournalsService;
+    public readonly license: LicenseService;
     public readonly lifePlan: LifePlanService;
     public readonly locations: LocationsService;
     public readonly mcpKey: McpKeyService;
@@ -117,6 +119,7 @@ export class ApiClient {
         this.inboxTasks = new InboxTasksService(this.request);
         this.infra = new InfraService(this.request);
         this.journals = new JournalsService(this.request);
+        this.license = new LicenseService(this.request);
         this.lifePlan = new LifePlanService(this.request);
         this.locations = new LocationsService(this.request);
         this.mcpKey = new McpKeyService(this.request);

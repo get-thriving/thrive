@@ -49,6 +49,18 @@ _CTX = DomainContext(
 )
 
 
+async def _newest(
+    licenses: LicenseRepository,
+    kind: LicenseHolderKind,
+    license_domain_ref_id: EntityId | None = None,
+) -> License | None:
+    """The newest active license for a kind of holder, if any."""
+    found = await licenses.find_all_for_holder(
+        kind, license_domain_ref_id, only_active=True
+    )
+    return found[0] if len(found) > 0 else None
+
+
 @asynccontextmanager
 async def _uow_and_licenses() -> (
     AsyncIterator[tuple[DomainUnitOfWork, SqliteLicenseRepository]]
@@ -91,8 +103,10 @@ def test_the_first_user_gets_a_license_for_themselves_and_one_for_the_instance()
                 found
                 for kind in LicenseHolderKind
                 if (
-                    found := await licenses.find_newest_active(
-                        kind, domain.ref_id if kind == LicenseHolderKind.USER else None
+                    found := await _newest(
+                        licenses,
+                        kind,
+                        domain.ref_id if kind == LicenseHolderKind.USER else None,
                     )
                 )
                 is not None
@@ -125,13 +139,11 @@ def test_later_users_get_only_their_own_so_the_instance_does_not_start_over() ->
         async with _uow_and_licenses() as (uow, licenses):
             service = SetUpUserLicensingService()
             await service.do_it(_CTX, uow, EntityId("1"))
-            first_instance = await licenses.find_newest_active(
-                LicenseHolderKind.INSTANCE
-            )
+            first_instance = await _newest(licenses, LicenseHolderKind.INSTANCE)
             second_domain = await service.do_it(_CTX, uow, EntityId("2"))
             return (
                 first_instance,
-                await licenses.find_newest_active(LicenseHolderKind.INSTANCE),
+                await _newest(licenses, LicenseHolderKind.INSTANCE),
                 second_domain.ref_id,
             )
 

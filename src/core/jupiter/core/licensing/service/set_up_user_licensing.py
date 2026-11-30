@@ -36,10 +36,12 @@ class SetUpUserLicensingService:
             )
         )
         has_instance_license = (
-            await uow.get(LicenseRepository).find_newest_active(
-                LicenseHolderKind.INSTANCE
+            len(
+                await uow.get(LicenseRepository).find_all_for_holder(
+                    LicenseHolderKind.INSTANCE, only_active=True
+                )
             )
-            is not None
+            > 0
         )
         if not has_instance_license:
             await uow.get_for(License).create(

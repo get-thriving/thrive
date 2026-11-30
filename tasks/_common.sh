@@ -489,6 +489,16 @@ $body$;
 JUPITER_POSTGRES_SYNC_REF_ID_SEQUENCES
 }
 
+# The key this machine signs development licenses with, which the services then trust too
+# (ADR 0024). `mise run install` makes it. Without one, there is no signing key.
+export_dev_license_signing_key() {
+    if [[ -f secrets/license-dev-private.pem ]]; then
+        export LICENSE_SIGNING_KID=dev-1
+        LICENSE_SIGNING_PRIVATE_KEY=$(cat secrets/license-dev-private.pem)
+        export LICENSE_SIGNING_PRIVATE_KEY
+    fi
+}
+
 run_jupiter_webapp() {
     local UNIVERSE=$1
     local INSTANCE=$2
@@ -695,13 +705,7 @@ _run_dev_jupiter_webapp_with_pm2() {
     export WEBAPI_EMAIL_SENDER="$webapi_email_sender"
     # Empty means what the universe says, which the services take as not set.
     export HOSTING="$hosting"
-    # The key this machine signs development licenses with, which the services then trust too
-    # (ADR 0024). `mise run install` makes it. Without one, the services have no signing key.
-    if [[ -f secrets/license-dev-private.pem ]]; then
-        export LICENSE_SIGNING_KID=dev-1
-        LICENSE_SIGNING_PRIVATE_KEY=$(cat secrets/license-dev-private.pem)
-        export LICENSE_SIGNING_PRIVATE_KEY
-    fi
+    export_dev_license_signing_key
 
     local webapiAlembicIniPath="../../core/migrations/alembic.sqlite.ini"
     local webapiAlembicMigrationsPath="../../core/migrations/sqlite"
@@ -2118,6 +2122,8 @@ run_jupiter_cli() {
 
     export SESSION_INFO_PATH=${sessionInfoPath}
     export SQLITE_DB_URL=${sqliteDbUrl} 
+    # So that `issue-manual-license` signs with the key the instances trust.
+    export_dev_license_signing_key
 
     cd src/cli
     # MISE passes all jupiter args as a single string, so we need to eval it to properly parse quotes

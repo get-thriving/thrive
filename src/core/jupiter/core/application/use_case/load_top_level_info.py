@@ -36,6 +36,8 @@ from jupiter.core.gamification.user_score_overview import (
     UserScoreOverview,
 )
 from jupiter.core.hosting import Hosting
+from jupiter.core.licensing.access import Access
+from jupiter.core.licensing.service.resolve_access import ResolveAccessService
 from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLinkNotFoundError,
     UserWorkspaceLinkRepository,
@@ -82,6 +84,8 @@ class LoadTopLevelInfoResult(UseCaseResultBase):
     user: User | None
     user_avatar_url: ImageUrl | None
     user_linked_auth_methods: list[UserAuthMethod]
+    # Where the user stands with their license. None if there is no user.
+    access: Access | None
     user_score_overview: UserScoreOverview | None
     workspace: Workspace | None
     user_feature_hack: UserFeature | None
@@ -111,6 +115,7 @@ class LoadTopLevelInfoUseCase(
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
             linked_auth_methods: list[UserAuthMethod] = []
             user_avatar_url: ImageUrl | None = None
+            access: Access | None = None
             needs_first_user = await CreateLocalUserService(
                 self._ports, self._global_properties, self._time_provider
             ).needs_first_user(uow)
@@ -131,6 +136,9 @@ class LoadTopLevelInfoUseCase(
                     linked_auth_methods = await LoadLinkedAuthMethodsService().do_it(
                         uow, user.ref_id
                     )
+                    access = await ResolveAccessService(
+                        self._global_properties.hosting
+                    ).do_it(uow, user, self._time_provider.get_current_time())
                     user_avatar_url = await LoadUserAvatarUrlService(
                         self._ports.image_store
                     ).do_it(uow, user)
@@ -170,6 +178,7 @@ class LoadTopLevelInfoUseCase(
             user=user,
             user_avatar_url=user_avatar_url,
             user_linked_auth_methods=linked_auth_methods,
+            access=access,
             user_score_overview=user_score_overview,
             workspace=workspace,
             user_feature_hack=UserFeature.GAMIFICATION,

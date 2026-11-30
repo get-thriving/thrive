@@ -1,4 +1,5 @@
 import {
+  type Access,
   ADate,
   type User,
   UserAuthMethod,
@@ -18,6 +19,8 @@ export interface TopLevelInfo {
   user: User;
   userLinkedAuthMethods: Array<UserAuthMethod>;
   userScoreOverview?: UserScoreOverview | null;
+  // Where the user, or their instance, stands with its license.
+  access?: Access | null;
   workspace: Workspace;
 }
 

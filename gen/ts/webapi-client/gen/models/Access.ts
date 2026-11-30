@@ -3,6 +3,7 @@
 /* tslint:disable */
 /* eslint-disable */
 import type { AccessState } from './AccessState';
+import type { EntityId } from './EntityId';
 import type { LicenseeName } from './LicenseeName';
 import type { LicenseSeats } from './LicenseSeats';
 import type { Timestamp } from './Timestamp';
@@ -18,5 +19,6 @@ export type Access = {
     ends_at?: (Timestamp | null);
     seats?: (LicenseSeats | null);
     licensee_name?: (LicenseeName | null);
+    license_ref_id?: (EntityId | null);
 };
 

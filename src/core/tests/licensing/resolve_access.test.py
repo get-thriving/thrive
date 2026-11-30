@@ -50,8 +50,9 @@ from pydantic_core import to_jsonable_python
 from sqlalchemy import MetaData
 from sqlalchemy.ext.asyncio import create_async_engine
 
-_NOW = Timestamp.from_unix_timestamp(1_800_000_000)
 _INSTANCES = [Hosting.SELF_HOSTED, Hosting.LOCAL]
+
+_NOW = Timestamp.from_unix_timestamp(1_800_000_000)
 
 
 def _days(days: float, from_time: Timestamp = _NOW) -> Timestamp:
@@ -193,7 +194,11 @@ async def _world() -> AsyncIterator[_World]:
             UserRepository: users,
             LicenseRepository: licenses,
         }
-        by_entity: dict[Any, Any] = {LicenseDomain: domains}
+        by_entity: dict[Any, Any] = {
+            LicenseDomain: domains,
+            License: licenses,
+            User: users,
+        }
         uow = cast(
             DomainUnitOfWork,
             SimpleNamespace(
@@ -437,6 +442,84 @@ class TestLicense:
 
         assert access.ends_at == _days(360)
         assert access.seats == LicenseSeats(9)
+
+    def test_a_renewal_that_has_not_started_changes_nothing(self) -> None:
+        """Uploaded early, a renewal waits: the current license still counts."""
+
+        async def setup(world: _World, user: User) -> None:
+            await world.license(user, ends_days=5, seats=2, installed_days_ago=300)
+            await world.license(
+                user, starts_days=5, ends_days=370, seats=9, installed_days_ago=1
+            )
+
+        access = _access_of(Hosting.SELF_HOSTED, 400, setup=setup)
+
+        assert access.state == AccessState.LICENSED
+        assert access.ends_at == _days(5)
+        assert access.seats == LicenseSeats(2)
+
+    def test_a_renewal_takes_over_once_it_starts(self) -> None:
+        """A license running out its grace gives way to one that is in force."""
+
+        async def setup(world: _World, user: User) -> None:
+            await world.license(
+                user,
+                starts_days=-370,
+                ends_days=-5,
+                grace_days=30,
+                seats=2,
+                installed_days_ago=300,
+            )
+            await world.license(
+                user, starts_days=-5, ends_days=360, seats=9, installed_days_ago=1
+            )
+
+        access = _access_of(Hosting.SELF_HOSTED, 400, setup=setup)
+
+        assert access.state == AccessState.LICENSED
+        assert access.seats == LicenseSeats(9)
+
+    def test_access_names_the_license_it_comes_from(self) -> None:
+        """So that the license page can tell which of them is the current one."""
+
+        async def go() -> tuple[Access, License]:
+            async with _world() as world:
+                user = await world.user(400)
+                installed = await world.license(user, ends_days=100)
+                access = await ResolveAccessService(Hosting.SELF_HOSTED).do_it(
+                    world.uow, user, _NOW
+                )
+                return access, installed
+
+        access, installed = asyncio.run(go())
+
+        assert access.license_ref_id == installed.ref_id
+
+    def test_read_only_says_when_the_last_license_ran_out(self) -> None:
+        """With none in force, it is the grace end of the last one that ran."""
+
+        async def setup(world: _World, user: User) -> None:
+            await world.license(
+                user, starts_days=-500, ends_days=-100, grace_days=30, seats=2
+            )
+
+        access = _access_of(Hosting.SELF_HOSTED, 600, setup=setup)
+
+        assert access.state == AccessState.READ_ONLY
+        assert access.ends_at == _days(-70)
+        assert access.license_ref_id is not None
+
+    def test_read_only_with_only_a_future_license_has_no_end_to_show(self) -> None:
+        """Nothing has run out yet, so there is nothing to say about it."""
+
+        async def setup(world: _World, user: User) -> None:
+            await world.license(user, starts_days=3, ends_days=368)
+
+        access = _access_of(Hosting.SELF_HOSTED, 300, setup=setup)
+
+        assert access.state == AccessState.READ_ONLY
+        assert access.ends_at is None
+        assert access.license_ref_id is None
 
     def test_a_license_that_has_not_started_is_not_in_force(self) -> None:
         """Before its start date a license gives nothing."""
