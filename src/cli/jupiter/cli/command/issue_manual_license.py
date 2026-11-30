@@ -2,7 +2,7 @@
 
 from jupiter.cli.config import JupiterLoggedInReadonlyCommand
 from jupiter.core.config import JupiterLoggedInReadonlyContext
-from jupiter.core.licensing.use_case.issue_manual_license import (
+from jupiter.core.test_helper.use_case.issue_manual_license import (
     IssueManualLicenseResult,
     IssueManualLicenseUseCase,
 )

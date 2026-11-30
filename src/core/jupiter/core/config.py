@@ -2,6 +2,7 @@
 
 import abc
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Generic, TypeVar, Union, cast
@@ -43,6 +44,8 @@ from jupiter.core.hosting import Hosting
 from jupiter.core.instance import Instance
 from jupiter.core.licensing.kid import LicenseKid
 from jupiter.core.licensing.private_key import LicensePrivateKey
+from jupiter.core.licensing.public_key import LicensePublicKey
+from jupiter.core.licensing.public_keys import PROD_PUBLIC_KEYS
 from jupiter.core.licensing.signing_key import LicenseSigningKey
 from jupiter.core.universe import Universe
 from jupiter.core.user_workspace_link.user_workspace_link import (
@@ -131,6 +134,9 @@ class JupiterGlobalProperties(GlobalProperties):
     # The key this deployment signs licenses with, if it has one (ADR 0024). Only
     # hosted has one that counts, and a developer's machine has one of its own.
     license_signing_key: LicenseSigningKey | None
+    # The keys licenses are verified against: the production ones, and outside
+    # production the public half of the signing key too (ADR 0024).
+    trusted_public_keys: Mapping[LicenseKid, LicensePublicKey]
 
     def allows(
         self, only_for: list[EnumValue] | None, excluded: list[EnumValue] | None
@@ -239,6 +245,22 @@ def checked_license_signing_key(
     )
 
 
+def build_trusted_public_keys(
+    env: Env, signing_key: LicenseSigningKey | None
+) -> Mapping[LicenseKid, LicensePublicKey]:
+    """The keys a deployment in this environment trusts, by key id.
+
+    Production trusts the production keys only, whatever it is given. Anywhere
+    else a deployment also trusts the public half of the key it signs with, if it
+    has one: that is what lets a developer's machine, or a staging deployment,
+    accept the licenses it signs itself.
+    """
+    keys = dict(PROD_PUBLIC_KEYS)
+    if env != Env.PRODUCTION and signing_key is not None:
+        keys[signing_key.kid] = signing_key.private_key.public_key()
+    return keys
+
+
 def effective_auth_provider(
     configured: JupiterAuthProvider, hosting: Hosting
 ) -> JupiterAuthProvider:
@@ -323,6 +345,7 @@ def build_global_properties() -> JupiterGlobalProperties:
         location_resolver=location_resolver,
         webui_invite_path=webui_invite_path,
         license_signing_key=license_signing_key,
+        trusted_public_keys=build_trusted_public_keys(env, license_signing_key),
     )
 
 

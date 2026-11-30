@@ -11,7 +11,6 @@ from jupiter.core.licensing.domain import LicenseDomain
 from jupiter.core.licensing.holder_kind import LicenseHolderKind
 from jupiter.core.licensing.license import License, LicenseRepository
 from jupiter.core.licensing.license_summary import LicenseSummary
-from jupiter.core.licensing.public_keys import trusted_public_keys
 from jupiter.core.licensing.service.resolve_access import ResolveAccessService
 from jupiter.core.licensing.source import LicenseSource
 from jupiter.core.licensing.token_text import LicenseTokenText
@@ -73,10 +72,7 @@ class UploadLicenseUseCase(
         right_now = ctx.action_timestamp
 
         verified = VerifiedLicense.from_license_text(
-            args.token,
-            trusted_public_keys(
-                self._global_properties.env, self._global_properties.license_signing_key
-            ),
+            args.token, self._global_properties.trusted_public_keys
         )
         claims = verified.claims
         if claims.channel != LicenseChannel.SELF_HOSTED:

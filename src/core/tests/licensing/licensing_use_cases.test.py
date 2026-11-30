@@ -25,13 +25,13 @@ from jupiter.core.admin.use_case.load_license_info import (
     AdminLoadLicenseInfoArgs,
     AdminLoadLicenseInfoUseCase,
 )
-from jupiter.core.app import AppCore
 from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.config import (
     JupiterGlobalProperties,
     JupiterLoggedInMutationContext,
     JupiterLoggedInReadonlyContext,
+    build_trusted_public_keys,
 )
 from jupiter.core.env import Env
 from jupiter.core.features import UserFeatureFlagsControls
@@ -55,21 +55,20 @@ from jupiter.core.licensing.kid import LicenseKid
 from jupiter.core.licensing.license import License, LicenseRepository
 from jupiter.core.licensing.licensee_name import LicenseeName
 from jupiter.core.licensing.private_key import LicensePrivateKey
-from jupiter.core.licensing.public_keys import trusted_public_keys
 from jupiter.core.licensing.seats import LicenseSeats
 from jupiter.core.licensing.signing_key import LicenseSigningKey
 from jupiter.core.licensing.source import LicenseSource
 from jupiter.core.licensing.status import LicenseStatus
 from jupiter.core.licensing.token_text import LicenseTokenText
-from jupiter.core.licensing.use_case.issue_manual_license import (
-    IssueManualLicenseArgs,
-    IssueManualLicenseUseCase,
-)
 from jupiter.core.licensing.use_case.upload_license import (
     UploadLicenseArgs,
     UploadLicenseUseCase,
 )
 from jupiter.core.licensing.verified_license import VerifiedLicense
+from jupiter.core.test_helper.use_case.issue_manual_license import (
+    IssueManualLicenseArgs,
+    IssueManualLicenseUseCase,
+)
 from jupiter.core.users.impl.sqlite_repository import SqliteUserRepository
 from jupiter.core.users.name import UserName
 from jupiter.core.users.role import UserRole
@@ -286,7 +285,10 @@ def _use_case(
     """A use case with only the parts the tests need."""
     the_use_case = object.__new__(cls)
     the_use_case._global_properties = SimpleNamespace(
-        env=Env.LOCAL, hosting=hosting, license_signing_key=key
+        env=Env.LOCAL,
+        hosting=hosting,
+        license_signing_key=key,
+        trusted_public_keys=build_trusted_public_keys(Env.LOCAL, key),
     )
     the_use_case._time_provider = SimpleNamespace(get_current_time=lambda: NOW)
     return the_use_case
@@ -527,8 +529,7 @@ class TestWhereLicensingUseCasesAreAvailable:
     """Uploading and seeing the license is for admins of an instance."""
 
     @pytest.mark.parametrize(
-        "use_case",
-        [UploadLicenseUseCase, AdminLoadLicenseInfoUseCase, IssueManualLicenseUseCase],
+        "use_case", [UploadLicenseUseCase, AdminLoadLicenseInfoUseCase]
     )
     def test_they_are_for_admins_and_not_for_hosted(self, use_case: Any) -> None:
         """Hosted has no admins, and a license page would mean nothing there."""
@@ -549,10 +550,25 @@ class TestWhereLicensingUseCasesAreAvailable:
                 == expected
             )
 
-    def test_making_a_license_by_hand_is_for_the_cli_only(self) -> None:
-        """The web and the API have no business signing licenses."""
-        assert IssueManualLicenseUseCase.get_only_for_component() == [AppCore.CLI]
-        assert UploadLicenseUseCase.get_only_for_component() is None
+    def test_making_a_license_by_hand_is_a_test_helper_for_admins(self) -> None:
+        """It is there everywhere but in production, for admins."""
+        use_case = IssueManualLicenseUseCase
+        props = lambda env: SimpleNamespace(env=env)  # noqa: E731
+
+        assert tuple(use_case.get_only_for_use_case_context()) == (UserRole.ADMIN,)
+        for env, expected in (
+            (Env.PRODUCTION, False),
+            (Env.STAGING, True),
+            (Env.LOCAL, True),
+        ):
+            assert (
+                JupiterGlobalProperties.allows(
+                    props(env),  # type: ignore[arg-type]
+                    use_case.get_only_for_globally(),
+                    use_case.get_excluded_globally(),
+                )
+                == expected
+            )
 
 
 class TestIssueManualLicense:
@@ -579,7 +595,7 @@ class TestIssueManualLicense:
         result = self._issue(_KEY)
 
         verified = VerifiedLicense.from_license_text(
-            result.token, trusted_public_keys(Env.LOCAL, _KEY)
+            result.token, build_trusted_public_keys(Env.LOCAL, _KEY)
         )
         claims = verified.claims
         assert claims.channel == LicenseChannel.SELF_HOSTED

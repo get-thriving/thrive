@@ -1,12 +1,11 @@
-"""Make a license file by hand, in the CLI, for testing."""
+"""Make a license file by hand, for tests and for trying uploads."""
 
-from jupiter.core.app import AppCore
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.config import (
     JupiterLoggedInReadonlyContext,
     JupiterLoggedInReadonlyUseCase,
 )
-from jupiter.core.hosting import Hosting
+from jupiter.core.env import Env
 from jupiter.core.licensing.channel import LicenseChannel
 from jupiter.core.licensing.claims import LicenseClaims
 from jupiter.core.licensing.duration_days import LicenseDurationDays
@@ -46,20 +45,17 @@ class IssueManualLicenseResult(UseCaseResultBase):
     token: LicenseTokenText
 
 
-@readonly_use_case(
-    UserRole.ADMIN,
-    only_for_component=[AppCore.CLI],
-    exclude_globally=[Hosting.HOSTED_GLOBAL],
-)
+@readonly_use_case(UserRole.ADMIN, exclude_globally=[Env.PRODUCTION])
 class IssueManualLicenseUseCase(
     JupiterLoggedInReadonlyUseCase[IssueManualLicenseArgs, IssueManualLicenseResult]
 ):
-    """Make a license file by hand, in the CLI, for testing.
+    """Make a license file by hand, for tests and for trying uploads.
 
-    It signs a self-hosted license with the key this deployment is configured to
-    sign with, which on a developer's machine is the one `mise run install` made.
-    It stores nothing: the file is for somebody to upload, as a buyer would. A
-    deployment with no signing key has nothing to sign with, and says so.
+    A test helper: it is not there in production. It signs a self-hosted license
+    with the key this deployment is configured to sign with, which on a
+    developer's machine is the one `mise run install` made. It stores nothing:
+    the file is for somebody to upload, as a buyer would. A deployment with no
+    signing key has nothing to sign with, and says so.
     """
 
     async def _execute(

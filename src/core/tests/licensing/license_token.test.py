@@ -7,6 +7,7 @@ from typing import Any
 import jwt
 import pytest
 from jupiter.core.common.email_address import EmailAddress
+from jupiter.core.config import build_trusted_public_keys
 from jupiter.core.env import Env
 from jupiter.core.licensing.channel import LicenseChannel
 from jupiter.core.licensing.claims import LicenseClaims
@@ -19,7 +20,6 @@ from jupiter.core.licensing.jti import LicenseJti
 from jupiter.core.licensing.kid import LicenseKid
 from jupiter.core.licensing.licensee_name import LicenseeName
 from jupiter.core.licensing.private_key import LicensePrivateKey
-from jupiter.core.licensing.public_keys import trusted_public_keys
 from jupiter.core.licensing.seats import LicenseSeats
 from jupiter.core.licensing.signing_key import LicenseSigningKey
 from jupiter.core.licensing.token_text import LicenseTokenText
@@ -74,7 +74,9 @@ def _dev_token(claims: LicenseClaims) -> LicenseTokenText:
 
 
 def _verify(token: LicenseTokenText, env: Env = Env.LOCAL) -> VerifiedLicense:
-    return VerifiedLicense.from_license_text(token, trusted_public_keys(env, _DEV_KEY))
+    return VerifiedLicense.from_license_text(
+        token, build_trusted_public_keys(env, _DEV_KEY)
+    )
 
 
 def _segment(raw: dict[str, Any]) -> str:
@@ -101,7 +103,7 @@ def test_a_signed_license_verifies_and_says_what_it_was_signed_with(
 
 def test_the_signing_key_of_a_machine_is_trusted_outside_production() -> None:
     """What the machine signs with verifies against the public half of its key."""
-    trusted = trusted_public_keys(Env.LOCAL, _DEV_KEY)
+    trusted = build_trusted_public_keys(Env.LOCAL, _DEV_KEY)
 
     assert DEV_LICENSE_KID in trusted
     token = _dev_token(_instance_claims())
@@ -112,9 +114,11 @@ def test_a_machine_without_a_signing_key_trusts_no_dev_license() -> None:
     """With no signing key configured, a license signed with one is not trusted."""
     token = _dev_token(_instance_claims())
 
-    assert DEV_LICENSE_KID not in trusted_public_keys(Env.LOCAL, None)
+    assert DEV_LICENSE_KID not in build_trusted_public_keys(Env.LOCAL, None)
     with pytest.raises(InvalidLicenseTokenError, match="does not trust"):
-        VerifiedLicense.from_license_text(token, trusted_public_keys(Env.LOCAL, None))
+        VerifiedLicense.from_license_text(
+            token, build_trusted_public_keys(Env.LOCAL, None)
+        )
 
 
 def test_a_tampered_token_is_refused() -> None:
@@ -162,7 +166,7 @@ def test_a_dev_key_license_is_refused_by_a_production_build() -> None:
     """Production trusts none of the development keys, even when handed one."""
     token = _dev_token(_instance_claims())
 
-    assert DEV_LICENSE_KID not in trusted_public_keys(Env.PRODUCTION, _DEV_KEY)
+    assert DEV_LICENSE_KID not in build_trusted_public_keys(Env.PRODUCTION, _DEV_KEY)
     with pytest.raises(InvalidLicenseTokenError, match="does not trust"):
         _verify(token, Env.PRODUCTION)
 

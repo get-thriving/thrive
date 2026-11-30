@@ -111,12 +111,13 @@ def sync_detailed(
     client: AuthenticatedClient,
     body: IssueManualLicenseArgs | Unset = UNSET,
 ) -> Response[ErrorResponse | IssueManualLicenseResult]:
-    """Make a license file by hand, in the CLI, for testing.
+    """Make a license file by hand, for tests and for trying uploads.
 
-    It signs a self-hosted license with the key this deployment is configured to
-    sign with, which on a developer's machine is the one `mise run install` made.
-    It stores nothing: the file is for somebody to upload, as a buyer would. A
-    deployment with no signing key has nothing to sign with, and says so.
+    A test helper: it is not there in production. It signs a self-hosted license
+    with the key this deployment is configured to sign with, which on a
+    developer's machine is the one `mise run install` made. It stores nothing:
+    the file is for somebody to upload, as a buyer would. A deployment with no
+    signing key has nothing to sign with, and says so.
 
     Args:
         body (IssueManualLicenseArgs | Unset): Issue manual license args.
@@ -145,12 +146,13 @@ def sync(
     client: AuthenticatedClient,
     body: IssueManualLicenseArgs | Unset = UNSET,
 ) -> ErrorResponse | IssueManualLicenseResult | None:
-    """Make a license file by hand, in the CLI, for testing.
+    """Make a license file by hand, for tests and for trying uploads.
 
-    It signs a self-hosted license with the key this deployment is configured to
-    sign with, which on a developer's machine is the one `mise run install` made.
-    It stores nothing: the file is for somebody to upload, as a buyer would. A
-    deployment with no signing key has nothing to sign with, and says so.
+    A test helper: it is not there in production. It signs a self-hosted license
+    with the key this deployment is configured to sign with, which on a
+    developer's machine is the one `mise run install` made. It stores nothing:
+    the file is for somebody to upload, as a buyer would. A deployment with no
+    signing key has nothing to sign with, and says so.
 
     Args:
         body (IssueManualLicenseArgs | Unset): Issue manual license args.
@@ -174,12 +176,13 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     body: IssueManualLicenseArgs | Unset = UNSET,
 ) -> Response[ErrorResponse | IssueManualLicenseResult]:
-    """Make a license file by hand, in the CLI, for testing.
+    """Make a license file by hand, for tests and for trying uploads.
 
-    It signs a self-hosted license with the key this deployment is configured to
-    sign with, which on a developer's machine is the one `mise run install` made.
-    It stores nothing: the file is for somebody to upload, as a buyer would. A
-    deployment with no signing key has nothing to sign with, and says so.
+    A test helper: it is not there in production. It signs a self-hosted license
+    with the key this deployment is configured to sign with, which on a
+    developer's machine is the one `mise run install` made. It stores nothing:
+    the file is for somebody to upload, as a buyer would. A deployment with no
+    signing key has nothing to sign with, and says so.
 
     Args:
         body (IssueManualLicenseArgs | Unset): Issue manual license args.
@@ -206,12 +209,13 @@ async def asyncio(
     client: AuthenticatedClient,
     body: IssueManualLicenseArgs | Unset = UNSET,
 ) -> ErrorResponse | IssueManualLicenseResult | None:
-    """Make a license file by hand, in the CLI, for testing.
+    """Make a license file by hand, for tests and for trying uploads.
 
-    It signs a self-hosted license with the key this deployment is configured to
-    sign with, which on a developer's machine is the one `mise run install` made.
-    It stores nothing: the file is for somebody to upload, as a buyer would. A
-    deployment with no signing key has nothing to sign with, and says so.
+    A test helper: it is not there in production. It signs a self-hosted license
+    with the key this deployment is configured to sign with, which on a
+    developer's machine is the one `mise run install` made. It stores nothing:
+    the file is for somebody to upload, as a buyer would. A deployment with no
+    signing key has nothing to sign with, and says so.
 
     Args:
         body (IssueManualLicenseArgs | Unset): Issue manual license args.
