@@ -3,10 +3,9 @@
 from typing import Final
 
 import jwt
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from cryptography.hazmat.primitives.serialization import load_pem_private_key
 from jupiter.core.licensing.claims import LicenseClaims
 from jupiter.core.licensing.kid import LicenseKid
+from jupiter.core.licensing.signing_keys import load_license_signing_key
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.realm.standard import (
     PrimitiveAtomicValueDatabaseDecoder,
@@ -46,17 +45,12 @@ class LicenseTokenText(AtomicValue[str]):
         """Sign what a license says with an Ed25519 key, given in PEM.
 
         Only the hosted deployment holds a signing key that counts, and only its
-        WebAPI and crons load it, from config. In development there is a key
-        committed to the repository for signing development licenses.
+        WebAPI and crons load it, from config. A developer's machine signs with a
+        key of its own, which `mise run install` generates.
 
         Fails if the key is not an Ed25519 private key.
         """
-        try:
-            key = load_pem_private_key(private_key_pem.encode("utf-8"), password=None)
-        except (ValueError, TypeError) as err:
-            raise Exception("The license signing key is not a valid PEM key") from err
-        if not isinstance(key, Ed25519PrivateKey):
-            raise Exception("The license signing key has to be an Ed25519 key")
+        key = load_license_signing_key(private_key_pem)
         payload = {**claims.to_token_payload(), "iss": LICENSE_ISSUER}
         token = jwt.encode(
             payload,

@@ -695,6 +695,13 @@ _run_dev_jupiter_webapp_with_pm2() {
     export WEBAPI_EMAIL_SENDER="$webapi_email_sender"
     # Empty means what the universe says, which the services take as not set.
     export HOSTING="$hosting"
+    # The key this machine signs development licenses with, which the services then trust too
+    # (ADR 0024). `mise run install` makes it. Without one, the services have no signing key.
+    if [[ -f secrets/license-dev-private.pem ]]; then
+        export LICENSE_SIGNING_KID=dev-1
+        LICENSE_SIGNING_PRIVATE_KEY=$(cat secrets/license-dev-private.pem)
+        export LICENSE_SIGNING_PRIVATE_KEY
+    fi
 
     local webapiAlembicIniPath="../../core/migrations/alembic.sqlite.ini"
     local webapiAlembicMigrationsPath="../../core/migrations/sqlite"

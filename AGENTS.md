@@ -139,4 +139,5 @@ screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
 ### Gotchas
 
 - The `secrets/` directory is gitignored and must exist with a `Config.secrets` file (can be empty) before running services. It is sourced by `tasks/_common.sh`.
+- `mise run install` also generates a key in `secrets/license-dev-private.pem` for signing development licenses (ADR 0024). `tasks/_common.sh` hands it to the instances it starts as `LICENSE_SIGNING_PRIVATE_KEY`. It is not committed and never trusted in production.
 - The generated TS WebAPI client (`gen/ts/webapi-client`) must be compiled (handled by `mise run prepare`) before the WebUI can build/run.
