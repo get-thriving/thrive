@@ -2122,8 +2122,6 @@ run_jupiter_cli() {
 
     export SESSION_INFO_PATH=${sessionInfoPath}
     export SQLITE_DB_URL=${sqliteDbUrl} 
-    # So that `issue-manual-license` signs with the key the instances trust.
-    export_dev_license_signing_key
 
     cd src/cli
     # MISE passes all jupiter args as a single string, so we need to eval it to properly parse quotes
