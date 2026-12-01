@@ -31,6 +31,7 @@ members = [
     "src/webapi/srv",
     "src/api",
     "src/mcp",
+    "src/webhooks",
     "src/core",
     "src/docs",
     "src/cli",

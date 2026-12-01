@@ -502,8 +502,6 @@ from .habit_update_args_skip_rule import HabitUpdateArgsSkipRule
 from .habit_update_args_stack_ref_id import HabitUpdateArgsStackRefId
 from .habit_update_args_suspended import HabitUpdateArgsSuspended
 from .habit_update_result import HabitUpdateResult
-from .handle_stripe_event_args import HandleStripeEventArgs
-from .handle_stripe_event_result import HandleStripeEventResult
 from .heading_block import HeadingBlock
 from .heading_block_kind import HeadingBlockKind
 from .history_entry import HistoryEntry
@@ -964,6 +962,8 @@ from .push_generation_extra_info import PushGenerationExtraInfo
 from .push_integration_group import PushIntegrationGroup
 from .quote_block import QuoteBlock
 from .quote_block_kind import QuoteBlockKind
+from .receive_stripe_webhook_args import ReceiveStripeWebhookArgs
+from .receive_stripe_webhook_result import ReceiveStripeWebhookResult
 from .record_score_result import RecordScoreResult
 from .recurring_task_gen_params import RecurringTaskGenParams
 from .recurring_task_period import RecurringTaskPeriod
@@ -1158,6 +1158,7 @@ from .stats_load_runs_result import StatsLoadRunsResult
 from .stats_log import StatsLog
 from .stats_log_entry import StatsLogEntry
 from .stripe_event_type import StripeEventType
+from .stripe_webhook_outcome import StripeWebhookOutcome
 from .subscription_status import SubscriptionStatus
 from .suggested_date import SuggestedDate
 from .sync_apple_user_data_do_all_args import SyncAppleUserDataDoAllArgs
@@ -1983,8 +1984,6 @@ __all__ = (
     "HabitUpdateArgsStackRefId",
     "HabitUpdateArgsSuspended",
     "HabitUpdateResult",
-    "HandleStripeEventArgs",
-    "HandleStripeEventResult",
     "HeadingBlock",
     "HeadingBlockKind",
     "HistoryEntry",
@@ -2427,6 +2426,8 @@ __all__ = (
     "PushIntegrationGroup",
     "QuoteBlock",
     "QuoteBlockKind",
+    "ReceiveStripeWebhookArgs",
+    "ReceiveStripeWebhookResult",
     "RecordScoreResult",
     "RecurringTaskGenParams",
     "RecurringTaskPeriod",
@@ -2615,6 +2616,7 @@ __all__ = (
     "StatsLog",
     "StatsLogEntry",
     "StripeEventType",
+    "StripeWebhookOutcome",
     "SubscriptionStatus",
     "SuggestedDate",
     "SyncAppleUserDataDoAllArgs",

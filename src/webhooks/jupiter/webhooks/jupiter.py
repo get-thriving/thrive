@@ -1,0 +1,62 @@
+"""The Jupiter webhooks service."""
+
+import asyncio
+
+from jupiter.core.backend_blend import JupiterTelemetry
+from jupiter.core.config import build_global_properties
+from jupiter.framework.telemetry.local.local import LocalTelemetry
+from jupiter.framework.telemetry.sentry.sentry import SentryTelemetry
+from jupiter.framework.telemetry.telemetry import Telemetry
+from jupiter.webhooks.config import (
+    JupiterWebhooksPorts,
+    JupiterWebhooksService,
+    build_webhooks_properties,
+)
+from jupiter.webhooks.stripe_webhook import StripeWebhook
+from jupiter.webhooks.webapi_client import WebApiClient
+from rich import print as rich_print
+
+
+async def main() -> None:
+    """Application main function."""
+    global_properties = build_global_properties()
+    service_properties = build_webhooks_properties()
+
+    telemetry: Telemetry
+
+    if global_properties.telemetry == JupiterTelemetry.SENTRY:
+        telemetry = SentryTelemetry(service_properties.sentry_dsn)
+    else:
+        telemetry = LocalTelemetry()
+
+    telemetry.prepare()
+
+    ports = JupiterWebhooksPorts(
+        webapi_client=WebApiClient(service_properties.webapi_url)
+    )
+
+    webhooks_service = JupiterWebhooksService.build(
+        ports,
+        global_properties,
+        service_properties,
+        StripeWebhook,
+    )
+
+    rich_print("=" * 80)
+    rich_print("Starting the Jupiter webhooks service")
+    rich_print(f"  Universe: {global_properties.universe}")
+    rich_print(f"  Environment: {global_properties.env}")
+    rich_print(f"  Instance: {global_properties.instance}")
+    rich_print(f"  Hosting: {global_properties.hosting}")
+    rich_print(f"  WebAPI: {service_properties.webapi_url}")
+
+    await webhooks_service.run()
+
+
+def sync_main() -> None:
+    """Run the main function synchronously."""
+    asyncio.run(main())
+
+
+if __name__ == "__main__":
+    sync_main()

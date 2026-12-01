@@ -15,6 +15,7 @@ group "default" {
     "webapi-cron",
     "api",
     "mcp",
+    "webhooks",
     "cli",
     "docs",
     "webui",
@@ -89,6 +90,15 @@ target "mcp" {
   tags = [
     "jupiter/mcp:latest-${ARCH}",
     "jupiter/mcp:${VERSION}-${ARCH}",
+  ]
+}
+
+target "webhooks" {
+  inherits = ["_python"]
+  target   = "webhooks"
+  tags = [
+    "jupiter/webhooks:latest-${ARCH}",
+    "jupiter/webhooks:${VERSION}-${ARCH}",
   ]
 }
 

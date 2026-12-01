@@ -6,28 +6,30 @@ from typing import Any, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-T = TypeVar("T", bound="HandleStripeEventResult")
+from ..models.stripe_webhook_outcome import StripeWebhookOutcome
+
+T = TypeVar("T", bound="ReceiveStripeWebhookResult")
 
 
 @_attrs_define
-class HandleStripeEventResult:
-    """Result of handling an event of Stripe.
+class ReceiveStripeWebhookResult:
+    """Result of receiving a delivery of Stripe's webhook.
 
     Attributes:
-        was_duplicate (bool):
+        outcome (StripeWebhookOutcome): What came of a delivery of Stripe's webhook whose signature was good.
     """
 
-    was_duplicate: bool
+    outcome: StripeWebhookOutcome
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        was_duplicate = self.was_duplicate
+        outcome = self.outcome.value
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
             {
-                "was_duplicate": was_duplicate,
+                "outcome": outcome,
             }
         )
 
@@ -36,14 +38,14 @@ class HandleStripeEventResult:
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
         d = dict(src_dict)
-        was_duplicate = d.pop("was_duplicate")
+        outcome = StripeWebhookOutcome(d.pop("outcome"))
 
-        handle_stripe_event_result = cls(
-            was_duplicate=was_duplicate,
+        receive_stripe_webhook_result = cls(
+            outcome=outcome,
         )
 
-        handle_stripe_event_result.additional_properties = d
-        return handle_stripe_event_result
+        receive_stripe_webhook_result.additional_properties = d
+        return receive_stripe_webhook_result
 
     @property
     def additional_keys(self) -> list[str]:

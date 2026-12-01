@@ -75,6 +75,7 @@ if [[ -z "${usage_instance}" ]]; then
     webapi_postgres_port=$STANDARD_WEBAPI_POSTGRES_PORT
     api_port=$STANDARD_API_PORT
     mcp_port=$STANDARD_MCP_PORT
+    webhooks_port=$STANDARD_WEBHOOKS_PORT
     webui_port=$STANDARD_WEBUI_PORT
     published_port=$STANDARD_PUBLISHED_PORT
     docs_port=$STANDARD_DOCS_PORT
@@ -85,6 +86,7 @@ elif [[ "${usage_instance}" == "+gen" ]]; then
     webapi_postgres_port=$(get_free_port)
     api_port=$(get_free_port)
     mcp_port=$(get_free_port)
+    webhooks_port=$(get_free_port)
     webui_port=$(get_free_port)
     published_port=$(get_free_port)
     docs_port=$(get_free_port)
@@ -95,6 +97,7 @@ else
     webapi_postgres_port=$(get_free_port)
     api_port=$(get_free_port)
     mcp_port=$(get_free_port)
+    webhooks_port=$(get_free_port)
     webui_port=$(get_free_port)
     published_port=$(get_free_port)
     docs_port=$(get_free_port)
@@ -110,4 +113,4 @@ if [[ -z "$hosting" && "$usage_universe" == "dev" && "$usage_run_mode" == "pm2" 
     hosting=local
 fi
 
-run_jupiter_webapp "$usage_universe" "$instance" "$webapi_port" "$webapi_postgres_port" "$api_port" "$webui_port" "$published_port" "$docs_port" "$mcp_port" no-wait monit dev "$usage_source" "$usage_version" "$usage_run_mode" "$usage_clear_first" "${usage_webapi_storage_engine:-sqlite}" "${usage_telemetry:-local}" "${usage_webapi_search:-sql}" "${usage_crm:-noop}" "${usage_auth_provider:-local}" "${usage_webapi_email_sender:-noop}" "${usage_email_verification_strategy:-none}" "${usage_run_all_crons:-false}" "${usage_webapi_postgres_url:-}" "${usage_location_resolver:-noop}" "$landing_port" "$hosting"
+run_jupiter_webapp "$usage_universe" "$instance" "$webapi_port" "$webapi_postgres_port" "$api_port" "$webui_port" "$published_port" "$docs_port" "$mcp_port" no-wait monit dev "$usage_source" "$usage_version" "$usage_run_mode" "$usage_clear_first" "${usage_webapi_storage_engine:-sqlite}" "${usage_telemetry:-local}" "${usage_webapi_search:-sql}" "${usage_crm:-noop}" "${usage_auth_provider:-local}" "${usage_webapi_email_sender:-noop}" "${usage_email_verification_strategy:-none}" "${usage_run_all_crons:-false}" "${usage_webapi_postgres_url:-}" "${usage_location_resolver:-noop}" "$landing_port" "$hosting" "$webhooks_port"

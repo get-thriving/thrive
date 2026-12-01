@@ -116,6 +116,28 @@ module.exports = {
             LOCATION_RESOLVER: "{{jupiterLocationResolver}}",
         }
     },
+{{#if webhooksPort}}
+    {
+        name: "{{instance}}:webhooks",
+        cwd: "src/webhooks",
+        interpreter: "none",
+        script: "python",
+        args: "-m jupiter.webhooks.jupiter",
+        log_file: "{{webhooksLogFile}}",
+        env: {
+            INSTANCE: "{{instance}}",
+            PORT: "{{webhooksPort}}",
+            WEBAPI_SERVER_HOST: "0.0.0.0",
+            WEBAPI_SERVER_PORT: "{{webapiPort}}",
+            AUTH_PROVIDER: "{{jupiterAuthProvider}}",
+            HOSTING: "{{jupiterHosting}}",
+            EMAIL_VERIFICATION_STRATEGY: "{{jupiterEmailVerificationStrategy}}",
+            TELEMETRY: "{{jupiterTelemetry}}",
+            CRM: "{{jupiterCrm}}",
+            LOCATION_RESOLVER: "{{jupiterLocationResolver}}",
+        }
+    },
+{{/if}}
     {
         name: "{{instance}}:webui",
         cwd: "src/webui",

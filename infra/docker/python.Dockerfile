@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Shared Python image graph. WebAPI, the cron jobs, API, and MCP install one
+# Shared Python image graph. WebAPI, the cron jobs, API, MCP, and webhooks install one
 # dependency set. Cron images then only copy their own source.
 # Render builds the per-service Dockerfiles under src/, which follow the same
 # uv flags. Keep those entrypoints aligned with the stages below.
@@ -51,6 +51,7 @@ COPY --parents \
     src/webapi/srv/pyproject.toml \
     src/api/pyproject.toml \
     src/mcp/pyproject.toml \
+    src/webhooks/pyproject.toml \
     src/core/pyproject.toml \
     src/docs/pyproject.toml \
     src/cli/pyproject.toml \
@@ -289,6 +290,27 @@ EXPOSE $PORT
 WORKDIR /jupiter/src/mcp
 
 ENTRYPOINT ["dumb-init", "python", "-m", "jupiter.mcp.jupiter"]
+
+FROM webapi-installed AS webhooks
+
+COPY gen/py/webapi-client/README.md gen/py/webapi-client/README.md
+COPY gen/py/webapi-client/jupiter_webapi_client gen/py/webapi-client/jupiter_webapi_client
+
+RUN --mount=type=cache,id=uv,target=/root/.cache/uv,sharing=locked \
+    uv sync --frozen --no-dev --no-editable --package jupiter-webhooks
+
+COPY src/webhooks/README.md src/webhooks/README.md
+COPY src/webhooks/Config.project src/webhooks/Config.project
+COPY src/webhooks/jupiter src/webhooks/jupiter
+
+ARG PORT=10000
+ENV HOST=0.0.0.0
+ENV PORT=$PORT
+EXPOSE $PORT
+
+WORKDIR /jupiter/src/webhooks
+
+ENTRYPOINT ["dumb-init", "python", "-m", "jupiter.webhooks.jupiter"]
 
 FROM webapi-installed AS cli
 

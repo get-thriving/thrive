@@ -511,6 +511,15 @@ resource "google_dns_record_set" "thrive_main_mcp_cname" {
   rrdatas      = ["jupiter-mcp.onrender.com."]
 }
 
+resource "google_dns_record_set" "thrive_main_webhooks_cname" {
+  project      = google_project.get_thriving_main.project_id
+  managed_zone = google_dns_managed_zone.thrive_main.name
+  name         = "webhooks.get-thriving.com."
+  type         = "CNAME"
+  ttl          = 1800
+  rrdatas      = ["jupiter-webhooks.onrender.com."]
+}
+
 resource "google_dns_record_set" "thrive_main_calendar_work_cname" {
   project      = google_project.get_thriving_main.project_id
   managed_zone = google_dns_managed_zone.thrive_main.name
@@ -898,6 +907,12 @@ resource "docker_hub_repository" "mcp" {
   description = "This is the repository for the MCP server"
 }
 
+resource "docker_hub_repository" "webhooks" {
+  namespace   = var.DOCKER_REGISTRY_NAME
+  name        = "webhooks"
+  description = "This is the repository for the webhooks service"
+}
+
 resource "docker_hub_repository" "webui" {
   namespace   = var.DOCKER_REGISTRY_NAME
   name        = "webui"
@@ -1085,6 +1100,14 @@ resource "sentry_project" "mcp" {
   teams        = [sentry_team.thrive.slug]
   name         = "mcp"
   slug         = "mcp"
+  platform     = "python-fastapi"
+}
+
+resource "sentry_project" "webhooks" {
+  organization = data.sentry_organization.main.slug
+  teams        = [sentry_team.thrive.slug]
+  name         = "webhooks"
+  slug         = "webhooks"
   platform     = "python-fastapi"
 }
 
@@ -1369,14 +1392,14 @@ resource "stripe_price" "selfhosted_yearly" {
   }
 }
 
-# Where Stripe pushes events: the route of the WebAPI
+# Where Stripe pushes events: the route of the webhooks service
 # (`STRIPE_WEBHOOK_ROUTE` in `src/core/jupiter/core/commerce/stripe_webhook_route.py`)
 # on the host it is served from. It comes in as a variable, so that the host isn't
 # written here, and a test keeps the path of the one in `Config.infra` equal to the
 # route. The events are the ones commerce acts on: `StripeEventType`, which a test
 # also keeps in step.
 variable "STRIPE_WEBHOOK_URL" {
-  description = "The URL Stripe pushes its events to: the WebAPI's host and the Stripe webhook route"
+  description = "The URL Stripe pushes its events to: the webhooks service's host and the Stripe webhook route"
   type        = string
 }
 

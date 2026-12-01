@@ -95,7 +95,6 @@ from jupiter.framework.telemetry.sentry.sentry import SentryTelemetry
 from jupiter.framework.telemetry.telemetry import Telemetry
 from jupiter.framework.time_provider import PerRequestTimeProvider
 from jupiter.webapi.config import JupiterWebApiAppForm, build_web_api_properties
-from jupiter.webapi.stripe_webhook import add_stripe_webhook_route
 from rich import print as rich_print
 
 
@@ -328,9 +327,6 @@ async def main() -> None:
         jupiter.core,
         jupiter.webapi.exceptions,
     )
-
-    if global_properties.commerce_backend == JupiterCommerceBackend.STRIPE:
-        add_stripe_webhook_route(web_app_form, stripe_client)
 
     if service_properties.storage_engine == JupiterWebApiStorageEngine.SQLITE:
         await sqlite_connection.prepare()

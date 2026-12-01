@@ -682,6 +682,47 @@ services:
         type: web
         envVarKey: RENDER_EXTERNAL_URL
 - type: web
+  name: jupiter-webhooks
+  buildFilter:
+    paths:
+      - src/webhooks/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - gen/py/webapi-client/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
+  runtime: docker
+  dockerfilePath: ./src/webhooks/Dockerfile
+  domains:
+    - webhooks.get-thriving.com
+  dockerContext: .
+  region: frankfurt
+  plan: starter
+  autoDeploy: true
+  rootDir: .
+  numInstances: 1
+  healthCheckPath: /healthz
+  envVars:
+    - key: UNIVERSE
+      value: thrive
+    - key: ENV
+      value: production
+      previewValue: staging
+    - key: INSTANCE
+      value: Main
+      previewValue: TO-FILL
+    - key: WEBAPI_SERVER_HOST
+      fromService:
+        name: jupiter-webapi-srv
+        type: web
+        property: host
+    - key: WEBAPI_SERVER_PORT
+      fromService:
+        name: jupiter-webapi-srv
+        type: web
+        property: port
+- type: web
   name: jupiter-docs
   buildFilter:
     paths:

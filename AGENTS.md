@@ -14,6 +14,7 @@ Thrive (codenamed Jupiter) is a life planning tool with a monorepo containing:
 | **Landing** (get-thriving.com) | TypeScript/React Router/React, prerendered static site |
 | **API** | Python/FastAPI |
 | **MCP** | Python/FastAPI |
+| **Webhooks** | Python/FastAPI, what other systems push to us (Stripe), handed on to the WebAPI |
 | **Docs** | Python/MkDocs |
 
 ### Tool versions
@@ -29,7 +30,7 @@ mise run prepare
 
 ### Running services
 
-Start all 7 services (WebAPI, API, MCP, WebUI, Published, Docs, Landing) via mise (the landing page also runs alone, with no instance: `mise run run:landing`; it does not run in `--run-mode docker`, which is the self-hosted compose file):
+Start all 8 services (WebAPI, API, MCP, Webhooks, WebUI, Published, Docs, Landing) via mise (the landing page also runs alone, with no instance: `mise run run:landing`; neither it nor the webhooks service runs in `--run-mode docker`, which is the self-hosted compose file, and the webhooks service does not run in a `--hosting self-hosted` instance either):
 
 ```bash
 mise run run:srv --instance <instance-name>

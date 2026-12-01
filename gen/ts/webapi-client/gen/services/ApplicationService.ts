@@ -50,6 +50,8 @@ import type { LoadTopLevelInfoResult } from '../models/LoadTopLevelInfoResult';
 import type { LoginLocalArgs } from '../models/LoginLocalArgs';
 import type { LoginLocalResult } from '../models/LoginLocalResult';
 import type { NoOpArgs } from '../models/NoOpArgs';
+import type { ReceiveStripeWebhookArgs } from '../models/ReceiveStripeWebhookArgs';
+import type { ReceiveStripeWebhookResult } from '../models/ReceiveStripeWebhookResult';
 import type { RejectAccessToEntityArgs } from '../models/RejectAccessToEntityArgs';
 import type { RejectAccessToEntityResult } from '../models/RejectAccessToEntityResult';
 import type { RemoveGrantForEntityArgs } from '../models/RemoveGrantForEntityArgs';
@@ -537,6 +539,48 @@ export class ApplicationService {
         return this.httpRequest.request({
             method: 'POST',
             url: '/unlink-auth-method',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Error response for EntityAlreadyExistsError, InvalidOAuthRequestError, InvalidOAuthGrantError`,
+                401: `Error response for ExpiredAuthTokenError, UserNotAllowedAccessToEntityError`,
+                402: `Error response for LicenseRequiredError`,
+                404: `Error response for EntityNotFoundError`,
+                406: `Error response for UnavailableGloballyError, UnavailableForComponentError, UnavailableForContextError`,
+                409: `Error response for UserAlreadyExistsButIsArchivedError, TimePlanExistsForDatePeriodCombinationError, BigPlanMilestoneAlreadyExistsForDateError, JournalExistsForDatePeriodCombinationError, ContactAlreadyExistsError, TagAlreadyExistsError, EntityIsAlreadyActiveError, EntityIsAlreadyDraftError`,
+                410: `Error response for UserNotFoundError, WorkspaceNotFoundError`,
+                422: `Error response for JSONDecodeError, InputValidationError, MultiInputValidationError, RealmDecodingError, UserAlreadyExistsError, WorkspaceAlreadyExistsError, InvalidLoginCredentialsError, InvalidLoginMethodError, AuthLinkError, InvalidAPIKeyError, AspectInSignificantUseError, UserEmailAlreadyVerifiedError, ContactInSignificantUseError, InvalidEmailAttemptVerificationStateError, EmailAttemptVerificationExpiredError, NoActiveEmailVerificationAttemptError`,
+                426: `Error response for InvalidAuthTokenError`,
+                429: `Error response for TooManyEmailVerificationAttemptsError`,
+                502: `Error response for EmailSendError`,
+            },
+        });
+    }
+    /**
+     * Receive a delivery of Stripe's webhook, and act on the event in it, once.
+     *
+     * The webhooks service takes the delivery from Stripe and hands it over as it
+     * came, body and signature. There is no user: the signature is the
+     * authentication, and it is checked here, before anything is read from the body,
+     * so that this is safe to leave open to anyone who can reach the WebAPI. A
+     * delivery that isn't Stripe's is refused as invalid input.
+     *
+     * An event only says that something changed, so the work is always to read the
+     * subscription it names from Stripe and mirror it. An event that was already
+     * handled does nothing, as Stripe delivers some more than once. It is marked
+     * handled only after the mirror was brought up to date, so that when anything
+     * fails the delivery fails too, and Stripe sends it again.
+     *
+     * @param requestBody The input data
+     * @returns ReceiveStripeWebhookResult Successful response
+     * @throws ApiError
+     */
+    public receiveStripeWebhook(
+        requestBody?: ReceiveStripeWebhookArgs,
+    ): CancelablePromise<ReceiveStripeWebhookResult> {
+        return this.httpRequest.request({
+            method: 'POST',
+            url: '/receive-stripe-webhook',
             body: requestBody,
             mediaType: 'application/json',
             errors: {

@@ -34,6 +34,12 @@ _cleanup() {
 }
 trap _cleanup EXIT
 
+# The use cases only some blends offer (the Stripe webhook one is for COMMERCE=stripe) are
+# registered only when the instance has that blend, so the instance whose OpenAPI spec the
+# clients are made from has to have all of them, as it has every hosting (ADR 0008, 0024).
+# The Stripe key and secret are placeholders from Config.project: nothing calls Stripe.
+export COMMERCE=stripe
+
 # --- Start services ---
 log info "Starting Jupiter for API generation on webapi port $webapi_port"
 run_jupiter_webapp \

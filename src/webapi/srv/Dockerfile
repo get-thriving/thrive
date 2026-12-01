@@ -42,6 +42,7 @@ COPY --parents \
     src/webapi/srv/pyproject.toml \
     src/api/pyproject.toml \
     src/mcp/pyproject.toml \
+    src/webhooks/pyproject.toml \
     src/core/pyproject.toml \
     src/docs/pyproject.toml \
     src/cli/pyproject.toml \
