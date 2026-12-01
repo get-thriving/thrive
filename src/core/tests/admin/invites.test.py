@@ -14,6 +14,7 @@ from jupiter.core.admin.invite import (
 )
 from jupiter.core.admin.invite_note import InviteNote
 from jupiter.core.admin.invite_status import InviteStatus
+from jupiter.core.admin.service.check_seats import CheckSeatsService
 from jupiter.core.admin.use_case.create_invite import (
     AdminCreateInviteArgs,
     AdminCreateInviteUseCase,
@@ -277,6 +278,20 @@ class _Time:
 
     def get_current_time(self) -> Timestamp:
         return _START.add_minutes(int(self._days * _DAY_MINUTES))
+
+
+@pytest.fixture(autouse=True)
+def _seats_are_not_in_play(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Seats have tests of their own; here the license has room for everyone."""
+
+    async def has_room(*_args: Any, **_kwargs: Any) -> None:
+        return None
+
+    monkeypatch.setattr(CheckSeatsService, "check_can_invite", has_room)
+    monkeypatch.setattr(CheckSeatsService, "check_can_sign_up_from_invite", has_room)
+    properties = SimpleNamespace(hosting=Hosting.SELF_HOSTED)
+    for cls in (AdminCreateInviteUseCase, InitCreateUserInviteUseCase):
+        monkeypatch.setattr(cls, "_global_properties", properties, raising=False)
 
 
 # The entity
@@ -598,7 +613,7 @@ def _guest_use_case(cls: Any, uow: _Uow, days: float = 0) -> Any:
         _ports=SimpleNamespace(
             domain_storage_engine=SimpleNamespace(get_unit_of_work=lambda: uow)
         ),
-        _global_properties=SimpleNamespace(),
+        _global_properties=SimpleNamespace(hosting=Hosting.SELF_HOSTED),
         _time_provider=_Time(days),
         _auth_token_stamper=SimpleNamespace(
             stamp_for_general_long=lambda _ref_id: SimpleNamespace(

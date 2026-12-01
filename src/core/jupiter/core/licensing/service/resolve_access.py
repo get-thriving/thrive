@@ -61,6 +61,22 @@ class ResolveAccessService:
             )
 
         licenses = await self._find_licenses(uow, user)
+        return self._access_from(licenses, right_now)
+
+    async def do_it_for_instance(
+        self, uow: DomainUnitOfWork, right_now: Timestamp
+    ) -> Access:
+        """Where the instance stands with its licenses, at the time.
+
+        For what is asked of the instance and not of a person, such as the seats
+        when someone signs up. It is the instance's licenses whatever the hosting.
+        """
+        licenses = await uow.get(LicenseRepository).find_all_for_holder(
+            LicenseHolderKind.INSTANCE, only_active=True
+        )
+        return self._access_from(licenses, right_now)
+
+    def _access_from(self, licenses: list[License], right_now: Timestamp) -> Access:
         in_force = [
             (candidate, state)
             for candidate in licenses

@@ -237,6 +237,9 @@ class JupiterCreateCrownEntityUseCase(
 ):
     """A Jupiter command base that creates a crown entity."""
 
+    # Making and changing what a user keeps is what a license is for.
+    requires_license = True
+
     async def load_entity(
         self,
         uow: DomainUnitOfWork,
@@ -437,6 +440,9 @@ class JupiterUpdateCrownEntityUseCase(
     Generic[_JupiterUpdateCrownEntityArgsT, _JupiterUpdateCrownEntityResultT],
 ):
     """A Jupiter command base that updates a crown entity."""
+
+    # Making and changing what a user keeps is what a license is for.
+    requires_license = True
 
     async def load_entity(
         self,

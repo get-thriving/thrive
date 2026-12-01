@@ -42,11 +42,17 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
 
   try {
-    const [usersResult, invitesResult] = await Promise.all([
+    const [usersResult, invitesResult, licenseInfo] = await Promise.all([
       apiClient.admin.adminFindUsers({}),
       apiClient.admin.adminFindInvites({}),
+      apiClient.admin.adminLoadLicenseInfo({}),
     ]);
-    return { users: usersResult.users, invites: invitesResult.invites };
+    return {
+      users: usersResult.users,
+      invites: invitesResult.invites,
+      seatsUsed: licenseInfo.seats_used,
+      seats: licenseInfo.access.seats ?? licenseInfo.current?.seats ?? null,
+    };
   } catch (error) {
     handleLoaderApiError(error);
   }
@@ -56,7 +62,8 @@ export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
 
 export default function AdminUsers() {
-  const { users, invites } = useLoaderDataSafeForAnimation<typeof loader>();
+  const { users, invites, seatsUsed, seats } =
+    useLoaderDataSafeForAnimation<typeof loader>();
   const topLevelInfo = useContext(TopLevelInfoContext);
 
   return (
@@ -83,6 +90,17 @@ export default function AdminUsers() {
       }
     >
       <NestingAwareBlock>
+        <Typography
+          id="admin-seats"
+          variant="body2"
+          sx={{ marginBottom: "0.75rem" }}
+        >
+          {seats === null
+            ? `${seatsUsed} seats used`
+            : `${seatsUsed} of ${seats} seats used`}
+          , by users and pending invites.
+        </Typography>
+
         <EntityStack>
           {users.map((user) => (
             <EntityCard

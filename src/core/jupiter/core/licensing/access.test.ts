@@ -73,14 +73,16 @@ describe("licenseBanner", () => {
     expect(banner?.severity).toBe("warning");
   });
 
-  it("says there is no license, without saying what it blocks", () => {
+  it("says there is no license, and what that means", () => {
     const banner = licenseBanner(
       accessEnding(AccessState.READ_ONLY, null),
       NOW,
       HOSTED,
     );
 
-    expect(banner?.text).toBe("Your license has run out.");
+    expect(banner?.text).toBe(
+      "Your license has run out, so nothing can be added or changed. You can still look at everything, archive and remove things.",
+    );
     expect(banner?.severity).toBe("error");
   });
 
@@ -104,7 +106,7 @@ describe("licenseBanner", () => {
 
     expect(banner?.manageLink).toBeUndefined();
     expect(banner?.text).toBe(
-      "This instance's license has run out. Ask an admin of this instance to renew it.",
+      "This instance's license has run out, so nothing can be added or changed. You can still look at everything, archive and remove things. Ask an admin of this instance to renew it.",
     );
   });
 

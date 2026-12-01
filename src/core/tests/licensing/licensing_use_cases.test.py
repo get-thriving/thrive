@@ -20,7 +20,12 @@ from jupiter.core.admin.impl.sqlite_repository import (
     SqliteInviteRepository,
 )
 from jupiter.core.admin.invite import Invite
+from jupiter.core.admin.service.check_seats import CheckSeatsService
 from jupiter.core.admin.service.count_seats_used import CountSeatsUsedService
+from jupiter.core.admin.use_case.create_invite import (
+    AdminCreateInviteArgs,
+    AdminCreateInviteUseCase,
+)
 from jupiter.core.admin.use_case.load_license import (
     AdminLoadLicenseArgs,
     AdminLoadLicenseUseCase,
@@ -34,12 +39,26 @@ from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.config import (
     JupiterGlobalProperties,
     JupiterLoggedInMutationContext,
+    JupiterLoggedInMutationUseCase,
     JupiterLoggedInReadonlyContext,
     build_trusted_public_keys,
+)
+from jupiter.core.crown_entity_support import (
+    JupiterArchiveCrownEntityUseCase,
+    JupiterCreateCrownEntityUseCase,
+    JupiterRemoveCrownEntityUseCase,
+    JupiterUpdateCrownEntityUseCase,
 )
 from jupiter.core.env import Env
 from jupiter.core.features import UserFeatureFlagsControls
 from jupiter.core.hosting import Hosting
+from jupiter.core.leaf_support_entity_support import (
+    JupiterArchiveLeafSupportEntityUseCase,
+    JupiterCreateLeafSupportEntityUseCase,
+    JupiterRemoveLeafSupportEntityUseCase,
+    JupiterUpdateLeafSupportEntityUseCase,
+    JupiterUpsertLeafSupportEntityUseCase,
+)
 from jupiter.core.licensing.access_state import AccessState
 from jupiter.core.licensing.channel import LicenseChannel
 from jupiter.core.licensing.claims import LicenseClaims
@@ -57,9 +76,11 @@ from jupiter.core.licensing.invalid_license_token_error import (
 from jupiter.core.licensing.jti import LicenseJti
 from jupiter.core.licensing.kid import LicenseKid
 from jupiter.core.licensing.license import License, LicenseRepository
+from jupiter.core.licensing.license_required_error import LicenseRequiredError
 from jupiter.core.licensing.licensee_name import LicenseeName
 from jupiter.core.licensing.private_key import LicensePrivateKey
 from jupiter.core.licensing.seats import LicenseSeats
+from jupiter.core.licensing.service.require_license import RequireLicenseService
 from jupiter.core.licensing.signing_key import LicenseSigningKey
 from jupiter.core.licensing.source import LicenseSource
 from jupiter.core.licensing.status import LicenseStatus
@@ -761,3 +782,448 @@ class TestCountSeatsUsed:
             return await CountSeatsUsedService().do_it(world_.uow, NOW)
 
         assert _run(scenario) == 3
+
+
+async def _trial(world_: World, owner: User, holder_kind: LicenseHolderKind) -> None:
+    await world_.initial(owner, holder_kind, days_ago=5)
+
+
+async def _gate(world_: World, owner: User, hosting: Hosting = Hosting.SELF_HOSTED):
+    return await RequireLicenseService(hosting).do_it(world_.uow, owner, NOW)
+
+
+class TestRequireLicense:
+    """Adding and changing things needs a license in force, whatever its kind."""
+
+    def test_a_trial_a_license_and_a_grace_period_all_allow_it(self) -> None:
+        """Only read-only, with nothing in force, refuses."""
+
+        async def scenario(world_: World) -> list[AccessState]:
+            admin = await world_.user(5)
+            states = []
+            await _trial(world_, admin, LicenseHolderKind.INSTANCE)
+            states.append((await _gate(world_, admin)).state)
+            paid = await world_.license(admin, starts_days=-1, ends_days=300)
+            states.append((await _gate(world_, admin)).state)
+            await world_.supersede(paid)
+            await world_.license(admin, starts_days=-100, ends_days=-5, grace_days=30)
+            # The trial is still in force and outranks the grace period.
+            states.append((await _gate(world_, admin)).state)
+            return states
+
+        assert _run(scenario) == [
+            AccessState.TRIAL,
+            AccessState.LICENSED,
+            AccessState.TRIAL,
+        ]
+
+    def test_a_license_in_its_grace_period_still_allows_it(self) -> None:
+        """The grace period is for catching up, not for being locked out."""
+
+        async def scenario(world_: World) -> Any:
+            admin = await world_.user(60)
+            await world_.license(admin, starts_days=-100, ends_days=-5, grace_days=30)
+            return await _gate(world_, admin)
+
+        assert _run(scenario).state == AccessState.GRACE
+
+    def test_with_nothing_in_force_it_is_refused_and_says_what_to_do(self) -> None:
+        """The refusal names the way out, and what is still open."""
+
+        async def scenario(world_: World) -> None:
+            admin = await world_.user(60)
+            await world_.license(admin, starts_days=-100, ends_days=-40, grace_days=30)
+            await _gate(world_, admin)
+
+        with pytest.raises(LicenseRequiredError, match="upload a new license"):
+            _run(scenario)
+
+    def test_on_hosted_it_is_the_users_own_license_that_counts(self) -> None:
+        """Someone else's license on the same deployment changes nothing."""
+
+        async def scenario(world_: World) -> str:
+            other = await world_.user(60)
+            await world_.license(other, holder_kind=LicenseHolderKind.USER)
+            mine = await world_.user(60)
+            await world_.license(
+                mine,
+                holder_kind=LicenseHolderKind.USER,
+                starts_days=-100,
+                ends_days=-40,
+                grace_days=15,
+            )
+            try:
+                await _gate(world_, mine, Hosting.HOSTED_GLOBAL)
+            except LicenseRequiredError as err:
+                return str(err)
+            return ""
+
+        assert "Get a new license" in _run(scenario)
+
+    def test_the_refusal_is_not_a_failure(self) -> None:
+        """It is a kind of input validation, so it is not recorded as a crash."""
+        assert issubclass(LicenseRequiredError, InputValidationError)
+
+
+class _Gated(JupiterLoggedInMutationUseCase[Any, None]):
+    requires_license = True
+
+    async def _perform_mutation(
+        self, progress_reporter: Any, context: Any, args: Any
+    ) -> None:
+        return None
+
+
+class TestTheGate:
+    """What a license is needed for, and what stays open when read-only."""
+
+    @pytest.mark.parametrize(
+        "base",
+        [
+            JupiterCreateCrownEntityUseCase,
+            JupiterUpdateCrownEntityUseCase,
+            JupiterCreateLeafSupportEntityUseCase,
+            JupiterUpdateLeafSupportEntityUseCase,
+            JupiterUpsertLeafSupportEntityUseCase,
+        ],
+    )
+    def test_creating_and_changing_what_users_keep_needs_a_license(
+        self, base: Any
+    ) -> None:
+        """The create and update bases of crown and support entities are gated."""
+        assert base.requires_license is True
+
+    @pytest.mark.parametrize(
+        "base",
+        [
+            JupiterArchiveCrownEntityUseCase,
+            JupiterRemoveCrownEntityUseCase,
+            JupiterArchiveLeafSupportEntityUseCase,
+            JupiterRemoveLeafSupportEntityUseCase,
+            JupiterLoggedInMutationUseCase,
+        ],
+    )
+    def test_archiving_removing_and_the_rest_stay_open(self, base: Any) -> None:
+        """Opting in is by base class, so these are not gated by default."""
+        assert base.requires_license is False
+
+    def test_settings_and_the_account_stay_open(self) -> None:
+        """Changing settings, the workspace and the account is not gated."""
+        from jupiter.core.apps.journals.use_case.update_settings import (
+            JournalUpdateSettingsUseCase,
+        )
+        from jupiter.core.apps.life_plan.use_case.update_eval_settings import (
+            LifePlanUpdateEvalSettingsUseCase,
+        )
+        from jupiter.core.users.sub.web_ui_settings.use_case.update import (
+            WebUiSettingsUpdateUseCase,
+        )
+        from jupiter.core.users.use_case.update import UserUpdateUseCase
+        from jupiter.core.workspaces.use_case.update import WorkspaceUpdateUseCase
+
+        for cls in (
+            JournalUpdateSettingsUseCase,
+            LifePlanUpdateEvalSettingsUseCase,
+            WebUiSettingsUpdateUseCase,
+            UserUpdateUseCase,
+            WorkspaceUpdateUseCase,
+            UploadLicenseUseCase,
+        ):
+            assert cls.requires_license is False, cls.__name__
+
+    def test_the_use_cases_with_a_base_of_their_own_need_a_license_too(self) -> None:
+        """They make or change what a user keeps without a crown or support base."""
+        from jupiter.core.apps.journals.sub.question.use_case.create import (
+            JournalQuestionCreateUseCase,
+        )
+        from jupiter.core.apps.journals.sub.question.use_case.reorder import (
+            JournalQuestionReorderUseCase,
+        )
+        from jupiter.core.apps.life_plan.use_case.update import LifePlanUpdateUseCase
+        from jupiter.core.apps.time_plans.sub.question.use_case.create import (
+            TimePlanQuestionCreateUseCase,
+        )
+        from jupiter.core.apps.time_plans.sub.question.use_case.reorder import (
+            TimePlanQuestionReorderUseCase,
+        )
+        from jupiter.core.common.sub.contacts.sub.contact.use_case.create import (
+            ContactCreateUseCase,
+        )
+        from jupiter.core.common.sub.locations.sub.location.use_case.create import (
+            LocationCreateUseCase,
+        )
+        from jupiter.core.common.sub.tags.sub.tag.use_case.create import (
+            TagCreateUseCase,
+        )
+        from jupiter.core.home.use_case.reoder_tabs import ReorderTabsUseCase
+
+        for cls in (
+            JournalQuestionCreateUseCase,
+            JournalQuestionReorderUseCase,
+            LifePlanUpdateUseCase,
+            TimePlanQuestionCreateUseCase,
+            TimePlanQuestionReorderUseCase,
+            ContactCreateUseCase,
+            LocationCreateUseCase,
+            TagCreateUseCase,
+            ReorderTabsUseCase,
+        ):
+            assert cls.requires_license is True, cls.__name__
+
+    def test_the_use_cases_that_generate_things_need_a_license_too(self) -> None:
+        """They make new things for the user without going through a crown base."""
+        from jupiter.core.apps.journals.use_case.regen import JournalRegenUseCase
+        from jupiter.core.apps.life_plan.use_case.regen import LifePlanRegenUseCase
+        from jupiter.core.apps.schedule.sub.external_sync_log.use_case.do import (
+            ScheduleExternalSyncDoUseCase,
+        )
+        from jupiter.core.apps.time_plans.use_case.gen_for_time_plan import (
+            TimePlanGenForTimePlanUseCase,
+        )
+        from jupiter.core.apps.time_plans.use_case.regen import TimePlanRegenUseCase
+        from jupiter.core.gen.use_case.do import GenDoUseCase
+
+        for cls in (
+            GenDoUseCase,
+            JournalRegenUseCase,
+            LifePlanRegenUseCase,
+            TimePlanRegenUseCase,
+            TimePlanGenForTimePlanUseCase,
+            ScheduleExternalSyncDoUseCase,
+        ):
+            assert cls.requires_license is True, cls.__name__
+
+    def test_a_gated_use_case_is_refused_before_anything_runs(self) -> None:
+        """With nothing in force, the check comes first."""
+
+        @asynccontextmanager
+        async def unit_of_work(uow: Any) -> AsyncIterator[Any]:
+            yield uow
+
+        async def scenario(world_: World) -> None:
+            admin = await world_.user(60)
+            await world_.license(admin, starts_days=-100, ends_days=-40, grace_days=30)
+            gated = _use_case(_Gated)
+            gated._ports = SimpleNamespace(
+                domain_storage_engine=SimpleNamespace(
+                    get_unit_of_work=lambda: unit_of_work(world_.uow)
+                )
+            )
+            await gated._perform_pre_mutation_work(
+                SimpleNamespace(), _mutation_context(admin), SimpleNamespace()
+            )
+
+        with pytest.raises(LicenseRequiredError):
+            _run(scenario)
+
+
+class TestSeats:
+    """An instance lets in no more users than its license has seats."""
+
+    def test_an_invite_is_allowed_while_there_is_a_seat_left(self) -> None:
+        """Users and pending invites take seats; archived users do not."""
+
+        async def scenario(world_: World) -> None:
+            admin = await world_.user(30)
+            await world_.license(admin, seats=3)
+            await world_.user(20, archived=True)
+            await world_.invite(admin, "one@example.com")
+            await CheckSeatsService(Hosting.SELF_HOSTED).check_can_invite(
+                world_.uow, NOW
+            )
+
+        _run(scenario)
+
+    def test_an_invite_is_refused_when_the_seats_are_taken(self) -> None:
+        """The admin, a user and a pending invite fill three seats."""
+
+        async def scenario(world_: World) -> None:
+            admin = await world_.user(30)
+            await world_.license(admin, seats=3)
+            await world_.user(20)
+            await world_.invite(admin, "one@example.com")
+            await CheckSeatsService(Hosting.SELF_HOSTED).check_can_invite(
+                world_.uow, NOW
+            )
+
+        with pytest.raises(InputValidationError, match="All 3 seats"):
+            _run(scenario)
+
+    def test_the_invite_that_is_being_used_holds_its_seat(self) -> None:
+        """Signing up from an invite takes over the seat it held."""
+
+        async def scenario(world_: World) -> None:
+            admin = await world_.user(30)
+            await world_.license(admin, seats=2)
+            await world_.invite(admin, "one@example.com")
+            await CheckSeatsService(Hosting.SELF_HOSTED).check_can_sign_up_from_invite(
+                world_.uow, NOW
+            )
+
+        _run(scenario)
+
+    def test_signing_up_is_refused_when_the_license_shrank(self) -> None:
+        """An invite made under a bigger license can be left without a seat."""
+
+        async def scenario(world_: World) -> None:
+            admin = await world_.user(30)
+            await world_.user(20)
+            await world_.invite(admin, "one@example.com")
+            await world_.license(admin, seats=2)
+            await CheckSeatsService(Hosting.SELF_HOSTED).check_can_sign_up_from_invite(
+                world_.uow, NOW
+            )
+
+        with pytest.raises(InputValidationError, match="All 2 seats"):
+            _run(scenario)
+
+    def test_with_no_license_in_force_there_are_no_seats_to_give(self) -> None:
+        """A read-only instance does not let anyone else in."""
+
+        async def scenario(world_: World) -> None:
+            admin = await world_.user(60)
+            await world_.license(admin, starts_days=-100, ends_days=-40, grace_days=30)
+            await CheckSeatsService(Hosting.SELF_HOSTED).check_can_invite(
+                world_.uow, NOW
+            )
+
+        with pytest.raises(LicenseRequiredError, match="no seats"):
+            _run(scenario)
+
+    def test_the_admin_use_case_refuses_the_invite_that_does_not_fit(self) -> None:
+        """AdminCreateInvite checks the seats and says why, and stores nothing."""
+
+        async def scenario(world_: World) -> tuple[str, int]:
+            admin = await world_.user(30)
+            await world_.admin_domains.create(
+                AdminDomain.new_admin_domain(
+                    ctx=context_at(days(-30)), user_ref_id=admin.ref_id
+                )
+            )
+            await world_.license(admin, seats=2)
+            await world_.invite(admin, "one@example.com")
+            use_case = _use_case(AdminCreateInviteUseCase)
+            message = ""
+            try:
+                await use_case._perform_transactional_mutation(
+                    world_.uow,
+                    SimpleNamespace(),
+                    _mutation_context(admin),
+                    AdminCreateInviteArgs(
+                        email_address=EmailAddress("two@example.com"), note=None
+                    ),
+                )
+            except InputValidationError as err:
+                message = str(err)
+            return message, len(await world_.invites.find_all_generic())
+
+        message, stored = _run(scenario)
+
+        assert "All 2 seats" in message
+        assert stored == 1
+
+
+class TestCronsSkipReadOnlyWorkspaces:
+    """Jobs that make things for users leave the read-only ones alone."""
+
+    def test_gen_skips_a_workspace_whose_access_is_read_only(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Only the workspace of the user with a license in force is generated.
+
+        On hosted, each user's own license counts.
+        """
+        import jupiter.core.gen.use_case.do_all as gen_do_all
+        from jupiter.core.gen.use_case.do_all import (
+            GenDoAllArgs,
+            GenDoAllUseCase,
+        )
+        from jupiter.core.user_workspace_link.user_workspace_link import (
+            UserWorkspaceLink,
+        )
+        from jupiter.core.workspaces.root import Workspace
+
+        generated: list[Any] = []
+
+        class FakeGenService:
+            def __init__(self, **_: Any) -> None:
+                pass
+
+            async def do_it(self, workspace: Any, **_: Any) -> None:
+                generated.append(workspace.name)
+
+        monkeypatch.setattr(gen_do_all, "GenService", FakeGenService)
+        monkeypatch.setattr(
+            gen_do_all,
+            "infer_sync_targets_for_enabled_features",
+            lambda *_args, **_kwargs: [],
+        )
+
+        @asynccontextmanager
+        async def unit_of_work(uow: Any) -> AsyncIterator[Any]:
+            yield uow
+
+        def finds(value: Any) -> Any:
+            async def find_all(**_: Any) -> Any:
+                return value
+
+            return SimpleNamespace(find_all=find_all)
+
+        async def scenario(world_: World) -> None:
+            paying = await world_.user(60)
+            await world_.license(
+                paying,
+                holder_kind=LicenseHolderKind.USER,
+                starts_days=-1,
+                ends_days=300,
+            )
+            lapsed = await world_.user(90)
+            await world_.license(
+                lapsed,
+                holder_kind=LicenseHolderKind.USER,
+                starts_days=-200,
+                ends_days=-100,
+                grace_days=30,
+            )
+            workspaces = [
+                SimpleNamespace(ref_id=EntityId("100"), name="paying"),
+                SimpleNamespace(ref_id=EntityId("101"), name="lapsed"),
+            ]
+            links = [
+                SimpleNamespace(
+                    workspace_ref_id=workspaces[0].ref_id, user_ref_id=paying.ref_id
+                ),
+                SimpleNamespace(
+                    workspace_ref_id=workspaces[1].ref_id, user_ref_id=lapsed.ref_id
+                ),
+            ]
+            fakes: dict[Any, Any] = {
+                Workspace: finds(workspaces),
+                UserWorkspaceLink: finds(links),
+                User: finds([paying, lapsed]),
+            }
+            uow = SimpleNamespace(
+                get=world_.uow.get,
+                get_for=lambda entity_type: fakes.get(entity_type)
+                or world_.uow.get_for(entity_type),
+            )
+            use_case = _use_case(GenDoAllUseCase, hosting=Hosting.HOSTED_GLOBAL)
+            use_case._ports = SimpleNamespace(
+                domain_storage_engine=SimpleNamespace(
+                    get_unit_of_work=lambda: unit_of_work(uow)
+                )
+            )
+            use_case._concept_registry = SimpleNamespace()
+            use_case._time_provider = SimpleNamespace(
+                get_current_date=lambda: None, get_current_time=lambda: NOW
+            )
+            use_case._progress_reporter_factory = SimpleNamespace(
+                new_reporter=lambda _: SimpleNamespace()
+            )
+            await use_case._execute(
+                SimpleNamespace(domain_context=context_at(NOW)), GenDoAllArgs()
+            )
+
+        _run(scenario)
+
+        assert generated == ["paying"]

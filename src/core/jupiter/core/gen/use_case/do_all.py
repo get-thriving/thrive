@@ -10,6 +10,7 @@ from jupiter.core.gen.service.gen import GenService
 from jupiter.core.infer_sync_targets import (
     infer_sync_targets_for_enabled_features,
 )
+from jupiter.core.licensing.service.resolve_access import ResolveAccessService
 from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLink,
 )
@@ -26,7 +27,11 @@ class GenDoAllArgs(UseCaseArgsBase):
 
 
 class GenDoAllUseCase(JupiterBackgroundMutationUseCase[GenDoAllArgs, None]):
-    """The command for doing task generation for all workspaces."""
+    """The command for doing task generation for all workspaces.
+
+    A workspace whose access is read-only is skipped, so that it stops growing
+    along with what its user can do.
+    """
 
     async def _execute(
         self, context: JupiterBackgroundMutationContext, args: GenDoAllArgs
@@ -51,8 +56,10 @@ class GenDoAllUseCase(JupiterBackgroundMutationUseCase[GenDoAllArgs, None]):
         today = self._time_provider.get_current_date()
 
         LOGGER.info("gen_do_all starting workspace_count=%d", len(workspaces))
+        access_service = ResolveAccessService(self._global_properties.hosting)
         processed = 0
         failed = 0
+        skipped = 0
 
         for workspace in workspaces:
             LOGGER.info(
@@ -60,8 +67,19 @@ class GenDoAllUseCase(JupiterBackgroundMutationUseCase[GenDoAllArgs, None]):
                 workspace.ref_id.as_int(),
                 workspace.name,
             )
-            progress_reporter = self._progress_reporter_factory.new_reporter("nothing")
             user = users_by_id[users_id_by_workspace_id[workspace.ref_id]]
+            async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+                access = await access_service.do_it(
+                    uow, user, context.domain_context.action_timestamp
+                )
+            if access.is_read_only:
+                skipped += 1
+                LOGGER.info(
+                    "gen_do_all skipping read-only workspace ref_id=%s",
+                    workspace.ref_id,
+                )
+                continue
+            progress_reporter = self._progress_reporter_factory.new_reporter("nothing")
             gen_targets = infer_sync_targets_for_enabled_features(user, workspace, None)
 
             try:
@@ -93,8 +111,9 @@ class GenDoAllUseCase(JupiterBackgroundMutationUseCase[GenDoAllArgs, None]):
                 continue
 
         LOGGER.info(
-            "gen_do_all finished workspace_count=%d processed=%d failed=%d",
+            "gen_do_all finished workspace_count=%d processed=%d failed=%d skipped=%d",
             len(workspaces),
             processed,
             failed,
+            skipped,
         )

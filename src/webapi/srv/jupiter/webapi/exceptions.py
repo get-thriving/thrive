@@ -36,6 +36,7 @@ from jupiter.core.common.sub.publish.sub.entity.root import (
     EntityIsAlreadyDraftError,
 )
 from jupiter.core.common.sub.tags.sub.tag.root import TagAlreadyExistsError
+from jupiter.core.licensing.license_required_error import LicenseRequiredError
 from jupiter.core.machine_access.sub.api_key.root import InvalidAPIKeyError
 from jupiter.core.machine_access.sub.oauth_grant.root import (
     InvalidOAuthGrantError,
@@ -530,6 +531,24 @@ class UserNotAllowedAccessToEntityHandler(
         """Get the detail for the exception."""
         return WebApiError.simple(
             "You are not allowed to access this entity", str(exception)
+        )
+
+
+class LicenseRequiredHandler(JupiterExceptionHandler[LicenseRequiredError]):
+    """Handle the refusal of something that needs a license in force."""
+
+    @staticmethod
+    def get_status_code() -> int:
+        """Get the status code for the exception."""
+        return status.HTTP_402_PAYMENT_REQUIRED
+
+    def get_detail(self, exception: LicenseRequiredError) -> WebApiError:
+        """Get the detail for the exception."""
+        return WebApiError.validation(
+            "A license is needed to do this",
+            loc=["body"],
+            msg=str(exception),
+            error_type="value_error.licenserequirederror",
         )
 
 

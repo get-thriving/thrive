@@ -464,7 +464,7 @@ class JupiterWebApiAppForm(
             realm_codec_registry=self._realm_codec_registry,
             concept_registry=self._concept_registry,
             auth_token_stamper=self._auth_token_stamper,
-            invocation_recorder=self._invocation_recorder,
+            invocation_reader=self._invocation_recorder,
             ports=self._ports,
         )
 

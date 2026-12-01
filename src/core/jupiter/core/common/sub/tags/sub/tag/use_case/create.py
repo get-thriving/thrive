@@ -39,6 +39,9 @@ class TagCreateUseCase(
 ):
     """Use case for creating a tag."""
 
+    # It makes or changes what the user keeps, which needs a license in force.
+    requires_license = True
+
     async def _perform_transactional_mutation(
         self,
         uow: DomainUnitOfWork,

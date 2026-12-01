@@ -26,6 +26,9 @@ class JournalRegenArgs(UseCaseArgsBase):
 class JournalRegenUseCase(JupiterLoggedInMutationUseCase[JournalRegenArgs, None]):
     """A use case for regenerating journals."""
 
+    # It makes new things for the user, which needs a license in force.
+    requires_license = True
+
     async def _perform_mutation(
         self,
         progress_reporter: ProgressReporter,

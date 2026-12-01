@@ -94,8 +94,8 @@ function inDays(days: number): string {
  * down, the grace after a license, or no license at all. A licensed user is
  * told nothing.
  *
- * It says what the state is, and not what it blocks: what a read-only state
- * does to the app is not this banner's to promise.
+ * A read-only state says what that means: nothing can be added or changed, and
+ * everything can still be looked at, archived and removed (ADR 0024).
  */
 export function licenseBanner(
   access: Access | null | undefined,
@@ -135,7 +135,7 @@ export function licenseBanner(
       break;
     case AccessState.READ_ONLY:
       severity = "error";
-      text = `${subject} license has run out.`;
+      text = `${subject} license has run out, so nothing can be added or changed. You can still look at everything, archive and remove things.`;
       break;
   }
 

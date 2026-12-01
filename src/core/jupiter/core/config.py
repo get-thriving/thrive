@@ -5,7 +5,7 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Generic, TypeVar, Union, cast
+from typing import ClassVar, Generic, TypeVar, Union, cast
 
 import dotenv
 from jupiter.core.app import (
@@ -46,6 +46,7 @@ from jupiter.core.licensing.kid import LicenseKid
 from jupiter.core.licensing.private_key import LicensePrivateKey
 from jupiter.core.licensing.public_key import LicensePublicKey
 from jupiter.core.licensing.public_keys import PROD_PUBLIC_KEYS
+from jupiter.core.licensing.service.require_license import RequireLicenseService
 from jupiter.core.licensing.signing_key import LicenseSigningKey
 from jupiter.core.universe import Universe
 from jupiter.core.user_workspace_link.user_workspace_link import (
@@ -713,7 +714,16 @@ class JupiterLoggedInMutationUseCase(
     abc.ABC,
     Generic[_UseCaseArgsT, _UseCaseResultT],
 ):
-    """A Jupiter command that does some sort of mutation, and assumes a logged-in user."""
+    """A Jupiter command that does some sort of mutation, and assumes a logged-in user.
+
+    A mutation that adds or changes what a user makes needs a license in force:
+    with none, the account or instance is read-only. Set `requires_license` on
+    the use case, or on a base the way the crown entity create and update ones
+    do, to have it refused with a `LicenseRequiredError`. It is off by default,
+    so archiving, removing, settings, the account and the like stay open.
+    """
+
+    requires_license: ClassVar[bool] = False
 
     async def _construct_context(
         self, auth_token: AuthToken, domain_context: DomainContext
@@ -741,8 +751,13 @@ class JupiterLoggedInMutationUseCase(
         context: JupiterLoggedInMutationContext,
         args: _UseCaseArgsT,
     ) -> None:
-        """Reserve deferred search indexing for this mutation before domain work runs."""
+        """Check the license, and reserve search indexing, before domain work runs."""
         _ = progress_reporter, args
+        if self.requires_license:
+            async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+                await RequireLicenseService(self._global_properties.hosting).do_it(
+                    uow, context.user, context.domain_context.action_timestamp
+                )
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
             search_domain = await uow.get_for(SearchDomain).load_by_parent(
                 context.workspace.ref_id
