@@ -1,20 +1,17 @@
 """The route Stripe pushes its events to (ADR 0024)."""
 
-from typing import Final
-
 from fastapi import Request, Response, status
 from jupiter.core.commerce.service.receive_stripe_webhook import (
     ReceiveStripeWebhookService,
 )
 from jupiter.core.commerce.stripe_client import StripeClient
-from jupiter.core.commerce.use_case.handle_stripe_event import (
+from jupiter.core.commerce.stripe_webhook_route import STRIPE_WEBHOOK_ROUTE
+from jupiter.core.commerce.sub.stripe_event.use_case.handle import (
     HandleStripeEventArgs,
     HandleStripeEventUseCase,
 )
 from jupiter.framework.use_case import EmptySession
 from jupiter.webapi.config import JupiterWebApiAppForm
-
-STRIPE_WEBHOOK_ROUTE: Final[str] = "/commerce/stripe-webhook"
 
 
 def add_stripe_webhook_route(

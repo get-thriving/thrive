@@ -2,7 +2,7 @@
 
 import abc
 
-from jupiter.core.commerce.stripe_invoice_id import StripeInvoiceId
+from jupiter.core.commerce.sub.issued_license.stripe_invoice_id import StripeInvoiceId
 from jupiter.core.licensing.channel import LicenseChannel
 from jupiter.core.licensing.jti import LicenseJti
 from jupiter.core.licensing.seats import LicenseSeats

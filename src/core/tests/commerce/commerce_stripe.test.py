@@ -20,7 +20,7 @@ from typing import Any, cast
 
 import jupiter.core
 import pytest
-from jupiter.core.commerce.customer.root import Customer, CustomerRepository
+import stripe
 from jupiter.core.commerce.domain import (
     THE_COMMERCE_DOMAIN_REF_ID,
     CommerceDomain,
@@ -35,43 +35,54 @@ from jupiter.core.commerce.impl.sqlite_repository import (
     SqliteSubscriptionRepository,
 )
 from jupiter.core.commerce.impl.stripe_stripe_client import StripeStripeClient
-from jupiter.core.commerce.invalid_stripe_signature_error import (
-    InvalidStripeSignatureError,
-)
-from jupiter.core.commerce.issued_license.root import (
-    IssuedLicense,
-    IssuedLicenseRepository,
-)
-from jupiter.core.commerce.price_lookup_key import PriceLookupKey
 from jupiter.core.commerce.service.receive_stripe_webhook import (
     ReceiveStripeWebhookService,
 )
 from jupiter.core.commerce.stripe_api_version import STRIPE_API_VERSION
 from jupiter.core.commerce.stripe_client import StripeClient
-from jupiter.core.commerce.stripe_customer_id import StripeCustomerId
-from jupiter.core.commerce.stripe_customer_snapshot import StripeCustomerSnapshot
-from jupiter.core.commerce.stripe_event.root import StripeEvent, StripeEventRepository
-from jupiter.core.commerce.stripe_event_id import StripeEventId
-from jupiter.core.commerce.stripe_event_type import (
-    HANDLED_STRIPE_EVENT_TYPES,
-    StripeEventType,
+from jupiter.core.commerce.stripe_webhook_route import STRIPE_WEBHOOK_ROUTE
+from jupiter.core.commerce.sub.customer.root import Customer, CustomerRepository
+from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
+from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
+    StripeCustomerSnapshot,
 )
-from jupiter.core.commerce.stripe_invoice_id import StripeInvoiceId
-from jupiter.core.commerce.stripe_not_configured_error import StripeNotConfiguredError
-from jupiter.core.commerce.stripe_subscription_id import StripeSubscriptionId
-from jupiter.core.commerce.stripe_subscription_snapshot import (
-    StripeSubscriptionSnapshot,
+from jupiter.core.commerce.sub.issued_license.root import (
+    IssuedLicense,
+    IssuedLicenseRepository,
 )
-from jupiter.core.commerce.stripe_webhook_event import StripeWebhookEvent
-from jupiter.core.commerce.subscription.root import Subscription, SubscriptionRepository
-from jupiter.core.commerce.subscription_status import SubscriptionStatus
-from jupiter.core.commerce.use_case.handle_stripe_event import (
+from jupiter.core.commerce.sub.issued_license.stripe_invoice_id import StripeInvoiceId
+from jupiter.core.commerce.sub.stripe_event.root import (
+    StripeEvent,
+    StripeEventRepository,
+)
+from jupiter.core.commerce.sub.stripe_event.stripe_event_id import StripeEventId
+from jupiter.core.commerce.sub.stripe_event.stripe_event_type import StripeEventType
+from jupiter.core.commerce.sub.stripe_event.stripe_webhook_event import (
+    StripeWebhookEvent,
+)
+from jupiter.core.commerce.sub.stripe_event.use_case.handle import (
     HandleStripeEventArgs,
     HandleStripeEventUseCase,
 )
+from jupiter.core.commerce.sub.subscription.price_lookup_key import PriceLookupKey
+from jupiter.core.commerce.sub.subscription.root import (
+    Subscription,
+    SubscriptionRepository,
+)
+from jupiter.core.commerce.sub.subscription.stripe_subscription_id import (
+    StripeSubscriptionId,
+)
+from jupiter.core.commerce.sub.subscription.stripe_subscription_snapshot import (
+    StripeSubscriptionSnapshot,
+)
+from jupiter.core.commerce.sub.subscription.subscription_status import (
+    SubscriptionStatus,
+)
+from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.config import JupiterBackgroundMutationContext
 from jupiter.core.licensing.channel import LicenseChannel
 from jupiter.core.licensing.jti import LicenseJti
+from jupiter.core.licensing.licensee_name import LicenseeName
 from jupiter.core.licensing.seats import LicenseSeats
 from jupiter.core.licensing.token_text import LicenseTokenText
 from jupiter.framework.base.entity_id import EntityId
@@ -161,6 +172,7 @@ def test_a_signed_event_is_read(
 
     event = real_client().construct_event(payload, sign(payload))
 
+    assert event is not None
     assert event.event_type == StripeEventType(event_type)
     assert event.subscription_id == (
         None if subscription_id is None else StripeSubscriptionId(subscription_id)
@@ -177,7 +189,7 @@ def test_an_event_signed_with_another_secret_is_refused() -> None:
     other_secret = "whsec_not_ours"  # nosec B105
     header = sign(payload, secret=other_secret)
 
-    with pytest.raises(InvalidStripeSignatureError):
+    with pytest.raises(StripeClient.InvalidSignatureError):
         real_client().construct_event(payload, header)
 
 
@@ -185,7 +197,7 @@ def test_a_body_changed_after_signing_is_refused() -> None:
     payload = event_body("invoice_paid")
     header = sign(payload)
 
-    with pytest.raises(InvalidStripeSignatureError):
+    with pytest.raises(StripeClient.InvalidSignatureError):
         real_client().construct_event(payload.replace(b"500", b"1"), header)
 
 
@@ -193,42 +205,180 @@ def test_an_old_delivery_is_refused() -> None:
     payload = event_body("invoice_paid")
     an_hour_ago = int(time.time()) - 3600
 
-    with pytest.raises(InvalidStripeSignatureError):
+    with pytest.raises(StripeClient.InvalidSignatureError):
         real_client().construct_event(payload, sign(payload, at=an_hour_ago))
 
 
 def test_a_delivery_with_no_signature_is_refused() -> None:
-    with pytest.raises(InvalidStripeSignatureError):
+    with pytest.raises(StripeClient.InvalidSignatureError):
         real_client().construct_event(event_body("invoice_paid"), None)
 
 
 def test_a_signed_body_that_is_not_json_is_refused() -> None:
     payload = b"definitely not json"
 
-    with pytest.raises(InvalidStripeSignatureError):
+    with pytest.raises(StripeClient.InvalidSignatureError):
         real_client().construct_event(payload, sign(payload))
+
+
+def signed_event_of_type(event_type: str) -> bytes:
+    return json.dumps(
+        {
+            "id": "evt_1TestOther",
+            "object": "event",
+            "api_version": STRIPE_API_VERSION,
+            "created": 1_800_000_000,
+            "livemode": False,
+            "type": event_type,
+            "data": {"object": {"id": "cus_TestHosted", "object": "customer"}},
+        }
+    ).encode()
+
+
+def test_an_event_of_a_type_commerce_does_not_act_on_is_not_read() -> None:
+    payload = signed_event_of_type("customer.created")
+
+    assert real_client().construct_event(payload, sign(payload)) is None
+
+
+def client_answering(
+    *,
+    subscription: dict[str, Any] | None = None,
+    customer: dict[str, Any] | None = None,
+) -> StripeStripeClient:
+    """A client whose Stripe answers with these objects, as the SDK builds them."""
+
+    async def retrieve_subscription(_id: str) -> Any:
+        return stripe.Subscription.construct_from(subscription, "sk_test_unused")
+
+    async def retrieve_customer(_id: str) -> Any:
+        return stripe.Customer.construct_from(customer, "sk_test_unused")
+
+    client = real_client()
+    client._client = cast(  # type: ignore[misc]
+        Any,
+        SimpleNamespace(
+            v1=SimpleNamespace(
+                subscriptions=SimpleNamespace(retrieve_async=retrieve_subscription),
+                customers=SimpleNamespace(retrieve_async=retrieve_customer),
+            )
+        ),
+    )
+    return client
+
+
+def read_subscription(raw: dict[str, Any]) -> StripeSubscriptionSnapshot:
+    return asyncio.run(
+        client_answering(subscription=raw).retrieve_subscription(SUBSCRIPTION_ID)
+    )
+
+
+def read_customer(raw: dict[str, Any]) -> StripeCustomerSnapshot:
+    return asyncio.run(client_answering(customer=raw).retrieve_customer(CUSTOMER_ID))
+
+
+def subscription_object() -> dict[str, Any]:
+    event = json.loads(event_body("customer_subscription_updated"))
+    return cast(dict[str, Any], event["data"]["object"])
+
+
+def test_a_subscription_is_read_into_values() -> None:
+    snapshot = read_subscription(subscription_object())
+
+    assert snapshot == StripeSubscriptionSnapshot(
+        subscription_id=SUBSCRIPTION_ID,
+        customer_id=CUSTOMER_ID,
+        status=SubscriptionStatus.ACTIVE,
+        price_lookup_key=PriceLookupKey.HOSTED_MONTHLY,
+        current_period_end=PERIOD_END,
+        cancel_at_period_end=False,
+        licensee_name=None,
+    )
+
+
+def test_a_price_that_is_not_in_the_catalog_reads_as_none() -> None:
+    raw = subscription_object()
+    raw["items"]["data"][0]["price"]["lookup_key"] = "made_by_hand"
+
+    assert read_subscription(raw).price_lookup_key is None
+
+    raw["items"]["data"][0]["price"]["lookup_key"] = None
+
+    assert read_subscription(raw).price_lookup_key is None
+
+
+def test_the_licensee_name_is_read_from_the_metadata_of_the_subscription() -> None:
+    raw = subscription_object()
+    raw["metadata"] = {"licensee_name": "  The Smiths "}
+
+    assert read_subscription(raw).licensee_name == LicenseeName("The Smiths")
+
+    raw["metadata"] = {"licensee_name": "   "}
+
+    assert read_subscription(raw).licensee_name is None
+
+
+def test_a_subscription_with_two_items_is_refused() -> None:
+    raw = subscription_object()
+    raw["items"]["data"].append(raw["items"]["data"][0])
+
+    with pytest.raises(ValueError, match="expected one"):
+        read_subscription(raw)
+
+
+def test_a_customer_is_read_into_values() -> None:
+    snapshot = read_customer(
+        {"id": "cus_TestHosted", "email": "ada@example.com", "name": "Ada Lovelace"}
+    )
+
+    assert snapshot == StripeCustomerSnapshot(
+        customer_id=CUSTOMER_ID,
+        email=EmailAddress("ada@example.com"),
+        name="Ada Lovelace",
+    )
+
+
+def test_a_customer_with_no_email_we_can_read_has_none() -> None:
+    assert read_customer({"id": "cus_1", "email": None}).email is None
+    assert read_customer({"id": "cus_1", "email": "nope"}).email is None
+
+
+def test_each_price_knows_which_way_it_sells() -> None:
+    assert PriceLookupKey.HOSTED_MONTHLY.channel == LicenseChannel.HOSTED
+    assert PriceLookupKey.HOSTED_YEARLY.channel == LicenseChannel.HOSTED
+    assert PriceLookupKey.SELFHOSTED_YEARLY.channel == LicenseChannel.SELF_HOSTED
 
 
 def test_the_noop_client_does_not_sell() -> None:
     client = NoopStripeClient()
 
-    with pytest.raises(StripeNotConfiguredError):
+    with pytest.raises(StripeClient.NotConfiguredError):
         client.construct_event(b"{}", None)
-    with pytest.raises(StripeNotConfiguredError):
+    with pytest.raises(StripeClient.NotConfiguredError):
         asyncio.run(client.retrieve_subscription(SUBSCRIPTION_ID))
-    with pytest.raises(StripeNotConfiguredError):
+    with pytest.raises(StripeClient.NotConfiguredError):
         asyncio.run(client.retrieve_customer(CUSTOMER_ID))
 
 
 def test_the_webhook_endpoint_asks_for_the_events_commerce_handles() -> None:
     terraform = (Path(__file__).parents[4] / "infra" / "terraform.tf").read_text()
     asked_for = {
-        raw
-        for raw in (str(t) for t in HANDLED_STRIPE_EVENT_TYPES)
-        if f'"{raw}"' in terraform
+        raw for raw in (str(t) for t in StripeEventType) if f'"{raw}"' in terraform
     }
 
-    assert asked_for == {str(t) for t in HANDLED_STRIPE_EVENT_TYPES}
+    assert asked_for == {str(t) for t in StripeEventType}
+
+
+def test_the_webhook_url_of_the_infra_config_ends_in_the_route() -> None:
+    config = (Path(__file__).parents[4] / "infra" / "Config.infra").read_text()
+    url = next(
+        line.split("=", 1)[1]
+        for line in config.splitlines()
+        if line.startswith("STRIPE_WEBHOOK_URL=")
+    )
+
+    assert url.startswith("https://")
+    assert url.endswith(STRIPE_WEBHOOK_ROUTE)
 
 
 def test_terraform_and_the_client_talk_the_same_api_version() -> None:
@@ -267,23 +417,22 @@ class _FakeStripe(StripeClient):
             subscription_id=SUBSCRIPTION_ID,
             customer_id=CUSTOMER_ID,
             status=SubscriptionStatus.ACTIVE,
-            price_lookup_key="hosted_monthly",
+            price_lookup_key=PriceLookupKey.HOSTED_MONTHLY,
             current_period_end=PERIOD_END,
             cancel_at_period_end=False,
-            metadata={},
+            licensee_name=None,
         )
         self.customer = StripeCustomerSnapshot(
             customer_id=CUSTOMER_ID,
-            email="ada@example.com",
+            email=EmailAddress("ada@example.com"),
             name="Ada Lovelace",
-            metadata={},
         )
         self.subscription_reads = 0
         self.fail = False
 
     def construct_event(
         self, payload: bytes, signature_header: str | None
-    ) -> StripeWebhookEvent:
+    ) -> StripeWebhookEvent | None:
         return real_client().construct_event(payload, signature_header)
 
     async def retrieve_subscription(
@@ -320,6 +469,21 @@ def test_the_receiver_hands_on_a_signed_event() -> None:
             invoice_id=StripeInvoiceId("in_1TestInvoice"),
         )
     ]
+
+
+def test_the_receiver_accepts_an_event_it_does_not_act_on_and_handles_nothing() -> None:
+    handled: list[HandleStripeEventArgs] = []
+
+    async def handle(args: HandleStripeEventArgs) -> None:
+        handled.append(args)
+
+    payload = signed_event_of_type("customer.created")
+    receiver = ReceiveStripeWebhookService(_FakeStripe(), handle)
+
+    accepted = asyncio.run(receiver.do_it(payload, sign(payload)))
+
+    assert accepted
+    assert handled == []
 
 
 def test_the_receiver_refuses_an_unsigned_event_and_handles_nothing() -> None:
@@ -364,7 +528,7 @@ class World:
     async def handle(
         self,
         event_id: str,
-        event_type: str,
+        event_type: StripeEventType,
         *,
         subscription_id: StripeSubscriptionId | None = SUBSCRIPTION_ID,
     ) -> bool:
@@ -383,7 +547,7 @@ class World:
             JupiterBackgroundMutationContext(domain_context=context_at(NOW)),
             HandleStripeEventArgs(
                 event_id=StripeEventId(event_id),
-                event_type=StripeEventType(event_type),
+                event_type=event_type,
                 subscription_id=subscription_id,
                 invoice_id=None,
             ),
@@ -461,7 +625,9 @@ def run(coro: Any) -> Any:
 def test_the_first_event_of_a_subscription_makes_the_mirror() -> None:
     async def scenario() -> None:
         async with world() as w:
-            was_duplicate = await w.handle("evt_1", "customer.subscription.updated")
+            was_duplicate = await w.handle(
+                "evt_1", StripeEventType("customer.subscription.updated")
+            )
 
             assert not was_duplicate
             customer = await w.customers.find_by_stripe_customer_id(CUSTOMER_ID)
@@ -490,10 +656,10 @@ def test_the_first_event_of_a_subscription_makes_the_mirror() -> None:
 def test_an_event_that_comes_twice_is_handled_once() -> None:
     async def scenario() -> None:
         async with world() as w:
-            await w.handle("evt_1", "invoice.paid")
+            await w.handle("evt_1", StripeEventType("invoice.paid"))
             reads_after_first = w.stripe.subscription_reads
 
-            was_duplicate = await w.handle("evt_1", "invoice.paid")
+            was_duplicate = await w.handle("evt_1", StripeEventType("invoice.paid"))
 
             assert was_duplicate
             assert w.stripe.subscription_reads == reads_after_first
@@ -504,24 +670,23 @@ def test_an_event_that_comes_twice_is_handled_once() -> None:
 def test_a_later_event_brings_the_mirror_up_to_date() -> None:
     async def scenario() -> None:
         async with world() as w:
-            await w.handle("evt_1", "customer.subscription.updated")
+            await w.handle("evt_1", StripeEventType("customer.subscription.updated"))
             w.stripe.subscription = StripeSubscriptionSnapshot(
                 subscription_id=SUBSCRIPTION_ID,
                 customer_id=CUSTOMER_ID,
                 status=SubscriptionStatus.PAST_DUE,
-                price_lookup_key="hosted_yearly",
+                price_lookup_key=PriceLookupKey.HOSTED_YEARLY,
                 current_period_end=PERIOD_END.add_minutes(60),
                 cancel_at_period_end=True,
-                metadata={},
+                licensee_name=None,
             )
             w.stripe.customer = StripeCustomerSnapshot(
                 customer_id=CUSTOMER_ID,
-                email="ada@new.example.com",
+                email=EmailAddress("ada@new.example.com"),
                 name=None,
-                metadata={},
             )
 
-            await w.handle("evt_2", "customer.subscription.updated")
+            await w.handle("evt_2", StripeEventType("customer.subscription.updated"))
 
             subscriptions = await w.subscriptions.find_all(
                 parent_ref_id=THE_COMMERCE_DOMAIN_REF_ID
@@ -555,7 +720,7 @@ def test_a_customer_that_is_a_user_keeps_the_user() -> None:
                 )
             )
 
-            await w.handle("evt_1", "checkout.session.completed")
+            await w.handle("evt_1", StripeEventType("checkout.session.completed"))
 
             customer = await w.customers.find_by_stripe_customer_id(CUSTOMER_ID)
             assert customer is not None
@@ -573,13 +738,13 @@ def test_a_subscription_of_a_price_we_do_not_sell_is_left_alone() -> None:
                 subscription_id=SUBSCRIPTION_ID,
                 customer_id=CUSTOMER_ID,
                 status=SubscriptionStatus.ACTIVE,
-                price_lookup_key="made_by_hand",
+                price_lookup_key=None,
                 current_period_end=PERIOD_END,
                 cancel_at_period_end=False,
-                metadata={},
+                licensee_name=None,
             )
 
-            was_duplicate = await w.handle("evt_1", "invoice.paid")
+            was_duplicate = await w.handle("evt_1", StripeEventType("invoice.paid"))
 
             assert not was_duplicate
             assert (
@@ -600,13 +765,13 @@ def test_the_name_a_license_is_for_comes_from_the_subscription() -> None:
                 subscription_id=SUBSCRIPTION_ID,
                 customer_id=CUSTOMER_ID,
                 status=SubscriptionStatus.ACTIVE,
-                price_lookup_key="selfhosted_yearly",
+                price_lookup_key=PriceLookupKey.SELFHOSTED_YEARLY,
                 current_period_end=PERIOD_END,
                 cancel_at_period_end=False,
-                metadata={"licensee_name": "The Smiths"},
+                licensee_name=LicenseeName("The Smiths"),
             )
 
-            await w.handle("evt_1", "checkout.session.completed")
+            await w.handle("evt_1", StripeEventType("checkout.session.completed"))
 
             subscription = await w.subscriptions.find_by_stripe_subscription_id(
                 SUBSCRIPTION_ID
@@ -622,23 +787,10 @@ def test_an_event_that_names_no_subscription_is_only_noted() -> None:
     async def scenario() -> None:
         async with world() as w:
             was_duplicate = await w.handle(
-                "evt_1", "charge.refunded", subscription_id=None
+                "evt_1", StripeEventType("charge.refunded"), subscription_id=None
             )
 
             assert not was_duplicate
-            assert w.stripe.subscription_reads == 0
-            assert (
-                await w.events.find_by_stripe_event_id(StripeEventId("evt_1"))
-            ) is not None
-
-    run(scenario())
-
-
-def test_an_event_of_a_type_commerce_does_not_act_on_is_only_noted() -> None:
-    async def scenario() -> None:
-        async with world() as w:
-            await w.handle("evt_1", "customer.created")
-
             assert w.stripe.subscription_reads == 0
             assert (
                 await w.events.find_by_stripe_event_id(StripeEventId("evt_1"))
@@ -653,7 +805,7 @@ def test_an_event_is_not_noted_as_handled_when_stripe_fails() -> None:
             w.stripe.fail = True
 
             with pytest.raises(RuntimeError, match="Stripe is down"):
-                await w.handle("evt_1", "invoice.paid")
+                await w.handle("evt_1", StripeEventType("invoice.paid"))
 
             assert (
                 await w.events.find_by_stripe_event_id(StripeEventId("evt_1"))
@@ -661,7 +813,7 @@ def test_an_event_is_not_noted_as_handled_when_stripe_fails() -> None:
 
             # And the next delivery goes through.
             w.stripe.fail = False
-            assert not await w.handle("evt_1", "invoice.paid")
+            assert not await w.handle("evt_1", StripeEventType("invoice.paid"))
             assert (
                 await w.subscriptions.find_by_stripe_subscription_id(SUBSCRIPTION_ID)
             ) is not None

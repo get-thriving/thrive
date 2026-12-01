@@ -2,7 +2,7 @@
 
 import abc
 
-from jupiter.core.commerce.stripe_customer_id import StripeCustomerId
+from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_name import EntityName

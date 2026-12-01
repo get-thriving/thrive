@@ -2,8 +2,8 @@
 
 import abc
 
-from jupiter.core.commerce.stripe_event_id import StripeEventId
-from jupiter.core.commerce.stripe_event_type import StripeEventType
+from jupiter.core.commerce.sub.stripe_event.stripe_event_id import StripeEventId
+from jupiter.core.commerce.sub.stripe_event.stripe_event_type import StripeEventType
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_name import EntityName
 from jupiter.framework.base.timestamp import Timestamp

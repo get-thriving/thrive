@@ -6,6 +6,7 @@ from typing import Any, TypeVar, cast
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
+from ..models.stripe_event_type import StripeEventType
 from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="HandleStripeEventArgs")
@@ -17,16 +18,17 @@ class HandleStripeEventArgs:
 
     Attributes:
         event_id (str): The id of an event in Stripe, like `evt_123`. Stripe may deliver the same one twice.
-        event_type (str): The type of an event in Stripe, like `invoice.paid`.
+        event_type (StripeEventType): The type of an event in Stripe that commerce acts on.
 
-            It is an open set, as Stripe adds types over time, so it is not an enum.
-            The ones commerce acts on are in `HANDLED_STRIPE_EVENT_TYPES`.
+            Stripe has many more types, and adds them over time, but the webhook endpoint
+            in infra/terraform.tf asks for exactly these (a test keeps the two together),
+            and a delivery of any other type is ignored.
         subscription_id (None | str | Unset):
         invoice_id (None | str | Unset):
     """
 
     event_id: str
-    event_type: str
+    event_type: StripeEventType
     subscription_id: None | str | Unset = UNSET
     invoice_id: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
@@ -34,7 +36,7 @@ class HandleStripeEventArgs:
     def to_dict(self) -> dict[str, Any]:
         event_id = self.event_id
 
-        event_type = self.event_type
+        event_type = self.event_type.value
 
         subscription_id: None | str | Unset
         if isinstance(self.subscription_id, Unset):
@@ -68,7 +70,7 @@ class HandleStripeEventArgs:
         d = dict(src_dict)
         event_id = d.pop("event_id")
 
-        event_type = d.pop("event_type")
+        event_type = StripeEventType(d.pop("event_type"))
 
         def _parse_subscription_id(data: object) -> None | str | Unset:
             if data is None:

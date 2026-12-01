@@ -2,13 +2,19 @@
 
 import abc
 
-from jupiter.core.commerce.stripe_customer_id import StripeCustomerId
-from jupiter.core.commerce.stripe_customer_snapshot import StripeCustomerSnapshot
-from jupiter.core.commerce.stripe_subscription_id import StripeSubscriptionId
-from jupiter.core.commerce.stripe_subscription_snapshot import (
+from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
+from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
+    StripeCustomerSnapshot,
+)
+from jupiter.core.commerce.sub.stripe_event.stripe_webhook_event import (
+    StripeWebhookEvent,
+)
+from jupiter.core.commerce.sub.subscription.stripe_subscription_id import (
+    StripeSubscriptionId,
+)
+from jupiter.core.commerce.sub.subscription.stripe_subscription_snapshot import (
     StripeSubscriptionSnapshot,
 )
-from jupiter.core.commerce.stripe_webhook_event import StripeWebhookEvent
 
 
 class StripeClient(abc.ABC):
@@ -20,14 +26,21 @@ class StripeClient(abc.ABC):
     the SDK.
     """
 
+    class InvalidSignatureError(Exception):
+        """A webhook delivery doesn't carry a valid Stripe signature."""
+
+    class NotConfiguredError(Exception):
+        """Something asked Stripe for anything while `COMMERCE` is `noop`."""
+
     @abc.abstractmethod
     def construct_event(
         self, payload: bytes, signature_header: str | None
-    ) -> StripeWebhookEvent:
+    ) -> StripeWebhookEvent | None:
         """Check the signature of a webhook delivery, and read the event in it.
 
-        Raises `InvalidStripeSignatureError` for a body that isn't signed with
-        the endpoint's secret, or is too old.
+        Raises `InvalidSignatureError` for a body that isn't signed with the
+        endpoint's secret, or is too old. Returns None for a genuine event of a
+        type commerce doesn't act on.
         """
 
     @abc.abstractmethod

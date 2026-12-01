@@ -979,7 +979,7 @@ export type { StatsLog } from './models/StatsLog';
 export type { StatsLogEntry } from './models/StatsLogEntry';
 export type { StripeCustomerId } from './models/StripeCustomerId';
 export type { StripeEventId } from './models/StripeEventId';
-export type { StripeEventType } from './models/StripeEventType';
+export { StripeEventType } from './models/StripeEventType';
 export type { StripeInvoiceId } from './models/StripeInvoiceId';
 export type { StripeSubscriptionId } from './models/StripeSubscriptionId';
 export { SubscriptionStatus } from './models/SubscriptionStatus';

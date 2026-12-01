@@ -1293,7 +1293,7 @@ resource "resend_domain_verification" "updates" {
 # Stripe
 #
 # What Thrive sells (ADR 0024). Everything is referred to by lookup key, never
-# by id: `src/core/jupiter/core/commerce/price_lookup_key.py` has the same keys.
+# by id: `src/core/jupiter/core/commerce/sub/subscription/price_lookup_key.py` has the same keys.
 # The amounts are in cents, USD.
 #
 # Stripe's prices can't change their amount: to change one, make a new price,
@@ -1369,11 +1369,19 @@ resource "stripe_price" "selfhosted_yearly" {
   }
 }
 
-# Where Stripe pushes events. The route is in the WebAPI
-# (`src/webapi/srv/jupiter/webapi/stripe_webhook.py`), and the events are the ones
-# commerce acts on: `HANDLED_STRIPE_EVENT_TYPES`, which a test keeps in step.
+# Where Stripe pushes events: the route of the WebAPI
+# (`STRIPE_WEBHOOK_ROUTE` in `src/core/jupiter/core/commerce/stripe_webhook_route.py`)
+# on the host it is served from. It comes in as a variable, so that the host isn't
+# written here, and a test keeps the path of the one in `Config.infra` equal to the
+# route. The events are the ones commerce acts on: `StripeEventType`, which a test
+# also keeps in step.
+variable "STRIPE_WEBHOOK_URL" {
+  description = "The URL Stripe pushes its events to: the WebAPI's host and the Stripe webhook route"
+  type        = string
+}
+
 resource "stripe_webhook_endpoint" "commerce" {
-  url         = "https://webapi.infra.get-thriving.com/commerce/stripe-webhook"
+  url         = var.STRIPE_WEBHOOK_URL
   api_version = local.stripe_api_version
   description = "Thrive commerce (ADR 0024)"
 

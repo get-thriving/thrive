@@ -2,27 +2,27 @@
 
 import logging
 
-from jupiter.core.commerce.catalog import channel_for
-from jupiter.core.commerce.customer.root import Customer, CustomerRepository
 from jupiter.core.commerce.domain import THE_COMMERCE_DOMAIN_REF_ID
-from jupiter.core.commerce.price_lookup_key import PriceLookupKey
 from jupiter.core.commerce.stripe_client import StripeClient
-from jupiter.core.commerce.stripe_customer_snapshot import StripeCustomerSnapshot
-from jupiter.core.commerce.stripe_subscription_id import StripeSubscriptionId
-from jupiter.core.commerce.stripe_subscription_snapshot import (
+from jupiter.core.commerce.sub.customer.root import Customer, CustomerRepository
+from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
+    StripeCustomerSnapshot,
+)
+from jupiter.core.commerce.sub.subscription.price_lookup_key import PriceLookupKey
+from jupiter.core.commerce.sub.subscription.root import (
+    Subscription,
+    SubscriptionRepository,
+)
+from jupiter.core.commerce.sub.subscription.stripe_subscription_id import (
+    StripeSubscriptionId,
+)
+from jupiter.core.commerce.sub.subscription.stripe_subscription_snapshot import (
     StripeSubscriptionSnapshot,
 )
-from jupiter.core.commerce.subscription.root import Subscription, SubscriptionRepository
-from jupiter.core.common.email_address import EmailAddress
-from jupiter.core.licensing.licensee_name import LicenseeName
 from jupiter.framework.context import DomainContext
-from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import DomainStorageEngine, DomainUnitOfWork
 
 LOGGER = logging.getLogger(__name__)
-
-# What the metadata of a subscription calls the name a license is made out to.
-LICENSEE_NAME_METADATA_KEY = "licensee_name"
 
 
 class RefreshSubscriptionMirrorService:
@@ -53,12 +53,11 @@ class RefreshSubscriptionMirrorService:
         # The calls to Stripe go before the transaction opens, so that it isn't
         # held while we wait.
         snapshot = await self._stripe_client.retrieve_subscription(subscription_id)
-        price_lookup_key = _catalog_lookup_key_of(snapshot)
+        price_lookup_key = snapshot.price_lookup_key
         if price_lookup_key is None:
             LOGGER.warning(
-                "Subscription %s has price %r, which isn't in the catalog: leaving it",
+                "Subscription %s has a price that isn't in the catalog: leaving it",
                 subscription_id,
-                snapshot.price_lookup_key,
             )
             return None
         customer_snapshot = await self._stripe_client.retrieve_customer(
@@ -77,7 +76,7 @@ class RefreshSubscriptionMirrorService:
         uow: DomainUnitOfWork,
         customer_snapshot: StripeCustomerSnapshot,
     ) -> Customer:
-        email = _email_of(customer_snapshot)
+        email = customer_snapshot.email
         customer = await uow.get(CustomerRepository).find_by_stripe_customer_id(
             customer_snapshot.customer_id
         )
@@ -107,8 +106,7 @@ class RefreshSubscriptionMirrorService:
         snapshot: StripeSubscriptionSnapshot,
         price_lookup_key: PriceLookupKey,
     ) -> Subscription:
-        licensee_name = _licensee_name_of(snapshot)
-        channel = channel_for(price_lookup_key)
+        channel = price_lookup_key.channel
         subscription = await uow.get(
             SubscriptionRepository
         ).find_by_stripe_subscription_id(snapshot.subscription_id)
@@ -124,7 +122,7 @@ class RefreshSubscriptionMirrorService:
                     status=snapshot.status,
                     current_period_end=snapshot.current_period_end,
                     cancel_at_period_end=snapshot.cancel_at_period_end,
-                    licensee_name=licensee_name,
+                    licensee_name=snapshot.licensee_name,
                 )
             )
         # Whatever it was when it was last read, the mirror says what Stripe
@@ -136,39 +134,6 @@ class RefreshSubscriptionMirrorService:
             status=snapshot.status,
             current_period_end=snapshot.current_period_end,
             cancel_at_period_end=snapshot.cancel_at_period_end,
-            licensee_name=licensee_name,
+            licensee_name=snapshot.licensee_name,
         )
         return await uow.get_for(Subscription).save(refreshed)
-
-
-def _catalog_lookup_key_of(
-    snapshot: StripeSubscriptionSnapshot,
-) -> PriceLookupKey | None:
-    """The catalog price of a subscription, or None if it has another."""
-    if snapshot.price_lookup_key is None:
-        return None
-    try:
-        return PriceLookupKey(snapshot.price_lookup_key)
-    except ValueError:
-        return None
-
-
-def _email_of(customer_snapshot: StripeCustomerSnapshot) -> EmailAddress | None:
-    """The email of a customer, or None if Stripe has none we can read."""
-    if customer_snapshot.email is None:
-        return None
-    try:
-        return EmailAddress(customer_snapshot.email)
-    except InputValidationError:
-        return None
-
-
-def _licensee_name_of(snapshot: StripeSubscriptionSnapshot) -> LicenseeName | None:
-    """The name a license is made out to, if the subscription says one."""
-    raw = snapshot.metadata.get(LICENSEE_NAME_METADATA_KEY)
-    if raw is None or raw.strip() == "":
-        return None
-    try:
-        return LicenseeName(raw.strip())
-    except InputValidationError:
-        return None

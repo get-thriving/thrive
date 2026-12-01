@@ -3,10 +3,17 @@
 /* tslint:disable */
 /* eslint-disable */
 /**
- * The type of an event in Stripe, like `invoice.paid`.
+ * The type of an event in Stripe that commerce acts on.
  *
- * It is an open set, as Stripe adds types over time, so it is not an enum.
- * The ones commerce acts on are in `HANDLED_STRIPE_EVENT_TYPES`.
+ * Stripe has many more types, and adds them over time, but the webhook endpoint
+ * in infra/terraform.tf asks for exactly these (a test keeps the two together),
+ * and a delivery of any other type is ignored.
  *
  */
-export type StripeEventType = string;
+export enum StripeEventType {
+    CHECKOUT_SESSION_COMPLETED = 'checkout.session.completed',
+    INVOICE_PAID = 'invoice.paid',
+    CUSTOMER_SUBSCRIPTION_UPDATED = 'customer.subscription.updated',
+    CUSTOMER_SUBSCRIPTION_DELETED = 'customer.subscription.deleted',
+    CHARGE_REFUNDED = 'charge.refunded',
+}

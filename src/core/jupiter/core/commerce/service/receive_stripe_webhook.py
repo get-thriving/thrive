@@ -3,11 +3,8 @@
 import logging
 from collections.abc import Awaitable, Callable
 
-from jupiter.core.commerce.invalid_stripe_signature_error import (
-    InvalidStripeSignatureError,
-)
 from jupiter.core.commerce.stripe_client import StripeClient
-from jupiter.core.commerce.use_case.handle_stripe_event import HandleStripeEventArgs
+from jupiter.core.commerce.sub.stripe_event.use_case.handle import HandleStripeEventArgs
 
 LOGGER = logging.getLogger(__name__)
 
@@ -35,9 +32,13 @@ class ReceiveStripeWebhookService:
         """Handle the delivery. False means its signature was not good."""
         try:
             event = self._stripe_client.construct_event(payload, signature_header)
-        except InvalidStripeSignatureError:
+        except StripeClient.InvalidSignatureError:
             LOGGER.warning("Refusing a Stripe webhook delivery with a bad signature")
             return False
+        if event is None:
+            # Genuine, but not one commerce acts on: nothing to do, and no reason
+            # for Stripe to send it again.
+            return True
         await self._handle_event(
             HandleStripeEventArgs(
                 event_id=event.event_id,

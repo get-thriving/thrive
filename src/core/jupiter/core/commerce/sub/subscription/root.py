@@ -2,9 +2,13 @@
 
 import abc
 
-from jupiter.core.commerce.price_lookup_key import PriceLookupKey
-from jupiter.core.commerce.stripe_subscription_id import StripeSubscriptionId
-from jupiter.core.commerce.subscription_status import SubscriptionStatus
+from jupiter.core.commerce.sub.subscription.price_lookup_key import PriceLookupKey
+from jupiter.core.commerce.sub.subscription.stripe_subscription_id import (
+    StripeSubscriptionId,
+)
+from jupiter.core.commerce.sub.subscription.subscription_status import (
+    SubscriptionStatus,
+)
 from jupiter.core.licensing.channel import LicenseChannel
 from jupiter.core.licensing.licensee_name import LicenseeName
 from jupiter.framework.base.entity_id import EntityId

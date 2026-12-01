@@ -2,10 +2,10 @@
 
 import abc
 
-from jupiter.core.commerce.customer.root import Customer
-from jupiter.core.commerce.issued_license.root import IssuedLicense
-from jupiter.core.commerce.stripe_event.root import StripeEvent
-from jupiter.core.commerce.subscription.root import Subscription
+from jupiter.core.commerce.sub.customer.root import Customer
+from jupiter.core.commerce.sub.issued_license.root import IssuedLicense
+from jupiter.core.commerce.sub.stripe_event.root import StripeEvent
+from jupiter.core.commerce.sub.subscription.root import Subscription
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (

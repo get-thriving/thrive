@@ -1,38 +1,40 @@
 """The PostgreSQL based commerce repositories: see `sqlite_repository.py`."""
 
-from jupiter.core.commerce.customer.root import (
-    Customer,
-    CustomerAlreadyExistsError,
-    CustomerNotFoundError,
-    CustomerRepository,
-)
 from jupiter.core.commerce.domain import (
     THE_COMMERCE_DOMAIN_REF_ID,
     CommerceDomain,
     CommerceDomainNotFoundError,
     CommerceDomainRepository,
 )
-from jupiter.core.commerce.issued_license.root import (
+from jupiter.core.commerce.sub.customer.root import (
+    Customer,
+    CustomerAlreadyExistsError,
+    CustomerNotFoundError,
+    CustomerRepository,
+)
+from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
+from jupiter.core.commerce.sub.issued_license.root import (
     IssuedLicense,
     IssuedLicenseAlreadyExistsError,
     IssuedLicenseNotFoundError,
     IssuedLicenseRepository,
 )
-from jupiter.core.commerce.stripe_customer_id import StripeCustomerId
-from jupiter.core.commerce.stripe_event.root import (
+from jupiter.core.commerce.sub.issued_license.stripe_invoice_id import StripeInvoiceId
+from jupiter.core.commerce.sub.stripe_event.root import (
     StripeEvent,
     StripeEventAlreadyExistsError,
     StripeEventNotFoundError,
     StripeEventRepository,
 )
-from jupiter.core.commerce.stripe_event_id import StripeEventId
-from jupiter.core.commerce.stripe_invoice_id import StripeInvoiceId
-from jupiter.core.commerce.stripe_subscription_id import StripeSubscriptionId
-from jupiter.core.commerce.subscription.root import (
+from jupiter.core.commerce.sub.stripe_event.stripe_event_id import StripeEventId
+from jupiter.core.commerce.sub.subscription.root import (
     Subscription,
     SubscriptionAlreadyExistsError,
     SubscriptionNotFoundError,
     SubscriptionRepository,
+)
+from jupiter.core.commerce.sub.subscription.stripe_subscription_id import (
+    StripeSubscriptionId,
 )
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.realm.realm import RealmCodecRegistry
