@@ -3,6 +3,7 @@ tsconfig.tsbuildinfo
 output.json
 node_modules/
 secrets
+archive
 Config.project.secret
 .system.lock
 .idea
