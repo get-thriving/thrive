@@ -24,6 +24,7 @@ from jupiter.core.auth.sub.email_verification.impl.noop import NoOpEmailSender
 from jupiter.core.auth.sub.email_verification.impl.resend import ResendEmailSender
 from jupiter.core.auth.sub.google.oauth_client import GoogleOauthClient
 from jupiter.core.backend_blend import (
+    JupiterCommerceBackend,
     JupiterCrmBackend,
     JupiterLocationResolver,
     JupiterTelemetry,
@@ -32,6 +33,9 @@ from jupiter.core.backend_blend import (
     JupiterWebApiSearchBackend,
     JupiterWebApiStorageEngine,
 )
+from jupiter.core.commerce.impl.noop_stripe_client import NoopStripeClient
+from jupiter.core.commerce.impl.stripe_stripe_client import StripeStripeClient
+from jupiter.core.commerce.stripe_client import StripeClient
 from jupiter.core.common.search.impl.algolia.storage_engine import (
     AlgoliaSearchStorageEngine,
     AlgoliaSearchStorageEngineConfig,
@@ -91,6 +95,7 @@ from jupiter.framework.telemetry.sentry.sentry import SentryTelemetry
 from jupiter.framework.telemetry.telemetry import Telemetry
 from jupiter.framework.time_provider import PerRequestTimeProvider
 from jupiter.webapi.config import JupiterWebApiAppForm, build_web_api_properties
+from jupiter.webapi.stripe_webhook import add_stripe_webhook_route
 from rich import print as rich_print
 
 
@@ -248,6 +253,19 @@ async def main() -> None:
     else:
         email_sender = NoOpEmailSender(env=global_properties.env)
 
+    stripe_client: StripeClient
+    if global_properties.commerce_backend == JupiterCommerceBackend.STRIPE:
+        if not service_properties.stripe_api_key:
+            raise Exception("STRIPE_API_KEY is required when COMMERCE=stripe")
+        if not service_properties.stripe_webhook_secret:
+            raise Exception("STRIPE_WEBHOOK_SECRET is required when COMMERCE=stripe")
+        stripe_client = StripeStripeClient(
+            api_key=service_properties.stripe_api_key,
+            webhook_secret=service_properties.stripe_webhook_secret,
+        )
+    else:
+        stripe_client = NoopStripeClient()
+
     location_resolver: LocationResolver
     if global_properties.location_resolver == JupiterLocationResolver.GOOGLE_MAPS:
         if not service_properties.google_maps_api_key:
@@ -287,6 +305,7 @@ async def main() -> None:
         crm_indexing_storage_engine=crm_indexing_storage_engine,
         crm=crm,
         email_sender=email_sender,
+        stripe_client=stripe_client,
         image_store=image_store,
         location_resolver=location_resolver,
         google_oauth_client=google_oauth_client,
@@ -309,6 +328,9 @@ async def main() -> None:
         jupiter.core,
         jupiter.webapi.exceptions,
     )
+
+    if global_properties.commerce_backend == JupiterCommerceBackend.STRIPE:
+        add_stripe_webhook_route(web_app_form, stripe_client)
 
     if service_properties.storage_engine == JupiterWebApiStorageEngine.SQLITE:
         await sqlite_connection.prepare()
@@ -349,6 +371,7 @@ async def main() -> None:
     )
     rich_print(f"  CRM: {crm.__class__.__name__}")
     rich_print(f"  Email Sender: {email_sender.__class__.__name__}")
+    rich_print(f"  Stripe Client: {stripe_client.__class__.__name__}")
     rich_print(f"  Image Store: {image_store.__class__.__name__}")
     rich_print(f"  Location Resolver: {location_resolver.__class__.__name__}")
     rich_print(f"  Google OAuth Client: {google_oauth_client.__class__.__name__}")

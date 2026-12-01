@@ -4,7 +4,7 @@ import abc
 import dataclasses
 import types
 import typing
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from datetime import date, datetime
 from itertools import groupby
 from json import JSONDecodeError
@@ -125,6 +125,10 @@ _ServicePropertiesT = TypeVar("_ServicePropertiesT", bound=ServiceProperties)
 _ComponentPropertiesT = TypeVar("_ComponentPropertiesT", bound=ComponentProperties)
 _ExceptionT = TypeVar("_ExceptionT", bound=Exception)
 _WebApiAppFormT = TypeVar("_WebApiAppFormT", bound="WebApiAppForm[Any, Any, Any, Any]")
+_BackgroundMutationUseCaseT = TypeVar(
+    "_BackgroundMutationUseCaseT",
+    bound=BackgroundMutationUseCase[Any, Any, Any, Any, Any, Any],
+)
 
 
 class WebApiAppForm(
@@ -489,6 +493,48 @@ class WebApiAppForm(
     def openapi_redoc_route(self) -> str:
         """The openapi redoc route of the app."""
         return "/redoc"
+
+    def add_raw_route(
+        self,
+        path: str,
+        endpoint: Callable[[Request], Awaitable[Response]],
+        *,
+        methods: Sequence[str] = ("POST",),
+    ) -> None:
+        """Add a route that reads the request itself, outside the use case routes.
+
+        For what can't be a use case: a webhook has to see the body as it was
+        sent, to check its signature. The endpoint is not part of the OpenAPI
+        schema and so not of the generated clients, and what it does is up to
+        the app: the framework only gives it a place to be, behind the same
+        middleware as everything else.
+        """
+        self._fast_app.add_api_route(
+            path,
+            endpoint,
+            methods=list(methods),
+            include_in_schema=False,
+            name=f"raw_route_{path.strip('/').replace('/', '_').replace('-', '_')}",
+        )
+
+    def build_background_use_case(
+        self, use_case_type: type[_BackgroundMutationUseCaseT]
+    ) -> _BackgroundMutationUseCaseT:
+        """Build a background use case to run from a raw route.
+
+        Background use cases have no route of their own here: they are run by the
+        cron processes. A raw route that must run one in the request, a webhook
+        say, builds it with this, with the same ports and time as the rest.
+        """
+        return use_case_type(  # type: ignore[call-arg]
+            ports=self._ports,
+            global_properties=self._global_properties,
+            time_provider=self._request_time_provider,
+            realm_codec_registry=self._realm_codec_registry,
+            concept_registry=self._concept_registry,
+            invocation_recorder=self._invocation_recorder,
+            progress_reporter_factory=NoOpProgressReporterFactory(),
+        )
 
     def add_headers_to_response(self, response: Response) -> None:
         """Add the headers to the response."""

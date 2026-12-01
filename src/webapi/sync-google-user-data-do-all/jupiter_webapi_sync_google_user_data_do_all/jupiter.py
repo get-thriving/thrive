@@ -28,6 +28,7 @@ from jupiter.core.backend_blend import (
     JupiterWebApiSearchBackend,
     JupiterWebApiStorageEngine,
 )
+from jupiter.core.commerce.impl.noop_stripe_client import NoopStripeClient
 from jupiter.core.common.search.impl.algolia.storage_engine import (
     AlgoliaSearchStorageEngine,
     AlgoliaSearchStorageEngineConfig,
@@ -243,6 +244,7 @@ async def main() -> None:
         crm_indexing_storage_engine=crm_indexing_storage_engine,
         crm=crm,
         email_sender=email_sender,
+        stripe_client=NoopStripeClient(),
         image_store=image_store,
         location_resolver=location_resolver,
         google_oauth_client=google_oauth_client,

@@ -92,6 +92,12 @@ envVarGroups:
         sync: false
       - key: APPLE_REFRESH_TOKEN_ENCRYPTION_KEY
         sync: false
+      # Only read when COMMERCE=stripe, which previews are not (see COMMERCE).
+      # The webhook secret is `terraform output -raw stripe_webhook_secret`.
+      - key: STRIPE_API_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
 
 # Repo-root-relative globs for auto-deploy builds. See https://render.com/docs/monorepo-support
 services:

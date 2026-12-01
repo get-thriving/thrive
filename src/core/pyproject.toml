@@ -37,6 +37,7 @@ dependencies = [
     "asyncpg>=0.31.0",
     "authlib>=1.6.12",
     "httpx>=0.28.1",
+    "stripe>=17.1.0,<18",
 ]
 
 [project.urls]

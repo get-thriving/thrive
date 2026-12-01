@@ -1,0 +1,54 @@
+{
+  "id": "evt_1TestSubscriptionUpdated",
+  "object": "event",
+  "api_version": "2026-11-18.endive",
+  "created": 1800000000,
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": {
+    "id": null,
+    "idempotency_key": null
+  },
+  "type": "customer.subscription.updated",
+  "data": {
+    "object": {
+      "id": "sub_1TestHostedMonthly",
+      "object": "subscription",
+      "customer": "cus_TestHosted",
+      "status": "active",
+      "cancel_at_period_end": false,
+      "currency": "usd",
+      "livemode": false,
+      "metadata": {
+        "customer_ref_id": "12"
+      },
+      "items": {
+        "object": "list",
+        "has_more": false,
+        "url": "/v1/subscription_items",
+        "data": [
+          {
+            "id": "si_1Test",
+            "object": "subscription_item",
+            "current_period_start": 1800000000,
+            "current_period_end": 1802592000,
+            "quantity": 1,
+            "price": {
+              "id": "price_1TestMonthly",
+              "object": "price",
+              "active": true,
+              "currency": "usd",
+              "lookup_key": "hosted_monthly",
+              "unit_amount": 500,
+              "recurring": {
+                "interval": "month",
+                "interval_count": 1
+              },
+              "product": "prod_TestThrive"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

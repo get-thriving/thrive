@@ -29,6 +29,11 @@ terraform {
       source  = "y0n0zawa/resend"
       version = "1.0.1"
     }
+
+    stripe = {
+      source  = "stripe/stripe"
+      version = "0.3.1"
+    }
   }
 
   backend "gcs" {
@@ -1283,4 +1288,165 @@ resource "resend_domain_verification" "updates" {
     google_dns_record_set.thrive_main_updates_send_spf_txt,
     google_dns_record_set.thrive_main_dmarc_txt,
   ]
+}
+
+# Stripe
+#
+# What Thrive sells (ADR 0024). Everything is referred to by lookup key, never
+# by id: `src/core/jupiter/core/commerce/price_lookup_key.py` has the same keys.
+# The amounts are in cents, USD.
+#
+# Stripe's prices can't change their amount: to change one, make a new price,
+# move the lookup key to it (`transfer_lookup_key`), and archive the old one.
+#
+# This runs with one key, so it makes the catalog of one mode: the live key makes
+# the live one. The test-mode catalog is made by running it with a test key
+# against a state of its own (`terraform init -backend-config=prefix=envs/stripe-test`),
+# so that a test-mode run can never touch the live objects.
+
+variable "STRIPE_API_KEY" {
+  description = "The secret (or restricted) API key for the Stripe provider"
+  type        = string
+  sensitive   = true
+}
+
+provider "stripe" {
+  api_key = var.STRIPE_API_KEY
+}
+
+locals {
+  # The version of Stripe's API that commerce talks, and that the webhook
+  # endpoint renders its events as. Keep it equal to STRIPE_API_VERSION in
+  # `src/core/jupiter/core/commerce/stripe_api_version.py`, which a test checks.
+  stripe_api_version = "2026-11-18.endive"
+}
+
+resource "stripe_product" "thrive" {
+  name        = "Thrive"
+  description = "A hosted Thrive account."
+  type        = "service"
+}
+
+resource "stripe_product" "thrive_self_hosted" {
+  name        = "Thrive Self-hosted"
+  description = "A license for a Thrive instance you run yourself."
+  type        = "service"
+}
+
+resource "stripe_price" "hosted_monthly" {
+  product     = stripe_product.thrive.id
+  currency    = "usd"
+  unit_amount = 500
+  lookup_key  = "hosted_monthly"
+  nickname    = "Hosted, monthly"
+
+  recurring {
+    interval = "month"
+  }
+}
+
+resource "stripe_price" "hosted_yearly" {
+  product     = stripe_product.thrive.id
+  currency    = "usd"
+  unit_amount = 5000
+  lookup_key  = "hosted_yearly"
+  nickname    = "Hosted, yearly"
+
+  recurring {
+    interval = "year"
+  }
+}
+
+resource "stripe_price" "selfhosted_yearly" {
+  product     = stripe_product.thrive_self_hosted.id
+  currency    = "usd"
+  unit_amount = 5000
+  lookup_key  = "selfhosted_yearly"
+  nickname    = "Self-hosted, yearly"
+
+  recurring {
+    interval = "year"
+  }
+}
+
+# Where Stripe pushes events. The route is in the WebAPI
+# (`src/webapi/srv/jupiter/webapi/stripe_webhook.py`), and the events are the ones
+# commerce acts on: `HANDLED_STRIPE_EVENT_TYPES`, which a test keeps in step.
+resource "stripe_webhook_endpoint" "commerce" {
+  url         = "https://webapi.infra.get-thriving.com/commerce/stripe-webhook"
+  api_version = local.stripe_api_version
+  description = "Thrive commerce (ADR 0024)"
+
+  enabled_events = [
+    "checkout.session.completed",
+    "invoice.paid",
+    "customer.subscription.updated",
+    "customer.subscription.deleted",
+    "charge.refunded",
+  ]
+}
+
+# The customer portal. Hosted customers can switch between the monthly and the
+# yearly price and cancel at the end of the period, and nothing else about their
+# plan. Self-hosted buyers have no way to switch, as their product isn't listed,
+# and get in through the hosted login page, which needs only their email.
+resource "stripe_billing_portal_configuration" "commerce" {
+  name = "Thrive"
+
+  features = {
+    customer_update = {
+      enabled         = true
+      allowed_updates = ["email", "name"]
+    }
+
+    invoice_history = {
+      enabled = true
+    }
+
+    payment_method_update = {
+      enabled = true
+    }
+
+    subscription_cancel = {
+      enabled = true
+      mode    = "at_period_end"
+    }
+
+    subscription_update = {
+      enabled                 = true
+      default_allowed_updates = ["price"]
+      proration_behavior      = "create_prorations"
+
+      products = [
+        {
+          product = stripe_product.thrive.id
+          prices = [
+            stripe_price.hosted_monthly.id,
+            stripe_price.hosted_yearly.id,
+          ]
+        },
+      ]
+    }
+  }
+
+  login_page = {
+    enabled = true
+  }
+}
+
+# The signing secret of the webhook endpoint, for STRIPE_WEBHOOK_SECRET on Render:
+# `terraform output -raw stripe_webhook_secret`. Stripe only gives it out when the
+# endpoint is created, so an endpoint that was imported has none here. Roll its
+# secret in the Dashboard (Developers, Webhooks) and set that.
+output "stripe_webhook_secret" {
+  description = "The signing secret of the Stripe webhook endpoint"
+  value       = stripe_webhook_endpoint.commerce.secret
+  sensitive   = true
+}
+
+# The login page of the customer portal, which self-hosted buyers are sent to to
+# manage their subscription.
+output "stripe_portal_login_url" {
+  description = "Where self-hosted buyers log in to the Stripe customer portal"
+  value       = stripe_billing_portal_configuration.commerce.login_page.url
 }

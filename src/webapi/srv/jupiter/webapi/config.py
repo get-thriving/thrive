@@ -129,6 +129,10 @@ class JupiterWebApiProperties(ServiceProperties):
     resend_api_key: str
     resend_from_email: EmailAddress
     google_maps_api_key: str
+    # Stripe's secret key, and the signing secret of the webhook endpoint. Both
+    # are only read when `COMMERCE=stripe`.
+    stripe_api_key: str
+    stripe_webhook_secret: str
 
     @property
     def sync_sqlite_db_url(self) -> str:
@@ -204,6 +208,8 @@ def build_web_api_properties() -> JupiterWebApiProperties:
     resend_api_key = cast(str, os.getenv("RESEND_API_KEY", ""))
     resend_from_email = EmailAddress(cast(str, os.getenv("RESEND_FROM_EMAIL", "")))
     google_maps_api_key = cast(str, os.getenv("GOOGLE_MAPS_API_KEY", ""))
+    stripe_api_key = cast(str, os.getenv("STRIPE_API_KEY", ""))
+    stripe_webhook_secret = cast(str, os.getenv("STRIPE_WEBHOOK_SECRET", ""))
 
     if not alembic_ini_path.is_absolute():
         alembic_ini_path = find_up_the_dir_tree(alembic_ini_path)
@@ -240,6 +246,8 @@ def build_web_api_properties() -> JupiterWebApiProperties:
         resend_api_key=resend_api_key,
         resend_from_email=resend_from_email,
         google_maps_api_key=google_maps_api_key,
+        stripe_api_key=stripe_api_key,
+        stripe_webhook_secret=stripe_webhook_secret,
     )
 
 

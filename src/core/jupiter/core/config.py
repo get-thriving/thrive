@@ -29,6 +29,7 @@ from jupiter.core.backend_blend import (
     JupiterLocationResolver,
     JupiterTelemetry,
 )
+from jupiter.core.commerce.stripe_client import StripeClient
 from jupiter.core.common.search.domain import SearchDomain
 from jupiter.core.common.search.indexing_storage_engine import (
     SearchIndexingStorageEngine,
@@ -105,6 +106,7 @@ class JupiterPorts(DomainPorts):
     crm_indexing_storage_engine: CRMIndexingStorageEngine
     crm: CRM
     email_sender: EmailSender
+    stripe_client: StripeClient
     image_store: ImageStore
     location_resolver: LocationResolver
     google_oauth_client: GoogleOauthClient | None = None

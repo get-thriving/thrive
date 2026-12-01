@@ -1,0 +1,25 @@
+{
+  "id": "evt_1TestChargeRefunded",
+  "object": "event",
+  "api_version": "2026-11-18.endive",
+  "created": 1800000000,
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": {
+    "id": null,
+    "idempotency_key": null
+  },
+  "type": "charge.refunded",
+  "data": {
+    "object": {
+      "id": "ch_3TestCharge",
+      "object": "charge",
+      "customer": "cus_TestHosted",
+      "amount": 500,
+      "amount_refunded": 500,
+      "refunded": true,
+      "currency": "usd",
+      "livemode": false
+    }
+  }
+}

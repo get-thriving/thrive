@@ -1,4 +1,5 @@
 __pycache__/
+dev.thrive-license
 tsconfig.tsbuildinfo
 output.json
 node_modules/
