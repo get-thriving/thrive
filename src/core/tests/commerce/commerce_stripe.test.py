@@ -10,6 +10,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import re
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -48,10 +49,14 @@ from jupiter.core.commerce.sub.issued_license.root import (
     IssuedLicenseRepository,
 )
 from jupiter.core.commerce.sub.issued_license.stripe_invoice_id import StripeInvoiceId
+from jupiter.core.commerce.sub.issued_license.stripe_invoice_snapshot import (
+    StripeInvoiceSnapshot,
+)
 from jupiter.core.commerce.sub.stripe_event.root import (
     StripeEvent,
     StripeEventRepository,
 )
+from jupiter.core.commerce.sub.stripe_event.stripe_charge_id import StripeChargeId
 from jupiter.core.commerce.sub.stripe_event.stripe_event_id import StripeEventId
 from jupiter.core.commerce.sub.stripe_event.stripe_event_type import StripeEventType
 from jupiter.core.commerce.sub.stripe_event.stripe_signature_header import (
@@ -70,6 +75,7 @@ from jupiter.core.commerce.sub.stripe_event.use_case.receive import (
     ReceiveStripeWebhookArgs,
     ReceiveStripeWebhookUseCase,
 )
+from jupiter.core.commerce.sub.subscription.billing_interval import BillingInterval
 from jupiter.core.commerce.sub.subscription.price_lookup_key import PriceLookupKey
 from jupiter.core.commerce.sub.subscription.root import (
     Subscription,
@@ -85,12 +91,25 @@ from jupiter.core.commerce.sub.subscription.subscription_status import (
     SubscriptionStatus,
 )
 from jupiter.core.common.email_address import EmailAddress
+from jupiter.core.common.system_url import SystemUrl
+from jupiter.core.common.url import URL
 from jupiter.core.config import JupiterGuestMutationContext
 from jupiter.core.licensing.channel import LicenseChannel
+from jupiter.core.licensing.domain import LicenseDomain
+from jupiter.core.licensing.impl.sqlite_repository import (
+    SqliteLicenseDomainRepository,
+    SqliteLicenseRepository,
+)
 from jupiter.core.licensing.jti import LicenseJti
+from jupiter.core.licensing.kid import LicenseKid
+from jupiter.core.licensing.license import License, LicenseRepository
 from jupiter.core.licensing.licensee_name import LicenseeName
+from jupiter.core.licensing.private_key import LicensePrivateKey
 from jupiter.core.licensing.seats import LicenseSeats
+from jupiter.core.licensing.signing_key import LicenseSigningKey
 from jupiter.core.licensing.token_text import LicenseTokenText
+from jupiter.core.users.impl.sqlite_repository import SqliteUserRepository
+from jupiter.core.users.root import User, UserRepository
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.mutation_id import MutationId
 from jupiter.framework.base.timestamp import Timestamp
@@ -112,6 +131,11 @@ PERIOD_END = Timestamp.from_unix_timestamp(1_802_592_000)
 
 SUBSCRIPTION_ID = StripeSubscriptionId("sub_1TestHostedMonthly")
 CUSTOMER_ID = StripeCustomerId("cus_TestHosted")
+
+# What this deployment signs licenses with, made up for the tests.
+SIGNING_KEY = LicenseSigningKey(
+    kid=LicenseKid("dev-1"), private_key=LicensePrivateKey.generate()
+)
 
 
 def context_at(at: Timestamp) -> DomainContext:
@@ -357,6 +381,37 @@ def test_each_price_knows_which_way_it_sells() -> None:
     assert PriceLookupKey.SELFHOSTED_YEARLY.channel == LicenseChannel.SELF_HOSTED
 
 
+@pytest.mark.parametrize(
+    ("key", "interval", "seats", "grace_days"),
+    [
+        (PriceLookupKey.HOSTED_MONTHLY, BillingInterval.MONTHLY, 1, 15),
+        (PriceLookupKey.HOSTED_YEARLY, BillingInterval.YEARLY, 1, 15),
+        (PriceLookupKey.SELFHOSTED_YEARLY, BillingInterval.YEARLY, 5, 30),
+    ],
+)
+def test_each_price_knows_how_often_it_bills_and_what_its_license_covers(
+    key: PriceLookupKey, interval: BillingInterval, seats: int, grace_days: int
+) -> None:
+    assert key.interval == interval
+    assert key.seats == LicenseSeats(seats)
+    assert key.grace_days.the_days == grace_days
+
+
+def test_terraform_bills_each_price_as_often_as_the_code_says() -> None:
+    terraform = (Path(__file__).parents[4] / "infra" / "terraform.tf").read_text()
+    intervals = {BillingInterval.MONTHLY: "month", BillingInterval.YEARLY: "year"}
+
+    for key in PriceLookupKey:
+        found = re.search(
+            rf'lookup_key\s*=\s*"{key.value}".*?recurring\s*\{{\s*interval\s*=\s*"(\w+)"',
+            terraform,
+            re.DOTALL,
+        )
+
+        assert found is not None, key
+        assert found.group(1) == intervals[key.interval], key
+
+
 def test_the_noop_client_does_not_sell() -> None:
     client = NoopStripeClient()
 
@@ -366,6 +421,14 @@ def test_the_noop_client_does_not_sell() -> None:
         asyncio.run(client.retrieve_subscription(SUBSCRIPTION_ID))
     with pytest.raises(StripeClient.NotConfiguredError):
         asyncio.run(client.retrieve_customer(CUSTOMER_ID))
+    with pytest.raises(StripeClient.NotConfiguredError):
+        asyncio.run(client.list_open_subscription_ids())
+    with pytest.raises(StripeClient.NotConfiguredError):
+        asyncio.run(client.list_paid_invoices(SUBSCRIPTION_ID))
+    with pytest.raises(StripeClient.NotConfiguredError):
+        asyncio.run(client.find_fully_refunded_invoice(StripeChargeId("ch_1")))
+    with pytest.raises(StripeClient.NotConfiguredError):
+        asyncio.run(client.cancel_subscription(SUBSCRIPTION_ID))
 
 
 def test_the_webhook_endpoint_asks_for_the_events_commerce_handles() -> None:
@@ -412,6 +475,324 @@ def test_the_use_case_args_are_recorded_without_the_body() -> None:
     }
 
 
+# Asking Stripe for more
+
+
+def client_with(**v1: Any) -> StripeStripeClient:
+    """A client whose SDK is made of what the test hands it."""
+    client = real_client()
+    client._client = cast(  # type: ignore[misc]
+        Any, SimpleNamespace(v1=SimpleNamespace(**v1))
+    )
+    return client
+
+
+def a_page(*objects: Any, has_more: bool = False) -> Any:
+    return SimpleNamespace(data=list(objects), has_more=has_more)
+
+
+def an_invoice(*lines: dict[str, Any], invoice_id: str = "in_1Test") -> Any:
+    return stripe.Invoice.construct_from(
+        {"id": invoice_id, "object": "invoice", "lines": {"data": list(lines)}},
+        "sk_test_unused",
+    )
+
+
+def a_line(start: int, end: int, *, proration: bool = False) -> dict[str, Any]:
+    return {
+        "period": {"start": start, "end": end},
+        "parent": {
+            "type": "subscription_item_details",
+            "subscription_item_details": {"proration": proration},
+        },
+    }
+
+
+def list_paid_invoices(*invoices: Any) -> list[StripeInvoiceSnapshot]:
+    async def list_async(params: dict[str, Any]) -> Any:
+        assert params["subscription"] == str(SUBSCRIPTION_ID)
+        assert params["status"] == "paid"
+        return a_page(*invoices)
+
+    return asyncio.run(
+        client_with(invoices=SimpleNamespace(list_async=list_async)).list_paid_invoices(
+            SUBSCRIPTION_ID
+        )
+    )
+
+
+def test_a_paid_invoice_is_read_as_the_period_it_bought() -> None:
+    snapshots = list_paid_invoices(an_invoice(a_line(1_800_000_000, 1_802_592_000)))
+
+    assert snapshots == [
+        StripeInvoiceSnapshot(
+            invoice_id=StripeInvoiceId("in_1Test"),
+            subscription_id=SUBSCRIPTION_ID,
+            period_start=NOW,
+            period_end=PERIOD_END,
+        )
+    ]
+
+
+def test_the_prorations_of_a_plan_change_are_not_time_that_was_bought() -> None:
+    snapshots = list_paid_invoices(
+        an_invoice(
+            # Credit for what was left of the old plan, and the charge for the
+            # rest of the new one in the old period.
+            a_line(1_800_000_000, 1_801_000_000, proration=True),
+            a_line(1_800_000_000, 1_801_000_000, proration=True),
+            # The new plan, for its whole period.
+            a_line(1_800_000_000, 1_831_536_000),
+        )
+    )
+
+    assert len(snapshots) == 1
+    assert snapshots[0].period_start == NOW
+    assert snapshots[0].period_end == Timestamp.from_unix_timestamp(1_831_536_000)
+
+
+def test_an_invoice_with_nothing_bought_on_it_is_left_out() -> None:
+    assert (
+        list_paid_invoices(
+            an_invoice(a_line(1_800_000_000, 1_801_000_000, proration=True)),
+            an_invoice({"period": {"start": 1, "end": 2}, "parent": None}),
+            an_invoice(),
+        )
+        == []
+    )
+
+
+def test_a_fully_refunded_charge_is_traced_to_its_invoice() -> None:
+    async def retrieve_async(charge_id: str) -> Any:
+        return stripe.Charge.construct_from(
+            {"id": charge_id, "refunded": True, "payment_intent": "pi_1Test"},
+            "sk_test_unused",
+        )
+
+    async def list_async(params: dict[str, Any]) -> Any:
+        assert params["payment"] == {
+            "type": "payment_intent",
+            "payment_intent": "pi_1Test",
+        }
+        return a_page(
+            stripe.InvoicePayment.construct_from(
+                {"id": "inpay_1", "invoice": "in_1Test"}, "sk_test_unused"
+            )
+        )
+
+    client = client_with(
+        charges=SimpleNamespace(retrieve_async=retrieve_async),
+        invoice_payments=SimpleNamespace(list_async=list_async),
+    )
+
+    found = asyncio.run(client.find_fully_refunded_invoice(StripeChargeId("ch_1")))
+
+    assert found == StripeInvoiceId("in_1Test")
+
+
+def test_a_charge_refunded_in_part_is_not_traced() -> None:
+    async def retrieve_async(charge_id: str) -> Any:
+        return stripe.Charge.construct_from(
+            {"id": charge_id, "refunded": False, "payment_intent": "pi_1Test"},
+            "sk_test_unused",
+        )
+
+    client = client_with(charges=SimpleNamespace(retrieve_async=retrieve_async))
+
+    assert (
+        asyncio.run(client.find_fully_refunded_invoice(StripeChargeId("ch_1"))) is None
+    )
+
+
+def test_a_charge_that_paid_no_invoice_of_ours_is_not_traced() -> None:
+    async def retrieve_async(charge_id: str) -> Any:
+        return stripe.Charge.construct_from(
+            {"id": charge_id, "refunded": True, "payment_intent": "pi_1Test"},
+            "sk_test_unused",
+        )
+
+    async def list_async(params: dict[str, Any]) -> Any:
+        return a_page()
+
+    client = client_with(
+        charges=SimpleNamespace(retrieve_async=retrieve_async),
+        invoice_payments=SimpleNamespace(list_async=list_async),
+    )
+
+    assert (
+        asyncio.run(client.find_fully_refunded_invoice(StripeChargeId("ch_1"))) is None
+    )
+
+
+def test_a_refunded_charge_event_names_the_charge() -> None:
+    payload = event_body("charge_refunded")
+
+    event = real_client().construct_event(payload, sign(payload))
+
+    assert event is not None
+    assert event.charge_id == StripeChargeId("ch_3TestCharge")
+    assert event.invoice_id is None
+    assert event.subscription_id is None
+
+
+def test_checkout_is_started_for_the_price_with_who_it_is_for_in_the_metadata() -> None:
+    created: list[dict[str, Any]] = []
+
+    async def list_prices(params: dict[str, Any]) -> Any:
+        assert params["lookup_keys"] == ["hosted_yearly"]
+        return a_page(stripe.Price.construct_from({"id": "price_1Yearly"}, "sk"))
+
+    async def create_session(params: dict[str, Any]) -> Any:
+        created.append(params)
+        return stripe.checkout.Session.construct_from(
+            {"id": "cs_1", "url": "https://checkout.stripe.com/c/pay/cs_1"}, "sk"
+        )
+
+    client = client_with(
+        prices=SimpleNamespace(list_async=list_prices),
+        checkout=SimpleNamespace(sessions=SimpleNamespace(create_async=create_session)),
+    )
+
+    url = asyncio.run(
+        client.create_checkout_session(
+            CUSTOMER_ID,
+            PriceLookupKey.HOSTED_YEARLY,
+            EntityId("7"),
+            LicenseeName("Ada"),
+            SystemUrl("https://app.example.com/paid"),
+            SystemUrl("https://app.example.com/account"),
+        )
+    )
+
+    assert str(url) == "https://checkout.stripe.com/c/pay/cs_1"
+    assert created == [
+        {
+            "mode": "subscription",
+            "customer": "cus_TestHosted",
+            "line_items": [{"price": "price_1Yearly", "quantity": 1}],
+            "success_url": "https://app.example.com/paid",
+            "cancel_url": "https://app.example.com/account",
+            "subscription_data": {
+                "metadata": {
+                    "customer_ref_id": "7",
+                    "price_lookup_key": "hosted_yearly",
+                    "licensee_name": "Ada",
+                }
+            },
+        }
+    ]
+
+
+def test_checkout_for_a_price_stripe_does_not_have_says_to_apply_terraform() -> None:
+    async def list_prices(params: dict[str, Any]) -> Any:
+        return a_page()
+
+    client = client_with(prices=SimpleNamespace(list_async=list_prices))
+
+    with pytest.raises(RuntimeError, match="Terraform"):
+        asyncio.run(
+            client.create_checkout_session(
+                CUSTOMER_ID,
+                PriceLookupKey.HOSTED_MONTHLY,
+                EntityId("7"),
+                None,
+                SystemUrl("https://app.example.com/paid"),
+                SystemUrl("https://app.example.com/account"),
+            )
+        )
+
+
+def a_subscriptions_api(status: str, cancelled: list[str]) -> Any:
+    async def retrieve_async(subscription_id: str) -> Any:
+        return stripe.Subscription.construct_from(
+            {"id": subscription_id, "status": status}, "sk"
+        )
+
+    async def cancel_async(subscription_id: str) -> Any:
+        cancelled.append(subscription_id)
+
+    return SimpleNamespace(retrieve_async=retrieve_async, cancel_async=cancel_async)
+
+
+def test_a_subscription_is_cancelled_now() -> None:
+    cancelled: list[str] = []
+    client = client_with(subscriptions=a_subscriptions_api("active", cancelled))
+
+    asyncio.run(client.cancel_subscription(SUBSCRIPTION_ID))
+
+    assert cancelled == ["sub_1TestHostedMonthly"]
+
+
+def test_a_subscription_that_is_already_canceled_is_left_alone() -> None:
+    cancelled: list[str] = []
+    client = client_with(subscriptions=a_subscriptions_api("canceled", cancelled))
+
+    asyncio.run(client.cancel_subscription(SUBSCRIPTION_ID))
+
+    assert cancelled == []
+
+
+def test_a_subscription_that_went_away_while_cancelling_is_not_an_error() -> None:
+    async def retrieve_async(subscription_id: str) -> Any:
+        return stripe.Subscription.construct_from(
+            {"id": subscription_id, "status": "active"}, "sk"
+        )
+
+    async def cancel_async(subscription_id: str) -> Any:
+        raise stripe.InvalidRequestError(
+            "No such subscription", param="id", code="resource_missing"
+        )
+
+    client = client_with(
+        subscriptions=SimpleNamespace(
+            retrieve_async=retrieve_async, cancel_async=cancel_async
+        )
+    )
+
+    asyncio.run(client.cancel_subscription(SUBSCRIPTION_ID))
+
+
+def test_any_other_failure_to_cancel_is_raised() -> None:
+    async def retrieve_async(subscription_id: str) -> Any:
+        return stripe.Subscription.construct_from(
+            {"id": subscription_id, "status": "active"}, "sk"
+        )
+
+    async def cancel_async(subscription_id: str) -> Any:
+        raise stripe.InvalidRequestError("Nope", param="id", code="other")
+
+    client = client_with(
+        subscriptions=SimpleNamespace(
+            retrieve_async=retrieve_async, cancel_async=cancel_async
+        )
+    )
+
+    with pytest.raises(stripe.InvalidRequestError):
+        asyncio.run(client.cancel_subscription(SUBSCRIPTION_ID))
+
+
+def test_the_open_subscriptions_of_a_customer_are_listed_page_by_page() -> None:
+    asked: list[dict[str, Any]] = []
+
+    async def list_async(params: dict[str, Any]) -> Any:
+        asked.append(params)
+        if "starting_after" not in params:
+            return a_page(
+                stripe.Subscription.construct_from({"id": "sub_1"}, "sk"),
+                stripe.Subscription.construct_from({"id": "sub_2"}, "sk"),
+                has_more=True,
+            )
+        return a_page(stripe.Subscription.construct_from({"id": "sub_3"}, "sk"))
+
+    client = client_with(subscriptions=SimpleNamespace(list_async=list_async))
+
+    ids = asyncio.run(client.list_open_subscription_ids(CUSTOMER_ID))
+
+    assert [str(i) for i in ids] == ["sub_1", "sub_2", "sub_3"]
+    assert [a["customer"] for a in asked] == ["cus_TestHosted", "cus_TestHosted"]
+    assert asked[1]["starting_after"] == "sub_2"
+
+
 # The fake Stripe
 
 
@@ -454,6 +835,45 @@ class _FakeStripe(StripeClient):
     ) -> StripeCustomerSnapshot:
         return self.customer
 
+    async def list_open_subscription_ids(
+        self, customer_id: StripeCustomerId | None = None
+    ) -> list[StripeSubscriptionId]:
+        return []
+
+    async def list_paid_invoices(
+        self, subscription_id: StripeSubscriptionId
+    ) -> list[StripeInvoiceSnapshot]:
+        return []
+
+    async def find_fully_refunded_invoice(
+        self, charge_id: StripeChargeId
+    ) -> StripeInvoiceId | None:
+        return None
+
+    async def create_customer(
+        self, email: EmailAddress, name: str, user_ref_id: EntityId
+    ) -> StripeCustomerId:
+        raise NotImplementedError
+
+    async def create_checkout_session(
+        self,
+        customer_id: StripeCustomerId,
+        price_lookup_key: PriceLookupKey,
+        customer_ref_id: EntityId,
+        licensee_name: LicenseeName | None,
+        success_url: SystemUrl,
+        cancel_url: SystemUrl,
+    ) -> URL:
+        raise NotImplementedError
+
+    async def create_portal_session(
+        self, customer_id: StripeCustomerId, return_url: SystemUrl
+    ) -> URL:
+        raise NotImplementedError
+
+    async def cancel_subscription(self, subscription_id: StripeSubscriptionId) -> None:
+        raise NotImplementedError
+
 
 # The mirror
 
@@ -486,6 +906,9 @@ class World:
             SimpleNamespace(
                 domain_storage_engine=_Engine(self.uow), stripe_client=self.stripe
             ),
+        )
+        use_case._global_properties = cast(  # type: ignore[misc]
+            Any, SimpleNamespace(license_signing_key=SIGNING_KEY)
         )
         result = await use_case._execute(
             NoOpProgressReporter(),
@@ -525,6 +948,9 @@ async def world() -> AsyncIterator[World]:
         subscriptions = SqliteSubscriptionRepository(registry, connection, metadata)
         issued = SqliteIssuedLicenseRepository(registry, connection, metadata)
         events = SqliteStripeEventRepository(registry, connection, metadata)
+        users = SqliteUserRepository(registry, connection, metadata)
+        license_domains = SqliteLicenseDomainRepository(registry, connection, metadata)
+        licenses = SqliteLicenseRepository(registry, connection, metadata)
         await connection.run_sync(metadata.create_all)
         # The one row the migration writes.
         await connection.execute(
@@ -544,6 +970,8 @@ async def world() -> AsyncIterator[World]:
             SubscriptionRepository: subscriptions,
             IssuedLicenseRepository: issued,
             StripeEventRepository: events,
+            UserRepository: users,
+            LicenseRepository: licenses,
         }
         by_entity: dict[Any, Any] = {
             CommerceDomain: domains,
@@ -551,6 +979,9 @@ async def world() -> AsyncIterator[World]:
             Subscription: subscriptions,
             IssuedLicense: issued,
             StripeEvent: events,
+            User: users,
+            LicenseDomain: license_domains,
+            License: licenses,
         }
         uow = cast(
             DomainUnitOfWork,

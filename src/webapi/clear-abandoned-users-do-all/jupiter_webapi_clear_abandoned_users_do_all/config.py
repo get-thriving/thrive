@@ -49,6 +49,7 @@ class JupiterWebApiProperties(ServiceProperties):
     resend_api_key: str
     algolia_app_id: str
     algolia_write_api_key: str
+    stripe_api_key: str
 
     @property
     def sync_sqlite_db_url(self) -> str:
@@ -95,6 +96,7 @@ def build_web_api_properties() -> JupiterWebApiProperties:
     resend_api_key = cast(str, os.getenv("RESEND_API_KEY", ""))
     algolia_app_id = cast(str, os.getenv("ALGOLIA_APP_ID"))
     algolia_write_api_key = cast(str, os.getenv("ALGOLIA_WRITE_API_KEY"))
+    stripe_api_key = cast(str, os.getenv("STRIPE_API_KEY", ""))
     storage_engine = JupiterWebApiStorageEngine(
         cast(str, os.getenv("WEBAPI_STORAGE_ENGINE"))
     )
@@ -126,6 +128,7 @@ def build_web_api_properties() -> JupiterWebApiProperties:
         resend_api_key=resend_api_key,
         algolia_app_id=algolia_app_id,
         algolia_write_api_key=algolia_write_api_key,
+        stripe_api_key=stripe_api_key,
     )
 
 

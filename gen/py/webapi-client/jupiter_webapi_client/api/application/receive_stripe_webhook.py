@@ -125,10 +125,12 @@ def sync_detailed(
     delivery that isn't Stripe's is refused as invalid input.
 
     An event only says that something changed, so the work is always to read the
-    subscription it names from Stripe and mirror it. An event that was already
+    subscription it names from Stripe, mirror it, and reconcile it, which issues
+    the licenses its payments are due. A refund is the exception: it revokes the
+    license that was issued for the invoice it paid. An event that was already
     handled does nothing, as Stripe delivers some more than once. It is marked
-    handled only after the mirror was brought up to date, so that when anything
-    fails the delivery fails too, and Stripe sends it again.
+    handled only after all that was done, so that when anything fails the
+    delivery fails too, and Stripe sends it again.
 
     Args:
         body (ReceiveStripeWebhookArgs | Unset): Args for receiving a delivery of Stripe's
@@ -167,10 +169,12 @@ def sync(
     delivery that isn't Stripe's is refused as invalid input.
 
     An event only says that something changed, so the work is always to read the
-    subscription it names from Stripe and mirror it. An event that was already
+    subscription it names from Stripe, mirror it, and reconcile it, which issues
+    the licenses its payments are due. A refund is the exception: it revokes the
+    license that was issued for the invoice it paid. An event that was already
     handled does nothing, as Stripe delivers some more than once. It is marked
-    handled only after the mirror was brought up to date, so that when anything
-    fails the delivery fails too, and Stripe sends it again.
+    handled only after all that was done, so that when anything fails the
+    delivery fails too, and Stripe sends it again.
 
     Args:
         body (ReceiveStripeWebhookArgs | Unset): Args for receiving a delivery of Stripe's
@@ -204,10 +208,12 @@ async def asyncio_detailed(
     delivery that isn't Stripe's is refused as invalid input.
 
     An event only says that something changed, so the work is always to read the
-    subscription it names from Stripe and mirror it. An event that was already
+    subscription it names from Stripe, mirror it, and reconcile it, which issues
+    the licenses its payments are due. A refund is the exception: it revokes the
+    license that was issued for the invoice it paid. An event that was already
     handled does nothing, as Stripe delivers some more than once. It is marked
-    handled only after the mirror was brought up to date, so that when anything
-    fails the delivery fails too, and Stripe sends it again.
+    handled only after all that was done, so that when anything fails the
+    delivery fails too, and Stripe sends it again.
 
     Args:
         body (ReceiveStripeWebhookArgs | Unset): Args for receiving a delivery of Stripe's
@@ -244,10 +250,12 @@ async def asyncio(
     delivery that isn't Stripe's is refused as invalid input.
 
     An event only says that something changed, so the work is always to read the
-    subscription it names from Stripe and mirror it. An event that was already
+    subscription it names from Stripe, mirror it, and reconcile it, which issues
+    the licenses its payments are due. A refund is the exception: it revokes the
+    license that was issued for the invoice it paid. An event that was already
     handled does nothing, as Stripe delivers some more than once. It is marked
-    handled only after the mirror was brought up to date, so that when anything
-    fails the delivery fails too, and Stripe sends it again.
+    handled only after all that was done, so that when anything fails the
+    delivery fails too, and Stripe sends it again.
 
     Args:
         body (ReceiveStripeWebhookArgs | Unset): Args for receiving a delivery of Stripe's

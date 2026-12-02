@@ -123,3 +123,9 @@ class SubscriptionRepository(LeafEntityRepository[Subscription], abc.ABC):
         self, stripe_subscription_id: StripeSubscriptionId
     ) -> Subscription | None:
         """The subscription with this id in Stripe, if there is one."""
+
+    @abc.abstractmethod
+    async def find_all_for_customer(
+        self, customer_ref_id: EntityId
+    ) -> list[Subscription]:
+        """The subscriptions of a customer, newest first."""

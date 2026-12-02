@@ -38,6 +38,7 @@ COPY --parents \
     src/alib/py/framework/pyproject.toml \
     src/webapi/gc-do-all/pyproject.toml \
     src/webapi/clear-abandoned-users-do-all/pyproject.toml \
+    src/webapi/commerce-sync-do-all/pyproject.toml \
     src/webapi/image-gc-do-all/pyproject.toml \
     src/webapi/sync-google-user-data-do-all/pyproject.toml \
     src/webapi/sync-apple-user-data-do-all/pyproject.toml \
@@ -117,6 +118,20 @@ COPY src/webapi/clear-abandoned-users-do-all/jupiter_webapi_clear_abandoned_user
 WORKDIR /jupiter/src/webapi/clear-abandoned-users-do-all
 
 ENTRYPOINT ["dumb-init", "python", "-m", "jupiter_webapi_clear_abandoned_users_do_all.jupiter"]
+
+
+FROM webapi-installed AS webapi-commerce-sync-do-all
+
+RUN --mount=type=cache,id=uv,target=/root/.cache/uv,sharing=locked \
+    uv sync --frozen --no-dev --no-editable --package jupiter-webapi-commerce-sync-do-all
+
+COPY src/webapi/commerce-sync-do-all/README.md src/webapi/commerce-sync-do-all/README.md
+COPY src/webapi/commerce-sync-do-all/Config.project src/webapi/commerce-sync-do-all/Config.project
+COPY src/webapi/commerce-sync-do-all/jupiter_webapi_commerce_sync_do_all src/webapi/commerce-sync-do-all/jupiter_webapi_commerce_sync_do_all
+
+WORKDIR /jupiter/src/webapi/commerce-sync-do-all
+
+ENTRYPOINT ["dumb-init", "python", "-m", "jupiter_webapi_commerce_sync_do_all.jupiter"]
 
 
 FROM webapi-installed AS webapi-image-gc-do-all

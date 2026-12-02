@@ -98,6 +98,13 @@ envVarGroups:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
+      # What signs the licenses commerce issues, and so the WebAPI and the
+      # commerce-sync cron when COMMERCE=stripe. The public half of the key is in
+      # code (licensing/public_keys.py), under the same id.
+      - key: LICENSE_SIGNING_KID
+        sync: false
+      - key: LICENSE_SIGNING_PRIVATE_KEY
+        sync: false
 
 # Repo-root-relative globs for auto-deploy builds. See https://render.com/docs/monorepo-support
 services:
@@ -301,6 +308,33 @@ services:
   region: frankfurt
   plan: starter
   schedule: "0 4 * * *"
+  autoDeploy: true
+  rootDir: .
+  envVars:
+    - fromGroup: jupiter-webapi-config
+    - fromGroup: jupiter-webapi-secrets
+    - key: WEBAPI_CRON_EXECUTION_MODE
+      value: start-run-stop
+    - key: POSTGRES_DB_URL
+      fromDatabase:
+        name: jupiter-webapi-db
+        property: connectionString
+- type: cron
+  name: jupiter-webapi-commerce-sync-do-all
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
+  runtime: docker
+  dockerfilePath: ./src/webapi/commerce-sync-do-all/Dockerfile
+  dockerContext: .
+  region: frankfurt
+  plan: starter
+  schedule: "0 * * * *"
   autoDeploy: true
   rootDir: .
   envVars:

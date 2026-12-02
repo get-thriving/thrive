@@ -6,15 +6,26 @@ from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomer
 from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
     StripeCustomerSnapshot,
 )
+from jupiter.core.commerce.sub.issued_license.stripe_invoice_id import StripeInvoiceId
+from jupiter.core.commerce.sub.issued_license.stripe_invoice_snapshot import (
+    StripeInvoiceSnapshot,
+)
+from jupiter.core.commerce.sub.stripe_event.stripe_charge_id import StripeChargeId
 from jupiter.core.commerce.sub.stripe_event.stripe_webhook_event import (
     StripeWebhookEvent,
 )
+from jupiter.core.commerce.sub.subscription.price_lookup_key import PriceLookupKey
 from jupiter.core.commerce.sub.subscription.stripe_subscription_id import (
     StripeSubscriptionId,
 )
 from jupiter.core.commerce.sub.subscription.stripe_subscription_snapshot import (
     StripeSubscriptionSnapshot,
 )
+from jupiter.core.common.email_address import EmailAddress
+from jupiter.core.common.system_url import SystemUrl
+from jupiter.core.common.url import URL
+from jupiter.core.licensing.licensee_name import LicenseeName
+from jupiter.framework.base.entity_id import EntityId
 
 
 class StripeClient(abc.ABC):
@@ -54,3 +65,64 @@ class StripeClient(abc.ABC):
         self, customer_id: StripeCustomerId
     ) -> StripeCustomerSnapshot:
         """The customer as Stripe has it now."""
+
+    @abc.abstractmethod
+    async def list_open_subscription_ids(
+        self, customer_id: StripeCustomerId | None = None
+    ) -> list[StripeSubscriptionId]:
+        """The subscriptions that are not canceled, which are the ones that can change.
+
+        All of them, or only those of one customer.
+        """
+
+    @abc.abstractmethod
+    async def list_paid_invoices(
+        self, subscription_id: StripeSubscriptionId
+    ) -> list[StripeInvoiceSnapshot]:
+        """The paid invoices of a subscription that bought time, newest first.
+
+        An invoice with nothing but prorations on it, which bought no time of its
+        own, is left out.
+        """
+
+    @abc.abstractmethod
+    async def find_fully_refunded_invoice(
+        self, charge_id: StripeChargeId
+    ) -> StripeInvoiceId | None:
+        """The invoice a charge paid, if the charge has been refunded in full.
+
+        None for a charge that was refunded in part, since what was paid for
+        was not given back, and for one that paid nothing we sold.
+        """
+
+    @abc.abstractmethod
+    async def create_customer(
+        self, email: EmailAddress, name: str, user_ref_id: EntityId
+    ) -> StripeCustomerId:
+        """Make a customer for a user, with a note of whose they are."""
+
+    @abc.abstractmethod
+    async def create_checkout_session(
+        self,
+        customer_id: StripeCustomerId,
+        price_lookup_key: PriceLookupKey,
+        customer_ref_id: EntityId,
+        licensee_name: LicenseeName | None,
+        success_url: SystemUrl,
+        cancel_url: SystemUrl,
+    ) -> URL:
+        """Start a Checkout for a subscription to a price, and say where it is.
+
+        The subscription it makes carries who it is for and what price it is of,
+        in its metadata.
+        """
+
+    @abc.abstractmethod
+    async def create_portal_session(
+        self, customer_id: StripeCustomerId, return_url: SystemUrl
+    ) -> URL:
+        """Open the customer portal for a customer, and say where it is."""
+
+    @abc.abstractmethod
+    async def cancel_subscription(self, subscription_id: StripeSubscriptionId) -> None:
+        """End a subscription now. One that is already over is left as it is."""

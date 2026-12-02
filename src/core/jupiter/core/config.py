@@ -226,17 +226,26 @@ def checked_commerce_backend(
 
 
 def checked_license_signing_key(
-    configured_kid: str | None, configured_private_key_pem: str | None
+    configured_kid: str | None,
+    configured_private_key_pem: str | None,
+    commerce_backend: JupiterCommerceBackend,
 ) -> LicenseSigningKey | None:
     """The key a deployment signs licenses with, from the two it is configured by.
 
     `LICENSE_SIGNING_KID` and `LICENSE_SIGNING_PRIVATE_KEY` come together or not
     at all, and the key has to be a real Ed25519 one: a bad one stops the process
-    at startup rather than at the first license. Empty means not set.
+    at startup rather than at the first license. Empty means not set, which is
+    only allowed where nothing issues licenses: with `COMMERCE=stripe` the key is
+    what signs the licenses that are sold, so it is required.
     """
     kid = (configured_kid or "").strip()
     private_key_pem = (configured_private_key_pem or "").strip()
     if kid == "" and private_key_pem == "":
+        if commerce_backend == JupiterCommerceBackend.STRIPE:
+            raise Exception(
+                "LICENSE_SIGNING_KID and LICENSE_SIGNING_PRIVATE_KEY are required "
+                "when COMMERCE=stripe, as that is what issues licenses"
+            )
         return None
     if kid == "" or private_key_pem == "":
         raise Exception(
@@ -329,7 +338,9 @@ def build_global_properties() -> JupiterGlobalProperties:
     )
 
     license_signing_key = checked_license_signing_key(
-        os.getenv("LICENSE_SIGNING_KID"), os.getenv("LICENSE_SIGNING_PRIVATE_KEY")
+        os.getenv("LICENSE_SIGNING_KID"),
+        os.getenv("LICENSE_SIGNING_PRIVATE_KEY"),
+        commerce_backend,
     )
 
     return JupiterGlobalProperties(

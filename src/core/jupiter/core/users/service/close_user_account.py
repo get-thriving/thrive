@@ -6,6 +6,9 @@ from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.auth.service.urgent_clear_auth_info_for_user import (
     UrgentClearAuthInfoForUser,
 )
+from jupiter.core.commerce.service.cancel_user_subscriptions import (
+    CancelUserSubscriptionsService,
+)
 from jupiter.core.common.sub.images.service.remove_owner_image_objects import (
     RemoveOwnerImageObjectsService,
 )
@@ -30,7 +33,8 @@ class CloseUserAccountService:
 
     Closing is done in two steps. The first is meant to run in a transaction,
     and archives the user, their workspace link and their workspace. The second
-    runs after the commit, and clears provider auth and removes the pictures.
+    runs after the commit, and clears provider auth, removes the pictures and
+    cancels what the user pays for.
     """
 
     def __init__(self, ports: JupiterPorts) -> None:
@@ -63,7 +67,7 @@ class CloseUserAccountService:
     async def clean_up_after_commit(
         self, ctx: DomainContext, user: User, workspace_ref_id: EntityId
     ) -> None:
-        """Clear provider auth credentials and remove the pictures."""
+        """Clear provider auth credentials, remove the pictures, and stop the billing."""
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
             await UrgentClearAuthInfoForUser(self._ports.apple_oauth_client).do_it(
                 uow, ctx, user
@@ -82,5 +86,18 @@ class CloseUserAccountService:
         except Exception:
             LOGGER.exception(
                 "close_user_account could not remove the images of user ref_id=%s",
+                user.ref_id,
+            )
+
+        # Closing the account has to stop the billing, but it is done either way,
+        # whatever Stripe says. A failure is tried again with the rest of this
+        # clean-up, daily, by clear-abandoned-users.
+        try:
+            await CancelUserSubscriptionsService(
+                self._ports.domain_storage_engine, self._ports.stripe_client
+            ).do_it(user.ref_id)
+        except Exception:
+            LOGGER.exception(
+                "close_user_account could not cancel the subscriptions of user ref_id=%s",
                 user.ref_id,
             )

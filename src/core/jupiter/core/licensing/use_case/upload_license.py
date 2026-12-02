@@ -8,9 +8,9 @@ from jupiter.core.hosting import Hosting
 from jupiter.core.licensing.access import Access
 from jupiter.core.licensing.channel import LicenseChannel
 from jupiter.core.licensing.domain import LicenseDomain
-from jupiter.core.licensing.holder_kind import LicenseHolderKind
-from jupiter.core.licensing.license import License, LicenseRepository
+from jupiter.core.licensing.license import LicenseRepository
 from jupiter.core.licensing.license_summary import LicenseSummary
+from jupiter.core.licensing.service.install_license import InstallLicenseService
 from jupiter.core.licensing.service.resolve_access import ResolveAccessService
 from jupiter.core.licensing.source import LicenseSource
 from jupiter.core.licensing.token_text import LicenseTokenText
@@ -55,9 +55,7 @@ class UploadLicenseUseCase(
     and the message says which. It sits under the license domain of the admin who
     uploads it, and applies to the whole instance.
 
-    It replaces the licenses it covers: those that end no later than it does,
-    when it has already started. A renewal that starts later waits, and an older
-    file with a longer run left never takes anything away.
+    It replaces the licenses it covers (`InstallLicenseService`).
     """
 
     async def _perform_transactional_mutation(
@@ -94,30 +92,8 @@ class UploadLicenseUseCase(
         license_domain = await uow.get_for(LicenseDomain).load_by_parent(
             context.user.ref_id
         )
-        if claims.starts_at <= right_now:
-            for existing in await licenses.find_all_for_holder(
-                LicenseHolderKind.INSTANCE, only_active=True
-            ):
-                if existing.ends_at <= claims.ends_at:
-                    await licenses.save(existing.supersede(ctx))
-
-        installed = await licenses.create(
-            License.new_license(
-                ctx=ctx,
-                license_domain_ref_id=license_domain.ref_id,
-                holder_kind=claims.holder_kind,
-                channel=claims.channel,
-                source=LicenseSource.UPLOAD,
-                seats=claims.seats,
-                starts_at=claims.starts_at,
-                ends_at=claims.ends_at,
-                grace_days=claims.grace_days,
-                token=verified.token,
-                jti=claims.jti,
-                kid=verified.kid,
-                licensee_name=claims.licensee_name,
-                licensee_email=claims.licensee_email,
-            )
+        installed = await InstallLicenseService().do_it(
+            ctx, uow, license_domain.ref_id, verified, LicenseSource.UPLOAD
         )
         access = await ResolveAccessService(self._global_properties.hosting).do_it(
             uow, context.user, right_now

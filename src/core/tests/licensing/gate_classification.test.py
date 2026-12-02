@@ -55,6 +55,10 @@ STAYS_OPEN: frozenset[str] = frozenset(
         "OAuthGrantCreateUseCase",
         # Getting a license in, and the admin's way of managing who is here.
         "UploadLicenseUseCase",
+        # Paying, which is how a read-only user stops being one, and the portal
+        # where they fix a payment that failed.
+        "CreateCheckoutSessionUseCase",
+        "CreatePortalSessionUseCase",
         "AdminCreateInviteUseCase",
         "AdminRemoveUserUseCase",
         "AdminRevokeInviteUseCase",

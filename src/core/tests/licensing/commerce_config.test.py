@@ -96,12 +96,36 @@ _SIGNING_KEY_PEM = LicensePrivateKey.generate().the_pem
 @pytest.mark.parametrize("configured", [None, ""])
 def test_no_signing_key_set_means_no_signing_key(configured: str | None) -> None:
     """Self-hosted instances, and anyone without a key, have none."""
-    assert checked_license_signing_key(configured, configured) is None
+    assert (
+        checked_license_signing_key(configured, configured, JupiterCommerceBackend.NOOP)
+        is None
+    )
+
+
+@pytest.mark.parametrize("configured", [None, ""])
+def test_selling_needs_a_signing_key(configured: str | None) -> None:
+    """With `COMMERCE=stripe` licenses are issued, so a key is required."""
+    with pytest.raises(Exception, match="required when COMMERCE=stripe"):
+        checked_license_signing_key(
+            configured, configured, JupiterCommerceBackend.STRIPE
+        )
+
+
+def test_selling_with_a_signing_key_is_fine() -> None:
+    """The key is what makes selling possible."""
+    assert (
+        checked_license_signing_key(
+            "dev-1", _SIGNING_KEY_PEM, JupiterCommerceBackend.STRIPE
+        )
+        is not None
+    )
 
 
 def test_a_signing_key_has_its_id_and_the_private_key() -> None:
     """The two it is configured by become one key."""
-    checked = checked_license_signing_key("dev-1", _SIGNING_KEY_PEM)
+    checked = checked_license_signing_key(
+        "dev-1", _SIGNING_KEY_PEM, JupiterCommerceBackend.NOOP
+    )
 
     assert checked is not None
     assert checked.kid == LicenseKid("dev-1")
@@ -114,10 +138,10 @@ def test_a_signing_key_has_its_id_and_the_private_key() -> None:
 def test_the_id_and_the_key_come_together(kid: str | None, pem: str | None) -> None:
     """One without the other is a mistake that stops the process."""
     with pytest.raises(Exception, match="together or not at all"):
-        checked_license_signing_key(kid, pem)
+        checked_license_signing_key(kid, pem, JupiterCommerceBackend.NOOP)
 
 
 def test_a_bad_signing_key_stops_the_process() -> None:
     """A key that is not Ed25519 is caught at startup, not at the first license."""
     with pytest.raises(Exception, match="not a valid PEM key"):
-        checked_license_signing_key("dev-1", "not a key")
+        checked_license_signing_key("dev-1", "not a key", JupiterCommerceBackend.NOOP)

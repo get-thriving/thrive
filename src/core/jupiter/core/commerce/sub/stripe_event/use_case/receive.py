@@ -4,8 +4,14 @@ import logging
 
 from jupiter.core.backend_blend import JupiterCommerceBackend
 from jupiter.core.commerce.domain import THE_COMMERCE_DOMAIN_REF_ID
+from jupiter.core.commerce.service.reconcile_subscription import (
+    ReconcileSubscriptionService,
+)
 from jupiter.core.commerce.service.refresh_subscription_mirror import (
     RefreshSubscriptionMirrorService,
+)
+from jupiter.core.commerce.service.revoke_issued_licenses import (
+    RevokeIssuedLicensesService,
 )
 from jupiter.core.commerce.stripe_client import StripeClient
 from jupiter.core.commerce.sub.stripe_event.root import (
@@ -69,10 +75,12 @@ class ReceiveStripeWebhookUseCase(
     delivery that isn't Stripe's is refused as invalid input.
 
     An event only says that something changed, so the work is always to read the
-    subscription it names from Stripe and mirror it. An event that was already
+    subscription it names from Stripe, mirror it, and reconcile it, which issues
+    the licenses its payments are due. A refund is the exception: it revokes the
+    license that was issued for the invoice it paid. An event that was already
     handled does nothing, as Stripe delivers some more than once. It is marked
-    handled only after the mirror was brought up to date, so that when anything
-    fails the delivery fails too, and Stripe sends it again.
+    handled only after all that was done, so that when anything fails the
+    delivery fails too, and Stripe sends it again.
     """
 
     async def _execute(
@@ -105,10 +113,27 @@ class ReceiveStripeWebhookUseCase(
             LOGGER.info("Stripe event %s was already handled", event.event_id)
             return ReceiveStripeWebhookResult(outcome=StripeWebhookOutcome.DUPLICATE)
 
+        ctx = context.domain_context
         if event.subscription_id is not None:
-            await RefreshSubscriptionMirrorService(
+            subscription = await RefreshSubscriptionMirrorService(
                 self._ports.domain_storage_engine, self._ports.stripe_client
-            ).do_it(context.domain_context, event.subscription_id)
+            ).do_it(ctx, event.subscription_id)
+            if subscription is not None:
+                await ReconcileSubscriptionService(
+                    self._ports.domain_storage_engine,
+                    self._ports.stripe_client,
+                    self._global_properties.license_signing_key,
+                ).do_it(ctx, subscription)
+        if event.charge_id is not None:
+            refunded_invoice_id = (
+                await self._ports.stripe_client.find_fully_refunded_invoice(
+                    event.charge_id
+                )
+            )
+            if refunded_invoice_id is not None:
+                await RevokeIssuedLicensesService(
+                    self._ports.domain_storage_engine
+                ).do_it(ctx, refunded_invoice_id)
 
         try:
             async with self._ports.domain_storage_engine.get_unit_of_work() as uow:

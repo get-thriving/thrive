@@ -16,9 +16,7 @@ export class LicenseService {
      * and the message says which. It sits under the license domain of the admin who
      * uploads it, and applies to the whole instance.
      *
-     * It replaces the licenses it covers: those that end no later than it does,
-     * when it has already started. A renewal that starts later waits, and an older
-     * file with a longer run left never takes anything away.
+     * It replaces the licenses it covers (`InstallLicenseService`).
      *
      * @param requestBody The input data
      * @returns UploadLicenseResult Successful response

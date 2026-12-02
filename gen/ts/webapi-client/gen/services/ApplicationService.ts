@@ -15,6 +15,10 @@ import type { CancelAccessInviteResult } from '../models/CancelAccessInviteResul
 import type { CancelAccessToEntityArgs } from '../models/CancelAccessToEntityArgs';
 import type { CancelAccessToEntityResult } from '../models/CancelAccessToEntityResult';
 import type { CloseAccountArgs } from '../models/CloseAccountArgs';
+import type { CreateCheckoutSessionArgs } from '../models/CreateCheckoutSessionArgs';
+import type { CreateCheckoutSessionResult } from '../models/CreateCheckoutSessionResult';
+import type { CreatePortalSessionArgs } from '../models/CreatePortalSessionArgs';
+import type { CreatePortalSessionResult } from '../models/CreatePortalSessionResult';
 import type { FindCollaborationsArgs } from '../models/FindCollaborationsArgs';
 import type { FindCollaborationsResult } from '../models/FindCollaborationsResult';
 import type { GetAccessForEntityArgs } from '../models/GetAccessForEntityArgs';
@@ -557,6 +561,76 @@ export class ApplicationService {
         });
     }
     /**
+     * Start a Checkout for a hosted subscription, for the user who asks.
+     *
+     * It is open to a user whose account is read-only, since paying is how they
+     * get out of it. The user becomes a customer the first time, which is what ties
+     * what they pay to them. A user who already has a hosted subscription that is
+     * not over is sent to the customer portal instead, where they can change plan
+     * or cancel, so nobody pays twice for the same thing.
+     *
+     * @param requestBody The input data
+     * @returns CreateCheckoutSessionResult Successful response
+     * @throws ApiError
+     */
+    public createCheckoutSession(
+        requestBody?: CreateCheckoutSessionArgs,
+    ): CancelablePromise<CreateCheckoutSessionResult> {
+        return this.httpRequest.request({
+            method: 'POST',
+            url: '/create-checkout-session',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Error response for EntityAlreadyExistsError, InvalidOAuthRequestError, InvalidOAuthGrantError`,
+                401: `Error response for ExpiredAuthTokenError, UserNotAllowedAccessToEntityError`,
+                402: `Error response for LicenseRequiredError`,
+                404: `Error response for EntityNotFoundError`,
+                406: `Error response for UnavailableGloballyError, UnavailableForComponentError, UnavailableForContextError`,
+                409: `Error response for UserAlreadyExistsButIsArchivedError, TimePlanExistsForDatePeriodCombinationError, BigPlanMilestoneAlreadyExistsForDateError, JournalExistsForDatePeriodCombinationError, ContactAlreadyExistsError, TagAlreadyExistsError, EntityIsAlreadyActiveError, EntityIsAlreadyDraftError`,
+                410: `Error response for UserNotFoundError, WorkspaceNotFoundError`,
+                422: `Error response for JSONDecodeError, InputValidationError, MultiInputValidationError, RealmDecodingError, UserAlreadyExistsError, WorkspaceAlreadyExistsError, InvalidLoginCredentialsError, InvalidLoginMethodError, AuthLinkError, InvalidAPIKeyError, AspectInSignificantUseError, UserEmailAlreadyVerifiedError, ContactInSignificantUseError, InvalidEmailAttemptVerificationStateError, EmailAttemptVerificationExpiredError, NoActiveEmailVerificationAttemptError`,
+                426: `Error response for InvalidAuthTokenError`,
+                429: `Error response for TooManyEmailVerificationAttemptsError`,
+                502: `Error response for EmailSendError`,
+            },
+        });
+    }
+    /**
+     * Open the customer portal for the user who asks.
+     *
+     * There is nothing to manage for someone who never bought anything, so it
+     * refuses them. It is open to a user whose account is read-only, since the
+     * portal is where they fix a payment that failed.
+     *
+     * @param requestBody The input data
+     * @returns CreatePortalSessionResult Successful response
+     * @throws ApiError
+     */
+    public createPortalSession(
+        requestBody?: CreatePortalSessionArgs,
+    ): CancelablePromise<CreatePortalSessionResult> {
+        return this.httpRequest.request({
+            method: 'POST',
+            url: '/create-portal-session',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Error response for EntityAlreadyExistsError, InvalidOAuthRequestError, InvalidOAuthGrantError`,
+                401: `Error response for ExpiredAuthTokenError, UserNotAllowedAccessToEntityError`,
+                402: `Error response for LicenseRequiredError`,
+                404: `Error response for EntityNotFoundError`,
+                406: `Error response for UnavailableGloballyError, UnavailableForComponentError, UnavailableForContextError`,
+                409: `Error response for UserAlreadyExistsButIsArchivedError, TimePlanExistsForDatePeriodCombinationError, BigPlanMilestoneAlreadyExistsForDateError, JournalExistsForDatePeriodCombinationError, ContactAlreadyExistsError, TagAlreadyExistsError, EntityIsAlreadyActiveError, EntityIsAlreadyDraftError`,
+                410: `Error response for UserNotFoundError, WorkspaceNotFoundError`,
+                422: `Error response for JSONDecodeError, InputValidationError, MultiInputValidationError, RealmDecodingError, UserAlreadyExistsError, WorkspaceAlreadyExistsError, InvalidLoginCredentialsError, InvalidLoginMethodError, AuthLinkError, InvalidAPIKeyError, AspectInSignificantUseError, UserEmailAlreadyVerifiedError, ContactInSignificantUseError, InvalidEmailAttemptVerificationStateError, EmailAttemptVerificationExpiredError, NoActiveEmailVerificationAttemptError`,
+                426: `Error response for InvalidAuthTokenError`,
+                429: `Error response for TooManyEmailVerificationAttemptsError`,
+                502: `Error response for EmailSendError`,
+            },
+        });
+    }
+    /**
      * Receive a delivery of Stripe's webhook, and act on the event in it, once.
      *
      * The webhooks service takes the delivery from Stripe and hands it over as it
@@ -566,10 +640,12 @@ export class ApplicationService {
      * delivery that isn't Stripe's is refused as invalid input.
      *
      * An event only says that something changed, so the work is always to read the
-     * subscription it names from Stripe and mirror it. An event that was already
+     * subscription it names from Stripe, mirror it, and reconcile it, which issues
+     * the licenses its payments are due. A refund is the exception: it revokes the
+     * license that was issued for the invoice it paid. An event that was already
      * handled does nothing, as Stripe delivers some more than once. It is marked
-     * handled only after the mirror was brought up to date, so that when anything
-     * fails the delivery fails too, and Stripe sends it again.
+     * handled only after all that was done, so that when anything fails the
+     * delivery fails too, and Stripe sends it again.
      *
      * @param requestBody The input data
      * @returns ReceiveStripeWebhookResult Successful response

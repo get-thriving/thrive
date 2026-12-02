@@ -134,6 +134,18 @@ class SqliteSubscriptionRepository(
         result = (await self._connection.execute(query_stmt)).first()
         return None if result is None else self._row_to_entity(result)
 
+    async def find_all_for_customer(
+        self, customer_ref_id: EntityId
+    ) -> list[Subscription]:
+        """The subscriptions of a customer, newest first."""
+        query_stmt = (
+            select(self._table)
+            .where(self._table.c.customer_ref_id == customer_ref_id.as_int())
+            .order_by(self._table.c.ref_id.desc())
+        )
+        results = (await self._connection.execute(query_stmt)).all()
+        return [self._row_to_entity(result) for result in results]
+
 
 class SqliteIssuedLicenseRepository(
     SqliteLeafEntityRepository[IssuedLicense], IssuedLicenseRepository
@@ -166,6 +178,16 @@ class SqliteIssuedLicenseRepository(
         )
         result = (await self._connection.execute(query_stmt)).first()
         return None if result is None else self._row_to_entity(result)
+
+    async def find_all_for_stripe_invoice(
+        self, stripe_invoice_id: StripeInvoiceId
+    ) -> list[IssuedLicense]:
+        """The licenses issued for an invoice: one for each subscription it is of."""
+        query_stmt = select(self._table).where(
+            self._table.c.stripe_invoice_id == str(stripe_invoice_id)
+        )
+        results = (await self._connection.execute(query_stmt)).all()
+        return [self._row_to_entity(result) for result in results]
 
 
 class SqliteStripeEventRepository(

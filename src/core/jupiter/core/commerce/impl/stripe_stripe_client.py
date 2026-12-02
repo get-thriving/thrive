@@ -10,6 +10,10 @@ from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
     StripeCustomerSnapshot,
 )
 from jupiter.core.commerce.sub.issued_license.stripe_invoice_id import StripeInvoiceId
+from jupiter.core.commerce.sub.issued_license.stripe_invoice_snapshot import (
+    StripeInvoiceSnapshot,
+)
+from jupiter.core.commerce.sub.stripe_event.stripe_charge_id import StripeChargeId
 from jupiter.core.commerce.sub.stripe_event.stripe_event_id import StripeEventId
 from jupiter.core.commerce.sub.stripe_event.stripe_event_type import StripeEventType
 from jupiter.core.commerce.sub.stripe_event.stripe_webhook_event import (
@@ -29,7 +33,10 @@ from jupiter.core.common.email_address import (
     EmailAddress,
     EmailAddressDatabaseDecoder,
 )
+from jupiter.core.common.system_url import SystemUrl
+from jupiter.core.common.url import URL
 from jupiter.core.licensing.licensee_name import LicenseeName
+from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.errors import InputValidationError
 
@@ -38,13 +45,24 @@ _SIGNATURE_TOLERANCE_SECONDS: Final[int] = 300
 
 # What the metadata of a subscription calls the name a license is made out to.
 LICENSEE_NAME_METADATA_KEY: Final[str] = "licensee_name"
+# What its metadata calls the customer (the Thrive one) it is for, and the price.
+CUSTOMER_REF_ID_METADATA_KEY: Final[str] = "customer_ref_id"
+PRICE_LOOKUP_KEY_METADATA_KEY: Final[str] = "price_lookup_key"
+# What the metadata of a customer calls the user they are.
+USER_REF_ID_METADATA_KEY: Final[str] = "user_ref_id"
+
+# How many a page of a listing asks for, which is the most Stripe gives.
+_PAGE_SIZE: Final[int] = 100
 
 
 class StripeStripeClient(StripeClient):
     """A Stripe client backed by Stripe's Python SDK, on the pinned API version."""
 
-    def __init__(self, *, api_key: str, webhook_secret: str) -> None:
-        """Constructor."""
+    def __init__(self, *, api_key: str, webhook_secret: str | None) -> None:
+        """Constructor.
+
+        The crons have no webhook secret, as nothing is pushed to them.
+        """
         self._webhook_secret = webhook_secret
         self._client = stripe.StripeClient(api_key, stripe_version=STRIPE_API_VERSION)
 
@@ -52,6 +70,8 @@ class StripeStripeClient(StripeClient):
         self, payload: bytes, signature_header: str | None
     ) -> StripeWebhookEvent | None:
         """Check the signature of a webhook delivery, and read the event in it."""
+        if self._webhook_secret is None:
+            raise StripeClient.NotConfiguredError("There is no webhook secret")
         try:
             event = self._client.construct_event(
                 payload,
@@ -82,6 +102,147 @@ class StripeStripeClient(StripeClient):
         customer = await self._client.v1.customers.retrieve_async(str(customer_id))
         return _customer_snapshot_from(customer.to_dict())
 
+    async def list_open_subscription_ids(
+        self, customer_id: StripeCustomerId | None = None
+    ) -> list[StripeSubscriptionId]:
+        """The subscriptions that are not canceled, which are the ones that can change."""
+        ids: list[StripeSubscriptionId] = []
+        starting_after: str | None = None
+        while True:
+            params: dict[str, object] = {"limit": _PAGE_SIZE}
+            if customer_id is not None:
+                params["customer"] = str(customer_id)
+            if starting_after is not None:
+                params["starting_after"] = starting_after
+            # Without a status, a listing leaves out the canceled ones.
+            page = await self._client.v1.subscriptions.list_async(params=params)  # type: ignore[arg-type]
+            for subscription in page.data:
+                ids.append(StripeSubscriptionId(str(subscription.id)))
+            if not page.has_more or len(page.data) == 0:
+                return ids
+            starting_after = str(page.data[-1].id)
+
+    async def list_paid_invoices(
+        self, subscription_id: StripeSubscriptionId
+    ) -> list[StripeInvoiceSnapshot]:
+        """The paid invoices of a subscription that bought time, newest first."""
+        page = await self._client.v1.invoices.list_async(
+            params={
+                "subscription": str(subscription_id),
+                "status": "paid",
+                "limit": _PAGE_SIZE,
+            }
+        )
+        snapshots: list[StripeInvoiceSnapshot] = []
+        for invoice in page.data:
+            snapshot = _invoice_snapshot_from(subscription_id, invoice.to_dict())
+            if snapshot is not None:
+                snapshots.append(snapshot)
+        return snapshots
+
+    async def find_fully_refunded_invoice(
+        self, charge_id: StripeChargeId
+    ) -> StripeInvoiceId | None:
+        """The invoice a charge paid, if the charge has been refunded in full."""
+        charge = _as_dict(
+            (await self._client.v1.charges.retrieve_async(str(charge_id))).to_dict()
+        )
+        # `refunded` is only true when all of it was given back.
+        if charge.get("refunded") is not True:
+            return None
+        payment_intent_id = _id_of(charge.get("payment_intent"))
+        if payment_intent_id is None:
+            return None
+        payments = await self._client.v1.invoice_payments.list_async(
+            params={
+                "payment": {
+                    "type": "payment_intent",
+                    "payment_intent": payment_intent_id,
+                },
+                "limit": 1,
+            }
+        )
+        for payment in payments.data:
+            invoice_id = _id_of(_as_dict(payment.to_dict()).get("invoice"))
+            if invoice_id is not None:
+                return StripeInvoiceId(invoice_id)
+        return None
+
+    async def create_customer(
+        self, email: EmailAddress, name: str, user_ref_id: EntityId
+    ) -> StripeCustomerId:
+        """Make a customer for a user, with a note of whose they are."""
+        customer = await self._client.v1.customers.create_async(
+            params={
+                "email": str(email),
+                "name": name,
+                "metadata": {USER_REF_ID_METADATA_KEY: str(user_ref_id)},
+            }
+        )
+        return StripeCustomerId(str(customer.id))
+
+    async def create_checkout_session(
+        self,
+        customer_id: StripeCustomerId,
+        price_lookup_key: PriceLookupKey,
+        customer_ref_id: EntityId,
+        licensee_name: LicenseeName | None,
+        success_url: SystemUrl,
+        cancel_url: SystemUrl,
+    ) -> URL:
+        """Start a Checkout for a subscription to a price, and say where it is."""
+        prices = await self._client.v1.prices.list_async(
+            params={"lookup_keys": [price_lookup_key.value], "active": True, "limit": 1}
+        )
+        if len(prices.data) == 0:
+            raise RuntimeError(
+                f"Stripe has no price with the lookup key {price_lookup_key.value}: "
+                "has the catalog been applied with Terraform?"
+            )
+        metadata = {
+            CUSTOMER_REF_ID_METADATA_KEY: str(customer_ref_id),
+            PRICE_LOOKUP_KEY_METADATA_KEY: price_lookup_key.value,
+        }
+        if licensee_name is not None:
+            metadata[LICENSEE_NAME_METADATA_KEY] = str(licensee_name)
+        session = await self._client.v1.checkout.sessions.create_async(
+            params={
+                "mode": "subscription",
+                "customer": str(customer_id),
+                "line_items": [{"price": str(prices.data[0].id), "quantity": 1}],
+                "success_url": str(success_url),
+                "cancel_url": str(cancel_url),
+                "subscription_data": {"metadata": metadata},
+            }
+        )
+        if session.url is None:
+            raise RuntimeError("Stripe made a Checkout Session with no URL")
+        return URL(str(session.url))
+
+    async def create_portal_session(
+        self, customer_id: StripeCustomerId, return_url: SystemUrl
+    ) -> URL:
+        """Open the customer portal for a customer, and say where it is."""
+        session = await self._client.v1.billing_portal.sessions.create_async(
+            params={"customer": str(customer_id), "return_url": str(return_url)}
+        )
+        return URL(str(session.url))
+
+    async def cancel_subscription(self, subscription_id: StripeSubscriptionId) -> None:
+        """End a subscription now. One that is already over is left as it is."""
+        try:
+            subscription = await self._client.v1.subscriptions.retrieve_async(
+                str(subscription_id)
+            )
+            if subscription.status == "canceled":
+                return
+            await self._client.v1.subscriptions.cancel_async(str(subscription_id))
+        except stripe.InvalidRequestError as err:
+            # It went away between looking and cancelling.
+            if err.code == "resource_missing":
+                return
+            raise
+
 
 def _webhook_event_from(
     event_id: str, event_type: str, data_object: object
@@ -94,6 +255,7 @@ def _webhook_event_from(
     body = _as_dict(data_object)
     subscription_id: str | None = None
     invoice_id: str | None = None
+    charge_id: str | None = None
     if the_type in (
         StripeEventType.CUSTOMER_SUBSCRIPTION_UPDATED,
         StripeEventType.CUSTOMER_SUBSCRIPTION_DELETED,
@@ -106,8 +268,10 @@ def _webhook_event_from(
         subscription_id = _id_of(details.get("subscription"))
     elif the_type == StripeEventType.CHECKOUT_SESSION_COMPLETED:
         subscription_id = _id_of(body.get("subscription"))
-    # A charge doesn't name its invoice on this API version, so for
-    # `charge.refunded` neither is set. Whoever acts on it looks it up.
+    elif the_type == StripeEventType.CHARGE_REFUNDED:
+        # A charge doesn't name its invoice on this API version, so the invoice is
+        # not set. Whoever acts on it looks it up.
+        charge_id = _id_of(body.get("id"))
     return StripeWebhookEvent(
         event_id=StripeEventId(event_id),
         event_type=the_type,
@@ -115,6 +279,7 @@ def _webhook_event_from(
             None if subscription_id is None else StripeSubscriptionId(subscription_id)
         ),
         invoice_id=None if invoice_id is None else StripeInvoiceId(invoice_id),
+        charge_id=None if charge_id is None else StripeChargeId(charge_id),
     )
 
 
@@ -144,6 +309,34 @@ def _subscription_snapshot_from(
         licensee_name=_licensee_name_of(
             _as_dict(subscription.get("metadata")).get(LICENSEE_NAME_METADATA_KEY)
         ),
+    )
+
+
+def _invoice_snapshot_from(
+    subscription_id: StripeSubscriptionId, invoice_object: object
+) -> StripeInvoiceSnapshot | None:
+    """A paid invoice, as the period it bought, or None if it bought none."""
+    invoice = _as_dict(invoice_object)
+    starts: list[int] = []
+    ends: list[int] = []
+    for line_object in _as_list(_as_dict(invoice.get("lines")).get("data")):
+        line = _as_dict(line_object)
+        details = _as_dict(
+            _as_dict(line.get("parent")).get("subscription_item_details")
+        )
+        # A line of a subscription item that isn't a proration is time that was bought.
+        if len(details) == 0 or details.get("proration") is True:
+            continue
+        period = _as_dict(line.get("period"))
+        starts.append(int(cast(int, period["start"])))
+        ends.append(int(cast(int, period["end"])))
+    if len(starts) == 0 or min(starts) >= max(ends):
+        return None
+    return StripeInvoiceSnapshot(
+        invoice_id=StripeInvoiceId(str(invoice["id"])),
+        subscription_id=subscription_id,
+        period_start=Timestamp.from_unix_timestamp(min(starts)),
+        period_end=Timestamp.from_unix_timestamp(max(ends)),
     )
 
 
