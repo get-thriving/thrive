@@ -36,6 +36,7 @@ from jupiter.core.backend_blend import (
 from jupiter.core.commerce.impl.noop_stripe_client import NoopStripeClient
 from jupiter.core.commerce.impl.stripe_stripe_client import StripeStripeClient
 from jupiter.core.commerce.stripe_client import StripeClient
+from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.common.search.impl.algolia.storage_engine import (
     AlgoliaSearchStorageEngine,
     AlgoliaSearchStorageEngineConfig,
@@ -261,6 +262,11 @@ async def main() -> None:
         stripe_client = StripeStripeClient(
             api_key=service_properties.stripe_api_key,
             webhook_secret=service_properties.stripe_webhook_secret,
+            origin=StripeOrigin(
+                instance=global_properties.instance,
+                env=global_properties.env,
+                universe=global_properties.universe,
+            ),
         )
     else:
         stripe_client = NoopStripeClient()

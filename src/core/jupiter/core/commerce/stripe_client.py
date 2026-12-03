@@ -2,6 +2,7 @@
 
 import abc
 
+from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
 from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
     StripeCustomerSnapshot,
@@ -42,6 +43,16 @@ class StripeClient(abc.ABC):
 
     class NotConfiguredError(Exception):
         """Something asked Stripe for anything while `COMMERCE` is `noop`."""
+
+    @property
+    @abc.abstractmethod
+    def origin(self) -> StripeOrigin:
+        """Where this deployment is, which is what it stamps on what it makes.
+
+        What it reads back carries its own stamp, and commerce leaves alone what
+        was stamped by another deployment. Raises `NotConfiguredError` while
+        `COMMERCE` is `noop`.
+        """
 
     @abc.abstractmethod
     def construct_event(
@@ -99,7 +110,7 @@ class StripeClient(abc.ABC):
     async def create_customer(
         self, email: EmailAddress, name: str, user_ref_id: EntityId
     ) -> StripeCustomerId:
-        """Make a customer for a user, with a note of whose they are."""
+        """Make a customer for a user, with a note of whose they are and of where."""
 
     @abc.abstractmethod
     async def create_checkout_session(
@@ -113,8 +124,8 @@ class StripeClient(abc.ABC):
     ) -> URL:
         """Start a Checkout for a subscription to a price, and say where it is.
 
-        The subscription it makes carries who it is for and what price it is of,
-        in its metadata.
+        The subscription it makes carries who it is for, what price it is of and
+        where it was made, in its metadata, and so does the session.
         """
 
     @abc.abstractmethod

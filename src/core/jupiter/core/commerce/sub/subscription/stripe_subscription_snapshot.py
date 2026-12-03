@@ -1,5 +1,6 @@
 """A subscription, as Stripe has it right now."""
 
+from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
 from jupiter.core.commerce.sub.subscription.price_lookup_key import PriceLookupKey
 from jupiter.core.commerce.sub.subscription.stripe_subscription_id import (
@@ -30,3 +31,5 @@ class StripeSubscriptionSnapshot(CompositeValue):
     cancel_at_period_end: bool
     # The name a license is made out to, when the subscription says one.
     licensee_name: LicenseeName | None
+    # Where the subscription was made. None for one that carries no such note.
+    origin: StripeOrigin | None

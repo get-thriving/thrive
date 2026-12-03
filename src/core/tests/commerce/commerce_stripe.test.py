@@ -7,6 +7,7 @@ Stripe to answer what the mirror asks.
 """
 
 import asyncio
+import dataclasses
 import hashlib
 import hmac
 import json
@@ -38,6 +39,7 @@ from jupiter.core.commerce.impl.sqlite_repository import (
 from jupiter.core.commerce.impl.stripe_stripe_client import StripeStripeClient
 from jupiter.core.commerce.stripe_api_version import STRIPE_API_VERSION
 from jupiter.core.commerce.stripe_client import StripeClient
+from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.commerce.stripe_webhook_route import STRIPE_WEBHOOK_ROUTE
 from jupiter.core.commerce.sub.customer.root import Customer, CustomerRepository
 from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
@@ -94,6 +96,8 @@ from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.common.system_url import SystemUrl
 from jupiter.core.common.url import URL
 from jupiter.core.config import JupiterGuestMutationContext
+from jupiter.core.env import Env
+from jupiter.core.instance import Instance
 from jupiter.core.licensing.channel import LicenseChannel
 from jupiter.core.licensing.domain import LicenseDomain
 from jupiter.core.licensing.impl.sqlite_repository import (
@@ -108,6 +112,7 @@ from jupiter.core.licensing.private_key import LicensePrivateKey
 from jupiter.core.licensing.seats import LicenseSeats
 from jupiter.core.licensing.signing_key import LicenseSigningKey
 from jupiter.core.licensing.token_text import LicenseTokenText
+from jupiter.core.universe import Universe
 from jupiter.core.users.impl.sqlite_repository import SqliteUserRepository
 from jupiter.core.users.root import User, UserRepository
 from jupiter.framework.base.entity_id import EntityId
@@ -128,6 +133,14 @@ NOW = Timestamp.from_unix_timestamp(1_800_000_000)
 EVENTS = Path(__file__).parent / "events"
 WEBHOOK_SECRET = "whsec_a_secret_for_the_tests"  # nosec B105
 PERIOD_END = Timestamp.from_unix_timestamp(1_802_592_000)
+
+# Where this deployment is, and another one that shares its Stripe account.
+ORIGIN = StripeOrigin(
+    instance=Instance("main"), env=Env.LOCAL, universe=Universe("dev")
+)
+OTHER_ORIGIN = StripeOrigin(
+    instance=Instance("elsewhere"), env=Env.LOCAL, universe=Universe("dev")
+)
 
 SUBSCRIPTION_ID = StripeSubscriptionId("sub_1TestHostedMonthly")
 CUSTOMER_ID = StripeCustomerId("cus_TestHosted")
@@ -165,7 +178,9 @@ def sign(payload: bytes, *, secret: str = WEBHOOK_SECRET, at: int | None = None)
 
 
 def real_client() -> StripeStripeClient:
-    return StripeStripeClient(api_key="sk_test_unused", webhook_secret=WEBHOOK_SECRET)
+    return StripeStripeClient(
+        api_key="sk_test_unused", webhook_secret=WEBHOOK_SECRET, origin=ORIGIN
+    )
 
 
 # Reading the events
@@ -325,6 +340,7 @@ def test_a_subscription_is_read_into_values() -> None:
         current_period_end=PERIOD_END,
         cancel_at_period_end=False,
         licensee_name=None,
+        origin=None,
     )
 
 
@@ -367,7 +383,79 @@ def test_a_customer_is_read_into_values() -> None:
         customer_id=CUSTOMER_ID,
         email=EmailAddress("ada@example.com"),
         name="Ada Lovelace",
+        origin=None,
     )
+
+
+# What the client stamps on what it makes, and reads back.
+TAGS = {
+    "thrive_instance": "main",
+    "thrive_env": "local",
+    "thrive_universe": "dev",
+}
+
+
+def test_what_the_client_makes_is_stamped_with_where_it_is() -> None:
+    created: list[dict[str, Any]] = []
+
+    async def create(params: dict[str, Any]) -> Any:
+        created.append(params)
+        return stripe.Customer.construct_from({"id": "cus_New"}, "sk")
+
+    client = client_with(customers=SimpleNamespace(create_async=create))
+
+    asyncio.run(
+        client.create_customer(EmailAddress("ada@example.com"), "Ada", EntityId("3"))
+    )
+
+    assert created == [
+        {
+            "email": "ada@example.com",
+            "name": "Ada",
+            "metadata": {"user_ref_id": "3", **TAGS},
+        }
+    ]
+
+
+def test_the_stamp_of_a_subscription_and_a_customer_is_read_back() -> None:
+    raw = subscription_object()
+    raw["metadata"] = dict(TAGS)
+
+    assert read_subscription(raw).origin == ORIGIN
+    assert (
+        read_customer({"id": "cus_1", "email": None, "metadata": dict(TAGS)}).origin
+        == ORIGIN
+    )
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        {},
+        {"licensee_name": "Ada"},
+        # Some of it is no stamp of ours.
+        {"thrive_instance": "main"},
+        {"thrive_instance": "main", "thrive_env": "local"},
+        {**TAGS, "thrive_env": "not-an-env"},
+        {**TAGS, "thrive_universe": "Not A Universe"},
+        {**TAGS, "thrive_instance": "  "},
+    ],
+)
+def test_what_has_no_complete_stamp_reads_as_unstamped(
+    metadata: dict[str, str],
+) -> None:
+    raw = subscription_object()
+    raw["metadata"] = metadata
+
+    assert read_subscription(raw).origin is None
+    assert (
+        read_customer({"id": "cus_1", "email": None, "metadata": metadata}).origin
+        is None
+    )
+
+
+def test_a_customer_with_no_metadata_at_all_is_unstamped() -> None:
+    assert read_customer({"id": "cus_1", "email": None}).origin is None
 
 
 def test_a_customer_with_no_email_we_can_read_has_none() -> None:
@@ -672,11 +760,13 @@ def test_checkout_is_started_for_the_price_with_who_it_is_for_in_the_metadata() 
             "line_items": [{"price": "price_1Yearly", "quantity": 1}],
             "success_url": "https://app.example.com/paid",
             "cancel_url": "https://app.example.com/account",
+            "metadata": TAGS,
             "subscription_data": {
                 "metadata": {
                     "customer_ref_id": "7",
                     "price_lookup_key": "hosted_yearly",
                     "licensee_name": "Ada",
+                    **TAGS,
                 }
             },
         }
@@ -799,6 +889,10 @@ def test_the_open_subscriptions_of_a_customer_are_listed_page_by_page() -> None:
 class _FakeStripe(StripeClient):
     """Answers what the mirror asks, and counts the asking."""
 
+    @property
+    def origin(self) -> StripeOrigin:
+        return ORIGIN
+
     def __init__(self) -> None:
         self.subscription = StripeSubscriptionSnapshot(
             subscription_id=SUBSCRIPTION_ID,
@@ -808,11 +902,13 @@ class _FakeStripe(StripeClient):
             current_period_end=PERIOD_END,
             cancel_at_period_end=False,
             licensee_name=None,
+            origin=None,
         )
         self.customer = StripeCustomerSnapshot(
             customer_id=CUSTOMER_ID,
             email=EmailAddress("ada@example.com"),
             name="Ada Lovelace",
+            origin=None,
         )
         self.subscription_reads = 0
         self.fail = False
@@ -1098,11 +1194,13 @@ def test_a_later_event_brings_the_mirror_up_to_date() -> None:
                 current_period_end=PERIOD_END.add_minutes(60),
                 cancel_at_period_end=True,
                 licensee_name=None,
+                origin=None,
             )
             w.stripe.customer = StripeCustomerSnapshot(
                 customer_id=CUSTOMER_ID,
                 email=EmailAddress("ada@new.example.com"),
                 name=None,
+                origin=None,
             )
 
             await w.receive("invoice_paid")
@@ -1161,6 +1259,7 @@ def test_a_subscription_of_a_price_we_do_not_sell_is_left_alone() -> None:
                 current_period_end=PERIOD_END,
                 cancel_at_period_end=False,
                 licensee_name=None,
+                origin=None,
             )
 
             outcome = await w.receive("invoice_paid")
@@ -1179,6 +1278,61 @@ def test_a_subscription_of_a_price_we_do_not_sell_is_left_alone() -> None:
     run(scenario())
 
 
+def test_a_subscription_stamped_by_another_deployment_is_left_alone() -> None:
+    async def scenario() -> None:
+        async with world() as w:
+            w.stripe.subscription = dataclasses.replace(
+                w.stripe.subscription, origin=OTHER_ORIGIN
+            )
+
+            outcome = await w.receive("invoice_paid")
+
+            assert outcome == StripeWebhookOutcome.HANDLED
+            assert (
+                await w.subscriptions.find_by_stripe_subscription_id(SUBSCRIPTION_ID)
+            ) is None
+            assert (await w.customers.find_by_stripe_customer_id(CUSTOMER_ID)) is None
+
+    run(scenario())
+
+
+def test_a_customer_stamped_by_another_deployment_is_left_alone() -> None:
+    async def scenario() -> None:
+        async with world() as w:
+            w.stripe.customer = dataclasses.replace(
+                w.stripe.customer, origin=OTHER_ORIGIN
+            )
+
+            await w.receive("invoice_paid")
+
+            assert (
+                await w.subscriptions.find_by_stripe_subscription_id(SUBSCRIPTION_ID)
+            ) is None
+            assert (await w.customers.find_by_stripe_customer_id(CUSTOMER_ID)) is None
+
+    run(scenario())
+
+
+@pytest.mark.parametrize("origin", [ORIGIN, None])
+def test_what_this_deployment_stamped_or_nobody_did_is_taken(
+    origin: StripeOrigin | None,
+) -> None:
+    async def scenario() -> None:
+        async with world() as w:
+            w.stripe.subscription = dataclasses.replace(
+                w.stripe.subscription, origin=origin
+            )
+            w.stripe.customer = dataclasses.replace(w.stripe.customer, origin=origin)
+
+            await w.receive("invoice_paid")
+
+            assert (
+                await w.subscriptions.find_by_stripe_subscription_id(SUBSCRIPTION_ID)
+            ) is not None
+
+    run(scenario())
+
+
 def test_the_name_a_license_is_for_comes_from_the_subscription() -> None:
     async def scenario() -> None:
         async with world() as w:
@@ -1190,6 +1344,7 @@ def test_the_name_a_license_is_for_comes_from_the_subscription() -> None:
                 current_period_end=PERIOD_END,
                 cancel_at_period_end=False,
                 licensee_name=LicenseeName("The Smiths"),
+                origin=None,
             )
 
             await w.receive("checkout_session_completed")

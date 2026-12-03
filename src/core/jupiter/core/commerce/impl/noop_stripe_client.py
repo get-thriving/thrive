@@ -1,6 +1,7 @@
 """The Stripe client of a deployment that doesn't sell anything."""
 
 from jupiter.core.commerce.stripe_client import StripeClient
+from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
 from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
     StripeCustomerSnapshot,
@@ -35,6 +36,11 @@ class NoopStripeClient(StripeClient):
     Nothing that sells reaches it, as those use cases are only offered where
     commerce is on. It is there so that the ports are always complete.
     """
+
+    @property
+    def origin(self) -> StripeOrigin:
+        """There is nothing to stamp when commerce is off."""
+        raise StripeClient.NotConfiguredError(_OFF)
 
     def construct_event(
         self, payload: bytes, signature_header: str | None

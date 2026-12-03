@@ -42,6 +42,7 @@ from jupiter.core.commerce.service.revoke_issued_licenses import (
     RevokeIssuedLicensesService,
 )
 from jupiter.core.commerce.stripe_client import StripeClient
+from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.commerce.sub.customer.checkout_destination import (
     CheckoutDestination,
 )
@@ -110,7 +111,9 @@ from jupiter.core.config import (
     JupiterGuestMutationContext,
     JupiterLoggedInMutationContext,
 )
+from jupiter.core.env import Env
 from jupiter.core.features import UserFeatureFlagsControls
+from jupiter.core.instance import Instance
 from jupiter.core.licensing.channel import LicenseChannel
 from jupiter.core.licensing.domain import LicenseDomain
 from jupiter.core.licensing.holder_kind import LicenseHolderKind
@@ -126,6 +129,7 @@ from jupiter.core.licensing.signing_key import LicenseSigningKey
 from jupiter.core.licensing.source import LicenseSource
 from jupiter.core.licensing.status import LicenseStatus
 from jupiter.core.licensing.verified_license import VerifiedLicense
+from jupiter.core.universe import Universe
 from jupiter.core.users.impl.sqlite_repository import SqliteUserRepository
 from jupiter.core.users.name import UserName
 from jupiter.core.users.role import UserRole
@@ -144,6 +148,13 @@ from sqlalchemy import MetaData, insert
 from sqlalchemy.ext.asyncio import create_async_engine
 
 NOW = Timestamp.from_unix_timestamp(1_800_000_000)
+# Where this deployment is, and another one that shares its Stripe account.
+ORIGIN = StripeOrigin(
+    instance=Instance("main"), env=Env.LOCAL, universe=Universe("dev")
+)
+OTHER_ORIGIN = StripeOrigin(
+    instance=Instance("elsewhere"), env=Env.LOCAL, universe=Universe("dev")
+)
 EVENTS = Path(__file__).parent / "events"
 WEBHOOK_SECRET = "whsec_a_secret_for_the_tests"  # nosec B105
 KEY = LicenseSigningKey(
@@ -185,6 +196,10 @@ def invoice(
 class _FakeStripe(StripeClient):
     """Answers what commerce asks, and notes what it was asked to do."""
 
+    @property
+    def origin(self) -> StripeOrigin:
+        return ORIGIN
+
     def __init__(self) -> None:
         self.invoices: list[StripeInvoiceSnapshot] = []
         self.refunded: dict[StripeChargeId, StripeInvoiceId] = {}
@@ -202,7 +217,7 @@ class _FakeStripe(StripeClient):
         self, payload: bytes, signature_header: str | None
     ) -> StripeWebhookEvent | None:
         return StripeStripeClient(
-            api_key="sk_test_unused", webhook_secret=WEBHOOK_SECRET
+            api_key="sk_test_unused", webhook_secret=WEBHOOK_SECRET, origin=ORIGIN
         ).construct_event(payload, signature_header)
 
     async def retrieve_subscription(
@@ -368,11 +383,13 @@ class World:
             current_period_end=days(30),
             cancel_at_period_end=False,
             licensee_name=None if licensee is None else LicenseeName(licensee),
+            origin=None,
         )
         self.stripe.customers[customer.stripe_customer_id] = StripeCustomerSnapshot(
             customer_id=customer.stripe_customer_id,
             email=customer.email,
             name="Ada Lovelace",
+            origin=None,
         )
         return await self.subscriptions.create(
             Subscription.new_subscription(
@@ -912,6 +929,7 @@ def test_a_subscription_that_is_not_ours_is_left_alone_by_the_cron() -> None:
             current_period_end=days(30),
             cancel_at_period_end=False,
             licensee_name=None,
+            origin=None,
         )
         w.stripe.open_subscription_ids = [foreign]
         w.stripe.invoices = [invoice(1, 0, 30, subscription="sub_Foreign")]
@@ -920,6 +938,33 @@ def test_a_subscription_that_is_not_ours_is_left_alone_by_the_cron() -> None:
 
         assert await w.all_issued() == []
         assert await w.subscriptions.find_by_stripe_subscription_id(foreign) is None
+
+    _run(scenario)
+
+
+def test_a_subscription_of_another_deployment_is_left_alone_by_the_cron() -> None:
+    async def scenario(w: World) -> None:
+        user = await w.user()
+        customer = await w.customer(user)
+        theirs = StripeSubscriptionId("sub_Theirs")
+        w.stripe.subscriptions[theirs] = StripeSubscriptionSnapshot(
+            subscription_id=theirs,
+            customer_id=customer.stripe_customer_id,
+            status=SubscriptionStatus.ACTIVE,
+            price_lookup_key=PriceLookupKey.HOSTED_MONTHLY,
+            current_period_end=days(30),
+            cancel_at_period_end=False,
+            licensee_name=None,
+            origin=OTHER_ORIGIN,
+        )
+        mine = await w.subscription(customer)
+        w.stripe.open_subscription_ids = [theirs, mine.stripe_subscription_id]
+        w.stripe.invoices = [invoice(1, 0, 30)]
+
+        await _sync(w)
+
+        assert await w.subscriptions.find_by_stripe_subscription_id(theirs) is None
+        assert len(await w.installed_for(user)) == 1
 
     _run(scenario)
 

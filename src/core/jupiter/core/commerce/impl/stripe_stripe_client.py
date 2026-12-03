@@ -5,6 +5,7 @@ from typing import Final, cast
 import stripe
 from jupiter.core.commerce.stripe_api_version import STRIPE_API_VERSION
 from jupiter.core.commerce.stripe_client import StripeClient
+from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
 from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
     StripeCustomerSnapshot,
@@ -35,7 +36,10 @@ from jupiter.core.common.email_address import (
 )
 from jupiter.core.common.system_url import SystemUrl
 from jupiter.core.common.url import URL
+from jupiter.core.env import Env
+from jupiter.core.instance import Instance
 from jupiter.core.licensing.licensee_name import LicenseeName
+from jupiter.core.universe import Universe
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.errors import InputValidationError
@@ -51,6 +55,12 @@ PRICE_LOOKUP_KEY_METADATA_KEY: Final[str] = "price_lookup_key"
 # What the metadata of a customer calls the user they are.
 USER_REF_ID_METADATA_KEY: Final[str] = "user_ref_id"
 
+# What the metadata of a customer, a subscription and a Checkout session calls
+# where they were made. All three are written together, and read together.
+INSTANCE_METADATA_KEY: Final[str] = "thrive_instance"
+ENV_METADATA_KEY: Final[str] = "thrive_env"
+UNIVERSE_METADATA_KEY: Final[str] = "thrive_universe"
+
 # How many a page of a listing asks for, which is the most Stripe gives.
 _PAGE_SIZE: Final[int] = 100
 
@@ -58,13 +68,21 @@ _PAGE_SIZE: Final[int] = 100
 class StripeStripeClient(StripeClient):
     """A Stripe client backed by Stripe's Python SDK, on the pinned API version."""
 
-    def __init__(self, *, api_key: str, webhook_secret: str | None) -> None:
+    def __init__(
+        self, *, api_key: str, webhook_secret: str | None, origin: StripeOrigin
+    ) -> None:
         """Constructor.
 
         The crons have no webhook secret, as nothing is pushed to them.
         """
         self._webhook_secret = webhook_secret
+        self._origin = origin
         self._client = stripe.StripeClient(api_key, stripe_version=STRIPE_API_VERSION)
+
+    @property
+    def origin(self) -> StripeOrigin:
+        """Where this deployment is, which is what it stamps on what it makes."""
+        return self._origin
 
     def construct_event(
         self, payload: bytes, signature_header: str | None
@@ -176,7 +194,10 @@ class StripeStripeClient(StripeClient):
             params={
                 "email": str(email),
                 "name": name,
-                "metadata": {USER_REF_ID_METADATA_KEY: str(user_ref_id)},
+                "metadata": {
+                    USER_REF_ID_METADATA_KEY: str(user_ref_id),
+                    **_origin_metadata(self._origin),
+                },
             }
         )
         return StripeCustomerId(str(customer.id))
@@ -199,9 +220,11 @@ class StripeStripeClient(StripeClient):
                 f"Stripe has no price with the lookup key {price_lookup_key.value}: "
                 "has the catalog been applied with Terraform?"
             )
+        origin_metadata = _origin_metadata(self._origin)
         metadata = {
             CUSTOMER_REF_ID_METADATA_KEY: str(customer_ref_id),
             PRICE_LOOKUP_KEY_METADATA_KEY: price_lookup_key.value,
+            **origin_metadata,
         }
         if licensee_name is not None:
             metadata[LICENSEE_NAME_METADATA_KEY] = str(licensee_name)
@@ -212,6 +235,7 @@ class StripeStripeClient(StripeClient):
                 "line_items": [{"price": str(prices.data[0].id), "quantity": 1}],
                 "success_url": str(success_url),
                 "cancel_url": str(cancel_url),
+                "metadata": origin_metadata,
                 "subscription_data": {"metadata": metadata},
             }
         )
@@ -309,6 +333,7 @@ def _subscription_snapshot_from(
         licensee_name=_licensee_name_of(
             _as_dict(subscription.get("metadata")).get(LICENSEE_NAME_METADATA_KEY)
         ),
+        origin=_origin_of(_as_dict(subscription.get("metadata"))),
     )
 
 
@@ -348,7 +373,38 @@ def _customer_snapshot_from(customer_object: object) -> StripeCustomerSnapshot:
         customer_id=StripeCustomerId(str(customer["id"])),
         email=_email_of(customer.get("email")),
         name=None if name is None else str(name),
+        origin=_origin_of(_as_dict(customer.get("metadata"))),
     )
+
+
+def _origin_metadata(origin: StripeOrigin) -> dict[str, str]:
+    """The note of where something was made, as Stripe's metadata holds it."""
+    return {
+        INSTANCE_METADATA_KEY: str(origin.instance),
+        ENV_METADATA_KEY: str(origin.env),
+        UNIVERSE_METADATA_KEY: str(origin.universe),
+    }
+
+
+def _origin_of(metadata: dict[str, object]) -> StripeOrigin | None:
+    """Where something was made, or None if it carries no complete note of it.
+
+    A note with some of the three missing, or that isn't a real one, is not
+    taken for a note of ours: it is read as no note at all.
+    """
+    try:
+        raw_instance = metadata.get(INSTANCE_METADATA_KEY)
+        raw_env = metadata.get(ENV_METADATA_KEY)
+        raw_universe = metadata.get(UNIVERSE_METADATA_KEY)
+        if raw_instance is None or raw_env is None or raw_universe is None:
+            return None
+        return StripeOrigin(
+            instance=Instance(str(raw_instance)),
+            env=Env(str(raw_env)),
+            universe=Universe(str(raw_universe)),
+        )
+    except (InputValidationError, ValueError):
+        return None
 
 
 def _catalog_lookup_key_of(raw: object) -> PriceLookupKey | None:

@@ -4,6 +4,7 @@ import logging
 
 from jupiter.core.commerce.domain import THE_COMMERCE_DOMAIN_REF_ID
 from jupiter.core.commerce.stripe_client import StripeClient
+from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.commerce.sub.customer.root import Customer, CustomerRepository
 from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
     StripeCustomerSnapshot,
@@ -36,7 +37,10 @@ class RefreshSubscriptionMirrorService:
     keeps its user.
 
     A subscription whose price isn't one of the catalog's wasn't made by us,
-    and is left alone.
+    and is left alone. So is one, or a customer, that was stamped by another
+    deployment (another instance, environment or universe) that shares the
+    Stripe account. What carries no stamp is taken: it was made by hand, or
+    before there was one.
     """
 
     def __init__(
@@ -53,6 +57,13 @@ class RefreshSubscriptionMirrorService:
         # The calls to Stripe go before the transaction opens, so that it isn't
         # held while we wait.
         snapshot = await self._stripe_client.retrieve_subscription(subscription_id)
+        if self._is_another_deployments(snapshot.origin):
+            LOGGER.info(
+                "Subscription %s was made by %s, not by this deployment: leaving it",
+                subscription_id,
+                snapshot.origin,
+            )
+            return None
         price_lookup_key = snapshot.price_lookup_key
         if price_lookup_key is None:
             LOGGER.warning(
@@ -63,12 +74,23 @@ class RefreshSubscriptionMirrorService:
         customer_snapshot = await self._stripe_client.retrieve_customer(
             snapshot.customer_id
         )
+        if self._is_another_deployments(customer_snapshot.origin):
+            LOGGER.info(
+                "Customer %s was made by %s, not by this deployment: leaving it",
+                snapshot.customer_id,
+                customer_snapshot.origin,
+            )
+            return None
 
         async with self._domain_storage_engine.get_unit_of_work() as uow:
             customer = await self._mirror_customer(ctx, uow, customer_snapshot)
             return await self._mirror_subscription(
                 ctx, uow, customer, snapshot, price_lookup_key
             )
+
+    def _is_another_deployments(self, origin: StripeOrigin | None) -> bool:
+        """Whether something carries the stamp of a deployment that isn't this one."""
+        return origin is not None and origin != self._stripe_client.origin
 
     async def _mirror_customer(
         self,

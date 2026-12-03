@@ -27,6 +27,7 @@ from jupiter.core.backend_blend import (
 )
 from jupiter.core.commerce.impl.stripe_stripe_client import StripeStripeClient
 from jupiter.core.commerce.stripe_client import StripeClient
+from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.commerce.sub.subscription.use_case.sync import (
     SyncSubscriptionsUseCase,
 )
@@ -239,7 +240,13 @@ async def main() -> None:
         raise Exception("STRIPE_API_KEY is required when COMMERCE=stripe")
     # Nothing is pushed to a cron, so it has no webhook secret.
     stripe_client: StripeClient = StripeStripeClient(
-        api_key=service_properties.stripe_api_key, webhook_secret=None
+        api_key=service_properties.stripe_api_key,
+        webhook_secret=None,
+        origin=StripeOrigin(
+            instance=global_properties.instance,
+            env=global_properties.env,
+            universe=global_properties.universe,
+        ),
     )
 
     ports = JupiterPorts(
