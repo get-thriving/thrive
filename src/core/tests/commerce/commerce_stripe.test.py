@@ -177,9 +177,12 @@ def sign(payload: bytes, *, secret: str = WEBHOOK_SECRET, at: int | None = None)
     return f"t={signed_at},v1={digest}"
 
 
-def real_client() -> StripeStripeClient:
+def real_client(managed_payments: bool = False) -> StripeStripeClient:
     return StripeStripeClient(
-        api_key="sk_test_unused", webhook_secret=WEBHOOK_SECRET, origin=ORIGIN
+        api_key="sk_test_unused",
+        webhook_secret=WEBHOOK_SECRET,
+        origin=ORIGIN,
+        managed_payments=managed_payments,
     )
 
 
@@ -485,8 +488,43 @@ def test_each_price_knows_how_often_it_bills_and_what_its_license_covers(
     assert key.grace_days.the_days == grace_days
 
 
+INFRA = Path(__file__).parents[4] / "infra"
+
+
+def _stripe_module() -> str:
+    """What Thrive sells in one Stripe account, which every account gets."""
+    return (INFRA / "stripe" / "main.tf").read_text()
+
+
+def _terraform_resources(kind: str) -> dict[str, str]:
+    """The body of every resource of this kind in the Stripe module, by name."""
+    terraform = _stripe_module()
+    return {
+        match.group(1): match.group(2)
+        for match in re.finditer(
+            rf'resource "{kind}" "(\w+)" \{{(.*?)\n\}}\n', terraform, re.DOTALL
+        )
+    }
+
+
+def test_the_hosted_product_has_the_tax_code_of_personal_use_saas() -> None:
+    """Managed Payments needs an eligible tax code on what it sells."""
+    products = _terraform_resources("stripe_product")
+
+    assert 'tax_code    = "txcd_10103000"' in products["thrive"]
+
+
+def test_every_price_says_whether_tax_is_on_top_of_it() -> None:
+    """Managed Payments adds tax by default: the price says so explicitly."""
+    prices = _terraform_resources("stripe_price")
+
+    assert len(prices) == len(PriceLookupKey)
+    for name, body in prices.items():
+        assert 'tax_behavior = "exclusive"' in body, name
+
+
 def test_terraform_bills_each_price_as_often_as_the_code_says() -> None:
-    terraform = (Path(__file__).parents[4] / "infra" / "terraform.tf").read_text()
+    terraform = _stripe_module()
     intervals = {BillingInterval.MONTHLY: "month", BillingInterval.YEARLY: "year"}
 
     for key in PriceLookupKey:
@@ -520,7 +558,7 @@ def test_the_noop_client_does_not_sell() -> None:
 
 
 def test_the_webhook_endpoint_asks_for_the_events_commerce_handles() -> None:
-    terraform = (Path(__file__).parents[4] / "infra" / "terraform.tf").read_text()
+    terraform = _stripe_module()
     asked_for = {
         raw for raw in (str(t) for t in StripeEventType) if f'"{raw}"' in terraform
     }
@@ -533,7 +571,7 @@ def test_the_webhook_url_of_the_infra_config_ends_in_the_route() -> None:
     url = next(
         line.split("=", 1)[1]
         for line in config.splitlines()
-        if line.startswith("STRIPE_WEBHOOK_URL=")
+        if line.startswith("STRIPE_PROD_WEBHOOK_URL=")
     )
 
     assert url.startswith("https://")
@@ -541,9 +579,17 @@ def test_the_webhook_url_of_the_infra_config_ends_in_the_route() -> None:
 
 
 def test_terraform_and_the_client_talk_the_same_api_version() -> None:
-    terraform = (Path(__file__).parents[4] / "infra" / "terraform.tf").read_text()
+    assert f'stripe_api_version = "{STRIPE_API_VERSION}"' in _stripe_module()
 
-    assert f'stripe_api_version = "{STRIPE_API_VERSION}"' in terraform
+
+# Only the dev sandbox is wired in for now: add "prod" and "ci" back with their
+# modules in infra/terraform.tf.
+@pytest.mark.parametrize("account", ["dev"])
+def test_every_stripe_account_gets_what_thrive_sells(account: str) -> None:
+    """One module, called for each Stripe account that is wired in."""
+    terraform = (INFRA / "terraform.tf").read_text()
+
+    assert f'module "stripe_{account}" {{\n  source = "./stripe"' in terraform
 
 
 def test_the_use_case_args_are_recorded_without_the_body() -> None:
@@ -566,9 +612,9 @@ def test_the_use_case_args_are_recorded_without_the_body() -> None:
 # Asking Stripe for more
 
 
-def client_with(**v1: Any) -> StripeStripeClient:
+def client_with(managed_payments: bool = False, **v1: Any) -> StripeStripeClient:
     """A client whose SDK is made of what the test hands it."""
-    client = real_client()
+    client = real_client(managed_payments)
     client._client = cast(  # type: ignore[misc]
         Any, SimpleNamespace(v1=SimpleNamespace(**v1))
     )
@@ -771,6 +817,56 @@ def test_checkout_is_started_for_the_price_with_who_it_is_for_in_the_metadata() 
             },
         }
     ]
+
+
+def _checkout_params(managed_payments: bool) -> dict[str, Any]:
+    created: list[dict[str, Any]] = []
+
+    async def list_prices(params: dict[str, Any]) -> Any:
+        return a_page(stripe.Price.construct_from({"id": "price_1Yearly"}, "sk"))
+
+    async def create_session(params: dict[str, Any]) -> Any:
+        created.append(params)
+        return stripe.checkout.Session.construct_from(
+            {"id": "cs_1", "url": "https://checkout.stripe.com/c/pay/cs_1"}, "sk"
+        )
+
+    client = client_with(
+        managed_payments,
+        prices=SimpleNamespace(list_async=list_prices),
+        checkout=SimpleNamespace(sessions=SimpleNamespace(create_async=create_session)),
+    )
+    asyncio.run(
+        client.create_checkout_session(
+            CUSTOMER_ID,
+            PriceLookupKey.HOSTED_YEARLY,
+            EntityId("7"),
+            None,
+            SystemUrl("https://app.example.com/paid"),
+            SystemUrl("https://app.example.com/account"),
+        )
+    )
+    return created[0]
+
+
+def test_checkout_asks_for_managed_payments_when_it_is_on() -> None:
+    params = _checkout_params(True)
+
+    assert params["managed_payments"] == {"enabled": True}
+    # What Managed Payments takes away from a session is not asked for.
+    for removed in (
+        "automatic_tax",
+        "tax_id_collection",
+        "payment_method_types",
+        "customer_update",
+        "invoice_creation",
+    ):
+        assert removed not in params
+    assert "invoice_settings" not in params["subscription_data"]
+
+
+def test_checkout_does_not_mention_managed_payments_when_it_is_off() -> None:
+    assert "managed_payments" not in _checkout_params(False)
 
 
 def test_checkout_for_a_price_stripe_does_not_have_says_to_apply_terraform() -> None:

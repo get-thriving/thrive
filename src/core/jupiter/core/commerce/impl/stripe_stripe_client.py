@@ -69,14 +69,22 @@ class StripeStripeClient(StripeClient):
     """A Stripe client backed by Stripe's Python SDK, on the pinned API version."""
 
     def __init__(
-        self, *, api_key: str, webhook_secret: str | None, origin: StripeOrigin
+        self,
+        *,
+        api_key: str,
+        webhook_secret: str | None,
+        origin: StripeOrigin,
+        managed_payments: bool,
     ) -> None:
         """Constructor.
 
         The crons have no webhook secret, as nothing is pushed to them.
+        `managed_payments` makes Stripe the merchant of record of what Checkout
+        sells, which has to be activated on the Stripe account first.
         """
         self._webhook_secret = webhook_secret
         self._origin = origin
+        self._managed_payments = managed_payments
         self._client = stripe.StripeClient(api_key, stripe_version=STRIPE_API_VERSION)
 
     @property
@@ -228,16 +236,22 @@ class StripeStripeClient(StripeClient):
         }
         if licensee_name is not None:
             metadata[LICENSEE_NAME_METADATA_KEY] = str(licensee_name)
+        params: dict[str, object] = {
+            "mode": "subscription",
+            "customer": str(customer_id),
+            "line_items": [{"price": str(prices.data[0].id), "quantity": 1}],
+            "success_url": str(success_url),
+            "cancel_url": str(cancel_url),
+            "metadata": origin_metadata,
+            "subscription_data": {"metadata": metadata},
+        }
+        if self._managed_payments:
+            # Stripe is then the seller: it works out, collects and remits the
+            # tax, and sends the receipts. What it takes away from a session
+            # (automatic tax, tax ids, payment method types) is not set above.
+            params["managed_payments"] = {"enabled": True}
         session = await self._client.v1.checkout.sessions.create_async(
-            params={
-                "mode": "subscription",
-                "customer": str(customer_id),
-                "line_items": [{"price": str(prices.data[0].id), "quantity": 1}],
-                "success_url": str(success_url),
-                "cancel_url": str(cancel_url),
-                "metadata": origin_metadata,
-                "subscription_data": {"metadata": metadata},
-            }
+            params=params  # type: ignore[arg-type]
         )
         if session.url is None:
             raise RuntimeError("Stripe made a Checkout Session with no URL")

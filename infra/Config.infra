@@ -11,4 +11,6 @@ DOCKER_REGISTRY_NAME=getthriving
 DOCKER_REGISTRY_USER=FAKEFAKE
 DOCKER_REGISTRY_PASS=FAKEFAKE
 STRIPE_API_KEY=FAKEFAKE
-STRIPE_WEBHOOK_URL=https://webhooks.get-thriving.com/commerce/stripe-webhook
+STRIPE_DEV_API_KEY=FAKEFAKE
+STRIPE_CI_API_KEY=FAKEFAKE
+STRIPE_PROD_WEBHOOK_URL=https://webhooks.get-thriving.com/commerce/stripe-webhook

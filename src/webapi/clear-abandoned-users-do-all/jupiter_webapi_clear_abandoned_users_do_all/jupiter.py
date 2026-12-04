@@ -242,6 +242,7 @@ async def main() -> None:
         stripe_client = StripeStripeClient(
             api_key=service_properties.stripe_api_key,
             webhook_secret=None,
+            managed_payments=False,
             origin=StripeOrigin(
                 instance=global_properties.instance,
                 env=global_properties.env,

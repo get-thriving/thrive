@@ -133,6 +133,10 @@ class JupiterWebApiProperties(ServiceProperties):
     # are only used when `COMMERCE=stripe`.
     stripe_api_key: str
     stripe_webhook_secret: str
+    # Whether Stripe is the merchant of record of what is sold (Managed Payments).
+    # It is activated per Stripe account, so a sandbox that hasn't got it works
+    # with this off.
+    stripe_managed_payments: bool
 
     @property
     def sync_sqlite_db_url(self) -> str:
@@ -210,6 +214,13 @@ def build_web_api_properties() -> JupiterWebApiProperties:
     google_maps_api_key = cast(str, os.getenv("GOOGLE_MAPS_API_KEY", ""))
     stripe_api_key = cast(str, os.getenv("STRIPE_API_KEY"))
     stripe_webhook_secret = cast(str, os.getenv("STRIPE_WEBHOOK_SECRET"))
+    raw_managed_payments = os.getenv("STRIPE_MANAGED_PAYMENTS", "false")
+    if raw_managed_payments not in ("true", "false"):
+        raise Exception(
+            f"Invalid STRIPE_MANAGED_PAYMENTS '{raw_managed_payments}', "
+            "expected true or false"
+        )
+    stripe_managed_payments = raw_managed_payments == "true"
 
     if not alembic_ini_path.is_absolute():
         alembic_ini_path = find_up_the_dir_tree(alembic_ini_path)
@@ -248,6 +259,7 @@ def build_web_api_properties() -> JupiterWebApiProperties:
         google_maps_api_key=google_maps_api_key,
         stripe_api_key=stripe_api_key,
         stripe_webhook_secret=stripe_webhook_secret,
+        stripe_managed_payments=stripe_managed_payments,
     )
 
 

@@ -40,6 +40,11 @@ envVarGroups:
       - key: COMMERCE
         value: stripe
         previewValue: noop
+      # Stripe as the merchant of record of what is sold. It has to be activated
+      # on the Stripe account first (Dashboard, Settings, Managed Payments).
+      - key: STRIPE_MANAGED_PAYMENTS
+        value: "true"
+        previewValue: "false"
       - key: LOCATION_RESOLVER
         value: google-maps
       - key: WEBAPI_STORAGE_ENGINE

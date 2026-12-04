@@ -100,6 +100,7 @@ WEBAPI_CRON_FOLDERS=(
     search-mutation-log-drain-do-all
     search-mutation-requeue-do-all
     stats-do-all
+    commerce-sync-do-all
 )
 
 # PM2, local Compose, and thrive-sh-test: in-process scheduler. Render sets start-run-stop in render.yaml.
@@ -179,6 +180,13 @@ jupiter_webapi_cron_local_behavior() {
 jupiter_webapi_cron_should_run_locally() {
     local folder=$1
     local run_all_crons=$2
+
+    # The commerce sync cron refuses to start without Stripe (ADR 0024), which only an
+    # instance started with --stripe has, so with the others it would just fail and be
+    # restarted over and over.
+    if [[ "$folder" == "commerce-sync-do-all" && "${COMMERCE:-}" != "stripe" ]]; then
+        return 1
+    fi
 
     if [[ "$run_all_crons" == "true" ]]; then
         return 0
@@ -500,6 +508,41 @@ export_dev_license_signing_key() {
     fi
 }
 
+# The Stripe sandbox an instance sells through (ADR 0024), from `secrets/stripe/<target>.env`: its
+# STRIPE_API_KEY, the STRIPE_WEBHOOK_SECRET `stripe listen` prints for it, and
+# STRIPE_MANAGED_PAYMENTS if the sandbox has Managed Payments activated. Only the sandboxes (dev,
+# ci) can be chosen, never production, and never for an instance that is self-hosted, which can
+# never sell. Empty means the instance sells nothing.
+export_stripe_sandbox() {
+    local target=${1:-}
+    local hosting=${2:-}
+    if [[ -z "$target" ]]; then
+        return 0
+    fi
+    if [[ "$target" != "dev" && "$target" != "ci" ]]; then
+        log error "Invalid Stripe sandbox: $target (expected dev or ci)"
+        exit 1
+    fi
+    if [[ "$hosting" == "self-hosted" ]]; then
+        log error "A self-hosted instance can never sell, so it has no Stripe sandbox"
+        exit 1
+    fi
+    local stripe_env_file="secrets/stripe/${target}.env"
+    if [[ ! -f "$stripe_env_file" ]]; then
+        log error "Missing $stripe_env_file: it holds STRIPE_API_KEY and STRIPE_WEBHOOK_SECRET of the $target sandbox"
+        exit 1
+    fi
+    set -a
+    # shellcheck disable=SC1090
+    source "$stripe_env_file"
+    set +a
+    if [[ -z "${STRIPE_API_KEY:-}" || -z "${STRIPE_WEBHOOK_SECRET:-}" ]]; then
+        log error "$stripe_env_file must set STRIPE_API_KEY and STRIPE_WEBHOOK_SECRET"
+        exit 1
+    fi
+    export COMMERCE=stripe
+}
+
 run_jupiter_webapp() {
     local UNIVERSE=$1
     local INSTANCE=$2
@@ -542,6 +585,9 @@ run_jupiter_webapp() {
     # standard instance, so that `stripe listen --forward-to` has somewhere to go). The others leave
     # it empty and get a free one. Like the landing page, it only runs in the dev pm2 mode.
     local webhooks_port=${10:-}
+    # The Stripe sandbox the instance sells through (dev or ci), which only the dev pm2 mode can
+    # do. Empty for an instance that sells nothing.
+    local stripe_sandbox=${11:-}
     webapi_storage_engine=${webapi_storage_engine:-${WEBAPI_STORAGE_ENGINE:-sqlite}}
     webapi_telemetry=${webapi_telemetry:-${TELEMETRY:-local}}
     webapi_search=${webapi_search:-${WEBAPI_SEARCH:-sql}}
@@ -564,6 +610,10 @@ run_jupiter_webapp() {
             log error "Hosting $hosting can only be chosen for the dev universe in pm2 run mode (got universe=$UNIVERSE, run mode=$mode)"
             exit 1
         fi
+    fi
+    if [[ -n "$stripe_sandbox" && ( "$UNIVERSE" != "dev" || "$mode" != "pm2" ) ]]; then
+        log error "A Stripe sandbox can only be chosen for the dev universe in pm2 run mode (got universe=$UNIVERSE, run mode=$mode)"
+        exit 1
     fi
     if [[ "$webapi_email_sender" != "noop" && "$webapi_email_sender" != "resend" ]]; then
         log error "Invalid webapi email sender: $webapi_email_sender (expected noop or resend)"
@@ -620,7 +670,7 @@ run_jupiter_webapp() {
 
     if [[ "$UNIVERSE" == "dev" ]]; then
         if [[ "$mode" == "pm2" ]]; then
-            _run_dev_jupiter_webapp_with_pm2 "$INSTANCE" "$WEBAPI_PORT" "$WEBAPI_POSTGRES_PORT" "$API_PORT" "$WEBUI_PORT" "$PUBLISHED_PORT" "$DOCS_PORT" "$MCP_PORT" "$should_wait" "$should_monit" "$in_ci" "$source" "$version" "$clear_first" "$webapi_storage_engine" "$webapi_telemetry" "$webapi_search" "$webapi_crm" "$webapi_auth_provider" "$webapi_email_sender" "$email_verification_strategy" "$run_all_crons" "$webapi_postgres_url" "$location_resolver" "$landing_port" "$hosting" "$webhooks_port"
+            _run_dev_jupiter_webapp_with_pm2 "$INSTANCE" "$WEBAPI_PORT" "$WEBAPI_POSTGRES_PORT" "$API_PORT" "$WEBUI_PORT" "$PUBLISHED_PORT" "$DOCS_PORT" "$MCP_PORT" "$should_wait" "$should_monit" "$in_ci" "$source" "$version" "$clear_first" "$webapi_storage_engine" "$webapi_telemetry" "$webapi_search" "$webapi_crm" "$webapi_auth_provider" "$webapi_email_sender" "$email_verification_strategy" "$run_all_crons" "$webapi_postgres_url" "$location_resolver" "$landing_port" "$hosting" "$webhooks_port" "$stripe_sandbox"
         else
             _run_dev_jupiter_webapp_with_docker "$INSTANCE" "$WEBAPI_PORT" "$WEBAPI_POSTGRES_PORT" "$API_PORT" "$WEBUI_PORT" "$PUBLISHED_PORT" "$DOCS_PORT" "$MCP_PORT" "$should_wait" "$should_monit" "$in_ci" "$source" "$version" "$clear_first" "$webapi_storage_engine" "$webapi_telemetry" "$webapi_search" "$webapi_crm" "$webapi_auth_provider" "$webapi_email_sender" "$email_verification_strategy" "$run_all_crons" "$webapi_postgres_url" "$location_resolver"
         fi
@@ -688,6 +738,7 @@ _run_dev_jupiter_webapp_with_pm2() {
     # The webhooks service (ADR 0024) is what Stripe pushes to, which only the hosted offering
     # has: a self-hosted instance never gets one.
     local webhooksPort=${17:-}
+    local stripe_sandbox=${18:-}
     local webhooksServerUrl=""
     if [[ "$hosting" != "self-hosted" ]]; then
         webhooksPort=${webhooksPort:-$(get_free_port)}
@@ -722,6 +773,7 @@ _run_dev_jupiter_webapp_with_pm2() {
     # Empty means what the universe says, which the services take as not set.
     export HOSTING="$hosting"
     export_dev_license_signing_key
+    export_stripe_sandbox "$stripe_sandbox" "$hosting"
 
     local webapiAlembicIniPath="../../core/migrations/alembic.sqlite.ini"
     local webapiAlembicMigrationsPath="../../core/migrations/sqlite"

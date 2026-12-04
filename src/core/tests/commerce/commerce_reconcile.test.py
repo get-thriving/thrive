@@ -217,7 +217,10 @@ class _FakeStripe(StripeClient):
         self, payload: bytes, signature_header: str | None
     ) -> StripeWebhookEvent | None:
         return StripeStripeClient(
-            api_key="sk_test_unused", webhook_secret=WEBHOOK_SECRET, origin=ORIGIN
+            api_key="sk_test_unused",
+            webhook_secret=WEBHOOK_SECRET,
+            origin=ORIGIN,
+            managed_payments=False,
         ).construct_event(payload, signature_header)
 
     async def retrieve_subscription(

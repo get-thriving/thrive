@@ -43,6 +43,9 @@
 #USAGE flag "--hosting <hosting>" help="How the instance behaves: hosted-global (open sign-up, no admin pages), self-hosted (first user, then invites only) or local (every way is open, what the itests use). Default local; dev universe in pm2 run mode only (see ADR 0023)" {
 #USAGE   choices "hosted-global" "self-hosted" "local"
 #USAGE }
+#USAGE flag "--stripe <sandbox>" help="Sell through a Stripe sandbox (ADR 0024): its keys come from secrets/stripe/<sandbox>.env, with STRIPE_API_KEY and the STRIPE_WEBHOOK_SECRET that `stripe listen` prints. Default: the instance sells nothing. Dev universe in pm2 run mode only, and never self-hosted" {
+#USAGE   choices "dev" "ci"
+#USAGE }
 #USAGE flag "--log <log>" default="info" help="Log output" {
 #USAGE   choices "info" "debug" "trace"
 #USAGE }
@@ -64,6 +67,7 @@
 : "${usage_email_verification_strategy:=}"
 : "${usage_webapi_email_sender:=}"
 : "${usage_hosting:=}"
+: "${usage_stripe:=}"
 
 set -e -o pipefail
 
@@ -113,4 +117,4 @@ if [[ -z "$hosting" && "$usage_universe" == "dev" && "$usage_run_mode" == "pm2" 
     hosting=local
 fi
 
-run_jupiter_webapp "$usage_universe" "$instance" "$webapi_port" "$webapi_postgres_port" "$api_port" "$webui_port" "$published_port" "$docs_port" "$mcp_port" no-wait monit dev "$usage_source" "$usage_version" "$usage_run_mode" "$usage_clear_first" "${usage_webapi_storage_engine:-sqlite}" "${usage_telemetry:-local}" "${usage_webapi_search:-sql}" "${usage_crm:-noop}" "${usage_auth_provider:-local}" "${usage_webapi_email_sender:-noop}" "${usage_email_verification_strategy:-none}" "${usage_run_all_crons:-false}" "${usage_webapi_postgres_url:-}" "${usage_location_resolver:-noop}" "$landing_port" "$hosting" "$webhooks_port"
+run_jupiter_webapp "$usage_universe" "$instance" "$webapi_port" "$webapi_postgres_port" "$api_port" "$webui_port" "$published_port" "$docs_port" "$mcp_port" no-wait monit dev "$usage_source" "$usage_version" "$usage_run_mode" "$usage_clear_first" "${usage_webapi_storage_engine:-sqlite}" "${usage_telemetry:-local}" "${usage_webapi_search:-sql}" "${usage_crm:-noop}" "${usage_auth_provider:-local}" "${usage_webapi_email_sender:-noop}" "${usage_email_verification_strategy:-none}" "${usage_run_all_crons:-false}" "${usage_webapi_postgres_url:-}" "${usage_location_resolver:-noop}" "$landing_port" "$hosting" "$webhooks_port" "$usage_stripe"
