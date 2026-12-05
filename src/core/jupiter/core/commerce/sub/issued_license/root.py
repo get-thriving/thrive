@@ -111,6 +111,12 @@ class IssuedLicenseRepository(LeafEntityRepository[IssuedLicense], abc.ABC):
         """The license issued for this paid period of a subscription, if any."""
 
     @abc.abstractmethod
+    async def find_all_for_subscription(
+        self, subscription_ref_id: EntityId
+    ) -> list[IssuedLicense]:
+        """The licenses issued for a subscription, newest first."""
+
+    @abc.abstractmethod
     async def find_all_for_stripe_invoice(
         self, stripe_invoice_id: StripeInvoiceId
     ) -> list[IssuedLicense]:

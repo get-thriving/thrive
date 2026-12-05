@@ -409,6 +409,13 @@ export default [
           route(":id", "routes/app/workspace/admin/users/$id.tsx"),
         ]),
       ]),
+      route("billing", "routes/app/workspace/billing.tsx", [
+        route(
+          "subscriptions/:id",
+          "routes/app/workspace/billing/subscriptions/$id.tsx",
+        ),
+        route("invoices/:id", "routes/app/workspace/billing/invoices/$id.tsx"),
+      ]),
       route("account", "routes/app/workspace/account.tsx", [
         route("password", "routes/app/workspace/account/password.tsx"),
         route("api-key/:id", "routes/app/workspace/account/api-key/$id.tsx"),

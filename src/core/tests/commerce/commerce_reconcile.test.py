@@ -59,13 +59,26 @@ from jupiter.core.commerce.sub.customer.use_case.create_portal_session import (
     CreatePortalSessionArgs,
     CreatePortalSessionUseCase,
 )
+from jupiter.core.commerce.sub.customer.use_case.load_billing import (
+    LoadBillingArgs,
+    LoadBillingUseCase,
+)
 from jupiter.core.commerce.sub.issued_license.root import (
     IssuedLicense,
+    IssuedLicenseNotFoundError,
     IssuedLicenseRepository,
 )
 from jupiter.core.commerce.sub.issued_license.stripe_invoice_id import StripeInvoiceId
 from jupiter.core.commerce.sub.issued_license.stripe_invoice_snapshot import (
     StripeInvoiceSnapshot,
+)
+from jupiter.core.commerce.sub.issued_license.use_case.create_invoice_page import (
+    CreateInvoicePageArgs,
+    CreateInvoicePageUseCase,
+)
+from jupiter.core.commerce.sub.issued_license.use_case.load_invoice import (
+    InvoiceLoadArgs,
+    InvoiceLoadUseCase,
 )
 from jupiter.core.commerce.sub.stripe_event.root import (
     StripeEvent,
@@ -88,6 +101,7 @@ from jupiter.core.commerce.sub.stripe_event.use_case.receive import (
 from jupiter.core.commerce.sub.subscription.price_lookup_key import PriceLookupKey
 from jupiter.core.commerce.sub.subscription.root import (
     Subscription,
+    SubscriptionNotFoundError,
     SubscriptionRepository,
 )
 from jupiter.core.commerce.sub.subscription.stripe_subscription_id import (
@@ -98,6 +112,10 @@ from jupiter.core.commerce.sub.subscription.stripe_subscription_snapshot import 
 )
 from jupiter.core.commerce.sub.subscription.subscription_status import (
     SubscriptionStatus,
+)
+from jupiter.core.commerce.sub.subscription.use_case.load import (
+    SubscriptionLoadArgs,
+    SubscriptionLoadUseCase,
 )
 from jupiter.core.commerce.sub.subscription.use_case.sync import (
     SyncSubscriptionsArgs,
@@ -211,6 +229,7 @@ class _FakeStripe(StripeClient):
         self.checkouts: list[dict[str, Any]] = []
         self.portals: list[tuple[StripeCustomerId, str]] = []
         self.canceled: list[StripeSubscriptionId] = []
+        self.invoices_without_a_page: set[StripeInvoiceId] = set()
         self.asked_of_stripe = 0
 
     def construct_event(
@@ -258,6 +277,14 @@ class _FakeStripe(StripeClient):
         self, charge_id: StripeChargeId
     ) -> StripeInvoiceId | None:
         return self.refunded.get(charge_id)
+
+    async def retrieve_invoice_page_url(
+        self, invoice_id: StripeInvoiceId
+    ) -> URL | None:
+        self.asked_of_stripe += 1
+        if invoice_id in self.invoices_without_a_page:
+            return None
+        return URL(f"https://invoice.stripe.test/i/{invoice_id}")
 
     async def create_customer(
         self, email: EmailAddress, name: str, user_ref_id: EntityId
@@ -1200,5 +1227,189 @@ def test_a_user_who_never_bought_anything_does_not_make_stripe_be_asked() -> Non
 
         assert count == 0
         assert w.stripe.asked_of_stripe == 0
+
+    _run(scenario)
+
+
+# Billing pages
+
+
+def _readonly_for(user: User) -> Any:
+    return SimpleNamespace(
+        auth_token=SimpleNamespace(), user=user, workspace=SimpleNamespace()
+    )
+
+
+async def _read(w: World, use_case_cls: Any, user: User, args: Any) -> Any:
+    use_case = object.__new__(use_case_cls)
+    return await use_case._perform_transactional_read(w.uow, _readonly_for(user), args)
+
+
+def test_billing_is_empty_for_a_user_who_never_started_a_checkout() -> None:
+    async def scenario(w: World) -> None:
+        user = await w.user()
+
+        result = await _read(w, LoadBillingUseCase, user, LoadBillingArgs())
+
+        assert result.customer is None
+        assert result.subscriptions == []
+        assert result.invoices == []
+
+    _run(scenario)
+
+
+def test_billing_has_what_the_user_bought_and_nobody_elses() -> None:
+    async def scenario(w: World) -> None:
+        user = await w.user()
+        other = await w.user()
+        subscription = await w.subscription(await w.customer(user))
+        w.stripe.invoices = [invoice(1, 0, 30)]
+        await w.reconcile(subscription)
+        other_subscription = await w.subscription(
+            await w.customer(other), stripe_id=StripeSubscriptionId("sub_Other")
+        )
+        w.stripe.invoices = [invoice(2, 0, 30)]
+        await w.reconcile(other_subscription)
+
+        result = await _read(w, LoadBillingUseCase, user, LoadBillingArgs())
+
+        assert result.customer is not None
+        assert str(result.customer.email) == "ada@example.com"
+        assert [found.ref_id for found in result.subscriptions] == [subscription.ref_id]
+        assert [found.stripe_invoice_id for found in result.invoices] == [
+            StripeInvoiceId("in_1")
+        ]
+
+    _run(scenario)
+
+
+def test_a_subscription_and_its_invoices_load_for_their_owner() -> None:
+    async def scenario(w: World) -> None:
+        user = await w.user()
+        subscription = await w.subscription(await w.customer(user))
+        w.stripe.invoices = [invoice(1, 0, 30)]
+        issued = (await w.reconcile(subscription))[0]
+
+        loaded = await _read(
+            w,
+            SubscriptionLoadUseCase,
+            user,
+            SubscriptionLoadArgs(ref_id=subscription.ref_id),
+        )
+        invoice_loaded = await _read(
+            w,
+            InvoiceLoadUseCase,
+            user,
+            InvoiceLoadArgs(ref_id=issued.ref_id),
+        )
+
+        assert loaded.subscription.ref_id == subscription.ref_id
+        assert [found.ref_id for found in loaded.invoices] == [issued.ref_id]
+        assert invoice_loaded.invoice.ref_id == issued.ref_id
+        assert invoice_loaded.subscription.ref_id == subscription.ref_id
+        # What a license is signed as is not what is shown.
+        assert not hasattr(invoice_loaded.invoice, "token")
+
+    _run(scenario)
+
+
+def test_someone_elses_subscription_and_invoice_are_not_found() -> None:
+    async def scenario(w: World) -> None:
+        owner = await w.user()
+        stranger = await w.user()
+        subscription = await w.subscription(await w.customer(owner))
+        w.stripe.invoices = [invoice(1, 0, 30)]
+        issued = (await w.reconcile(subscription))[0]
+        # A user who has no customer at all gets the same answer.
+        await w.customer(stranger)
+
+        with pytest.raises(SubscriptionNotFoundError):
+            await _read(
+                w,
+                SubscriptionLoadUseCase,
+                stranger,
+                SubscriptionLoadArgs(ref_id=subscription.ref_id),
+            )
+        with pytest.raises(IssuedLicenseNotFoundError):
+            await _read(
+                w,
+                InvoiceLoadUseCase,
+                stranger,
+                InvoiceLoadArgs(ref_id=issued.ref_id),
+            )
+
+    _run(scenario)
+
+
+def test_a_subscription_that_does_not_exist_is_not_found_either() -> None:
+    async def scenario(w: World) -> None:
+        user = await w.user()
+        await w.customer(user)
+
+        with pytest.raises(SubscriptionNotFoundError):
+            await _read(
+                w,
+                SubscriptionLoadUseCase,
+                user,
+                SubscriptionLoadArgs(ref_id=EntityId("999")),
+            )
+
+    _run(scenario)
+
+
+async def _invoice_page(w: World, user: User, ref_id: EntityId) -> Any:
+    use_case = object.__new__(CreateInvoicePageUseCase)
+    use_case._ports = SimpleNamespace(  # type: ignore[misc]
+        domain_storage_engine=_Engine(w.uow), stripe_client=w.stripe
+    )
+    return await use_case._perform_mutation(
+        NoOpProgressReporter(),
+        cast(Any, _readonly_for(user)),
+        CreateInvoicePageArgs(ref_id=ref_id),
+    )
+
+
+def test_an_invoice_has_a_page_at_stripe_for_its_owner() -> None:
+    async def scenario(w: World) -> None:
+        user = await w.user()
+        subscription = await w.subscription(await w.customer(user))
+        w.stripe.invoices = [invoice(1, 0, 30)]
+        issued = (await w.reconcile(subscription))[0]
+
+        result = await _invoice_page(w, user, issued.ref_id)
+
+        assert str(result.url) == "https://invoice.stripe.test/i/in_1"
+
+    _run(scenario)
+
+
+def test_someone_elses_invoice_has_no_page_and_stripe_is_not_asked() -> None:
+    async def scenario(w: World) -> None:
+        owner = await w.user()
+        stranger = await w.user()
+        subscription = await w.subscription(await w.customer(owner))
+        w.stripe.invoices = [invoice(1, 0, 30)]
+        issued = (await w.reconcile(subscription))[0]
+        await w.customer(stranger)
+        asked_before = w.stripe.asked_of_stripe
+
+        with pytest.raises(IssuedLicenseNotFoundError):
+            await _invoice_page(w, stranger, issued.ref_id)
+
+        assert w.stripe.asked_of_stripe == asked_before
+
+    _run(scenario)
+
+
+def test_an_invoice_stripe_has_no_page_for_says_so() -> None:
+    async def scenario(w: World) -> None:
+        user = await w.user()
+        subscription = await w.subscription(await w.customer(user))
+        w.stripe.invoices = [invoice(1, 0, 30)]
+        issued = (await w.reconcile(subscription))[0]
+        w.stripe.invoices_without_a_page = {StripeInvoiceId("in_1")}
+
+        with pytest.raises(InputValidationError, match="no page"):
+            await _invoice_page(w, user, issued.ref_id)
 
     _run(scenario)

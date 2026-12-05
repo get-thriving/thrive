@@ -1,9 +1,7 @@
 import {
   ColorScheme,
   JupiterAuthProvider,
-  JupiterCommerceBackend,
   KeyboardAction,
-  PriceLookupKey,
   UserAuthMethod,
   UserFeature,
 } from "@jupiter/webapi-client";
@@ -45,7 +43,6 @@ import {
 import { useContext, useState } from "react";
 import { z } from "zod";
 import { parseForm, parseQuery } from "zodix";
-import { BillingPanel } from "@jupiter/core/commerce/components/billing-panel";
 import { UserFeatureFlagsEditor } from "@jupiter/core/workspaces/component/feature-flags-editor";
 import { makeTrunkErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
@@ -72,7 +69,6 @@ import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use
 import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
-import { SERVICE_PROPERTIES } from "~/logic/config.server";
 import { useOAuthProviderButtonProps } from "~/logic/native-sign-in";
 
 const UpdateFormSchema = z.discriminatedUnion("intent", [
@@ -122,9 +118,6 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("unlink-local") }),
   z.object({ intent: z.literal("unlink-google") }),
   z.object({ intent: z.literal("unlink-apple") }),
-  z.object({ intent: z.literal("subscribe-monthly") }),
-  z.object({ intent: z.literal("subscribe-yearly") }),
-  z.object({ intent: z.literal("manage-billing") }),
   z.object({
     intent: z.literal("close-account"),
   }),
@@ -132,17 +125,7 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
 
 const QuerySchema = z.object({
   linkError: z.string().optional(),
-  // Where Stripe sends the user back to from a checkout.
-  checkout: z.enum(["success", "canceled"]).optional(),
 });
-
-const ACCOUNT_PATH = "/app/workspace/account";
-
-// Stripe wants whole URLs to send the user back to, which the WebAPI cannot
-// know: it is the web UI that knows where it is.
-function accountUrl(query: string = ""): string {
-  return `${SERVICE_PROPERTIES.webUiUrl.replace(/\/+$/, "")}${ACCOUNT_PATH}${query}`;
-}
 
 export const handle = {
   displayType: DisplayType.TRUNK,
@@ -300,30 +283,6 @@ export async function action({ request }: ActionFunctionArgs) {
         });
 
         return redirect(`/app/workspace/account?invalidateTopLevel=true`);
-      }
-
-      case "subscribe-monthly":
-      case "subscribe-yearly": {
-        const result = await apiClient.application.createCheckoutSession({
-          price_lookup_key:
-            form.intent === "subscribe-monthly"
-              ? PriceLookupKey.HOSTED_MONTHLY
-              : PriceLookupKey.HOSTED_YEARLY,
-          success_url: accountUrl("?checkout=success"),
-          cancel_url: accountUrl("?checkout=canceled"),
-        });
-
-        // To Stripe's checkout, or to its portal for someone who already
-        // subscribes. It is another site, so there is no router to do it.
-        return redirectDocument(result.url);
-      }
-
-      case "manage-billing": {
-        const result = await apiClient.application.createPortalSession({
-          return_url: accountUrl(),
-        });
-
-        return redirectDocument(result.url);
       }
 
       case "close-account": {
@@ -688,19 +647,6 @@ export default function Account() {
           inputsEnabled={inputsEnabled}
         />
       </StrataSection>
-
-      {globalProperties.commerceBackend === JupiterCommerceBackend.STRIPE && (
-        <StrataSection id="billing-section" title="Billing">
-          <GlobalError intent="subscribe-monthly" actionResult={actionData} />
-          <GlobalError intent="subscribe-yearly" actionResult={actionData} />
-          <GlobalError intent="manage-billing" actionResult={actionData} />
-          <BillingPanel
-            inputsEnabled={inputsEnabled}
-            justSubscribed={query.checkout === "success"}
-            checkoutCanceled={query.checkout === "canceled"}
-          />
-        </StrataSection>
-      )}
 
       <StrataSection id="dangerous-section" title="Dangerous">
         <GlobalError intent="close-account" actionResult={actionData} />

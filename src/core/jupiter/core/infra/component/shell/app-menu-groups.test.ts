@@ -9,6 +9,7 @@ import {
 const input: AppMenuInput = {
   isAvailable: () => true,
   gamification: true,
+  billing: false,
   admin: false,
   communityUrl: "https://community.example",
   docsUrl: "https://docs.example",
@@ -81,6 +82,27 @@ describe("appMenuGroups", () => {
       "Community",
       "Help",
     ]);
+  });
+
+  it("has billing after settings where the deployment sells", () => {
+    const account = labels({ billing: true, admin: true }).find(
+      (g) => g.section === "account",
+    );
+    expect(account?.entries).toEqual([
+      "Gamification",
+      "Account",
+      "Access",
+      "Settings",
+      "Billing",
+      "Admin",
+      "Community",
+      "Help",
+    ]);
+  });
+
+  it("leaves billing out where nothing is sold", () => {
+    const all = labels().flatMap((group) => group.entries);
+    expect(all).not.toContain("Billing");
   });
 
   it("leaves the admin pages out for anyone else", () => {

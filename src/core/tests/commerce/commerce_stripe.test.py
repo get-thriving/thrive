@@ -708,6 +708,24 @@ def test_an_invoice_with_nothing_bought_on_it_is_left_out() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "page",
+    ["https://invoice.stripe.com/i/acct_1Test/test_YWNj0200?s=ap", None],
+)
+def test_an_invoices_page_is_the_one_stripe_hosts(page: str | None) -> None:
+    async def retrieve_async(invoice_id: str) -> Any:
+        assert invoice_id == "in_1Test"
+        return stripe.Invoice.construct_from(
+            {"id": invoice_id, "hosted_invoice_url": page}, "sk_test_unused"
+        )
+
+    client = client_with(invoices=SimpleNamespace(retrieve_async=retrieve_async))
+
+    found = asyncio.run(client.retrieve_invoice_page_url(StripeInvoiceId("in_1Test")))
+
+    assert found == (None if page is None else URL(page))
+
+
 def test_a_fully_refunded_charge_is_traced_to_its_invoice() -> None:
     async def retrieve_async(charge_id: str) -> Any:
         return stripe.Charge.construct_from(
@@ -1053,6 +1071,11 @@ class _FakeStripe(StripeClient):
         self, charge_id: StripeChargeId
     ) -> StripeInvoiceId | None:
         return None
+
+    async def retrieve_invoice_page_url(
+        self, invoice_id: StripeInvoiceId
+    ) -> URL | None:
+        raise NotImplementedError
 
     async def create_customer(
         self, email: EmailAddress, name: str, user_ref_id: EntityId

@@ -17,6 +17,8 @@ import type { CancelAccessToEntityResult } from '../models/CancelAccessToEntityR
 import type { CloseAccountArgs } from '../models/CloseAccountArgs';
 import type { CreateCheckoutSessionArgs } from '../models/CreateCheckoutSessionArgs';
 import type { CreateCheckoutSessionResult } from '../models/CreateCheckoutSessionResult';
+import type { CreateInvoicePageArgs } from '../models/CreateInvoicePageArgs';
+import type { CreateInvoicePageResult } from '../models/CreateInvoicePageResult';
 import type { CreatePortalSessionArgs } from '../models/CreatePortalSessionArgs';
 import type { CreatePortalSessionResult } from '../models/CreatePortalSessionResult';
 import type { FindCollaborationsArgs } from '../models/FindCollaborationsArgs';
@@ -45,8 +47,12 @@ import type { InitLoadUserInviteResult } from '../models/InitLoadUserInviteResul
 import type { InitResult } from '../models/InitResult';
 import type { InviteUsersToEntityArgs } from '../models/InviteUsersToEntityArgs';
 import type { InviteUsersToEntityResult } from '../models/InviteUsersToEntityResult';
+import type { InvoiceLoadArgs } from '../models/InvoiceLoadArgs';
+import type { InvoiceLoadResult } from '../models/InvoiceLoadResult';
 import type { LoadAccessGrantArgs } from '../models/LoadAccessGrantArgs';
 import type { LoadAccessGrantResult } from '../models/LoadAccessGrantResult';
+import type { LoadBillingArgs } from '../models/LoadBillingArgs';
+import type { LoadBillingResult } from '../models/LoadBillingResult';
 import type { LoadProgressReporterTokenArgs } from '../models/LoadProgressReporterTokenArgs';
 import type { LoadProgressReporterTokenResult } from '../models/LoadProgressReporterTokenResult';
 import type { LoadTopLevelInfoArgs } from '../models/LoadTopLevelInfoArgs';
@@ -64,6 +70,8 @@ import type { RequestAccessToEntityArgs } from '../models/RequestAccessToEntityA
 import type { RequestAccessToEntityResult } from '../models/RequestAccessToEntityResult';
 import type { SearchForUserArgs } from '../models/SearchForUserArgs';
 import type { SearchForUserResult } from '../models/SearchForUserResult';
+import type { SubscriptionLoadArgs } from '../models/SubscriptionLoadArgs';
+import type { SubscriptionLoadResult } from '../models/SubscriptionLoadResult';
 import type { UnlinkAuthMethodArgs } from '../models/UnlinkAuthMethodArgs';
 import type { UpdateGrantForEntityArgs } from '../models/UpdateGrantForEntityArgs';
 import type { UpdateGrantForEntityResult } from '../models/UpdateGrantForEntityResult';
@@ -631,6 +639,103 @@ export class ApplicationService {
         });
     }
     /**
+     * Load what the user has bought, from the mirror of Stripe that commerce keeps.
+     *
+     * It never calls Stripe, so it is as fast as any page, and it is open to a user
+     * whose account is read-only, who is who needs to see why.
+     *
+     * @param requestBody The input data
+     * @returns LoadBillingResult Successful response
+     * @throws ApiError
+     */
+    public loadBilling(
+        requestBody?: LoadBillingArgs,
+    ): CancelablePromise<LoadBillingResult> {
+        return this.httpRequest.request({
+            method: 'POST',
+            url: '/load-billing',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Error response for EntityAlreadyExistsError, InvalidOAuthRequestError, InvalidOAuthGrantError`,
+                401: `Error response for ExpiredAuthTokenError, UserNotAllowedAccessToEntityError`,
+                402: `Error response for LicenseRequiredError`,
+                404: `Error response for EntityNotFoundError`,
+                406: `Error response for UnavailableGloballyError, UnavailableForComponentError, UnavailableForContextError`,
+                409: `Error response for UserAlreadyExistsButIsArchivedError, TimePlanExistsForDatePeriodCombinationError, BigPlanMilestoneAlreadyExistsForDateError, JournalExistsForDatePeriodCombinationError, ContactAlreadyExistsError, TagAlreadyExistsError, EntityIsAlreadyActiveError, EntityIsAlreadyDraftError`,
+                410: `Error response for UserNotFoundError, WorkspaceNotFoundError`,
+                422: `Error response for JSONDecodeError, InputValidationError, MultiInputValidationError, RealmDecodingError, UserAlreadyExistsError, WorkspaceAlreadyExistsError, InvalidLoginCredentialsError, InvalidLoginMethodError, AuthLinkError, InvalidAPIKeyError, AspectInSignificantUseError, UserEmailAlreadyVerifiedError, ContactInSignificantUseError, InvalidEmailAttemptVerificationStateError, EmailAttemptVerificationExpiredError, NoActiveEmailVerificationAttemptError`,
+                426: `Error response for InvalidAuthTokenError`,
+                429: `Error response for TooManyEmailVerificationAttemptsError`,
+                502: `Error response for EmailSendError`,
+            },
+        });
+    }
+    /**
+     * Get the address of Stripe's page for an invoice of the user who asks.
+     *
+     * The page shows the invoice, with its receipt and PDF, to whoever has the
+     * address, without signing in. Stripe lets the address expire, so it is asked
+     * for each time and never kept. It is open to a user whose account is
+     * read-only, as the rest of billing is.
+     *
+     * @param requestBody The input data
+     * @returns CreateInvoicePageResult Successful response
+     * @throws ApiError
+     */
+    public createInvoicePage(
+        requestBody?: CreateInvoicePageArgs,
+    ): CancelablePromise<CreateInvoicePageResult> {
+        return this.httpRequest.request({
+            method: 'POST',
+            url: '/create-invoice-page',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Error response for EntityAlreadyExistsError, InvalidOAuthRequestError, InvalidOAuthGrantError`,
+                401: `Error response for ExpiredAuthTokenError, UserNotAllowedAccessToEntityError`,
+                402: `Error response for LicenseRequiredError`,
+                404: `Error response for EntityNotFoundError`,
+                406: `Error response for UnavailableGloballyError, UnavailableForComponentError, UnavailableForContextError`,
+                409: `Error response for UserAlreadyExistsButIsArchivedError, TimePlanExistsForDatePeriodCombinationError, BigPlanMilestoneAlreadyExistsForDateError, JournalExistsForDatePeriodCombinationError, ContactAlreadyExistsError, TagAlreadyExistsError, EntityIsAlreadyActiveError, EntityIsAlreadyDraftError`,
+                410: `Error response for UserNotFoundError, WorkspaceNotFoundError`,
+                422: `Error response for JSONDecodeError, InputValidationError, MultiInputValidationError, RealmDecodingError, UserAlreadyExistsError, WorkspaceAlreadyExistsError, InvalidLoginCredentialsError, InvalidLoginMethodError, AuthLinkError, InvalidAPIKeyError, AspectInSignificantUseError, UserEmailAlreadyVerifiedError, ContactInSignificantUseError, InvalidEmailAttemptVerificationStateError, EmailAttemptVerificationExpiredError, NoActiveEmailVerificationAttemptError`,
+                426: `Error response for InvalidAuthTokenError`,
+                429: `Error response for TooManyEmailVerificationAttemptsError`,
+                502: `Error response for EmailSendError`,
+            },
+        });
+    }
+    /**
+     * Load one invoice of the user: the period it paid for, and its subscription.
+     * @param requestBody The input data
+     * @returns InvoiceLoadResult Successful response
+     * @throws ApiError
+     */
+    public invoiceLoad(
+        requestBody?: InvoiceLoadArgs,
+    ): CancelablePromise<InvoiceLoadResult> {
+        return this.httpRequest.request({
+            method: 'POST',
+            url: '/invoice-load',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Error response for EntityAlreadyExistsError, InvalidOAuthRequestError, InvalidOAuthGrantError`,
+                401: `Error response for ExpiredAuthTokenError, UserNotAllowedAccessToEntityError`,
+                402: `Error response for LicenseRequiredError`,
+                404: `Error response for EntityNotFoundError`,
+                406: `Error response for UnavailableGloballyError, UnavailableForComponentError, UnavailableForContextError`,
+                409: `Error response for UserAlreadyExistsButIsArchivedError, TimePlanExistsForDatePeriodCombinationError, BigPlanMilestoneAlreadyExistsForDateError, JournalExistsForDatePeriodCombinationError, ContactAlreadyExistsError, TagAlreadyExistsError, EntityIsAlreadyActiveError, EntityIsAlreadyDraftError`,
+                410: `Error response for UserNotFoundError, WorkspaceNotFoundError`,
+                422: `Error response for JSONDecodeError, InputValidationError, MultiInputValidationError, RealmDecodingError, UserAlreadyExistsError, WorkspaceAlreadyExistsError, InvalidLoginCredentialsError, InvalidLoginMethodError, AuthLinkError, InvalidAPIKeyError, AspectInSignificantUseError, UserEmailAlreadyVerifiedError, ContactInSignificantUseError, InvalidEmailAttemptVerificationStateError, EmailAttemptVerificationExpiredError, NoActiveEmailVerificationAttemptError`,
+                426: `Error response for InvalidAuthTokenError`,
+                429: `Error response for TooManyEmailVerificationAttemptsError`,
+                502: `Error response for EmailSendError`,
+            },
+        });
+    }
+    /**
      * Receive a delivery of Stripe's webhook, and act on the event in it, once.
      *
      * The webhooks service takes the delivery from Stripe and hands it over as it
@@ -657,6 +762,35 @@ export class ApplicationService {
         return this.httpRequest.request({
             method: 'POST',
             url: '/receive-stripe-webhook',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Error response for EntityAlreadyExistsError, InvalidOAuthRequestError, InvalidOAuthGrantError`,
+                401: `Error response for ExpiredAuthTokenError, UserNotAllowedAccessToEntityError`,
+                402: `Error response for LicenseRequiredError`,
+                404: `Error response for EntityNotFoundError`,
+                406: `Error response for UnavailableGloballyError, UnavailableForComponentError, UnavailableForContextError`,
+                409: `Error response for UserAlreadyExistsButIsArchivedError, TimePlanExistsForDatePeriodCombinationError, BigPlanMilestoneAlreadyExistsForDateError, JournalExistsForDatePeriodCombinationError, ContactAlreadyExistsError, TagAlreadyExistsError, EntityIsAlreadyActiveError, EntityIsAlreadyDraftError`,
+                410: `Error response for UserNotFoundError, WorkspaceNotFoundError`,
+                422: `Error response for JSONDecodeError, InputValidationError, MultiInputValidationError, RealmDecodingError, UserAlreadyExistsError, WorkspaceAlreadyExistsError, InvalidLoginCredentialsError, InvalidLoginMethodError, AuthLinkError, InvalidAPIKeyError, AspectInSignificantUseError, UserEmailAlreadyVerifiedError, ContactInSignificantUseError, InvalidEmailAttemptVerificationStateError, EmailAttemptVerificationExpiredError, NoActiveEmailVerificationAttemptError`,
+                426: `Error response for InvalidAuthTokenError`,
+                429: `Error response for TooManyEmailVerificationAttemptsError`,
+                502: `Error response for EmailSendError`,
+            },
+        });
+    }
+    /**
+     * Load one subscription of the user, and what it paid for.
+     * @param requestBody The input data
+     * @returns SubscriptionLoadResult Successful response
+     * @throws ApiError
+     */
+    public subscriptionLoad(
+        requestBody?: SubscriptionLoadArgs,
+    ): CancelablePromise<SubscriptionLoadResult> {
+        return this.httpRequest.request({
+            method: 'POST',
+            url: '/subscription-load',
             body: requestBody,
             mediaType: 'application/json',
             errors: {

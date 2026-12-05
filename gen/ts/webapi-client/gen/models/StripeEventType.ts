@@ -6,7 +6,7 @@
  * The type of an event in Stripe that commerce acts on.
  *
  * Stripe has many more types, and adds them over time, but the webhook endpoint
- * in infra/terraform.tf asks for exactly these (a test keeps the two together),
+ * in infra/stripe/main.tf asks for exactly these (a test keeps the two together),
  * and a delivery of any other type is ignored.
  *
  */

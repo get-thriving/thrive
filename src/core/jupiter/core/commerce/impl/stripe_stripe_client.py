@@ -194,6 +194,14 @@ class StripeStripeClient(StripeClient):
                 return StripeInvoiceId(invoice_id)
         return None
 
+    async def retrieve_invoice_page_url(
+        self, invoice_id: StripeInvoiceId
+    ) -> URL | None:
+        """Where Stripe shows an invoice to whoever paid it, with no signing in."""
+        invoice = await self._client.v1.invoices.retrieve_async(str(invoice_id))
+        url = _as_dict(invoice.to_dict()).get("hosted_invoice_url")
+        return None if url is None else URL(str(url))
+
     async def create_customer(
         self, email: EmailAddress, name: str, user_ref_id: EntityId
     ) -> StripeCustomerId:

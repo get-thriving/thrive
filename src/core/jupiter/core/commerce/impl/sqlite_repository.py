@@ -179,6 +179,18 @@ class SqliteIssuedLicenseRepository(
         result = (await self._connection.execute(query_stmt)).first()
         return None if result is None else self._row_to_entity(result)
 
+    async def find_all_for_subscription(
+        self, subscription_ref_id: EntityId
+    ) -> list[IssuedLicense]:
+        """The licenses issued for a subscription, newest first."""
+        query_stmt = (
+            select(self._table)
+            .where(self._table.c.subscription_ref_id == subscription_ref_id.as_int())
+            .order_by(self._table.c.ref_id.desc())
+        )
+        results = (await self._connection.execute(query_stmt)).all()
+        return [self._row_to_entity(result) for result in results]
+
     async def find_all_for_stripe_invoice(
         self, stripe_invoice_id: StripeInvoiceId
     ) -> list[IssuedLicense]:

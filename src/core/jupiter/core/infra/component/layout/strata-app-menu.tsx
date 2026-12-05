@@ -10,7 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
-import { UserFeature } from "@jupiter/webapi-client";
+import { JupiterCommerceBackend, UserFeature } from "@jupiter/webapi-client";
 
 import { GlobalPropertiesContext } from "#/core/config-client";
 import { ServiceLinksContext } from "#/core/infra/service-links-context";
@@ -86,6 +86,8 @@ export function StrataAppMenu() {
         gamification:
           topLevelInfo.user !== undefined &&
           isUserFeatureAvailable(topLevelInfo.user, UserFeature.GAMIFICATION),
+        billing:
+          globalProperties.commerceBackend === JupiterCommerceBackend.STRIPE,
         admin:
           topLevelInfo.user !== undefined &&
           isUserAdminAvailable(topLevelInfo.user, globalProperties),

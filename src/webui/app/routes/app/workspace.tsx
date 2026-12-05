@@ -1,6 +1,7 @@
 import {
   type Contact,
   DocsHelpSubject,
+  JupiterCommerceBackend,
   type Tag,
   UserFeature,
 } from "@jupiter/webapi-client";
@@ -14,6 +15,7 @@ import HandshakeOutlinedIcon from "@mui/icons-material/HandshakeOutlined";
 import HelpCenterIcon from "@mui/icons-material/HelpCenter";
 import SearchIcon from "@mui/icons-material/Search";
 import PolicyIcon from "@mui/icons-material/Policy";
+import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import VpnKeyIcon from "@mui/icons-material/VpnKey";
 import SportsEsportsIcon from "@mui/icons-material/SportsEsports";
 import {
@@ -427,6 +429,20 @@ export default function Workspace() {
                 </ListItemIcon>
                 <ListItemText>Settings</ListItemText>
               </MenuItem>
+              {globalProperties.commerceBackend ===
+                JupiterCommerceBackend.STRIPE && (
+                <MenuItem
+                  id="billing"
+                  to="/app/workspace/billing"
+                  component={Link}
+                  onClick={handleAccountMenuClose}
+                >
+                  <ListItemIcon>
+                    <ReceiptLongIcon />
+                  </ListItemIcon>
+                  <ListItemText>Billing</ListItemText>
+                </MenuItem>
+              )}
               {isUserAdminAvailable(loaderData.user, globalProperties) && (
                 <MenuItem
                   id="admin"

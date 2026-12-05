@@ -78,6 +78,12 @@ class NoopStripeClient(StripeClient):
         """There is no Stripe to ask."""
         raise StripeClient.NotConfiguredError(_OFF)
 
+    async def retrieve_invoice_page_url(
+        self, invoice_id: StripeInvoiceId
+    ) -> URL | None:
+        """There is no Stripe to ask."""
+        raise StripeClient.NotConfiguredError(_OFF)
+
     async def create_customer(
         self, email: EmailAddress, name: str, user_ref_id: EntityId
     ) -> StripeCustomerId:

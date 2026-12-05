@@ -107,6 +107,16 @@ class StripeClient(abc.ABC):
         """
 
     @abc.abstractmethod
+    async def retrieve_invoice_page_url(
+        self, invoice_id: StripeInvoiceId
+    ) -> URL | None:
+        """Where Stripe shows an invoice to whoever paid it, with no signing in.
+
+        The address expires, so it is asked for when it is needed. None for an
+        invoice that has no page, such as one that was never finalized.
+        """
+
+    @abc.abstractmethod
     async def create_customer(
         self, email: EmailAddress, name: str, user_ref_id: EntityId
     ) -> StripeCustomerId:
