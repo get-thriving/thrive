@@ -98,6 +98,7 @@ export async function action({ request }: ActionFunctionArgs) {
               : PriceLookupKey.HOSTED_YEARLY,
           success_url: billingUrl("?checkout=success"),
           cancel_url: billingUrl("?checkout=canceled"),
+          portal_return_url: billingUrl(),
         });
 
         // To Stripe's checkout, or to its portal for someone who already

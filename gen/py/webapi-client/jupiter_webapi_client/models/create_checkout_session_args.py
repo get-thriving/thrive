@@ -25,11 +25,13 @@ class CreateCheckoutSessionArgs:
             seats and grace of the licenses it buys.
         success_url (str): A system URL that may point at localhost.
         cancel_url (str): A system URL that may point at localhost.
+        portal_return_url (str): A system URL that may point at localhost.
     """
 
     price_lookup_key: PriceLookupKey
     success_url: str
     cancel_url: str
+    portal_return_url: str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -39,6 +41,8 @@ class CreateCheckoutSessionArgs:
 
         cancel_url = self.cancel_url
 
+        portal_return_url = self.portal_return_url
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -46,6 +50,7 @@ class CreateCheckoutSessionArgs:
                 "price_lookup_key": price_lookup_key,
                 "success_url": success_url,
                 "cancel_url": cancel_url,
+                "portal_return_url": portal_return_url,
             }
         )
 
@@ -60,10 +65,13 @@ class CreateCheckoutSessionArgs:
 
         cancel_url = d.pop("cancel_url")
 
+        portal_return_url = d.pop("portal_return_url")
+
         create_checkout_session_args = cls(
             price_lookup_key=price_lookup_key,
             success_url=success_url,
             cancel_url=cancel_url,
+            portal_return_url=portal_return_url,
         )
 
         create_checkout_session_args.additional_properties = d

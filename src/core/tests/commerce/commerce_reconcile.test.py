@@ -47,6 +47,9 @@ from jupiter.core.commerce.sub.customer.checkout_destination import (
     CheckoutDestination,
 )
 from jupiter.core.commerce.sub.customer.root import Customer, CustomerRepository
+from jupiter.core.commerce.sub.customer.stripe_checkout_session_id import (
+    StripeCheckoutSessionId,
+)
 from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
 from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
     StripeCustomerSnapshot,
@@ -229,6 +232,10 @@ class _FakeStripe(StripeClient):
         self.checkouts: list[dict[str, Any]] = []
         self.portals: list[tuple[StripeCustomerId, str]] = []
         self.canceled: list[StripeSubscriptionId] = []
+        self.previous_session_id: StripeCheckoutSessionId | None = None
+        self.checkout_in_progress = False
+        # What was asked in the course of a checkout, in the order it was asked.
+        self.calls: list[str] = []
         self.invoices_without_a_page: set[StripeInvoiceId] = set()
         self.asked_of_stripe = 0
 
@@ -259,6 +266,7 @@ class _FakeStripe(StripeClient):
         self, customer_id: StripeCustomerId | None = None
     ) -> list[StripeSubscriptionId]:
         self.asked_of_stripe += 1
+        self.calls.append("list_subscriptions")
         if customer_id is None:
             return list(self.open_subscription_ids)
         return [
@@ -292,6 +300,12 @@ class _FakeStripe(StripeClient):
         self.created_customers.append((str(email), name, user_ref_id))
         return StripeCustomerId(f"cus_Made{len(self.created_customers)}")
 
+    async def expire_open_checkout_sessions(
+        self, customer_id: StripeCustomerId
+    ) -> StripeCheckoutSessionId | None:
+        self.calls.append("expire_checkouts")
+        return self.previous_session_id
+
     async def create_checkout_session(
         self,
         customer_id: StripeCustomerId,
@@ -300,7 +314,11 @@ class _FakeStripe(StripeClient):
         licensee_name: LicenseeName | None,
         success_url: SystemUrl,
         cancel_url: SystemUrl,
+        previous_session_id: StripeCheckoutSessionId | None,
     ) -> URL:
+        self.calls.append("create_checkout")
+        if self.checkout_in_progress:
+            raise StripeClient.CheckoutInProgressError("key in use")
         self.checkouts.append(
             {
                 "customer_id": customer_id,
@@ -309,6 +327,7 @@ class _FakeStripe(StripeClient):
                 "licensee_name": licensee_name,
                 "success_url": str(success_url),
                 "cancel_url": str(cancel_url),
+                "previous_session_id": previous_session_id,
             }
         )
         return URL("https://checkout.stripe.test/session")
@@ -1022,7 +1041,29 @@ def _checkout_args(
         price_lookup_key=key,
         success_url=SystemUrl("https://app.example.com/account?paid=1"),
         cancel_url=SystemUrl("https://app.example.com/account"),
+        portal_return_url=SystemUrl("https://app.example.com/billing"),
     )
+
+
+def _at_stripe(
+    w: World,
+    customer: Customer,
+    status: SubscriptionStatus,
+    stripe_id: str = "sub_AtStripe",
+) -> None:
+    """A subscription Stripe has, whether or not the mirror has heard of it."""
+    subscription_id = StripeSubscriptionId(stripe_id)
+    w.stripe.subscriptions[subscription_id] = StripeSubscriptionSnapshot(
+        subscription_id=subscription_id,
+        customer_id=customer.stripe_customer_id,
+        status=status,
+        price_lookup_key=PriceLookupKey.HOSTED_MONTHLY,
+        current_period_end=days(30),
+        cancel_at_period_end=False,
+        licensee_name=None,
+        origin=ORIGIN,
+    )
+    w.stripe.open_subscription_ids.append(subscription_id)
 
 
 async def _checkout(w: World, user: User, args: CreateCheckoutSessionArgs) -> Any:
@@ -1057,6 +1098,7 @@ def test_a_user_who_subscribes_for_the_first_time_becomes_a_customer_and_goes_to
                 "licensee_name": LicenseeName("Ada Lovelace"),
                 "success_url": "https://app.example.com/account?paid=1",
                 "cancel_url": "https://app.example.com/account",
+                "previous_session_id": None,
             }
         ]
 
@@ -1095,7 +1137,7 @@ def test_a_user_who_already_has_a_hosted_subscription_is_sent_to_the_portal(
     async def scenario(w: World) -> None:
         user = await w.user()
         customer = await w.customer(user)
-        await w.subscription(customer, status=status)
+        _at_stripe(w, customer, status)
 
         result = await _checkout(w, user, _checkout_args())
 
@@ -1103,21 +1145,73 @@ def test_a_user_who_already_has_a_hosted_subscription_is_sent_to_the_portal(
         assert str(result.url) == "https://billing.stripe.test/session"
         assert w.stripe.checkouts == []
         assert w.stripe.portals == [
-            (customer.stripe_customer_id, "https://app.example.com/account")
+            (customer.stripe_customer_id, "https://app.example.com/billing")
         ]
 
     _run(scenario)
 
 
-def test_a_user_whose_subscription_ended_can_subscribe_again() -> None:
+@pytest.mark.parametrize(
+    "status",
+    [SubscriptionStatus.CANCELED, SubscriptionStatus.INCOMPLETE_EXPIRED],
+)
+def test_a_user_whose_subscription_ended_can_subscribe_again(
+    status: SubscriptionStatus,
+) -> None:
     async def scenario(w: World) -> None:
         user = await w.user()
         customer = await w.customer(user)
-        await w.subscription(customer, status=SubscriptionStatus.CANCELED)
+        _at_stripe(w, customer, status)
 
         result = await _checkout(w, user, _checkout_args())
 
         assert result.destination == CheckoutDestination.CHECKOUT
+
+    _run(scenario)
+
+
+def test_the_mirror_being_behind_stripe_does_not_stop_someone_subscribing_again() -> (
+    None
+):
+    async def scenario(w: World) -> None:
+        user = await w.user()
+        # Canceled at Stripe, which the mirror has not heard of yet.
+        await w.subscription(await w.customer(user), status=SubscriptionStatus.ACTIVE)
+
+        result = await _checkout(w, user, _checkout_args())
+
+        assert result.destination == CheckoutDestination.CHECKOUT
+
+    _run(scenario)
+
+
+def test_open_checkouts_are_ended_before_stripe_is_asked_what_was_bought() -> None:
+    async def scenario(w: World) -> None:
+        user = await w.user()
+        await w.customer(user)
+        w.stripe.previous_session_id = StripeCheckoutSessionId("cs_test_Before")
+
+        await _checkout(w, user, _checkout_args())
+
+        assert w.stripe.calls == [
+            "expire_checkouts",
+            "list_subscriptions",
+            "create_checkout",
+        ]
+        assert w.stripe.checkouts[0]["previous_session_id"] == StripeCheckoutSessionId(
+            "cs_test_Before"
+        )
+
+    _run(scenario)
+
+
+def test_a_second_checkout_started_at_the_same_moment_says_to_try_again() -> None:
+    async def scenario(w: World) -> None:
+        user = await w.user()
+        w.stripe.checkout_in_progress = True
+
+        with pytest.raises(InputValidationError, match="already being started"):
+            await _checkout(w, user, _checkout_args())
 
     _run(scenario)
 

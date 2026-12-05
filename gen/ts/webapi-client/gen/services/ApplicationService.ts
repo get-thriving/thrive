@@ -573,9 +573,14 @@ export class ApplicationService {
      *
      * It is open to a user whose account is read-only, since paying is how they
      * get out of it. The user becomes a customer the first time, which is what ties
-     * what they pay to them. A user who already has a hosted subscription that is
-     * not over is sent to the customer portal instead, where they can change plan
-     * or cancel, so nobody pays twice for the same thing.
+     * what they pay to them. A user who already has a subscription that is not
+     * over is sent to the customer portal instead, where they can change plan or
+     * cancel, so nobody pays twice for the same thing.
+     *
+     * To hold to that, Stripe is asked, not the mirror, which only learns of a
+     * payment when its webhook arrives. The Checkouts the user left open are ended
+     * first, so that none of them can be paid after Stripe was asked, and the new
+     * one is made so that requests arriving together don't make two.
      *
      * @param requestBody The input data
      * @returns CreateCheckoutSessionResult Successful response

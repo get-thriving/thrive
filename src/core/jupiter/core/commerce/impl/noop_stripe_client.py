@@ -2,6 +2,9 @@
 
 from jupiter.core.commerce.stripe_client import StripeClient
 from jupiter.core.commerce.stripe_origin import StripeOrigin
+from jupiter.core.commerce.sub.customer.stripe_checkout_session_id import (
+    StripeCheckoutSessionId,
+)
 from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
 from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
     StripeCustomerSnapshot,
@@ -90,6 +93,12 @@ class NoopStripeClient(StripeClient):
         """There is no Stripe to ask."""
         raise StripeClient.NotConfiguredError(_OFF)
 
+    async def expire_open_checkout_sessions(
+        self, customer_id: StripeCustomerId
+    ) -> StripeCheckoutSessionId | None:
+        """There is no Stripe to ask."""
+        raise StripeClient.NotConfiguredError(_OFF)
+
     async def create_checkout_session(
         self,
         customer_id: StripeCustomerId,
@@ -98,6 +107,7 @@ class NoopStripeClient(StripeClient):
         licensee_name: LicenseeName | None,
         success_url: SystemUrl,
         cancel_url: SystemUrl,
+        previous_session_id: StripeCheckoutSessionId | None,
     ) -> URL:
         """There is no Stripe to ask."""
         raise StripeClient.NotConfiguredError(_OFF)

@@ -1,11 +1,15 @@
 """The Stripe client that talks to Stripe."""
 
+import time
 from typing import Final, cast
 
 import stripe
 from jupiter.core.commerce.stripe_api_version import STRIPE_API_VERSION
 from jupiter.core.commerce.stripe_client import StripeClient
 from jupiter.core.commerce.stripe_origin import StripeOrigin
+from jupiter.core.commerce.sub.customer.stripe_checkout_session_id import (
+    StripeCheckoutSessionId,
+)
 from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
 from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
     StripeCustomerSnapshot,
@@ -60,6 +64,11 @@ USER_REF_ID_METADATA_KEY: Final[str] = "user_ref_id"
 INSTANCE_METADATA_KEY: Final[str] = "thrive_instance"
 ENV_METADATA_KEY: Final[str] = "thrive_env"
 UNIVERSE_METADATA_KEY: Final[str] = "thrive_universe"
+
+# For how long requests to start a Checkout share an idempotency key. Stripe
+# replays what it answered to a key for a day, failures included, so the key
+# moves on, so that a failure does not keep someone from paying for that long.
+_CHECKOUT_KEY_WINDOW_SECONDS: Final[int] = 600
 
 # How many a page of a listing asks for, which is the most Stripe gives.
 _PAGE_SIZE: Final[int] = 100
@@ -218,6 +227,30 @@ class StripeStripeClient(StripeClient):
         )
         return StripeCustomerId(str(customer.id))
 
+    async def expire_open_checkout_sessions(
+        self, customer_id: StripeCustomerId
+    ) -> StripeCheckoutSessionId | None:
+        """End the Checkouts a customer still has open, so none can be paid any more."""
+        # Newest first. A session is open for a day at most, so one page has them.
+        page = await self._client.v1.checkout.sessions.list_async(
+            params={"customer": str(customer_id), "limit": _PAGE_SIZE}
+        )
+        for session in page.data:
+            if session.status == "open":
+                await self._expire_checkout_session(str(session.id))
+        if len(page.data) == 0:
+            return None
+        return StripeCheckoutSessionId(str(page.data[0].id))
+
+    async def _expire_checkout_session(self, session_id: str) -> None:
+        try:
+            await self._client.v1.checkout.sessions.expire_async(session_id)
+        except stripe.InvalidRequestError:
+            # It was paid, or ran out, between looking and ending it.
+            session = await self._client.v1.checkout.sessions.retrieve_async(session_id)
+            if session.status == "open":
+                raise
+
     async def create_checkout_session(
         self,
         customer_id: StripeCustomerId,
@@ -226,6 +259,7 @@ class StripeStripeClient(StripeClient):
         licensee_name: LicenseeName | None,
         success_url: SystemUrl,
         cancel_url: SystemUrl,
+        previous_session_id: StripeCheckoutSessionId | None,
     ) -> URL:
         """Start a Checkout for a subscription to a price, and say where it is."""
         prices = await self._client.v1.prices.list_async(
@@ -258,9 +292,29 @@ class StripeStripeClient(StripeClient):
             # tax, and sends the receipts. What it takes away from a session
             # (automatic tax, tax ids, payment method types) is not set above.
             params["managed_payments"] = {"enabled": True}
-        session = await self._client.v1.checkout.sessions.create_async(
-            params=params  # type: ignore[arg-type]
+        # What was asked for is left out of the key on purpose: a request for
+        # something else at the same moment is then refused by Stripe, rather
+        # than becoming a second Checkout.
+        idempotency_key = "-".join(
+            [
+                "checkout",
+                str(customer_id),
+                "first" if previous_session_id is None else str(previous_session_id),
+                str(int(time.time()) // _CHECKOUT_KEY_WINDOW_SECONDS),
+            ]
         )
+        try:
+            session = await self._client.v1.checkout.sessions.create_async(
+                params=params,  # type: ignore[arg-type]
+                options={"idempotency_key": idempotency_key},
+            )
+        except stripe.IdempotencyError as err:
+            raise StripeClient.CheckoutInProgressError(str(err)) from err
+        except stripe.APIError as err:
+            # Stripe's answer to a key whose first request is still running.
+            if err.http_status == 409:
+                raise StripeClient.CheckoutInProgressError(str(err)) from err
+            raise
         if session.url is None:
             raise RuntimeError("Stripe made a Checkout Session with no URL")
         return URL(str(session.url))

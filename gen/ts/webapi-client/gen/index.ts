@@ -992,6 +992,7 @@ export type { StatsLoadRunsResult } from './models/StatsLoadRunsResult';
 export type { StatsLog } from './models/StatsLog';
 export type { StatsLogEntry } from './models/StatsLogEntry';
 export type { StripeChargeId } from './models/StripeChargeId';
+export type { StripeCheckoutSessionId } from './models/StripeCheckoutSessionId';
 export type { StripeCustomerId } from './models/StripeCustomerId';
 export type { StripeEventId } from './models/StripeEventId';
 export { StripeEventType } from './models/StripeEventType';

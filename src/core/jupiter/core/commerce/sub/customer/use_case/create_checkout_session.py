@@ -4,11 +4,12 @@ from jupiter.core.backend_blend import JupiterCommerceBackend
 from jupiter.core.commerce.service.ensure_user_customer import (
     EnsureUserCustomerService,
 )
+from jupiter.core.commerce.stripe_client import StripeClient
 from jupiter.core.commerce.sub.customer.checkout_destination import (
     CheckoutDestination,
 )
+from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
 from jupiter.core.commerce.sub.subscription.price_lookup_key import PriceLookupKey
-from jupiter.core.commerce.sub.subscription.root import SubscriptionRepository
 from jupiter.core.common.system_url import SystemUrl
 from jupiter.core.common.url import URL
 from jupiter.core.config import (
@@ -38,6 +39,9 @@ class CreateCheckoutSessionArgs(UseCaseArgsBase):
     # web UI builds them from its own address, since the WebAPI doesn't know it.
     success_url: SystemUrl
     cancel_url: SystemUrl
+    # Where the portal sends them back to, for someone who turns out to have a
+    # subscription already: neither of the above, as nothing was bought or left.
+    portal_return_url: SystemUrl
 
 
 @use_case_result
@@ -60,9 +64,14 @@ class CreateCheckoutSessionUseCase(
 
     It is open to a user whose account is read-only, since paying is how they
     get out of it. The user becomes a customer the first time, which is what ties
-    what they pay to them. A user who already has a hosted subscription that is
-    not over is sent to the customer portal instead, where they can change plan
-    or cancel, so nobody pays twice for the same thing.
+    what they pay to them. A user who already has a subscription that is not
+    over is sent to the customer portal instead, where they can change plan or
+    cancel, so nobody pays twice for the same thing.
+
+    To hold to that, Stripe is asked, not the mirror, which only learns of a
+    payment when its webhook arrives. The Checkouts the user left open are ended
+    first, so that none of them can be paid after Stripe was asked, and the new
+    one is made so that requests arriving together don't make two.
     """
 
     async def _perform_mutation(
@@ -82,20 +91,17 @@ class CreateCheckoutSessionUseCase(
             self._ports.domain_storage_engine, self._ports.stripe_client
         ).do_it(ctx, context.user)
 
-        async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-            subscriptions = await uow.get(SubscriptionRepository).find_all_for_customer(
-                customer.ref_id
-            )
-        if any(
-            subscription.channel == LicenseChannel.HOSTED
-            and not subscription.status.is_over
-            for subscription in subscriptions
-        ):
-            # The person comes back to where they would have after cancelling.
+        stripe_client = self._ports.stripe_client
+        # In this order: once nothing can be paid any more, what Stripe has is
+        # all there is.
+        previous_session_id = await stripe_client.expire_open_checkout_sessions(
+            customer.stripe_customer_id
+        )
+        if await self._has_a_live_subscription(customer.stripe_customer_id):
             return CreateCheckoutSessionResult(
                 destination=CheckoutDestination.PORTAL,
-                url=await self._ports.stripe_client.create_portal_session(
-                    customer.stripe_customer_id, args.cancel_url
+                url=await stripe_client.create_portal_session(
+                    customer.stripe_customer_id, args.portal_return_url
                 ),
             )
 
@@ -103,14 +109,31 @@ class CreateCheckoutSessionUseCase(
             licensee_name: LicenseeName | None = LicenseeName(str(context.user.name))
         except InputValidationError:
             licensee_name = None
-        return CreateCheckoutSessionResult(
-            destination=CheckoutDestination.CHECKOUT,
-            url=await self._ports.stripe_client.create_checkout_session(
+        try:
+            url = await stripe_client.create_checkout_session(
                 customer.stripe_customer_id,
                 args.price_lookup_key,
                 customer.ref_id,
                 licensee_name,
                 args.success_url,
                 args.cancel_url,
-            ),
+                previous_session_id,
+            )
+        except StripeClient.CheckoutInProgressError:
+            raise InputValidationError(
+                "A checkout is already being started. Try again in a moment."
+            ) from None
+        return CreateCheckoutSessionResult(
+            destination=CheckoutDestination.CHECKOUT, url=url
         )
+
+    async def _has_a_live_subscription(self, customer_id: StripeCustomerId) -> bool:
+        """Whether Stripe has a subscription of the customer that is not over."""
+        stripe_client = self._ports.stripe_client
+        for subscription_id in await stripe_client.list_open_subscription_ids(
+            customer_id
+        ):
+            subscription = await stripe_client.retrieve_subscription(subscription_id)
+            if not subscription.status.is_over:
+                return True
+        return False

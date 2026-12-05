@@ -42,6 +42,9 @@ from jupiter.core.commerce.stripe_client import StripeClient
 from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.commerce.stripe_webhook_route import STRIPE_WEBHOOK_ROUTE
 from jupiter.core.commerce.sub.customer.root import Customer, CustomerRepository
+from jupiter.core.commerce.sub.customer.stripe_checkout_session_id import (
+    StripeCheckoutSessionId,
+)
 from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
 from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
     StripeCustomerSnapshot,
@@ -806,7 +809,7 @@ def test_checkout_is_started_for_the_price_with_who_it_is_for_in_the_metadata() 
         assert params["lookup_keys"] == ["hosted_yearly"]
         return a_page(stripe.Price.construct_from({"id": "price_1Yearly"}, "sk"))
 
-    async def create_session(params: dict[str, Any]) -> Any:
+    async def create_session(params: dict[str, Any], options: dict[str, Any]) -> Any:
         created.append(params)
         return stripe.checkout.Session.construct_from(
             {"id": "cs_1", "url": "https://checkout.stripe.com/c/pay/cs_1"}, "sk"
@@ -825,6 +828,7 @@ def test_checkout_is_started_for_the_price_with_who_it_is_for_in_the_metadata() 
             LicenseeName("Ada"),
             SystemUrl("https://app.example.com/paid"),
             SystemUrl("https://app.example.com/account"),
+            None,
         )
     )
 
@@ -855,7 +859,7 @@ def _checkout_params(managed_payments: bool) -> dict[str, Any]:
     async def list_prices(params: dict[str, Any]) -> Any:
         return a_page(stripe.Price.construct_from({"id": "price_1Yearly"}, "sk"))
 
-    async def create_session(params: dict[str, Any]) -> Any:
+    async def create_session(params: dict[str, Any], options: dict[str, Any]) -> Any:
         created.append(params)
         return stripe.checkout.Session.construct_from(
             {"id": "cs_1", "url": "https://checkout.stripe.com/c/pay/cs_1"}, "sk"
@@ -874,6 +878,7 @@ def _checkout_params(managed_payments: bool) -> dict[str, Any]:
             None,
             SystemUrl("https://app.example.com/paid"),
             SystemUrl("https://app.example.com/account"),
+            None,
         )
     )
     return created[0]
@@ -914,8 +919,137 @@ def test_checkout_for_a_price_stripe_does_not_have_says_to_apply_terraform() -> 
                 None,
                 SystemUrl("https://app.example.com/paid"),
                 SystemUrl("https://app.example.com/account"),
+                None,
             )
         )
+
+
+def start_checkout(
+    previous: str | None,
+    price: PriceLookupKey = PriceLookupKey.HOSTED_MONTHLY,
+    error: Exception | None = None,
+) -> str:
+    """Start a Checkout, and say which idempotency key Stripe was given."""
+    keys: list[str] = []
+
+    async def list_prices(params: dict[str, Any]) -> Any:
+        return a_page(stripe.Price.construct_from({"id": "price_1"}, "sk"))
+
+    async def create_session(params: dict[str, Any], options: dict[str, Any]) -> Any:
+        keys.append(options["idempotency_key"])
+        if error is not None:
+            raise error
+        return stripe.checkout.Session.construct_from(
+            {"id": "cs_1", "url": "https://checkout.stripe.com/c/pay/cs_1"}, "sk"
+        )
+
+    client = client_with(
+        prices=SimpleNamespace(list_async=list_prices),
+        checkout=SimpleNamespace(sessions=SimpleNamespace(create_async=create_session)),
+    )
+    asyncio.run(
+        client.create_checkout_session(
+            CUSTOMER_ID,
+            price,
+            EntityId("7"),
+            None,
+            SystemUrl("https://app.example.com/paid"),
+            SystemUrl("https://app.example.com/account"),
+            None if previous is None else StripeCheckoutSessionId(previous),
+        )
+    )
+    return keys[0]
+
+
+def test_requests_for_a_checkout_made_together_share_a_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(time, "time", lambda: 1_800_000_000.0)
+
+    key = start_checkout("cs_test_Before")
+
+    # Whatever they ask for, so that Stripe refuses to make a second one.
+    assert start_checkout("cs_test_Before", PriceLookupKey.HOSTED_YEARLY) == key
+    # Once there is a newer Checkout, or enough time has passed, it is another.
+    assert start_checkout("cs_test_After") != key
+    assert start_checkout(None) != key
+    monkeypatch.setattr(time, "time", lambda: 1_800_000_600.0)
+    assert start_checkout("cs_test_Before") != key
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        stripe.IdempotencyError("other parameters", http_status=400),
+        stripe.APIError("the key is in use", http_status=409),
+    ],
+)
+def test_a_checkout_stripe_is_already_making_is_said_to_be(error: Exception) -> None:
+    with pytest.raises(StripeClient.CheckoutInProgressError):
+        start_checkout(None, error=error)
+
+
+def test_a_failure_of_stripes_is_not_taken_for_a_checkout_in_progress() -> None:
+    with pytest.raises(stripe.APIError):
+        start_checkout(None, error=stripe.APIError("broken", http_status=500))
+
+
+def expire_checkouts(
+    sessions: list[tuple[str, str]], paid_meanwhile: set[str] | None = None
+) -> tuple[StripeCheckoutSessionId | None, list[str]]:
+    """End the open Checkouts of a customer who has these, as (id, status)."""
+    expired: list[str] = []
+
+    def session(session_id: str, status: str) -> Any:
+        return stripe.checkout.Session.construct_from(
+            {"id": session_id, "status": status}, "sk"
+        )
+
+    async def list_async(params: dict[str, Any]) -> Any:
+        assert params["customer"] == str(CUSTOMER_ID)
+        return a_page(*[session(*found) for found in sessions])
+
+    async def expire_async(session_id: str) -> Any:
+        if session_id in (paid_meanwhile or set()):
+            raise stripe.InvalidRequestError("not open", None)
+        expired.append(session_id)
+
+    async def retrieve_async(session_id: str) -> Any:
+        return session(session_id, "complete")
+
+    client = client_with(
+        checkout=SimpleNamespace(
+            sessions=SimpleNamespace(
+                list_async=list_async,
+                expire_async=expire_async,
+                retrieve_async=retrieve_async,
+            )
+        )
+    )
+    latest = asyncio.run(client.expire_open_checkout_sessions(CUSTOMER_ID))
+    return latest, expired
+
+
+def test_only_the_open_checkouts_are_ended_and_the_latest_is_named() -> None:
+    latest, expired = expire_checkouts(
+        [("cs_3", "complete"), ("cs_2", "open"), ("cs_1", "expired")]
+    )
+
+    assert latest == StripeCheckoutSessionId("cs_3")
+    assert expired == ["cs_2"]
+
+
+def test_a_checkout_paid_while_it_was_being_ended_is_no_failure() -> None:
+    latest, expired = expire_checkouts(
+        [("cs_2", "open"), ("cs_1", "open")], paid_meanwhile={"cs_2"}
+    )
+
+    assert latest == StripeCheckoutSessionId("cs_2")
+    assert expired == ["cs_1"]
+
+
+def test_a_customer_with_no_checkout_has_nothing_to_end() -> None:
+    assert expire_checkouts([]) == (None, [])
 
 
 def a_subscriptions_api(status: str, cancelled: list[str]) -> Any:
@@ -1082,6 +1216,11 @@ class _FakeStripe(StripeClient):
     ) -> StripeCustomerId:
         raise NotImplementedError
 
+    async def expire_open_checkout_sessions(
+        self, customer_id: StripeCustomerId
+    ) -> StripeCheckoutSessionId | None:
+        raise NotImplementedError
+
     async def create_checkout_session(
         self,
         customer_id: StripeCustomerId,
@@ -1090,6 +1229,7 @@ class _FakeStripe(StripeClient):
         licensee_name: LicenseeName | None,
         success_url: SystemUrl,
         cancel_url: SystemUrl,
+        previous_session_id: StripeCheckoutSessionId | None,
     ) -> URL:
         raise NotImplementedError
 

@@ -11,5 +11,6 @@ export type CreateCheckoutSessionArgs = {
     price_lookup_key: PriceLookupKey;
     success_url: SystemUrl;
     cancel_url: SystemUrl;
+    portal_return_url: SystemUrl;
 };
 

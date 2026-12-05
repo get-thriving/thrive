@@ -3,6 +3,9 @@
 import abc
 
 from jupiter.core.commerce.stripe_origin import StripeOrigin
+from jupiter.core.commerce.sub.customer.stripe_checkout_session_id import (
+    StripeCheckoutSessionId,
+)
 from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
 from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
     StripeCustomerSnapshot,
@@ -40,6 +43,9 @@ class StripeClient(abc.ABC):
 
     class InvalidSignatureError(Exception):
         """A webhook delivery doesn't carry a valid Stripe signature."""
+
+    class CheckoutInProgressError(Exception):
+        """A Checkout for the same customer is being started at this very moment."""
 
     class NotConfiguredError(Exception):
         """Something asked Stripe for anything while `COMMERCE` is `noop`."""
@@ -123,6 +129,16 @@ class StripeClient(abc.ABC):
         """Make a customer for a user, with a note of whose they are and of where."""
 
     @abc.abstractmethod
+    async def expire_open_checkout_sessions(
+        self, customer_id: StripeCustomerId
+    ) -> StripeCheckoutSessionId | None:
+        """End the Checkouts a customer still has open, so none can be paid any more.
+
+        Says which Checkout was the customer's latest, ended or not, which is
+        what `create_checkout_session` asks for. None if they never had one.
+        """
+
+    @abc.abstractmethod
     async def create_checkout_session(
         self,
         customer_id: StripeCustomerId,
@@ -131,11 +147,16 @@ class StripeClient(abc.ABC):
         licensee_name: LicenseeName | None,
         success_url: SystemUrl,
         cancel_url: SystemUrl,
+        previous_session_id: StripeCheckoutSessionId | None,
     ) -> URL:
         """Start a Checkout for a subscription to a price, and say where it is.
 
         The subscription it makes carries who it is for, what price it is of and
         where it was made, in its metadata, and so does the session.
+
+        Requests made at the same moment, which saw the same previous session,
+        get one Checkout between them: the same one when they ask for the same
+        thing, and `CheckoutInProgressError` for the others.
         """
 
     @abc.abstractmethod
