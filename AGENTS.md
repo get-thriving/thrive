@@ -37,7 +37,8 @@ mise run run:srv --instance <instance-name>
 ```
 
 An instance sells nothing unless it is given a Stripe sandbox (`--stripe dev` or
-`--stripe ci`, with its keys in `secrets/stripe/<sandbox>.env`; see ADR 0024).
+`--stripe ci`, with its keys in `secrets/stripe/<sandbox>.env`; see ADR 0024). It
+also runs `stripe listen` (the Stripe CLI) into the instance's webhooks service.
 
 An instance is local (`--hosting local`, the default) and has every way of signing
 up open, as the itests need. `--hosting self-hosted` makes it a self-hosted one

@@ -527,6 +527,10 @@ export_stripe_sandbox() {
         log error "A self-hosted instance can never sell, so it has no Stripe sandbox"
         exit 1
     fi
+    if ! command -v stripe >/dev/null; then
+        log error "The Stripe CLI is needed to forward the sandbox's events to the instance: brew install stripe/stripe-cli/stripe"
+        exit 1
+    fi
     local stripe_env_file="secrets/stripe/${target}.env"
     if [[ ! -f "$stripe_env_file" ]]; then
         log error "Missing $stripe_env_file: it holds STRIPE_API_KEY and STRIPE_WEBHOOK_SECRET of the $target sandbox"
@@ -746,6 +750,13 @@ _run_dev_jupiter_webapp_with_pm2() {
     else
         webhooksPort=""
     fi
+    # `stripe listen` forwards what Stripe says about the sandbox to the webhooks service, which
+    # nothing else can do for an instance on a developer's machine.
+    local stripe_listen=""
+    if [[ -n "$stripe_sandbox" ]]; then
+        stripe_listen=true
+    fi
+    local stripeListenLogFile=../../$RUN_ROOT/$instance/stripe-listen.log
     local landingLogFile=../../$RUN_ROOT/$instance/landing.log
     local landingServerUrl=""
     if [[ -n "$landingPort" ]]; then
@@ -826,7 +837,7 @@ _run_dev_jupiter_webapp_with_pm2() {
         log info "Starting only must-run WebAPI crons locally (pass --run-all-crons to start can-skip crons too)"
     fi
 
-    pm2_base_data=$(jo instance="$instance" webapiLogFile="$webapiLogFile" webapiSqliteDbUrl="$webapiSqliteDbUrl" webapiPort="$webapiPort" webapiServerUrl="$webapiServerUrl" webapiPostgresLogFile="$webapiPostgresLogFile" webapiPostgresPort="$webapiPostgresPort" webapiPostgresDb="$webapiPostgresDb" webapiPostgresUser="$webapiPostgresUser" webapiPostgresPassword="$webapiPostgresPassword" webapiPostgresPgdataHostPath="$webapiPostgresPgdataHostPath" webapiPostgresVersion="$POSTGRES_VERSION" webapiStorageEngine="$webapi_storage_engine" jupiterTelemetry="$webapi_telemetry" webapiSearch="$webapi_search" webapiImageStore="$webapi_image_store" webapiImageStoreLocalRoot="$webapiImageStoreLocalRoot" jupiterCrm="$webapi_crm" jupiterAuthProvider="$webapi_auth_provider" jupiterHosting="$hosting" jupiterLocationResolver="$location_resolver" jupiterEmailVerificationStrategy="$email_verification_strategy" jupiterEmailSender="$webapi_email_sender" webapiPostgresDbUrl="$webapiPostgresDbUrl" webapiAlembicIniPath="$webapiAlembicIniPath" webapiAlembicMigrationsPath="$webapiAlembicMigrationsPath" webapiSqliteOnly=$webapiSqliteOnly webapiStartLocalPostgresSidecar=$webapiStartLocalPostgresSidecar webapiCronExecutionMode="$WEBAPI_CRON_EXECUTION_MODE_LOCAL" apiLogFile="$apiLogFile" apiPort="$apiPort" apiServerUrl="$apiServerUrl" webuiLogFile="$webuiLogFile" webuiPort="$webuiPort" webuiServerUrl="$webuiServerUrl" publishedLogFile="$publishedLogFile" publishedPort="$publishedPort" publishedServerUrl="$publishedServerUrl" docsLogFile="$docsLogFile" docsPort="$docsPort" docsServerUrl="$docsServerUrl" docsPublicName="$docsPublicName" docsAuthor="$docsAuthor" docsCopyright="$docsCopyright" landingLogFile="$landingLogFile" landingPort="$landingPort" landingServerUrl="$landingServerUrl" mcpLogFile="$mcpLogFile" mcpPort="$mcpPort" mcpServerUrl="$mcpServerUrl" webhooksLogFile="$webhooksLogFile" webhooksPort="$webhooksPort" webhooksServerUrl="$webhooksServerUrl")
+    pm2_base_data=$(jo instance="$instance" webapiLogFile="$webapiLogFile" webapiSqliteDbUrl="$webapiSqliteDbUrl" webapiPort="$webapiPort" webapiServerUrl="$webapiServerUrl" webapiPostgresLogFile="$webapiPostgresLogFile" webapiPostgresPort="$webapiPostgresPort" webapiPostgresDb="$webapiPostgresDb" webapiPostgresUser="$webapiPostgresUser" webapiPostgresPassword="$webapiPostgresPassword" webapiPostgresPgdataHostPath="$webapiPostgresPgdataHostPath" webapiPostgresVersion="$POSTGRES_VERSION" webapiStorageEngine="$webapi_storage_engine" jupiterTelemetry="$webapi_telemetry" webapiSearch="$webapi_search" webapiImageStore="$webapi_image_store" webapiImageStoreLocalRoot="$webapiImageStoreLocalRoot" jupiterCrm="$webapi_crm" jupiterAuthProvider="$webapi_auth_provider" jupiterHosting="$hosting" jupiterLocationResolver="$location_resolver" jupiterEmailVerificationStrategy="$email_verification_strategy" jupiterEmailSender="$webapi_email_sender" webapiPostgresDbUrl="$webapiPostgresDbUrl" webapiAlembicIniPath="$webapiAlembicIniPath" webapiAlembicMigrationsPath="$webapiAlembicMigrationsPath" webapiSqliteOnly=$webapiSqliteOnly webapiStartLocalPostgresSidecar=$webapiStartLocalPostgresSidecar webapiCronExecutionMode="$WEBAPI_CRON_EXECUTION_MODE_LOCAL" apiLogFile="$apiLogFile" apiPort="$apiPort" apiServerUrl="$apiServerUrl" webuiLogFile="$webuiLogFile" webuiPort="$webuiPort" webuiServerUrl="$webuiServerUrl" publishedLogFile="$publishedLogFile" publishedPort="$publishedPort" publishedServerUrl="$publishedServerUrl" docsLogFile="$docsLogFile" docsPort="$docsPort" docsServerUrl="$docsServerUrl" docsPublicName="$docsPublicName" docsAuthor="$docsAuthor" docsCopyright="$docsCopyright" landingLogFile="$landingLogFile" landingPort="$landingPort" landingServerUrl="$landingServerUrl" mcpLogFile="$mcpLogFile" mcpPort="$mcpPort" mcpServerUrl="$mcpServerUrl" webhooksLogFile="$webhooksLogFile" webhooksPort="$webhooksPort" webhooksServerUrl="$webhooksServerUrl" stripeListen="$stripe_listen" stripeListenLogFile="$stripeListenLogFile")
     data=$(jupiter_pm2_render_data_with_cron_apps "$pm2_base_data" "$instance" "$RUN_ROOT" "$run_all_crons")
     if [[ "$in_ci" == "dev" ]]; then
         node tasks/_resources/render-hbs.mjs tasks/_resources/pm2.config.dev.js.hbs "$data" > "$RUN_ROOT/$instance/pm2.config.js"

@@ -138,6 +138,17 @@ module.exports = {
         }
     },
 {{/if}}
+{{#if stripeListen}}
+    {
+        // Stripe's events for the sandbox, forwarded to the webhooks service. The key it listens
+        // with is STRIPE_API_KEY, which run:srv exports from the sandbox's file.
+        name: "{{instance}}:stripe-listen",
+        interpreter: "none",
+        script: "stripe",
+        args: "listen --all-snapshot --forward-to {{webhooksServerUrl}}/commerce/stripe-webhook",
+        log_file: "{{stripeListenLogFile}}",
+    },
+{{/if}}
     {
         name: "{{instance}}:webui",
         cwd: "src/webui",

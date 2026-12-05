@@ -578,6 +578,18 @@ def test_the_webhook_url_of_the_infra_config_ends_in_the_route() -> None:
     assert url.endswith(STRIPE_WEBHOOK_ROUTE)
 
 
+def test_stripe_listen_forwards_to_the_route() -> None:
+    """What local instances forward to is the route the webhooks service serves."""
+    template = (
+        Path(__file__).parents[4] / "tasks" / "_resources" / "pm2.config.dev.js.hbs"
+    ).read_text()
+
+    assert (
+        f'args: "listen --all-snapshot --forward-to {{{{webhooksServerUrl}}}}{STRIPE_WEBHOOK_ROUTE}"'
+        in template
+    )
+
+
 def test_terraform_and_the_client_talk_the_same_api_version() -> None:
     assert f'stripe_api_version = "{STRIPE_API_VERSION}"' in _stripe_module()
 
