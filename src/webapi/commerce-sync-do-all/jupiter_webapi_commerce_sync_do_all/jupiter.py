@@ -1,7 +1,6 @@
 """The Commerce sync WebAPI cron."""
 
 import asyncio
-import json
 import sys
 
 import jupiter.core
@@ -18,7 +17,6 @@ from jupiter.core.apps.crm.impl.sqlite.indexing_storage_engine import (
 from jupiter.core.apps.crm.indexing_storage_engine import CRMIndexingStorageEngine
 from jupiter.core.auth.sub.email_verification.impl.noop import NoOpEmailSender
 from jupiter.core.backend_blend import (
-    JupiterCommerceBackend,
     JupiterCrmBackend,
     JupiterTelemetry,
     JupiterWebApiImageStore,
@@ -95,7 +93,7 @@ from jupiter_webapi_commerce_sync_do_all.config import (
 async def main() -> None:
     """Application main function."""
     global_properties = build_global_properties()
-    service_properties = build_web_api_properties()
+    service_properties = build_web_api_properties(global_properties)
 
     realm_codec_registry = ModuleExplorerRealmCodecRegistry.build_from_module_root(
         jupiter.core
@@ -212,16 +210,10 @@ async def main() -> None:
 
     image_store: ImageStore
     if service_properties.image_store.backend == JupiterWebApiImageStore.GCS:
-        try:
-            credentials_info = json.loads(
-                service_properties.image_store.gcs_credentials
-            )
-        except json.JSONDecodeError:
-            raise Exception(
-                "IMAGE_STORE_GCS_CREDENTIALS is not valid service account JSON"
-            ) from None
         image_store = GcsImageStore(
-            storage.Client.from_service_account_info(credentials_info),
+            storage.Client.from_service_account_info(
+                service_properties.image_store.gcs_credentials
+            ),
             service_properties.image_store.gcs_buckets,
             global_properties.instance,
         )
@@ -232,12 +224,7 @@ async def main() -> None:
 
     location_resolver = NoOpLocationResolver()
 
-    # This cron is what hosted commerce runs hourly, so it has nothing to do
-    # without Stripe, and refuses to start rather than quietly syncing nothing.
-    if global_properties.commerce_backend != JupiterCommerceBackend.STRIPE:
-        raise Exception("The commerce sync cron needs COMMERCE=stripe")
-    if not service_properties.stripe_api_key:
-        raise Exception("STRIPE_API_KEY is required when COMMERCE=stripe")
+    # The cron's config has already made sure of COMMERCE=stripe and the key.
     # Nothing is pushed to a cron, so it has no webhook secret.
     stripe_client: StripeClient = StripeStripeClient(
         api_key=service_properties.stripe_api_key,

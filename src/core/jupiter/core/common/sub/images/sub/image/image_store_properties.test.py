@@ -63,14 +63,32 @@ def test_gcs_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     properties = ImageStoreProperties.from_env()
     assert properties.backend == JupiterWebApiImageStore.GCS
+    assert properties.gcs_credentials == {"type": "service_account"}
     bucket = properties.gcs_buckets[ImagePurpose.AVATARS]
     assert bucket.name == "jupiter-thrive-staging-avatars"
     assert bucket.public_base_url == ""
 
 
+@pytest.mark.parametrize(
+    "credentials", ["not json", "[1, 2]", '"a string"', '{"private_key": 12}']
+)
+def test_gcs_credentials_must_be_a_json_object(
+    monkeypatch: pytest.MonkeyPatch, credentials: str
+) -> None:
+    monkeypatch.setenv("WEBAPI_IMAGE_STORE", "gcs")
+    monkeypatch.setenv("IMAGE_STORE_GCS_CREDENTIALS", credentials)
+    monkeypatch.setenv(
+        "IMAGE_STORE_GCS_AVATARS_BUCKET", "jupiter-thrive-staging-avatars"
+    )
+    with pytest.raises(Exception, match="not valid service account JSON"):
+        ImageStoreProperties.from_env()
+
+
 def test_credentials_stay_out_of_the_repr(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("WEBAPI_IMAGE_STORE", "gcs")
-    monkeypatch.setenv("IMAGE_STORE_GCS_CREDENTIALS", "super-secret-key-material")
+    monkeypatch.setenv(
+        "IMAGE_STORE_GCS_CREDENTIALS", '{"private_key": "super-secret-key-material"}'
+    )
     monkeypatch.setenv(
         "IMAGE_STORE_GCS_AVATARS_BUCKET", "jupiter-thrive-staging-avatars"
     )

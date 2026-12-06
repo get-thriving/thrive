@@ -1,5 +1,6 @@
 """The settings that decide which image store to build, and how."""
 
+import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -24,8 +25,9 @@ class ImageStoreProperties:
 
     backend: JupiterWebApiImageStore
     local_root: Path
-    # A service account key, as JSON. A secret, so kept out of reprs and logs.
-    gcs_credentials: str = field(repr=False)
+    # A service account key, already parsed from the JSON it is configured as,
+    # and empty unless the store is `gcs`. A secret, so kept out of reprs and logs.
+    gcs_credentials: dict[str, str] = field(repr=False)
     gcs_buckets: dict[ImagePurpose, GcsImageBucket]
 
     @staticmethod
@@ -38,14 +40,30 @@ class ImageStoreProperties:
     def from_env() -> "ImageStoreProperties":
         """Read the settings from the environment."""
         backend = JupiterWebApiImageStore(os.getenv("WEBAPI_IMAGE_STORE", "local"))
-        gcs_credentials = cast(str, os.getenv("IMAGE_STORE_GCS_CREDENTIALS", ""))
+        gcs_credentials: dict[str, str] = {}
         gcs_buckets: dict[ImagePurpose, GcsImageBucket] = {}
 
         if backend == JupiterWebApiImageStore.GCS:
-            if not gcs_credentials:
+            raw_gcs_credentials = cast(
+                str, os.getenv("IMAGE_STORE_GCS_CREDENTIALS", "")
+            )
+            if not raw_gcs_credentials:
                 raise Exception(
                     "IMAGE_STORE_GCS_CREDENTIALS is required when WEBAPI_IMAGE_STORE=gcs"
                 )
+            try:
+                parsed_gcs_credentials = json.loads(raw_gcs_credentials)
+            except json.JSONDecodeError:
+                raise Exception(
+                    "IMAGE_STORE_GCS_CREDENTIALS is not valid service account JSON"
+                ) from None
+            if not isinstance(parsed_gcs_credentials, dict) or not all(
+                isinstance(value, str) for value in parsed_gcs_credentials.values()
+            ):
+                raise Exception(
+                    "IMAGE_STORE_GCS_CREDENTIALS is not valid service account JSON"
+                )
+            gcs_credentials = parsed_gcs_credentials
             for purpose in ImagePurpose:
                 bucket_var = f"IMAGE_STORE_GCS_{purpose.name}_BUCKET"
                 bucket_name = os.getenv(bucket_var, "")

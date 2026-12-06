@@ -22,7 +22,9 @@ from jupiter.core.application.use_case.login_local import (
 )
 from jupiter.core.auth.sub.local.password_plain import PasswordPlainWebDecoder
 from jupiter.core.backend_blend import (
+    JupiterCommerceBackend,
     JupiterCrmBackend,
+    JupiterLocationResolver,
     JupiterTelemetry,
     JupiterWebApiEmailSender,
     JupiterWebApiSearchBackend,
@@ -145,8 +147,15 @@ class JupiterWebApiProperties(ServiceProperties):
         return self.sqlite_db_url.replace("sqlite+aiosqlite", "sqlite+pysqlite")
 
 
-def build_web_api_properties() -> JupiterWebApiProperties:
-    """Build the web api properties from the environment."""
+def build_web_api_properties(
+    global_properties: JupiterGlobalProperties,
+) -> JupiterWebApiProperties:
+    """Build the web api properties from the environment.
+
+    The global properties are what decide which of the settings are needed, so
+    a setting that is needed and missing stops the process here, and what comes
+    out is something the ports can be built from without checking it again.
+    """
 
     def find_up_the_dir_tree(partial_path: Union[str, Path]) -> Path:
         last_here = None
@@ -221,6 +230,17 @@ def build_web_api_properties() -> JupiterWebApiProperties:
             "expected true or false"
         )
     stripe_managed_payments = raw_managed_payments == "true"
+
+    if global_properties.commerce_backend == JupiterCommerceBackend.STRIPE:
+        if not stripe_api_key:
+            raise Exception("STRIPE_API_KEY is required when COMMERCE=stripe")
+        if not stripe_webhook_secret:
+            raise Exception("STRIPE_WEBHOOK_SECRET is required when COMMERCE=stripe")
+    if global_properties.location_resolver == JupiterLocationResolver.GOOGLE_MAPS:
+        if not google_maps_api_key:
+            raise Exception(
+                "GOOGLE_MAPS_API_KEY is required when LOCATION_RESOLVER=google-maps"
+            )
 
     if not alembic_ini_path.is_absolute():
         alembic_ini_path = find_up_the_dir_tree(alembic_ini_path)

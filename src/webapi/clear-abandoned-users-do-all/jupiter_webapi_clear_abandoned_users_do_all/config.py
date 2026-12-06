@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Generic, TypeVar, Union, cast
 
 from jupiter.core.backend_blend import (
+    JupiterCommerceBackend,
     JupiterCrmBackend,
     JupiterTelemetry,
     JupiterWebApiSearchBackend,
@@ -57,7 +58,9 @@ class JupiterWebApiProperties(ServiceProperties):
         return self.sqlite_db_url.replace("sqlite+aiosqlite", "sqlite+pysqlite")
 
 
-def build_web_api_properties() -> JupiterWebApiProperties:
+def build_web_api_properties(
+    global_properties: JupiterGlobalProperties,
+) -> JupiterWebApiProperties:
     """Build cron service properties from the environment."""
 
     def find_up_the_dir_tree(partial_path: Union[str, Path]) -> Path:
@@ -106,6 +109,14 @@ def build_web_api_properties() -> JupiterWebApiProperties:
     execution_mode = CronExecutionMode(
         cast(str, os.getenv("WEBAPI_CRON_EXECUTION_MODE"))
     )
+
+    # Closing an account cancels its subscription, and this cron retries that
+    # when it failed, so where commerce is on it needs Stripe.
+    if (
+        global_properties.commerce_backend == JupiterCommerceBackend.STRIPE
+        and not stripe_api_key
+    ):
+        raise Exception("STRIPE_API_KEY is required when COMMERCE=stripe")
 
     if not alembic_ini_path.is_absolute():
         alembic_ini_path = find_up_the_dir_tree(alembic_ini_path)

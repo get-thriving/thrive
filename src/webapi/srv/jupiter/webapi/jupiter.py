@@ -1,7 +1,6 @@
 """The jupiter Web RPC API."""
 
 import asyncio
-import json
 import sys
 
 import jupiter.core
@@ -103,7 +102,7 @@ async def main() -> None:
     """Application main function."""
     # Load configuration
     global_properties = build_global_properties()
-    service_properties = build_web_api_properties()
+    service_properties = build_web_api_properties(global_properties)
 
     # Basic infrastructure
     realm_codec_registry = ModuleExplorerRealmCodecRegistry.build_from_module_root(
@@ -255,10 +254,6 @@ async def main() -> None:
 
     stripe_client: StripeClient
     if global_properties.commerce_backend == JupiterCommerceBackend.STRIPE:
-        if not service_properties.stripe_api_key:
-            raise Exception("STRIPE_API_KEY is required when COMMERCE=stripe")
-        if not service_properties.stripe_webhook_secret:
-            raise Exception("STRIPE_WEBHOOK_SECRET is required when COMMERCE=stripe")
         stripe_client = StripeStripeClient(
             api_key=service_properties.stripe_api_key,
             webhook_secret=service_properties.stripe_webhook_secret,
@@ -274,10 +269,6 @@ async def main() -> None:
 
     location_resolver: LocationResolver
     if global_properties.location_resolver == JupiterLocationResolver.GOOGLE_MAPS:
-        if not service_properties.google_maps_api_key:
-            raise Exception(
-                "GOOGLE_MAPS_API_KEY is required when LOCATION_RESOLVER=google-maps"
-            )
         location_resolver = GoogleMapsLocationResolver(
             service_properties.google_maps_api_key
         )
@@ -286,16 +277,10 @@ async def main() -> None:
 
     image_store: ImageStore
     if service_properties.image_store.backend == JupiterWebApiImageStore.GCS:
-        try:
-            credentials_info = json.loads(
-                service_properties.image_store.gcs_credentials
-            )
-        except json.JSONDecodeError:
-            raise Exception(
-                "IMAGE_STORE_GCS_CREDENTIALS is not valid service account JSON"
-            ) from None
         image_store = GcsImageStore(
-            storage.Client.from_service_account_info(credentials_info),
+            storage.Client.from_service_account_info(
+                service_properties.image_store.gcs_credentials
+            ),
             service_properties.image_store.gcs_buckets,
             global_properties.instance,
         )
