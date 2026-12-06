@@ -214,7 +214,10 @@ module.exports = {
           PUBLIC_NAME: "{{docsPublicName}}",
           SITE_URL: "{{docsServerUrl}}",
           AUTHOR: "{{docsAuthor}}",
-          COPYRIGHT: "{{docsCopyright}}"
+          COPYRIGHT: "{{docsCopyright}}",
+          // Material's notice about MkDocs 2.0, which this site isn't on (it is
+          // pinned below 2 in pyproject.toml).
+          NO_MKDOCS_2_WARNING: "true"
         }
     }{{#if landingPort}},
     {

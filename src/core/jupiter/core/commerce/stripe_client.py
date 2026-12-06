@@ -157,6 +157,21 @@ class StripeClient(abc.ABC):
         """Make a customer for a user, with a note of whose they are and of where."""
 
     @abc.abstractmethod
+    async def stamp_customer(self, customer_id: StripeCustomerId) -> None:
+        """Note on a customer where this deployment is, as the ones we make have.
+
+        For a customer that Checkout made, which has no metadata of its own. What
+        else is in its metadata is kept.
+        """
+
+    @abc.abstractmethod
+    async def stamp_subscription(self, subscription_id: StripeSubscriptionId) -> None:
+        """Note on a subscription where this deployment is, as the ones we make have.
+
+        What else is in its metadata is kept.
+        """
+
+    @abc.abstractmethod
     async def expire_open_checkout_sessions(
         self, customer_id: StripeCustomerId
     ) -> StripeCheckoutSessionId | None:

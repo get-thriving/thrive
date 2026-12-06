@@ -36,6 +36,13 @@ class RefreshSubscriptionMirrorService:
     self-hosted license without an account gets one. A customer we already have
     keeps its user.
 
+    What is ours but carries no stamp is stamped here, in Stripe: the customer
+    that Checkout makes for someone who buys without an account, and a
+    subscription that was made by hand. So that everything of ours says where it
+    is from, and can be found by it in Stripe's search. That is done on the
+    webhook, and again by the hourly sync for whatever failed, or was there
+    before the stamps. It never stops the mirroring: a stamp is a note for people.
+
     A subscription whose price isn't one of the catalog's wasn't made by us,
     and is left alone. So is one, or a customer, that was stamped by another
     deployment (another instance, environment or universe) that shares the
@@ -82,11 +89,38 @@ class RefreshSubscriptionMirrorService:
             )
             return None
 
+        await self._stamp_what_is_ours(snapshot, customer_snapshot)
+
         async with self._domain_storage_engine.get_unit_of_work() as uow:
             customer = await self._mirror_customer(ctx, uow, customer_snapshot)
             return await self._mirror_subscription(
                 ctx, uow, customer, snapshot, price_lookup_key
             )
+
+    async def _stamp_what_is_ours(
+        self,
+        subscription_snapshot: StripeSubscriptionSnapshot,
+        customer_snapshot: StripeCustomerSnapshot,
+    ) -> None:
+        """Say in Stripe where what we are about to mirror is from, if it doesn't."""
+        if customer_snapshot.origin is None:
+            try:
+                await self._stripe_client.stamp_customer(customer_snapshot.customer_id)
+            except Exception:
+                LOGGER.exception(
+                    "Could not stamp customer %s: the next sync tries again",
+                    customer_snapshot.customer_id,
+                )
+        if subscription_snapshot.origin is None:
+            try:
+                await self._stripe_client.stamp_subscription(
+                    subscription_snapshot.subscription_id
+                )
+            except Exception:
+                LOGGER.exception(
+                    "Could not stamp subscription %s: the next sync tries again",
+                    subscription_snapshot.subscription_id,
+                )
 
     def _is_another_deployments(self, origin: StripeOrigin | None) -> bool:
         """Whether something carries the stamp of a deployment that isn't this one."""

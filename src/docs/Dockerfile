@@ -66,6 +66,9 @@ ARG PORT=8000
 ENV HOST=0.0.0.0
 ENV PORT=$PORT
 ENV DEV_ADDR=$HOST:$PORT
+# Material's notice about MkDocs 2.0, which this site isn't on (it is pinned
+# below 2 in pyproject.toml).
+ENV NO_MKDOCS_2_WARNING=true
 EXPOSE $PORT
 
 WORKDIR /jupiter/src/docs

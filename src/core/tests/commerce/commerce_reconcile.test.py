@@ -258,6 +258,9 @@ class _FakeStripe(StripeClient):
         self.open_subscription_ids: list[StripeSubscriptionId] = []
         self.subscriptions: dict[StripeSubscriptionId, StripeSubscriptionSnapshot] = {}
         self.customers: dict[StripeCustomerId, StripeCustomerSnapshot] = {}
+        self.stamped_customers: list[StripeCustomerId] = []
+        self.stamped_subscriptions: list[StripeSubscriptionId] = []
+        self.stamp_fails = False
         self.fail_for: set[StripeSubscriptionId] = set()
         self.created_customers: list[tuple[str, str, EntityId]] = []
         self.checkouts: list[dict[str, Any]] = []
@@ -389,6 +392,16 @@ class _FakeStripe(StripeClient):
     ) -> URL:
         self.portals.append((customer_id, str(return_url)))
         return URL("https://billing.stripe.test/session")
+
+    async def stamp_customer(self, customer_id: StripeCustomerId) -> None:
+        if self.stamp_fails:
+            raise RuntimeError("Stripe is down")
+        self.stamped_customers.append(customer_id)
+
+    async def stamp_subscription(self, subscription_id: StripeSubscriptionId) -> None:
+        if self.stamp_fails:
+            raise RuntimeError("Stripe is down")
+        self.stamped_subscriptions.append(subscription_id)
 
     async def cancel_subscription(self, subscription_id: StripeSubscriptionId) -> None:
         # What Stripe does with one that is already over: nothing, and no error.
@@ -1872,6 +1885,116 @@ def test_starting_a_self_hosted_checkout_asks_stripe_for_a_session() -> None:
         assert (
             await w.customers.find_all_by_email(EmailAddress("ada@example.com")) == []
         )
+
+    _run(scenario)
+
+
+# Stamping what is ours in Stripe
+
+
+def _with_origin(
+    snapshot: StripeSubscriptionSnapshot, origin: StripeOrigin
+) -> StripeSubscriptionSnapshot:
+    """What Stripe says of a subscription, when it says it came from there."""
+    return StripeSubscriptionSnapshot(
+        subscription_id=snapshot.subscription_id,
+        customer_id=snapshot.customer_id,
+        status=snapshot.status,
+        price_lookup_key=snapshot.price_lookup_key,
+        current_period_end=snapshot.current_period_end,
+        cancel_at_period_end=snapshot.cancel_at_period_end,
+        licensee_name=snapshot.licensee_name,
+        origin=origin,
+    )
+
+
+def _stamped_snapshots(
+    w: World, customer: Customer, subscription: Subscription, *, customer_origin: Any
+) -> None:
+    """Say, in the fake Stripe, who made the customer, and that the subscription is ours."""
+    w.stripe.customers[customer.stripe_customer_id] = StripeCustomerSnapshot(
+        customer_id=customer.stripe_customer_id,
+        email=customer.email,
+        name="Ada Lovelace",
+        origin=customer_origin,
+    )
+    w.stripe.subscriptions[subscription.stripe_subscription_id] = _with_origin(
+        w.stripe.subscriptions[subscription.stripe_subscription_id], ORIGIN
+    )
+
+
+def test_a_customer_without_a_stamp_is_stamped_in_stripe() -> None:
+    async def scenario(w: World) -> None:
+        subscription = await w.subscription(await w.customer(None))
+        w.stripe.open_subscription_ids = [subscription.stripe_subscription_id]
+        w.stripe.invoices = [invoice(1, 0, 30)]
+
+        await _sync(w)
+
+        assert len(w.stripe.stamped_customers) == 1
+        assert w.stripe.stamped_subscriptions == [subscription.stripe_subscription_id]
+
+    _run(scenario)
+
+
+def test_what_already_has_a_stamp_is_not_stamped_again() -> None:
+    async def scenario(w: World) -> None:
+        customer = await w.customer(None)
+        subscription = await w.subscription(customer)
+        _stamped_snapshots(w, customer, subscription, customer_origin=ORIGIN)
+        w.stripe.open_subscription_ids = [subscription.stripe_subscription_id]
+        w.stripe.invoices = [invoice(1, 0, 30)]
+
+        await _sync(w)
+
+        assert w.stripe.stamped_customers == []
+        assert w.stripe.stamped_subscriptions == []
+
+    _run(scenario)
+
+
+def test_a_customer_of_another_deployment_is_not_stamped() -> None:
+    async def scenario(w: World) -> None:
+        customer = await w.customer(None)
+        subscription = await w.subscription(customer)
+        _stamped_snapshots(w, customer, subscription, customer_origin=OTHER_ORIGIN)
+        w.stripe.open_subscription_ids = [subscription.stripe_subscription_id]
+
+        await _sync(w)
+
+        assert w.stripe.stamped_customers == []
+
+    _run(scenario)
+
+
+def test_a_subscription_of_another_deployment_is_not_stamped() -> None:
+    async def scenario(w: World) -> None:
+        customer = await w.customer(None)
+        subscription = await w.subscription(customer)
+        w.stripe.subscriptions[subscription.stripe_subscription_id] = _with_origin(
+            w.stripe.subscriptions[subscription.stripe_subscription_id], OTHER_ORIGIN
+        )
+        w.stripe.open_subscription_ids = [subscription.stripe_subscription_id]
+
+        await _sync(w)
+
+        assert w.stripe.stamped_customers == []
+        assert w.stripe.stamped_subscriptions == []
+
+    _run(scenario)
+
+
+def test_a_stamp_that_fails_does_not_stop_the_license() -> None:
+    async def scenario(w: World) -> None:
+        user = await w.user()
+        subscription = await w.subscription(await w.customer(user))
+        w.stripe.stamp_fails = True
+        w.stripe.open_subscription_ids = [subscription.stripe_subscription_id]
+        w.stripe.invoices = [invoice(1, 0, 30)]
+
+        await _sync(w)
+
+        assert len(await w.all_issued()) == 1
 
     _run(scenario)
 

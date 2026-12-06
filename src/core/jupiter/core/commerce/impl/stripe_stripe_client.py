@@ -414,6 +414,18 @@ class StripeStripeClient(StripeClient):
         )
         return URL(str(session.url))
 
+    async def stamp_customer(self, customer_id: StripeCustomerId) -> None:
+        """Note on a customer where this deployment is."""
+        await self._client.v1.customers.update_async(
+            str(customer_id), params={"metadata": _origin_metadata(self._origin)}
+        )
+
+    async def stamp_subscription(self, subscription_id: StripeSubscriptionId) -> None:
+        """Note on a subscription where this deployment is."""
+        await self._client.v1.subscriptions.update_async(
+            str(subscription_id), params={"metadata": _origin_metadata(self._origin)}
+        )
+
     async def cancel_subscription(self, subscription_id: StripeSubscriptionId) -> None:
         """End a subscription now. One that is already over is left as it is."""
         try:

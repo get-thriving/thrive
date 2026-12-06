@@ -141,6 +141,14 @@ class NoopStripeClient(StripeClient):
         """There is no Stripe to ask."""
         raise StripeClient.NotConfiguredError(_OFF)
 
+    async def stamp_customer(self, customer_id: StripeCustomerId) -> None:
+        """There is no Stripe to ask."""
+        raise StripeClient.NotConfiguredError(_OFF)
+
+    async def stamp_subscription(self, subscription_id: StripeSubscriptionId) -> None:
+        """There is no Stripe to ask."""
+        raise StripeClient.NotConfiguredError(_OFF)
+
     async def cancel_subscription(self, subscription_id: StripeSubscriptionId) -> None:
         """There is no Stripe to ask."""
         raise StripeClient.NotConfiguredError(_OFF)

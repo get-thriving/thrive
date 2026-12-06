@@ -1269,6 +1269,47 @@ def a_subscriptions_api(status: str, cancelled: list[str]) -> Any:
     return SimpleNamespace(retrieve_async=retrieve_async, cancel_async=cancel_async)
 
 
+def an_updating_api(updated: list[tuple[str, dict[str, Any]]]) -> Any:
+    async def update_async(object_id: str, params: dict[str, Any]) -> Any:
+        updated.append((object_id, params))
+
+    return SimpleNamespace(update_async=update_async)
+
+
+def test_a_customer_is_stamped_with_where_this_deployment_is() -> None:
+    updated: list[tuple[str, dict[str, Any]]] = []
+    client = client_with(customers=an_updating_api(updated))
+
+    asyncio.run(client.stamp_customer(StripeCustomerId("cus_Checkout")))
+
+    assert updated == [
+        (
+            "cus_Checkout",
+            {
+                "metadata": {
+                    "thrive_instance": "main",
+                    "thrive_env": "local",
+                    "thrive_universe": "dev",
+                }
+            },
+        )
+    ]
+
+
+def test_a_subscription_is_stamped_with_where_this_deployment_is() -> None:
+    updated: list[tuple[str, dict[str, Any]]] = []
+    client = client_with(subscriptions=an_updating_api(updated))
+
+    asyncio.run(client.stamp_subscription(SUBSCRIPTION_ID))
+
+    assert updated[0][0] == "sub_1TestHostedMonthly"
+    assert set(updated[0][1]["metadata"]) == {
+        "thrive_instance",
+        "thrive_env",
+        "thrive_universe",
+    }
+
+
 def test_a_subscription_is_cancelled_now() -> None:
     cancelled: list[str] = []
     client = client_with(subscriptions=a_subscriptions_api("active", cancelled))
@@ -1459,6 +1500,12 @@ class _FakeStripe(StripeClient):
     async def create_portal_session(
         self, customer_id: StripeCustomerId, return_url: SystemUrl
     ) -> URL:
+        raise NotImplementedError
+
+    async def stamp_customer(self, customer_id: StripeCustomerId) -> None:
+        raise NotImplementedError
+
+    async def stamp_subscription(self, subscription_id: StripeSubscriptionId) -> None:
         raise NotImplementedError
 
     async def cancel_subscription(self, subscription_id: StripeSubscriptionId) -> None:
