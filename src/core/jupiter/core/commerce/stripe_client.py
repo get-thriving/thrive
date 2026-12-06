@@ -172,6 +172,15 @@ class StripeClient(abc.ABC):
         """
 
     @abc.abstractmethod
+    async def stamp_invoice(self, invoice_id: StripeInvoiceId) -> None:
+        """Note on an invoice where this deployment is, as the subscription's is.
+
+        Stripe makes the invoices of a subscription, and doesn't copy the
+        subscription's metadata onto them. What else is in the invoice's
+        metadata is kept.
+        """
+
+    @abc.abstractmethod
     async def expire_open_checkout_sessions(
         self, customer_id: StripeCustomerId
     ) -> StripeCheckoutSessionId | None:

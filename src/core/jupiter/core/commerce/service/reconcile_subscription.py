@@ -79,6 +79,7 @@ class ReconcileSubscriptionService:
         )
         # Oldest first, so that a later one finds the earlier ones in place.
         invoices.sort(key=lambda invoice: invoice.period_end)
+        await self._stamp_what_is_ours(invoices)
 
         issued: list[IssuedLicense] = []
         async with self._domain_storage_engine.get_unit_of_work() as uow:
@@ -128,6 +129,23 @@ class ReconcileSubscriptionService:
                     subscription.stripe_subscription_id,
                 )
         return issued
+
+    async def _stamp_what_is_ours(self, invoices: list[StripeInvoiceSnapshot]) -> None:
+        """Say in Stripe where the invoices of the subscription are from.
+
+        Stripe makes them, and doesn't copy the subscription's stamp. It is a
+        note for people, so a failure is logged, and the next run tries again.
+        """
+        for invoice in invoices:
+            if invoice.origin is not None:
+                continue
+            try:
+                await self._stripe_client.stamp_invoice(invoice.invoice_id)
+            except Exception:
+                LOGGER.exception(
+                    "Could not stamp invoice %s: the next sync tries again",
+                    invoice.invoice_id,
+                )
 
     @staticmethod
     async def _license_domain_of(

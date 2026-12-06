@@ -426,6 +426,12 @@ class StripeStripeClient(StripeClient):
             str(subscription_id), params={"metadata": _origin_metadata(self._origin)}
         )
 
+    async def stamp_invoice(self, invoice_id: StripeInvoiceId) -> None:
+        """Note on an invoice where this deployment is."""
+        await self._client.v1.invoices.update_async(
+            str(invoice_id), params={"metadata": _origin_metadata(self._origin)}
+        )
+
     async def cancel_subscription(self, subscription_id: StripeSubscriptionId) -> None:
         """End a subscription now. One that is already over is left as it is."""
         try:
@@ -536,6 +542,7 @@ def _invoice_snapshot_from(
         subscription_id=subscription_id,
         period_start=Timestamp.from_unix_timestamp(min(starts)),
         period_end=Timestamp.from_unix_timestamp(max(ends)),
+        origin=_origin_of(_as_dict(invoice.get("metadata"))),
     )
 
 

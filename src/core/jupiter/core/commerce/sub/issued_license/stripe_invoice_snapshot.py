@@ -1,5 +1,6 @@
 """A paid invoice of a subscription, as Stripe has it."""
 
+from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.commerce.sub.issued_license.stripe_invoice_id import StripeInvoiceId
 from jupiter.core.commerce.sub.subscription.stripe_subscription_id import (
     StripeSubscriptionId,
@@ -24,6 +25,9 @@ class StripeInvoiceSnapshot(CompositeValue):
     subscription_id: StripeSubscriptionId
     period_start: Timestamp
     period_end: Timestamp
+    # Where the invoice was stamped as made. None for one that carries no such
+    # note, as Stripe makes invoices and doesn't copy the subscription's.
+    origin: StripeOrigin | None
 
     def _validate(self) -> None:
         if not self.period_start < self.period_end:

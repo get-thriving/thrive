@@ -231,7 +231,12 @@ def context_at(at: Timestamp) -> DomainContext:
 
 
 def invoice(
-    number: int, start_days: float, end_days: float, *, subscription: str | None = None
+    number: int,
+    start_days: float,
+    end_days: float,
+    *,
+    subscription: str | None = None,
+    origin: StripeOrigin | None = None,
 ) -> StripeInvoiceSnapshot:
     """A paid invoice, for a period counted in days from the test's now."""
     return StripeInvoiceSnapshot(
@@ -239,6 +244,7 @@ def invoice(
         subscription_id=StripeSubscriptionId(subscription or str(SUBSCRIPTION_ID)),
         period_start=days(start_days),
         period_end=days(end_days),
+        origin=origin,
     )
 
 
@@ -260,6 +266,7 @@ class _FakeStripe(StripeClient):
         self.customers: dict[StripeCustomerId, StripeCustomerSnapshot] = {}
         self.stamped_customers: list[StripeCustomerId] = []
         self.stamped_subscriptions: list[StripeSubscriptionId] = []
+        self.stamped_invoices: list[StripeInvoiceId] = []
         self.stamp_fails = False
         self.fail_for: set[StripeSubscriptionId] = set()
         self.created_customers: list[tuple[str, str, EntityId]] = []
@@ -402,6 +409,11 @@ class _FakeStripe(StripeClient):
         if self.stamp_fails:
             raise RuntimeError("Stripe is down")
         self.stamped_subscriptions.append(subscription_id)
+
+    async def stamp_invoice(self, invoice_id: StripeInvoiceId) -> None:
+        if self.stamp_fails:
+            raise RuntimeError("Stripe is down")
+        self.stamped_invoices.append(invoice_id)
 
     async def cancel_subscription(self, subscription_id: StripeSubscriptionId) -> None:
         # What Stripe does with one that is already over: nothing, and no error.
@@ -1933,6 +1945,20 @@ def test_a_customer_without_a_stamp_is_stamped_in_stripe() -> None:
 
         assert len(w.stripe.stamped_customers) == 1
         assert w.stripe.stamped_subscriptions == [subscription.stripe_subscription_id]
+
+    _run(scenario)
+
+
+def test_an_invoice_without_a_stamp_is_stamped_in_stripe() -> None:
+    async def scenario(w: World) -> None:
+        user = await w.user()
+        subscription = await w.subscription(await w.customer(user))
+        w.stripe.open_subscription_ids = [subscription.stripe_subscription_id]
+        w.stripe.invoices = [invoice(1, 0, 30), invoice(2, -30, 0, origin=ORIGIN)]
+
+        await _sync(w)
+
+        assert w.stripe.stamped_invoices == [StripeInvoiceId("in_1")]
 
     _run(scenario)
 

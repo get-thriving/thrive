@@ -662,9 +662,18 @@ def a_page(*objects: Any, has_more: bool = False) -> Any:
     return SimpleNamespace(data=list(objects), has_more=has_more)
 
 
-def an_invoice(*lines: dict[str, Any], invoice_id: str = "in_1Test") -> Any:
+def an_invoice(
+    *lines: dict[str, Any],
+    invoice_id: str = "in_1Test",
+    metadata: dict[str, str] | None = None,
+) -> Any:
     return stripe.Invoice.construct_from(
-        {"id": invoice_id, "object": "invoice", "lines": {"data": list(lines)}},
+        {
+            "id": invoice_id,
+            "object": "invoice",
+            "lines": {"data": list(lines)},
+            "metadata": metadata or {},
+        },
         "sk_test_unused",
     )
 
@@ -701,8 +710,24 @@ def test_a_paid_invoice_is_read_as_the_period_it_bought() -> None:
             subscription_id=SUBSCRIPTION_ID,
             period_start=NOW,
             period_end=PERIOD_END,
+            origin=None,
         )
     ]
+
+
+def test_the_stamp_of_an_invoice_is_read_back() -> None:
+    snapshots = list_paid_invoices(
+        an_invoice(
+            a_line(1_800_000_000, 1_802_592_000),
+            metadata={
+                "thrive_instance": "main",
+                "thrive_env": "local",
+                "thrive_universe": "dev",
+            },
+        )
+    )
+
+    assert snapshots[0].origin == ORIGIN
 
 
 def test_the_prorations_of_a_plan_change_are_not_time_that_was_bought() -> None:
@@ -1296,6 +1321,20 @@ def test_a_customer_is_stamped_with_where_this_deployment_is() -> None:
     ]
 
 
+def test_an_invoice_is_stamped_with_where_this_deployment_is() -> None:
+    updated: list[tuple[str, dict[str, Any]]] = []
+    client = client_with(invoices=an_updating_api(updated))
+
+    asyncio.run(client.stamp_invoice(StripeInvoiceId("in_1Test")))
+
+    assert updated[0][0] == "in_1Test"
+    assert set(updated[0][1]["metadata"]) == {
+        "thrive_instance",
+        "thrive_env",
+        "thrive_universe",
+    }
+
+
 def test_a_subscription_is_stamped_with_where_this_deployment_is() -> None:
     updated: list[tuple[str, dict[str, Any]]] = []
     client = client_with(subscriptions=an_updating_api(updated))
@@ -1506,6 +1545,9 @@ class _FakeStripe(StripeClient):
         raise NotImplementedError
 
     async def stamp_subscription(self, subscription_id: StripeSubscriptionId) -> None:
+        raise NotImplementedError
+
+    async def stamp_invoice(self, invoice_id: StripeInvoiceId) -> None:
         raise NotImplementedError
 
     async def cancel_subscription(self, subscription_id: StripeSubscriptionId) -> None:
