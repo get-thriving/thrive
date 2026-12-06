@@ -59,6 +59,8 @@ STAYS_OPEN: frozenset[str] = frozenset(
         # where they fix a payment that failed.
         "CreateCheckoutSessionUseCase",
         "CreatePortalSessionUseCase",
+        # Looking at an invoice they already paid.
+        "CreateInvoicePageUseCase",
         "AdminCreateInviteUseCase",
         "AdminRemoveUserUseCase",
         "AdminRevokeInviteUseCase",

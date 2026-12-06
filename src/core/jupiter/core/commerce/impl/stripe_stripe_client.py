@@ -4,7 +4,6 @@ import time
 from typing import Final, cast
 
 import stripe
-from jupiter.core.commerce.stripe_api_version import STRIPE_API_VERSION
 from jupiter.core.commerce.stripe_client import StripeClient
 from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.commerce.sub.customer.stripe_checkout_session_id import (
@@ -94,7 +93,9 @@ class StripeStripeClient(StripeClient):
         self._webhook_secret = webhook_secret
         self._origin = origin
         self._managed_payments = managed_payments
-        self._client = stripe.StripeClient(api_key, stripe_version=STRIPE_API_VERSION)
+        self._client = stripe.StripeClient(
+            api_key, stripe_version=StripeClient.API_VERSION
+        )
 
     @property
     def origin(self) -> StripeOrigin:

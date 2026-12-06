@@ -39,7 +39,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { id } = parseParams(params, ParamsSchema);
 
   try {
-    const result = await apiClient.application.invoiceLoad({ ref_id: id });
+    const result = await apiClient.commerce.invoiceLoad({ ref_id: id });
     return { ...result, invoicePageUrl: await invoicePageUrl(apiClient, id) };
   } catch (error) {
     handleLoaderApiError(error);
@@ -53,7 +53,7 @@ async function invoicePageUrl(
   id: string,
 ): Promise<string | null> {
   try {
-    return (await apiClient.application.createInvoicePage({ ref_id: id })).url;
+    return (await apiClient.commerce.createInvoicePage({ ref_id: id })).url;
   } catch (error) {
     console.error(`Could not get Stripe's page for invoice ${id}`, error);
     return null;

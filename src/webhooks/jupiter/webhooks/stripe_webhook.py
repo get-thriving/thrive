@@ -2,13 +2,13 @@
 
 from http import HTTPStatus
 
-from jupiter.core.commerce.stripe_webhook_route import STRIPE_WEBHOOK_ROUTE
+from jupiter.core.commerce.stripe_client import StripeClient
 from jupiter.core.config import JupiterGlobalProperties
 from jupiter.framework.service.webhook.webhook import Webhook
 from jupiter.framework.service.webhook.webhook_delivery import WebhookDelivery
 from jupiter.framework.service.webhook.webhook_result import WebhookResult
 from jupiter.webhooks.config import JupiterWebhooksPorts, JupiterWebhooksProperties
-from jupiter_webapi_client.api.application.receive_stripe_webhook import (
+from jupiter_webapi_client.api.commerce.receive_stripe_webhook import (
     asyncio_detailed as receive_stripe_webhook,
 )
 from jupiter_webapi_client.models import ReceiveStripeWebhookArgs
@@ -34,7 +34,7 @@ class StripeWebhook(
     @property
     def path(self) -> str:
         """The path of the webhook."""
-        return STRIPE_WEBHOOK_ROUTE
+        return StripeClient.WEBHOOK_ROUTE
 
     async def receive(self, delivery: WebhookDelivery) -> WebhookResult:
         """Hand the delivery to the WebAPI."""

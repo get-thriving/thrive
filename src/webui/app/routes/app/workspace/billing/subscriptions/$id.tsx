@@ -47,7 +47,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { id } = parseParams(params, ParamsSchema);
 
   try {
-    return await apiClient.application.subscriptionLoad({ ref_id: id });
+    return await apiClient.commerce.subscriptionLoad({ ref_id: id });
   } catch (error) {
     handleLoaderApiError(error);
   }

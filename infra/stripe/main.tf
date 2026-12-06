@@ -24,8 +24,8 @@ terraform {
 
 locals {
   # The version of Stripe's API that commerce talks, and that the webhook
-  # endpoint renders its events as. Keep it equal to STRIPE_API_VERSION in
-  # `src/core/jupiter/core/commerce/stripe_api_version.py`, which a test checks.
+  # endpoint renders its events as. Keep it equal to `StripeClient.API_VERSION` in
+  # `src/core/jupiter/core/commerce/stripe_client.py`, which a test checks.
   stripe_api_version = "2026-11-18.endive"
 }
 
@@ -89,7 +89,7 @@ resource "stripe_price" "selfhosted_yearly" {
 }
 
 # Where Stripe pushes events: the route of the webhooks service
-# (`STRIPE_WEBHOOK_ROUTE` in `src/core/jupiter/core/commerce/stripe_webhook_route.py`)
+# (`StripeClient.WEBHOOK_ROUTE` in `src/core/jupiter/core/commerce/stripe_client.py`)
 # on the host it is served from. The host comes in as a variable, so that it isn't
 # written here, and a test keeps the path of the production one in `Config.infra`
 # equal to the route. The events are the ones commerce acts on: `StripeEventType`,

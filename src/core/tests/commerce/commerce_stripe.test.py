@@ -37,10 +37,8 @@ from jupiter.core.commerce.impl.sqlite_repository import (
     SqliteSubscriptionRepository,
 )
 from jupiter.core.commerce.impl.stripe_stripe_client import StripeStripeClient
-from jupiter.core.commerce.stripe_api_version import STRIPE_API_VERSION
 from jupiter.core.commerce.stripe_client import StripeClient
 from jupiter.core.commerce.stripe_origin import StripeOrigin
-from jupiter.core.commerce.stripe_webhook_route import STRIPE_WEBHOOK_ROUTE
 from jupiter.core.commerce.sub.customer.root import Customer, CustomerRepository
 from jupiter.core.commerce.sub.customer.stripe_checkout_session_id import (
     StripeCheckoutSessionId,
@@ -279,7 +277,7 @@ def signed_event_of_type(event_type: str) -> bytes:
         {
             "id": "evt_1TestOther",
             "object": "event",
-            "api_version": STRIPE_API_VERSION,
+            "api_version": StripeClient.API_VERSION,
             "created": 1_800_000_000,
             "livemode": False,
             "type": event_type,
@@ -578,7 +576,7 @@ def test_the_webhook_url_of_the_infra_config_ends_in_the_route() -> None:
     )
 
     assert url.startswith("https://")
-    assert url.endswith(STRIPE_WEBHOOK_ROUTE)
+    assert url.endswith(StripeClient.WEBHOOK_ROUTE)
 
 
 def test_stripe_listen_forwards_to_the_route() -> None:
@@ -588,13 +586,13 @@ def test_stripe_listen_forwards_to_the_route() -> None:
     ).read_text()
 
     assert (
-        f'args: "listen --all-snapshot --forward-to {{{{webhooksServerUrl}}}}{STRIPE_WEBHOOK_ROUTE}"'
+        f'args: "listen --all-snapshot --forward-to {{{{webhooksServerUrl}}}}{StripeClient.WEBHOOK_ROUTE}"'
         in template
     )
 
 
 def test_terraform_and_the_client_talk_the_same_api_version() -> None:
-    assert f'stripe_api_version = "{STRIPE_API_VERSION}"' in _stripe_module()
+    assert f'stripe_api_version = "{StripeClient.API_VERSION}"' in _stripe_module()
 
 
 # Only the dev sandbox is wired in for now: add "prod" and "ci" back with their

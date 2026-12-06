@@ -1286,6 +1286,7 @@ export { AuthService } from './services/AuthService';
 export { BigPlansService } from './services/BigPlansService';
 export { CalendarService } from './services/CalendarService';
 export { ChoresService } from './services/ChoresService';
+export { CommerceService } from './services/CommerceService';
 export { ContactsService } from './services/ContactsService';
 export { DocsService } from './services/DocsService';
 export { GcService } from './services/GcService';

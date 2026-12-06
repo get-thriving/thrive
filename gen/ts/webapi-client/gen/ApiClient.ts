@@ -12,6 +12,7 @@ import { AuthService } from './services/AuthService';
 import { BigPlansService } from './services/BigPlansService';
 import { CalendarService } from './services/CalendarService';
 import { ChoresService } from './services/ChoresService';
+import { CommerceService } from './services/CommerceService';
 import { ContactsService } from './services/ContactsService';
 import { DocsService } from './services/DocsService';
 import { GcService } from './services/GcService';
@@ -55,6 +56,7 @@ export class ApiClient {
     public readonly bigPlans: BigPlansService;
     public readonly calendar: CalendarService;
     public readonly chores: ChoresService;
+    public readonly commerce: CommerceService;
     public readonly contacts: ContactsService;
     public readonly docs: DocsService;
     public readonly gc: GcService;
@@ -109,6 +111,7 @@ export class ApiClient {
         this.bigPlans = new BigPlansService(this.request);
         this.calendar = new CalendarService(this.request);
         this.chores = new ChoresService(this.request);
+        this.commerce = new CommerceService(this.request);
         this.contacts = new ContactsService(this.request);
         this.docs = new DocsService(this.request);
         this.gc = new GcService(this.request);

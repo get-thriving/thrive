@@ -77,7 +77,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
 
   try {
-    return await apiClient.application.loadBilling({});
+    return await apiClient.commerce.loadBilling({});
   } catch (error) {
     handleLoaderApiError(error);
   }
@@ -91,7 +91,7 @@ export async function action({ request }: ActionFunctionArgs) {
     switch (form.intent) {
       case "subscribe-monthly":
       case "subscribe-yearly": {
-        const result = await apiClient.application.createCheckoutSession({
+        const result = await apiClient.commerce.createCheckoutSession({
           price_lookup_key:
             form.intent === "subscribe-monthly"
               ? PriceLookupKey.HOSTED_MONTHLY
@@ -107,7 +107,7 @@ export async function action({ request }: ActionFunctionArgs) {
       }
 
       case "manage-billing": {
-        const result = await apiClient.application.createPortalSession({
+        const result = await apiClient.commerce.createPortalSession({
           return_url: billingUrl(),
         });
 

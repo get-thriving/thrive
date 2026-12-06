@@ -1,6 +1,7 @@
 """The port to Stripe."""
 
 import abc
+from typing import Final
 
 from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.commerce.sub.customer.stripe_checkout_session_id import (
@@ -40,6 +41,21 @@ class StripeClient(abc.ABC):
     Everything it hands back is a plain value, so that nothing else depends on
     the SDK.
     """
+
+    # The one version of Stripe's API that everything here is written against:
+    # the client sends it with every request, and the webhook endpoint in
+    # infra/stripe/main.tf asks for the same, so that what Stripe pushes and what
+    # commerce fetches have the same shape. It is the one the pinned SDK was
+    # generated for. On it, the end of the current period lives on the
+    # subscription item and not on the subscription. Moving it is a decision:
+    # change it here and in Terraform, together with the SDK.
+    API_VERSION: Final[str] = "2026-11-18.endive"
+
+    # The route Stripe pushes its events to, served by the webhooks service. The
+    # URL of the webhook endpoint in Stripe is this on that service's host, and
+    # comes from `STRIPE_PROD_WEBHOOK_URL` in `infra/Config.infra`. A test keeps
+    # the two together.
+    WEBHOOK_ROUTE: Final[str] = "/commerce/stripe-webhook"
 
     class InvalidSignatureError(Exception):
         """A webhook delivery doesn't carry a valid Stripe signature."""
