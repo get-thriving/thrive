@@ -41,7 +41,10 @@ import {
 } from "@jupiter/core/licensing/access";
 import { LicenseUpload } from "@jupiter/core/licensing/components/license-upload";
 import { GlobalPropertiesContext } from "@jupiter/core/config-client";
-import { SELF_HOSTED_STORE_PATH } from "@jupiter/core/infra/routes";
+import {
+  SELF_HOSTED_STORE_MANAGE_PATH,
+  SELF_HOSTED_STORE_PATH,
+} from "@jupiter/core/infra/routes";
 
 const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
@@ -99,7 +102,7 @@ export default function AdminLicense() {
     useLoaderDataSafeForAnimation<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
-  const globalProperties = useContext(GlobalPropertiesContext);
+  const hostedStoreUrl = useContext(GlobalPropertiesContext).hostedGlobalDomain;
   const inputsEnabled = navigation.state === "idle";
 
   const seats = access.seats ?? current?.seats ?? null;
@@ -155,23 +158,33 @@ export default function AdminLicense() {
         </Stack>
       </StrataSection>
 
-      {access.state !== AccessState.LICENSED && (
-        <StrataSection id="license-buy-section" title="Buy a license">
-          <Typography id="license-buy-note" variant="body2">
-            A yearly license for this instance, for up to five people, comes
-            from the Thrive store. It is sent to you by email as a file: upload
-            it below.{" "}
-            <Link
-              id="license-buy-link"
-              href={`${globalProperties.hostedGlobalDomain}${SELF_HOSTED_STORE_PATH}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Open the store
-            </Link>
-          </Typography>
-        </StrataSection>
-      )}
+      <StrataSection id="license-buy-section" title="Buy or manage a license">
+        <Typography id="license-buy-note" variant="body2">
+          A yearly license for this instance, for up to five people, comes from
+          the Thrive store, as a file sent to you by email: upload it below. The
+          subscription renews every year, and each renewal sends a new file.
+        </Typography>
+        <Stack direction="row" spacing={2} useFlexGap>
+          <Link
+            id="license-buy-link"
+            href={`${hostedStoreUrl}${SELF_HOSTED_STORE_PATH}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {access.state === AccessState.LICENSED
+              ? "Open the store"
+              : "Buy a license"}
+          </Link>
+          <Link
+            id="license-manage-link"
+            href={`${hostedStoreUrl}${SELF_HOSTED_STORE_MANAGE_PATH}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Manage your subscription
+          </Link>
+        </Stack>
+      </StrataSection>
 
       <StrataSection id="license-upload-section" title="Upload a license">
         <LicenseUpload inputsEnabled={inputsEnabled} />

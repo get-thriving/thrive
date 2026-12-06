@@ -80,6 +80,10 @@ from jupiter.core.commerce.sub.customer.use_case.load_self_hosted_checkout_resul
     LoadSelfHostedCheckoutResultArgs,
     LoadSelfHostedCheckoutResultUseCase,
 )
+from jupiter.core.commerce.sub.customer.use_case.load_self_hosted_portal import (
+    LoadSelfHostedPortalArgs,
+    LoadSelfHostedPortalUseCase,
+)
 from jupiter.core.commerce.sub.customer.use_case.start_self_hosted_checkout import (
     StartSelfHostedCheckoutArgs,
     StartSelfHostedCheckoutUseCase,
@@ -1868,6 +1872,36 @@ def test_starting_a_self_hosted_checkout_asks_stripe_for_a_session() -> None:
         assert (
             await w.customers.find_all_by_email(EmailAddress("ada@example.com")) == []
         )
+
+    _run(scenario)
+
+
+# Managing the subscription
+
+
+def test_the_portal_login_is_the_one_stripe_was_set_up_with() -> None:
+    async def scenario(w: World) -> None:
+        use_case = _guest_mutation(LoadSelfHostedPortalUseCase, w)
+
+        result = await use_case._execute(
+            cast(Any, SimpleNamespace()), LoadSelfHostedPortalArgs()
+        )
+
+        assert result.login_url == URL("https://billing.stripe.test/login")
+
+    _run(scenario)
+
+
+def test_without_a_portal_login_there_is_none_to_give() -> None:
+    async def scenario(w: World) -> None:
+        w.stripe.portal_url = None
+        use_case = _guest_mutation(LoadSelfHostedPortalUseCase, w)
+
+        result = await use_case._execute(
+            cast(Any, SimpleNamespace()), LoadSelfHostedPortalArgs()
+        )
+
+        assert result.login_url is None
 
     _run(scenario)
 

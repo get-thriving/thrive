@@ -742,6 +742,8 @@ from .load_progress_reporter_token_args import LoadProgressReporterTokenArgs
 from .load_progress_reporter_token_result import LoadProgressReporterTokenResult
 from .load_self_hosted_checkout_result_args import LoadSelfHostedCheckoutResultArgs
 from .load_self_hosted_checkout_result_result import LoadSelfHostedCheckoutResultResult
+from .load_self_hosted_portal_args import LoadSelfHostedPortalArgs
+from .load_self_hosted_portal_result import LoadSelfHostedPortalResult
 from .load_top_level_info_args import LoadTopLevelInfoArgs
 from .load_top_level_info_result import LoadTopLevelInfoResult
 from .load_top_level_info_result_default_user_feature_flags import LoadTopLevelInfoResultDefaultUserFeatureFlags
@@ -2236,6 +2238,8 @@ __all__ = (
     "LoadProgressReporterTokenResult",
     "LoadSelfHostedCheckoutResultArgs",
     "LoadSelfHostedCheckoutResultResult",
+    "LoadSelfHostedPortalArgs",
+    "LoadSelfHostedPortalResult",
     "LoadTopLevelInfoArgs",
     "LoadTopLevelInfoResult",
     "LoadTopLevelInfoResultDefaultUserFeatureFlags",

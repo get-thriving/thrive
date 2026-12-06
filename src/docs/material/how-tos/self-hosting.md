@@ -348,8 +348,8 @@ tells people where the instance stands.
 To buy one:
 
 1. Open the **Buy a license** button on the [landing page](https://get-thriving.com),
-   or the link on the **Admin → License** page of your instance, which shows
-   whenever there is no license in force.
+   or the link on the **Admin → License** page of your instance, which opens
+   the store in a new tab.
 2. Enter who the license is for (it is shown on the License page) and pay on
    Stripe. There is no account to make: Stripe asks for an email address, and
    the license is sent there.
@@ -363,6 +363,10 @@ email, with a link to manage the subscription (change the card, cancel at the
 end of the period) and these same instructions. Upload each one when it comes.
 Uploading is how an instance learns of a renewal, as it never calls anyone: it
 checks the license file against a public key, so it works with no internet.
+
+To change the card or cancel at the end of the period, use **Manage your
+subscription** on the same page: it takes you to Stripe, which asks for the
+email you paid with and sends a link to it.
 
 If you lose the file, open **I already bought one** in the store and enter the
 email you paid with. If it belongs to an active subscription, the latest license

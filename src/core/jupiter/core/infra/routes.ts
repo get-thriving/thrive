@@ -10,9 +10,11 @@ export const LOGIN_PATH = "/app/lifecycle/login/local/login";
 /**
  * Where a self-hosted instance's license is bought: the store of the hosted
  * Thrive (ADR 0024). It needs no sign in, so it is under `public`. Its pages
- * are `/success` and `/license` below it.
+ * are `/success`, `/license` and `/manage` below it.
  */
 export const SELF_HOSTED_STORE_PATH = "/app/public/store/self-hosted";
+/** Sends a buyer on to Stripe's page for managing the subscription. */
+export const SELF_HOSTED_STORE_MANAGE_PATH = `${SELF_HOSTED_STORE_PATH}/manage`;
 
 /** An external calendar export, which is shared with no sign in. The external id follows. */
 export const PUBLIC_SCHEDULE_EXPORT_PATH = "/app/public/schedule/export";

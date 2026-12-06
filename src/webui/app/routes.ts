@@ -134,6 +134,10 @@ export default [
       "public/store/self-hosted/license",
       "routes/app/public/store/self-hosted-license.tsx",
     ),
+    route(
+      "public/store/self-hosted/manage",
+      "routes/app/public/store/self-hosted-manage.tsx",
+    ),
     route("oauth/authorize", "routes/app/oauth/authorize.tsx"),
     route("pick-server", "routes/app/pick-server.tsx"),
     route("lifecycle/logout", "routes/app/lifecycle/logout.tsx"),

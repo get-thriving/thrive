@@ -1416,6 +1416,14 @@ module "stripe_dev" {
 #   webhook_url = var.STRIPE_CI_WEBHOOK_URL
 # }
 
+# Where self-hosted buyers log in to the dev sandbox's customer portal, for
+# STRIPE_PORTAL_LOGIN_URL in `secrets/stripe/dev.env`:
+# `terraform output -raw stripe_dev_portal_login_url`.
+output "stripe_dev_portal_login_url" {
+  description = "Where self-hosted buyers log in to the dev Stripe sandbox's customer portal"
+  value       = module.stripe_dev.portal_login_url
+}
+
 # The signing secret of the production webhook endpoint, for STRIPE_WEBHOOK_SECRET
 # on Render: `terraform output -raw stripe_prod_webhook_secret`.
 # output "stripe_prod_webhook_secret" {

@@ -16,6 +16,8 @@ import type { LoadBillingArgs } from '../models/LoadBillingArgs';
 import type { LoadBillingResult } from '../models/LoadBillingResult';
 import type { LoadSelfHostedCheckoutResultArgs } from '../models/LoadSelfHostedCheckoutResultArgs';
 import type { LoadSelfHostedCheckoutResultResult } from '../models/LoadSelfHostedCheckoutResultResult';
+import type { LoadSelfHostedPortalArgs } from '../models/LoadSelfHostedPortalArgs';
+import type { LoadSelfHostedPortalResult } from '../models/LoadSelfHostedPortalResult';
 import type { ReceiveStripeWebhookArgs } from '../models/ReceiveStripeWebhookArgs';
 import type { ReceiveStripeWebhookResult } from '../models/ReceiveStripeWebhookResult';
 import type { StartSelfHostedCheckoutArgs } from '../models/StartSelfHostedCheckoutArgs';
@@ -157,6 +159,41 @@ export class CommerceService {
         return this.httpRequest.request({
             method: 'POST',
             url: '/load-self-hosted-checkout-result',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Error response for EntityAlreadyExistsError, InvalidOAuthRequestError, InvalidOAuthGrantError`,
+                401: `Error response for ExpiredAuthTokenError, UserNotAllowedAccessToEntityError`,
+                402: `Error response for LicenseRequiredError`,
+                404: `Error response for EntityNotFoundError`,
+                406: `Error response for UnavailableGloballyError, UnavailableForComponentError, UnavailableForContextError`,
+                409: `Error response for UserAlreadyExistsButIsArchivedError, TimePlanExistsForDatePeriodCombinationError, BigPlanMilestoneAlreadyExistsForDateError, JournalExistsForDatePeriodCombinationError, ContactAlreadyExistsError, TagAlreadyExistsError, EntityIsAlreadyActiveError, EntityIsAlreadyDraftError`,
+                410: `Error response for UserNotFoundError, WorkspaceNotFoundError`,
+                422: `Error response for JSONDecodeError, InputValidationError, MultiInputValidationError, RealmDecodingError, UserAlreadyExistsError, WorkspaceAlreadyExistsError, InvalidLoginCredentialsError, InvalidLoginMethodError, AuthLinkError, InvalidAPIKeyError, AspectInSignificantUseError, UserEmailAlreadyVerifiedError, ContactInSignificantUseError, InvalidEmailAttemptVerificationStateError, EmailAttemptVerificationExpiredError, NoActiveEmailVerificationAttemptError`,
+                426: `Error response for InvalidAuthTokenError`,
+                429: `Error response for TooManyEmailVerificationAttemptsError`,
+                502: `Error response for EmailSendError`,
+            },
+        });
+    }
+    /**
+     * Say where someone who bought a self-hosted license goes to manage it.
+     *
+     * A buyer has no account, so Stripe's own login page is the way in: it asks for
+     * the email they paid with and sends a link to it. The page is the same for
+     * everyone and holds nothing about anyone, so it is open to guests. It is the
+     * same address that the license emails carry.
+     *
+     * @param requestBody The input data
+     * @returns LoadSelfHostedPortalResult Successful response
+     * @throws ApiError
+     */
+    public loadSelfHostedPortal(
+        requestBody?: LoadSelfHostedPortalArgs,
+    ): CancelablePromise<LoadSelfHostedPortalResult> {
+        return this.httpRequest.request({
+            method: 'POST',
+            url: '/load-self-hosted-portal',
             body: requestBody,
             mediaType: 'application/json',
             errors: {

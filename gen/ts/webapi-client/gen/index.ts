@@ -624,6 +624,8 @@ export type { LoadProgressReporterTokenArgs } from './models/LoadProgressReporte
 export type { LoadProgressReporterTokenResult } from './models/LoadProgressReporterTokenResult';
 export type { LoadSelfHostedCheckoutResultArgs } from './models/LoadSelfHostedCheckoutResultArgs';
 export type { LoadSelfHostedCheckoutResultResult } from './models/LoadSelfHostedCheckoutResultResult';
+export type { LoadSelfHostedPortalArgs } from './models/LoadSelfHostedPortalArgs';
+export type { LoadSelfHostedPortalResult } from './models/LoadSelfHostedPortalResult';
 export type { LoadTopLevelInfoArgs } from './models/LoadTopLevelInfoArgs';
 export type { LoadTopLevelInfoResult } from './models/LoadTopLevelInfoResult';
 export type { Location } from './models/Location';
