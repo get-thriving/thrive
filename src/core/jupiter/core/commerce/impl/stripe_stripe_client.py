@@ -9,6 +9,9 @@ from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.commerce.sub.customer.stripe_checkout_session_id import (
     StripeCheckoutSessionId,
 )
+from jupiter.core.commerce.sub.customer.stripe_checkout_session_snapshot import (
+    StripeCheckoutSessionSnapshot,
+)
 from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
 from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
     StripeCustomerSnapshot,
@@ -83,14 +86,18 @@ class StripeStripeClient(StripeClient):
         webhook_secret: str | None,
         origin: StripeOrigin,
         managed_payments: bool,
+        portal_login_url: URL | None,
     ) -> None:
         """Constructor.
 
         The crons have no webhook secret, as nothing is pushed to them.
         `managed_payments` makes Stripe the merchant of record of what Checkout
         sells, which has to be activated on the Stripe account first.
+        `portal_login_url` is the portal's login page, which self-hosted buyers
+        are sent to.
         """
         self._webhook_secret = webhook_secret
+        self._portal_login_url = portal_login_url
         self._origin = origin
         self._managed_payments = managed_payments
         self._client = stripe.StripeClient(
@@ -101,6 +108,11 @@ class StripeStripeClient(StripeClient):
     def origin(self) -> StripeOrigin:
         """Where this deployment is, which is what it stamps on what it makes."""
         return self._origin
+
+    @property
+    def portal_login_url(self) -> URL | None:
+        """Where Stripe lets anyone log in to the portal with just their email."""
+        return self._portal_login_url
 
     def construct_event(
         self, payload: bytes, signature_header: str | None
@@ -263,14 +275,7 @@ class StripeStripeClient(StripeClient):
         previous_session_id: StripeCheckoutSessionId | None,
     ) -> URL:
         """Start a Checkout for a subscription to a price, and say where it is."""
-        prices = await self._client.v1.prices.list_async(
-            params={"lookup_keys": [price_lookup_key.value], "active": True, "limit": 1}
-        )
-        if len(prices.data) == 0:
-            raise RuntimeError(
-                f"Stripe has no price with the lookup key {price_lookup_key.value}: "
-                "has the catalog been applied with Terraform?"
-            )
+        price_id = await self._active_price_id(price_lookup_key)
         origin_metadata = _origin_metadata(self._origin)
         metadata = {
             CUSTOMER_REF_ID_METADATA_KEY: str(customer_ref_id),
@@ -282,7 +287,7 @@ class StripeStripeClient(StripeClient):
         params: dict[str, object] = {
             "mode": "subscription",
             "customer": str(customer_id),
-            "line_items": [{"price": str(prices.data[0].id), "quantity": 1}],
+            "line_items": [{"price": price_id, "quantity": 1}],
             "success_url": str(success_url),
             "cancel_url": str(cancel_url),
             "metadata": origin_metadata,
@@ -319,6 +324,86 @@ class StripeStripeClient(StripeClient):
         if session.url is None:
             raise RuntimeError("Stripe made a Checkout Session with no URL")
         return URL(str(session.url))
+
+    async def create_self_hosted_checkout_session(
+        self,
+        licensee_name: LicenseeName,
+        success_url: SystemUrl,
+        cancel_url: SystemUrl,
+    ) -> URL:
+        """Start a Checkout for a self-hosted license, and say where it is."""
+        price_lookup_key = PriceLookupKey.SELFHOSTED_YEARLY
+        price_id = await self._active_price_id(price_lookup_key)
+        origin_metadata = _origin_metadata(self._origin)
+        params: dict[str, object] = {
+            "mode": "subscription",
+            "line_items": [{"price": price_id, "quantity": 1}],
+            "success_url": _with_session_id(success_url),
+            "cancel_url": str(cancel_url),
+            "metadata": {
+                PRICE_LOOKUP_KEY_METADATA_KEY: price_lookup_key.value,
+                **origin_metadata,
+            },
+            "subscription_data": {
+                "metadata": {
+                    PRICE_LOOKUP_KEY_METADATA_KEY: price_lookup_key.value,
+                    LICENSEE_NAME_METADATA_KEY: str(licensee_name),
+                    **origin_metadata,
+                }
+            },
+        }
+        if self._managed_payments:
+            params["managed_payments"] = {"enabled": True}
+        # No idempotency key: nobody has paid until a session is completed, and
+        # someone may well buy for two instances, so two sessions are fine.
+        session = await self._client.v1.checkout.sessions.create_async(
+            params=params  # type: ignore[arg-type]
+        )
+        if session.url is None:
+            raise RuntimeError("Stripe made a Checkout Session with no URL")
+        return URL(str(session.url))
+
+    async def retrieve_checkout_session(
+        self, session_id: StripeCheckoutSessionId
+    ) -> StripeCheckoutSessionSnapshot | None:
+        """The Checkout session as Stripe has it now, or None if there is none."""
+        try:
+            session = await self._client.v1.checkout.sessions.retrieve_async(
+                str(session_id)
+            )
+        except stripe.InvalidRequestError as err:
+            if err.code == "resource_missing":
+                return None
+            raise
+        body = _as_dict(session.to_dict())
+        metadata = _as_dict(body.get("metadata"))
+        subscription_id = _id_of(body.get("subscription"))
+        return StripeCheckoutSessionSnapshot(
+            session_id=session_id,
+            is_paid=body.get("status") == "complete"
+            and body.get("payment_status") in ("paid", "no_payment_required"),
+            subscription_id=(
+                None
+                if subscription_id is None
+                else StripeSubscriptionId(subscription_id)
+            ),
+            price_lookup_key=_catalog_lookup_key_of(
+                metadata.get(PRICE_LOOKUP_KEY_METADATA_KEY)
+            ),
+            origin=_origin_of(metadata),
+        )
+
+    async def _active_price_id(self, price_lookup_key: PriceLookupKey) -> str:
+        """The id Stripe has for the active price with this lookup key."""
+        prices = await self._client.v1.prices.list_async(
+            params={"lookup_keys": [price_lookup_key.value], "active": True, "limit": 1}
+        )
+        if len(prices.data) == 0:
+            raise RuntimeError(
+                f"Stripe has no price with the lookup key {price_lookup_key.value}: "
+                "has the catalog been applied with Terraform?"
+            )
+        return str(prices.data[0].id)
 
     async def create_portal_session(
         self, customer_id: StripeCustomerId, return_url: SystemUrl
@@ -452,6 +537,13 @@ def _customer_snapshot_from(customer_object: object) -> StripeCustomerSnapshot:
         name=None if name is None else str(name),
         origin=_origin_of(_as_dict(customer.get("metadata"))),
     )
+
+
+def _with_session_id(success_url: SystemUrl) -> str:
+    """The success URL with the id of the session added, for Stripe to fill in."""
+    url = str(success_url)
+    separator = "&" if "?" in url else "?"
+    return f"{url}{separator}session_id={{CHECKOUT_SESSION_ID}}"
 
 
 def _origin_metadata(origin: StripeOrigin) -> dict[str, str]:

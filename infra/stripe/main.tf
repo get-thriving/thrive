@@ -37,12 +37,14 @@ resource "stripe_product" "thrive" {
   tax_code    = "txcd_10103000"
 }
 
-# Its tax code is left for the self-hosted store (PR 6) to choose: a license for
-# software you run yourself isn't the same thing as a hosted account.
+# A license for software you run yourself is downloadable software, not a hosted
+# account, and it is for personal use too. Managed Payments refuses to start a
+# checkout for a product without a tax code.
 resource "stripe_product" "thrive_self_hosted" {
   name        = "Thrive Self-hosted"
   description = "A license for a Thrive instance you run yourself."
   type        = "service"
+  tax_code    = "txcd_10202000"
 }
 
 resource "stripe_price" "hosted_monthly" {

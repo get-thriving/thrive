@@ -5,6 +5,9 @@ from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.commerce.sub.customer.stripe_checkout_session_id import (
     StripeCheckoutSessionId,
 )
+from jupiter.core.commerce.sub.customer.stripe_checkout_session_snapshot import (
+    StripeCheckoutSessionSnapshot,
+)
 from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
 from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
     StripeCustomerSnapshot,
@@ -44,6 +47,11 @@ class NoopStripeClient(StripeClient):
     def origin(self) -> StripeOrigin:
         """There is nothing to stamp when commerce is off."""
         raise StripeClient.NotConfiguredError(_OFF)
+
+    @property
+    def portal_login_url(self) -> URL | None:
+        """There is no portal when commerce is off."""
+        return None
 
     def construct_event(
         self, payload: bytes, signature_header: str | None
@@ -109,6 +117,21 @@ class NoopStripeClient(StripeClient):
         cancel_url: SystemUrl,
         previous_session_id: StripeCheckoutSessionId | None,
     ) -> URL:
+        """There is no Stripe to ask."""
+        raise StripeClient.NotConfiguredError(_OFF)
+
+    async def create_self_hosted_checkout_session(
+        self,
+        licensee_name: LicenseeName,
+        success_url: SystemUrl,
+        cancel_url: SystemUrl,
+    ) -> URL:
+        """There is no Stripe to ask."""
+        raise StripeClient.NotConfiguredError(_OFF)
+
+    async def retrieve_checkout_session(
+        self, session_id: StripeCheckoutSessionId
+    ) -> StripeCheckoutSessionSnapshot | None:
         """There is no Stripe to ask."""
         raise StripeClient.NotConfiguredError(_OFF)
 

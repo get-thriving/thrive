@@ -10,12 +10,15 @@ from jupiter.core.backend_blend import (
     JupiterCommerceBackend,
     JupiterCrmBackend,
     JupiterTelemetry,
+    JupiterWebApiEmailSender,
     JupiterWebApiSearchBackend,
     JupiterWebApiStorageEngine,
 )
+from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.common.sub.images.sub.image.image_store_properties import (
     ImageStoreProperties,
 )
+from jupiter.core.common.url import URL, URLDatabaseDecoder
 from jupiter.core.config import (
     JupiterComponentProperties,
     JupiterGlobalProperties,
@@ -48,9 +51,16 @@ class JupiterWebApiProperties(ServiceProperties):
     auth_token_secret: str
     sentry_dsn: str
     resend_api_key: str
+    resend_from_email: EmailAddress
+    # What sends the emails of the licenses it issues, which it must, since
+    # renewals of self-hosted ones are emailed from here too.
+    email_sender_backend: JupiterWebApiEmailSender
     algolia_app_id: str
     algolia_write_api_key: str
     stripe_api_key: str
+    # The login page of Stripe's customer portal, which the license emails
+    # point self-hosted buyers to. Left out of them when it isn't set.
+    stripe_portal_login_url: URL | None
 
     @property
     def sync_sqlite_db_url(self) -> str:
@@ -97,6 +107,16 @@ def build_web_api_properties(
     auth_token_secret = cast(str, os.getenv("AUTH_TOKEN_SECRET"))
     sentry_dsn = cast(str, os.getenv("SENTRY_DSN"))
     resend_api_key = cast(str, os.getenv("RESEND_API_KEY", ""))
+    resend_from_email = EmailAddress(cast(str, os.getenv("RESEND_FROM_EMAIL", "")))
+    email_sender_backend = JupiterWebApiEmailSender(
+        cast(str, os.getenv("WEBAPI_EMAIL_SENDER", "noop"))
+    )
+    raw_portal_login_url = os.getenv("STRIPE_PORTAL_LOGIN_URL", "").strip()
+    stripe_portal_login_url = (
+        URLDatabaseDecoder().from_raw_str(raw_portal_login_url)
+        if raw_portal_login_url
+        else None
+    )
     algolia_app_id = cast(str, os.getenv("ALGOLIA_APP_ID"))
     algolia_write_api_key = cast(str, os.getenv("ALGOLIA_WRITE_API_KEY"))
     stripe_api_key = cast(str, os.getenv("STRIPE_API_KEY"))
@@ -116,6 +136,15 @@ def build_web_api_properties(
         raise Exception("The commerce sync cron needs COMMERCE=stripe")
     if not stripe_api_key:
         raise Exception("STRIPE_API_KEY is required when COMMERCE=stripe")
+    if email_sender_backend == JupiterWebApiEmailSender.RESEND:
+        if not resend_api_key:
+            raise Exception(
+                "RESEND_API_KEY is required when WEBAPI_EMAIL_SENDER=resend"
+            )
+        if not str(resend_from_email):
+            raise Exception(
+                "RESEND_FROM_EMAIL is required when WEBAPI_EMAIL_SENDER=resend"
+            )
 
     if not alembic_ini_path.is_absolute():
         alembic_ini_path = find_up_the_dir_tree(alembic_ini_path)
@@ -136,9 +165,12 @@ def build_web_api_properties(
         alembic_migrations_path=alembic_migrations_path,
         auth_token_secret=auth_token_secret,
         resend_api_key=resend_api_key,
+        resend_from_email=resend_from_email,
+        email_sender_backend=email_sender_backend,
         algolia_app_id=algolia_app_id,
         algolia_write_api_key=algolia_write_api_key,
         stripe_api_key=stripe_api_key,
+        stripe_portal_login_url=stripe_portal_login_url,
     )
 
 

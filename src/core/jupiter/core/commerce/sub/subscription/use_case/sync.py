@@ -2,6 +2,9 @@
 
 import logging
 
+from jupiter.core.commerce.service.deliver_issued_licenses import (
+    DeliverIssuedLicensesService,
+)
 from jupiter.core.commerce.service.reconcile_subscription import (
     ReconcileSubscriptionService,
 )
@@ -33,6 +36,8 @@ class SyncSubscriptionsUseCase(
     changed. This is what catches anything it missed: a delivery that kept
     failing until Stripe gave up, or a renewal while the service was down.
     Reconciling is idempotent, so what the webhook already did is not done twice.
+    Emailing the licenses of self-hosted buyers is retried here too, for the ones
+    whose email failed.
 
     One subscription failing must not keep the others from being looked at, so
     each is tried on its own, and the failure is logged.
@@ -53,6 +58,11 @@ class SyncSubscriptionsUseCase(
             self._ports.stripe_client,
             self._global_properties.license_signing_key,
         )
+        deliver = DeliverIssuedLicensesService(
+            self._ports.domain_storage_engine,
+            self._ports.email_sender,
+            self._ports.stripe_client,
+        )
 
         subscription_ids = await self._ports.stripe_client.list_open_subscription_ids()
         LOGGER.info("sync_subscriptions starting count=%d", len(subscription_ids))
@@ -64,6 +74,8 @@ class SyncSubscriptionsUseCase(
                 if subscription is None:
                     continue
                 issued += len(await reconcile.do_it(ctx, subscription))
+                # Also what an earlier email failed to send.
+                await deliver.do_it(ctx, subscription)
             except Exception:
                 failed += 1
                 LOGGER.exception(

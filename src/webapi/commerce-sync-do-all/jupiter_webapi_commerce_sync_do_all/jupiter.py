@@ -15,10 +15,13 @@ from jupiter.core.apps.crm.impl.sqlite.indexing_storage_engine import (
     SqliteCRMIndexingStorageEngine,
 )
 from jupiter.core.apps.crm.indexing_storage_engine import CRMIndexingStorageEngine
+from jupiter.core.auth.sub.email_verification.email_sender import EmailSender
 from jupiter.core.auth.sub.email_verification.impl.noop import NoOpEmailSender
+from jupiter.core.auth.sub.email_verification.impl.resend import ResendEmailSender
 from jupiter.core.backend_blend import (
     JupiterCrmBackend,
     JupiterTelemetry,
+    JupiterWebApiEmailSender,
     JupiterWebApiImageStore,
     JupiterWebApiSearchBackend,
     JupiterWebApiStorageEngine,
@@ -206,7 +209,14 @@ async def main() -> None:
     else:
         crm = NoOpCRM(deployment=deployment)
 
-    email_sender = NoOpEmailSender(env=global_properties.env)
+    email_sender: EmailSender
+    if service_properties.email_sender_backend == JupiterWebApiEmailSender.RESEND:
+        email_sender = ResendEmailSender(
+            api_key=service_properties.resend_api_key,
+            from_email=service_properties.resend_from_email,
+        )
+    else:
+        email_sender = NoOpEmailSender(env=global_properties.env)
 
     image_store: ImageStore
     if service_properties.image_store.backend == JupiterWebApiImageStore.GCS:
@@ -230,6 +240,7 @@ async def main() -> None:
         api_key=service_properties.stripe_api_key,
         webhook_secret=None,
         managed_payments=False,
+        portal_login_url=service_properties.stripe_portal_login_url,
         origin=StripeOrigin(
             instance=global_properties.instance,
             env=global_properties.env,

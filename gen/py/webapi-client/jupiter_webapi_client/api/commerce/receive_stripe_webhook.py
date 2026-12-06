@@ -126,7 +126,8 @@ def sync_detailed(
 
     An event only says that something changed, so the work is always to read the
     subscription it names from Stripe, mirror it, and reconcile it, which issues
-    the licenses its payments are due. A refund is the exception: it revokes the
+    the licenses its payments are due, and emails a self-hosted buyer theirs. A refund is the exception:
+    it revokes the
     license that was issued for the invoice it paid. An event that was already
     handled does nothing, as Stripe delivers some more than once. It is marked
     handled only after all that was done, so that when anything fails the
@@ -170,7 +171,8 @@ def sync(
 
     An event only says that something changed, so the work is always to read the
     subscription it names from Stripe, mirror it, and reconcile it, which issues
-    the licenses its payments are due. A refund is the exception: it revokes the
+    the licenses its payments are due, and emails a self-hosted buyer theirs. A refund is the exception:
+    it revokes the
     license that was issued for the invoice it paid. An event that was already
     handled does nothing, as Stripe delivers some more than once. It is marked
     handled only after all that was done, so that when anything fails the
@@ -209,7 +211,8 @@ async def asyncio_detailed(
 
     An event only says that something changed, so the work is always to read the
     subscription it names from Stripe, mirror it, and reconcile it, which issues
-    the licenses its payments are due. A refund is the exception: it revokes the
+    the licenses its payments are due, and emails a self-hosted buyer theirs. A refund is the exception:
+    it revokes the
     license that was issued for the invoice it paid. An event that was already
     handled does nothing, as Stripe delivers some more than once. It is marked
     handled only after all that was done, so that when anything fails the
@@ -251,7 +254,8 @@ async def asyncio(
 
     An event only says that something changed, so the work is always to read the
     subscription it names from Stripe, mirror it, and reconcile it, which issues
-    the licenses its payments are due. A refund is the exception: it revokes the
+    the licenses its payments are due, and emails a self-hosted buyer theirs. A refund is the exception:
+    it revokes the
     license that was issued for the invoice it paid. An event that was already
     handled does nothing, as Stripe delivers some more than once. It is marked
     handled only after all that was done, so that when anything fails the

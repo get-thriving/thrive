@@ -510,7 +510,8 @@ export_dev_license_signing_key() {
 
 # The Stripe sandbox an instance sells through (ADR 0024), from `secrets/stripe/<target>.env`: its
 # STRIPE_API_KEY, the STRIPE_WEBHOOK_SECRET `stripe listen` prints for it, and
-# STRIPE_MANAGED_PAYMENTS if the sandbox has Managed Payments activated. Only the sandboxes (dev,
+# STRIPE_MANAGED_PAYMENTS if the sandbox has Managed Payments activated, and STRIPE_PORTAL_LOGIN_URL
+# if the license emails should point at the portal's login page. Only the sandboxes (dev,
 # ci) can be chosen, never production, and never for an instance that is self-hosted, which can
 # never sell. Empty means the instance sells nothing.
 export_stripe_sandbox() {

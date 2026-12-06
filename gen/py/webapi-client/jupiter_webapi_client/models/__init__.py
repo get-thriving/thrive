@@ -351,6 +351,8 @@ from .docs_find_shared_doc_entry import DocsFindSharedDocEntry
 from .docs_find_shared_result import DocsFindSharedResult
 from .docs_help_subject import DocsHelpSubject
 from .eisen import Eisen
+from .email_my_license_args import EmailMyLicenseArgs
+from .email_my_license_result import EmailMyLicenseResult
 from .email_task import EmailTask
 from .email_task_archive_args import EmailTaskArchiveArgs
 from .email_task_archive_service_result import EmailTaskArchiveServiceResult
@@ -689,6 +691,7 @@ from .key_habits_streaks_home_widget_properties_kind import KeyHabitsStreaksHome
 from .keyboard_action import KeyboardAction
 from .license_channel import LicenseChannel
 from .license_domain import LicenseDomain
+from .license_file import LicenseFile
 from .license_holder_kind import LicenseHolderKind
 from .license_source import LicenseSource
 from .license_status import LicenseStatus
@@ -737,6 +740,8 @@ from .load_billing_args import LoadBillingArgs
 from .load_billing_result import LoadBillingResult
 from .load_progress_reporter_token_args import LoadProgressReporterTokenArgs
 from .load_progress_reporter_token_result import LoadProgressReporterTokenResult
+from .load_self_hosted_checkout_result_args import LoadSelfHostedCheckoutResultArgs
+from .load_self_hosted_checkout_result_result import LoadSelfHostedCheckoutResultResult
 from .load_top_level_info_args import LoadTopLevelInfoArgs
 from .load_top_level_info_result import LoadTopLevelInfoResult
 from .load_top_level_info_result_default_user_feature_flags import LoadTopLevelInfoResultDefaultUserFeatureFlags
@@ -1101,6 +1106,7 @@ from .search_mutation_log_record import SearchMutationLogRecord
 from .search_mutation_log_status import SearchMutationLogStatus
 from .search_mutation_requeue_do_all_args import SearchMutationRequeueDoAllArgs
 from .search_result import SearchResult
+from .self_hosted_checkout_state import SelfHostedCheckoutState
 from .slack_task import SlackTask
 from .slack_task_archive_args import SlackTaskArchiveArgs
 from .slack_task_archive_service_result import SlackTaskArchiveServiceResult
@@ -1165,6 +1171,8 @@ from .smart_list_update_args import SmartListUpdateArgs
 from .smart_list_update_args_icon import SmartListUpdateArgsIcon
 from .smart_list_update_args_name import SmartListUpdateArgsName
 from .smart_list_update_result import SmartListUpdateResult
+from .start_self_hosted_checkout_args import StartSelfHostedCheckoutArgs
+from .start_self_hosted_checkout_result import StartSelfHostedCheckoutResult
 from .stats_do_all_args import StatsDoAllArgs
 from .stats_do_args import StatsDoArgs
 from .stats_load_runs_args import StatsLoadRunsArgs
@@ -1851,6 +1859,8 @@ __all__ = (
     "DocUpdateArgsParentDirRefId",
     "DocUpdateResult",
     "Eisen",
+    "EmailMyLicenseArgs",
+    "EmailMyLicenseResult",
     "EmailTask",
     "EmailTaskArchiveArgs",
     "EmailTaskArchiveServiceResult",
@@ -2185,6 +2195,7 @@ __all__ = (
     "KeyHabitsStreaksHomeWidgetPropertiesKind",
     "LicenseChannel",
     "LicenseDomain",
+    "LicenseFile",
     "LicenseHolderKind",
     "LicenseSource",
     "LicenseStatus",
@@ -2223,6 +2234,8 @@ __all__ = (
     "LoadBillingResult",
     "LoadProgressReporterTokenArgs",
     "LoadProgressReporterTokenResult",
+    "LoadSelfHostedCheckoutResultArgs",
+    "LoadSelfHostedCheckoutResultResult",
     "LoadTopLevelInfoArgs",
     "LoadTopLevelInfoResult",
     "LoadTopLevelInfoResultDefaultUserFeatureFlags",
@@ -2579,6 +2592,7 @@ __all__ = (
     "SearchMutationLogStatus",
     "SearchMutationRequeueDoAllArgs",
     "SearchResult",
+    "SelfHostedCheckoutState",
     "SlackTask",
     "SlackTaskArchiveArgs",
     "SlackTaskArchiveServiceResult",
@@ -2641,6 +2655,8 @@ __all__ = (
     "SmartListUpdateArgsIcon",
     "SmartListUpdateArgsName",
     "SmartListUpdateResult",
+    "StartSelfHostedCheckoutArgs",
+    "StartSelfHostedCheckoutResult",
     "StatsDoAllArgs",
     "StatsDoArgs",
     "StatsLoadRunsArgs",

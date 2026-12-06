@@ -43,6 +43,9 @@ from jupiter.core.commerce.sub.customer.root import Customer, CustomerRepository
 from jupiter.core.commerce.sub.customer.stripe_checkout_session_id import (
     StripeCheckoutSessionId,
 )
+from jupiter.core.commerce.sub.customer.stripe_checkout_session_snapshot import (
+    StripeCheckoutSessionSnapshot,
+)
 from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
 from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
     StripeCustomerSnapshot,
@@ -184,6 +187,7 @@ def real_client(managed_payments: bool = False) -> StripeStripeClient:
         webhook_secret=WEBHOOK_SECRET,
         origin=ORIGIN,
         managed_payments=managed_payments,
+        portal_login_url=None,
     )
 
 
@@ -515,6 +519,13 @@ def test_the_hosted_product_has_the_tax_code_of_personal_use_saas() -> None:
     assert 'tax_code    = "txcd_10103000"' in products["thrive"]
 
 
+def test_the_self_hosted_product_has_the_tax_code_of_personal_use_downloads() -> None:
+    """Without one Managed Payments refuses to start a checkout for the license."""
+    products = _terraform_resources("stripe_product")
+
+    assert 'tax_code    = "txcd_10202000"' in products["thrive_self_hosted"]
+
+
 def test_every_price_says_whether_tax_is_on_top_of_it() -> None:
     """Managed Payments adds tax by default: the price says so explicitly."""
     prices = _terraform_resources("stripe_price")
@@ -556,6 +567,19 @@ def test_the_noop_client_does_not_sell() -> None:
         asyncio.run(client.find_fully_refunded_invoice(StripeChargeId("ch_1")))
     with pytest.raises(StripeClient.NotConfiguredError):
         asyncio.run(client.cancel_subscription(SUBSCRIPTION_ID))
+    with pytest.raises(StripeClient.NotConfiguredError):
+        asyncio.run(
+            client.create_self_hosted_checkout_session(
+                LicenseeName("The Smiths"),
+                SystemUrl("https://app.example.com/paid"),
+                SystemUrl("https://app.example.com/store"),
+            )
+        )
+    with pytest.raises(StripeClient.NotConfiguredError):
+        asyncio.run(
+            client.retrieve_checkout_session(StripeCheckoutSessionId("cs_test_1"))
+        )
+    assert client.portal_login_url is None
 
 
 def test_the_webhook_endpoint_asks_for_the_events_commerce_handles() -> None:
@@ -849,6 +873,189 @@ def test_checkout_is_started_for_the_price_with_who_it_is_for_in_the_metadata() 
             },
         }
     ]
+
+
+def self_hosted_checkout(managed_payments: bool = False) -> dict[str, Any]:
+    """The parameters of the Checkout the client starts for a self-hosted license."""
+    created: list[dict[str, Any]] = []
+
+    async def list_prices(params: dict[str, Any]) -> Any:
+        assert params["lookup_keys"] == ["selfhosted_yearly"]
+        return a_page(stripe.Price.construct_from({"id": "price_1SelfHosted"}, "sk"))
+
+    async def create_session(params: dict[str, Any]) -> Any:
+        created.append(params)
+        return stripe.checkout.Session.construct_from(
+            {"id": "cs_1", "url": "https://checkout.stripe.com/c/pay/cs_1"}, "sk"
+        )
+
+    client = client_with(
+        managed_payments,
+        prices=SimpleNamespace(list_async=list_prices),
+        checkout=SimpleNamespace(sessions=SimpleNamespace(create_async=create_session)),
+    )
+    url = asyncio.run(
+        client.create_self_hosted_checkout_session(
+            LicenseeName("The Smiths"),
+            SystemUrl("https://app.example.com/store/self-hosted/success"),
+            SystemUrl("https://app.example.com/store/self-hosted"),
+        )
+    )
+    assert str(url) == "https://checkout.stripe.com/c/pay/cs_1"
+    assert len(created) == 1
+    return created[0]
+
+
+def test_a_self_hosted_checkout_has_no_customer_and_says_who_the_license_is_for() -> (
+    None
+):
+    params = self_hosted_checkout()
+
+    assert params == {
+        "mode": "subscription",
+        "line_items": [{"price": "price_1SelfHosted", "quantity": 1}],
+        "success_url": (
+            "https://app.example.com/store/self-hosted/success"
+            "?session_id={CHECKOUT_SESSION_ID}"
+        ),
+        "cancel_url": "https://app.example.com/store/self-hosted",
+        "metadata": {"price_lookup_key": "selfhosted_yearly", **TAGS},
+        "subscription_data": {
+            "metadata": {
+                "price_lookup_key": "selfhosted_yearly",
+                "licensee_name": "The Smiths",
+                **TAGS,
+            }
+        },
+    }
+
+
+def test_a_self_hosted_checkout_is_sent_back_with_the_session_id_after_a_query() -> (
+    None
+):
+    created: list[dict[str, Any]] = []
+
+    async def list_prices(params: dict[str, Any]) -> Any:
+        return a_page(stripe.Price.construct_from({"id": "price_1SelfHosted"}, "sk"))
+
+    async def create_session(params: dict[str, Any]) -> Any:
+        created.append(params)
+        return stripe.checkout.Session.construct_from(
+            {"id": "cs_1", "url": "https://checkout.stripe.com/c/pay/cs_1"}, "sk"
+        )
+
+    client = client_with(
+        prices=SimpleNamespace(list_async=list_prices),
+        checkout=SimpleNamespace(sessions=SimpleNamespace(create_async=create_session)),
+    )
+    asyncio.run(
+        client.create_self_hosted_checkout_session(
+            LicenseeName("The Smiths"),
+            SystemUrl("https://app.example.com/success?from=store"),
+            SystemUrl("https://app.example.com/store"),
+        )
+    )
+
+    assert created[0]["success_url"] == (
+        "https://app.example.com/success?from=store&session_id={CHECKOUT_SESSION_ID}"
+    )
+
+
+def test_a_self_hosted_checkout_asks_for_managed_payments_when_it_is_on() -> None:
+    assert self_hosted_checkout(True)["managed_payments"] == {"enabled": True}
+    assert "managed_payments" not in self_hosted_checkout(False)
+
+
+def a_checkout_session(**changes: Any) -> Any:
+    body: dict[str, Any] = {
+        "id": "cs_test_1",
+        "status": "complete",
+        "payment_status": "paid",
+        "subscription": "sub_1Test",
+        "metadata": {"price_lookup_key": "selfhosted_yearly", **TAGS},
+    }
+    return stripe.checkout.Session.construct_from({**body, **changes}, "sk")
+
+
+def read_checkout_session(session: Any) -> Any:
+    async def retrieve(session_id: str) -> Any:
+        assert session_id == "cs_test_1"
+        if isinstance(session, Exception):
+            raise session
+        return session
+
+    client = client_with(
+        checkout=SimpleNamespace(sessions=SimpleNamespace(retrieve_async=retrieve)),
+    )
+    return asyncio.run(
+        client.retrieve_checkout_session(StripeCheckoutSessionId("cs_test_1"))
+    )
+
+
+def test_a_paid_checkout_session_is_read_into_values() -> None:
+    snapshot = read_checkout_session(a_checkout_session())
+
+    assert snapshot.is_paid is True
+    assert snapshot.subscription_id == StripeSubscriptionId("sub_1Test")
+    assert snapshot.price_lookup_key == PriceLookupKey.SELFHOSTED_YEARLY
+    assert snapshot.origin == ORIGIN
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"status": "open"},
+        {"status": "expired"},
+        {"payment_status": "unpaid"},
+    ],
+    ids=["still open", "expired", "unpaid"],
+)
+def test_a_checkout_session_that_was_not_completed_and_paid_is_not_paid(
+    changes: dict[str, Any],
+) -> None:
+    assert read_checkout_session(a_checkout_session(**changes)).is_paid is False
+
+
+def test_a_checkout_session_with_nothing_to_pay_is_paid() -> None:
+    session = a_checkout_session(payment_status="no_payment_required")
+
+    assert read_checkout_session(session).is_paid is True
+
+
+def test_a_checkout_session_that_carries_no_note_of_ours_reads_as_unstamped() -> None:
+    snapshot = read_checkout_session(a_checkout_session(metadata={}, subscription=None))
+
+    assert snapshot.price_lookup_key is None
+    assert snapshot.origin is None
+    assert snapshot.subscription_id is None
+
+
+def test_a_checkout_session_stripe_does_not_have_is_none() -> None:
+    error = stripe.InvalidRequestError(
+        "No such checkout session", param="id", code="resource_missing"
+    )
+
+    assert read_checkout_session(error) is None
+
+
+def test_any_other_failure_to_read_a_checkout_session_is_raised() -> None:
+    error = stripe.InvalidRequestError("Bad", param="id", code="parameter_invalid")
+
+    with pytest.raises(stripe.InvalidRequestError):
+        read_checkout_session(error)
+
+
+def test_the_client_says_where_the_portal_login_page_is() -> None:
+    assert real_client().portal_login_url is None
+    client = StripeStripeClient(
+        api_key="sk_test_unused",
+        webhook_secret=None,
+        origin=ORIGIN,
+        managed_payments=False,
+        portal_login_url=URL("https://billing.stripe.com/p/login/test_abc"),
+    )
+
+    assert str(client.portal_login_url) == "https://billing.stripe.com/p/login/test_abc"
 
 
 def _checkout_params(managed_payments: bool) -> dict[str, Any]:
@@ -1152,6 +1359,7 @@ class _FakeStripe(StripeClient):
         return ORIGIN
 
     def __init__(self) -> None:
+        self.portal_url: URL | None = None
         self.subscription = StripeSubscriptionSnapshot(
             subscription_id=SUBSCRIPTION_ID,
             customer_id=CUSTOMER_ID,
@@ -1175,6 +1383,23 @@ class _FakeStripe(StripeClient):
         self, payload: bytes, signature_header: str | None
     ) -> StripeWebhookEvent | None:
         return real_client().construct_event(payload, signature_header)
+
+    @property
+    def portal_login_url(self) -> URL | None:
+        return self.portal_url
+
+    async def create_self_hosted_checkout_session(
+        self,
+        licensee_name: LicenseeName,
+        success_url: SystemUrl,
+        cancel_url: SystemUrl,
+    ) -> URL:
+        raise NotImplementedError
+
+    async def retrieve_checkout_session(
+        self, session_id: StripeCheckoutSessionId
+    ) -> StripeCheckoutSessionSnapshot | None:
+        raise NotImplementedError
 
     async def retrieve_subscription(
         self, subscription_id: StripeSubscriptionId
@@ -1269,7 +1494,9 @@ class World:
         use_case._ports = cast(  # type: ignore[misc]
             Any,
             SimpleNamespace(
-                domain_storage_engine=_Engine(self.uow), stripe_client=self.stripe
+                domain_storage_engine=_Engine(self.uow),
+                stripe_client=self.stripe,
+                email_sender=SimpleNamespace(),
             ),
         )
         use_case._global_properties = cast(  # type: ignore[misc]

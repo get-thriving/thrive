@@ -7,6 +7,9 @@ from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.commerce.sub.customer.stripe_checkout_session_id import (
     StripeCheckoutSessionId,
 )
+from jupiter.core.commerce.sub.customer.stripe_checkout_session_snapshot import (
+    StripeCheckoutSessionSnapshot,
+)
 from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
 from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
     StripeCustomerSnapshot,
@@ -74,6 +77,15 @@ class StripeClient(abc.ABC):
         What it reads back carries its own stamp, and commerce leaves alone what
         was stamped by another deployment. Raises `NotConfiguredError` while
         `COMMERCE` is `noop`.
+        """
+
+    @property
+    @abc.abstractmethod
+    def portal_login_url(self) -> URL | None:
+        """Where Stripe lets anyone log in to the portal with just their email.
+
+        It is how a self-hosted buyer, who has no account here, reaches their
+        subscription. None where it isn't set, and while `COMMERCE` is `noop`.
         """
 
     @abc.abstractmethod
@@ -174,6 +186,28 @@ class StripeClient(abc.ABC):
         get one Checkout between them: the same one when they ask for the same
         thing, and `CheckoutInProgressError` for the others.
         """
+
+    @abc.abstractmethod
+    async def create_self_hosted_checkout_session(
+        self,
+        licensee_name: LicenseeName,
+        success_url: SystemUrl,
+        cancel_url: SystemUrl,
+    ) -> URL:
+        """Start a Checkout for a self-hosted license, and say where it is.
+
+        The buyer has no account, so there is no customer yet: Checkout asks for
+        their email and makes one. The subscription it makes carries the name the
+        license is for and where it was made, in its metadata, and so does the
+        session. The success URL is sent back to with `session_id` added to it,
+        which is how the success page finds the session.
+        """
+
+    @abc.abstractmethod
+    async def retrieve_checkout_session(
+        self, session_id: StripeCheckoutSessionId
+    ) -> StripeCheckoutSessionSnapshot | None:
+        """The Checkout session as Stripe has it now, or None if there is none."""
 
     @abc.abstractmethod
     async def create_portal_session(

@@ -1,5 +1,6 @@
 """Resend email sender for verification codes."""
 
+import base64
 import logging
 
 import httpx
@@ -8,6 +9,7 @@ from jupiter.core.auth.sub.email_verification.verification_code_plain import (
     VerificationCodePlain,
 )
 from jupiter.core.common.email_address import EmailAddress
+from jupiter.core.common.email_attachment import EmailAttachment
 
 _RESEND_API_URL = "https://api.resend.com/emails"
 
@@ -33,7 +35,7 @@ class ResendEmailSender(EmailSender):
     ) -> None:
         """Send a verification email through Resend."""
         code = verification_code.code_raw
-        payload = {
+        payload: dict[str, object] = {
             "from": str(self._from_email),
             "to": [str(email_address)],
             "subject": "Verify your Thrive email address",
@@ -44,6 +46,36 @@ class ResendEmailSender(EmailSender):
             ),
         }
 
+        await self._post(email_address, payload)
+
+    async def send_message(
+        self,
+        email_address: EmailAddress,
+        subject: str,
+        html_body: str,
+        attachments: list[EmailAttachment],
+    ) -> None:
+        """Send a message with files attached through Resend."""
+        payload: dict[str, object] = {
+            "from": str(self._from_email),
+            "to": [str(email_address)],
+            "subject": subject,
+            "html": html_body,
+        }
+        if len(attachments) > 0:
+            payload["attachments"] = [
+                {
+                    "filename": attachment.file_name,
+                    "content": base64.b64encode(attachment.text.encode()).decode(),
+                }
+                for attachment in attachments
+            ]
+        await self._post(email_address, payload)
+
+    async def _post(
+        self, email_address: EmailAddress, payload: dict[str, object]
+    ) -> None:
+        """Hand a message to Resend, and fail if it doesn't take it."""
         async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.post(
                 _RESEND_API_URL,

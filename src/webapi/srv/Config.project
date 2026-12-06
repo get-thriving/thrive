@@ -20,6 +20,8 @@ GOOGLE_MAPS_API_KEY=FAKEFAKE
 STRIPE_API_KEY=FAKEFAKE
 STRIPE_WEBHOOK_SECRET=FAKEFAKE
 STRIPE_MANAGED_PAYMENTS=false
+# Where self-hosted buyers log in to Stripe's customer portal (Terraform's portal_login_url). Left empty, the license emails leave it out.
+STRIPE_PORTAL_LOGIN_URL=
 
 RESEND_API_KEY=FAKEFAKE
 RESEND_FROM_EMAIL=Thrive <onboarding@resend.dev>

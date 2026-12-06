@@ -49,6 +49,10 @@ class IssuedLicense(LeafSupportEntity):
     token: LicenseTokenText
     jti: LicenseJti
     revoked_at: Timestamp | None
+    # When the file was last emailed to the buyer, for a self-hosted license: by
+    # the delivery that follows issuing it, or by the buyer asking for it. None
+    # until it was, which is what tells delivery it still has something to send.
+    last_emailed_at: Timestamp | None
 
     @staticmethod
     @create_entity_action
@@ -78,6 +82,7 @@ class IssuedLicense(LeafSupportEntity):
             token=token,
             jti=jti,
             revoked_at=None,
+            last_emailed_at=None,
         )
 
     @update_entity_action
@@ -86,6 +91,11 @@ class IssuedLicense(LeafSupportEntity):
         if self.revoked_at is not None:
             return self
         return self._new_version(ctx, revoked_at=ctx.action_timestamp)
+
+    @update_entity_action
+    def mark_emailed(self, ctx: DomainContext) -> "IssuedLicense":
+        """Note that the file was just emailed to the buyer."""
+        return self._new_version(ctx, last_emailed_at=ctx.action_timestamp)
 
     @property
     def is_revoked(self) -> bool:

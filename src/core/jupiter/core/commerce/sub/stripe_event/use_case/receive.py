@@ -4,6 +4,9 @@ import logging
 
 from jupiter.core.backend_blend import JupiterCommerceBackend
 from jupiter.core.commerce.domain import THE_COMMERCE_DOMAIN_REF_ID
+from jupiter.core.commerce.service.deliver_issued_licenses import (
+    DeliverIssuedLicensesService,
+)
 from jupiter.core.commerce.service.reconcile_subscription import (
     ReconcileSubscriptionService,
 )
@@ -76,7 +79,7 @@ class ReceiveStripeWebhookUseCase(
 
     An event only says that something changed, so the work is always to read the
     subscription it names from Stripe, mirror it, and reconcile it, which issues
-    the licenses its payments are due. A refund is the exception: it revokes the
+    the licenses its payments are due, and emails a self-hosted buyer theirs. A refund is the exception: it revokes the
     license that was issued for the invoice it paid. An event that was already
     handled does nothing, as Stripe delivers some more than once. It is marked
     handled only after all that was done, so that when anything fails the
@@ -123,6 +126,13 @@ class ReceiveStripeWebhookUseCase(
                     self._ports.domain_storage_engine,
                     self._ports.stripe_client,
                     self._global_properties.license_signing_key,
+                ).do_it(ctx, subscription)
+                # A self-hosted license is handed over by email. A failure here
+                # fails the delivery, so that Stripe sends it again.
+                await DeliverIssuedLicensesService(
+                    self._ports.domain_storage_engine,
+                    self._ports.email_sender,
+                    self._ports.stripe_client,
                 ).do_it(ctx, subscription)
         if event.charge_id is not None:
             refunded_invoice_id = (

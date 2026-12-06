@@ -34,6 +34,7 @@ from jupiter.core.common.email_address import EmailAddress, EmailAddressDatabase
 from jupiter.core.common.sub.images.sub.image.image_store_properties import (
     ImageStoreProperties,
 )
+from jupiter.core.common.url import URL, URLDatabaseDecoder
 from jupiter.core.config import (
     JupiterComponentProperties,
     JupiterGlobalProperties,
@@ -135,6 +136,10 @@ class JupiterWebApiProperties(ServiceProperties):
     # are only used when `COMMERCE=stripe`.
     stripe_api_key: str
     stripe_webhook_secret: str
+    # The login page of Stripe's customer portal, where a self-hosted buyer, who
+    # has no account here, goes to manage their subscription. Left out of the
+    # license emails when it isn't set.
+    stripe_portal_login_url: URL | None
     # Whether Stripe is the merchant of record of what is sold (Managed Payments).
     # It is activated per Stripe account, so a sandbox that hasn't got it works
     # with this off.
@@ -223,6 +228,12 @@ def build_web_api_properties(
     google_maps_api_key = cast(str, os.getenv("GOOGLE_MAPS_API_KEY", ""))
     stripe_api_key = cast(str, os.getenv("STRIPE_API_KEY"))
     stripe_webhook_secret = cast(str, os.getenv("STRIPE_WEBHOOK_SECRET"))
+    raw_portal_login_url = os.getenv("STRIPE_PORTAL_LOGIN_URL", "").strip()
+    stripe_portal_login_url = (
+        URLDatabaseDecoder().from_raw_str(raw_portal_login_url)
+        if raw_portal_login_url
+        else None
+    )
     raw_managed_payments = os.getenv("STRIPE_MANAGED_PAYMENTS", "false")
     if raw_managed_payments not in ("true", "false"):
         raise Exception(
@@ -279,6 +290,7 @@ def build_web_api_properties(
         google_maps_api_key=google_maps_api_key,
         stripe_api_key=stripe_api_key,
         stripe_webhook_secret=stripe_webhook_secret,
+        stripe_portal_login_url=stripe_portal_login_url,
         stripe_managed_payments=stripe_managed_payments,
     )
 

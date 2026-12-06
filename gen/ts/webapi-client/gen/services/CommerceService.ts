@@ -8,12 +8,18 @@ import type { CreateInvoicePageArgs } from '../models/CreateInvoicePageArgs';
 import type { CreateInvoicePageResult } from '../models/CreateInvoicePageResult';
 import type { CreatePortalSessionArgs } from '../models/CreatePortalSessionArgs';
 import type { CreatePortalSessionResult } from '../models/CreatePortalSessionResult';
+import type { EmailMyLicenseArgs } from '../models/EmailMyLicenseArgs';
+import type { EmailMyLicenseResult } from '../models/EmailMyLicenseResult';
 import type { InvoiceLoadArgs } from '../models/InvoiceLoadArgs';
 import type { InvoiceLoadResult } from '../models/InvoiceLoadResult';
 import type { LoadBillingArgs } from '../models/LoadBillingArgs';
 import type { LoadBillingResult } from '../models/LoadBillingResult';
+import type { LoadSelfHostedCheckoutResultArgs } from '../models/LoadSelfHostedCheckoutResultArgs';
+import type { LoadSelfHostedCheckoutResultResult } from '../models/LoadSelfHostedCheckoutResultResult';
 import type { ReceiveStripeWebhookArgs } from '../models/ReceiveStripeWebhookArgs';
 import type { ReceiveStripeWebhookResult } from '../models/ReceiveStripeWebhookResult';
+import type { StartSelfHostedCheckoutArgs } from '../models/StartSelfHostedCheckoutArgs';
+import type { StartSelfHostedCheckoutResult } from '../models/StartSelfHostedCheckoutResult';
 import type { SubscriptionLoadArgs } from '../models/SubscriptionLoadArgs';
 import type { SubscriptionLoadResult } from '../models/SubscriptionLoadResult';
 import type { CancelablePromise } from '../core/CancelablePromise';
@@ -129,6 +135,83 @@ export class CommerceService {
         });
     }
     /**
+     * Say how a self-hosted purchase went, and hand over the license when it is in.
+     *
+     * It is for the page Stripe sends the buyer back to, which has the id of the
+     * Checkout session in its address. Whoever has that id is who paid, so it is
+     * what the license is given against, as no one has an account. Stripe is asked
+     * about the session, and only one that this deployment made, for the
+     * self-hosted price, is answered: anything else is not found.
+     *
+     * The license is issued when Stripe's webhook has been handled, a moment after
+     * the buyer is sent back, so until then the answer is `waiting`, and the page
+     * asks again. This never issues anything itself.
+     *
+     * @param requestBody The input data
+     * @returns LoadSelfHostedCheckoutResultResult Successful response
+     * @throws ApiError
+     */
+    public loadSelfHostedCheckoutResult(
+        requestBody?: LoadSelfHostedCheckoutResultArgs,
+    ): CancelablePromise<LoadSelfHostedCheckoutResultResult> {
+        return this.httpRequest.request({
+            method: 'POST',
+            url: '/load-self-hosted-checkout-result',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Error response for EntityAlreadyExistsError, InvalidOAuthRequestError, InvalidOAuthGrantError`,
+                401: `Error response for ExpiredAuthTokenError, UserNotAllowedAccessToEntityError`,
+                402: `Error response for LicenseRequiredError`,
+                404: `Error response for EntityNotFoundError`,
+                406: `Error response for UnavailableGloballyError, UnavailableForComponentError, UnavailableForContextError`,
+                409: `Error response for UserAlreadyExistsButIsArchivedError, TimePlanExistsForDatePeriodCombinationError, BigPlanMilestoneAlreadyExistsForDateError, JournalExistsForDatePeriodCombinationError, ContactAlreadyExistsError, TagAlreadyExistsError, EntityIsAlreadyActiveError, EntityIsAlreadyDraftError`,
+                410: `Error response for UserNotFoundError, WorkspaceNotFoundError`,
+                422: `Error response for JSONDecodeError, InputValidationError, MultiInputValidationError, RealmDecodingError, UserAlreadyExistsError, WorkspaceAlreadyExistsError, InvalidLoginCredentialsError, InvalidLoginMethodError, AuthLinkError, InvalidAPIKeyError, AspectInSignificantUseError, UserEmailAlreadyVerifiedError, ContactInSignificantUseError, InvalidEmailAttemptVerificationStateError, EmailAttemptVerificationExpiredError, NoActiveEmailVerificationAttemptError`,
+                426: `Error response for InvalidAuthTokenError`,
+                429: `Error response for TooManyEmailVerificationAttemptsError`,
+                502: `Error response for EmailSendError`,
+            },
+        });
+    }
+    /**
+     * Start a Checkout for the yearly self-hosted license, for anyone.
+     *
+     * Buyers of a self-hosted license have no account on the hosted service, so
+     * this is open to guests. Nothing is stored: Stripe makes the customer and the
+     * subscription once the buyer has paid, and tells us through the webhook, which
+     * is what issues the license. The name the license is for is asked here, on our
+     * own page, and travels in the metadata of the subscription, so that Checkout
+     * only has to ask for what Stripe needs.
+     *
+     * @param requestBody The input data
+     * @returns StartSelfHostedCheckoutResult Successful response
+     * @throws ApiError
+     */
+    public startSelfHostedCheckout(
+        requestBody?: StartSelfHostedCheckoutArgs,
+    ): CancelablePromise<StartSelfHostedCheckoutResult> {
+        return this.httpRequest.request({
+            method: 'POST',
+            url: '/start-self-hosted-checkout',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Error response for EntityAlreadyExistsError, InvalidOAuthRequestError, InvalidOAuthGrantError`,
+                401: `Error response for ExpiredAuthTokenError, UserNotAllowedAccessToEntityError`,
+                402: `Error response for LicenseRequiredError`,
+                404: `Error response for EntityNotFoundError`,
+                406: `Error response for UnavailableGloballyError, UnavailableForComponentError, UnavailableForContextError`,
+                409: `Error response for UserAlreadyExistsButIsArchivedError, TimePlanExistsForDatePeriodCombinationError, BigPlanMilestoneAlreadyExistsForDateError, JournalExistsForDatePeriodCombinationError, ContactAlreadyExistsError, TagAlreadyExistsError, EntityIsAlreadyActiveError, EntityIsAlreadyDraftError`,
+                410: `Error response for UserNotFoundError, WorkspaceNotFoundError`,
+                422: `Error response for JSONDecodeError, InputValidationError, MultiInputValidationError, RealmDecodingError, UserAlreadyExistsError, WorkspaceAlreadyExistsError, InvalidLoginCredentialsError, InvalidLoginMethodError, AuthLinkError, InvalidAPIKeyError, AspectInSignificantUseError, UserEmailAlreadyVerifiedError, ContactInSignificantUseError, InvalidEmailAttemptVerificationStateError, EmailAttemptVerificationExpiredError, NoActiveEmailVerificationAttemptError`,
+                426: `Error response for InvalidAuthTokenError`,
+                429: `Error response for TooManyEmailVerificationAttemptsError`,
+                502: `Error response for EmailSendError`,
+            },
+        });
+    }
+    /**
      * Get the address of Stripe's page for an invoice of the user who asks.
      *
      * The page shows the invoice, with its receipt and PDF, to whoever has the
@@ -146,6 +229,44 @@ export class CommerceService {
         return this.httpRequest.request({
             method: 'POST',
             url: '/create-invoice-page',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Error response for EntityAlreadyExistsError, InvalidOAuthRequestError, InvalidOAuthGrantError`,
+                401: `Error response for ExpiredAuthTokenError, UserNotAllowedAccessToEntityError`,
+                402: `Error response for LicenseRequiredError`,
+                404: `Error response for EntityNotFoundError`,
+                406: `Error response for UnavailableGloballyError, UnavailableForComponentError, UnavailableForContextError`,
+                409: `Error response for UserAlreadyExistsButIsArchivedError, TimePlanExistsForDatePeriodCombinationError, BigPlanMilestoneAlreadyExistsForDateError, JournalExistsForDatePeriodCombinationError, ContactAlreadyExistsError, TagAlreadyExistsError, EntityIsAlreadyActiveError, EntityIsAlreadyDraftError`,
+                410: `Error response for UserNotFoundError, WorkspaceNotFoundError`,
+                422: `Error response for JSONDecodeError, InputValidationError, MultiInputValidationError, RealmDecodingError, UserAlreadyExistsError, WorkspaceAlreadyExistsError, InvalidLoginCredentialsError, InvalidLoginMethodError, AuthLinkError, InvalidAPIKeyError, AspectInSignificantUseError, UserEmailAlreadyVerifiedError, ContactInSignificantUseError, InvalidEmailAttemptVerificationStateError, EmailAttemptVerificationExpiredError, NoActiveEmailVerificationAttemptError`,
+                426: `Error response for InvalidAuthTokenError`,
+                429: `Error response for TooManyEmailVerificationAttemptsError`,
+                502: `Error response for EmailSendError`,
+            },
+        });
+    }
+    /**
+     * Email the current license to an address that has a self-hosted subscription.
+     *
+     * For a buyer who lost the email, and who has no account to sign in to. It is
+     * open to anyone, so it must not tell anyone anything: it answers the same
+     * whether or not the address is a customer's, and a failure to send is logged,
+     * not shown. The file only ever goes to the address it is asked for, which is
+     * the one on record, and only for a subscription that is not over. A license
+     * that was emailed in the last few minutes is not sent again, which keeps the
+     * page from being used to flood someone's inbox.
+     *
+     * @param requestBody The input data
+     * @returns EmailMyLicenseResult Successful response
+     * @throws ApiError
+     */
+    public emailMyLicense(
+        requestBody?: EmailMyLicenseArgs,
+    ): CancelablePromise<EmailMyLicenseResult> {
+        return this.httpRequest.request({
+            method: 'POST',
+            url: '/email-my-license',
             body: requestBody,
             mediaType: 'application/json',
             errors: {
@@ -203,7 +324,7 @@ export class CommerceService {
      *
      * An event only says that something changed, so the work is always to read the
      * subscription it names from Stripe, mirror it, and reconcile it, which issues
-     * the licenses its payments are due. A refund is the exception: it revokes the
+     * the licenses its payments are due, and emails a self-hosted buyer theirs. A refund is the exception: it revokes the
      * license that was issued for the invoice it paid. An event that was already
      * handled does nothing, as Stripe delivers some more than once. It is marked
      * handled only after all that was done, so that when anything fails the

@@ -12,3 +12,5 @@ ALGOLIA_WRITE_API_KEY=FAKEFAKE
 RESEND_API_KEY=FAKEFAKE
 RESEND_FROM_EMAIL=Thrive <onboarding@resend.dev>
 STRIPE_API_KEY=FAKEFAKE
+# Where self-hosted buyers log in to Stripe's customer portal (Terraform's portal_login_url). Left empty, the license emails leave it out.
+STRIPE_PORTAL_LOGIN_URL=

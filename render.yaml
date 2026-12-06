@@ -45,6 +45,11 @@ envVarGroups:
       - key: STRIPE_MANAGED_PAYMENTS
         value: "true"
         previewValue: "false"
+      # Where self-hosted buyers log in to Stripe's customer portal, which the
+      # emails with their license point to: `terraform output -raw
+      # portal_login_url`.
+      - key: STRIPE_PORTAL_LOGIN_URL
+        sync: false
       - key: LOCATION_RESOLVER
         value: google-maps
       - key: WEBAPI_STORAGE_ENGINE

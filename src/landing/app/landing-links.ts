@@ -15,6 +15,7 @@ export const landingLinks = {
   supportMailto: `mailto:${supportEmail}`,
   supportEmail,
   selfHostGuide: `${docsUrl}/how-tos/self-hosting/`,
+  buySelfHostedLicense: `${appUrl}/app/store/self-hosted`,
   cli: `${docsUrl}/concepts/clients/`,
   downloadMac: download("mac-web"),
   downloadIos: download("app-store"),

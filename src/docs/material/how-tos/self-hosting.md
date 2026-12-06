@@ -336,6 +336,40 @@ sudo docker compose logs -f
 Thrive is built in such a way that it will ensure there's a smooth update, and
 allcomponents are updated and made compatible with the new version.
 
+## The License
+
+The code is open source, but running an instance needs a **license**, which
+covers one instance for up to five people. A new instance starts with a 30 day
+trial. When there is no license in force, the instance becomes **read-only**:
+everyone can still see and export their data, but nothing new can be added. A
+license that has just ended gives a further 30 days of grace first, and a banner
+tells people where the instance stands.
+
+To buy one:
+
+1. Open the **Buy a license** button on the [landing page](https://get-thriving.com),
+   or the link on the **Admin → License** page of your instance, which shows
+   whenever there is no license in force.
+2. Enter who the license is for (it is shown on the License page) and pay on
+   Stripe. There is no account to make: Stripe asks for an email address, and
+   the license is sent there.
+3. The page you land on after paying has your license as a **`.thrive-license`
+   file** to download, and the same file arrives by email.
+4. An admin opens **Admin → License** on the instance and chooses the file. It
+   takes effect at once.
+
+The subscription renews every year, and every renewal sends a new license file by
+email, with a link to manage the subscription (change the card, cancel at the
+end of the period) and these same instructions. Upload each one when it comes.
+Uploading is how an instance learns of a renewal, as it never calls anyone: it
+checks the license file against a public key, so it works with no internet.
+
+If you lose the file, open **I already bought one** in the store and enter the
+email you paid with. If it belongs to an active subscription, the latest license
+is sent to it again (the answer is the same whatever was typed, so the page
+can't be used to find out who has bought one, and it can be asked for once every
+ten minutes).
+
 ## Admins And Users
 
 An instance can have more than one user, each with their own workspace and
@@ -366,8 +400,9 @@ pages. A narrow column lists the two places there are, and each opens beside it:
   they joined. You're marked as _you_ in the list. Selecting someone shows their
   details, and none of them are editable. Under it are the invites you have
   made, with their status.
-* **License** is where the license of the instance will be managed. It is empty
-  for now.
+* **License** is where the license of the instance is managed: where it stands,
+  who it is licensed to, how many seats are used, and every license that was
+  uploaded. See below.
 
 ### Inviting someone
 

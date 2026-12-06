@@ -258,6 +258,7 @@ async def main() -> None:
             api_key=service_properties.stripe_api_key,
             webhook_secret=service_properties.stripe_webhook_secret,
             managed_payments=service_properties.stripe_managed_payments,
+            portal_login_url=service_properties.stripe_portal_login_url,
             origin=StripeOrigin(
                 instance=global_properties.instance,
                 env=global_properties.env,

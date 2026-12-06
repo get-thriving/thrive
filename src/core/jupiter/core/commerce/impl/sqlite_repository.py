@@ -36,13 +36,14 @@ from jupiter.core.commerce.sub.subscription.root import (
 from jupiter.core.commerce.sub.subscription.stripe_subscription_id import (
     StripeSubscriptionId,
 )
+from jupiter.core.common.email_address import EmailAddress
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.realm.realm import RealmCodecRegistry
 from jupiter.framework.storage.sqlite.repository import (
     SqliteLeafEntityRepository,
     SqliteRootEntityRepository,
 )
-from sqlalchemy import MetaData, select
+from sqlalchemy import MetaData, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 
@@ -101,6 +102,16 @@ class SqliteCustomerRepository(
         )
         result = (await self._connection.execute(query_stmt)).first()
         return None if result is None else self._row_to_entity(result)
+
+    async def find_all_by_email(self, email: EmailAddress) -> list[Customer]:
+        """The customers Stripe has under this email, whatever its case, newest first."""
+        query_stmt = (
+            select(self._table)
+            .where(func.lower(self._table.c.email) == str(email).lower())
+            .order_by(self._table.c.ref_id.desc())
+        )
+        results = (await self._connection.execute(query_stmt)).all()
+        return [self._row_to_entity(result) for result in results]
 
 
 class SqliteSubscriptionRepository(

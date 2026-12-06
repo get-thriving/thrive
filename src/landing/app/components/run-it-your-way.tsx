@@ -66,11 +66,21 @@ export function RunItYourWay() {
           </div>
           <dl className="facts">
             <div>
-              <dt>License</dt>
+              <dt>Source</dt>
               <dd>MIT</dd>
+            </div>
+            <div>
+              <dt>Yearly license</dt>
+              <dd>One instance, up to five people</dd>
             </div>
           </dl>
           <div className="button-row panel-actions">
+            <a
+              href={landingLinks.buySelfHostedLicense}
+              className="button button-primary"
+            >
+              Buy a license
+            </a>
             <a
               href={landingLinks.selfHostGuide}
               className="button button-outline"

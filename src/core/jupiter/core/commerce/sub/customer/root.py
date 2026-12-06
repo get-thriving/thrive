@@ -108,3 +108,10 @@ class CustomerRepository(LeafEntityRepository[Customer], abc.ABC):
     @abc.abstractmethod
     async def find_by_user_ref_id(self, user_ref_id: EntityId) -> Customer | None:
         """The customer that is this user, if there is one."""
+
+    @abc.abstractmethod
+    async def find_all_by_email(self, email: EmailAddress) -> list[Customer]:
+        """The customers Stripe has under this email, whatever its case, newest first.
+
+        The same person can buy twice, for two instances, which makes two.
+        """

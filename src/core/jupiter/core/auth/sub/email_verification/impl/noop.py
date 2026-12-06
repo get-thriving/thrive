@@ -5,6 +5,7 @@ from jupiter.core.auth.sub.email_verification.verification_code_plain import (
     VerificationCodePlain,
 )
 from jupiter.core.common.email_address import EmailAddress
+from jupiter.core.common.email_attachment import EmailAttachment
 from jupiter.core.env import Env
 
 _BOX_WIDTH = 52
@@ -41,6 +42,34 @@ class NoOpEmailSender(EmailSender):
         print(_box_line("      ╭──────╮"))
         print(_box_line(f"      │ {code} │"))
         print(_box_line("      ╰──────╯"))
+        print(divider)
+        print(_box_line("No email was sent."))
+        print(bottom)
+        print(flush=True)
+
+    async def send_message(
+        self,
+        email_address: EmailAddress,
+        subject: str,
+        html_body: str,
+        attachments: list[EmailAttachment],
+    ) -> None:
+        """Print the message in local development."""
+        if self._env != Env.LOCAL:
+            return
+
+        top = "╔" + "═" * _BOX_WIDTH + "╗"
+        bottom = "╚" + "═" * _BOX_WIDTH + "╝"
+        divider = "╠" + "═" * _BOX_WIDTH + "╣"
+
+        print()
+        print(top)
+        print(_box_line("Email (local dev only)"))
+        print(divider)
+        print(_box_line(f"To:      {email_address}"))
+        print(_box_line(f"Subject: {subject}"))
+        for attachment in attachments:
+            print(_box_line(f"Attached: {attachment.file_name}"))
         print(divider)
         print(_box_line("No email was sent."))
         print(bottom)

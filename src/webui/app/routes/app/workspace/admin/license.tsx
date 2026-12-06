@@ -1,5 +1,5 @@
 import { AccessState, LicenseStatus } from "@jupiter/webapi-client";
-import { Stack, Typography } from "@mui/material";
+import { Link, Stack, Typography } from "@mui/material";
 import { DateTime } from "luxon";
 import type {
   ActionFunctionArgs,
@@ -37,6 +37,7 @@ import {
   accessStateName,
   licenseSourceName,
   licenseStatusName,
+  SELF_HOSTED_STORE_URL,
 } from "@jupiter/core/licensing/access";
 import { LicenseUpload } from "@jupiter/core/licensing/components/license-upload";
 
@@ -150,6 +151,24 @@ export default function AdminLicense() {
           )}
         </Stack>
       </StrataSection>
+
+      {access.state !== AccessState.LICENSED && (
+        <StrataSection id="license-buy-section" title="Buy a license">
+          <Typography id="license-buy-note" variant="body2">
+            A yearly license for this instance, for up to five people, comes
+            from the Thrive store. It is sent to you by email as a file: upload
+            it below.{" "}
+            <Link
+              id="license-buy-link"
+              href={SELF_HOSTED_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open the store
+            </Link>
+          </Typography>
+        </StrataSection>
+      )}
 
       <StrataSection id="license-upload-section" title="Upload a license">
         <LicenseUpload inputsEnabled={inputsEnabled} />

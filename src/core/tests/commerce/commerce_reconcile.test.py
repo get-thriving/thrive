@@ -19,6 +19,10 @@ from typing import Any, TypeVar, cast
 
 import jupiter.core
 import pytest
+from jupiter.core.auth.sub.email_verification.email_sender import EmailSender
+from jupiter.core.auth.sub.email_verification.verification_code_plain import (
+    VerificationCodePlain,
+)
 from jupiter.core.commerce.domain import (
     THE_COMMERCE_DOMAIN_REF_ID,
     CommerceDomain,
@@ -47,8 +51,14 @@ from jupiter.core.commerce.sub.customer.checkout_destination import (
     CheckoutDestination,
 )
 from jupiter.core.commerce.sub.customer.root import Customer, CustomerRepository
+from jupiter.core.commerce.sub.customer.self_hosted_checkout_state import (
+    SelfHostedCheckoutState,
+)
 from jupiter.core.commerce.sub.customer.stripe_checkout_session_id import (
     StripeCheckoutSessionId,
+)
+from jupiter.core.commerce.sub.customer.stripe_checkout_session_snapshot import (
+    StripeCheckoutSessionSnapshot,
 )
 from jupiter.core.commerce.sub.customer.stripe_customer_id import StripeCustomerId
 from jupiter.core.commerce.sub.customer.stripe_customer_snapshot import (
@@ -66,6 +76,14 @@ from jupiter.core.commerce.sub.customer.use_case.load_billing import (
     LoadBillingArgs,
     LoadBillingUseCase,
 )
+from jupiter.core.commerce.sub.customer.use_case.load_self_hosted_checkout_result import (
+    LoadSelfHostedCheckoutResultArgs,
+    LoadSelfHostedCheckoutResultUseCase,
+)
+from jupiter.core.commerce.sub.customer.use_case.start_self_hosted_checkout import (
+    StartSelfHostedCheckoutArgs,
+    StartSelfHostedCheckoutUseCase,
+)
 from jupiter.core.commerce.sub.issued_license.root import (
     IssuedLicense,
     IssuedLicenseNotFoundError,
@@ -78,6 +96,11 @@ from jupiter.core.commerce.sub.issued_license.stripe_invoice_snapshot import (
 from jupiter.core.commerce.sub.issued_license.use_case.create_invoice_page import (
     CreateInvoicePageArgs,
     CreateInvoicePageUseCase,
+)
+from jupiter.core.commerce.sub.issued_license.use_case.email_my_license import (
+    COOLDOWN_MINUTES,
+    EmailMyLicenseArgs,
+    EmailMyLicenseUseCase,
 )
 from jupiter.core.commerce.sub.issued_license.use_case.load_invoice import (
     InvoiceLoadArgs,
@@ -125,6 +148,7 @@ from jupiter.core.commerce.sub.subscription.use_case.sync import (
     SyncSubscriptionsUseCase,
 )
 from jupiter.core.common.email_address import EmailAddress
+from jupiter.core.common.email_attachment import EmailAttachment
 from jupiter.core.common.system_url import SystemUrl
 from jupiter.core.common.url import URL
 from jupiter.core.config import (
@@ -222,6 +246,9 @@ class _FakeStripe(StripeClient):
         return ORIGIN
 
     def __init__(self) -> None:
+        self.portal_url: URL | None = URL("https://billing.stripe.test/login")
+        self.self_hosted_checkouts: list[tuple[str, str, str]] = []
+        self.sessions: dict[StripeCheckoutSessionId, StripeCheckoutSessionSnapshot] = {}
         self.invoices: list[StripeInvoiceSnapshot] = []
         self.refunded: dict[StripeChargeId, StripeInvoiceId] = {}
         self.open_subscription_ids: list[StripeSubscriptionId] = []
@@ -239,6 +266,26 @@ class _FakeStripe(StripeClient):
         self.invoices_without_a_page: set[StripeInvoiceId] = set()
         self.asked_of_stripe = 0
 
+    @property
+    def portal_login_url(self) -> URL | None:
+        return self.portal_url
+
+    async def create_self_hosted_checkout_session(
+        self,
+        licensee_name: LicenseeName,
+        success_url: SystemUrl,
+        cancel_url: SystemUrl,
+    ) -> URL:
+        self.self_hosted_checkouts.append(
+            (str(licensee_name), str(success_url), str(cancel_url))
+        )
+        return URL("https://checkout.stripe.test/self-hosted")
+
+    async def retrieve_checkout_session(
+        self, session_id: StripeCheckoutSessionId
+    ) -> StripeCheckoutSessionSnapshot | None:
+        return self.sessions.get(session_id)
+
     def construct_event(
         self, payload: bytes, signature_header: str | None
     ) -> StripeWebhookEvent | None:
@@ -247,6 +294,7 @@ class _FakeStripe(StripeClient):
             webhook_secret=WEBHOOK_SECRET,
             origin=ORIGIN,
             managed_payments=False,
+            portal_login_url=None,
         ).construct_event(payload, signature_header)
 
     async def retrieve_subscription(
@@ -344,6 +392,42 @@ class _FakeStripe(StripeClient):
             self.canceled.append(subscription_id)
 
 
+@dataclass
+class SentMessage:
+    """A message the fake email sender was asked to send."""
+
+    to: str
+    subject: str
+    html: str
+    attachments: list[EmailAttachment]
+
+
+class _FakeEmailSender(EmailSender):
+    """Notes what it was asked to send, and can be made to fail."""
+
+    def __init__(self) -> None:
+        self.sent: list[SentMessage] = []
+        self.failing = False
+
+    async def send_email(
+        self, email_address: EmailAddress, verification_code: VerificationCodePlain
+    ) -> None:
+        raise NotImplementedError
+
+    async def send_message(
+        self,
+        email_address: EmailAddress,
+        subject: str,
+        html_body: str,
+        attachments: list[EmailAttachment],
+    ) -> None:
+        if self.failing:
+            raise RuntimeError("The email service is down")
+        self.sent.append(
+            SentMessage(str(email_address), subject, html_body, attachments)
+        )
+
+
 class _Engine:
     """Hands out the one unit of work of the test."""
 
@@ -367,6 +451,7 @@ class World:
     subscriptions: SqliteSubscriptionRepository
     issued: SqliteIssuedLicenseRepository
     stripe: _FakeStripe = field(default_factory=_FakeStripe)
+    email: _FakeEmailSender = field(default_factory=_FakeEmailSender)
     _serial: int = 0
 
     @property
@@ -802,7 +887,11 @@ async def _receive(w: World, name: str) -> None:
     use_case = object.__new__(ReceiveStripeWebhookUseCase)
     use_case._ports = cast(  # type: ignore[misc]
         Any,
-        SimpleNamespace(domain_storage_engine=w.engine, stripe_client=w.stripe),
+        SimpleNamespace(
+            domain_storage_engine=w.engine,
+            stripe_client=w.stripe,
+            email_sender=w.email,
+        ),
     )
     use_case._global_properties = cast(  # type: ignore[misc]
         Any, SimpleNamespace(license_signing_key=KEY)
@@ -912,7 +1001,11 @@ def _sync_use_case(w: World) -> Any:
     use_case = object.__new__(SyncSubscriptionsUseCase)
     use_case._ports = cast(  # type: ignore[misc]
         Any,
-        SimpleNamespace(domain_storage_engine=w.engine, stripe_client=w.stripe),
+        SimpleNamespace(
+            domain_storage_engine=w.engine,
+            stripe_client=w.stripe,
+            email_sender=w.email,
+        ),
     )
     use_case._global_properties = cast(  # type: ignore[misc]
         Any, SimpleNamespace(license_signing_key=KEY)
@@ -1031,7 +1124,11 @@ def _logged_in(user: User) -> JupiterLoggedInMutationContext:
 
 
 def _ports(w: World) -> Any:
-    return SimpleNamespace(domain_storage_engine=w.engine, stripe_client=w.stripe)
+    return SimpleNamespace(
+        domain_storage_engine=w.engine,
+        stripe_client=w.stripe,
+        email_sender=w.email,
+    )
 
 
 def _checkout_args(
@@ -1505,5 +1602,562 @@ def test_an_invoice_stripe_has_no_page_for_says_so() -> None:
 
         with pytest.raises(InputValidationError, match="no page"):
             await _invoice_page(w, user, issued.ref_id)
+
+    _run(scenario)
+
+
+# The self-hosted store
+
+SELF_HOSTED_SUBSCRIPTION_ID = StripeSubscriptionId("sub_SelfHosted")
+SESSION_ID = StripeCheckoutSessionId("cs_test_SelfHosted")
+
+
+async def _self_hosted_purchase(
+    w: World,
+    *,
+    licensee: str | None = "The Smiths",
+    status: SubscriptionStatus = SubscriptionStatus.ACTIVE,
+) -> Subscription:
+    """Someone with no account who bought a license, and a year they paid for."""
+    subscription = await w.subscription(
+        await w.customer(None),
+        PriceLookupKey.SELFHOSTED_YEARLY,
+        stripe_id=SELF_HOSTED_SUBSCRIPTION_ID,
+        status=status,
+        licensee=licensee,
+    )
+    w.stripe.open_subscription_ids = [SELF_HOSTED_SUBSCRIPTION_ID]
+    w.stripe.invoices = [
+        invoice(1, 0, 365, subscription=str(SELF_HOSTED_SUBSCRIPTION_ID))
+    ]
+    return subscription
+
+
+def _renewal() -> StripeInvoiceSnapshot:
+    return invoice(2, 365, 730, subscription=str(SELF_HOSTED_SUBSCRIPTION_ID))
+
+
+def _session(**changes: Any) -> StripeCheckoutSessionSnapshot:
+    """A Checkout session this deployment made for the self-hosted license, paid."""
+    fields: dict[str, Any] = {
+        "session_id": SESSION_ID,
+        "is_paid": True,
+        "subscription_id": SELF_HOSTED_SUBSCRIPTION_ID,
+        "price_lookup_key": PriceLookupKey.SELFHOSTED_YEARLY,
+        "origin": ORIGIN,
+    }
+    return StripeCheckoutSessionSnapshot(**{**fields, **changes})
+
+
+# Delivery
+
+
+def test_a_self_hosted_license_is_emailed_to_its_buyer_when_it_is_issued() -> None:
+    async def scenario(w: World) -> None:
+        await _self_hosted_purchase(w)
+
+        await _sync(w)
+
+        issued = (await w.all_issued())[0]
+        assert len(w.email.sent) == 1
+        message = w.email.sent[0]
+        assert message.to == "ada@example.com"
+        assert message.subject == "Your Thrive license"
+        assert [a.file_name for a in message.attachments] == [
+            f"thrive-{days(365).as_date()}.thrive-license"
+        ]
+        assert message.attachments[0].text == str(issued.token)
+        assert "The Smiths" in message.html
+        assert "https://billing.stripe.test/login" in message.html
+        assert issued.last_emailed_at == NOW
+
+        # An hour later, with nothing new, nothing is sent again.
+        await _sync(w)
+        assert len(w.email.sent) == 1
+
+    _run(scenario)
+
+
+def test_the_name_on_the_license_is_escaped_in_the_email() -> None:
+    async def scenario(w: World) -> None:
+        await _self_hosted_purchase(w, licensee="<b>Smiths</b> & Co")
+
+        await _sync(w)
+
+        html = w.email.sent[0].html
+        assert "<b>Smiths</b>" not in html
+        assert "&lt;b&gt;Smiths&lt;/b&gt; &amp; Co" in html
+
+    _run(scenario)
+
+
+def test_the_email_leaves_out_the_portal_when_there_is_no_login_page() -> None:
+    async def scenario(w: World) -> None:
+        w.stripe.portal_url = None
+        await _self_hosted_purchase(w)
+
+        await _sync(w)
+
+        assert "billing portal" not in w.email.sent[0].html
+        assert len(w.email.sent[0].attachments) == 1
+
+    _run(scenario)
+
+
+def test_a_hosted_license_is_installed_and_not_emailed() -> None:
+    async def scenario(w: World) -> None:
+        user = await w.user()
+        subscription = await w.subscription(await w.customer(user))
+        w.stripe.open_subscription_ids = [subscription.stripe_subscription_id]
+        w.stripe.invoices = [invoice(1, 0, 30)]
+
+        await _sync(w)
+
+        assert len(await w.installed_for(user)) == 1
+        assert w.email.sent == []
+
+    _run(scenario)
+
+
+def test_an_email_that_failed_is_sent_by_the_next_sync() -> None:
+    async def scenario(w: World) -> None:
+        await _self_hosted_purchase(w)
+        w.email.failing = True
+
+        await _sync(w)
+
+        issued = (await w.all_issued())[0]
+        assert issued.last_emailed_at is None
+        assert w.email.sent == []
+
+        w.email.failing = False
+        await _sync(w)
+
+        assert len(w.email.sent) == 1
+        assert (await w.all_issued())[0].last_emailed_at == NOW
+
+    _run(scenario)
+
+
+def test_a_renewal_is_emailed_as_a_file_of_its_own() -> None:
+    async def scenario(w: World) -> None:
+        await _self_hosted_purchase(w)
+        await _sync(w)
+        w.stripe.invoices.append(_renewal())
+
+        await _sync(w)
+
+        assert len(w.email.sent) == 2
+        first, second = w.email.sent
+        assert first.attachments[0].file_name != second.attachments[0].file_name
+        assert second.attachments[0].file_name == (
+            f"thrive-{days(730).as_date()}.thrive-license"
+        )
+        assert first.attachments[0].text != second.attachments[0].text
+
+    _run(scenario)
+
+
+def test_only_the_latest_of_several_waiting_licenses_is_sent_and_all_are_marked() -> (
+    None
+):
+    async def scenario(w: World) -> None:
+        await _self_hosted_purchase(w)
+        w.email.failing = True
+        await _sync(w)
+        w.stripe.invoices.append(_renewal())
+        w.email.failing = False
+
+        await _sync(w)
+
+        issued = await w.all_issued()
+        assert len(issued) == 2
+        assert len(w.email.sent) == 1
+        latest = max(issued, key=lambda i: i.ends_at)
+        assert w.email.sent[0].attachments[0].text == str(latest.token)
+        assert all(i.last_emailed_at is not None for i in issued)
+
+    _run(scenario)
+
+
+def test_a_revoked_license_is_not_emailed() -> None:
+    async def scenario(w: World) -> None:
+        subscription = await _self_hosted_purchase(w)
+        issued = (await w.reconcile(subscription))[0]
+        await w.issued.save(issued.revoke(context_at(NOW)))
+
+        await _sync(w)
+
+        assert w.email.sent == []
+
+    _run(scenario)
+
+
+def test_a_buyer_stripe_has_no_email_for_is_not_emailed() -> None:
+    async def scenario(w: World) -> None:
+        customer = await w.customers.create(
+            Customer.new_customer(
+                context_at(days(-50)),
+                commerce_domain_ref_id=THE_COMMERCE_DOMAIN_REF_ID,
+                stripe_customer_id=StripeCustomerId("cus_NoEmail"),
+                user_ref_id=None,
+                email=None,
+                stripe_name=None,
+            )
+        )
+        await w.subscription(
+            customer,
+            PriceLookupKey.SELFHOSTED_YEARLY,
+            stripe_id=SELF_HOSTED_SUBSCRIPTION_ID,
+        )
+        w.stripe.open_subscription_ids = [SELF_HOSTED_SUBSCRIPTION_ID]
+        w.stripe.invoices = [
+            invoice(1, 0, 365, subscription=str(SELF_HOSTED_SUBSCRIPTION_ID))
+        ]
+
+        await _sync(w)
+
+        assert len(await w.all_issued()) == 1
+        assert w.email.sent == []
+
+    _run(scenario)
+
+
+# Starting the purchase
+
+
+def _guest_mutation(use_case_cls: Any, w: World) -> Any:
+    use_case = object.__new__(use_case_cls)
+    use_case._ports = SimpleNamespace(  # type: ignore[misc]
+        domain_storage_engine=w.engine,
+        stripe_client=w.stripe,
+        email_sender=w.email,
+    )
+    return use_case
+
+
+def test_starting_a_self_hosted_checkout_asks_stripe_for_a_session() -> None:
+    async def scenario(w: World) -> None:
+        use_case = _guest_mutation(StartSelfHostedCheckoutUseCase, w)
+
+        result = await use_case._execute(
+            NoOpProgressReporter(),
+            JupiterGuestMutationContext(
+                auth_token=None, domain_context=context_at(NOW)
+            ),
+            StartSelfHostedCheckoutArgs(
+                licensee_name=LicenseeName("The Smiths"),
+                success_url=SystemUrl(
+                    "https://app.example.com/store/self-hosted/success"
+                ),
+                cancel_url=SystemUrl("https://app.example.com/store/self-hosted"),
+            ),
+        )
+
+        assert str(result.url) == "https://checkout.stripe.test/self-hosted"
+        assert w.stripe.self_hosted_checkouts == [
+            (
+                "The Smiths",
+                "https://app.example.com/store/self-hosted/success",
+                "https://app.example.com/store/self-hosted",
+            )
+        ]
+        # Nothing is stored until Stripe says someone paid.
+        assert (
+            await w.customers.find_all_by_email(EmailAddress("ada@example.com")) == []
+        )
+
+    _run(scenario)
+
+
+# The success page
+
+
+async def _checkout_result(w: World) -> Any:
+    use_case = _guest_mutation(LoadSelfHostedCheckoutResultUseCase, w)
+    return await use_case._execute(
+        cast(Any, SimpleNamespace()),
+        LoadSelfHostedCheckoutResultArgs(checkout_session_id=SESSION_ID),
+    )
+
+
+def test_a_paid_self_hosted_purchase_hands_over_the_license_file() -> None:
+    async def scenario(w: World) -> None:
+        subscription = await _self_hosted_purchase(w)
+        issued = (await w.reconcile(subscription))[0]
+        w.stripe.sessions[SESSION_ID] = _session()
+
+        result = await _checkout_result(w)
+
+        assert result.state == SelfHostedCheckoutState.READY
+        assert result.license_file.file_name == (
+            f"thrive-{days(365).as_date()}.thrive-license"
+        )
+        assert result.license_file.text == issued.token
+        assert str(result.license_file.licensee_name) == "The Smiths"
+        assert result.license_file.ends_at == days(365)
+
+    _run(scenario)
+
+
+def test_the_license_file_is_the_latest_one_after_a_renewal() -> None:
+    async def scenario(w: World) -> None:
+        subscription = await _self_hosted_purchase(w)
+        w.stripe.invoices.append(_renewal())
+        issued = await w.reconcile(subscription)
+        w.stripe.sessions[SESSION_ID] = _session()
+
+        result = await _checkout_result(w)
+
+        assert result.license_file.text == max(issued, key=lambda i: i.ends_at).token
+
+    _run(scenario)
+
+
+def test_a_purchase_whose_license_is_not_issued_yet_is_waiting() -> None:
+    async def scenario(w: World) -> None:
+        await _self_hosted_purchase(w)
+        w.stripe.sessions[SESSION_ID] = _session()
+
+        result = await _checkout_result(w)
+
+        assert result.state == SelfHostedCheckoutState.WAITING
+        assert result.license_file is None
+
+    _run(scenario)
+
+
+def test_a_purchase_the_mirror_has_not_heard_of_yet_is_waiting() -> None:
+    async def scenario(w: World) -> None:
+        w.stripe.sessions[SESSION_ID] = _session()
+
+        result = await _checkout_result(w)
+
+        assert result.state == SelfHostedCheckoutState.WAITING
+
+    _run(scenario)
+
+
+def test_a_session_that_made_no_subscription_yet_is_waiting() -> None:
+    async def scenario(w: World) -> None:
+        w.stripe.sessions[SESSION_ID] = _session(subscription_id=None)
+
+        result = await _checkout_result(w)
+
+        assert result.state == SelfHostedCheckoutState.WAITING
+
+    _run(scenario)
+
+
+def test_a_purchase_that_was_not_paid_has_no_file() -> None:
+    async def scenario(w: World) -> None:
+        w.stripe.sessions[SESSION_ID] = _session(is_paid=False)
+
+        result = await _checkout_result(w)
+
+        assert result.state == SelfHostedCheckoutState.NOT_PAID
+        assert result.license_file is None
+
+    _run(scenario)
+
+
+def test_a_refunded_purchase_has_no_file() -> None:
+    async def scenario(w: World) -> None:
+        subscription = await _self_hosted_purchase(w)
+        issued = (await w.reconcile(subscription))[0]
+        await w.issued.save(issued.revoke(context_at(NOW)))
+        w.stripe.sessions[SESSION_ID] = _session()
+
+        result = await _checkout_result(w)
+
+        assert result.state == SelfHostedCheckoutState.REFUNDED
+        assert result.license_file is None
+
+    _run(scenario)
+
+
+@pytest.mark.parametrize(
+    "session",
+    [
+        None,
+        _session(origin=OTHER_ORIGIN),
+        _session(origin=None),
+        _session(price_lookup_key=PriceLookupKey.HOSTED_MONTHLY),
+        _session(price_lookup_key=None),
+    ],
+    ids=[
+        "unknown",
+        "another deployment's",
+        "not stamped",
+        "a hosted price",
+        "not in the catalog",
+    ],
+)
+def test_a_session_that_is_not_ours_to_hand_a_license_for_is_not_found(
+    session: StripeCheckoutSessionSnapshot | None,
+) -> None:
+    async def scenario(w: World) -> None:
+        subscription = await _self_hosted_purchase(w)
+        await w.reconcile(subscription)
+        if session is not None:
+            w.stripe.sessions[SESSION_ID] = session
+
+        with pytest.raises(InputValidationError, match="can't be found"):
+            await _checkout_result(w)
+
+    _run(scenario)
+
+
+# Email me my license
+
+
+async def _email_me(w: World, address: str, at: Timestamp = NOW) -> Any:
+    use_case = _guest_mutation(EmailMyLicenseUseCase, w)
+    return await use_case._execute(
+        NoOpProgressReporter(),
+        JupiterGuestMutationContext(auth_token=None, domain_context=context_at(at)),
+        EmailMyLicenseArgs(email_address=EmailAddress(address)),
+    )
+
+
+def test_a_buyer_can_have_their_license_emailed_again() -> None:
+    async def scenario(w: World) -> None:
+        subscription = await _self_hosted_purchase(w)
+        issued = (await w.reconcile(subscription))[0]
+
+        await _email_me(w, "ada@example.com")
+
+        assert len(w.email.sent) == 1
+        assert w.email.sent[0].to == "ada@example.com"
+        assert w.email.sent[0].attachments[0].text == str(issued.token)
+        assert (await w.all_issued())[0].last_emailed_at == NOW
+
+    _run(scenario)
+
+
+def test_the_license_goes_to_the_address_on_record_whatever_the_case_asked_for() -> (
+    None
+):
+    async def scenario(w: World) -> None:
+        subscription = await _self_hosted_purchase(w)
+        await w.reconcile(subscription)
+
+        await _email_me(w, "ADA@example.com")
+
+        assert [message.to for message in w.email.sent] == ["ada@example.com"]
+
+    _run(scenario)
+
+
+def test_the_latest_license_is_the_one_emailed_again() -> None:
+    async def scenario(w: World) -> None:
+        subscription = await _self_hosted_purchase(w)
+        w.stripe.invoices.append(_renewal())
+        issued = await w.reconcile(subscription)
+
+        await _email_me(w, "ada@example.com")
+
+        latest = max(issued, key=lambda i: i.ends_at)
+        assert w.email.sent[0].attachments[0].text == str(latest.token)
+
+    _run(scenario)
+
+
+def test_an_address_that_is_nobodys_gets_nothing_and_the_same_answer() -> None:
+    async def scenario(w: World) -> None:
+        subscription = await _self_hosted_purchase(w)
+        await w.reconcile(subscription)
+
+        stranger = await _email_me(w, "stranger@example.com")
+        customer = await _email_me(w, "ada@example.com")
+
+        assert w.email.sent[0].to == "ada@example.com"
+        assert len(w.email.sent) == 1
+        assert stranger == customer
+
+    _run(scenario)
+
+
+def test_a_subscription_that_is_over_is_not_emailed_again() -> None:
+    async def scenario(w: World) -> None:
+        subscription = await _self_hosted_purchase(
+            w, status=SubscriptionStatus.CANCELED
+        )
+        await w.reconcile(subscription)
+
+        await _email_me(w, "ada@example.com")
+
+        assert w.email.sent == []
+
+    _run(scenario)
+
+
+def test_a_hosted_subscription_is_not_emailed() -> None:
+    async def scenario(w: World) -> None:
+        user = await w.user()
+        subscription = await w.subscription(await w.customer(user))
+        w.stripe.invoices = [invoice(1, 0, 30)]
+        await w.reconcile(subscription)
+
+        await _email_me(w, "ada@example.com")
+
+        assert w.email.sent == []
+
+    _run(scenario)
+
+
+def test_a_revoked_license_is_not_emailed_again() -> None:
+    async def scenario(w: World) -> None:
+        subscription = await _self_hosted_purchase(w)
+        issued = (await w.reconcile(subscription))[0]
+        await w.issued.save(issued.revoke(context_at(NOW)))
+
+        await _email_me(w, "ada@example.com")
+
+        assert w.email.sent == []
+
+    _run(scenario)
+
+
+def test_asking_again_straight_away_sends_nothing_more_until_the_cooldown_is_over() -> (
+    None
+):
+    async def scenario(w: World) -> None:
+        subscription = await _self_hosted_purchase(w)
+        await w.reconcile(subscription)
+
+        await _email_me(w, "ada@example.com")
+        await _email_me(w, "ada@example.com", at=NOW.add_minutes(COOLDOWN_MINUTES - 1))
+        assert len(w.email.sent) == 1
+
+        await _email_me(w, "ada@example.com", at=NOW.add_minutes(COOLDOWN_MINUTES + 1))
+        assert len(w.email.sent) == 2
+
+    _run(scenario)
+
+
+def test_a_license_that_was_just_delivered_is_not_sent_again_by_asking() -> None:
+    async def scenario(w: World) -> None:
+        await _self_hosted_purchase(w)
+        await _sync(w)
+        assert len(w.email.sent) == 1
+
+        await _email_me(w, "ada@example.com")
+
+        assert len(w.email.sent) == 1
+
+    _run(scenario)
+
+
+def test_a_failure_to_send_is_not_shown_to_whoever_asked() -> None:
+    async def scenario(w: World) -> None:
+        subscription = await _self_hosted_purchase(w)
+        await w.reconcile(subscription)
+        w.email.failing = True
+
+        result = await _email_me(w, "ada@example.com")
+
+        assert result is not None
+        assert (await w.all_issued())[0].last_emailed_at is None
 
     _run(scenario)
