@@ -897,8 +897,8 @@ def self_hosted_checkout(managed_payments: bool = False) -> dict[str, Any]:
     url = asyncio.run(
         client.create_self_hosted_checkout_session(
             LicenseeName("The Smiths"),
-            SystemUrl("https://app.example.com/store/self-hosted/success"),
-            SystemUrl("https://app.example.com/store/self-hosted"),
+            SystemUrl("https://app.example.com/app/public/store/self-hosted/success"),
+            SystemUrl("https://app.example.com/app/public/store/self-hosted"),
         )
     )
     assert str(url) == "https://checkout.stripe.com/c/pay/cs_1"
@@ -915,10 +915,10 @@ def test_a_self_hosted_checkout_has_no_customer_and_says_who_the_license_is_for(
         "mode": "subscription",
         "line_items": [{"price": "price_1SelfHosted", "quantity": 1}],
         "success_url": (
-            "https://app.example.com/store/self-hosted/success"
+            "https://app.example.com/app/public/store/self-hosted/success"
             "?session_id={CHECKOUT_SESSION_ID}"
         ),
-        "cancel_url": "https://app.example.com/store/self-hosted",
+        "cancel_url": "https://app.example.com/app/public/store/self-hosted",
         "metadata": {"price_lookup_key": "selfhosted_yearly", **TAGS},
         "subscription_data": {
             "metadata": {

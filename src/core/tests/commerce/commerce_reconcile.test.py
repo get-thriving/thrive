@@ -1848,9 +1848,11 @@ def test_starting_a_self_hosted_checkout_asks_stripe_for_a_session() -> None:
             StartSelfHostedCheckoutArgs(
                 licensee_name=LicenseeName("The Smiths"),
                 success_url=SystemUrl(
-                    "https://app.example.com/store/self-hosted/success"
+                    "https://app.example.com/app/public/store/self-hosted/success"
                 ),
-                cancel_url=SystemUrl("https://app.example.com/store/self-hosted"),
+                cancel_url=SystemUrl(
+                    "https://app.example.com/app/public/store/self-hosted"
+                ),
             ),
         )
 
@@ -1858,8 +1860,8 @@ def test_starting_a_self_hosted_checkout_asks_stripe_for_a_session() -> None:
         assert w.stripe.self_hosted_checkouts == [
             (
                 "The Smiths",
-                "https://app.example.com/store/self-hosted/success",
-                "https://app.example.com/store/self-hosted",
+                "https://app.example.com/app/public/store/self-hosted/success",
+                "https://app.example.com/app/public/store/self-hosted",
             )
         ]
         # Nothing is stored until Stripe says someone paid.

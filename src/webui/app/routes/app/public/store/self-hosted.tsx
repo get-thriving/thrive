@@ -22,8 +22,8 @@ import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
 import {
   requireStore,
   selfHostedStoreUrl,
-} from "~/routes/app/store/store.server";
-import { SELF_HOSTED_STORE_PATH } from "~/routes/app/store/store-paths";
+} from "~/routes/app/public/store/store.server";
+import { SELF_HOSTED_STORE_PATH } from "~/routes/app/public/store/store-paths";
 
 const FormSchema = z.object({
   licenseeName: z.string(),

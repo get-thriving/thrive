@@ -25,8 +25,8 @@ import {
 import { EMPTY_CONTEXT } from "@jupiter/core/infra/top-level-context";
 import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
 
-import { requireStore } from "~/routes/app/store/store.server";
-import { SELF_HOSTED_STORE_PATH } from "~/routes/app/store/store-paths";
+import { requireStore } from "~/routes/app/public/store/store.server";
+import { SELF_HOSTED_STORE_PATH } from "~/routes/app/public/store/store-paths";
 
 const QuerySchema = z.object({
   // Stripe puts the id of the Checkout session here, when it sends the buyer back.

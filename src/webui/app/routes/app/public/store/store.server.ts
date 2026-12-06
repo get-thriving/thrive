@@ -3,7 +3,7 @@ import { StatusCodes } from "http-status-codes";
 import { GLOBAL_PROPERTIES } from "@jupiter/core/config-server";
 
 import { SERVICE_PROPERTIES } from "~/logic/config.server";
-import { SELF_HOSTED_STORE_PATH } from "~/routes/app/store/store-paths";
+import { SELF_HOSTED_STORE_PATH } from "~/routes/app/public/store/store-paths";
 
 /**
  * The store only exists where commerce is on. Anywhere else its pages are not

@@ -1,5 +1,6 @@
 import { AccessState, LicenseStatus } from "@jupiter/webapi-client";
 import { Link, Stack, Typography } from "@mui/material";
+import { useContext } from "react";
 import { DateTime } from "luxon";
 import type {
   ActionFunctionArgs,
@@ -37,9 +38,11 @@ import {
   accessStateName,
   licenseSourceName,
   licenseStatusName,
-  SELF_HOSTED_STORE_URL,
 } from "@jupiter/core/licensing/access";
 import { LicenseUpload } from "@jupiter/core/licensing/components/license-upload";
+import { GlobalPropertiesContext } from "@jupiter/core/config-client";
+
+import { SELF_HOSTED_STORE_PATH } from "~/routes/app/public/store/store-paths";
 
 const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
@@ -97,6 +100,7 @@ export default function AdminLicense() {
     useLoaderDataSafeForAnimation<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
+  const globalProperties = useContext(GlobalPropertiesContext);
   const inputsEnabled = navigation.state === "idle";
 
   const seats = access.seats ?? current?.seats ?? null;
@@ -160,7 +164,7 @@ export default function AdminLicense() {
             it below.{" "}
             <Link
               id="license-buy-link"
-              href={SELF_HOSTED_STORE_URL}
+              href={`${globalProperties.hostedGlobalDomain}${SELF_HOSTED_STORE_PATH}`}
               target="_blank"
               rel="noopener noreferrer"
             >

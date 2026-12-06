@@ -9,13 +9,6 @@ import type { DateTime } from "luxon";
 
 import { timestampToDate } from "#/core/common/timestamp";
 
-/**
- * Where a self-hosted instance's license is bought: the store of the hosted
- * Thrive, as the license is issued and signed there (ADR 0024).
- */
-export const SELF_HOSTED_STORE_URL =
-  "https://app.get-thriving.com/app/store/self-hosted";
-
 export function accessStateName(state: AccessState): string {
   switch (state) {
     case AccessState.LICENSED:

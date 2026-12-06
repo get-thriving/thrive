@@ -122,14 +122,17 @@ export default [
       "lifecycle/login/local/login",
       "routes/app/lifecycle/login/local/login.tsx",
     ),
-    route("store/self-hosted", "routes/app/store/self-hosted.tsx"),
     route(
-      "store/self-hosted/success",
-      "routes/app/store/self-hosted-success.tsx",
+      "public/store/self-hosted",
+      "routes/app/public/store/self-hosted.tsx",
     ),
     route(
-      "store/self-hosted/license",
-      "routes/app/store/self-hosted-license.tsx",
+      "public/store/self-hosted/success",
+      "routes/app/public/store/self-hosted-success.tsx",
+    ),
+    route(
+      "public/store/self-hosted/license",
+      "routes/app/public/store/self-hosted-license.tsx",
     ),
     route("oauth/authorize", "routes/app/oauth/authorize.tsx"),
     route("pick-server", "routes/app/pick-server.tsx"),
