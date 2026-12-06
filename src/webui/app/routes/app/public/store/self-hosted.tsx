@@ -18,12 +18,12 @@ import {
 import { EMPTY_CONTEXT } from "@jupiter/core/infra/top-level-context";
 import { handleActionApiError } from "@jupiter/core/infra/errors.server";
 import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
+import { SELF_HOSTED_STORE_PATH } from "@jupiter/core/infra/routes";
 
 import {
   requireStore,
   selfHostedStoreUrl,
 } from "~/routes/app/public/store/store.server";
-import { SELF_HOSTED_STORE_PATH } from "~/routes/app/public/store/store-paths";
 
 const FormSchema = z.object({
   licenseeName: z.string(),

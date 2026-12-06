@@ -1,9 +1,9 @@
 import { JupiterCommerceBackend } from "@jupiter/webapi-client";
 import { StatusCodes } from "http-status-codes";
 import { GLOBAL_PROPERTIES } from "@jupiter/core/config-server";
+import { SELF_HOSTED_STORE_PATH } from "@jupiter/core/infra/routes";
 
 import { SERVICE_PROPERTIES } from "~/logic/config.server";
-import { SELF_HOSTED_STORE_PATH } from "~/routes/app/public/store/store-paths";
 
 /**
  * The store only exists where commerce is on. Anywhere else its pages are not

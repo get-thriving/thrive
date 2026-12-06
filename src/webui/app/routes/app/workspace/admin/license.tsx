@@ -41,8 +41,7 @@ import {
 } from "@jupiter/core/licensing/access";
 import { LicenseUpload } from "@jupiter/core/licensing/components/license-upload";
 import { GlobalPropertiesContext } from "@jupiter/core/config-client";
-
-import { SELF_HOSTED_STORE_PATH } from "~/routes/app/public/store/store-paths";
+import { SELF_HOSTED_STORE_PATH } from "@jupiter/core/infra/routes";
 
 const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
