@@ -77,6 +77,7 @@ Current topics include (non-exhaustive; browse the directory):
 | 0021 | Strata layout: columns, sizes, headers |
 | 0022 | The landing page is a static site |
 | 0023 | Instance admins (roles on users, admin use cases) |
+| 0025 | Error tracking and structured logging (what must reach Sentry) |
 
 ## Code layout
 
