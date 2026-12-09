@@ -19,6 +19,10 @@ import { OverdueThresholdsContext } from "@jupiter/core/infra/overdue-thresholds
 import { ServiceLinksContext } from "@jupiter/core/infra/service-links-context";
 import { hasShellFeature, ShellFeature } from "@jupiter/core/frontdoor";
 import { loadFrontDoorInfo } from "@jupiter/core/frontdoor.server";
+import {
+  tagBrowserWithAppShell,
+  tagRequestWithAppShell,
+} from "@jupiter/core/infra/sentry/sentry-app-shell";
 
 import { ServicePropertiesContext } from "~/logic/config";
 import {
@@ -33,6 +37,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     request.headers.get("Cookie"),
     request.headers.get("User-Agent"),
   );
+  tagRequestWithAppShell(frontDoor);
 
   return {
     globalProperties: serverToClientGlobalProperties(GLOBAL_PROPERTIES),
@@ -48,6 +53,10 @@ export const shouldRevalidate: ShouldRevalidateFunction = () => false;
 export default function App() {
   const loaderData = useLoaderData<typeof loader>();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    tagBrowserWithAppShell(loaderData.serviceProperties.frontDoorInfo);
+  }, [loaderData.serviceProperties.frontDoorInfo]);
 
   useEffect(() => {
     if (

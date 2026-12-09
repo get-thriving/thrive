@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 
+import { telemetryBuildConfig } from "@jupiter/shell/telemetry";
 import { shellViteConfig } from "@jupiter/shell/vite";
 import { config } from "dotenv";
 
@@ -22,6 +23,13 @@ export default shellViteConfig({
   title: process.env.PUBLIC_NAME as string,
   clientVersion: process.env.VERSION as string,
   isLocal: process.env.ENV === Env.LOCAL,
+  // The DSN is the mobile project's, from `terraform output sentry_dsns`.
+  telemetry: telemetryBuildConfig({
+    dsn: process.env.SENTRY_DSN_MOBILE,
+    environment: process.env.ENV as string,
+    isProduction: process.env.ENV === Env.PRODUCTION,
+    variable: "SENTRY_DSN_MOBILE",
+  }),
   config: {
     hostedGlobalWebUiUrl,
     frontDoorPattern: process.env.FRONTDOOR_PATTERN,

@@ -1,10 +1,15 @@
 // The mobile (Capacitor) adapter for the shared shell pages in @jupiter/shell.
 
-import { Capacitor, CapacitorHttp } from "@capacitor/core";
+import { Capacitor, CapacitorHttp, registerPlugin } from "@capacitor/core";
 import { Device } from "@capacitor/device";
 import { Preferences } from "@capacitor/preferences";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { checkServer as checkServerWith } from "@jupiter/shell/check-server";
+import {
+  buildSentryOptions,
+  captureReport,
+  reportingEnabled,
+} from "@jupiter/shell/telemetry";
 
 import { AppDistribution } from "../../../gen/ts/webapi-client/gen/models/AppDistribution";
 import { AppPlatform } from "../../../gen/ts/webapi-client/gen/models/AppPlatform";
@@ -18,7 +23,54 @@ export const canExit = false;
 export async function exit() {}
 
 export async function init() {
+  // Before the splash screen goes, so that what goes wrong in the pages that
+  // follow is reported. A failure to start reporting must not stop the app.
+  await startTelemetry().catch((err) => {
+    console.error(`Could not start reporting errors: ${err.message}`);
+  });
   await SplashScreen.hide();
+}
+
+// The SDK, once started, for `report`.
+let sentry = null;
+
+// Starts reporting if this build has a DSN and the app points at the official
+// server (ADR 0025). Every shell page runs this as it loads, so a person who
+// picks a self-hosted server stops reporting at once.
+//
+// The native SDK, which catches the crashes the WebView can't, lives as long as
+// the app's process, longer than a page. So when a page finds that the app
+// should not report, it shuts down one an earlier page started.
+async function startTelemetry() {
+  const { serverUrl, hostedGlobalUrl } = await getServerInfo();
+  const { dsn, environment } = CONFIG.telemetry;
+  if (!reportingEnabled({ dsn, serverUrl, hostedGlobalUrl })) {
+    await registerPlugin("SentryCapacitor")
+      .closeNativeSdk()
+      .catch(() => {});
+    return;
+  }
+
+  const Sentry = await import("@sentry/capacitor");
+  Sentry.init({
+    ...buildSentryOptions({
+      dsn,
+      environment,
+      release: CONFIG.clientVersion,
+      service: "mobile",
+      distribution:
+        Capacitor.getPlatform() === "ios" ? "app-store" : "google-play",
+    }),
+    // The shared page code reports uncaught errors, through `report`, so that
+    // desktop and mobile do it the same way. Left on, each would be sent twice.
+    integrations: (defaults) =>
+      defaults.filter((integration) => integration.name !== "GlobalHandlers"),
+  });
+  sentry = Sentry;
+}
+
+export function report(payload) {
+  return sentry !== null && captureReport(sentry, payload);
 }
 
 export async function getServerInfo() {

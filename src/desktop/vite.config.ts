@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 
+import { telemetryBuildConfig } from "@jupiter/shell/telemetry";
 import { shellViteConfig } from "@jupiter/shell/vite";
 import { config } from "dotenv";
 
@@ -16,4 +17,11 @@ export default shellViteConfig({
   title: process.env.PUBLIC_NAME as string,
   clientVersion: process.env.VERSION as string,
   isLocal: process.env.ENV === "local",
+  // The DSN is the desktop project's, from `terraform output sentry_dsns`.
+  telemetry: telemetryBuildConfig({
+    dsn: process.env.SENTRY_DSN_DESKTOP,
+    environment: process.env.ENV as string,
+    isProduction: process.env.ENV === "production",
+    variable: "SENTRY_DSN_DESKTOP",
+  }),
 });

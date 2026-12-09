@@ -5,6 +5,8 @@ import fs from "fs";
 import path from "node:path";
 import { fileURLToPath } from "url";
 
+import { startTelemetry } from "./src/telemetry.js";
+
 loadEnvironment();
 
 const APP_CONFIG_PATH = "thrive.config";
@@ -28,9 +30,18 @@ const PERSIST_SERVER = app.isPackaged;
 // server the app follows whatever its build points at.
 let serverUrl = loadServerUrl();
 
+// As early as it can be, as the SDK needs, and after the server is known, as
+// the app reports only while it points at the official one (ADR 0025).
+const telemetry = startTelemetry({
+  getServerUrl: () => serverUrl,
+  hostedGlobalUrl: HOSTED_GLOBAL_WEBUI_URL,
+  distribution: DISTRIBUTION,
+});
+
 app.whenReady().then(() => {
   const win = createWindow();
   ipcMain.handle("exit", handleLifecycleQuit);
+  ipcMain.handle("report", handleReport);
   ipcMain.handle("getWebUiUrl", (event, options) => handleGetWebUiUrl(options));
   ipcMain.handle("getServerInfo", handleGetServerInfo);
   ipcMain.handle("openPicker", () => handleOpenPicker(win));
@@ -180,6 +191,16 @@ function saveServerUrl(newServerUrl) {
 
 function isHostedGlobal(url) {
   return new URL(url).origin === new URL(HOSTED_GLOBAL_WEBUI_URL).origin;
+}
+
+// Takes reports from the shell's own pages only. The window also shows the
+// picked server's WebUI, which has the same preload and must not be able to
+// send events to our project.
+function handleReport(event, payload) {
+  if (!event.senderFrame?.url?.startsWith("file:")) {
+    return false;
+  }
+  return telemetry.report(payload);
 }
 
 function handleLifecycleQuit() {
