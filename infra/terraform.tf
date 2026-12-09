@@ -1011,6 +1011,14 @@ resource "sentry_project" "webapi_sync_google_user_data_do_all" {
   platform     = "python-fastapi"
 }
 
+resource "sentry_project" "webapi_sync_apple_user_data_do_all" {
+  organization = data.sentry_organization.main.slug
+  teams        = [sentry_team.thrive.slug]
+  name         = "webapi-sync-apple-user-data-do-all"
+  slug         = "webapi-sync-apple-user-data-do-all"
+  platform     = "python-fastapi"
+}
+
 resource "sentry_project" "webapi_gen_do_all" {
   organization = data.sentry_organization.main.slug
   teams        = [sentry_team.thrive.slug]
@@ -1121,6 +1129,55 @@ resource "sentry_project" "mobile" {
   name         = "mobile"
   slug         = "mobile"
   platform     = "capacitor"
+}
+
+## DSNs
+
+# Every program reports to the project of its own, through the DSN of a key of
+# that project (ADR 0025). The map is keyed by the name of the service on Render
+# for the Python services, and by the project's slug for the apps. A key is
+# created here, rather than read from the project's default one, so that its rate
+# limits can be set in one place later.
+locals {
+  sentry_projects = {
+    "jupiter-webapi-srv"                              = sentry_project.webapi_srv
+    "jupiter-webapi-gc-do-all"                        = sentry_project.webapi_gc_do_all
+    "jupiter-webapi-clear-abandoned-users-do-all"     = sentry_project.webapi_clear_abandoned_users_do_all
+    "jupiter-webapi-image-gc-do-all"                  = sentry_project.webapi_image_gc_do_all
+    "jupiter-webapi-sync-google-user-data-do-all"     = sentry_project.webapi_sync_google_user_data_do_all
+    "jupiter-webapi-sync-apple-user-data-do-all"      = sentry_project.webapi_sync_apple_user_data_do_all
+    "jupiter-webapi-gen-do-all"                       = sentry_project.webapi_gen_do_all
+    "jupiter-webapi-schedule-external-sync-do-all"    = sentry_project.webapi_schedule_external_sync_do_all
+    "jupiter-webapi-search-index-backfill-do-all"     = sentry_project.webapi_search_index_backfill_do_all
+    "jupiter-webapi-crm-backfill-do-all"              = sentry_project.webapi_crm_backfill_do_all
+    "jupiter-webapi-search-mutation-log-drain-do-all" = sentry_project.webapi_search_mutation_log_drain_do_all
+    "jupiter-webapi-search-mutation-requeue-do-all"   = sentry_project.webapi_search_mutation_requeue_do_all
+    "jupiter-webapi-stats-do-all"                     = sentry_project.webapi_stats_do_all
+    "jupiter-api"                                     = sentry_project.api
+    "jupiter-mcp"                                     = sentry_project.mcp
+    "webui"                                           = sentry_project.webui
+    "published"                                       = sentry_project.published
+    "cli"                                             = sentry_project.cli
+    "desktop"                                         = sentry_project.desktop
+    "mobile"                                          = sentry_project.mobile
+  }
+}
+
+resource "sentry_key" "main" {
+  for_each = local.sentry_projects
+
+  organization = data.sentry_organization.main.slug
+  project      = each.value.slug
+  name         = "Thrive"
+}
+
+# Set each Python service's DSN as SENTRY_DSN on its own service on Render, and
+# the apps' as the DSN their builds read:
+#   terraform output -json sentry_dsns | jq -r '."jupiter-webapi-gc-do-all"'
+output "sentry_dsns" {
+  description = "The Sentry DSN of each program, by Render service name or project slug"
+  value       = { for name, key in sentry_key.main : name => key.dsn["public"] }
+  sensitive   = true
 }
 
 # Algolia

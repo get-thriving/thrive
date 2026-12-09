@@ -63,8 +63,9 @@ envVarGroups:
         sync: false
       - key: RESEND_API_KEY
         sync: false
-      - key: SENTRY_DSN
-        sync: false
+      # No SENTRY_DSN here: each Python service sets its own, so that it reports to
+      # its own Sentry project. The value is the one of the same name in
+      # `terraform output sentry_dsns` (ADR 0025).
       - key: GOOGLE_MAPS_API_KEY
         sync: false
       - key: IMAGE_STORE_GCS_CREDENTIALS
@@ -240,6 +241,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: SQLITE_DB_URL
       value: sqlite+aiosqlite:////data/jupiter.sqlite
     - key: POSTGRES_DB_URL
@@ -268,6 +271,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -295,6 +300,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -322,6 +329,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -349,6 +358,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -376,6 +387,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -403,6 +416,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -430,6 +445,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -457,6 +474,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -484,6 +503,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -512,6 +533,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -539,6 +562,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -566,6 +591,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -598,6 +625,14 @@ services:
     generation: automatic
     plan: starter
   envVars:
+    # These two read no shared group, so they set the telemetry themselves. Without
+    # it they fall back to `local` and never report to Sentry. A pull request
+    # preview reports to its own console, as the group does for the others.
+    - key: TELEMETRY
+      value: sentry
+      previewValue: local
+    - key: SENTRY_DSN
+      sync: false
     - key: UNIVERSE
       value: thrive
     - key: ENV
@@ -642,6 +677,14 @@ services:
     generation: automatic
     plan: starter
   envVars:
+    # These two read no shared group, so they set the telemetry themselves. Without
+    # it they fall back to `local` and never report to Sentry. A pull request
+    # preview reports to its own console, as the group does for the others.
+    - key: TELEMETRY
+      value: sentry
+      previewValue: local
+    - key: SENTRY_DSN
+      sync: false
     - key: UNIVERSE
       value: thrive
     - key: ENV
