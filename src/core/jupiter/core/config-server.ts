@@ -27,6 +27,9 @@ export interface GlobalPropertiesServer {
   authProvider: JupiterAuthProvider;
   emailVerificationStrategy: JupiterEmailVerificationStrategy;
   telemetry: JupiterTelemetry;
+  // The DSN of this program's Sentry project. Empty unless one is set, which is
+  // how a self-hosted instance stays out of ours (ADR 0025).
+  sentryDsn: string;
   crmBackend: JupiterCrmBackend;
   locationResolver: JupiterLocationResolver;
   hostedGlobalWebUiUrl: string;
@@ -69,6 +72,7 @@ function loadGlobalPropertiesOnServer(): GlobalPropertiesServer {
     emailVerificationStrategy: (process.env.EMAIL_VERIFICATION_STRATEGY ??
       "none") as JupiterEmailVerificationStrategy,
     telemetry: (process.env.TELEMETRY ?? "local") as JupiterTelemetry,
+    sentryDsn: (process.env.SENTRY_DSN ?? "").trim(),
     crmBackend: (process.env.CRM ?? "noop") as JupiterCrmBackend,
     locationResolver: (process.env.LOCATION_RESOLVER ??
       "noop") as JupiterLocationResolver,

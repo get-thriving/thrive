@@ -76,6 +76,7 @@ export default defineConfig(({ command }) => ({
       "@mui/material/styles",
       "@nivo/line",
       "@popperjs/core",
+      "@sentry/react-router",
       "buffer-polyfill",
       "clsx",
       "dotenv",

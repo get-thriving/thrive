@@ -1,15 +1,20 @@
 import { HydratedRouter } from "react-router/dom";
+import { initSentryClient } from "@jupiter/core/infra/sentry/sentry-client";
+import { onClientRouteError } from "@jupiter/core/infra/sentry/sentry-route-errors";
 import { PUBLISHED_ROUTE_PREFIX } from "@jupiter/core/common/sub/publish/published-share-url";
 import { encodeRenderFixReturnTo } from "@jupiter/core/infra/render-fix-return-to";
 import { StrictMode, startTransition } from "react";
 import { hydrateRoot } from "react-dom/client";
+
+// First, so that whatever goes wrong in the rest of this file is reported too.
+initSentryClient(document);
 
 function hydrate() {
   startTransition(() => {
     hydrateRoot(
       document,
       <StrictMode>
-        <HydratedRouter />
+        <HydratedRouter onError={onClientRouteError} />
       </StrictMode>,
     );
   });

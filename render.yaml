@@ -120,6 +120,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_SERVER_HOST
       fromService:
         name: jupiter-webapi-srv
@@ -188,6 +190,13 @@ services:
     - key: INSTANCE
       value: Main
       previewValue: TO-FILL
+    # No shared group here, so the telemetry is set here. A pull request preview
+    # reports to its own console, as the group does for the others.
+    - key: TELEMETRY
+      value: sentry
+      previewValue: local
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_SERVER_HOST
       fromService:
         name: jupiter-webapi-srv

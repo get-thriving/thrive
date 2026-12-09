@@ -72,6 +72,8 @@ COPY assets/jupiter.png src/published/public/logo.png
 
 ARG PORT=10040
 ENV HOST=0.0.0.0
+# The `service` tag on what this program sends to Sentry (ADR 0025).
+ENV SENTRY_SERVICE=published
 ENV PORT=$PORT
 EXPOSE $PORT
 

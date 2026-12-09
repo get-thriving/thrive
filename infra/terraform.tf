@@ -1155,8 +1155,8 @@ locals {
     "jupiter-webapi-stats-do-all"                     = sentry_project.webapi_stats_do_all
     "jupiter-api"                                     = sentry_project.api
     "jupiter-mcp"                                     = sentry_project.mcp
-    "webui"                                           = sentry_project.webui
-    "published"                                       = sentry_project.published
+    "jupiter-webui"                                   = sentry_project.webui
+    "jupiter-published"                               = sentry_project.published
     "cli"                                             = sentry_project.cli
     "desktop"                                         = sentry_project.desktop
     "mobile"                                          = sentry_project.mobile

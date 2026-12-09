@@ -11,6 +11,8 @@ import { StrictMode, useEffect } from "react";
 import { EnvBanner } from "@jupiter/core/infra/component/env-banner";
 import { serverToClientGlobalProperties } from "@jupiter/core/config-client";
 import { GLOBAL_PROPERTIES } from "@jupiter/core/config-server";
+import { buildSentryClientConfig } from "@jupiter/core/infra/sentry/sentry-config";
+import { SentryConfigScript } from "@jupiter/core/infra/sentry/sentry-config-script";
 import { getPublicName } from "#/core/utils";
 import {
   buildStrataTheme,
@@ -61,6 +63,7 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
 
   return {
     globalProperties: serverToClientGlobalProperties(GLOBAL_PROPERTIES),
+    sentry: buildSentryClientConfig(GLOBAL_PROPERTIES, "webui"),
     colorScheme,
     osColorScheme: readOsColorScheme(request.headers.get("Cookie")),
     useExpandedRail,
@@ -129,6 +132,7 @@ export default function Root() {
             set a title would drop this. First in <head> so it falls inside the
             bytes a browser reads looking for an encoding. */}
         <meta charSet="utf-8" />
+        <SentryConfigScript config={loaderData.sentry} />
         {/* MUI's styled engine inserts this into <head> on load if it's
             missing, which happens before hydration and makes it fail. Render it
             ourselves so the server and client markup match. */}

@@ -102,6 +102,7 @@ export default defineConfig({
       "@nivo/calendar",
       "@nivo/line",
       "@popperjs/core",
+      "@sentry/react-router",
       "buffer-polyfill",
       "clsx",
       "dotenv",

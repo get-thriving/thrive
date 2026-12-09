@@ -76,6 +76,8 @@ COPY src/webui/public/frontdoor-redirect-hack-workspace.html src/webui/public/fr
 
 ARG PORT=10020
 ENV HOST=0.0.0.0
+# The `service` tag on what this program sends to Sentry (ADR 0025).
+ENV SENTRY_SERVICE=webui
 ENV PORT=$PORT
 EXPOSE $PORT
 

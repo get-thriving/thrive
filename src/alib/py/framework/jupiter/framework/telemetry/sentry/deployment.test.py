@@ -1,9 +1,9 @@
-"""Tests that every deployed Python service can report to its own Sentry project.
+"""Tests that every deployed service can report to its own Sentry project.
 
 Services went missing from Sentry for two reasons that no code test can see: a
 service on Render that never set ``TELEMETRY`` and so ran on ``local``, and one
-``SENTRY_DSN`` shared by all of them. These read ``render.yaml``, the Terraform
-and the entrypoints and check that they agree (ADR 0025).
+``SENTRY_DSN`` shared by all of them. These read ``render.yaml``, the Terraform,
+the Dockerfiles and the entrypoints and check that they agree (ADR 0025).
 """
 
 import re
@@ -18,6 +18,7 @@ _ROOT: Final[Path] = next(
     if (parent / "render.yaml").exists()
 )
 _PYTHON_DOCKERFILE: Final[re.Pattern[str]] = re.compile(r"^\./src/(webapi|api|mcp)/")
+_NODE_DOCKERFILE: Final[re.Pattern[str]] = re.compile(r"^\./src/(webui|published)/")
 
 
 def _render() -> dict[str, Any]:  # type: ignore[explicit-any]
@@ -25,13 +26,28 @@ def _render() -> dict[str, Any]:  # type: ignore[explicit-any]
     return yaml.safe_load((_ROOT / "render.yaml").read_text())  # type: ignore[no-any-return]
 
 
-def _python_services() -> dict[str, list[dict[str, Any]]]:  # type: ignore[explicit-any]
-    """The env vars of each Python service on Render, by service name."""
+def _services(pattern: re.Pattern[str]) -> dict[str, list[dict[str, Any]]]:  # type: ignore[explicit-any]
+    """The env vars of each service on Render whose Dockerfile matches, by service name."""
     return {
         service["name"]: service.get("envVars", [])
         for service in _render()["services"]
-        if _PYTHON_DOCKERFILE.match(service.get("dockerfilePath", ""))
+        if pattern.match(service.get("dockerfilePath", ""))
     }
+
+
+def _python_services() -> dict[str, list[dict[str, Any]]]:  # type: ignore[explicit-any]
+    """The env vars of each Python service on Render, by service name."""
+    return _services(_PYTHON_DOCKERFILE)
+
+
+def _node_services() -> dict[str, list[dict[str, Any]]]:  # type: ignore[explicit-any]
+    """The env vars of each Node service on Render (webui, published), by service name."""
+    return _services(_NODE_DOCKERFILE)
+
+
+def _reporting_services() -> dict[str, list[dict[str, Any]]]:  # type: ignore[explicit-any]
+    """Every service that reports to Sentry."""
+    return {**_python_services(), **_node_services()}
 
 
 def _group(name: str) -> list[dict[str, Any]]:  # type: ignore[explicit-any]
@@ -62,10 +78,15 @@ def test_there_are_python_services_to_check() -> None:
     assert len(services) >= 15
 
 
-def test_every_python_service_reports_to_sentry_in_production() -> None:
+def test_the_node_services_are_found() -> None:
+    """A guard, as for the Python services."""
+    assert set(_node_services()) == {"jupiter-webui", "jupiter-published"}
+
+
+def test_every_service_reports_to_sentry_in_production() -> None:
     """Either through the shared config group or on its own, never by default."""
     config_group = {e["key"]: e for e in _group("jupiter-webapi-config")}
-    for name, env_vars in _python_services().items():
+    for name, env_vars in _reporting_services().items():
         own = {e["key"]: e for e in env_vars if "key" in e}
         uses_config_group = any(
             e.get("fromGroup") == "jupiter-webapi-config" for e in env_vars
@@ -78,9 +99,9 @@ def test_every_python_service_reports_to_sentry_in_production() -> None:
         assert telemetry.get("previewValue") == "local", name
 
 
-def test_every_python_service_has_a_dsn_of_its_own() -> None:
+def test_every_service_has_a_dsn_of_its_own() -> None:
     """One DSN per service, set on the service, and none shared through a group."""
-    for name, env_vars in _python_services().items():
+    for name, env_vars in _reporting_services().items():
         dsns = [e for e in env_vars if e.get("key") == "SENTRY_DSN"]
         assert len(dsns) == 1, f"{name} needs exactly one SENTRY_DSN of its own"
         assert dsns[0].get("sync") is False, name
@@ -89,12 +110,12 @@ def test_every_python_service_has_a_dsn_of_its_own() -> None:
         assert "SENTRY_DSN" not in {e["key"] for e in group["envVars"]}, group["name"]
 
 
-def test_every_python_service_has_a_sentry_project_and_dsn_in_terraform() -> None:
+def test_every_service_has_a_sentry_project_and_dsn_in_terraform() -> None:
     """The DSN a service is told to use exists, in a project declared for it."""
     projects = _sentry_projects_by_service()
     declared = set(re.findall(r'resource "sentry_project" "(\w+)"', _terraform()))
 
-    for name in _python_services():
+    for name in _reporting_services():
         assert name in projects, f"terraform has no Sentry project for {name}"
     assert set(projects.values()) <= declared
     assert 'output "sentry_dsns"' in _terraform()
@@ -110,3 +131,12 @@ def test_entrypoints_name_the_service_that_runs_them() -> None:
             named.add(service)
 
     assert named == services
+
+
+def test_node_images_name_the_service_that_runs_them() -> None:
+    """``SENTRY_SERVICE`` in each Node image is the Render service name, minus ``jupiter-``."""
+    for name in _node_services():
+        short = name.removeprefix("jupiter-")
+        dockerfile = (_ROOT / "src" / short / "Dockerfile").read_text()
+
+        assert f"ENV SENTRY_SERVICE={short}\n" in dockerfile, name

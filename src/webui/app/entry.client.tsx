@@ -1,14 +1,19 @@
 import { HydratedRouter } from "react-router/dom";
+import { initSentryClient } from "@jupiter/core/infra/sentry/sentry-client";
+import { onClientRouteError } from "@jupiter/core/infra/sentry/sentry-route-errors";
 import { encodeRenderFixReturnTo } from "@jupiter/core/infra/render-fix-return-to";
 import { StrictMode, startTransition } from "react";
 import { hydrateRoot } from "react-dom/client";
+
+// First, so that whatever goes wrong in the rest of this file is reported too.
+initSentryClient(document);
 
 function hydrate() {
   startTransition(() => {
     hydrateRoot(
       document,
       <StrictMode>
-        <HydratedRouter />
+        <HydratedRouter onError={onClientRouteError} />
       </StrictMode>,
     );
   });
@@ -45,8 +50,8 @@ window.onerror = (event: Event | string) => {
     // machine and the server.
     // If this happens, React Router tends to crash hard - styles are messed up.
     // To prevent this we force a client-side reload to a very safe page. Which
-    // then does a React Router reload to the final page. We're gonna log this
-    // at some point.
+    // then does a React Router reload to the final page. Sentry reports the
+    // failure, so we hear of the mismatches that cause it.
 
     if (window.location.pathname.startsWith("/app/render-fix")) {
       return true; // We're already on the render fix page, so we don't need to do anything.
