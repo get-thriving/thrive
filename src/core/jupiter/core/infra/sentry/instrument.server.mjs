@@ -8,9 +8,16 @@
 // `TELEMETRY=sentry` needs a `SENTRY_DSN` and refuses to start without one, as
 // the Python services do: left alone the SDK would start and send nothing.
 
+import { isPackageManagerProcess } from "./process-kind.mjs";
 import { buildSentryOptions } from "./sentry-options.mjs";
+import { startLiveness } from "./sentry-liveness.mjs";
 
-if ((process.env.TELEMETRY ?? "local") === "sentry") {
+// `NODE_OPTIONS` reaches the `npx` that starts the server as well as the server;
+// only the server reports (see `process-kind.mjs`).
+if (
+  (process.env.TELEMETRY ?? "local") === "sentry" &&
+  !isPackageManagerProcess(process.argv[1])
+) {
   const service = process.env.SENTRY_SERVICE ?? "unknown";
   const dsn = (process.env.SENTRY_DSN ?? "").trim();
   if (dsn === "") {
@@ -39,5 +46,12 @@ if ((process.env.TELEMETRY ?? "local") === "sentry") {
     maxIncomingRequestBodySize: "none",
     // Jobs and servers both end through SIGTERM on a deploy.
     shutdownTimeout: 5000,
+  });
+
+  // The servers keep running, so they prove they are alive: a canary now, and
+  // check-ins to a monitor that Sentry reports when they stop.
+  startLiveness(Sentry, {
+    service,
+    release: process.env.VERSION ?? "unknown",
   });
 }

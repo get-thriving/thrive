@@ -933,6 +933,7 @@ async def main() -> None:
             environment=str(global_properties.env),
             release=str(global_properties.version),
             instance=str(global_properties.instance),
+            long_running=True,
         )
     else:
         telemetry = LocalTelemetry()

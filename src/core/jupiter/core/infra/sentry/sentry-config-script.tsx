@@ -1,4 +1,4 @@
-import type { SentryConfig } from "./sentry-config";
+import type { SentryConfig } from "#/core/infra/sentry/sentry-config";
 
 /** The id of the element that carries the config to the browser. */
 export const SENTRY_CONFIG_ELEMENT_ID = "sentry-config";

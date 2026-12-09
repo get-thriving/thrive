@@ -1,7 +1,7 @@
 import { AppDistribution, AppPlatform, AppShell } from "@jupiter/webapi-client";
 import { describe, expect, it } from "vitest";
 
-import { appShellTags } from "./sentry-app-shell";
+import { appShellTags } from "#/core/infra/sentry/sentry-app-shell";
 
 describe("appShellTags", () => {
   it("says which app, on what, from where, and which version", () => {

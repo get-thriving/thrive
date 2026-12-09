@@ -281,6 +281,10 @@ class Cron(
                     "value": self._use_case_type.get_background_mutation_crontab(),  # type: ignore[attr-defined]
                 },
                 "timezone": "UTC",
+                # Render starts a cron close to its time, not on it, and a job
+                # can take a while: a late start or a long run is not a failure.
+                "checkin_margin": 15,
+                "max_runtime": 120,
             },
         )
         started = time.monotonic()

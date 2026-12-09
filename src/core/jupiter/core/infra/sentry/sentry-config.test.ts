@@ -2,10 +2,9 @@ import { Env, Hosting, JupiterTelemetry } from "@jupiter/webapi-client";
 import { describe, expect, it } from "vitest";
 
 import type { GlobalPropertiesServer } from "#/core/config-server";
-
-import { buildSentryClientConfig } from "./sentry-config";
-import { SENTRY_CONFIG_ELEMENT_ID } from "./sentry-config-script";
-import { readSentryClientConfig } from "./sentry-client";
+import { buildSentryClientConfig } from "#/core/infra/sentry/sentry-config";
+import { SENTRY_CONFIG_ELEMENT_ID } from "#/core/infra/sentry/sentry-config-script";
+import { readSentryClientConfig } from "#/core/infra/sentry/sentry-client";
 
 function props(
   telemetry: JupiterTelemetry,

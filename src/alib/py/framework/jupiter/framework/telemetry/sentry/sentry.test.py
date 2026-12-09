@@ -14,7 +14,10 @@ import signal
 import subprocess
 import sys
 import textwrap
+import threading
+import time
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Any, Final, cast
 
 import pytest
@@ -39,7 +42,7 @@ _DSN: Final[str] = "https://key@o0.ingest.sentry.io/0"
 _LOGGER = logging.getLogger("jupiter.test.sentry")
 
 
-def _telemetry(dsn: str | None = _DSN) -> SentryTelemetry:
+def _telemetry(dsn: str | None = _DSN, long_running: bool = False) -> SentryTelemetry:
     """A Sentry telemetry for a service called ``test-service``."""
     return SentryTelemetry(
         dsn,
@@ -47,6 +50,7 @@ def _telemetry(dsn: str | None = _DSN) -> SentryTelemetry:
         environment="staging",
         release="1.2.3",
         instance="Main",
+        long_running=long_running,
     )
 
 
@@ -114,8 +118,10 @@ class _ConflictHandler(
         return WebApiError.simple("Already exists", str(exception))
 
 
-@pytest.fixture()
-def transport(monkeypatch: pytest.MonkeyPatch) -> Iterator[_MemoryTransport]:
+@contextmanager
+def _prepared(
+    monkeypatch: pytest.MonkeyPatch, long_running: bool
+) -> Iterator[_MemoryTransport]:
     """Run ``SentryTelemetry.prepare`` against an in-memory transport."""
     memory = _MemoryTransport()
     real_init = sentry_sdk.init
@@ -130,10 +136,12 @@ def transport(monkeypatch: pytest.MonkeyPatch) -> Iterator[_MemoryTransport]:
     saved_sigterm = signal.getsignal(signal.SIGTERM)
     for handler in saved_handlers:
         root.removeHandler(handler)
+    telemetry = _telemetry(long_running=long_running)
     try:
-        _telemetry().prepare()
+        telemetry.prepare()
         yield memory
     finally:
+        telemetry.stop_heartbeat()
         sentry_sdk.get_client().close()
         for handler in list(root.handlers):
             root.removeHandler(handler)
@@ -141,6 +149,23 @@ def transport(monkeypatch: pytest.MonkeyPatch) -> Iterator[_MemoryTransport]:
             root.addHandler(handler)
         root.setLevel(saved_level)
         signal.signal(signal.SIGTERM, saved_sigterm)
+
+
+@pytest.fixture()
+def transport(monkeypatch: pytest.MonkeyPatch) -> Iterator[_MemoryTransport]:
+    """A service that runs and stops, such as a cron job."""
+    with _prepared(monkeypatch, long_running=False) as memory:
+        yield memory
+
+
+@pytest.fixture()
+def long_running_transport(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[_MemoryTransport]:
+    """A service that serves until it is stopped, such as the web API."""
+    monkeypatch.setattr(sentry_module, "_HEARTBEAT_SECONDS", 0.05)
+    with _prepared(monkeypatch, long_running=True) as memory:
+        yield memory
 
 
 def _app() -> FastAPI:
@@ -407,3 +432,82 @@ def test_an_unhandled_cron_failure_checks_in_as_failed_and_still_raises(
         asyncio.run(_cron(RuntimeError("boom"), handled=False)._execute_command())
 
     assert [c["status"] for c in transport.check_ins] == ["in_progress", "error"]
+
+
+def test_a_cron_run_may_start_late_and_run_long_before_it_is_reported(
+    transport: _MemoryTransport,
+) -> None:
+    """Render starts a job near its time, so the monitor must allow for that."""
+    asyncio.run(_cron(None, handled=False)._execute_command())
+
+    config = transport.check_ins[0]["monitor_config"]
+    assert config["schedule"]["type"] == "crontab"
+    assert config["checkin_margin"] >= 10
+    assert config["max_runtime"] >= 60
+
+
+def test_a_long_running_service_sends_a_canary_when_it_starts(
+    long_running_transport: _MemoryTransport,
+) -> None:
+    """It shows that a deploy's events reach the service's own project."""
+    (canary,) = [
+        e for e in long_running_transport.events if e.get("tags", {}).get("canary")
+    ]
+
+    assert canary["message"] == "canary: test-service 1.2.3 started"
+    assert canary["level"] == "info"
+    assert canary["fingerprint"] == ["canary", "test-service"]
+    assert canary["release"] == "1.2.3"
+    assert canary["tags"]["service"] == "test-service"
+
+
+def test_a_canary_is_not_a_failure_and_does_not_leak_its_tag(
+    long_running_transport: _MemoryTransport,
+) -> None:
+    """Later events are not canaries, and the canary does not look like an error."""
+    logging.getLogger("jupiter.test.sentry").error("a real failure")
+
+    real = [
+        e for e in long_running_transport.events if not e.get("tags", {}).get("canary")
+    ]
+    assert [e["logentry"]["message"] for e in real] == ["a real failure"]
+
+
+def test_a_job_that_runs_and_stops_sends_no_canary(
+    transport: _MemoryTransport,
+) -> None:
+    """A cron job would send one a run, for nothing: its check-ins are its proof."""
+    assert transport.events == []
+
+
+def test_a_long_running_service_checks_in_and_keeps_checking_in(
+    long_running_transport: _MemoryTransport,
+) -> None:
+    """Sentry reports it when the check-ins stop."""
+    deadline = time.monotonic() + 5
+    while len(long_running_transport.check_ins) < 3 and time.monotonic() < deadline:
+        time.sleep(0.02)
+
+    check_ins = long_running_transport.check_ins
+    assert len(check_ins) >= 3
+    assert {c["monitor_slug"] for c in check_ins} == {"heartbeat-test-service"}
+    assert {c["status"] for c in check_ins} == {"ok"}
+    assert check_ins[0]["monitor_config"]["schedule"]["type"] == "interval"
+    assert check_ins[0]["monitor_config"]["checkin_margin"] >= 1
+
+
+def test_the_heartbeat_stops_when_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """So that a test, or a shutdown, does not leave a thread sending."""
+    monkeypatch.setattr(sentry_module, "_HEARTBEAT_SECONDS", 0.05)
+
+    with _prepared(monkeypatch, long_running=True):
+        assert _heartbeat_threads()
+
+    deadline = time.monotonic() + 5
+    while _heartbeat_threads() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert not _heartbeat_threads()
+
+
+def _heartbeat_threads() -> list[threading.Thread]:
+    return [t for t in threading.enumerate() if t.name == "sentry-heartbeat"]

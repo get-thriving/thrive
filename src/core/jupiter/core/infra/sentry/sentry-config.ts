@@ -1,8 +1,7 @@
 import { JupiterTelemetry } from "@jupiter/webapi-client";
 
 import type { GlobalPropertiesServer } from "#/core/config-server";
-
-import type { SentryConfig } from "./sentry-options.mjs";
+import type { SentryConfig } from "#/core/infra/sentry/sentry-options.mjs";
 
 export type { SentryConfig };
 

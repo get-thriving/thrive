@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import yaml
+from jupiter.framework.telemetry.sentry.canary_check import CANARY_PROJECTS
 
 _ROOT: Final[Path] = next(
     parent
@@ -140,3 +141,49 @@ def test_node_images_name_the_service_that_runs_them() -> None:
         dockerfile = (_ROOT / "src" / short / "Dockerfile").read_text()
 
         assert f"ENV SENTRY_SERVICE={short}\n" in dockerfile, name
+
+
+def _web_services() -> set[str]:
+    """The services on Render that keep running, minus the ``jupiter-`` prefix."""
+    return {
+        service["name"].removeprefix("jupiter-")
+        for service in _render()["services"]
+        if service["type"] == "web" and service["name"] in _reporting_services()
+    }
+
+
+def test_the_canary_check_covers_exactly_the_services_that_keep_running() -> None:
+    """A cron job proves itself with check-ins; a server needs a canary to be checked."""
+    assert set(CANARY_PROJECTS) == _web_services()
+
+
+def test_every_canary_project_exists_in_terraform_with_its_slug() -> None:
+    """The check looks a project up by slug, so a renamed one would make it fail."""
+    slugs = set(
+        re.findall(
+            r'resource "sentry_project" "\w+" \{.*?slug\s*= "([\w-]+)"',
+            _terraform(),
+            re.S,
+        )
+    )
+
+    assert set(CANARY_PROJECTS) <= slugs
+
+
+def test_python_servers_say_they_keep_running_and_jobs_do_not() -> None:
+    """``long_running`` is what makes a service send a canary and check in while it lives."""
+    python_servers = {
+        name.removeprefix("jupiter-")
+        for name in _python_services()
+        if name.removeprefix("jupiter-") in _web_services()
+    }
+    long_running: set[str] = set()
+    for entrypoint in (_ROOT / "src").glob("**/jupiter.py"):
+        for call in re.findall(
+            r"SentryTelemetry\((.*?)\n\s*\)\n", entrypoint.read_text(), re.S
+        ):
+            if "long_running=True" in call:
+                (service,) = re.findall(r'service="([\w-]+)"', call)
+                long_running.add(service)
+
+    assert long_running == python_servers

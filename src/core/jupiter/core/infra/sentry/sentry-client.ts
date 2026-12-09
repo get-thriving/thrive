@@ -1,8 +1,8 @@
 import * as Sentry from "@sentry/react-router";
 
-import type { SentryConfig } from "./sentry-config";
-import { SENTRY_CONFIG_ELEMENT_ID } from "./sentry-config-script";
-import { buildSentryOptions } from "./sentry-options.mjs";
+import type { SentryConfig } from "#/core/infra/sentry/sentry-config";
+import { SENTRY_CONFIG_ELEMENT_ID } from "#/core/infra/sentry/sentry-config-script";
+import { buildSentryOptions } from "#/core/infra/sentry/sentry-options.mjs";
 
 /** The config the server put in the document, if it put one. */
 export function readSentryClientConfig(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isExpectedRouteError } from "./sentry-route-errors";
+import { isExpectedRouteError } from "#/core/infra/sentry/sentry-route-errors";
 
 function response(status: number) {
   return { status, statusText: "", internal: true, data: "" };

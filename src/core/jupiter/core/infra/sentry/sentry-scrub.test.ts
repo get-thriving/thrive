@@ -1,7 +1,11 @@
 import type { Breadcrumb, ErrorEvent } from "@sentry/react-router";
 import { describe, expect, it } from "vitest";
 
-import { scrubBreadcrumb, scrubEvent, stripQuery } from "./sentry-scrub.mjs";
+import {
+  scrubBreadcrumb,
+  scrubEvent,
+  stripQuery,
+} from "#/core/infra/sentry/sentry-scrub.mjs";
 
 describe("stripQuery", () => {
   it("drops the query string and the fragment", () => {

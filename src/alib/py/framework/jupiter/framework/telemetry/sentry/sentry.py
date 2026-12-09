@@ -1,5 +1,6 @@
 """Sentry telemetry provider (ADR 0025)."""
 
+import logging
 import signal
 import threading
 from types import FrameType
@@ -19,6 +20,13 @@ _SENSITIVE_HEADERS: Final[frozenset[str]] = frozenset(
         "x-api-key",
     }
 )
+
+# A service that keeps running checks in to its Sentry monitor on this interval,
+# so one that is down, or cannot reach Sentry, is reported when its check-ins
+# stop, whatever it logs (ADR 0025). Sentry decides it missed one after the
+# margin, so a service is reported silent after about two intervals.
+_HEARTBEAT_SECONDS: Final[float] = 300.0
+_HEARTBEAT_MARGIN_MINUTES: Final[int] = 5
 
 # Seconds the SDK waits to send what is queued when the process exits. The
 # default, two, is short for a job that fails right before it stops.
@@ -67,6 +75,14 @@ def _exit_normally_on_sigterm() -> None:
     signal.signal(signal.SIGTERM, exit_on_sigterm)
 
 
+_LOGGER = logging.getLogger(__name__)
+
+
+def heartbeat_monitor_slug(service: str) -> str:
+    """The Sentry monitor a long-running service checks in to."""
+    return f"heartbeat-{service}"
+
+
 class SentryTelemetry(Telemetry):
     """Sentry telemetry provider."""
 
@@ -75,6 +91,8 @@ class SentryTelemetry(Telemetry):
     _environment: Final[str]
     _release: Final[str]
     _instance: Final[str]
+    _long_running: Final[bool]
+    _stop_heartbeat: Final[threading.Event]
 
     def __init__(
         self,
@@ -84,13 +102,23 @@ class SentryTelemetry(Telemetry):
         environment: str,
         release: str,
         instance: str,
+        long_running: bool = False,
     ) -> None:
-        """Constructor."""
+        """Constructor.
+
+        A ``long_running`` service, one that serves until it is stopped, proves
+        it is alive: it sends a canary event when it starts, so a deploy shows
+        that its events reach its project, and it checks in to a monitor while
+        it runs, so Sentry reports it when it goes silent. A job that runs and
+        stops checks in for each run instead (see the cron app form).
+        """
         self._dsn = (dsn or "").strip()
         self._service = service
         self._environment = environment
         self._release = release
         self._instance = instance
+        self._long_running = long_running
+        self._stop_heartbeat = threading.Event()
 
     def prepare(self) -> None:
         """Prepare the telemetry service."""
@@ -128,3 +156,56 @@ class SentryTelemetry(Telemetry):
         sentry_sdk.set_tag("service", self._service)
         sentry_sdk.set_tag("instance", self._instance)
         _exit_normally_on_sigterm()
+        if self._long_running:
+            self._send_canary()
+            self._start_heartbeat()
+
+    def stop_heartbeat(self) -> None:
+        """Stop checking in. For tests; a running service stops with its process."""
+        self._stop_heartbeat.set()
+
+    def _send_canary(self) -> None:
+        """Send one deliberate event, which must show up in this service's project.
+
+        It is one issue for the service however often it starts (the fingerprint
+        is fixed), at info level so no alert rule treats it as a failure. The
+        release is in its message, so a deploy is checked by finding one for the
+        release that was deployed.
+        """
+        with sentry_sdk.new_scope() as scope:
+            scope.set_tag("canary", "true")
+            scope.fingerprint = ["canary", self._service]
+            sentry_sdk.capture_message(
+                f"canary: {self._service} {self._release} started", level="info"
+            )
+
+    def _check_in(self) -> None:
+        sentry_sdk.crons.capture_checkin(
+            monitor_slug=heartbeat_monitor_slug(self._service),
+            status=sentry_sdk.crons.MonitorStatus.OK,
+            monitor_config={
+                "schedule": {
+                    "type": "interval",
+                    "value": int(_HEARTBEAT_SECONDS // 60),
+                    "unit": "minute",
+                },
+                "checkin_margin": _HEARTBEAT_MARGIN_MINUTES,
+                "max_runtime": 1,
+                "timezone": "UTC",
+            },
+        )
+
+    def _start_heartbeat(self) -> None:
+        """Check in now, then every interval for as long as the process lives."""
+        self._check_in()
+
+        def beat() -> None:
+            while not self._stop_heartbeat.wait(_HEARTBEAT_SECONDS):
+                try:
+                    self._check_in()
+                except Exception:  # noqa: BLE001
+                    # A failed check-in must not take the service down; if they
+                    # stop, Sentry reports exactly that.
+                    _LOGGER.warning("Could not check in to Sentry", exc_info=True)
+
+        threading.Thread(target=beat, name="sentry-heartbeat", daemon=True).start()
