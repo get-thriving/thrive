@@ -7,12 +7,13 @@ import uvicorn
 from fastapi import FastAPI, Request, Response, status
 from fastapi.openapi.utils import get_openapi
 from fastapi.routing import APIRoute
-from jupiter.framework.base.trace_id import TraceId
+from jupiter.framework.base.trace_id import TRACE_ID_HEADER, TraceId
 from jupiter.framework.global_properties import GlobalProperties
 from jupiter.framework.ports import Ports
 from jupiter.framework.service.rest.resource import RestResource
 from jupiter.framework.service.service import Service
 from jupiter.framework.service_properties import ServiceProperties
+from jupiter.framework.telemetry.log_context import bind_log_context
 from jupiter.framework.time_provider import CronRunTimeProvider, PerRequestTimeProvider
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
@@ -139,9 +140,11 @@ class RestService(
         request: Request,
         call_next: RequestResponseEndpoint,
     ) -> Response:
-        """Middleware to provide the trace id."""
-        request.state.trace_id = TraceId.new()
-        return await call_next(request)
+        """Middleware to provide the trace id, and to log under it."""
+        trace_id = TraceId.from_header_or_new(request.headers.get(TRACE_ID_HEADER))
+        request.state.trace_id = trace_id
+        with bind_log_context(trace_id=trace_id.the_trace_id):
+            return await call_next(request)
 
     async def _setting_middleware(
         self,

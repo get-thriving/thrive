@@ -6,7 +6,7 @@ from types import FrameType
 from typing import Final
 
 import sentry_sdk
-from jupiter.framework.telemetry.local.local import prepare_local_logging
+from jupiter.framework.telemetry.json_logging import prepare_json_logging
 from jupiter.framework.telemetry.telemetry import Telemetry
 from sentry_sdk.types import Event, Hint
 
@@ -103,11 +103,17 @@ class SentryTelemetry(Telemetry):
                 "or use TELEMETRY=local"
             )
 
-        # Sentry is reported to on top of the console, never instead of it. The
-        # platform's own log stream stays the first place to look when
-        # something goes wrong, and the only place logs go: Sentry gets issues,
-        # not the log stream.
-        prepare_local_logging()
+        # Sentry is reported to on top of the platform's log stream, never instead
+        # of it. The stream stays the first place to look when something goes
+        # wrong, and the only place logs go: Sentry gets issues, not the log
+        # stream. It is JSON, so that a search can go by service, trace and
+        # mutation, which an issue carries as tags.
+        prepare_json_logging(
+            service=self._service,
+            environment=self._environment,
+            instance=self._instance,
+            version=self._release,
+        )
         sentry_sdk.init(
             dsn=self._dsn,
             environment=self._environment,

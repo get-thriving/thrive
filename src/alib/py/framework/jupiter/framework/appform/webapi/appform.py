@@ -53,6 +53,7 @@ from jupiter.framework.auth.auth_token import (
     InvalidAuthTokenError,
 )
 from jupiter.framework.auth.auth_token_stamper import AuthTokenStamper
+from jupiter.framework.base.trace_id import TRACE_ID_HEADER, TraceId
 from jupiter.framework.component_properties import (
     ComponentProperties,
     UnavailableForComponentError,
@@ -89,6 +90,7 @@ from jupiter.framework.storage.repository import (
     EntityAlreadyExistsError,
     EntityNotFoundError,
 )
+from jupiter.framework.telemetry.log_context import bind_log_context
 from jupiter.framework.time_provider import PerRequestTimeProvider
 from jupiter.framework.update_action import UpdateAction
 from jupiter.framework.use_case import (
@@ -427,6 +429,9 @@ class WebApiAppForm(
             BaseHTTPMiddleware, dispatch=self._time_provider_middleware
         )
         self._fast_app.add_middleware(
+            BaseHTTPMiddleware, dispatch=self._log_context_middleware
+        )
+        self._fast_app.add_middleware(
             BaseHTTPMiddleware, dispatch=self._setting_middleware
         )
 
@@ -514,6 +519,16 @@ class WebApiAppForm(
         """Middleware to provide the time provider."""
         self._request_time_provider.set_request_time()
         return await call_next(request)
+
+    async def _log_context_middleware(
+        self,
+        request: Request,
+        call_next: RequestResponseEndpoint,
+    ) -> Response:
+        """Middleware to log under the trace id of the request (ADR 0025)."""
+        trace_id = TraceId.from_header_or_new(request.headers.get(TRACE_ID_HEADER))
+        with bind_log_context(trace_id=trace_id.the_trace_id):
+            return await call_next(request)
 
     async def _setting_middleware(
         self,

@@ -53,6 +53,7 @@ from jupiter.framework.realm.realm import (
 from jupiter.framework.storage.repository import (
     DomainUnitOfWork,
 )
+from jupiter.framework.telemetry.log_context import bind_log_context
 from jupiter.framework.time_provider import TimeProvider
 from jupiter.framework.use_case_io import UseCaseArgsBase, UseCaseResultBase
 from jupiter.framework.value import EnumValue
@@ -245,12 +246,27 @@ class MutationUseCase(
         args: _UseCaseArgsT,
     ) -> tuple[_MutationContextT, _UseCaseResultT]:
         """Execute the command's action."""
+        context = await self._build_context(session)
+        # What is logged from here on, by this use case and by everything it
+        # calls, says which trace and mutation it is part of (ADR 0025).
+        with bind_log_context(
+            trace_id=context.trace_id.the_trace_id,
+            mutation_id=context.mutation_id.the_mutation_id,
+            use_case=self.__class__.__name__,
+        ):
+            return await self._execute_in_context(context, args)
+
+    async def _execute_in_context(
+        self,
+        context: _MutationContextT,
+        args: _UseCaseArgsT,
+    ) -> tuple[_MutationContextT, _UseCaseResultT]:
+        """Execute the command's action, with its context built and bound for logs."""
         LOGGER.info(
             "Invoking mutation command %s with args of type %s",
             self.__class__.__name__,
             args.__class__.__name__,
         )
-        context = await self._build_context(session)
         progress_reporter = self._progress_reporter_factory.new_reporter(
             context.as_str()
         )
@@ -353,14 +369,15 @@ class ReadonlyUseCase(
         args: _UseCaseArgsT,
     ) -> tuple[_ContextT, _UseCaseResultT]:
         """Execute the command's action."""
-        LOGGER.info(
-            "Invoking readonly command %s with args of type %s",
-            self.__class__.__name__,
-            args.__class__.__name__,
-        )
-        context = await self._build_context(session)
-        result = await self._execute(context, args)
-        return context, result
+        with bind_log_context(use_case=self.__class__.__name__):
+            LOGGER.info(
+                "Invoking readonly command %s with args of type %s",
+                self.__class__.__name__,
+                args.__class__.__name__,
+            )
+            context = await self._build_context(session)
+            result = await self._execute(context, args)
+            return context, result
 
     @abc.abstractmethod
     async def _execute(
@@ -1092,12 +1109,26 @@ class BackgroundMutationUseCase(
         args: _UseCaseArgsT,
     ) -> tuple[_BackgroundMutationContextT, _UseCaseResultT]:
         """Execute the command's action."""
+        context = await self._build_context(session)
+        # See the mutation use case: this is what ties its logs together.
+        with bind_log_context(
+            trace_id=context.trace_id.the_trace_id,
+            mutation_id=context.mutation_id.the_mutation_id,
+            use_case=self.__class__.__name__,
+        ):
+            return await self._execute_in_context(context, args)
+
+    async def _execute_in_context(
+        self,
+        context: _BackgroundMutationContextT,
+        args: _UseCaseArgsT,
+    ) -> tuple[_BackgroundMutationContextT, _UseCaseResultT]:
+        """Execute the command's action, with its context built and bound for logs."""
         LOGGER.info(
             "Invoking background mutation command %s with args of type %s",
             self.__class__.__name__,
             args.__class__.__name__,
         )
-        context = await self._build_context(session)
 
         try:
             result = await self._execute(context, args)
