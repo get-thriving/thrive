@@ -246,9 +246,9 @@ class MutationUseCase(
     ) -> tuple[_MutationContextT, _UseCaseResultT]:
         """Execute the command's action."""
         LOGGER.info(
-            "Invoking mutation command %s with args %s",
+            "Invoking mutation command %s with args of type %s",
             self.__class__.__name__,
-            args,
+            args.__class__.__name__,
         )
         context = await self._build_context(session)
         progress_reporter = self._progress_reporter_factory.new_reporter(
@@ -354,9 +354,9 @@ class ReadonlyUseCase(
     ) -> tuple[_ContextT, _UseCaseResultT]:
         """Execute the command's action."""
         LOGGER.info(
-            "Invoking readonly command %s with args %s",
+            "Invoking readonly command %s with args of type %s",
             self.__class__.__name__,
-            args,
+            args.__class__.__name__,
         )
         context = await self._build_context(session)
         result = await self._execute(context, args)
@@ -1093,9 +1093,9 @@ class BackgroundMutationUseCase(
     ) -> tuple[_BackgroundMutationContextT, _UseCaseResultT]:
         """Execute the command's action."""
         LOGGER.info(
-            "Invoking background mutation command %s with args %s",
+            "Invoking background mutation command %s with args of type %s",
             self.__class__.__name__,
-            args,
+            args.__class__.__name__,
         )
         context = await self._build_context(session)
 
