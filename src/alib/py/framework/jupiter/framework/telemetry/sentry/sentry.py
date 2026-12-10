@@ -281,6 +281,7 @@ class SentryTelemetry(Telemetry):
     _dsn: Final[str]
     _service: Final[str]
     _environment: Final[str]
+    _universe: Final[str]
     _release: Final[str]
     _instance: Final[str]
     _long_running: Final[bool]
@@ -292,6 +293,7 @@ class SentryTelemetry(Telemetry):
         *,
         service: str,
         environment: str,
+        universe: str,
         release: str,
         instance: str,
         long_running: bool = False,
@@ -307,6 +309,7 @@ class SentryTelemetry(Telemetry):
         self._dsn = (dsn or "").strip()
         self._service = service
         self._environment = environment
+        self._universe = universe
         self._release = release
         self._instance = instance
         self._long_running = long_running
@@ -332,6 +335,7 @@ class SentryTelemetry(Telemetry):
         prepare_json_logging(
             service=self._service,
             environment=self._environment,
+            universe=self._universe,
             instance=self._instance,
             version=self._release,
         )
@@ -360,10 +364,15 @@ class SentryTelemetry(Telemetry):
             trace_propagation_targets=trace_propagation_targets(os.environ),
         )
         sentry_sdk.set_tag("service", self._service)
+        sentry_sdk.set_tag("universe", self._universe)
         sentry_sdk.set_tag("instance", self._instance)
         # The same two, on log lines, which carry attributes and not tags.
         sentry_sdk.get_global_scope().set_attributes(
-            {"service": self._service, "instance": self._instance}
+            {
+                "service": self._service,
+                "universe": self._universe,
+                "instance": self._instance,
+            }
         )
         _exit_normally_on_sigterm()
         if self._long_running:

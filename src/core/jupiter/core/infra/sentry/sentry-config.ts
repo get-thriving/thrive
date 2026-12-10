@@ -27,6 +27,7 @@ export function buildSentryClientConfig(
     dsn: globalProperties.sentryDsn,
     environment: globalProperties.env,
     release: globalProperties.version,
+    universe: String(globalProperties.universe),
     instance: globalProperties.instance,
     service,
     tracesSampleRate: globalProperties.sentryTracesSampleRate,

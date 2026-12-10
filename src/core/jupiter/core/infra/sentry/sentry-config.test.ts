@@ -13,6 +13,7 @@ function props(
   return {
     env: Env.PRODUCTION,
     hosting: Hosting.HOSTED_GLOBAL,
+    universe: "thrive",
     instance: "Main",
     version: "1.2.3",
     telemetry,
@@ -32,6 +33,7 @@ describe("buildSentryClientConfig", () => {
       dsn: "https://k@o0.ingest.sentry.io/1",
       environment: "production",
       release: "1.2.3",
+      universe: "thrive",
       instance: "Main",
       service: "webui",
       tracesSampleRate: 0.02,
@@ -69,6 +71,7 @@ describe("readSentryClientConfig", () => {
       dsn: "https://k@o0.ingest.sentry.io/1",
       environment: "production",
       release: "1.2.3",
+      universe: "thrive",
       instance: "Main",
       service: "webui",
     };

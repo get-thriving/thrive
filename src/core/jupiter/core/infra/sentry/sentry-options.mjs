@@ -10,6 +10,7 @@ import { scrubSpan } from "./sentry-tracing.mjs";
  * @property {string} dsn Where the events go: the DSN of this program's project.
  * @property {string} environment `production`, `staging` or `local`.
  * @property {string} release The version of the app.
+ * @property {string} universe The universe of the app: `thrive` for the hosted one.
  * @property {string} instance The instance of the app.
  * @property {string} service The program: `webui` or `published`.
  * @property {number} [tracesSampleRate] The share of requests that are traced,
@@ -47,7 +48,11 @@ export function buildSentryOptions(config) {
       ? {}
       : { tracesSampleRate: config.tracesSampleRate }),
     initialScope: {
-      tags: { service: config.service, instance: config.instance },
+      tags: {
+        service: config.service,
+        universe: config.universe,
+        instance: config.instance,
+      },
     },
   };
 }

@@ -47,6 +47,7 @@ def _prepare() -> None:
     prepare_json_logging(
         service="test-service",
         environment="staging",
+        universe="thrive",
         instance="Main",
         version="1.2.3",
     )
@@ -66,6 +67,7 @@ def test_a_record_is_one_json_line_with_what_a_search_goes_by(
     assert record["service"] == "test-service"
     assert record["environment"] == "staging"
     assert record["instance"] == "Main"
+    assert record["universe"] == "thrive"
     assert record["version"] == "1.2.3"
     assert record["timestamp"].endswith("+00:00")
     for field in ("trace_id", "mutation_id", "use_case"):

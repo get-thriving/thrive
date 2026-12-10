@@ -289,3 +289,18 @@ def test_the_provider_has_the_uptime_monitor() -> None:
     assert match is not None
 
     assert tuple(int(part) for part in match.groups()) >= (0, 15, 0)
+
+
+def test_every_entrypoint_tells_sentry_its_universe() -> None:
+    """The universe is a tag on every event, so it must not be left out of one."""
+    entrypoints = [
+        entrypoint
+        for entrypoint in (_ROOT / "src").glob("**/jupiter.py")
+        if "SentryTelemetry(" in entrypoint.read_text()
+    ]
+
+    assert len(entrypoints) >= 15
+    for entrypoint in entrypoints:
+        assert (
+            "universe=str(global_properties.universe)" in entrypoint.read_text()
+        ), entrypoint

@@ -57,6 +57,7 @@ def _telemetry(dsn: str | None = _DSN, long_running: bool = False) -> SentryTele
         dsn,
         service="test-service",
         environment="staging",
+        universe="thrive",
         release="1.2.3",
         instance="Main",
         long_running=long_running,
@@ -322,7 +323,7 @@ def test_personal_data_is_not_sent_by_default(transport: _MemoryTransport) -> No
 
 
 def test_events_say_where_they_came_from(transport: _MemoryTransport) -> None:
-    """One DSN or many, an issue names its service, environment, release and instance."""
+    """One DSN or many, an issue names its service, environment, universe, release and instance."""
     _LOGGER.error("something went wrong")
 
     (event,) = transport.events
@@ -331,6 +332,7 @@ def test_events_say_where_they_came_from(transport: _MemoryTransport) -> None:
     assert event["server_name"] == "test-service"
     assert event["tags"]["service"] == "test-service"
     assert event["tags"]["instance"] == "Main"
+    assert event["tags"]["universe"] == "thrive"
 
 
 def test_scrubbing_drops_request_content_and_credentials() -> None:
@@ -386,6 +388,7 @@ def test_the_log_lines_of_thrives_code_reach_sentry_logs(
     attributes = _attributes(logs[0])
     assert attributes["service"] == "test-service"
     assert attributes["instance"] == "Main"
+    assert attributes["universe"] == "thrive"
     assert attributes["logger.name"] == "jupiter.test.sentry"
 
 
@@ -536,7 +539,7 @@ def test_sigterm_ends_the_process_normally_so_the_queue_is_sent() -> None:
         m.sentry_sdk.init = lambda **kw: real_init(**kw, transport=T())
         SentryTelemetry(
             "https://key@o0.ingest.sentry.io/0",
-            service="s", environment="e", release="r", instance="i",
+            service="s", environment="e", universe="u", release="r", instance="i",
         ).prepare()
         print("ready", flush=True)
         time.sleep(30)

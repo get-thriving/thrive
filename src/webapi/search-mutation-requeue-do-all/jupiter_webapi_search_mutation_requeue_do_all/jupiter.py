@@ -101,6 +101,7 @@ async def main() -> None:
             service_properties.sentry_dsn,
             service="webapi-search-mutation-requeue-do-all",
             environment=str(global_properties.env),
+            universe=str(global_properties.universe),
             release=str(global_properties.version),
             instance=str(global_properties.instance),
         )

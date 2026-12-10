@@ -114,13 +114,20 @@ class LogContextFilter(logging.Filter):
     _static_fields: Final[dict[str, str]]
 
     def __init__(
-        self, *, service: str, environment: str, instance: str, version: str
+        self,
+        *,
+        service: str,
+        environment: str,
+        universe: str,
+        instance: str,
+        version: str,
     ) -> None:
         """Constructor."""
         super().__init__()
         self._static_fields = {
             "service": service,
             "environment": environment,
+            "universe": universe,
             "instance": instance,
             "version": version,
         }

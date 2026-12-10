@@ -121,6 +121,7 @@ describe("buildSentryOptions", () => {
     dsn: "https://k@o0.ingest.sentry.io/1",
     environment: "production",
     release: "1.2.3",
+    universe: "thrive",
     instance: "Main",
     service: "webui",
   };
@@ -134,5 +135,11 @@ describe("buildSentryOptions", () => {
 
   it("traces nothing without a rate", () => {
     expect("tracesSampleRate" in buildSentryOptions(base)).toBe(false);
+  });
+
+  it("tags what it came from: the service, the universe and the instance", () => {
+    expect(buildSentryOptions(base).initialScope).toEqual({
+      tags: { service: "webui", universe: "thrive", instance: "Main" },
+    });
   });
 });

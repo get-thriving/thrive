@@ -898,6 +898,7 @@ async def main() -> None:
             service_properties.sentry_dsn,
             service="mcp",
             environment=str(global_properties.env),
+            universe=str(global_properties.universe),
             release=str(global_properties.version),
             instance=str(global_properties.instance),
             long_running=True,

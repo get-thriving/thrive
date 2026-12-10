@@ -11,6 +11,7 @@ from jupiter.framework.telemetry.log_context import CONTEXT_FIELDS, LogContextFi
 _STATIC_FIELDS: Final[tuple[str, ...]] = (
     "service",
     "environment",
+    "universe",
     "instance",
     "version",
 )
@@ -46,7 +47,7 @@ class JsonFormatter(logging.Formatter):
 
 
 def prepare_json_logging(
-    *, service: str, environment: str, instance: str, version: str
+    *, service: str, environment: str, universe: str, instance: str, version: str
 ) -> None:
     """Send the standard library's logging to stdout as JSON lines.
 
@@ -59,6 +60,7 @@ def prepare_json_logging(
         LogContextFilter(
             service=service,
             environment=environment,
+            universe=universe,
             instance=instance,
             version=version,
         )

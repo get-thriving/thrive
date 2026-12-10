@@ -46,6 +46,7 @@ if (
       dsn,
       environment: process.env.ENV ?? "unknown",
       release: process.env.VERSION ?? "unknown",
+      universe: process.env.UNIVERSE ?? "unknown",
       instance: process.env.INSTANCE ?? "unknown",
       service,
       tracesSampleRate: parseTracesSampleRate(
