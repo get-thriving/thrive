@@ -8,8 +8,10 @@ from typing import Final
 
 import sentry_sdk
 from jupiter.framework.telemetry.json_logging import prepare_json_logging
+from jupiter.framework.telemetry.log_context import current_log_context
 from jupiter.framework.telemetry.telemetry import Telemetry
-from sentry_sdk.types import Event, Hint
+from sentry_sdk.integrations.logging import LoggingIntegration
+from sentry_sdk.types import Event, Hint, Log
 
 _SENSITIVE_HEADERS: Final[frozenset[str]] = frozenset(
     {
@@ -19,6 +21,27 @@ _SENSITIVE_HEADERS: Final[frozenset[str]] = frozenset(
         "set-cookie",
         "x-api-key",
     }
+)
+
+# The log lines Sentry Logs gets, which are those of Thrive's own code at this
+# level and above. DEBUG stays on the platform's log stream: it is the most
+# voluminous and the likeliest to hold something it should not.
+_LOG_LEVEL: Final[int] = logging.INFO
+
+# Only Thrive's loggers reach Sentry Logs. The libraries' do not: they print what
+# Thrive does not control, such as the request lines of the web server, which
+# carry the query string with an OAuth code in it, and the URLs of outgoing
+# requests, which carry API keys.
+_LOGGER_PREFIX: Final[str] = "jupiter."
+
+# Of Thrive's own, these print what a person typed or what a third party sent
+# back, which Sentry Logs must not hold: the titles of the entities a use case
+# touched, and the answers of the email and CRM services, which repeat addresses.
+# What else gets logged is kept to ids and counts, and a test holds the code to it.
+LOGGERS_WITHOUT_SENTRY_LOGS: Final[tuple[str, ...]] = (
+    "jupiter.framework.progress_reporter.reporters.logging",
+    "jupiter.core.apps.crm.impl",
+    "jupiter.core.auth.sub.email_verification.impl",
 )
 
 # A service that keeps running checks in to its Sentry monitor on this interval,
@@ -41,6 +64,14 @@ def scrub_event(event: Event, hint: Hint) -> Event | None:
     carry credentials.
     """
     _ = hint
+    # The user is the id and nothing else, however it got there (ADR 0025).
+    if "user" in event:
+        user = event["user"]
+        user_id = user.get("id") if user is not None else None
+        if user_id is None:
+            del event["user"]
+        else:
+            event["user"] = {"id": str(user_id)}
     request = event.get("request")
     if request is not None:
         request.pop("data", None)
@@ -54,6 +85,31 @@ def scrub_event(event: Event, hint: Hint) -> Event | None:
                 if name.lower() not in _SENSITIVE_HEADERS
             }
     return event
+
+
+def scrub_log(log: Log, hint: Hint) -> Log | None:
+    """Keep out of Sentry Logs what is not Thrive's to say, and tag what is.
+
+    A log line's message is free text, which no scrubber can clean, so what keeps
+    it clean is where it comes from: only Thrive's own loggers send, and not those
+    that print content (see the lists above). What is left is the arguments the
+    message was built from, which are in the message already and are dropped, and
+    what the line was written under: the trace, the mutation, the use case, and
+    the user and workspace by their ids.
+    """
+    _ = hint
+    attributes = log["attributes"]
+    logger_name = attributes.get("logger.name")
+    if not isinstance(logger_name, str) or not logger_name.startswith(_LOGGER_PREFIX):
+        return None
+    if logger_name.startswith(LOGGERS_WITHOUT_SENTRY_LOGS):
+        return None
+    for name in [n for n in attributes if n.startswith("sentry.message.parameter")]:
+        del attributes[name]
+    for name, value in current_log_context().items():
+        # Sentry's own name for who it was is the one it groups users by.
+        attributes["user.id" if name == "user_id" else name] = value
+    return log
 
 
 def _exit_normally_on_sigterm() -> None:
@@ -132,10 +188,11 @@ class SentryTelemetry(Telemetry):
             )
 
         # Sentry is reported to on top of the platform's log stream, never instead
-        # of it. The stream stays the first place to look when something goes
-        # wrong, and the only place logs go: Sentry gets issues, not the log
-        # stream. It is JSON, so that a search can go by service, trace and
-        # mutation, which an issue carries as tags.
+        # of it. The stream stays whole, and the first place to look when Sentry
+        # itself is what has gone wrong; Sentry gets issues, and the log lines of
+        # Thrive's own code, scrubbed (see ``scrub_log``). The stream is JSON, so
+        # that a search can go by service, trace, mutation, user and workspace,
+        # which an issue carries as tags and a log line as attributes.
         prepare_json_logging(
             service=self._service,
             environment=self._environment,
@@ -149,12 +206,18 @@ class SentryTelemetry(Telemetry):
             server_name=self._service,
             send_default_pii=False,
             max_request_body_size="never",
-            enable_logs=False,
+            enable_logs=True,
+            integrations=[LoggingIntegration(sentry_logs_level=_LOG_LEVEL)],
             before_send=scrub_event,
+            before_send_log=scrub_log,
             shutdown_timeout=_SHUTDOWN_TIMEOUT,
         )
         sentry_sdk.set_tag("service", self._service)
         sentry_sdk.set_tag("instance", self._instance)
+        # The same two, on log lines, which carry attributes and not tags.
+        sentry_sdk.get_global_scope().set_attributes(
+            {"service": self._service, "instance": self._instance}
+        )
         _exit_normally_on_sigterm()
         if self._long_running:
             self._send_canary()

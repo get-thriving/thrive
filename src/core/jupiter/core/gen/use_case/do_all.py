@@ -56,9 +56,8 @@ class GenDoAllUseCase(JupiterBackgroundMutationUseCase[GenDoAllArgs, None]):
 
         for workspace in workspaces:
             LOGGER.info(
-                "gen_do_all workspace ref_id=%s name=%s",
+                "gen_do_all workspace ref_id=%s",
                 workspace.ref_id.as_int(),
-                workspace.name,
             )
             progress_reporter = self._progress_reporter_factory.new_reporter("nothing")
             user = users_by_id[users_id_by_workspace_id[workspace.ref_id]]

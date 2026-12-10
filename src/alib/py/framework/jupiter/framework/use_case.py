@@ -53,7 +53,7 @@ from jupiter.framework.realm.realm import (
 from jupiter.framework.storage.repository import (
     DomainUnitOfWork,
 )
-from jupiter.framework.telemetry.log_context import bind_log_context
+from jupiter.framework.telemetry.log_context import LogIdentity, bind_log_context
 from jupiter.framework.time_provider import TimeProvider
 from jupiter.framework.use_case_io import UseCaseArgsBase, UseCaseResultBase
 from jupiter.framework.value import EnumValue
@@ -106,6 +106,14 @@ class ContextBase(abc.ABC):
         self, only_for: list[EnumValue | list[EnumValue]] | None
     ) -> EnumValue | None:
         """Whether this particular context allows for a given filter."""
+
+    def log_identity(self) -> LogIdentity | None:
+        """Who logs and error reports say this invocation runs for (ADR 0025).
+
+        Nobody, unless a context says otherwise: the system, a guest and a job have
+        no user, and saying ``system`` would make it the most affected user there is.
+        """
+        return None
 
 
 class UseCase(
@@ -253,6 +261,7 @@ class MutationUseCase(
             trace_id=context.trace_id.the_trace_id,
             mutation_id=context.mutation_id.the_mutation_id,
             use_case=self.__class__.__name__,
+            identity=context.log_identity(),
         ):
             return await self._execute_in_context(context, args)
 
@@ -376,7 +385,10 @@ class ReadonlyUseCase(
                 args.__class__.__name__,
             )
             context = await self._build_context(session)
-            result = await self._execute(context, args)
+            # Known only now that the session is, so what was logged above says
+            # which use case it was, and what comes after says for whom.
+            with bind_log_context(identity=context.log_identity()):
+                result = await self._execute(context, args)
             return context, result
 
     @abc.abstractmethod

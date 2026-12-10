@@ -11,6 +11,7 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import Final
 
 import sentry_sdk
@@ -20,10 +21,34 @@ _MUTATION_ID: Final[ContextVar[str | None]] = ContextVar(
     "log_mutation_id", default=None
 )
 _USE_CASE: Final[ContextVar[str | None]] = ContextVar("log_use_case", default=None)
+_USER_ID: Final[ContextVar[str | None]] = ContextVar("log_user_id", default=None)
+_WORKSPACE_ID: Final[ContextVar[str | None]] = ContextVar(
+    "log_workspace_id", default=None
+)
 
 # The fields of a record that come from the context, as they are named in a log
 # line and as tags on a Sentry event, which is how one is found from the other.
-CONTEXT_FIELDS: Final[tuple[str, ...]] = ("trace_id", "mutation_id", "use_case")
+CONTEXT_FIELDS: Final[tuple[str, ...]] = (
+    "trace_id",
+    "mutation_id",
+    "use_case",
+    "user_id",
+    "workspace_id",
+)
+
+
+@dataclass(frozen=True)
+class LogIdentity:
+    """Who a use case runs for, as far as logs and error reports say it.
+
+    Only the opaque ids of a user and of the workspace, which a report says to
+    count who a failure hits and whether it is one workspace or all of them. Never
+    an email, a name or an address, and never the sentinels for the system or a
+    guest: where there is no user, there is no identity.
+    """
+
+    user_id: str
+    workspace_id: str
 
 
 @contextmanager
@@ -32,6 +57,7 @@ def bind_log_context(
     trace_id: str | None = None,
     mutation_id: str | None = None,
     use_case: str | None = None,
+    identity: LogIdentity | None = None,
 ) -> Iterator[None]:
     """Say, for what runs inside, which trace, mutation and use case it is part of.
 
@@ -48,6 +74,16 @@ def bind_log_context(
         sentry_sdk.set_tag("mutation_id", mutation_id)
     if use_case is not None:
         tokens.append((_USE_CASE, _USE_CASE.set(use_case)))
+    if identity is not None:
+        tokens.append((_USER_ID, _USER_ID.set(identity.user_id)))
+        tokens.append((_WORKSPACE_ID, _WORKSPACE_ID.set(identity.workspace_id)))
+        # The user is what Sentry counts affected users by. It is the id and
+        # nothing else, which the scrubbers hold to. The workspace is a tag, as
+        # Sentry has no notion of one. They stay on the scope after the block,
+        # as the trace does, so an error raised inside, which is reported by
+        # whatever catches it outside, still says whom it hit.
+        sentry_sdk.set_user({"id": identity.user_id})
+        sentry_sdk.set_tag("workspace_id", identity.workspace_id)
     try:
         yield
     finally:
@@ -61,6 +97,8 @@ def current_log_context() -> dict[str, str]:
         "trace_id": _TRACE_ID.get(),
         "mutation_id": _MUTATION_ID.get(),
         "use_case": _USE_CASE.get(),
+        "user_id": _USER_ID.get(),
+        "workspace_id": _WORKSPACE_ID.get(),
     }
     return {name: value for name, value in fields.items() if value is not None}
 

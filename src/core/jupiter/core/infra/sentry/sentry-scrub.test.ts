@@ -1,9 +1,10 @@
-import type { Breadcrumb, ErrorEvent } from "@sentry/react-router";
+import type { Breadcrumb, ErrorEvent, Log } from "@sentry/react-router";
 import { describe, expect, it } from "vitest";
 
 import {
   scrubBreadcrumb,
   scrubEvent,
+  scrubLog,
   stripQuery,
 } from "#/core/infra/sentry/sentry-scrub.mjs";
 
@@ -52,6 +53,20 @@ describe("scrubEvent", () => {
     expect(scrubbed.user).toBeUndefined();
   });
 
+  it("keeps the id of the user and nothing else about them", () => {
+    const scrubbed = scrubEvent({
+      type: undefined,
+      user: {
+        id: 7,
+        email: "someone@example.com",
+        username: "someone",
+        ip_address: "203.0.113.7",
+      },
+    });
+
+    expect(scrubbed.user).toEqual({ id: "7" });
+  });
+
   it("copes with an event that has no request", () => {
     expect(scrubEvent({ type: undefined })).toEqual({ type: undefined });
   });
@@ -88,5 +103,45 @@ describe("scrubBreadcrumb", () => {
     const click: Breadcrumb = { category: "ui.click", message: "button.save" };
 
     expect(scrubBreadcrumb(click)).toEqual(click);
+  });
+});
+
+describe("scrubLog", () => {
+  it("takes the query string out of the URLs in the message", () => {
+    const log: Log = {
+      level: "error",
+      message:
+        'Failed to load https://app.test/cb?code=abc&state=x and "/app/search?q=dear%20diary" too',
+    };
+
+    expect(scrubLog(log).message).toBe(
+      'Failed to load https://app.test/cb and "/app/search" too',
+    );
+  });
+
+  it("leaves a message without a query alone", () => {
+    const log: Log = {
+      level: "warn",
+      message: "Failed to load release manifest",
+    };
+
+    expect(scrubLog(log).message).toBe("Failed to load release manifest");
+  });
+
+  it("drops the arguments the message was built from, and keeps the rest", () => {
+    const log: Log = {
+      level: "error",
+      message: "Native link failed",
+      attributes: {
+        "sentry.message.template": "Native %s link failed",
+        "sentry.message.parameter.0": "google",
+        "user.id": "7",
+      },
+    };
+
+    expect(scrubLog(log).attributes).toEqual({
+      "sentry.message.template": "Native %s link failed",
+      "user.id": "7",
+    });
   });
 });

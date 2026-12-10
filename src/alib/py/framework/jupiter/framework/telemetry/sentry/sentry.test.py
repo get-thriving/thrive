@@ -31,6 +31,7 @@ from jupiter.framework.appform.webapi.exception import (
 )
 from jupiter.framework.global_properties import GlobalProperties
 from jupiter.framework.service_properties import ServiceProperties
+from jupiter.framework.telemetry.log_context import LogIdentity, bind_log_context
 from jupiter.framework.telemetry.sentry import sentry as sentry_module
 from jupiter.framework.telemetry.sentry.sentry import SentryTelemetry, scrub_event
 from sentry_sdk.envelope import Envelope
@@ -59,12 +60,14 @@ class _MemoryTransport(Transport):
 
     events: list[dict[str, Any]]  # type: ignore[explicit-any]
     check_ins: list[dict[str, Any]]  # type: ignore[explicit-any]
+    logs: list[dict[str, Any]]  # type: ignore[explicit-any]
 
     def __init__(self) -> None:
         """Constructor."""
         super().__init__()
         self.events = []
         self.check_ins = []
+        self.logs = []
 
     def capture_envelope(self, envelope: Envelope) -> None:
         """Keep the events in the envelope."""
@@ -73,6 +76,9 @@ class _MemoryTransport(Transport):
                 self.events.append(cast(dict[str, Any], item.payload.json))  # type: ignore[explicit-any]
             elif item.type == "check_in":
                 self.check_ins.append(cast(dict[str, Any], item.payload.json))  # type: ignore[explicit-any]
+            elif item.type == "log":
+                payload = cast(dict[str, Any], item.payload.json)  # type: ignore[explicit-any]
+                self.logs.extend(payload["items"])
 
     def flush(
         self, timeout: float, callback: Callable[[int, float], None] | None = None
@@ -279,7 +285,7 @@ def test_personal_data_is_not_sent_by_default(transport: _MemoryTransport) -> No
 
     assert options["send_default_pii"] is False
     assert options["max_request_body_size"] == "never"
-    assert options["enable_logs"] is False
+    assert options["enable_logs"] is True
 
 
 def test_events_say_where_they_came_from(transport: _MemoryTransport) -> None:
@@ -318,6 +324,152 @@ def test_scrubbing_drops_request_content_and_credentials() -> None:
         "url": "https://app.test/journal",
         "headers": {"User-Agent": "tests"},
     }
+
+
+def _flushed_logs(transport: _MemoryTransport) -> list[dict[str, Any]]:  # type: ignore[explicit-any]
+    """The log lines sent so far, once the SDK has been made to send what it holds."""
+    sentry_sdk.get_client().flush()
+    return transport.logs
+
+
+def _attributes(log: dict[str, Any]) -> dict[str, Any]:  # type: ignore[explicit-any]
+    """The attributes of a sent log line, as plain values."""
+    return {name: value["value"] for name, value in log["attributes"].items()}
+
+
+def test_the_log_lines_of_thrives_code_reach_sentry_logs(
+    transport: _MemoryTransport,
+) -> None:
+    """INFO and above, from Thrive's loggers, is searchable in Sentry next to its issues."""
+    _LOGGER.info("started the thing")
+    _LOGGER.warning("looks odd")
+
+    logs = _flushed_logs(transport)
+
+    assert [(log["level"], log["body"]) for log in logs] == [
+        ("info", "started the thing"),
+        ("warn", "looks odd"),
+    ]
+    attributes = _attributes(logs[0])
+    assert attributes["service"] == "test-service"
+    assert attributes["instance"] == "Main"
+    assert attributes["logger.name"] == "jupiter.test.sentry"
+
+
+def test_the_log_lines_of_libraries_do_not_reach_sentry_logs(
+    transport: _MemoryTransport,
+) -> None:
+    """Their lines hold what Thrive does not control: query strings, URLs with keys."""
+    logging.getLogger("uvicorn.access").info('GET /oauth?code=abc HTTP/1.1" 200')
+    logging.getLogger("httpx").info("HTTP Request: GET https://maps.test/?key=abc")
+
+    assert _flushed_logs(transport) == []
+
+
+@pytest.mark.parametrize(
+    "logger_name",
+    [
+        "jupiter.framework.progress_reporter.reporters.logging",
+        "jupiter.core.apps.crm.impl.resend",
+        "jupiter.core.auth.sub.email_verification.impl.resend",
+    ],
+)
+def test_the_loggers_that_print_content_do_not_reach_sentry_logs(
+    transport: _MemoryTransport, logger_name: str
+) -> None:
+    """Entity titles, and what the email and CRM services answered, stay out."""
+    logging.getLogger(logger_name).info("[created] Inbox task 12 buy milk")
+
+    assert _flushed_logs(transport) == []
+
+
+def test_log_lines_keep_their_template_and_not_their_arguments(
+    transport: _MemoryTransport,
+) -> None:
+    """The message has the values in it already; repeated as attributes they are only a second copy."""
+    _LOGGER.info("synced %s items for %s", 3, "someone")
+
+    (log,) = _flushed_logs(transport)
+
+    attributes = _attributes(log)
+    assert log["body"] == "synced 3 items for someone"
+    assert attributes["sentry.message.template"] == "synced %s items for %s"
+    assert not [name for name in attributes if "parameter" in name]
+
+
+def test_log_lines_say_which_trace_use_case_user_and_workspace_they_were_written_under(
+    transport: _MemoryTransport,
+) -> None:
+    """One query by trace, user or workspace finds the lines, and the issue they led to."""
+    with sentry_sdk.isolation_scope():
+        with bind_log_context(
+            trace_id="t1",
+            mutation_id="m1",
+            use_case="DoTheThing",
+            identity=LogIdentity(user_id="7", workspace_id="9"),
+        ):
+            _LOGGER.info("inside")
+        _LOGGER.info("outside")
+
+    inside, outside = _flushed_logs(transport)
+
+    attributes = _attributes(inside)
+    assert attributes["trace_id"] == "t1"
+    assert attributes["mutation_id"] == "m1"
+    assert attributes["use_case"] == "DoTheThing"
+    assert attributes["user.id"] == "7"
+    assert attributes["workspace_id"] == "9"
+    assert not {"trace_id", "user.id", "workspace_id"} & set(_attributes(outside))
+
+
+def test_an_error_says_which_user_and_workspace_it_hit(
+    transport: _MemoryTransport,
+) -> None:
+    """The user is the id alone, which is what counts the people a failure reaches."""
+    with sentry_sdk.isolation_scope():
+        with bind_log_context(identity=LogIdentity(user_id="7", workspace_id="9")):
+            _LOGGER.error("something went wrong")
+
+    (event,) = transport.events
+    assert event["user"] == {"id": "7"}
+    assert event["tags"]["workspace_id"] == "9"
+
+
+def test_an_error_with_no_user_names_none(transport: _MemoryTransport) -> None:
+    """Jobs, guests and the system are not users, and must not look like the most affected one."""
+    with sentry_sdk.isolation_scope():
+        with bind_log_context(trace_id="t1"):
+            _LOGGER.error("a job failed")
+
+    (event,) = transport.events
+    assert "user" not in event, event.get("user")
+    assert "workspace_id" not in event["tags"]
+
+
+def test_the_scrubber_keeps_the_user_id_and_nothing_else_about_the_user() -> None:
+    """Whatever put an email, a name or an address on the user, only the id leaves."""
+    event = scrub_event(
+        {
+            "user": {
+                "id": 7,
+                "email": "someone@example.com",
+                "username": "someone",
+                "ip_address": "203.0.113.9",
+            }
+        },
+        {},
+    )
+
+    assert event is not None
+    assert event["user"] == {"id": "7"}
+
+
+def test_the_scrubber_drops_a_user_without_an_id() -> None:
+    """An address alone says who it was without saying anything useful."""
+    event = scrub_event({"user": {"ip_address": "203.0.113.9"}}, {})
+
+    assert event is not None
+    assert "user" not in event
 
 
 def test_sigterm_ends_the_process_normally_so_the_queue_is_sent() -> None:

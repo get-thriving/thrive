@@ -10,6 +10,7 @@
 
 import { isPackageManagerProcess } from "./process-kind.mjs";
 import { buildSentryOptions } from "./sentry-options.mjs";
+import { scrubLog } from "./sentry-scrub.mjs";
 import { startLiveness } from "./sentry-liveness.mjs";
 
 // `NODE_OPTIONS` reaches the `npx` that starts the server as well as the server;
@@ -44,6 +45,14 @@ if (
       service,
     }),
     maxIncomingRequestBodySize: "none",
+    // The server's warnings and errors go to Sentry Logs as well as to the
+    // platform's log stream, which stays whole. Nothing quieter: what the
+    // server prints at info can be anything, and there is little of it.
+    enableLogs: true,
+    beforeSendLog: scrubLog,
+    integrations: [
+      Sentry.consoleLoggingIntegration({ levels: ["warn", "error"] }),
+    ],
     // Jobs and servers both end through SIGTERM on a deploy.
     shutdownTimeout: 5000,
   });

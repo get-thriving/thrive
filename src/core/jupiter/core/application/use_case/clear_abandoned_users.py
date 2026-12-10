@@ -109,9 +109,8 @@ class ClearAbandonedUsersUseCase(
                 )
                 await generic_destroyer(context.domain_context, uow, User, user.ref_id)
                 LOGGER.info(
-                    "clear_abandoned_users removed user ref_id=%s email=%s",
+                    "clear_abandoned_users removed user ref_id=%s",
                     user.ref_id,
-                    user.email_address,
                 )
             removed += 1
             removed_ref_ids.add(user.ref_id)

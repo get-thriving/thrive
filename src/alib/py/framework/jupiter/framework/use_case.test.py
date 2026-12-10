@@ -2,14 +2,17 @@
 
 import asyncio
 import logging
+from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+import sentry_sdk
 from jupiter.framework.base.mutation_id import MutationId
 from jupiter.framework.base.trace_id import TraceId
 from jupiter.framework.telemetry.log_context import (
+    LogIdentity,
     bind_log_context,
     current_log_context,
 )
@@ -22,6 +25,13 @@ from jupiter.framework.use_case import (
 _LOGGER = logging.getLogger("jupiter.test.use_case")
 
 
+@pytest.fixture(autouse=True)
+def _own_sentry_scope() -> Iterator[None]:
+    """A use case tags the Sentry scope it runs on; keep that to its own test."""
+    with sentry_sdk.isolation_scope():
+        yield
+
+
 class _Seen:
     """What the code a use case ran could see of the log context."""
 
@@ -29,24 +39,29 @@ class _Seen:
         self.context: dict[str, str] = {}
 
 
-def _context() -> SimpleNamespace:
+def _context(identity: LogIdentity | None = None) -> SimpleNamespace:
     trace_id, mutation_id = TraceId.new(), MutationId.new()
     return SimpleNamespace(
         trace_id=trace_id,
         mutation_id=mutation_id,
         as_str=lambda: "test",
+        log_identity=lambda: identity,
         domain_context=SimpleNamespace(
             trace_id=trace_id, mutation_id=mutation_id, event_source="test"
         ),
     )
 
 
+_IDENTITY = LogIdentity(user_id="7", workspace_id="9")
+
+
 class _TestMutation(MutationUseCase):  # type: ignore[type-arg]
     seen: _Seen
+    identity: LogIdentity | None = None
 
     async def _build_context(self, session: Any) -> Any:  # type: ignore[explicit-any]
         _ = session
-        return _context()
+        return _context(self.identity)
 
     async def _execute(self, progress_reporter: Any, context: Any, args: Any) -> str:  # type: ignore[explicit-any]
         _ = progress_reporter, context, args
@@ -67,6 +82,7 @@ class _TestBackgroundMutation(BackgroundMutationUseCase):  # type: ignore[type-a
             trace_id=domain_context.trace_id,
             mutation_id=domain_context.mutation_id,
             as_str=lambda: "test",
+            log_identity=lambda: None,
             domain_context=domain_context,
         )
 
@@ -78,10 +94,11 @@ class _TestBackgroundMutation(BackgroundMutationUseCase):  # type: ignore[type-a
 
 class _TestReadonly(ReadonlyUseCase):  # type: ignore[type-arg]
     seen: _Seen
+    identity: LogIdentity | None = None
 
     async def _build_context(self, session: Any) -> Any:  # type: ignore[explicit-any]
         _ = session
-        return _context()
+        return _context(self.identity)
 
     async def _execute(self, context: Any, args: Any) -> str:  # type: ignore[explicit-any]
         _ = context, args
@@ -170,3 +187,44 @@ def test_a_readonly_use_case_names_itself_and_keeps_the_requests_trace() -> None
         "trace_id": "the-requests-trace",
         "use_case": "_TestReadonly",
     }
+
+
+def test_a_mutation_for_a_user_logs_under_the_user_and_the_workspace() -> None:
+    use_case = _TestMutation(*_mutation_deps())
+    use_case.seen = _Seen()
+    use_case.identity = _IDENTITY
+
+    asyncio.run(use_case.execute(MagicMock(), MagicMock()))
+
+    assert use_case.seen.context["user_id"] == "7"
+    assert use_case.seen.context["workspace_id"] == "9"
+    assert current_log_context() == {}
+
+
+def test_a_readonly_use_case_for_a_user_logs_under_the_user_and_the_workspace() -> None:
+    use_case = _TestReadonly(
+        MagicMock(), MagicMock(), MagicMock(), MagicMock(), AsyncMock()
+    )
+    use_case.seen = _Seen()
+    use_case.identity = _IDENTITY
+
+    asyncio.run(use_case.execute(MagicMock(), MagicMock()))
+
+    assert use_case.seen.context["user_id"] == "7"
+    assert use_case.seen.context["workspace_id"] == "9"
+    assert current_log_context() == {}
+
+
+def test_a_use_case_that_runs_for_no_user_names_none() -> None:
+    """The system, a guest and a job are not users, and are not reported as one."""
+    mutation = _TestMutation(*_mutation_deps())
+    mutation.seen = _Seen()
+    background = _TestBackgroundMutation(*_mutation_deps())
+    background.seen = _Seen()
+
+    asyncio.run(mutation.execute(MagicMock(), MagicMock()))
+    asyncio.run(background.execute(MagicMock(), MagicMock()))
+
+    for seen in (mutation.seen, background.seen):
+        assert "user_id" not in seen.context
+        assert "workspace_id" not in seen.context
