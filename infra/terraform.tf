@@ -7,7 +7,7 @@ terraform {
 
     sentry = {
       source  = "jianyuan/sentry"
-      version = "0.14.8"
+      version = "0.15.0"
     }
 
     render = {
@@ -1011,6 +1011,14 @@ resource "sentry_project" "webapi_sync_google_user_data_do_all" {
   platform     = "python-fastapi"
 }
 
+resource "sentry_project" "webapi_sync_apple_user_data_do_all" {
+  organization = data.sentry_organization.main.slug
+  teams        = [sentry_team.thrive.slug]
+  name         = "webapi-sync-apple-user-data-do-all"
+  slug         = "webapi-sync-apple-user-data-do-all"
+  platform     = "python-fastapi"
+}
+
 resource "sentry_project" "webapi_gen_do_all" {
   organization = data.sentry_organization.main.slug
   teams        = [sentry_team.thrive.slug]
@@ -1121,6 +1129,226 @@ resource "sentry_project" "mobile" {
   name         = "mobile"
   slug         = "mobile"
   platform     = "capacitor"
+}
+
+## DSNs
+
+# Every program reports to the project of its own, through the DSN of a key of
+# that project (ADR 0025). The map is keyed by the name of the service on Render
+# for the Python services, and by the project's slug for the apps. A key is
+# created here, rather than read from the project's default one, so that its rate
+# limits can be set in one place later.
+locals {
+  sentry_projects = {
+    "jupiter-webapi-srv"                              = sentry_project.webapi_srv
+    "jupiter-webapi-gc-do-all"                        = sentry_project.webapi_gc_do_all
+    "jupiter-webapi-clear-abandoned-users-do-all"     = sentry_project.webapi_clear_abandoned_users_do_all
+    "jupiter-webapi-image-gc-do-all"                  = sentry_project.webapi_image_gc_do_all
+    "jupiter-webapi-sync-google-user-data-do-all"     = sentry_project.webapi_sync_google_user_data_do_all
+    "jupiter-webapi-sync-apple-user-data-do-all"      = sentry_project.webapi_sync_apple_user_data_do_all
+    "jupiter-webapi-gen-do-all"                       = sentry_project.webapi_gen_do_all
+    "jupiter-webapi-schedule-external-sync-do-all"    = sentry_project.webapi_schedule_external_sync_do_all
+    "jupiter-webapi-search-index-backfill-do-all"     = sentry_project.webapi_search_index_backfill_do_all
+    "jupiter-webapi-crm-backfill-do-all"              = sentry_project.webapi_crm_backfill_do_all
+    "jupiter-webapi-search-mutation-log-drain-do-all" = sentry_project.webapi_search_mutation_log_drain_do_all
+    "jupiter-webapi-search-mutation-requeue-do-all"   = sentry_project.webapi_search_mutation_requeue_do_all
+    "jupiter-webapi-stats-do-all"                     = sentry_project.webapi_stats_do_all
+    "jupiter-api"                                     = sentry_project.api
+    "jupiter-mcp"                                     = sentry_project.mcp
+    "jupiter-webui"                                   = sentry_project.webui
+    "jupiter-published"                               = sentry_project.published
+    "cli"                                             = sentry_project.cli
+    "desktop"                                         = sentry_project.desktop
+    "mobile"                                          = sentry_project.mobile
+  }
+}
+
+# A program that loops on an error, or a public DSN that someone posts to, would
+# spend the month's events in an hour and leave nothing for the real failures.
+# These are where to start, not tuned: raise them when a quiet week shows how
+# much a program sends. A key over its limit drops events, which is why it is
+# set high enough that a normal day is far under it.
+locals {
+  sentry_key_rate_limit = {
+    window = 3600 # seconds
+    count  = 1000 # events in the window
+  }
+}
+
+resource "sentry_key" "main" {
+  for_each = local.sentry_projects
+
+  organization = data.sentry_organization.main.slug
+  project      = each.value.slug
+  name         = "Thrive"
+
+  rate_limit_window = local.sentry_key_rate_limit.window
+  rate_limit_count  = local.sentry_key_rate_limit.count
+}
+
+## Alerts
+
+# Who hears, and when (ADR 0025). Sentry creates a rule in each project that
+# sends an email for every new high-priority issue, which stays where it was
+# created; these add what it lacks, and say what they are about in their names so
+# the two can be told apart. Delete the old one once these are applied if two
+# emails for a new issue is one too many.
+#
+# The canary is an info-level issue that each deploy re-sends on purpose, and is
+# left out by its tag: it is proof that events arrive, not something to act on.
+# The cron monitors' failures and misses are issues too, so they are told as well.
+resource "sentry_issue_alert" "new_or_back" {
+  for_each = local.sentry_projects
+
+  organization = data.sentry_organization.main.slug
+  project      = each.value.id
+  name         = "A new issue, or one that came back"
+
+  action_match = "any"
+  filter_match = "all"
+  frequency    = 60
+
+  conditions_v2 = [
+    { first_seen_event = {} },
+    { regression_event = {} },
+    { reappeared_event = {} },
+  ]
+
+  filters_v2 = [
+    {
+      tagged_event = {
+        key   = "canary"
+        match = "NOT_SET"
+      }
+    },
+  ]
+
+  actions_v2 = [
+    {
+      notify_email = {
+        target_type      = "IssueOwners"
+        fallthrough_type = "ActiveMembers"
+      }
+    },
+  ]
+}
+
+# What reaches people is worth more than what only happens in a job: a failure
+# that hits several users in an hour is told even if it is not new.
+locals {
+  sentry_user_facing = toset([
+    "jupiter-webapi-srv",
+    "jupiter-api",
+    "jupiter-mcp",
+    "jupiter-webui",
+    "jupiter-published",
+  ])
+}
+
+resource "sentry_issue_alert" "many_users" {
+  for_each = { for name, project in local.sentry_projects : name => project if contains(local.sentry_user_facing, name) }
+
+  organization = data.sentry_organization.main.slug
+  project      = each.value.id
+  name         = "An issue that is hitting several users"
+
+  action_match = "any"
+  filter_match = "all"
+  frequency    = 60
+
+  conditions_v2 = [
+    {
+      event_unique_user_frequency = {
+        comparison_type = "count"
+        value           = 5
+        interval        = "1h"
+      }
+    },
+  ]
+
+  filters_v2 = [
+    {
+      tagged_event = {
+        key   = "canary"
+        match = "NOT_SET"
+      }
+    },
+  ]
+
+  actions_v2 = [
+    {
+      notify_email = {
+        target_type      = "IssueOwners"
+        fallthrough_type = "ActiveMembers"
+      }
+    },
+  ]
+}
+
+## Uptime
+
+# Whether each public program can be reached from the internet, which the
+# heartbeats cannot say: they prove a process can send to Sentry, not that DNS,
+# the certificate and the platform's router let anyone in (ADR 0025). Each check
+# asks the health path the platform asks too, and belongs to that program's own
+# project, so its failure is an issue there, told by the alert above. The map is
+# keyed as `sentry_projects` is; a test holds it to the domains of `render.yaml`.
+#
+# The resource is in beta, and first appears in provider 0.15.0. It needs the
+# organization on Sentry's "New Monitors and Alerts".
+locals {
+  sentry_uptime_checks = {
+    "jupiter-webapi-srv" = "https://webapi.infra.get-thriving.com/healthz"
+    "jupiter-api"        = "https://api.get-thriving.com/healthz"
+    "jupiter-mcp"        = "https://mcp.get-thriving.com/healthz"
+    "jupiter-webui"      = "https://app.get-thriving.com/healthz"
+    "jupiter-published"  = "https://published.get-thriving.com/publish/healthz"
+  }
+}
+
+resource "sentry_uptime_monitor" "healthz" {
+  for_each = local.sentry_uptime_checks
+
+  organization = data.sentry_organization.main.slug
+  project      = local.sentry_projects[each.key].slug
+  name         = "${each.key} can be reached"
+  description  = "${each.value} did not answer with a 2xx. The service, its DNS record, its certificate or Render's router is the place to look."
+
+  owner = {
+    team_id = sentry_team.thrive.internal_id
+  }
+
+  environment = "production"
+
+  url              = each.value
+  method           = "GET"
+  interval_seconds = 60
+  timeout_ms       = 10000
+
+  # Three misses in a row, so a deploy that restarts a service is not an outage.
+  downtime_threshold = 3
+  recovery_threshold = 1
+
+  # A 2xx, as `provider::sentry::assertion` would build it, written out so that
+  # it does not need a Terraform new enough for provider functions.
+  assertion_json = jsonencode({
+    root = {
+      op = "and"
+      children = [
+        { op = "status_code_check", operator = { cmp = "greater_than" }, value = 199 },
+        { op = "status_code_check", operator = { cmp = "less_than" }, value = 300 },
+      ]
+    }
+  })
+}
+
+# Set each Python service's DSN as SENTRY_DSN on its own service on Render, and
+# the apps' as the DSN their builds read:
+#   terraform output -json sentry_dsns | jq -r '."jupiter-webapi-gc-do-all"'
+output "sentry_dsns" {
+  description = "The Sentry DSN of each program, by Render service name or project slug"
+  value       = { for name, key in sentry_key.main : name => key.dsn["public"] }
+  sensitive   = true
 }
 
 # Algolia

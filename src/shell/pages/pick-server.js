@@ -1,6 +1,9 @@
 import * as adapter from "#adapter";
 
+import { installErrorReporting } from "./report.js";
 import { isSameOrigin } from "./shell.js";
+
+installErrorReporting();
 
 document.addEventListener("DOMContentLoaded", async () => {
   const form = document.getElementById("pick-server-form");

@@ -1,6 +1,7 @@
 import { PassThrough, Readable } from "stream";
 
-import type { EntryContext } from "react-router";
+import type { EntryContext, HandleErrorFunction } from "react-router";
+import * as Sentry from "@sentry/react-router";
 import { ServerRouter } from "react-router";
 import { renderToPipeableStream } from "react-dom/server";
 import { GLOBAL_PROPERTIES } from "@jupiter/core/config-server";
@@ -12,6 +13,7 @@ import {
   VERSION_HEADER,
   AUTH_TOKEN_NAME,
 } from "@jupiter/core/infra/names";
+import { isExpectedRouteError } from "@jupiter/core/infra/sentry/sentry-route-errors";
 import { registerApiClients } from "@jupiter/core/infra/api-clients.server";
 
 import { SERVICE_PROPERTIES } from "~/logic/config.server";
@@ -37,6 +39,21 @@ registerApiClients({
 });
 
 export const streamTimeout = 5000;
+
+// What a loader, an action or a render throws goes to Sentry, and still to the
+// log, which stays the first place to look (ADR 0025).
+const reportToSentry = Sentry.createSentryHandleError({ logErrors: true });
+export const handleError: HandleErrorFunction = (error, args) => {
+  if (isExpectedRouteError(error)) {
+    // Not an issue, but as before it is in the log.
+    if (!args.request.signal.aborted) {
+      console.error(error);
+    }
+    return;
+  }
+
+  reportToSentry(error, args);
+};
 
 const ABORT_DELAY = streamTimeout + 1000;
 
@@ -90,6 +107,7 @@ export default function handleRequest(
           done = true;
 
           console.error(error);
+          Sentry.captureException(error);
         },
       },
     );

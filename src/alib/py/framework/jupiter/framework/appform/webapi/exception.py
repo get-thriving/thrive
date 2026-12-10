@@ -1,6 +1,7 @@
 """Exception handling."""
 
 import abc
+import logging
 from dataclasses import dataclass
 from typing import Any, Generic, Sequence, TypeVar
 
@@ -12,6 +13,8 @@ from jupiter.framework.service_properties import ServiceProperties
 _GlobalPropertiesT = TypeVar("_GlobalPropertiesT", bound=GlobalProperties)
 _ServicePropertiesT = TypeVar("_ServicePropertiesT", bound=ServiceProperties)
 _ExceptionT = TypeVar("_ExceptionT", bound=Exception)
+
+LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -108,7 +111,19 @@ class WebApiExceptionHandler(
         @fast_api.exception_handler(self._exception_type)
         async def handle_exception(request: Request, exc: _ExceptionT) -> JSONResponse:
             self.on_exception(exc)
+            status_code = self.get_status_code()
+            if status_code >= 500:
+                # A handler that answers 5xx says the server failed. Answering it
+                # swallows the exception, so without this the failure never
+                # reaches Sentry (ADR 0025). 4xx are expected and stay quiet.
+                LOGGER.error(
+                    "%s answered %s: %s",
+                    type(exc).__name__,
+                    status_code,
+                    exc,
+                    exc_info=(type(exc), exc, exc.__traceback__),
+                )
             return JSONResponse(
-                status_code=self.get_status_code(),
+                status_code=status_code,
                 content=self.get_detail(exc).to_dict(),
             )

@@ -93,6 +93,22 @@ async def main() -> None:
     global_properties = build_global_properties()
     service_properties = build_web_api_properties()
 
+    # Telemetry comes before anything else is built, so a failure in the rest of
+    # the startup is reported too (ADR 0025).
+    telemetry: Telemetry
+    if service_properties.telemetry == JupiterTelemetry.SENTRY:
+        telemetry = SentryTelemetry(
+            service_properties.sentry_dsn,
+            service="webapi-clear-abandoned-users-do-all",
+            environment=str(global_properties.env),
+            universe=str(global_properties.universe),
+            release=str(global_properties.version),
+            instance=str(global_properties.instance),
+        )
+    else:
+        telemetry = LocalTelemetry()
+    telemetry.prepare()
+
     realm_codec_registry = ModuleExplorerRealmCodecRegistry.build_from_module_root(
         jupiter.core
     )
@@ -116,14 +132,6 @@ async def main() -> None:
             service_properties.alembic_migrations_path,
         ),
     )
-
-    telemetry: Telemetry
-    if service_properties.telemetry == JupiterTelemetry.SENTRY:
-        telemetry = SentryTelemetry(service_properties.sentry_dsn)
-    else:
-        telemetry = LocalTelemetry()
-
-    telemetry.prepare()
 
     mutation_invocation_storage_engine: MutationInvocationStorageEngine
     if service_properties.storage_engine == JupiterWebApiStorageEngine.SQLITE:

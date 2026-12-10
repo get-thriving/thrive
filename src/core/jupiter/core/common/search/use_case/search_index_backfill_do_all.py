@@ -328,9 +328,8 @@ class SearchIndexBackfillDoAllUseCase(
 
         for workspace in workspaces:
             LOGGER.info(
-                "search_index_backfill workspace ref_id=%s name=%s",
+                "search_index_backfill workspace ref_id=%s",
                 workspace.ref_id.as_int(),
-                workspace.name,
             )
             for tag in NamedEntityTag:
                 entity_type = tag.value

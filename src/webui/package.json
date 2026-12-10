@@ -43,6 +43,7 @@
     "@nivo/line": "=0.99.0",
     "@react-router/node": "^8.4.0",
     "@react-router/serve": "^8.4.0",
+    "@sentry/react-router": "^11.25.0",
     "buffer-polyfill": "npm:buffer@^6.0.3",
     "dotenv": "^18.0.5",
     "editorjs-drag-drop": "^1.1.16",

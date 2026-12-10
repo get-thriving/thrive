@@ -60,7 +60,11 @@ from jupiter.framework.auth.auth_token_ext import (
     AuthTokenExt,
     AuthTokenExtDatabaseDecoder,
 )
-from jupiter.framework.base.trace_id import TraceId, TraceIdDatabaseDecoder
+from jupiter.framework.base.trace_id import (
+    TRACE_ID_HEADER,
+    TraceId,
+    TraceIdDatabaseDecoder,
+)
 from jupiter.framework.realm.standard import (
     _StandardEnumValueDatabaseDecoder,
 )
@@ -75,7 +79,6 @@ INSTANCE_HEADER: Final[str] = "X-Jupiter-Instance"
 HOSTING_HEADER: Final[str] = "X-Jupiter-Hosting"
 VERSION_HEADER: Final[str] = "X-Jupiter-Version"
 FRONTDOOR_HEADER: Final[str] = "X-Jupiter-FrontDoor"
-TRACE_ID_HEADER: Final[str] = "X-Jupiter-Trace-Id"
 
 _AUTH_TOKEN_EXT_DECODER = AuthTokenExtDatabaseDecoder()
 _APP_VERSION_DECODER = AppVersionDatabaseDecoder()

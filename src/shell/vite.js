@@ -23,6 +23,9 @@ const LOAD_TIMEOUT_MS = 10_000;
  * @param {string} options.title The app's public name.
  * @param {string} options.clientVersion The app's version.
  * @param {boolean} options.isLocal Whether this is a local build.
+ * @param {{ dsn: string, environment: string }} options.telemetry What
+ *   `telemetryBuildConfig` gave: the DSN to report to ("" for none) and the
+ *   environment to report as.
  * @param {object} [options.config] Extra build-time settings for the adapter.
  */
 export function shellViteConfig({
@@ -33,11 +36,13 @@ export function shellViteConfig({
   title,
   clientVersion,
   isLocal,
+  telemetry,
   config = {},
 }) {
   const shellConfig = {
     ...config,
     clientVersion,
+    telemetry,
     // Plain http:// servers are only for local development.
     allowHttp: isLocal,
     loadTimeoutMs: isLocal ? LOCAL_LOAD_TIMEOUT_MS : LOAD_TIMEOUT_MS,
@@ -50,6 +55,10 @@ export function shellViteConfig({
     build: {
       outDir,
       emptyOutDir: true,
+      // Hidden: made only to be sent to Sentry and deleted before the app is
+      // packaged (`upload-sourcemaps.mjs`, ADR 0025), when there is a token to
+      // send them with.
+      sourcemap: process.env.SENTRY_AUTH_TOKEN ? "hidden" : false,
       rollupOptions: {
         input: PAGES.map((page) => resolve(PAGES_DIR, page)),
       },
@@ -61,6 +70,17 @@ export function shellViteConfig({
       __SHELL_CONFIG__: JSON.stringify(shellConfig),
     },
     plugins: [
+      // The desktop main process is not built, so it reads these from the dist.
+      {
+        name: "shell-telemetry-config",
+        generateBundle() {
+          this.emitFile({
+            type: "asset",
+            fileName: "telemetry.json",
+            source: JSON.stringify({ ...telemetry, release: clientVersion }),
+          });
+        },
+      },
       handlebars({
         context: { platform, title, allowHttp: isLocal },
       }),

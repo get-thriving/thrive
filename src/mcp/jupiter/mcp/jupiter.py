@@ -890,13 +890,21 @@ async def main() -> None:
     global_properties = build_global_properties()
     service_properties = build_mcp_properties()
 
+    # Telemetry comes before anything else is built, so a failure in the rest of
+    # the startup is reported too (ADR 0025).
     telemetry: Telemetry
-
     if global_properties.telemetry == JupiterTelemetry.SENTRY:
-        telemetry = SentryTelemetry(service_properties.sentry_dsn)
+        telemetry = SentryTelemetry(
+            service_properties.sentry_dsn,
+            service="mcp",
+            environment=str(global_properties.env),
+            universe=str(global_properties.universe),
+            release=str(global_properties.version),
+            instance=str(global_properties.instance),
+            long_running=True,
+        )
     else:
         telemetry = LocalTelemetry()
-
     telemetry.prepare()
 
     webapi_client = WebApiClient(global_properties, service_properties.webapi_url)

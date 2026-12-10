@@ -14,6 +14,8 @@
  * - `pickServer(input)`: checks, saves and loads a server; resolves to an
  *   error result if the check fails.
  * - `canExit` and `exit()`: whether the app can be quit from a page.
+ * - `report(payload)`: reports an error in a page or why the error page is
+ *   shown, if the app is set up to (see `lib/telemetry.js`, `pages/report.js`).
  */
 
 /** Build-time settings, from the app's Vite config. */

@@ -22,3 +22,6 @@ project(':capacitor-splash-screen').projectDir = new File('../../../node_modules
 
 include ':capgo-capacitor-social-login'
 project(':capgo-capacitor-social-login').projectDir = new File('../../../node_modules/@capgo/capacitor-social-login/android')
+
+include ':sentry-capacitor'
+project(':sentry-capacitor').projectDir = new File('../../../node_modules/@sentry/capacitor/android')

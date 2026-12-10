@@ -34,6 +34,9 @@ log info "Generating Android mobile app"
 npx @capacitor/assets generate --iconBackgroundColor '#eeeeee' --iconBackgroundColorDark '#222222' --splashBackgroundColor '#eeeeee' --splashBackgroundColorDark '#111111'  --ios --android
 npx trapeze run config.yaml --diff
 ENV=production BUILD_TARGET=android npx vite build --mode production --config vite.config.ts
+# The shell's source maps go to Sentry and are deleted, so they are not packaged
+# with the app (ADR 0025). With no SENTRY_AUTH_TOKEN there are none to send.
+SENTRY_AUTH_TOKEN="${SENTRY_AUTH_TOKEN:-}" node ../core/jupiter/core/infra/sentry/upload-sourcemaps.mjs mobile dist
 ENV=production BUILD_TARGET=android npx cap copy
 
 cd android

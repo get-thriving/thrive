@@ -102,6 +102,7 @@ export default defineConfig({
       "@nivo/calendar",
       "@nivo/line",
       "@popperjs/core",
+      "@sentry/react-router",
       "buffer-polyfill",
       "clsx",
       "dotenv",
@@ -132,6 +133,10 @@ export default defineConfig({
     ],
   },
   build: {
+    // Hidden: the maps are made, and nothing in the bundles points to them. They
+    // are made only to be sent to Sentry and then deleted (ADR 0025), which is
+    // when there is a token to send them with.
+    sourcemap: process.env.SENTRY_AUTH_TOKEN ? "hidden" : false,
     commonjsOptions: {
       include: [/node_modules/, /gen\/ts\/webapi-client/],
     },

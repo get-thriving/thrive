@@ -2,12 +2,15 @@
 
 import asyncio
 import logging
+import re
 import signal
+import time
 import types
 from collections.abc import Iterator
 from json import JSONDecodeError
 from typing import Any, Final, Generic, TypeVar, get_args, get_origin
 
+import sentry_sdk.crons
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from jupiter.framework.appform.appform import AppForm
 from jupiter.framework.appform.cron.commands import CronMutationCommand
@@ -255,15 +258,52 @@ class Cron(
         )
         self._add_exception_handler(RealmDecodingError, RealmDecodingHandler)
 
+    @property
+    def _monitor_slug(self) -> str:
+        """The Sentry monitor of this job, such as ``image-gc-do-all``."""
+        name = self._use_case_type.__name__.removesuffix("UseCase")
+        return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", name).lower()
+
     async def _execute_command(self) -> None:
-        """Run the background mutation, dispatching known exceptions to handlers."""
+        """Run the background mutation, dispatching known exceptions to handlers.
+
+        Each run checks in to Sentry, so a job that fails, or never runs, is
+        reported even when it logs nothing (ADR 0025). A failure the job's
+        handlers answer still counts as a failed run.
+        """
+        monitor_slug = self._monitor_slug
+        check_in_id = sentry_sdk.crons.capture_checkin(
+            monitor_slug=monitor_slug,
+            status=sentry_sdk.crons.MonitorStatus.IN_PROGRESS,
+            monitor_config={
+                "schedule": {
+                    "type": "crontab",
+                    "value": self._use_case_type.get_background_mutation_crontab(),  # type: ignore[attr-defined]
+                },
+                "timezone": "UTC",
+                # Render starts a cron close to its time, not on it, and a job
+                # can take a while: a late start or a long run is not a failure.
+                "checkin_margin": 15,
+                "max_runtime": 120,
+            },
+        )
+        started = time.monotonic()
+        status = sentry_sdk.crons.MonitorStatus.OK
         try:
             await self._command.execute()
         except Exception as exception:
+            status = sentry_sdk.crons.MonitorStatus.ERROR
             handler = self._exception_handlers.get(type(exception))
             if handler is None:
                 raise
             handler.handle(exception)
+        finally:
+            sentry_sdk.crons.capture_checkin(
+                monitor_slug=monitor_slug,
+                check_in_id=check_in_id,
+                status=status,
+                duration=time.monotonic() - started,
+            )
 
     async def run(self, argv: list[str]) -> None:
         """Run the configured background mutation once or on a schedule."""
