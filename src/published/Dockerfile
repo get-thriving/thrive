@@ -79,6 +79,9 @@ EXPOSE $PORT
 
 WORKDIR /jupiter/src/published
 
-RUN pnpm exec react-router build
+# The source maps go to Sentry and not into the image (ADR 0025). The token is a
+# build secret, which Render fills from the service's SENTRY_AUTH_TOKEN.
+RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,required=false \
+    sh ../core/jupiter/core/infra/sentry/build-with-source-maps.sh
 
 ENTRYPOINT ["dumb-init", "sh", "./docker-entrypoint.sh"]

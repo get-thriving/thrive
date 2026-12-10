@@ -122,6 +122,11 @@ services:
     - fromGroup: jupiter-webapi-secrets
     - key: SENTRY_DSN
       sync: false
+    # The token the build sends its source maps to Sentry with (ADR 0025). Render
+    # gives it to the Docker build as a secret; leave it unset and the build has
+    # no maps, so stack traces of its errors are minified.
+    - key: SENTRY_AUTH_TOKEN
+      sync: false
     - key: WEBAPI_SERVER_HOST
       fromService:
         name: jupiter-webapi-srv
@@ -196,6 +201,11 @@ services:
       value: sentry
       previewValue: local
     - key: SENTRY_DSN
+      sync: false
+    # The token the build sends its source maps to Sentry with (ADR 0025). Render
+    # gives it to the Docker build as a secret; leave it unset and the build has
+    # no maps, so stack traces of its errors are minified.
+    - key: SENTRY_AUTH_TOKEN
       sync: false
     - key: WEBAPI_SERVER_HOST
       fromService:

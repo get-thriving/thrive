@@ -173,8 +173,8 @@ def test_an_issue_is_found_from_its_logs_by_trace_and_mutation() -> None:
 
     assert tags["trace_id"] == _TRACE
     assert tags["mutation_id"] == "m-1"
-    # A use case's name is a tag too, but only through the logs it is already in.
-    assert "use_case" not in tags
+    # So is the use case's name, which finds and counts the issues of one.
+    assert tags["use_case"] == "X"
 
 
 def test_formatter_works_on_a_bare_record() -> None:

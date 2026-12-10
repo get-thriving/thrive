@@ -187,3 +187,59 @@ def test_python_servers_say_they_keep_running_and_jobs_do_not() -> None:
                 long_running.add(service)
 
     assert long_running == python_servers
+
+
+def test_every_key_has_a_rate_limit() -> None:
+    """A loop on an error, or a posted-to public DSN, must not spend the month in an hour."""
+    block = re.search(r'resource "sentry_key" "main" \{(.*?)\n\}', _terraform(), re.S)
+    assert block is not None
+
+    assert "rate_limit_window" in block.group(1)
+    assert "rate_limit_count" in block.group(1)
+
+
+def test_every_project_tells_someone_about_a_new_issue_but_not_about_the_canary() -> (
+    None
+):
+    """The canary is re-sent on purpose at each deploy, and is no reason to write to anyone."""
+    block = re.search(
+        r'resource "sentry_issue_alert" "new_or_back" \{(.*?)\n\}', _terraform(), re.S
+    )
+    assert block is not None
+
+    assert "for_each = local.sentry_projects" in block.group(1)
+    assert "first_seen_event" in block.group(1)
+    assert re.search(r'key\s*=\s*"canary"\s*match\s*=\s*"NOT_SET"', block.group(1))
+    assert "notify_email" in block.group(1)
+
+
+def test_the_user_count_alert_is_for_the_programs_users_reach() -> None:
+    """Those are the servers that keep running: the web API, the API, the MCP and both web apps."""
+    block = re.search(r"sentry_user_facing = toset\(\[(.*?)\]\)", _terraform(), re.S)
+    assert block is not None
+
+    assert set(re.findall(r'"([\w-]+)"', block.group(1))) == {
+        f"jupiter-{service}" for service in _web_services()
+    }
+    alert = re.search(
+        r'resource "sentry_issue_alert" "many_users" \{(.*?)\n\}', _terraform(), re.S
+    )
+    assert alert is not None
+    assert "sentry_user_facing" in alert.group(1)
+    assert "event_unique_user_frequency" in alert.group(1)
+
+
+def test_the_web_apps_send_their_source_maps_with_a_token_that_is_a_build_secret() -> (
+    None
+):
+    """A deployed bundle is minified; without its maps an issue's stack is `index-Dk3f.js:1:48211`."""
+    for name in _node_services():
+        short = name.removeprefix("jupiter-")
+        dockerfile = (_ROOT / "src" / short / "Dockerfile").read_text()
+        vite = (_ROOT / "src" / short / "vite.config.mts").read_text()
+        service = next(s for s in _render()["services"] if s["name"] == name)
+
+        assert "--mount=type=secret,id=SENTRY_AUTH_TOKEN" in dockerfile, name
+        assert "build-with-source-maps.sh" in dockerfile, name
+        assert 'process.env.SENTRY_AUTH_TOKEN ? "hidden" : false' in vite, name
+        assert {"key": "SENTRY_AUTH_TOKEN", "sync": False} in service["envVars"], name

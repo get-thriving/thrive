@@ -435,6 +435,18 @@ def test_an_error_says_which_user_and_workspace_it_hit(
     assert event["tags"]["workspace_id"] == "9"
 
 
+def test_an_error_says_which_use_case_it_happened_in(
+    transport: _MemoryTransport,
+) -> None:
+    """So that the issues of one use case are found, and counted, by its name."""
+    with sentry_sdk.isolation_scope():
+        with bind_log_context(trace_id="t1", use_case="DoTheThing"):
+            _LOGGER.error("something went wrong")
+
+    (event,) = transport.events
+    assert event["tags"]["use_case"] == "DoTheThing"
+
+
 def test_an_error_with_no_user_names_none(transport: _MemoryTransport) -> None:
     """Jobs, guests and the system are not users, and must not look like the most affected one."""
     with sentry_sdk.isolation_scope():

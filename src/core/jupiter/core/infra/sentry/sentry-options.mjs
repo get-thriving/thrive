@@ -1,6 +1,7 @@
 // @ts-check
 // The options the server and the browser both start Sentry with (ADR 0025).
 
+import { fingerprintEvent } from "./sentry-fingerprint.mjs";
 import { scrubBreadcrumb, scrubEvent } from "./sentry-scrub.mjs";
 
 /**
@@ -13,6 +14,17 @@ import { scrubBreadcrumb, scrubEvent } from "./sentry-scrub.mjs";
  */
 
 /**
+ * What an event goes through before it is sent: scrubbed, then grouped.
+ *
+ * @param {import("@sentry/react-router").ErrorEvent} event
+ * @param {import("@sentry/react-router").EventHint} hint
+ * @returns {import("@sentry/react-router").ErrorEvent}
+ */
+function beforeSend(event, hint) {
+  return fingerprintEvent(scrubEvent(event), hint);
+}
+
+/**
  * @param {SentryConfig} config
  */
 export function buildSentryOptions(config) {
@@ -22,7 +34,7 @@ export function buildSentryOptions(config) {
     release: config.release,
     // Nothing is attached on the SDK's own say-so: no IP address, no user.
     sendDefaultPii: false,
-    beforeSend: scrubEvent,
+    beforeSend,
     beforeBreadcrumb: scrubBreadcrumb,
     initialScope: {
       tags: { service: config.service, instance: config.instance },

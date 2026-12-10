@@ -1163,12 +1163,126 @@ locals {
   }
 }
 
+# A program that loops on an error, or a public DSN that someone posts to, would
+# spend the month's events in an hour and leave nothing for the real failures.
+# These are where to start, not tuned: raise them when a quiet week shows how
+# much a program sends. A key over its limit drops events, which is why it is
+# set high enough that a normal day is far under it.
+locals {
+  sentry_key_rate_limit = {
+    window = 3600 # seconds
+    count  = 1000 # events in the window
+  }
+}
+
 resource "sentry_key" "main" {
   for_each = local.sentry_projects
 
   organization = data.sentry_organization.main.slug
   project      = each.value.slug
   name         = "Thrive"
+
+  rate_limit_window = local.sentry_key_rate_limit.window
+  rate_limit_count  = local.sentry_key_rate_limit.count
+}
+
+## Alerts
+
+# Who hears, and when (ADR 0025). Sentry creates a rule in each project that
+# sends an email for every new high-priority issue, which stays where it was
+# created; these add what it lacks, and say what they are about in their names so
+# the two can be told apart. Delete the old one once these are applied if two
+# emails for a new issue is one too many.
+#
+# The canary is an info-level issue that each deploy re-sends on purpose, and is
+# left out by its tag: it is proof that events arrive, not something to act on.
+# The cron monitors' failures and misses are issues too, so they are told as well.
+resource "sentry_issue_alert" "new_or_back" {
+  for_each = local.sentry_projects
+
+  organization = data.sentry_organization.main.slug
+  project      = each.value.id
+  name         = "A new issue, or one that came back"
+
+  action_match = "any"
+  filter_match = "all"
+  frequency    = 60
+
+  conditions_v2 = [
+    { first_seen_event = {} },
+    { regression_event = {} },
+    { reappeared_event = {} },
+  ]
+
+  filters_v2 = [
+    {
+      tagged_event = {
+        key   = "canary"
+        match = "NOT_SET"
+      }
+    },
+  ]
+
+  actions_v2 = [
+    {
+      notify_email = {
+        target_type      = "IssueOwners"
+        fallthrough_type = "ActiveMembers"
+      }
+    },
+  ]
+}
+
+# What reaches people is worth more than what only happens in a job: a failure
+# that hits several users in an hour is told even if it is not new.
+locals {
+  sentry_user_facing = toset([
+    "jupiter-webapi-srv",
+    "jupiter-api",
+    "jupiter-mcp",
+    "jupiter-webui",
+    "jupiter-published",
+  ])
+}
+
+resource "sentry_issue_alert" "many_users" {
+  for_each = { for name, project in local.sentry_projects : name => project if contains(local.sentry_user_facing, name) }
+
+  organization = data.sentry_organization.main.slug
+  project      = each.value.id
+  name         = "An issue that is hitting several users"
+
+  action_match = "any"
+  filter_match = "all"
+  frequency    = 60
+
+  conditions_v2 = [
+    {
+      event_unique_user_frequency = {
+        comparison_type = "count"
+        value           = 5
+        interval        = "1h"
+      }
+    },
+  ]
+
+  filters_v2 = [
+    {
+      tagged_event = {
+        key   = "canary"
+        match = "NOT_SET"
+      }
+    },
+  ]
+
+  actions_v2 = [
+    {
+      notify_email = {
+        target_type      = "IssueOwners"
+        fallthrough_type = "ActiveMembers"
+      }
+    },
+  ]
 }
 
 # Set each Python service's DSN as SENTRY_DSN on its own service on Render, and

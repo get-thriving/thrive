@@ -74,6 +74,8 @@ def bind_log_context(
         sentry_sdk.set_tag("mutation_id", mutation_id)
     if use_case is not None:
         tokens.append((_USE_CASE, _USE_CASE.set(use_case)))
+        # A tag, so that the issues of one use case are found, and counted, by name.
+        sentry_sdk.set_tag("use_case", use_case)
     if identity is not None:
         tokens.append((_USER_ID, _USER_ID.set(identity.user_id)))
         tokens.append((_WORKSPACE_ID, _WORKSPACE_ID.set(identity.workspace_id)))
