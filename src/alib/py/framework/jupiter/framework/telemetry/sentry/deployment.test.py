@@ -243,3 +243,49 @@ def test_the_web_apps_send_their_source_maps_with_a_token_that_is_a_build_secret
         assert "build-with-source-maps.sh" in dockerfile, name
         assert 'process.env.SENTRY_AUTH_TOKEN ? "hidden" : false' in vite, name
         assert {"key": "SENTRY_AUTH_TOKEN", "sync": False} in service["envVars"], name
+
+
+def _uptime_checks() -> dict[str, str]:
+    """The URL each key of ``local.sentry_uptime_checks`` is asked at."""
+    block = re.search(r"sentry_uptime_checks = \{(.*?)\n  \}", _terraform(), re.S)
+    assert block is not None
+    return dict(re.findall(r'"([\w-]+)"\s*=\s*"([^"]+)"', block.group(1)))
+
+
+def test_every_public_service_has_an_uptime_check_on_its_own_domain_and_health_path() -> (
+    None
+):
+    """The heartbeats prove a process can send out; only a request from outside proves it can be reached."""
+    expected: dict[str, str] = {}
+    for service in _render()["services"]:
+        if service["type"] != "web" or service["name"] not in _reporting_services():
+            continue
+        (domain,) = service["domains"]
+        expected[service["name"]] = f"https://{domain}{service['healthCheckPath']}"
+
+    assert _uptime_checks() == expected
+
+
+def test_uptime_checks_belong_to_the_projects_of_their_services_and_are_told() -> None:
+    """A check that fails is an issue in its service's project, which the alert tells."""
+    assert set(_uptime_checks()) <= set(_sentry_projects_by_service())
+    block = re.search(
+        r'resource "sentry_uptime_monitor" "healthz" \{(.*?)\n\}', _terraform(), re.S
+    )
+    assert block is not None
+
+    assert "for_each = local.sentry_uptime_checks" in block.group(1)
+    assert "local.sentry_projects[each.key].slug" in block.group(1)
+    # An issue a monitor opens is not the canary, so the alert on new issues tells it.
+    assert "canary" not in block.group(1)
+
+
+def test_the_provider_has_the_uptime_monitor() -> None:
+    """The resource first appears in 0.15.0; an older pin would fail the plan."""
+    match = re.search(
+        r'source\s*=\s*"jianyuan/sentry"\s*version\s*=\s*"(\d+)\.(\d+)\.(\d+)"',
+        _terraform(),
+    )
+    assert match is not None
+
+    assert tuple(int(part) for part in match.groups()) >= (0, 15, 0)

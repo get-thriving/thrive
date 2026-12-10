@@ -33,7 +33,15 @@ from jupiter.framework.global_properties import GlobalProperties
 from jupiter.framework.service_properties import ServiceProperties
 from jupiter.framework.telemetry.log_context import LogIdentity, bind_log_context
 from jupiter.framework.telemetry.sentry import sentry as sentry_module
-from jupiter.framework.telemetry.sentry.sentry import SentryTelemetry, scrub_event
+from jupiter.framework.telemetry.sentry.sentry import (
+    DEFAULT_TRACES_SAMPLE_RATE,
+    SentryTelemetry,
+    make_traces_sampler,
+    parse_traces_sample_rate,
+    scrub_event,
+    scrub_transaction,
+    trace_propagation_targets,
+)
 from sentry_sdk.envelope import Envelope
 from sentry_sdk.transport import Transport
 from starlette import status
@@ -61,6 +69,7 @@ class _MemoryTransport(Transport):
     events: list[dict[str, Any]]  # type: ignore[explicit-any]
     check_ins: list[dict[str, Any]]  # type: ignore[explicit-any]
     logs: list[dict[str, Any]]  # type: ignore[explicit-any]
+    transactions: list[dict[str, Any]]  # type: ignore[explicit-any]
 
     def __init__(self) -> None:
         """Constructor."""
@@ -68,12 +77,15 @@ class _MemoryTransport(Transport):
         self.events = []
         self.check_ins = []
         self.logs = []
+        self.transactions = []
 
     def capture_envelope(self, envelope: Envelope) -> None:
         """Keep the events in the envelope."""
         for item in envelope.items:
             if item.type == "event":
                 self.events.append(cast(dict[str, Any], item.payload.json))  # type: ignore[explicit-any]
+            elif item.type == "transaction":
+                self.transactions.append(cast(dict[str, Any], item.payload.json))  # type: ignore[explicit-any]
             elif item.type == "check_in":
                 self.check_ins.append(cast(dict[str, Any], item.payload.json))  # type: ignore[explicit-any]
             elif item.type == "log":
@@ -171,6 +183,27 @@ def long_running_transport(
     """A service that serves until it is stopped, such as the web API."""
     monkeypatch.setattr(sentry_module, "_HEARTBEAT_SECONDS", 0.05)
     with _prepared(monkeypatch, long_running=True) as memory:
+        yield memory
+
+
+@pytest.fixture()
+def traced_transport(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[_MemoryTransport]:
+    """A web service that traces every request it gets."""
+    monkeypatch.setenv("SENTRY_TRACES_SAMPLE_RATE", "1")
+    monkeypatch.setattr(sentry_module, "_HEARTBEAT_SECONDS", 0.05)
+    with _prepared(monkeypatch, long_running=True) as memory:
+        yield memory
+
+
+@pytest.fixture()
+def untraced_job_transport(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[_MemoryTransport]:
+    """A job, in a deployment that asked for every request to be traced."""
+    monkeypatch.setenv("SENTRY_TRACES_SAMPLE_RATE", "1")
+    with _prepared(monkeypatch, long_running=False) as memory:
         yield memory
 
 
@@ -675,3 +708,155 @@ def test_the_heartbeat_stops_when_asked(monkeypatch: pytest.MonkeyPatch) -> None
 
 def _heartbeat_threads() -> list[threading.Thread]:
     return [t for t in threading.enumerate() if t.name == "sentry-heartbeat"]
+
+
+def _traced_app() -> FastAPI:
+    app = FastAPI()
+
+    @app.get("/healthz")
+    async def healthz() -> JSONResponse:
+        return JSONResponse({"ok": True})
+
+    @app.get("/page")
+    async def page() -> JSONResponse:
+        return JSONResponse({"ok": True})
+
+    return app
+
+
+def test_a_service_traces_the_requests_it_serves_and_scrubs_them(
+    traced_transport: _MemoryTransport,
+) -> None:
+    """A slow request is followed from its trace, which holds no query string."""
+    with TestClient(_traced_app()) as client:
+        client.get("/page?code=SECRET&q=dear+diary")
+    sentry_sdk.flush()
+
+    assert [t["transaction"] for t in traced_transport.transactions] == ["/page"]
+    transaction = traced_transport.transactions[0]
+    assert "SECRET" not in str(transaction)
+    assert "diary" not in str(transaction)
+    assert transaction["request"]["url"].endswith("/page")
+    assert transaction["tags"]["service"] == "test-service"
+
+
+def test_a_health_check_is_not_traced(traced_transport: _MemoryTransport) -> None:
+    """The platform and the uptime monitors ask all day; that is not a trace."""
+    with TestClient(_traced_app()) as client:
+        for _ in range(5):
+            client.get("/healthz")
+    sentry_sdk.flush()
+
+    assert traced_transport.transactions == []
+
+
+def test_a_job_does_not_trace(untraced_job_transport: _MemoryTransport) -> None:
+    """Its check-ins say how long a run took, so there is nothing to follow."""
+    with TestClient(_traced_app()) as client:
+        client.get("/page")
+    sentry_sdk.flush()
+
+    assert untraced_job_transport.transactions == []
+
+
+def test_the_default_trace_rate_is_small() -> None:
+    """Few requests, so the quota stays small."""
+    assert parse_traces_sample_rate(None) == DEFAULT_TRACES_SAMPLE_RATE
+    assert parse_traces_sample_rate(" ") == DEFAULT_TRACES_SAMPLE_RATE
+    assert DEFAULT_TRACES_SAMPLE_RATE <= 0.05
+
+
+def test_the_trace_rate_is_what_the_deployment_says_zero_included() -> None:
+    """Zero turns tracing off."""
+    assert parse_traces_sample_rate("0.1") == 0.1
+    assert parse_traces_sample_rate("0") == 0.0
+    assert parse_traces_sample_rate("1") == 1.0
+
+
+@pytest.mark.parametrize("raw", ["abc", "-0.1", "1.5", "nan", "inf"])
+def test_a_trace_rate_that_is_not_a_share_stops_the_start(raw: str) -> None:
+    """Rather than send too much, or nothing, without anyone knowing."""
+    with pytest.raises(ValueError, match="SENTRY_TRACES_SAMPLE_RATE"):
+        parse_traces_sample_rate(raw)
+
+
+def test_traces_are_passed_to_the_webapi_and_no_one_else() -> None:
+    """Third parties do not get the trace ids and the release."""
+    assert trace_propagation_targets(
+        {
+            "WEBAPI_SERVER_HOST": "jupiter-webapi-srv",
+            "WEBAPI_URL": "https://webapi.infra.get-thriving.com",
+        }
+    ) == ["jupiter-webapi-srv", "https://webapi.infra.get-thriving.com"]
+    assert trace_propagation_targets({}) == []
+    assert trace_propagation_targets({"WEBAPI_SERVER_HOST": " "}) == []
+
+
+def test_the_sampler_takes_a_share_and_never_a_health_check() -> None:
+    """A trace begun elsewhere keeps the decision made there."""
+    sampler = make_traces_sampler(0.25)
+
+    assert sampler({"asgi_scope": {"path": "/page"}}) == 0.25
+    assert sampler({"asgi_scope": {"path": "/healthz"}}) == 0.0
+    assert sampler({"asgi_scope": {"path": "/healthz"}, "parent_sampled": True}) == 0.0
+    assert sampler({"asgi_scope": {"path": "/page"}, "parent_sampled": True}) == 1.0
+    assert sampler({"asgi_scope": {"path": "/page"}, "parent_sampled": False}) == 0.0
+    assert sampler({}) == 0.25
+
+
+def test_the_scrubber_takes_query_strings_out_of_a_trace() -> None:
+    """The URLs of outgoing requests carry keys and codes."""
+    event = cast(
+        Any,  # type: ignore[explicit-any]
+        {
+            "type": "transaction",
+            "transaction": "/page",
+            "user": {"id": 7, "email": "a@b.c"},
+            "request": {
+                "url": "https://app.test/page?code=SECRET",
+                "query_string": "code=SECRET",
+                "cookies": {"a": "b"},
+            },
+            "contexts": {
+                "trace": {"data": {"http.query": "code=SECRET", "url.full": "x?y=1"}}
+            },
+            "spans": [
+                {
+                    "op": "http.client",
+                    "description": "GET https://api.test/v1/send?key=SECRET",
+                    "data": {
+                        "url": "https://api.test/v1/send?key=SECRET",
+                        "http.query": "key=SECRET",
+                        "http.method": "GET",
+                    },
+                },
+                {
+                    "op": "db",
+                    "description": "SELECT name FROM t WHERE id = ?",
+                    "data": {"db.system": "sqlite"},
+                },
+            ],
+        },
+    )
+
+    scrubbed = scrub_transaction(event, {})
+
+    assert scrubbed is not None
+    assert "SECRET" not in str(scrubbed)
+    assert scrubbed["user"] == {"id": "7"}
+    assert scrubbed["request"] == {"url": "https://app.test/page"}
+    http_span, db_span = scrubbed["spans"]
+    assert http_span["description"] == "GET https://api.test/v1/send"
+    assert http_span["data"] == {
+        "url": "https://api.test/v1/send",
+        "http.method": "GET",
+    }
+    assert db_span["description"] == "SELECT name FROM t WHERE id = ?"
+
+
+def test_a_bad_trace_rate_refuses_to_start(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The deployment is wrong, and says so at the start."""
+    monkeypatch.setenv("SENTRY_TRACES_SAMPLE_RATE", "lots")
+
+    with pytest.raises(ValueError, match="SENTRY_TRACES_SAMPLE_RATE"):
+        _telemetry(long_running=True).prepare()

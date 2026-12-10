@@ -17,6 +17,7 @@ function props(
     version: "1.2.3",
     telemetry,
     sentryDsn,
+    sentryTracesSampleRate: 0.02,
   } as GlobalPropertiesServer;
 }
 
@@ -33,6 +34,7 @@ describe("buildSentryClientConfig", () => {
       release: "1.2.3",
       instance: "Main",
       service: "webui",
+      tracesSampleRate: 0.02,
     });
   });
 

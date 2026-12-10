@@ -3,6 +3,7 @@
 
 import { fingerprintEvent } from "./sentry-fingerprint.mjs";
 import { scrubBreadcrumb, scrubEvent } from "./sentry-scrub.mjs";
+import { scrubSpan } from "./sentry-tracing.mjs";
 
 /**
  * @typedef {object} SentryConfig
@@ -11,6 +12,8 @@ import { scrubBreadcrumb, scrubEvent } from "./sentry-scrub.mjs";
  * @property {string} release The version of the app.
  * @property {string} instance The instance of the app.
  * @property {string} service The program: `webui` or `published`.
+ * @property {number} [tracesSampleRate] The share of requests that are traced,
+ *   from 0 to 1. Left out, nothing is traced.
  */
 
 /**
@@ -36,6 +39,13 @@ export function buildSentryOptions(config) {
     sendDefaultPii: false,
     beforeSend,
     beforeBreadcrumb: scrubBreadcrumb,
+    // The spans of a trace go through the same scrubbing as an event: the URLs in
+    // them lose their query strings. Spans are what is sent, not transactions, so
+    // this is the hook; `beforeSendTransaction` is not called (ADR 0025).
+    beforeSendSpan: scrubSpan,
+    ...(config.tracesSampleRate === undefined
+      ? {}
+      : { tracesSampleRate: config.tracesSampleRate }),
     initialScope: {
       tags: { service: config.service, instance: config.instance },
     },

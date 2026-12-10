@@ -11,6 +11,11 @@
 import { isPackageManagerProcess } from "./process-kind.mjs";
 import { buildSentryOptions } from "./sentry-options.mjs";
 import { scrubLog } from "./sentry-scrub.mjs";
+import {
+  isHealthCheck,
+  parseTracesSampleRate,
+  tracePropagationTargets,
+} from "./sentry-tracing.mjs";
 import { startLiveness } from "./sentry-liveness.mjs";
 
 // `NODE_OPTIONS` reaches the `npx` that starts the server as well as the server;
@@ -43,7 +48,12 @@ if (
       release: process.env.VERSION ?? "unknown",
       instance: process.env.INSTANCE ?? "unknown",
       service,
+      tracesSampleRate: parseTracesSampleRate(
+        process.env.SENTRY_TRACES_SAMPLE_RATE,
+      ),
     }),
+    // Only the WebAPI, which this server calls, is told the trace it is in.
+    tracePropagationTargets: tracePropagationTargets(process.env),
     maxIncomingRequestBodySize: "none",
     // The server's warnings and errors go to Sentry Logs as well as to the
     // platform's log stream, which stays whole. Nothing quieter: what the
@@ -52,6 +62,11 @@ if (
     beforeSendLog: scrubLog,
     integrations: [
       Sentry.consoleLoggingIntegration({ levels: ["warn", "error"] }),
+      // The platform and the uptime monitors ask if the server is up all day;
+      // none of that is worth a trace.
+      Sentry.httpServerSpansIntegration({
+        ignoreIncomingRequests: isHealthCheck,
+      }),
     ],
     // Jobs and servers both end through SIGTERM on a deploy.
     shutdownTimeout: 5000,

@@ -7,7 +7,7 @@ terraform {
 
     sentry = {
       source  = "jianyuan/sentry"
-      version = "0.14.8"
+      version = "0.15.0"
     }
 
     render = {
@@ -1283,6 +1283,63 @@ resource "sentry_issue_alert" "many_users" {
       }
     },
   ]
+}
+
+## Uptime
+
+# Whether each public program can be reached from the internet, which the
+# heartbeats cannot say: they prove a process can send to Sentry, not that DNS,
+# the certificate and the platform's router let anyone in (ADR 0025). Each check
+# asks the health path the platform asks too, and belongs to that program's own
+# project, so its failure is an issue there, told by the alert above. The map is
+# keyed as `sentry_projects` is; a test holds it to the domains of `render.yaml`.
+#
+# The resource is in beta, and first appears in provider 0.15.0. It needs the
+# organization on Sentry's "New Monitors and Alerts".
+locals {
+  sentry_uptime_checks = {
+    "jupiter-webapi-srv" = "https://webapi.infra.get-thriving.com/healthz"
+    "jupiter-api"        = "https://api.get-thriving.com/healthz"
+    "jupiter-mcp"        = "https://mcp.get-thriving.com/healthz"
+    "jupiter-webui"      = "https://app.get-thriving.com/healthz"
+    "jupiter-published"  = "https://published.get-thriving.com/publish/healthz"
+  }
+}
+
+resource "sentry_uptime_monitor" "healthz" {
+  for_each = local.sentry_uptime_checks
+
+  organization = data.sentry_organization.main.slug
+  project      = local.sentry_projects[each.key].slug
+  name         = "${each.key} can be reached"
+  description  = "${each.value} did not answer with a 2xx. The service, its DNS record, its certificate or Render's router is the place to look."
+
+  owner = {
+    team_id = sentry_team.thrive.internal_id
+  }
+
+  environment = "production"
+
+  url              = each.value
+  method           = "GET"
+  interval_seconds = 60
+  timeout_ms       = 10000
+
+  # Three misses in a row, so a deploy that restarts a service is not an outage.
+  downtime_threshold = 3
+  recovery_threshold = 1
+
+  # A 2xx, as `provider::sentry::assertion` would build it, written out so that
+  # it does not need a Terraform new enough for provider functions.
+  assertion_json = jsonencode({
+    root = {
+      op = "and"
+      children = [
+        { op = "status_code_check", operator = { cmp = "greater_than" }, value = 199 },
+        { op = "status_code_check", operator = { cmp = "less_than" }, value = 300 },
+      ]
+    }
+  })
 }
 
 # Set each Python service's DSN as SENTRY_DSN on its own service on Render, and

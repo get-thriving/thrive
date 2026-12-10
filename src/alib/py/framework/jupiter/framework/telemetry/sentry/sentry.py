@@ -1,8 +1,10 @@
 """Sentry telemetry provider (ADR 0025)."""
 
 import logging
+import os
 import signal
 import threading
+from collections.abc import Callable, Mapping
 from types import FrameType
 from typing import Final
 
@@ -11,7 +13,7 @@ from jupiter.framework.telemetry.json_logging import prepare_json_logging
 from jupiter.framework.telemetry.log_context import current_log_context
 from jupiter.framework.telemetry.telemetry import Telemetry
 from sentry_sdk.integrations.logging import LoggingIntegration
-from sentry_sdk.types import Event, Hint, Log
+from sentry_sdk.types import Event, Hint, Log, SamplingContext
 
 _SENSITIVE_HEADERS: Final[frozenset[str]] = frozenset(
     {
@@ -51,6 +53,17 @@ LOGGERS_WITHOUT_SENTRY_LOGS: Final[tuple[str, ...]] = (
 _HEARTBEAT_SECONDS: Final[float] = 300.0
 _HEARTBEAT_MARGIN_MINUTES: Final[int] = 5
 
+# The share of requests that are traced unless the deployment says otherwise, and
+# the variable it says it with. Tracing answers where the time of a slow request
+# went, which errors cannot; it does not count anything, so a small share is
+# enough, and the quota stays small (ADR 0025).
+DEFAULT_TRACES_SAMPLE_RATE: Final[float] = 0.02
+TRACES_SAMPLE_RATE_VARIABLE: Final[str] = "SENTRY_TRACES_SAMPLE_RATE"
+
+# The paths the platform and the uptime monitors ask if a service is up on, all
+# day, and which are not worth a trace.
+_HEALTH_PATH_SUFFIX: Final[str] = "/healthz"
+
 # Seconds the SDK waits to send what is queued when the process exits. The
 # default, two, is short for a job that fails right before it stops.
 _SHUTDOWN_TIMEOUT: Final[float] = 5.0
@@ -85,6 +98,129 @@ def scrub_event(event: Event, hint: Hint) -> Event | None:
                 if name.lower() not in _SENSITIVE_HEADERS
             }
     return event
+
+
+def _strip_query(url: str) -> str:
+    """A URL without its query string or fragment, which can carry tokens."""
+    return url.split("?", 1)[0].split("#", 1)[0]
+
+
+# What a span records about a URL, which can carry a token, an OAuth code or what
+# someone searched for: the URL itself, and its query string on its own.
+_SPAN_URL_KEYS: Final[tuple[str, ...]] = (
+    "url",
+    "url.full",
+    "http.url",
+    "http.target",
+    "url.path",
+)
+_SPAN_QUERY_KEYS: Final[tuple[str, ...]] = (
+    "http.query",
+    "http.fragment",
+    "url.query",
+    "url.fragment",
+)
+
+
+def _scrub_span_data(data: object) -> None:
+    if not isinstance(data, dict):
+        return
+    for key in _SPAN_QUERY_KEYS:
+        data.pop(key, None)
+    for key in _SPAN_URL_KEYS:
+        value = data.get(key)
+        if isinstance(value, str):
+            data[key] = _strip_query(value)
+
+
+def scrub_transaction(event: Event, hint: Hint) -> Event | None:
+    """Scrub a trace as an error is: the request, the user and the URLs in spans.
+
+    The description of an outgoing request span is its method and URL, which for
+    the services Thrive calls out to carries keys and codes in the query string.
+    The statements of the database spans keep their placeholders and no values.
+    """
+    scrubbed = scrub_event(event, hint)
+    if scrubbed is None:
+        return None
+    request = scrubbed.get("request")
+    if request is not None:
+        url = request.get("url")
+        if isinstance(url, str):
+            request["url"] = _strip_query(url)
+    trace = scrubbed.get("contexts", {}).get("trace")
+    if trace is not None:
+        _scrub_span_data(trace.get("data"))
+    spans = scrubbed.get("spans")
+    for span in spans if isinstance(spans, list) else []:
+        description = span.get("description")
+        op = span.get("op")
+        if (
+            isinstance(description, str)
+            and isinstance(op, str)
+            and op.startswith("http")
+        ):
+            # "GET https://host/path?query"
+            span["description"] = " ".join(
+                _strip_query(part) for part in description.split(" ")
+            )
+        _scrub_span_data(span.get("data"))
+    return scrubbed
+
+
+def parse_traces_sample_rate(raw: str | None) -> float:
+    """The share of requests to trace: what the deployment says, or the default.
+
+    Zero is a choice, and turns tracing off. What is not a number from 0 to 1 is
+    a mistake in the deployment, which stops the start rather than send too much,
+    or nothing, without anyone knowing.
+    """
+    text = (raw or "").strip()
+    if text == "":
+        return DEFAULT_TRACES_SAMPLE_RATE
+    try:
+        rate = float(text)
+    except ValueError:
+        rate = float("nan")
+    if not 0.0 <= rate <= 1.0:
+        raise ValueError(
+            f"{TRACES_SAMPLE_RATE_VARIABLE} must be a number from 0 to 1, got {text!r}"
+        )
+    return rate
+
+
+def trace_propagation_targets(env: Mapping[str, str]) -> list[str]:
+    """Who is told the trace a request is in: the WebAPI, which the services call.
+
+    Left alone the SDK sends its trace headers to every host an outgoing request
+    goes to, which tells third parties our trace ids and the release.
+    """
+    targets = []
+    for variable in ("WEBAPI_SERVER_HOST", "WEBAPI_URL"):
+        value = env.get(variable, "").strip()
+        if value != "":
+            targets.append(value)
+    return targets
+
+
+def make_traces_sampler(rate: float) -> Callable[[SamplingContext], float]:
+    """Decides which requests are traced: a share, never a health check.
+
+    A trace that began in another service keeps the decision made there, so a
+    request the WebUI traced is followed into the WebAPI whole.
+    """
+
+    def sample(context: SamplingContext) -> float:
+        scope = context.get("asgi_scope")
+        path = scope.get("path") if isinstance(scope, dict) else None
+        if isinstance(path, str) and path.endswith(_HEALTH_PATH_SUFFIX):
+            return 0.0
+        parent_sampled = context.get("parent_sampled")
+        if parent_sampled is not None:
+            return 1.0 if parent_sampled else 0.0
+        return rate
+
+    return sample
 
 
 def scrub_log(log: Log, hint: Hint) -> Log | None:
@@ -199,6 +335,9 @@ class SentryTelemetry(Telemetry):
             instance=self._instance,
             version=self._release,
         )
+        trace_rate = parse_traces_sample_rate(
+            os.environ.get(TRACES_SAMPLE_RATE_VARIABLE)
+        )
         sentry_sdk.init(
             dsn=self._dsn,
             environment=self._environment,
@@ -210,7 +349,15 @@ class SentryTelemetry(Telemetry):
             integrations=[LoggingIntegration(sentry_logs_level=_LOG_LEVEL)],
             before_send=scrub_event,
             before_send_log=scrub_log,
+            before_send_transaction=scrub_transaction,
             shutdown_timeout=_SHUTDOWN_TIMEOUT,
+            # A job has its check-ins, which say how long a run took, and little to
+            # trace; a service that keeps running is what a slow request is traced
+            # in. The rate is read either way, so a bad one is found at the start.
+            traces_sampler=(
+                make_traces_sampler(trace_rate) if self._long_running else None
+            ),
+            trace_propagation_targets=trace_propagation_targets(os.environ),
         )
         sentry_sdk.set_tag("service", self._service)
         sentry_sdk.set_tag("instance", self._instance)

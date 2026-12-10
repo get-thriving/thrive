@@ -29,5 +29,6 @@ export function buildSentryClientConfig(
     release: globalProperties.version,
     instance: globalProperties.instance,
     service,
+    tracesSampleRate: globalProperties.sentryTracesSampleRate,
   };
 }

@@ -31,5 +31,14 @@ export function initSentryClient(doc: Document): void {
     return;
   }
 
-  Sentry.init(buildSentryOptions(config));
+  Sentry.init({
+    ...buildSentryOptions(config),
+    // Page loads and navigations are traced, at the rate the server chose, and
+    // carried into the server's trace, which is how a slow page is followed from
+    // the browser to the WebAPI. Without a rate, nothing is traced.
+    integrations:
+      config.tracesSampleRate !== undefined && config.tracesSampleRate > 0
+        ? [Sentry.reactRouterTracingIntegration()]
+        : [],
+  });
 }
