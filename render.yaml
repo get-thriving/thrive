@@ -35,6 +35,21 @@ envVarGroups:
       - key: CRM
         value: resend
         previewValue: noop
+      # Only production sells. Previews share production's secrets, so they must
+      # never get hold of the live Stripe key (ADR 0024).
+      - key: COMMERCE
+        value: stripe
+        previewValue: noop
+      # Stripe as the merchant of record of what is sold. It has to be activated
+      # on the Stripe account first (Dashboard, Settings, Managed Payments).
+      - key: STRIPE_MANAGED_PAYMENTS
+        value: "true"
+        previewValue: "false"
+      # Where self-hosted buyers log in to Stripe's customer portal, which the
+      # emails with their license point to: `terraform output -raw
+      # portal_login_url`.
+      - key: STRIPE_PORTAL_LOGIN_URL
+        sync: false
       - key: LOCATION_RESOLVER
         value: google-maps
       - key: WEBAPI_STORAGE_ENGINE
@@ -65,7 +80,7 @@ envVarGroups:
         sync: false
       # No SENTRY_DSN here: each Python service sets its own, so that it reports to
       # its own Sentry project. The value is the one of the same name in
-      # `terraform output sentry_dsns` (ADR 0025).
+      # `terraform output sentry_dsns` (ADR 0026).
       - key: GOOGLE_MAPS_API_KEY
         sync: false
       - key: IMAGE_STORE_GCS_CREDENTIALS
@@ -87,6 +102,19 @@ envVarGroups:
       - key: APPLE_PRIVATE_KEY
         sync: false
       - key: APPLE_REFRESH_TOKEN_ENCRYPTION_KEY
+        sync: false
+      # Only read when COMMERCE=stripe, which previews are not (see COMMERCE).
+      # The webhook secret is `terraform output -raw stripe_webhook_secret`.
+      - key: STRIPE_API_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      # What signs the licenses commerce issues, and so the WebAPI and the
+      # commerce-sync cron when COMMERCE=stripe. The public half of the key is in
+      # code (licensing/public_keys.py), under the same id.
+      - key: LICENSE_SIGNING_KID
+        sync: false
+      - key: LICENSE_SIGNING_PRIVATE_KEY
         sync: false
 
 # Repo-root-relative globs for auto-deploy builds. See https://render.com/docs/monorepo-support
@@ -122,7 +150,7 @@ services:
     - fromGroup: jupiter-webapi-secrets
     - key: SENTRY_DSN
       sync: false
-    # The token the build sends its source maps to Sentry with (ADR 0025). Render
+    # The token the build sends its source maps to Sentry with (ADR 0026). Render
     # gives it to the Docker build as a secret; leave it unset and the build has
     # no maps, so stack traces of its errors are minified.
     - key: SENTRY_AUTH_TOKEN
@@ -202,7 +230,7 @@ services:
       previewValue: local
     - key: SENTRY_DSN
       sync: false
-    # The token the build sends its source maps to Sentry with (ADR 0025). Render
+    # The token the build sends its source maps to Sentry with (ADR 0026). Render
     # gives it to the Docker build as a secret; leave it unset and the build has
     # no maps, so stack traces of its errors are minified.
     - key: SENTRY_AUTH_TOKEN
@@ -314,6 +342,35 @@ services:
   region: frankfurt
   plan: starter
   schedule: "0 4 * * *"
+  autoDeploy: true
+  rootDir: .
+  envVars:
+    - fromGroup: jupiter-webapi-config
+    - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
+    - key: WEBAPI_CRON_EXECUTION_MODE
+      value: start-run-stop
+    - key: POSTGRES_DB_URL
+      fromDatabase:
+        name: jupiter-webapi-db
+        property: connectionString
+- type: cron
+  name: jupiter-webapi-commerce-sync-do-all
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
+  runtime: docker
+  dockerfilePath: ./src/webapi/commerce-sync-do-all/Dockerfile
+  dockerContext: .
+  region: frankfurt
+  plan: starter
+  schedule: "0 * * * *"
   autoDeploy: true
   rootDir: .
   envVars:
@@ -732,6 +789,54 @@ services:
         name: jupiter-webui
         type: web
         envVarKey: RENDER_EXTERNAL_URL
+- type: web
+  name: jupiter-webhooks
+  buildFilter:
+    paths:
+      - src/webhooks/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - gen/py/webapi-client/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
+  runtime: docker
+  dockerfilePath: ./src/webhooks/Dockerfile
+  domains:
+    - webhooks.get-thriving.com
+  dockerContext: .
+  region: frankfurt
+  plan: starter
+  autoDeploy: true
+  rootDir: .
+  numInstances: 1
+  healthCheckPath: /healthz
+  envVars:
+    # Reads no shared group, so it sets the telemetry itself, as the API and the
+    # MCP do. A pull request preview reports to its own console.
+    - key: TELEMETRY
+      value: sentry
+      previewValue: local
+    - key: SENTRY_DSN
+      sync: false
+    - key: UNIVERSE
+      value: thrive
+    - key: ENV
+      value: production
+      previewValue: staging
+    - key: INSTANCE
+      value: Main
+      previewValue: TO-FILL
+    - key: WEBAPI_SERVER_HOST
+      fromService:
+        name: jupiter-webapi-srv
+        type: web
+        property: host
+    - key: WEBAPI_SERVER_PORT
+      fromService:
+        name: jupiter-webapi-srv
+        type: web
+        property: port
 - type: web
   name: jupiter-docs
   buildFilter:

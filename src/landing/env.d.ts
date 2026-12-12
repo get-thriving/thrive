@@ -8,4 +8,14 @@ declare const __LANDING_LINKS__: {
   communityUrl: string;
   sourceUrl: string;
   supportEmail: string;
+  linkTermsUrl: string;
+  linkPrivacyUrl: string;
+  linkRefundsUrl: string;
+};
+
+/** Who provides Thrive. Set by `vite.config.mts` when the page is built. */
+declare const __LANDING_COMPANY__: {
+  name: string;
+  id: string;
+  address: string;
 };

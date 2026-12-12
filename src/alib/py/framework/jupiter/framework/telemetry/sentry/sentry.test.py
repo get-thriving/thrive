@@ -1,4 +1,4 @@
-"""Tests for what reaches Sentry (ADR 0025).
+"""Tests for what reaches Sentry (ADR 0026).
 
 These run the real ``SentryTelemetry.prepare`` with a transport that keeps the
 envelopes in memory, then provoke each kind of failure the services can have and
@@ -347,6 +347,7 @@ def test_scrubbing_drops_request_content_and_credentials() -> None:
                 "headers": {
                     "Authorization": "Bearer s3cr3t",
                     "Cookie": "session=s3cr3t",
+                    "Stripe-Signature": "t=1,v1=abc",
                     "User-Agent": "tests",
                 },
             }

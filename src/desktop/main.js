@@ -31,7 +31,7 @@ const PERSIST_SERVER = app.isPackaged;
 let serverUrl = loadServerUrl();
 
 // As early as it can be, as the SDK needs, and after the server is known, as
-// the app reports only while it points at the official one (ADR 0025).
+// the app reports only while it points at the official one (ADR 0026).
 const telemetry = startTelemetry({
   getServerUrl: () => serverUrl,
   hostedGlobalUrl: HOSTED_GLOBAL_WEBUI_URL,

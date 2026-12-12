@@ -36,6 +36,14 @@ class JupiterTelemetry(EnumValue):
 
 
 @enum_value
+class JupiterCommerceBackend(EnumValue):
+    """Whether Thrive sells subscriptions, and through whom (ADR 0024)."""
+
+    STRIPE = "stripe"
+    NOOP = "noop"
+
+
+@enum_value
 class JupiterLocationResolver(EnumValue):
     """External location suggestion backend."""
 

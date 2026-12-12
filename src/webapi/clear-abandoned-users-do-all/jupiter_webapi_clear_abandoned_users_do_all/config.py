@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Generic, TypeVar, Union, cast
 
 from jupiter.core.backend_blend import (
+    JupiterCommerceBackend,
     JupiterCrmBackend,
     JupiterTelemetry,
     JupiterWebApiSearchBackend,
@@ -49,6 +50,7 @@ class JupiterWebApiProperties(ServiceProperties):
     resend_api_key: str
     algolia_app_id: str
     algolia_write_api_key: str
+    stripe_api_key: str
 
     @property
     def sync_sqlite_db_url(self) -> str:
@@ -56,7 +58,9 @@ class JupiterWebApiProperties(ServiceProperties):
         return self.sqlite_db_url.replace("sqlite+aiosqlite", "sqlite+pysqlite")
 
 
-def build_web_api_properties() -> JupiterWebApiProperties:
+def build_web_api_properties(
+    global_properties: JupiterGlobalProperties,
+) -> JupiterWebApiProperties:
     """Build cron service properties from the environment."""
 
     def find_up_the_dir_tree(partial_path: Union[str, Path]) -> Path:
@@ -95,6 +99,7 @@ def build_web_api_properties() -> JupiterWebApiProperties:
     resend_api_key = cast(str, os.getenv("RESEND_API_KEY", ""))
     algolia_app_id = cast(str, os.getenv("ALGOLIA_APP_ID"))
     algolia_write_api_key = cast(str, os.getenv("ALGOLIA_WRITE_API_KEY"))
+    stripe_api_key = cast(str, os.getenv("STRIPE_API_KEY", ""))
     storage_engine = JupiterWebApiStorageEngine(
         cast(str, os.getenv("WEBAPI_STORAGE_ENGINE"))
     )
@@ -104,6 +109,14 @@ def build_web_api_properties() -> JupiterWebApiProperties:
     execution_mode = CronExecutionMode(
         cast(str, os.getenv("WEBAPI_CRON_EXECUTION_MODE"))
     )
+
+    # Closing an account cancels its subscription, and this cron retries that
+    # when it failed, so where commerce is on it needs Stripe.
+    if (
+        global_properties.commerce_backend == JupiterCommerceBackend.STRIPE
+        and not stripe_api_key
+    ):
+        raise Exception("STRIPE_API_KEY is required when COMMERCE=stripe")
 
     if not alembic_ini_path.is_absolute():
         alembic_ini_path = find_up_the_dir_tree(alembic_ini_path)
@@ -126,6 +139,7 @@ def build_web_api_properties() -> JupiterWebApiProperties:
         resend_api_key=resend_api_key,
         algolia_app_id=algolia_app_id,
         algolia_write_api_key=algolia_write_api_key,
+        stripe_api_key=stripe_api_key,
     )
 
 

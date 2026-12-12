@@ -1,7 +1,6 @@
 """The jupiter Web RPC API."""
 
 import asyncio
-import json
 import sys
 
 import jupiter.core
@@ -24,6 +23,7 @@ from jupiter.core.auth.sub.email_verification.impl.noop import NoOpEmailSender
 from jupiter.core.auth.sub.email_verification.impl.resend import ResendEmailSender
 from jupiter.core.auth.sub.google.oauth_client import GoogleOauthClient
 from jupiter.core.backend_blend import (
+    JupiterCommerceBackend,
     JupiterCrmBackend,
     JupiterLocationResolver,
     JupiterTelemetry,
@@ -32,6 +32,10 @@ from jupiter.core.backend_blend import (
     JupiterWebApiSearchBackend,
     JupiterWebApiStorageEngine,
 )
+from jupiter.core.commerce.impl.noop_stripe_client import NoopStripeClient
+from jupiter.core.commerce.impl.stripe_stripe_client import StripeStripeClient
+from jupiter.core.commerce.stripe_client import StripeClient
+from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.common.search.impl.algolia.storage_engine import (
     AlgoliaSearchStorageEngine,
     AlgoliaSearchStorageEngineConfig,
@@ -98,10 +102,10 @@ async def main() -> None:
     """Application main function."""
     # Load configuration
     global_properties = build_global_properties()
-    service_properties = build_web_api_properties()
+    service_properties = build_web_api_properties(global_properties)
 
     # Telemetry comes before anything else is built, so a failure in the rest of
-    # the startup is reported too (ADR 0025).
+    # the startup is reported too (ADR 0026).
     telemetry: Telemetry
     if service_properties.telemetry == JupiterTelemetry.SENTRY:
         telemetry = SentryTelemetry(
@@ -255,12 +259,24 @@ async def main() -> None:
     else:
         email_sender = NoOpEmailSender(env=global_properties.env)
 
+    stripe_client: StripeClient
+    if global_properties.commerce_backend == JupiterCommerceBackend.STRIPE:
+        stripe_client = StripeStripeClient(
+            api_key=service_properties.stripe_api_key,
+            webhook_secret=service_properties.stripe_webhook_secret,
+            managed_payments=service_properties.stripe_managed_payments,
+            portal_login_url=service_properties.stripe_portal_login_url,
+            origin=StripeOrigin(
+                instance=global_properties.instance,
+                env=global_properties.env,
+                universe=global_properties.universe,
+            ),
+        )
+    else:
+        stripe_client = NoopStripeClient()
+
     location_resolver: LocationResolver
     if global_properties.location_resolver == JupiterLocationResolver.GOOGLE_MAPS:
-        if not service_properties.google_maps_api_key:
-            raise Exception(
-                "GOOGLE_MAPS_API_KEY is required when LOCATION_RESOLVER=google-maps"
-            )
         location_resolver = GoogleMapsLocationResolver(
             service_properties.google_maps_api_key
         )
@@ -269,16 +285,10 @@ async def main() -> None:
 
     image_store: ImageStore
     if service_properties.image_store.backend == JupiterWebApiImageStore.GCS:
-        try:
-            credentials_info = json.loads(
-                service_properties.image_store.gcs_credentials
-            )
-        except json.JSONDecodeError:
-            raise Exception(
-                "IMAGE_STORE_GCS_CREDENTIALS is not valid service account JSON"
-            ) from None
         image_store = GcsImageStore(
-            storage.Client.from_service_account_info(credentials_info),
+            storage.Client.from_service_account_info(
+                service_properties.image_store.gcs_credentials
+            ),
             service_properties.image_store.gcs_buckets,
             global_properties.instance,
         )
@@ -294,6 +304,7 @@ async def main() -> None:
         crm_indexing_storage_engine=crm_indexing_storage_engine,
         crm=crm,
         email_sender=email_sender,
+        stripe_client=stripe_client,
         image_store=image_store,
         location_resolver=location_resolver,
         google_oauth_client=google_oauth_client,
@@ -356,6 +367,7 @@ async def main() -> None:
     )
     rich_print(f"  CRM: {crm.__class__.__name__}")
     rich_print(f"  Email Sender: {email_sender.__class__.__name__}")
+    rich_print(f"  Stripe Client: {stripe_client.__class__.__name__}")
     rich_print(f"  Image Store: {image_store.__class__.__name__}")
     rich_print(f"  Location Resolver: {location_resolver.__class__.__name__}")
     rich_print(f"  Google OAuth Client: {google_oauth_client.__class__.__name__}")
@@ -397,7 +409,13 @@ async def main() -> None:
 
 def sync_main() -> None:
     """Run the main function synchronously."""
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        # How watchfiles stops the service to reload it on a change, and how a
+        # person stops it. Uvicorn finishes shutting down and then raises the
+        # signal again, which is no error to print a traceback for.
+        pass
 
 
 if __name__ == "__main__":

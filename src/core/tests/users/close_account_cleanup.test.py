@@ -22,6 +22,8 @@ from jupiter.core.user_workspace_link.user_workspace_link import UserWorkspaceLi
 from jupiter.core.users.name import UserName
 from jupiter.core.users.role import UserRole
 from jupiter.core.users.root import User
+from jupiter.core.users.service import close_user_account
+from jupiter.core.users.service.close_user_account import CloseUserAccountService
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.mutation_id import MutationId
 from jupiter.framework.base.timestamp import Timestamp
@@ -298,3 +300,61 @@ class TestAppleRevoke:
 
         assert auth_apple.refresh_token == _STORED
         assert not auth_apple.refresh_token_expired
+
+
+class _Nothing:
+    """Stands in for the services that clean up after the commit but aren't tested here."""
+
+    def __init__(self, *args: Any) -> None:
+        pass
+
+    async def do_it(self, *args: Any) -> None:
+        return None
+
+
+def _clean_up(cancel_service: type) -> None:
+    ports = SimpleNamespace(
+        domain_storage_engine=SimpleNamespace(
+            get_unit_of_work=lambda: _Uow([], []),
+        ),
+        apple_oauth_client=None,
+        image_store=None,
+        stripe_client=object(),
+    )
+    with (
+        patch.object(close_user_account, "UrgentClearAuthInfoForUser", _Nothing),
+        patch.object(close_user_account, "RemoveOwnerImageObjectsService", _Nothing),
+        patch.object(
+            close_user_account, "CancelUserSubscriptionsService", cancel_service
+        ),
+    ):
+        asyncio.run(
+            CloseUserAccountService(ports).clean_up_after_commit(  # type: ignore[arg-type]
+                _ctx(_CREATED), _user("1"), EntityId("2")
+            )
+        )
+
+
+class TestStoppingTheBilling:
+    """Closing an account cancels what the user pays for, whatever Stripe says."""
+
+    def test_the_subscriptions_of_the_user_are_canceled(self) -> None:
+        canceled_for: list[EntityId] = []
+
+        class _Cancel(_Nothing):
+            async def do_it(self, user_ref_id: EntityId) -> int:  # type: ignore[override]
+                canceled_for.append(user_ref_id)
+                return 1
+
+        _clean_up(_Cancel)
+
+        assert canceled_for == [EntityId("1")]
+
+    def test_stripe_failing_does_not_fail_the_closing(self) -> None:
+        """The account is closed either way, and the daily clean-up tries again."""
+
+        class _Failing(_Nothing):
+            async def do_it(self, user_ref_id: EntityId) -> int:  # type: ignore[override]
+                raise RuntimeError("Stripe is down")
+
+        _clean_up(_Failing)

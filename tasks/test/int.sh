@@ -8,6 +8,9 @@
 #USAGE }
 #USAGE flag "--instance <instance>" help="The instance"
 #USAGE complete "instance" run="./tasks/run/instance/_list-fast.sh"
+#USAGE flag "--stripe <sandbox>" help="The Stripe sandbox the instance sells through, which the Stripe tests use for what only Stripe can do. Default: the one the instance was started with (--stripe of run:srv)" {
+#USAGE   choices "dev" "ci"
+#USAGE }
 #USAGE flag "--headed" help="Run tests in headed mode"
 #USAGE flag "-k --filter <filter>" help="pytest -k expression (only matching tests run)"
 #USAGE arg "[pytestArgs]" var=#true help="The pytest args"
@@ -20,6 +23,7 @@
 : "${usage_environment:=}"
 : "${usage_instance:=}"
 : "${usage_headed:=}"
+: "${usage_stripe:=}"
 : "${usage_filter:=}"
 : "${usage_pytest_args:=}"
 
@@ -48,6 +52,28 @@ docs_url=$(echo "$test_manifest" | jq -r '.docsUrl')
 published_url=$(echo "$test_manifest" | jq -r '.publishedUrl')
 email_verification_strategy=$(echo "$test_manifest" | jq -r '.emailVerificationStrategy // "none"')
 auth_strategy=$(echo "$test_manifest" | jq -r '.authStrategy // "local"')
+# What the tests that need an instance of a certain kind check, and skip without.
+ITEST_HOSTING=$(echo "$test_manifest" | jq -r '.hosting // ""')
+ITEST_COMMERCE_BACKEND=$(echo "$test_manifest" | jq -r '.commerceBackend // ""')
+export ITEST_HOSTING ITEST_COMMERCE_BACKEND
+
+# The sandbox of the instance, saved when it was started. It can be given as well, for an
+# instance that was not started here (--webui-url), but it can't say something else than the
+# instance does, as the tests would then move money in one sandbox and look for it in another.
+instance_stripe_sandbox=""
+if [[ -n "${usage_instance}" ]]; then
+    instance_stripe_sandbox=$(get_jupiter_run_stripe_sandbox "$usage_instance")
+fi
+if [[ -n "$usage_stripe" && -n "$instance_stripe_sandbox" && "$usage_stripe" != "$instance_stripe_sandbox" ]]; then
+    log error "Instance ${usage_instance} sells through the $instance_stripe_sandbox Stripe sandbox, not $usage_stripe"
+    exit 1
+fi
+ITEST_STRIPE_SANDBOX=${usage_stripe:-$instance_stripe_sandbox}
+if [[ -n "$ITEST_STRIPE_SANDBOX" ]]; then
+    export ITEST_STRIPE_SANDBOX
+elif [[ "$ITEST_COMMERCE_BACKEND" == "stripe" ]]; then
+    log warn "The Stripe sandbox of this instance is not known (it was started before it was saved): the Stripe tests will use dev. Pass --stripe dev|ci, or start the instance again."
+fi
 
 log info "Testing Jupiter with Web API $webapi_url and Web UI $webui_url and MCP $mcp_url and Docs $docs_url and email verification strategy $email_verification_strategy and auth strategy $auth_strategy and filter=${usage_filter:-<none>} and pytest args ${usage_pytest_args[*]}"
 

@@ -3,7 +3,7 @@
 Services went missing from Sentry for two reasons that no code test can see: a
 service on Render that never set ``TELEMETRY`` and so ran on ``local``, and one
 ``SENTRY_DSN`` shared by all of them. These read ``render.yaml``, the Terraform,
-the Dockerfiles and the entrypoints and check that they agree (ADR 0025).
+the Dockerfiles and the entrypoints and check that they agree (ADR 0026).
 """
 
 import re
@@ -18,7 +18,9 @@ _ROOT: Final[Path] = next(
     for parent in Path(__file__).resolve().parents
     if (parent / "render.yaml").exists()
 )
-_PYTHON_DOCKERFILE: Final[re.Pattern[str]] = re.compile(r"^\./src/(webapi|api|mcp)/")
+_PYTHON_DOCKERFILE: Final[re.Pattern[str]] = re.compile(
+    r"^\./src/(webapi|api|mcp|webhooks)/"
+)
 _NODE_DOCKERFILE: Final[re.Pattern[str]] = re.compile(r"^\./src/(webui|published)/")
 
 
@@ -218,8 +220,10 @@ def test_the_user_count_alert_is_for_the_programs_users_reach() -> None:
     block = re.search(r"sentry_user_facing = toset\(\[(.*?)\]\)", _terraform(), re.S)
     assert block is not None
 
+    # The webhooks service is reached by Stripe, not by users, and carries no
+    # user, so a count of users would never see it.
     assert set(re.findall(r'"([\w-]+)"', block.group(1))) == {
-        f"jupiter-{service}" for service in _web_services()
+        f"jupiter-{service}" for service in _web_services() - {"webhooks"}
     }
     alert = re.search(
         r'resource "sentry_issue_alert" "many_users" \{(.*?)\n\}', _terraform(), re.S

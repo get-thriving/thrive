@@ -29,6 +29,11 @@ terraform {
       source  = "y0n0zawa/resend"
       version = "1.0.1"
     }
+
+    stripe = {
+      source  = "stripe/stripe"
+      version = "0.3.1"
+    }
   }
 
   backend "gcs" {
@@ -506,6 +511,15 @@ resource "google_dns_record_set" "thrive_main_mcp_cname" {
   rrdatas      = ["jupiter-mcp.onrender.com."]
 }
 
+resource "google_dns_record_set" "thrive_main_webhooks_cname" {
+  project      = google_project.get_thriving_main.project_id
+  managed_zone = google_dns_managed_zone.thrive_main.name
+  name         = "webhooks.get-thriving.com."
+  type         = "CNAME"
+  ttl          = 1800
+  rrdatas      = ["jupiter-webhooks.onrender.com."]
+}
+
 resource "google_dns_record_set" "thrive_main_calendar_work_cname" {
   project      = google_project.get_thriving_main.project_id
   managed_zone = google_dns_managed_zone.thrive_main.name
@@ -827,6 +841,12 @@ resource "docker_hub_repository" "webapi_clear_abandoned_users_do_all" {
   description = "This is the repository for the WebAPI clear-abandoned-users-do-all cron"
 }
 
+resource "docker_hub_repository" "webapi_commerce_sync_do_all" {
+  namespace   = var.DOCKER_REGISTRY_NAME
+  name        = "webapi-commerce-sync-do-all"
+  description = "This is the repository for the WebAPI commerce-sync-do-all cron"
+}
+
 resource "docker_hub_repository" "webapi_image_gc_do_all" {
   namespace   = var.DOCKER_REGISTRY_NAME
   name        = "webapi-image-gc-do-all"
@@ -891,6 +911,12 @@ resource "docker_hub_repository" "mcp" {
   namespace   = var.DOCKER_REGISTRY_NAME
   name        = "mcp"
   description = "This is the repository for the MCP server"
+}
+
+resource "docker_hub_repository" "webhooks" {
+  namespace   = var.DOCKER_REGISTRY_NAME
+  name        = "webhooks"
+  description = "This is the repository for the webhooks service"
 }
 
 resource "docker_hub_repository" "webui" {
@@ -995,6 +1021,14 @@ resource "sentry_project" "webapi_clear_abandoned_users_do_all" {
   platform     = "python-fastapi"
 }
 
+resource "sentry_project" "webapi_commerce_sync_do_all" {
+  organization = data.sentry_organization.main.slug
+  teams        = [sentry_team.thrive.slug]
+  name         = "webapi-commerce-sync-do-all"
+  slug         = "webapi-commerce-sync-do-all"
+  platform     = "python-fastapi"
+}
+
 resource "sentry_project" "webapi_image_gc_do_all" {
   organization = data.sentry_organization.main.slug
   teams        = [sentry_team.thrive.slug]
@@ -1091,6 +1125,14 @@ resource "sentry_project" "mcp" {
   platform     = "python-fastapi"
 }
 
+resource "sentry_project" "webhooks" {
+  organization = data.sentry_organization.main.slug
+  teams        = [sentry_team.thrive.slug]
+  name         = "webhooks"
+  slug         = "webhooks"
+  platform     = "python-fastapi"
+}
+
 resource "sentry_project" "webui" {
   organization = data.sentry_organization.main.slug
   teams        = [sentry_team.thrive.slug]
@@ -1134,7 +1176,7 @@ resource "sentry_project" "mobile" {
 ## DSNs
 
 # Every program reports to the project of its own, through the DSN of a key of
-# that project (ADR 0025). The map is keyed by the name of the service on Render
+# that project (ADR 0026). The map is keyed by the name of the service on Render
 # for the Python services, and by the project's slug for the apps. A key is
 # created here, rather than read from the project's default one, so that its rate
 # limits can be set in one place later.
@@ -1153,8 +1195,10 @@ locals {
     "jupiter-webapi-search-mutation-log-drain-do-all" = sentry_project.webapi_search_mutation_log_drain_do_all
     "jupiter-webapi-search-mutation-requeue-do-all"   = sentry_project.webapi_search_mutation_requeue_do_all
     "jupiter-webapi-stats-do-all"                     = sentry_project.webapi_stats_do_all
+    "jupiter-webapi-commerce-sync-do-all"             = sentry_project.webapi_commerce_sync_do_all
     "jupiter-api"                                     = sentry_project.api
     "jupiter-mcp"                                     = sentry_project.mcp
+    "jupiter-webhooks"                                = sentry_project.webhooks
     "jupiter-webui"                                   = sentry_project.webui
     "jupiter-published"                               = sentry_project.published
     "cli"                                             = sentry_project.cli
@@ -1188,7 +1232,7 @@ resource "sentry_key" "main" {
 
 ## Alerts
 
-# Who hears, and when (ADR 0025). Sentry creates a rule in each project that
+# Who hears, and when (ADR 0026). Sentry creates a rule in each project that
 # sends an email for every new high-priority issue, which stays where it was
 # created; these add what it lacks, and say what they are about in their names so
 # the two can be told apart. Delete the old one once these are applied if two
@@ -1289,7 +1333,7 @@ resource "sentry_issue_alert" "many_users" {
 
 # Whether each public program can be reached from the internet, which the
 # heartbeats cannot say: they prove a process can send to Sentry, not that DNS,
-# the certificate and the platform's router let anyone in (ADR 0025). Each check
+# the certificate and the platform's router let anyone in (ADR 0026). Each check
 # asks the health path the platform asks too, and belongs to that program's own
 # project, so its failure is an issue there, told by the alert above. The map is
 # keyed as `sentry_projects` is; a test holds it to the domains of `render.yaml`.
@@ -1301,6 +1345,7 @@ locals {
     "jupiter-webapi-srv" = "https://webapi.infra.get-thriving.com/healthz"
     "jupiter-api"        = "https://api.get-thriving.com/healthz"
     "jupiter-mcp"        = "https://mcp.get-thriving.com/healthz"
+    "jupiter-webhooks"   = "https://webhooks.get-thriving.com/healthz"
     "jupiter-webui"      = "https://app.get-thriving.com/healthz"
     "jupiter-published"  = "https://published.get-thriving.com/publish/healthz"
   }
@@ -1512,3 +1557,154 @@ resource "resend_domain_verification" "updates" {
     google_dns_record_set.thrive_main_dmarc_txt,
   ]
 }
+
+# Stripe
+#
+# What Thrive sells (ADR 0024) is in the `stripe` module, one per Stripe account:
+# production, and the dev and ci sandboxes (Stripe's named sandboxes, made in the
+# Dashboard: Terraform can't). Each has a provider of its own, so that one plan
+# and one apply keep them in step, and a key that is not production's can never
+# touch the live objects.
+
+variable "STRIPE_PROD_API_KEY" {
+  description = "The restricted API key of the production Stripe account (Terraform's own, not the one the services run with)"
+  type        = string
+  sensitive   = true
+}
+
+variable "STRIPE_DEV_API_KEY" {
+  description = "The secret API key of the dev Stripe sandbox"
+  type        = string
+  sensitive   = true
+}
+
+variable "STRIPE_CI_API_KEY" {
+  description = "The secret API key of the ci Stripe sandbox"
+  type        = string
+  sensitive   = true
+}
+
+# Production and the dev and ci sandboxes are all wired in. Production's key is a
+# restricted one, made for Terraform alone: it needs write access to Products,
+# Prices, Webhook Endpoints and the Customer portal (and read access to what it
+# refreshes). The services on Render run with a key of their own (`STRIPE_API_KEY`
+# of the secrets group in `render.yaml`).
+
+provider "stripe" {
+  alias   = "prod"
+  api_key = var.STRIPE_PROD_API_KEY
+}
+
+provider "stripe" {
+  alias   = "dev"
+  api_key = var.STRIPE_DEV_API_KEY
+}
+
+provider "stripe" {
+  alias   = "ci"
+  api_key = var.STRIPE_CI_API_KEY
+}
+
+# Where Stripe pushes events: the webhooks service's host and the Stripe webhook
+# route. A test keeps the path of the production one in `Config.infra` equal to
+# the route. The dev sandbox has no endpoint, as its events come from
+# `stripe listen`, and the ci one has none unless `STRIPE_CI_WEBHOOK_URL` is set:
+# what runs the itests against it has no address Stripe can reach, so it runs
+# `stripe listen` too.
+variable "STRIPE_PROD_WEBHOOK_URL" {
+  description = "The URL the production Stripe account pushes its events to"
+  type        = string
+}
+
+variable "STRIPE_CI_WEBHOOK_URL" {
+  description = "The URL the ci Stripe sandbox pushes its events to, or empty for none"
+  type        = string
+  default     = ""
+}
+
+# Where the hosted landing page is, from `src/Config.global`: the infra tasks hand
+# it over as `TF_VAR_HOSTED_GLOBAL_LANDING_URL`.
+variable "HOSTED_GLOBAL_LANDING_URL" {
+  description = "The URL of the hosted landing page, without a trailing slash"
+  type        = string
+}
+
+# The picture of the products is a file of the landing page (`src/landing/public`).
+# It has to be deployed before Stripe is asked to show it. A new picture takes a
+# new file name, as Stripe keeps what it has fetched.
+locals {
+  stripe_product_images = ["${var.HOSTED_GLOBAL_LANDING_URL}/stripe/thrive-512.png"]
+}
+
+module "stripe_prod" {
+  source = "./stripe"
+
+  providers = {
+    stripe = stripe.prod
+  }
+
+  product_images = local.stripe_product_images
+
+  webhook_url = var.STRIPE_PROD_WEBHOOK_URL
+}
+
+module "stripe_dev" {
+  source = "./stripe"
+
+  providers = {
+    stripe = stripe.dev
+  }
+
+  product_images = local.stripe_product_images
+}
+
+module "stripe_ci" {
+  source = "./stripe"
+
+  providers = {
+    stripe = stripe.ci
+  }
+
+  product_images = local.stripe_product_images
+
+  webhook_url = var.STRIPE_CI_WEBHOOK_URL
+}
+
+# Where self-hosted buyers log in to the dev sandbox's customer portal, for
+# STRIPE_PORTAL_LOGIN_URL in `secrets/stripe/dev.env`:
+# `terraform output -raw stripe_dev_portal_login_url`.
+output "stripe_dev_portal_login_url" {
+  description = "Where self-hosted buyers log in to the dev Stripe sandbox's customer portal"
+  value       = module.stripe_dev.portal_login_url
+}
+
+# The same for the ci sandbox, for STRIPE_PORTAL_LOGIN_URL in
+# `secrets/stripe/ci.env`: `terraform output -raw stripe_ci_portal_login_url`
+# (or `mise run infra:output stripe_ci_portal_login_url`).
+output "stripe_ci_portal_login_url" {
+  description = "Where self-hosted buyers log in to the ci Stripe sandbox's customer portal"
+  value       = module.stripe_ci.portal_login_url
+}
+
+# The signing secret of the production webhook endpoint, for STRIPE_WEBHOOK_SECRET
+# on Render: `mise run infra:output stripe_prod_webhook_secret`.
+output "stripe_prod_webhook_secret" {
+  description = "The signing secret of the production Stripe webhook endpoint"
+  value       = module.stripe_prod.webhook_secret
+  sensitive   = true
+}
+
+# Where self-hosted buyers log in to the production customer portal, for
+# STRIPE_PORTAL_LOGIN_URL on Render.
+output "stripe_prod_portal_login_url" {
+  description = "Where self-hosted buyers log in to the production Stripe customer portal"
+  value       = module.stripe_prod.portal_login_url
+}
+
+# Only when `STRIPE_CI_WEBHOOK_URL` is set, as the ci sandbox has no endpoint
+# otherwise:
+# output "stripe_ci_webhook_secret" {
+#   description = "The signing secret of the ci Stripe webhook endpoint"
+#   value       = module.stripe_ci.webhook_secret
+#   sensitive   = true
+# }

@@ -56,7 +56,7 @@ export function shellViteConfig({
       outDir,
       emptyOutDir: true,
       // Hidden: made only to be sent to Sentry and deleted before the app is
-      // packaged (`upload-sourcemaps.mjs`, ADR 0025), when there is a token to
+      // packaged (`upload-sourcemaps.mjs`, ADR 0026), when there is a token to
       // send them with.
       sourcemap: process.env.SENTRY_AUTH_TOKEN ? "hidden" : false,
       rollupOptions: {

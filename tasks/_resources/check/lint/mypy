@@ -59,9 +59,6 @@ implicit_reexport = True
 [mypy-recurring_ical_events.*]
 ignore_missing_imports = True
 
-[mypy-avinit.*]
-ignore_missing_imports = True
-
 [mypy-beepy.*]
 ignore_missing_imports = True
 

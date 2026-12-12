@@ -8,7 +8,7 @@
   "homepage": "https://get-thriving.com",
   "repository": "https://github.com/get-thriving/thrive",
   "documentation": "https://docs.get-thriving.com",
-  "license": "MIT",
+  "license": "Elastic-2.0",
   "readme": "README.md",
   "exports": {
     "./*": [
@@ -28,7 +28,6 @@
     "js-cookie": "^3.0.8",
     "luxon": "^3.7.2",
     "notistack": "^3.0.2",
-    "ua-parser-js": "^2.0.10",
     "zod": "^3.25.76"
   },
   "peerDependencies": {

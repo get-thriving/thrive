@@ -66,11 +66,11 @@ def test_webui_admin_places(page: Page, admin_and_member: AdminAndMember) -> Non
 
     page.locator("#trunk-panel").get_by_text("License").click()
     page.wait_for_url(_LICENSE)
-    expect(page.locator("#admin-license-placeholder")).to_be_visible()
+    expect(page.locator("#license-status-section")).to_be_visible()
 
     page.reload()
     wait_for_hydration(page)
-    expect(page.locator("#admin-license-placeholder")).to_be_visible()
+    expect(page.locator("#license-status-section")).to_be_visible()
 
     page.locator("#trunk-panel").get_by_text("Users").click()
     page.wait_for_url(_USERS)

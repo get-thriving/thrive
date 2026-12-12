@@ -1,6 +1,6 @@
 // @ts-check
 // Uploads the source maps of a build to Sentry, and leaves none in the build
-// (ADR 0025).
+// (ADR 0026).
 //
 //   node upload-sourcemaps.mjs <project> <dir>...
 //

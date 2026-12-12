@@ -115,7 +115,7 @@ class WebApiExceptionHandler(
             if status_code >= 500:
                 # A handler that answers 5xx says the server failed. Answering it
                 # swallows the exception, so without this the failure never
-                # reaches Sentry (ADR 0025). 4xx are expected and stay quiet.
+                # reaches Sentry (ADR 0026). 4xx are expected and stay quiet.
                 LOGGER.error(
                     "%s answered %s: %s",
                     type(exc).__name__,

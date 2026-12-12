@@ -1,5 +1,5 @@
 // @ts-check
-// How the WebUI's events are grouped into issues (ADR 0025).
+// How the WebUI's events are grouped into issues (ADR 0026).
 //
 // The generated API client throws one `ApiError` for every failed call, from one
 // place in its own code. Left to the stack, a 502 from the web API, a 500 from a

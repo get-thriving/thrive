@@ -1,4 +1,4 @@
-"""What every log line says about where it came from (ADR 0025).
+"""What every log line says about where it came from (ADR 0026).
 
 A log line on its own says what happened; it takes the trace and the mutation to
 say for whom, and which of the thousand requests that minute. They are not

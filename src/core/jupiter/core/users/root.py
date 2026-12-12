@@ -17,6 +17,7 @@ from jupiter.core.features import (
     UserFeatureFlagsControls,
 )
 from jupiter.core.gamification.score_log import ScoreLog
+from jupiter.core.licensing.domain import LicenseDomain
 from jupiter.core.machine_access.domain import MachineAccessDomain
 from jupiter.core.users.avatar import Avatar
 from jupiter.core.users.category import UserCategory
@@ -64,6 +65,7 @@ class User(RootEntity):
     auth_apple = ContainsAtMostOne(AuthApple, user_ref_id=IsRefId())
     score_log = ContainsOne(ScoreLog, user_ref_id=IsRefId())
     admin_domain = ContainsOne(AdminDomain, user_ref_id=IsRefId())
+    license_domain = ContainsOne(LicenseDomain, user_ref_id=IsRefId())
     web_ui_settings = ContainsOne(WebUiSettings, user_ref_id=IsRefId())
     machine_access_domain = ContainsOne(MachineAccessDomain, user_ref_id=IsRefId())
     email_verification_attempts = ContainsMany(

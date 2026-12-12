@@ -49,6 +49,11 @@ def _parse_response(
 
         return response_401
 
+    if response.status_code == 402:
+        response_402 = ErrorResponse.from_dict(response.json())
+
+        return response_402
+
     if response.status_code == 404:
         response_404 = ErrorResponse.from_dict(response.json())
 
@@ -115,7 +120,9 @@ def sync_detailed(
 
     The invite is for one email address, which the sign-up has to use, and is
     good for a while. Whoever has the link and the address can sign up. It sits
-    under the admin domain of the admin who makes it.
+    under the admin domain of the admin who makes it. It holds a seat of the
+    license until it is used, revoked or expires, so it is refused when there
+    are none left.
 
     Args:
         body (AdminCreateInviteArgs | Unset): Admin create invite args.
@@ -148,7 +155,9 @@ def sync(
 
     The invite is for one email address, which the sign-up has to use, and is
     good for a while. Whoever has the link and the address can sign up. It sits
-    under the admin domain of the admin who makes it.
+    under the admin domain of the admin who makes it. It holds a seat of the
+    license until it is used, revoked or expires, so it is refused when there
+    are none left.
 
     Args:
         body (AdminCreateInviteArgs | Unset): Admin create invite args.
@@ -176,7 +185,9 @@ async def asyncio_detailed(
 
     The invite is for one email address, which the sign-up has to use, and is
     good for a while. Whoever has the link and the address can sign up. It sits
-    under the admin domain of the admin who makes it.
+    under the admin domain of the admin who makes it. It holds a seat of the
+    license until it is used, revoked or expires, so it is refused when there
+    are none left.
 
     Args:
         body (AdminCreateInviteArgs | Unset): Admin create invite args.
@@ -207,7 +218,9 @@ async def asyncio(
 
     The invite is for one email address, which the sign-up has to use, and is
     good for a while. Whoever has the link and the address can sign up. It sits
-    under the admin domain of the admin who makes it.
+    under the admin domain of the admin who makes it. It holds a seat of the
+    license until it is used, revoked or expires, so it is refused when there
+    are none left.
 
     Args:
         body (AdminCreateInviteArgs | Unset): Admin create invite args.

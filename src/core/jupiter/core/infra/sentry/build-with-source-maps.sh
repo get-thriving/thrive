@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds a React Router app and sends its source maps to Sentry (ADR 0025).
+# Builds a React Router app and sends its source maps to Sentry (ADR 0026).
 #
 # Run from the app's directory, by its Dockerfile:
 #

@@ -1,5 +1,5 @@
 // @ts-check
-// What leaves the process in a Sentry event (ADR 0025).
+// What leaves the process in a Sentry event (ADR 0026).
 //
 // Thrive holds journals, plans and contacts, so an event never carries a request
 // body, a cookie, a query string or a credential header, and the breadcrumbs

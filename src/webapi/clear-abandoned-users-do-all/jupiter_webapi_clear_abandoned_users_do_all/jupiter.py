@@ -1,7 +1,6 @@
 """The Clear abandoned users WebAPI cron."""
 
 import asyncio
-import json
 import sys
 
 import jupiter.core
@@ -21,12 +20,17 @@ from jupiter.core.apps.crm.impl.sqlite.indexing_storage_engine import (
 from jupiter.core.apps.crm.indexing_storage_engine import CRMIndexingStorageEngine
 from jupiter.core.auth.sub.email_verification.impl.noop import NoOpEmailSender
 from jupiter.core.backend_blend import (
+    JupiterCommerceBackend,
     JupiterCrmBackend,
     JupiterTelemetry,
     JupiterWebApiImageStore,
     JupiterWebApiSearchBackend,
     JupiterWebApiStorageEngine,
 )
+from jupiter.core.commerce.impl.noop_stripe_client import NoopStripeClient
+from jupiter.core.commerce.impl.stripe_stripe_client import StripeStripeClient
+from jupiter.core.commerce.stripe_client import StripeClient
+from jupiter.core.commerce.stripe_origin import StripeOrigin
 from jupiter.core.common.search.impl.algolia.storage_engine import (
     AlgoliaSearchStorageEngine,
     AlgoliaSearchStorageEngineConfig,
@@ -91,10 +95,10 @@ from jupiter_webapi_clear_abandoned_users_do_all.config import (
 async def main() -> None:
     """Application main function."""
     global_properties = build_global_properties()
-    service_properties = build_web_api_properties()
+    service_properties = build_web_api_properties(global_properties)
 
     # Telemetry comes before anything else is built, so a failure in the rest of
-    # the startup is reported too (ADR 0025).
+    # the startup is reported too (ADR 0026).
     telemetry: Telemetry
     if service_properties.telemetry == JupiterTelemetry.SENTRY:
         telemetry = SentryTelemetry(
@@ -216,16 +220,10 @@ async def main() -> None:
 
     image_store: ImageStore
     if service_properties.image_store.backend == JupiterWebApiImageStore.GCS:
-        try:
-            credentials_info = json.loads(
-                service_properties.image_store.gcs_credentials
-            )
-        except json.JSONDecodeError:
-            raise Exception(
-                "IMAGE_STORE_GCS_CREDENTIALS is not valid service account JSON"
-            ) from None
         image_store = GcsImageStore(
-            storage.Client.from_service_account_info(credentials_info),
+            storage.Client.from_service_account_info(
+                service_properties.image_store.gcs_credentials
+            ),
             service_properties.image_store.gcs_buckets,
             global_properties.instance,
         )
@@ -236,6 +234,24 @@ async def main() -> None:
 
     location_resolver = NoOpLocationResolver()
 
+    # Closing an account cancels its subscription, and this retries it when that
+    # failed, so where commerce is on it needs Stripe. Nothing is pushed to it.
+    stripe_client: StripeClient
+    if global_properties.commerce_backend == JupiterCommerceBackend.STRIPE:
+        stripe_client = StripeStripeClient(
+            api_key=service_properties.stripe_api_key,
+            webhook_secret=None,
+            managed_payments=False,
+            portal_login_url=None,
+            origin=StripeOrigin(
+                instance=global_properties.instance,
+                env=global_properties.env,
+                universe=global_properties.universe,
+            ),
+        )
+    else:
+        stripe_client = NoopStripeClient()
+
     ports = JupiterPorts(
         domain_storage_engine=domain_storage_engine,
         search_storage_engine=search_storage_engine,
@@ -243,6 +259,7 @@ async def main() -> None:
         crm_indexing_storage_engine=crm_indexing_storage_engine,
         crm=crm,
         email_sender=email_sender,
+        stripe_client=stripe_client,
         image_store=image_store,
         location_resolver=location_resolver,
     )
@@ -289,6 +306,7 @@ async def main() -> None:
     rich_print(f"  Email Sender: {email_sender.__class__.__name__}")
     rich_print(f"  Image Store: {image_store.__class__.__name__}")
     rich_print(f"  Location Resolver: {location_resolver.__class__.__name__}")
+    rich_print(f"  Stripe Client: {stripe_client.__class__.__name__}")
     rich_print("=" * 80)
 
     try:
@@ -312,7 +330,13 @@ async def main() -> None:
 
 def sync_main() -> None:
     """Run the main function synchronously."""
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        # How watchfiles stops the service to reload it on a change, and how a
+        # person stops it. Uvicorn finishes shutting down and then raises the
+        # signal again, which is no error to print a traceback for.
+        pass
 
 
 if __name__ == "__main__":

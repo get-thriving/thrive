@@ -1,4 +1,4 @@
-"""Tests for the structured logs and what binds their context (ADR 0025)."""
+"""Tests for the structured logs and what binds their context (ADR 0026)."""
 
 import asyncio
 import json

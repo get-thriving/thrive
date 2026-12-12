@@ -1,5 +1,5 @@
 /**
- * Error reporting for the shells, the desktop and mobile apps (ADR 0025).
+ * Error reporting for the shells, the desktop and mobile apps (ADR 0026).
  *
  * Nothing here imports a Sentry SDK: the desktop main process and the mobile
  * adapter each bring their own and hand it in, so this stays testable and the
@@ -53,7 +53,7 @@ export function reportingEnabled({ dsn, serverUrl, hostedGlobalUrl }) {
  * The telemetry settings a build bakes into the app.
  *
  * A production build without a DSN is refused: it would ship an app that
- * reports nothing, and nobody would notice until it crashed (ADR 0025). Other
+ * reports nothing, and nobody would notice until it crashed (ADR 0026). Other
  * builds (development) report nothing, whatever the DSN.
  *
  * @param {object} options
@@ -74,7 +74,7 @@ export function telemetryBuildConfig({
   }
   if (trimmed === "") {
     throw new Error(
-      `A production build needs a Sentry DSN, or the app reports nothing: set ${variable} in secrets/Config.secrets (ADR 0025).`,
+      `A production build needs a Sentry DSN, or the app reports nothing: set ${variable} in secrets/Config.secrets (ADR 0026).`,
     );
   }
   return { dsn: trimmed, environment };

@@ -1,7 +1,7 @@
 import * as Sentry from "@sentry/react-router";
 
 /**
- * Who an event is about, as Sentry counts it (ADR 0025): the opaque ids of the
+ * Who an event is about, as Sentry counts it (ADR 0026): the opaque ids of the
  * user and of the workspace, which say how many people a failure reached and
  * whether it is one workspace or all of them. Never an email, a name or an
  * address, and nothing at all where nobody is logged in.

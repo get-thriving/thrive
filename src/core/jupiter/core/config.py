@@ -2,9 +2,10 @@
 
 import abc
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Generic, TypeVar, Union, cast
+from typing import ClassVar, Generic, TypeVar, Union, cast
 
 import dotenv
 from jupiter.core.app import (
@@ -22,11 +23,13 @@ from jupiter.core.auth.sub.email_verification.email_sender import EmailSender
 from jupiter.core.auth.sub.google.oauth_client import GoogleOauthClient
 from jupiter.core.backend_blend import (
     JupiterAuthProvider,
+    JupiterCommerceBackend,
     JupiterCrmBackend,
     JupiterEmailVerificationStrategy,
     JupiterLocationResolver,
     JupiterTelemetry,
 )
+from jupiter.core.commerce.stripe_client import StripeClient
 from jupiter.core.common.search.domain import SearchDomain
 from jupiter.core.common.search.indexing_storage_engine import (
     SearchIndexingStorageEngine,
@@ -40,6 +43,12 @@ from jupiter.core.env import Env
 from jupiter.core.features import UserFeature, WorkspaceFeature
 from jupiter.core.hosting import Hosting
 from jupiter.core.instance import Instance
+from jupiter.core.licensing.kid import LicenseKid
+from jupiter.core.licensing.private_key import LicensePrivateKey
+from jupiter.core.licensing.public_key import LicensePublicKey
+from jupiter.core.licensing.public_keys import PROD_PUBLIC_KEYS
+from jupiter.core.licensing.service.require_license import RequireLicenseService
+from jupiter.core.licensing.signing_key import LicenseSigningKey
 from jupiter.core.universe import Universe
 from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLinkRepository,
@@ -98,6 +107,7 @@ class JupiterPorts(DomainPorts):
     crm_indexing_storage_engine: CRMIndexingStorageEngine
     crm: CRM
     email_sender: EmailSender
+    stripe_client: StripeClient
     image_store: ImageStore
     location_resolver: LocationResolver
     google_oauth_client: GoogleOauthClient | None = None
@@ -120,9 +130,17 @@ class JupiterGlobalProperties(GlobalProperties):
     email_verification_strategy: JupiterEmailVerificationStrategy
     telemetry: JupiterTelemetry
     crm_backend: JupiterCrmBackend
+    # Whether Thrive sells subscriptions (ADR 0024).
+    commerce_backend: JupiterCommerceBackend
     location_resolver: JupiterLocationResolver
     # The page of the web UI where an invite is taken up, for links to it.
     webui_invite_path: UrlPath
+    # The key this deployment signs licenses with, if it has one (ADR 0024). Only
+    # hosted has one that counts, and a developer's machine has one of its own.
+    license_signing_key: LicenseSigningKey | None
+    # The keys licenses are verified against: the production ones, and outside
+    # production the public half of the signing key too (ADR 0024).
+    trusted_public_keys: Mapping[LicenseKid, LicensePublicKey]
 
     def allows(
         self, only_for: list[EnumValue] | None, excluded: list[EnumValue] | None
@@ -134,6 +152,8 @@ class JupiterGlobalProperties(GlobalProperties):
                     return self.env == filter_val
                 elif isinstance(filter_val, Hosting):
                     return self.hosting == filter_val
+                elif isinstance(filter_val, JupiterCommerceBackend):
+                    return self.commerce_backend == filter_val
                 else:
                     raise Exception(f"Invalid filter type: {type(filter_val)}")
         if excluded is not None:
@@ -142,6 +162,8 @@ class JupiterGlobalProperties(GlobalProperties):
                     return self.env != filter_val
                 elif isinstance(filter_val, Hosting):
                     return self.hosting != filter_val
+                elif isinstance(filter_val, JupiterCommerceBackend):
+                    return self.commerce_backend != filter_val
                 else:
                     raise Exception(f"Invalid filter type: {type(filter_val)}")
         return True
@@ -173,6 +195,83 @@ def effective_hosting(universe: Universe, configured: str | None) -> Hosting:
         raise Exception(
             f"Invalid HOSTING '{configured}', expected one of: {allowed}"
         ) from err
+
+
+def checked_commerce_backend(
+    configured: str | None, hosting: Hosting
+) -> JupiterCommerceBackend:
+    """The commerce backend an instance is set to, if that is allowed.
+
+    `COMMERCE` is a token like the others of ADR 0008, with `noop` when left
+    empty. A self-hosted instance can never sell, so it can't be set to
+    `stripe`: that stops it at startup rather than quietly selling nothing.
+    """
+    if configured is None or configured == "":
+        return JupiterCommerceBackend.NOOP
+    try:
+        commerce_backend = JupiterCommerceBackend(configured)
+    except ValueError as err:
+        allowed = ", ".join(c.value for c in JupiterCommerceBackend)
+        raise Exception(
+            f"Invalid COMMERCE '{configured}', expected one of: {allowed}"
+        ) from err
+    if (
+        commerce_backend == JupiterCommerceBackend.STRIPE
+        and hosting == Hosting.SELF_HOSTED
+    ):
+        raise Exception(
+            "COMMERCE=stripe is not allowed on a self-hosted instance, "
+            "which can never sell (ADR 0024)"
+        )
+    return commerce_backend
+
+
+def checked_license_signing_key(
+    configured_kid: str | None,
+    configured_private_key_pem: str | None,
+    commerce_backend: JupiterCommerceBackend,
+) -> LicenseSigningKey | None:
+    """The key a deployment signs licenses with, from the two it is configured by.
+
+    `LICENSE_SIGNING_KID` and `LICENSE_SIGNING_PRIVATE_KEY` come together or not
+    at all, and the key has to be a real Ed25519 one: a bad one stops the process
+    at startup rather than at the first license. Empty means not set, which is
+    only allowed where nothing issues licenses: with `COMMERCE=stripe` the key is
+    what signs the licenses that are sold, so it is required.
+    """
+    kid = (configured_kid or "").strip()
+    private_key_pem = (configured_private_key_pem or "").strip()
+    if kid == "" and private_key_pem == "":
+        if commerce_backend == JupiterCommerceBackend.STRIPE:
+            raise Exception(
+                "LICENSE_SIGNING_KID and LICENSE_SIGNING_PRIVATE_KEY are required "
+                "when COMMERCE=stripe, as that is what issues licenses"
+            )
+        return None
+    if kid == "" or private_key_pem == "":
+        raise Exception(
+            "LICENSE_SIGNING_KID and LICENSE_SIGNING_PRIVATE_KEY are set together "
+            "or not at all"
+        )
+    return LicenseSigningKey(
+        kid=LicenseKid(kid), private_key=LicensePrivateKey(private_key_pem)
+    )
+
+
+def build_trusted_public_keys(
+    env: Env, signing_key: LicenseSigningKey | None
+) -> Mapping[LicenseKid, LicensePublicKey]:
+    """The keys a deployment in this environment trusts, by key id.
+
+    Production trusts the production keys only, whatever it is given. Anywhere
+    else a deployment also trusts the public half of the key it signs with, if it
+    has one: that is what lets a developer's machine, or a staging deployment,
+    accept the licenses it signs itself.
+    """
+    keys = dict(PROD_PUBLIC_KEYS)
+    if env != Env.PRODUCTION and signing_key is not None:
+        keys[signing_key.kid] = signing_key.private_key.public_key()
+    return keys
 
 
 def effective_auth_provider(
@@ -230,12 +329,19 @@ def build_global_properties() -> JupiterGlobalProperties:
     )
     telemetry = JupiterTelemetry(cast(str, os.getenv("TELEMETRY", "local")))
     crm_backend = JupiterCrmBackend(cast(str, os.getenv("CRM", "noop")))
+    commerce_backend = checked_commerce_backend(os.getenv("COMMERCE"), hosting)
     location_resolver = JupiterLocationResolver(
         cast(str, os.getenv("LOCATION_RESOLVER", "noop"))
     )
 
     webui_invite_path = UrlPathDatabaseDecoder().from_raw_str(
         cast(str, os.getenv("WEBUI_INVITE_PATH"))
+    )
+
+    license_signing_key = checked_license_signing_key(
+        os.getenv("LICENSE_SIGNING_KID"),
+        os.getenv("LICENSE_SIGNING_PRIVATE_KEY"),
+        commerce_backend,
     )
 
     return JupiterGlobalProperties(
@@ -250,8 +356,11 @@ def build_global_properties() -> JupiterGlobalProperties:
         email_verification_strategy=email_verification_strategy,
         telemetry=telemetry,
         crm_backend=crm_backend,
+        commerce_backend=commerce_backend,
         location_resolver=location_resolver,
         webui_invite_path=webui_invite_path,
+        license_signing_key=license_signing_key,
+        trusted_public_keys=build_trusted_public_keys(env, license_signing_key),
     )
 
 
@@ -631,7 +740,16 @@ class JupiterLoggedInMutationUseCase(
     abc.ABC,
     Generic[_UseCaseArgsT, _UseCaseResultT],
 ):
-    """A Jupiter command that does some sort of mutation, and assumes a logged-in user."""
+    """A Jupiter command that does some sort of mutation, and assumes a logged-in user.
+
+    A mutation that adds or changes what a user makes needs a license in force:
+    with none, the account or instance is read-only. Set `requires_license` on
+    the use case, or on a base the way the crown entity create and update ones
+    do, to have it refused with a `LicenseRequiredError`. It is off by default,
+    so archiving, removing, settings, the account and the like stay open.
+    """
+
+    requires_license: ClassVar[bool] = False
 
     async def _construct_context(
         self, auth_token: AuthToken, domain_context: DomainContext
@@ -659,8 +777,13 @@ class JupiterLoggedInMutationUseCase(
         context: JupiterLoggedInMutationContext,
         args: _UseCaseArgsT,
     ) -> None:
-        """Reserve deferred search indexing for this mutation before domain work runs."""
+        """Check the license, and reserve search indexing, before domain work runs."""
         _ = progress_reporter, args
+        if self.requires_license:
+            async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+                await RequireLicenseService(self._global_properties.hosting).do_it(
+                    uow, context.user, context.domain_context.action_timestamp
+                )
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
             search_domain = await uow.get_for(SearchDomain).load_by_parent(
                 context.workspace.ref_id

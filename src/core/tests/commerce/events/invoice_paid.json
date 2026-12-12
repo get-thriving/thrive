@@ -1,0 +1,33 @@
+{
+  "id": "evt_1TestInvoicePaid",
+  "object": "event",
+  "api_version": "2026-11-18.endive",
+  "created": 1800000000,
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": {
+    "id": null,
+    "idempotency_key": null
+  },
+  "type": "invoice.paid",
+  "data": {
+    "object": {
+      "id": "in_1TestInvoice",
+      "object": "invoice",
+      "customer": "cus_TestHosted",
+      "status": "paid",
+      "amount_paid": 500,
+      "currency": "usd",
+      "livemode": false,
+      "parent": {
+        "type": "subscription_details",
+        "quote_details": null,
+        "subscription_details": {
+          "subscription": "sub_1TestHostedMonthly",
+          "metadata": {},
+          "subscription_proration_date": null
+        }
+      }
+    }
+  }
+}

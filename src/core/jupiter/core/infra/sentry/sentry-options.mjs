@@ -1,5 +1,5 @@
 // @ts-check
-// The options the server and the browser both start Sentry with (ADR 0025).
+// The options the server and the browser both start Sentry with (ADR 0026).
 
 import { fingerprintEvent } from "./sentry-fingerprint.mjs";
 import { scrubBreadcrumb, scrubEvent } from "./sentry-scrub.mjs";
@@ -42,7 +42,7 @@ export function buildSentryOptions(config) {
     beforeBreadcrumb: scrubBreadcrumb,
     // The spans of a trace go through the same scrubbing as an event: the URLs in
     // them lose their query strings. Spans are what is sent, not transactions, so
-    // this is the hook; `beforeSendTransaction` is not called (ADR 0025).
+    // this is the hook; `beforeSendTransaction` is not called (ADR 0026).
     beforeSendSpan: scrubSpan,
     ...(config.tracesSampleRate === undefined
       ? {}

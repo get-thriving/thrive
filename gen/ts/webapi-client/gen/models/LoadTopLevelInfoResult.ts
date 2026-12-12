@@ -2,6 +2,7 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
+import type { Access } from './Access';
 import type { AppCore } from './AppCore';
 import type { AppDistribution } from './AppDistribution';
 import type { AppDistributionState } from './AppDistributionState';
@@ -39,6 +40,7 @@ export type LoadTopLevelInfoResult = {
     user?: (User | null);
     user_avatar_url?: (ImageUrl | null);
     user_linked_auth_methods: Array<UserAuthMethod>;
+    access?: (Access | null);
     user_score_overview?: (UserScoreOverview | null);
     workspace?: (Workspace | null);
     user_feature_hack?: (UserFeature | null);

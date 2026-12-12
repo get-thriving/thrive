@@ -1,4 +1,4 @@
-"""Logs as one JSON object per line, for the platform's log stream (ADR 0025)."""
+"""Logs as one JSON object per line, for the platform's log stream (ADR 0026)."""
 
 import json
 import logging

@@ -81,6 +81,20 @@ interface EntityPanelCommonProps {
    * panel has no sections to stack, or does it itself.
    */
   sectionsPanelId?: string;
+  /**
+   * Whether the panel has a place among the items of the column before it, with
+   * `o` and `p` to move along them. Leave it on for an item of a list. Turn it
+   * off for a place that is not an item, such as a page of the admin pages, which
+   * the column before it only links to.
+   */
+  showPosition?: boolean;
+  /**
+   * Whether what is drawn selected in the panel is the item whose page is open
+   * beside it, and not the item `j` and `k` were last on. Turn it on for a panel
+   * that is a menu of places, such as the admin pages, where the open one is the
+   * only one that means anything and a stale pick would say the wrong place.
+   */
+  selectionFollowsPage?: boolean;
 }
 
 /** An entity or a page that makes one: it has a form, and nothing else is a list. */
@@ -173,6 +187,8 @@ export function EntityPanel(props: PropsWithChildren<EntityPanelProps>) {
   const leaf = props.kind === "branch" || props.kind === "trunk" ? null : props;
   const isLeaf = leaf !== null;
   const isTrunk = props.kind === "trunk";
+  const followsPage = props.selectionFollowsPage === true;
+  const pageToFollow = followsPage ? location.pathname : null;
   // What the ids of its parts start with.
   const prefix = isLeaf ? "leaf" : props.kind;
   const inputsEnabled = props.inputsEnabled ?? false;
@@ -208,7 +224,9 @@ export function EntityPanel(props: PropsWithChildren<EntityPanelProps>) {
   // Its place among the items of the list before it, for the header, and `o`
   // and `p` to move along it while it has the focus.
   const position = useStrataPosition(
-    isTrunk ? null : (column.column?.key ?? null),
+    isTrunk || props.showPosition === false
+      ? null
+      : (column.column?.key ?? null),
     column.column !== null && (column.column.focused || column.column.alone),
   );
 
@@ -282,7 +300,9 @@ export function EntityPanel(props: PropsWithChildren<EntityPanelProps>) {
       }
       const position = strataNavPositionOf(theRef);
       if (position !== null) {
-        saveNavPosition(scrollKey, position);
+        if (!followsPage) {
+          saveNavPosition(scrollKey, position);
+        }
         mark();
       }
     }
@@ -323,7 +343,8 @@ export function EntityPanel(props: PropsWithChildren<EntityPanelProps>) {
       theRef.removeEventListener("scroll", handleScrollSpecial);
       theRef.removeEventListener("focusin", handleFocusIn);
     };
-  }, [containerRef, scrollKey, isLeaf]);
+    // A panel whose selection follows the page marks again when the page moves.
+  }, [containerRef, scrollKey, isLeaf, followsPage, pageToFollow]);
 
   // Coming back from a spine, the panel is where it was left.
   useEffect(() => {
@@ -483,7 +504,8 @@ export function EntityPanel(props: PropsWithChildren<EntityPanelProps>) {
         id={`${prefix}-panel-content`}
         ref={containerRef}
         data-strata-scroll
-        {...{ [STRATA_NAV_KEY_ATTRIBUTE]: scrollKey }}
+        // A panel whose selection follows the page keeps no place of its own.
+        {...(followsPage ? {} : { [STRATA_NAV_KEY_ATTRIBUTE]: scrollKey })}
       >
         {views.bodies}
 

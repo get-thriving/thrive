@@ -1,8 +1,10 @@
 __pycache__/
+dev.thrive-license
 tsconfig.tsbuildinfo
 output.json
 node_modules/
 secrets
+archive
 Config.project.secret
 .system.lock
 .idea

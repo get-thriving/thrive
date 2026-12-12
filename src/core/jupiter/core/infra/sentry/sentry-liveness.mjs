@@ -1,5 +1,5 @@
 // @ts-check
-// How a server proves it is alive to Sentry (ADR 0025), the Node side of what
+// How a server proves it is alive to Sentry (ADR 0026), the Node side of what
 // `SentryTelemetry(long_running=True)` does for the Python services.
 
 /** How often the server checks in. Sentry reports it silent after about two. */

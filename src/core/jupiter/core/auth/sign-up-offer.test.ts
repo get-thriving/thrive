@@ -1,13 +1,12 @@
 import { Hosting } from "@jupiter/webapi-client";
 import { describe, expect, it } from "vitest";
 
+import { signUpNav, signUpPath } from "#/core/auth/sign-up-offer";
 import {
   CREATE_FIRST_USER_PATH,
   CREATE_USER_PATH,
   LOGIN_PATH,
-  signUpNav,
-  signUpPath,
-} from "#/core/auth/sign-up-offer";
+} from "#/core/infra/routes";
 
 describe("signUpPath", () => {
   it("is the open sign-up on hosted and local, whoever is there", () => {

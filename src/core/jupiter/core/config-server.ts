@@ -5,6 +5,7 @@ import {
   Hosting,
   Instance,
   JupiterAuthProvider,
+  JupiterCommerceBackend,
   JupiterCrmBackend,
   JupiterEmailVerificationStrategy,
   JupiterLocationResolver,
@@ -13,6 +14,7 @@ import {
 } from "@jupiter/webapi-client";
 import { config } from "dotenv";
 
+import { checkedCommerceBackend } from "#/core/commerce-backend";
 import { newOrGenerateInstance } from "#/core/instance";
 import { parseTracesSampleRate } from "#/core/infra/sentry/sentry-tracing.mjs";
 import { effectiveHosting, isThriveUniverse } from "#/core/universe";
@@ -29,11 +31,12 @@ export interface GlobalPropertiesServer {
   emailVerificationStrategy: JupiterEmailVerificationStrategy;
   telemetry: JupiterTelemetry;
   // The DSN of this program's Sentry project. Empty unless one is set, which is
-  // how a self-hosted instance stays out of ours (ADR 0025).
+  // how a self-hosted instance stays out of ours (ADR 0026).
   sentryDsn: string;
   // The share of requests that are traced, from 0 to 1.
   sentryTracesSampleRate: number;
   crmBackend: JupiterCrmBackend;
+  commerceBackend: JupiterCommerceBackend;
   locationResolver: JupiterLocationResolver;
   hostedGlobalWebUiUrl: string;
   hostedGlobalPublishedUrl: string;
@@ -80,6 +83,7 @@ function loadGlobalPropertiesOnServer(): GlobalPropertiesServer {
       process.env.SENTRY_TRACES_SAMPLE_RATE,
     ),
     crmBackend: (process.env.CRM ?? "noop") as JupiterCrmBackend,
+    commerceBackend: checkedCommerceBackend(process.env.COMMERCE, hosting),
     locationResolver: (process.env.LOCATION_RESOLVER ??
       "noop") as JupiterLocationResolver,
     hostedGlobalWebUiUrl: process.env.HOSTED_GLOBAL_WEBUI_URL as string,
@@ -154,6 +158,7 @@ export function logServiceStartupBanner(serviceName: string) {
     `  Email Verification Strategy: ${GLOBAL_PROPERTIES.emailVerificationStrategy}`,
   );
   console.log(`  CRM Backend: ${GLOBAL_PROPERTIES.crmBackend}`);
+  console.log(`  Commerce Backend: ${GLOBAL_PROPERTIES.commerceBackend}`);
   console.log(`  Location Resolver: ${GLOBAL_PROPERTIES.locationResolver}`);
   console.log(`  Telemetry: ${GLOBAL_PROPERTIES.telemetry}`);
   console.log("=".repeat(80));

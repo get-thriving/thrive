@@ -20,7 +20,7 @@ source secrets/Config.secrets
 
 log info "Checking the Sentry canaries of version $VERSION"
 
-# Exits non-zero, and says which service, if one did not report. See ADR 0025.
+# Exits non-zero, and says which service, if one did not report. See ADR 0026.
 uv run python -m jupiter.framework.telemetry.sentry.canary_check \
   --token "$SENTRY_AUTH_TOKEN" \
   --organization get-thriving \

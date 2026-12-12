@@ -41,7 +41,7 @@ registerApiClients({
 export const streamTimeout = 5000;
 
 // What a loader, an action or a render throws goes to Sentry, and still to the
-// log, which stays the first place to look (ADR 0025).
+// log, which stays the first place to look (ADR 0026).
 const reportToSentry = Sentry.createSentryHandleError({ logErrors: true });
 export const handleError: HandleErrorFunction = (error, args) => {
   if (isExpectedRouteError(error)) {

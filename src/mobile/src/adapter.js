@@ -35,7 +35,7 @@ export async function init() {
 let sentry = null;
 
 // Starts reporting if this build has a DSN and the app points at the official
-// server (ADR 0025). Every shell page runs this as it loads, so a person who
+// server (ADR 0026). Every shell page runs this as it loads, so a person who
 // picks a self-hosted server stops reporting at once.
 //
 // The native SDK, which catches the crashes the WebView can't, lives as long as

@@ -23,7 +23,7 @@ mise run build:landing
 ```
 
 The site is written to `src/landing/build/client`. Where its links point comes
-from `WEBUI_URL`, `DOCS_URL`, `COMMUNITY_URL`, `SOURCE_URL` and `SUPPORT_EMAIL`, read from the
+from `WEBUI_URL`, `DOCS_URL`, `COMMUNITY_URL`, `SOURCE_URL`, `SUPPORT_EMAIL`, the three `LINK_*_URL` and the `COMPANY_*` settings, read from the
 environment and then from `src/Config.global`. The build stops if one is
 missing. `run:srv` and `run:landing` set `WEBUI_URL` and `DOCS_URL`; a build on
 Render ignores them and links to the hosted apps (a pull request preview links to

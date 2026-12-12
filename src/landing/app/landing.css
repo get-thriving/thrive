@@ -1271,6 +1271,12 @@ h2 {
   margin-top: 16px;
 }
 
+.legal a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .legal h2 {
   font-size: 20px;
   line-height: 1.3;

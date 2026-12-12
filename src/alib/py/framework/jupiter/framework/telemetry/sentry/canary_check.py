@@ -1,4 +1,4 @@
-"""Checks that each service's deploy sent its canary to its own project (ADR 0025).
+"""Checks that each service's deploy sent its canary to its own project (ADR 0026).
 
 A long-running service sends one canary event when it starts, with its release in
 the message. After a deploy this asks Sentry whether each project has one for the
@@ -25,6 +25,7 @@ CANARY_PROJECTS: Final[tuple[str, ...]] = (
     "webapi-srv",
     "api",
     "mcp",
+    "webhooks",
     "webui",
     "published",
 )

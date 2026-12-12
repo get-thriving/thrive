@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Shared Python image graph. WebAPI, the cron jobs, API, and MCP install one
+# Shared Python image graph. WebAPI, the cron jobs, API, MCP, and webhooks install one
 # dependency set. Cron images then only copy their own source.
 # Render builds the per-service Dockerfiles under src/, which follow the same
 # uv flags. Keep those entrypoints aligned with the stages below.
@@ -38,6 +38,7 @@ COPY --parents \
     src/alib/py/framework/pyproject.toml \
     src/webapi/gc-do-all/pyproject.toml \
     src/webapi/clear-abandoned-users-do-all/pyproject.toml \
+    src/webapi/commerce-sync-do-all/pyproject.toml \
     src/webapi/image-gc-do-all/pyproject.toml \
     src/webapi/sync-google-user-data-do-all/pyproject.toml \
     src/webapi/sync-apple-user-data-do-all/pyproject.toml \
@@ -51,6 +52,7 @@ COPY --parents \
     src/webapi/srv/pyproject.toml \
     src/api/pyproject.toml \
     src/mcp/pyproject.toml \
+    src/webhooks/pyproject.toml \
     src/core/pyproject.toml \
     src/docs/pyproject.toml \
     src/cli/pyproject.toml \
@@ -116,6 +118,20 @@ COPY src/webapi/clear-abandoned-users-do-all/jupiter_webapi_clear_abandoned_user
 WORKDIR /jupiter/src/webapi/clear-abandoned-users-do-all
 
 ENTRYPOINT ["dumb-init", "python", "-m", "jupiter_webapi_clear_abandoned_users_do_all.jupiter"]
+
+
+FROM webapi-installed AS webapi-commerce-sync-do-all
+
+RUN --mount=type=cache,id=uv,target=/root/.cache/uv,sharing=locked \
+    uv sync --frozen --no-dev --no-editable --package jupiter-webapi-commerce-sync-do-all
+
+COPY src/webapi/commerce-sync-do-all/README.md src/webapi/commerce-sync-do-all/README.md
+COPY src/webapi/commerce-sync-do-all/Config.project src/webapi/commerce-sync-do-all/Config.project
+COPY src/webapi/commerce-sync-do-all/jupiter_webapi_commerce_sync_do_all src/webapi/commerce-sync-do-all/jupiter_webapi_commerce_sync_do_all
+
+WORKDIR /jupiter/src/webapi/commerce-sync-do-all
+
+ENTRYPOINT ["dumb-init", "python", "-m", "jupiter_webapi_commerce_sync_do_all.jupiter"]
 
 
 FROM webapi-installed AS webapi-image-gc-do-all
@@ -289,6 +305,27 @@ EXPOSE $PORT
 WORKDIR /jupiter/src/mcp
 
 ENTRYPOINT ["dumb-init", "python", "-m", "jupiter.mcp.jupiter"]
+
+FROM webapi-installed AS webhooks
+
+COPY gen/py/webapi-client/README.md gen/py/webapi-client/README.md
+COPY gen/py/webapi-client/jupiter_webapi_client gen/py/webapi-client/jupiter_webapi_client
+
+RUN --mount=type=cache,id=uv,target=/root/.cache/uv,sharing=locked \
+    uv sync --frozen --no-dev --no-editable --package jupiter-webhooks
+
+COPY src/webhooks/README.md src/webhooks/README.md
+COPY src/webhooks/Config.project src/webhooks/Config.project
+COPY src/webhooks/jupiter src/webhooks/jupiter
+
+ARG PORT=10000
+ENV HOST=0.0.0.0
+ENV PORT=$PORT
+EXPOSE $PORT
+
+WORKDIR /jupiter/src/webhooks
+
+ENTRYPOINT ["dumb-init", "python", "-m", "jupiter.webhooks.jupiter"]
 
 FROM webapi-installed AS cli
 

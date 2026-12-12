@@ -1,11 +1,11 @@
 import { Hosting } from "@jupiter/webapi-client";
 
 import { hasOpenSignUp } from "#/core/hosting";
-
-export const CREATE_USER_PATH = "/app/lifecycle/init/local/create-user";
-export const CREATE_FIRST_USER_PATH =
-  "/app/lifecycle/init/local/create-first-user";
-export const LOGIN_PATH = "/app/lifecycle/login/local/login";
+import {
+  CREATE_FIRST_USER_PATH,
+  CREATE_USER_PATH,
+  LOGIN_PATH,
+} from "#/core/infra/routes";
 
 /**
  * Where someone with no account goes to get one. Anyone can sign up on hosted

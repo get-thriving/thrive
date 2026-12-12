@@ -76,14 +76,14 @@ COPY src/webui/public/frontdoor-redirect-hack-workspace.html src/webui/public/fr
 
 ARG PORT=10020
 ENV HOST=0.0.0.0
-# The `service` tag on what this program sends to Sentry (ADR 0025).
+# The `service` tag on what this program sends to Sentry (ADR 0026).
 ENV SENTRY_SERVICE=webui
 ENV PORT=$PORT
 EXPOSE $PORT
 
 WORKDIR /jupiter/src/webui
 
-# The source maps go to Sentry and not into the image (ADR 0025). The token is a
+# The source maps go to Sentry and not into the image (ADR 0026). The token is a
 # build secret, which Render fills from the service's SENTRY_AUTH_TOKEN.
 RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,required=false \
     sh ../core/jupiter/core/infra/sentry/build-with-source-maps.sh

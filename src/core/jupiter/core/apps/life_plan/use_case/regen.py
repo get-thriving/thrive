@@ -26,6 +26,9 @@ class LifePlanRegenArgs(UseCaseArgsBase):
 class LifePlanRegenUseCase(JupiterLoggedInMutationUseCase[LifePlanRegenArgs, None]):
     """A use case for regenerating life plan eval tasks."""
 
+    # It makes new things for the user, which needs a license in force.
+    requires_license = True
+
     async def _perform_mutation(
         self,
         progress_reporter: ProgressReporter,

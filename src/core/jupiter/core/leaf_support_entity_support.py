@@ -139,6 +139,9 @@ class JupiterUpsertLeafSupportEntityUseCase(
 ):
     """A Jupiter command base that upserts a leaf support entity for an owner."""
 
+    # Making and changing what a user keeps is what a license is for.
+    requires_license = True
+
     async def load_parent(
         self,
         uow: DomainUnitOfWork,
@@ -200,6 +203,9 @@ class JupiterCreateLeafSupportEntityUseCase(
     ],
 ):
     """A Jupiter command base that creates a leaf support entity for an owner."""
+
+    # Making what a user keeps is what a license is for.
+    requires_license = True
 
     async def load_parent(
         self,
@@ -289,6 +295,9 @@ class JupiterUpdateLeafSupportEntityUseCase(
     ],
 ):
     """A Jupiter command base that updates a leaf support entity."""
+
+    # Changing what a user keeps is what a license is for.
+    requires_license = True
 
     async def load_parent(
         self,

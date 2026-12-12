@@ -64,14 +64,12 @@ class GetMutationEntityEventsUseCase(
         args: GetMutationEntityEventsArgs,
     ) -> GetMutationEntityEventsResult:
         """Execute the command's action."""
-        events = await self._invocation_recorder.find_all_entity_events_for_mutation(
+        events = await self._invocation_reader.find_all_entity_events_for_mutation(
             args.mutation_id,
         )
 
-        invocation_records = (
-            await self._invocation_recorder.find_all_invocation_records(
-                [args.mutation_id],
-            )
+        invocation_records = await self._invocation_reader.find_all_invocation_records(
+            [args.mutation_id],
         )
         mutation_name = invocation_records[0].name if invocation_records else "Unknown"
 

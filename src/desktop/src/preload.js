@@ -14,7 +14,7 @@ contextBridge.exposeInMainWorld("pickServer", {
   pickServer: (serverUrl) => ipcRenderer.invoke("pickServer", serverUrl),
 });
 
-// Reports an error in the shell's own pages, if the app reports (ADR 0025).
+// Reports an error in the shell's own pages, if the app reports (ADR 0026).
 // The main process ignores it unless it comes from one of those pages.
 contextBridge.exposeInMainWorld("shellTelemetry", {
   report: (payload) => ipcRenderer.invoke("report", payload),

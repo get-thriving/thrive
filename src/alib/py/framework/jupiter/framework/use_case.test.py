@@ -1,4 +1,4 @@
-"""Tests that a use case's logs say which trace and mutation they belong to (ADR 0025)."""
+"""Tests that a use case's logs say which trace and mutation they belong to (ADR 0026)."""
 
 import asyncio
 import logging

@@ -9,7 +9,7 @@
   "homepage": "https://get-thriving.com",
   "repository": "https://github.com/get-thriving/thrive",
   "documentation": "https://docs.get-thriving.com",
-  "license": "MIT",
+  "license": "Elastic-2.0",
   "readme": "README.md",
   "type": "module",
   "dependencies": {
@@ -59,7 +59,6 @@
     "react-dom": "19.3.0",
     "react-router": "^8.4.0",
     "react-use-websocket": "^4.13.0",
-    "ua-parser-js": "^2.0.10",
     "zod": "^3.25.76",
     "zodix": "^0.4.4",
     "zustand": "^5.0.15"

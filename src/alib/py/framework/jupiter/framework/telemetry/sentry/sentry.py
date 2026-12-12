@@ -1,4 +1,4 @@
-"""Sentry telemetry provider (ADR 0025)."""
+"""Sentry telemetry provider (ADR 0026)."""
 
 import logging
 import os
@@ -22,6 +22,8 @@ _SENSITIVE_HEADERS: Final[frozenset[str]] = frozenset(
         "cookie",
         "set-cookie",
         "x-api-key",
+        # Stripe's signature of a delivery, which the webhooks service gets.
+        "stripe-signature",
     }
 )
 
@@ -48,7 +50,7 @@ LOGGERS_WITHOUT_SENTRY_LOGS: Final[tuple[str, ...]] = (
 
 # A service that keeps running checks in to its Sentry monitor on this interval,
 # so one that is down, or cannot reach Sentry, is reported when its check-ins
-# stop, whatever it logs (ADR 0025). Sentry decides it missed one after the
+# stop, whatever it logs (ADR 0026). Sentry decides it missed one after the
 # margin, so a service is reported silent after about two intervals.
 _HEARTBEAT_SECONDS: Final[float] = 300.0
 _HEARTBEAT_MARGIN_MINUTES: Final[int] = 5
@@ -56,7 +58,7 @@ _HEARTBEAT_MARGIN_MINUTES: Final[int] = 5
 # The share of requests that are traced unless the deployment says otherwise, and
 # the variable it says it with. Tracing answers where the time of a slow request
 # went, which errors cannot; it does not count anything, so a small share is
-# enough, and the quota stays small (ADR 0025).
+# enough, and the quota stays small (ADR 0026).
 DEFAULT_TRACES_SAMPLE_RATE: Final[float] = 0.02
 TRACES_SAMPLE_RATE_VARIABLE: Final[str] = "SENTRY_TRACES_SAMPLE_RATE"
 
@@ -77,7 +79,7 @@ def scrub_event(event: Event, hint: Hint) -> Event | None:
     carry credentials.
     """
     _ = hint
-    # The user is the id and nothing else, however it got there (ADR 0025).
+    # The user is the id and nothing else, however it got there (ADR 0026).
     if "user" in event:
         user = event["user"]
         user_id = user.get("id") if user is not None else None

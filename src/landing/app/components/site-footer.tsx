@@ -1,3 +1,4 @@
+import { company } from "~/company";
 import { Logo } from "~/components/logo";
 import { landingLinks } from "~/landing-links";
 
@@ -34,7 +35,9 @@ export function SiteFooter() {
             <a href="/privacy-policy">Privacy policy</a>
           </nav>
         </div>
-        <p className="footer-legal">© 2026 Thrive · Made by Horia Coman</p>
+        <p className="footer-legal">
+          © 2026 {company.name} · Made by Horia Coman
+        </p>
       </div>
     </footer>
   );

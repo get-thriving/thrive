@@ -268,7 +268,7 @@ class Cron(
         """Run the background mutation, dispatching known exceptions to handlers.
 
         Each run checks in to Sentry, so a job that fails, or never runs, is
-        reported even when it logs nothing (ADR 0025). A failure the job's
+        reported even when it logs nothing (ADR 0026). A failure the job's
         handlers answer still counts as a failed run.
         """
         monitor_slug = self._monitor_slug

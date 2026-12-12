@@ -52,7 +52,7 @@ export function RunItYourWay() {
           <p className="label label-teal">Self-hosted</p>
           <h3>Run it on your own server.</h3>
           <p className="panel-copy">
-            Thrive is open source. Run it with Docker, keep your data on your
+            The source is public. Run Thrive with Docker, keep your data on your
             machine, and read every line of the code. The same apps connect to
             your server.
           </p>
@@ -66,11 +66,21 @@ export function RunItYourWay() {
           </div>
           <dl className="facts">
             <div>
-              <dt>License</dt>
-              <dd>MIT</dd>
+              <dt>Source</dt>
+              <dd>Elastic License 2.0</dd>
+            </div>
+            <div>
+              <dt>Yearly license</dt>
+              <dd>One instance, up to five people</dd>
             </div>
           </dl>
           <div className="button-row panel-actions">
+            <a
+              href={landingLinks.buySelfHostedLicense}
+              className="button button-primary"
+            >
+              Buy a license
+            </a>
             <a
               href={landingLinks.selfHostGuide}
               className="button button-outline"

@@ -1,4 +1,4 @@
-"""Tests that Thrive's own log lines hold no personal content (ADR 0025).
+"""Tests that Thrive's own log lines hold no personal content (ADR 0026).
 
 Sentry Logs gets the log lines of Thrive's code, and a message is free text that
 no scrubber can clean. What keeps it clean is what the code puts in it: ids,

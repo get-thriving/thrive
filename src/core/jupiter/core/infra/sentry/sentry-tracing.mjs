@@ -1,5 +1,5 @@
 // @ts-check
-// How the Node server and the browser trace, which is rarely (ADR 0025).
+// How the Node server and the browser trace, which is rarely (ADR 0026).
 //
 // Tracing is for the question errors cannot answer: where the time of a slow
 // request went, across the browser, the WebUI server and the WebAPI. It is not

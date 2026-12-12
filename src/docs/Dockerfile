@@ -29,6 +29,7 @@ COPY --parents \
     src/alib/py/framework/pyproject.toml \
     src/webapi/gc-do-all/pyproject.toml \
     src/webapi/clear-abandoned-users-do-all/pyproject.toml \
+    src/webapi/commerce-sync-do-all/pyproject.toml \
     src/webapi/image-gc-do-all/pyproject.toml \
     src/webapi/sync-google-user-data-do-all/pyproject.toml \
     src/webapi/sync-apple-user-data-do-all/pyproject.toml \
@@ -42,6 +43,7 @@ COPY --parents \
     src/webapi/srv/pyproject.toml \
     src/api/pyproject.toml \
     src/mcp/pyproject.toml \
+    src/webhooks/pyproject.toml \
     src/core/pyproject.toml \
     src/docs/pyproject.toml \
     src/cli/pyproject.toml \
@@ -64,6 +66,9 @@ ARG PORT=8000
 ENV HOST=0.0.0.0
 ENV PORT=$PORT
 ENV DEV_ADDR=$HOST:$PORT
+# Material's notice about MkDocs 2.0, which this site isn't on (it is pinned
+# below 2 in pyproject.toml).
+ENV NO_MKDOCS_2_WARNING=true
 EXPOSE $PORT
 
 WORKDIR /jupiter/src/docs

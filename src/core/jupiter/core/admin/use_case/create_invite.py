@@ -5,6 +5,7 @@ from jupiter.core.admin.invite import Invite
 from jupiter.core.admin.invite_note import InviteNote
 from jupiter.core.admin.invite_status import InviteStatus
 from jupiter.core.admin.invite_summary import AdminInviteSummary
+from jupiter.core.admin.service.check_seats import CheckSeatsService
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.config import (
     JupiterLoggedInMutationContext,
@@ -50,7 +51,9 @@ class AdminCreateInviteUseCase(
 
     The invite is for one email address, which the sign-up has to use, and is
     good for a while. Whoever has the link and the address can sign up. It sits
-    under the admin domain of the admin who makes it.
+    under the admin domain of the admin who makes it. It holds a seat of the
+    license until it is used, revoked or expires, so it is refused when there
+    are none left.
     """
 
     async def _perform_transactional_mutation(
@@ -87,6 +90,10 @@ class AdminCreateInviteUseCase(
                     f"{args.email_address} already has a pending invite. "
                     "Revoke it first to make a new one."
                 )
+
+        await CheckSeatsService(self._global_properties.hosting).check_can_invite(
+            uow, right_now
+        )
 
         admin_domain = await uow.get_for(AdminDomain).load_by_parent(
             context.user.ref_id

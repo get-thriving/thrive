@@ -19,6 +19,9 @@ export PUBLIC_NAME
 export AUTHOR
 export COPYRIGHT
 export SITE_URL="${RENDER_EXTERNAL_URL:-https://docs.get-thriving.com}"
+# Material's notice about MkDocs 2.0, which this site isn't on (it is pinned
+# below 2 in pyproject.toml).
+export NO_MKDOCS_2_WARNING=true
 
 log info "Building documentation"
 

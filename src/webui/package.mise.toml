@@ -14,6 +14,12 @@ sources = ["src/webui/**/*.ts", "src/webui/**/*.tsx", "src/webui/**/*.js", "src/
 outputs = { auto = true }
 run = "npx eslint src/webui --fix"
 
+["package:src:webui:fix:optimize-deps"]
+hide = true
+sources = ["src/webui/app/**/*.ts", "src/webui/app/**/*.tsx", "src/core/jupiter/core/**/*.ts", "src/core/jupiter/core/**/*.tsx", "src/webui/vite.config.mts", "src/webui/scripts/check-optimize-deps.mjs"]
+outputs = { auto = true }
+run = "node src/webui/scripts/check-optimize-deps.mjs --fix"
+
 ["package:src:webui:fix:markdownlint"]
 hide = true
 sources = ["src/webui/README.md"]
@@ -24,6 +30,12 @@ run = "./tasks/_resources/check/lint/markdownlint-cli2.sh --fix src/webui/README
 description = "Fix src/webui module"
 depends = ["package:src:webui:fix:*"]
 run = "true"
+
+["package:src:webui:lint:optimize-deps"]
+hide = true
+sources = ["src/webui/app/**/*.ts", "src/webui/app/**/*.tsx", "src/core/jupiter/core/**/*.ts", "src/core/jupiter/core/**/*.tsx", "src/webui/vite.config.mts", "src/webui/scripts/check-optimize-deps.mjs"]
+outputs = { auto = true }
+run = "node src/webui/scripts/check-optimize-deps.mjs"
 
 ["package:src:webui:lint:hadolint"]
 hide = true

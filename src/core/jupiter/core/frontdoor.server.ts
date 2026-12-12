@@ -1,6 +1,5 @@
 import { AppDistribution, AppPlatform, AppShell } from "@jupiter/webapi-client";
 import { createCookie } from "react-router";
-import { UAParser } from "ua-parser-js";
 
 import { FRONTDOOR_COOKIE_NAME } from "#/core/infra/names";
 import type { FrontDoorInfo } from "#/core/frontdoor";
@@ -61,26 +60,23 @@ export function inferPlatformAndDistribution(userAgent: string | null): {
     };
   }
 
-  const ua = UAParser(userAgent);
-
-  if (ua.device.type === "mobile" && ua.os.name === "iOS") {
+  // All that is asked of a user agent is whether it is a phone or a tablet, and
+  // of which make. An Android tablet is the Android that does not say "Mobile".
+  if (/iPhone|iPod/.test(userAgent)) {
     return {
       platform: AppPlatform.MOBILE_IOS,
       distribution: AppDistribution.APP_STORE,
     };
-  } else if (ua.device.type === "mobile" && ua.os.name === "Android") {
-    return {
-      platform: AppPlatform.MOBILE_ANDROID,
-      distribution: AppDistribution.GOOGLE_PLAY_STORE,
-    };
-  } else if (ua.device.type === "tablet" && ua.os.name === "iOS") {
+  } else if (/iPad/.test(userAgent)) {
     return {
       platform: AppPlatform.TABLET_IOS,
       distribution: AppDistribution.APP_STORE,
     };
-  } else if (ua.device.type === "tablet" && ua.os.name === "Android") {
+  } else if (/Android/.test(userAgent)) {
     return {
-      platform: AppPlatform.TABLET_ANDROID,
+      platform: /Mobile/.test(userAgent)
+        ? AppPlatform.MOBILE_ANDROID
+        : AppPlatform.TABLET_ANDROID,
       distribution: AppDistribution.GOOGLE_PLAY_STORE,
     };
   } else {

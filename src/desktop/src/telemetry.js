@@ -1,4 +1,4 @@
-// Error reporting for the desktop app's main process (ADR 0025).
+// Error reporting for the desktop app's main process (ADR 0026).
 //
 // The rules are in @jupiter/shell/telemetry. What is here is what only the
 // main process can do: start the Sentry SDK, which also catches native

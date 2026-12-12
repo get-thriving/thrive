@@ -291,3 +291,17 @@ def expect_entity_remove_disabled(page: Page, panel: Literal["leaf", "branch"]) 
     expect_column_menu_entry_disabled(
         page, f"{panel}-panel-controls", f"{panel}-entity-remove"
     )
+
+
+def log_in(page: Page, email: str, password: str) -> None:
+    """Log a user in with the local login, the way a person would."""
+    page.goto("/app/lifecycle/login/local/login")
+
+    page.locator('input[name="emailAddress"]').fill(email)
+    page.locator('input[name="password"]').fill(password)
+
+    page.locator("#login").locator("button", has_text="Login").click()
+
+    # See the same wait in the other lifecycle tests: the redirect from the
+    # login does not carry the cookies unless the test waits for it.
+    page.wait_for_url("/app/workspace")

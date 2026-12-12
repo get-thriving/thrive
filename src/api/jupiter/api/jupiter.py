@@ -924,7 +924,7 @@ async def main() -> None:
     service_properties = build_api_properties()
 
     # Telemetry comes before anything else is built, so a failure in the rest of
-    # the startup is reported too (ADR 0025).
+    # the startup is reported too (ADR 0026).
     telemetry: Telemetry
     if global_properties.telemetry == JupiterTelemetry.SENTRY:
         telemetry = SentryTelemetry(
@@ -1910,7 +1910,13 @@ async def main() -> None:
 
 def sync_main() -> None:
     """Run the main function synchronously."""
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        # How watchfiles stops the service to reload it on a change, and how a
+        # person stops it. Uvicorn finishes shutting down and then raises the
+        # signal again, which is no error to print a traceback for.
+        pass
 
 
 if __name__ == "__main__":
