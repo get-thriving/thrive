@@ -1,7 +1,6 @@
 """The Sync Google user data WebAPI cron."""
 
 import asyncio
-import json
 import sys
 
 import jupiter.core
@@ -28,6 +27,7 @@ from jupiter.core.backend_blend import (
     JupiterWebApiSearchBackend,
     JupiterWebApiStorageEngine,
 )
+from jupiter.core.commerce.impl.noop_stripe_client import NoopStripeClient
 from jupiter.core.common.search.impl.algolia.storage_engine import (
     AlgoliaSearchStorageEngine,
     AlgoliaSearchStorageEngineConfig,
@@ -216,16 +216,10 @@ async def main() -> None:
 
     image_store: ImageStore
     if service_properties.image_store.backend == JupiterWebApiImageStore.GCS:
-        try:
-            credentials_info = json.loads(
-                service_properties.image_store.gcs_credentials
-            )
-        except json.JSONDecodeError:
-            raise Exception(
-                "IMAGE_STORE_GCS_CREDENTIALS is not valid service account JSON"
-            ) from None
         image_store = GcsImageStore(
-            storage.Client.from_service_account_info(credentials_info),
+            storage.Client.from_service_account_info(
+                service_properties.image_store.gcs_credentials
+            ),
             service_properties.image_store.gcs_buckets,
             global_properties.instance,
         )
@@ -243,6 +237,7 @@ async def main() -> None:
         crm_indexing_storage_engine=crm_indexing_storage_engine,
         crm=crm,
         email_sender=email_sender,
+        stripe_client=NoopStripeClient(),
         image_store=image_store,
         location_resolver=location_resolver,
         google_oauth_client=google_oauth_client,
@@ -318,7 +313,13 @@ async def main() -> None:
 
 def sync_main() -> None:
     """Run the main function synchronously."""
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        # How watchfiles stops the service to reload it on a change, and how a
+        # person stops it. Uvicorn finishes shutting down and then raises the
+        # signal again, which is no error to print a traceback for.
+        pass
 
 
 if __name__ == "__main__":

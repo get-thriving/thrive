@@ -2,6 +2,7 @@
 
 from jupiter.core.admin.invite import Invite, InviteRepository
 from jupiter.core.admin.invite_external_id import InviteExternalId
+from jupiter.core.admin.service.check_seats import CheckSeatsService
 from jupiter.core.auth.sub.local.password_new_plain import PasswordNewPlain
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.config import (
@@ -53,7 +54,8 @@ class InitCreateUserInviteUseCase(
     """Use case for creating a user from an invite, on a self-hosted instance.
 
     The invite has to be pending, and the user has to sign up with the address
-    it is for. It is used up in the same transaction that creates the user.
+    it is for, and the license has to have a seat for them. It is used up in the
+    same transaction that creates the user.
     """
 
     async def _execute(
@@ -78,6 +80,14 @@ class InitCreateUserInviteUseCase(
                 raise InputValidationError(
                     "This invite is for a different email address."
                 )
+
+            # The invite holds a seat already, so this only fails if the license
+            # shrank, or ran out, since it was made.
+            await CheckSeatsService(
+                self._global_properties.hosting
+            ).check_can_sign_up_from_invite(
+                uow, context.domain_context.action_timestamp
+            )
 
             new_user = await service.create_in_transaction(
                 context.domain_context,

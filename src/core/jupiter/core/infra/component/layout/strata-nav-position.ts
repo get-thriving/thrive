@@ -74,7 +74,27 @@ export function strataNavPositionOf(scroller: HTMLElement): NavPosition | null {
  */
 function openItemOf(scope: HTMLElement): HTMLElement | undefined {
   const open = window.location.pathname;
-  return strataSectionItems(scope).find((it) => strataItemPath(it) === open);
+  const items = strataSectionItems(scope);
+  const exact = items.find((it) => strataItemPath(it) === open);
+  if (exact !== undefined) {
+    return exact;
+  }
+  // A page under the item's, such as one of the places in a place, still has
+  // that item open: the longest of those that contain it.
+  let best: HTMLElement | undefined;
+  let bestLength = 0;
+  for (const it of items) {
+    const path = strataItemPath(it);
+    if (
+      path !== null &&
+      open.startsWith(`${path}/`) &&
+      path.length > bestLength
+    ) {
+      best = it;
+      bestLength = path.length;
+    }
+  }
+  return best;
 }
 
 /** What the position kept for a column is on now, if it is still there. */

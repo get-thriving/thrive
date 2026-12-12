@@ -14,6 +14,7 @@ Thrive (codenamed Jupiter) is a life planning tool with a monorepo containing:
 | **Landing** (get-thriving.com) | TypeScript/React Router/React, prerendered static site |
 | **API** | Python/FastAPI |
 | **MCP** | Python/FastAPI |
+| **Webhooks** | Python/FastAPI, what other systems push to us (Stripe), handed on to the WebAPI |
 | **Docs** | Python/MkDocs |
 
 ### Tool versions
@@ -29,11 +30,15 @@ mise run prepare
 
 ### Running services
 
-Start all 7 services (WebAPI, API, MCP, WebUI, Published, Docs, Landing) via mise (the landing page also runs alone, with no instance: `mise run run:landing`; it does not run in `--run-mode docker`, which is the self-hosted compose file):
+Start all 8 services (WebAPI, API, MCP, Webhooks, WebUI, Published, Docs, Landing) via mise (the landing page also runs alone, with no instance: `mise run run:landing`; neither it nor the webhooks service runs in `--run-mode docker`, which is the self-hosted compose file, and the webhooks service does not run in a `--hosting self-hosted` instance either):
 
 ```bash
 mise run run:srv --instance <instance-name>
 ```
+
+An instance sells nothing unless it is given a Stripe sandbox (`--stripe dev` or
+`--stripe ci`, with its keys in `secrets/stripe/<sandbox>.env`; see ADR 0024). It
+also runs `stripe listen` (the Stripe CLI) into the instance's webhooks service.
 
 An instance is local (`--hosting local`, the default) and has every way of signing
 up open, as the itests need. `--hosting self-hosted` makes it a self-hosted one
@@ -77,6 +82,8 @@ Current topics include (non-exhaustive; browse the directory):
 | 0021 | Strata layout: columns, sizes, headers |
 | 0022 | The landing page is a static site |
 | 0023 | Instance admins (roles on users, admin use cases) |
+| 0024 | Commerce and licensing (trial, read-only, signed licenses, Stripe) |
+| 0025 | The code is under the Elastic License 2.0; nothing shipped may be GPL or AGPL |
 
 ## Code layout
 
@@ -138,4 +145,5 @@ screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
 ### Gotchas
 
 - The `secrets/` directory is gitignored and must exist with a `Config.secrets` file (can be empty) before running services. It is sourced by `tasks/_common.sh`.
+- `mise run install` also generates a key in `secrets/license-dev-private.pem` for signing development licenses (ADR 0024). `tasks/_common.sh` hands it to the instances it starts as `LICENSE_SIGNING_PRIVATE_KEY`. It is not committed and never trusted in production.
 - The generated TS WebAPI client (`gen/ts/webapi-client`) must be compiled (handled by `mise run prepare`) before the WebUI can build/run.

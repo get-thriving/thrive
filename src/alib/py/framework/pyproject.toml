@@ -5,7 +5,7 @@ description = "The application framework for Jupiter"
 authors = [{ name = "Mike Bestcat", email = "mike@get-thriving.com" }]
 requires-python = ">=3.13,<4"
 readme = "README.md"
-license = "MIT"
+license = "Elastic-2.0"
 dependencies = [
     "apscheduler>=3.11.0,<4",
     "mcp>=2.3.0",

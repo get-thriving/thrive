@@ -569,7 +569,7 @@ class WebApiAppForm(
                 time_provider=self._request_time_provider,
                 realm_codec_registry=self._realm_codec_registry,
                 concept_registry=self._concept_registry,
-                invocation_recorder=self._invocation_recorder,
+                invocation_reader=self._invocation_recorder,
                 auth_token_stamper=self._auth_token_stamper,
                 ports=self._ports,
             )
@@ -613,7 +613,7 @@ class WebApiAppForm(
                 time_provider=self._request_time_provider,
                 realm_codec_registry=self._realm_codec_registry,
                 concept_registry=self._concept_registry,
-                invocation_recorder=self._invocation_recorder,
+                invocation_reader=self._invocation_recorder,
                 auth_token_stamper=self._auth_token_stamper,
                 ports=self._ports,
             )

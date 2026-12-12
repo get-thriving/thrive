@@ -1,0 +1,25 @@
+{
+  "id": "evt_1TestCheckoutCompleted",
+  "object": "event",
+  "api_version": "2026-11-18.endive",
+  "created": 1800000000,
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": {
+    "id": null,
+    "idempotency_key": null
+  },
+  "type": "checkout.session.completed",
+  "data": {
+    "object": {
+      "id": "cs_test_a1TestSession",
+      "object": "checkout.session",
+      "mode": "subscription",
+      "status": "complete",
+      "payment_status": "paid",
+      "customer": "cus_TestHosted",
+      "subscription": "sub_1TestHostedMonthly",
+      "livemode": false
+    }
+  }
+}

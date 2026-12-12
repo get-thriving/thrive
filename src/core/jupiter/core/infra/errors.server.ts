@@ -89,8 +89,11 @@ export function handleActionApiError(
   if (
     error instanceof ApiError &&
     !isUserNotAllowedAccessToEntityApiError(error) &&
+    // A 402 is the read-only refusal: it comes back in the same shape, with
+    // the message that says what to do, and is shown on the form.
     (error.status === StatusCodes.UNPROCESSABLE_ENTITY ||
-      error.status === StatusCodes.CONFLICT)
+      error.status === StatusCodes.CONFLICT ||
+      error.status === StatusCodes.PAYMENT_REQUIRED)
   ) {
     return validationErrorToUIErrorInfo(error.body, intent);
   }

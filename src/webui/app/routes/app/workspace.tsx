@@ -1,6 +1,7 @@
 import {
   type Contact,
   DocsHelpSubject,
+  JupiterCommerceBackend,
   type Tag,
   UserFeature,
 } from "@jupiter/webapi-client";
@@ -14,6 +15,7 @@ import HandshakeOutlinedIcon from "@mui/icons-material/HandshakeOutlined";
 import HelpCenterIcon from "@mui/icons-material/HelpCenter";
 import SearchIcon from "@mui/icons-material/Search";
 import PolicyIcon from "@mui/icons-material/Policy";
+import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import VpnKeyIcon from "@mui/icons-material/VpnKey";
 import SportsEsportsIcon from "@mui/icons-material/SportsEsports";
 import {
@@ -53,6 +55,7 @@ import { WorkspaceContainer } from "@jupiter/core/infra/component/layout/workspa
 import { SmartAppBar } from "@jupiter/core/infra/component/smart-appbar";
 import { ReleaseUpdateWidget } from "@jupiter/core/infra/component/release-update-widget";
 import { SearchWidget } from "@jupiter/core/common/search/components/search-widget";
+import { LicenseBanner } from "@jupiter/core/licensing/components/license-banner";
 import { StrataColumnsShell } from "@jupiter/core/infra/component/layout/strata-columns-shell";
 import { StrataRail } from "@jupiter/core/infra/component/shell/strata-rail";
 import { StrataDrawer } from "@jupiter/core/infra/component/shell/strata-drawer";
@@ -121,6 +124,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     userAvatarUrl: response.user_avatar_url ?? undefined,
     userLinkedAuthMethods: response.user_linked_auth_methods,
     userScoreOverview: response.user_score_overview,
+    access: response.access,
     workspace: response.workspace,
     allTags: allTagsResponse.tags as Array<Tag>,
     allContacts: allContactsResponse.contacts as Array<Contact>,
@@ -224,6 +228,7 @@ export default function Workspace() {
       workspaceFeatureFlagControls={loaderData.workspaceFeatureFlagControls}
       userLinkedAuthMethods={loaderData.userLinkedAuthMethods}
       userScoreOverview={loaderData.userScoreOverview}
+      access={loaderData.access}
     >
       <WorkspaceContainer>
         <StrataColumnsShell
@@ -424,6 +429,20 @@ export default function Workspace() {
                 </ListItemIcon>
                 <ListItemText>Settings</ListItemText>
               </MenuItem>
+              {globalProperties.commerceBackend ===
+                JupiterCommerceBackend.STRIPE && (
+                <MenuItem
+                  id="billing"
+                  to="/app/workspace/billing"
+                  component={Link}
+                  onClick={handleAccountMenuClose}
+                >
+                  <ListItemIcon>
+                    <ReceiptLongIcon />
+                  </ListItemIcon>
+                  <ListItemText>Billing</ListItemText>
+                </MenuItem>
+              )}
               {isUserAdminAvailable(loaderData.user, globalProperties) && (
                 <MenuItem
                   id="admin"
@@ -492,6 +511,7 @@ export default function Workspace() {
           {outlet}
 
           <ScoreSnackbarManager scoreAction={scoreAction} />
+          <LicenseBanner />
           <ReleaseUpdateWidget />
         </StrataColumnsShell>
       </WorkspaceContainer>

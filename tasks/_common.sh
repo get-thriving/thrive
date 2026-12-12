@@ -16,6 +16,7 @@ export STANDARD_WEBAPI_PORT=8004
 export STANDARD_WEBAPI_POSTGRES_PORT=8005
 export STANDARD_API_PORT=8020
 export STANDARD_MCP_PORT=8030
+export STANDARD_WEBHOOKS_PORT=8040
 export STANDARD_WEBUI_PORT=10020
 export STANDARD_PUBLISHED_PORT=10040
 export STANDARD_LANDING_PORT=10050
@@ -99,6 +100,7 @@ WEBAPI_CRON_FOLDERS=(
     search-mutation-log-drain-do-all
     search-mutation-requeue-do-all
     stats-do-all
+    commerce-sync-do-all
 )
 
 # PM2, local Compose, and thrive-sh-test: in-process scheduler. Render sets start-run-stop in render.yaml.
@@ -178,6 +180,13 @@ jupiter_webapi_cron_local_behavior() {
 jupiter_webapi_cron_should_run_locally() {
     local folder=$1
     local run_all_crons=$2
+
+    # The commerce sync cron refuses to start without Stripe (ADR 0024), which only an
+    # instance started with --stripe has, so with the others it would just fail and be
+    # restarted over and over.
+    if [[ "$folder" == "commerce-sync-do-all" && "${COMMERCE:-}" != "stripe" ]]; then
+        return 1
+    fi
 
     if [[ "$run_all_crons" == "true" ]]; then
         return 0
@@ -489,6 +498,56 @@ $body$;
 JUPITER_POSTGRES_SYNC_REF_ID_SEQUENCES
 }
 
+# The key this machine signs development licenses with, which the services then trust too
+# (ADR 0024). `mise run install` makes it. Without one, there is no signing key.
+export_dev_license_signing_key() {
+    if [[ -f secrets/license-dev-private.pem ]]; then
+        export LICENSE_SIGNING_KID=dev-1
+        LICENSE_SIGNING_PRIVATE_KEY=$(cat secrets/license-dev-private.pem)
+        export LICENSE_SIGNING_PRIVATE_KEY
+    fi
+}
+
+# The Stripe sandbox an instance sells through (ADR 0024), from `secrets/stripe/<target>.env`: its
+# STRIPE_API_KEY, the STRIPE_WEBHOOK_SECRET `stripe listen` prints for it, and
+# STRIPE_MANAGED_PAYMENTS if the sandbox has Managed Payments activated, and STRIPE_PORTAL_LOGIN_URL
+# if the license emails should point at the portal's login page. Only the sandboxes (dev,
+# ci) can be chosen, never production, and never for an instance that is self-hosted, which can
+# never sell. Empty means the instance sells nothing.
+export_stripe_sandbox() {
+    local target=${1:-}
+    local hosting=${2:-}
+    if [[ -z "$target" ]]; then
+        return 0
+    fi
+    if [[ "$target" != "dev" && "$target" != "ci" ]]; then
+        log error "Invalid Stripe sandbox: $target (expected dev or ci)"
+        exit 1
+    fi
+    if [[ "$hosting" == "self-hosted" ]]; then
+        log error "A self-hosted instance can never sell, so it has no Stripe sandbox"
+        exit 1
+    fi
+    if ! command -v stripe >/dev/null; then
+        log error "The Stripe CLI is needed to forward the sandbox's events to the instance: brew install stripe/stripe-cli/stripe"
+        exit 1
+    fi
+    local stripe_env_file="secrets/stripe/${target}.env"
+    if [[ ! -f "$stripe_env_file" ]]; then
+        log error "Missing $stripe_env_file: it holds STRIPE_API_KEY and STRIPE_WEBHOOK_SECRET of the $target sandbox"
+        exit 1
+    fi
+    set -a
+    # shellcheck disable=SC1090
+    source "$stripe_env_file"
+    set +a
+    if [[ -z "${STRIPE_API_KEY:-}" || -z "${STRIPE_WEBHOOK_SECRET:-}" ]]; then
+        log error "$stripe_env_file must set STRIPE_API_KEY and STRIPE_WEBHOOK_SECRET"
+        exit 1
+    fi
+    export COMMERCE=stripe
+}
+
 run_jupiter_webapp() {
     local UNIVERSE=$1
     local INSTANCE=$2
@@ -527,6 +586,13 @@ run_jupiter_webapp() {
     # the self-hosted universe it is given. Callers that leave this empty get what the
     # universe says (local, for dev).
     local hosting=${9:-}
+    # The port of the webhooks service (ADR 0024), for the callers that care which one it is (the
+    # standard instance, so that `stripe listen --forward-to` has somewhere to go). The others leave
+    # it empty and get a free one. Like the landing page, it only runs in the dev pm2 mode.
+    local webhooks_port=${10:-}
+    # The Stripe sandbox the instance sells through (dev or ci), which only the dev pm2 mode can
+    # do. Empty for an instance that sells nothing.
+    local stripe_sandbox=${11:-}
     webapi_storage_engine=${webapi_storage_engine:-${WEBAPI_STORAGE_ENGINE:-sqlite}}
     webapi_telemetry=${webapi_telemetry:-${TELEMETRY:-local}}
     webapi_search=${webapi_search:-${WEBAPI_SEARCH:-sql}}
@@ -549,6 +615,10 @@ run_jupiter_webapp() {
             log error "Hosting $hosting can only be chosen for the dev universe in pm2 run mode (got universe=$UNIVERSE, run mode=$mode)"
             exit 1
         fi
+    fi
+    if [[ -n "$stripe_sandbox" && ( "$UNIVERSE" != "dev" || "$mode" != "pm2" ) ]]; then
+        log error "A Stripe sandbox can only be chosen for the dev universe in pm2 run mode (got universe=$UNIVERSE, run mode=$mode)"
+        exit 1
     fi
     if [[ "$webapi_email_sender" != "noop" && "$webapi_email_sender" != "resend" ]]; then
         log error "Invalid webapi email sender: $webapi_email_sender (expected noop or resend)"
@@ -605,7 +675,7 @@ run_jupiter_webapp() {
 
     if [[ "$UNIVERSE" == "dev" ]]; then
         if [[ "$mode" == "pm2" ]]; then
-            _run_dev_jupiter_webapp_with_pm2 "$INSTANCE" "$WEBAPI_PORT" "$WEBAPI_POSTGRES_PORT" "$API_PORT" "$WEBUI_PORT" "$PUBLISHED_PORT" "$DOCS_PORT" "$MCP_PORT" "$should_wait" "$should_monit" "$in_ci" "$source" "$version" "$clear_first" "$webapi_storage_engine" "$webapi_telemetry" "$webapi_search" "$webapi_crm" "$webapi_auth_provider" "$webapi_email_sender" "$email_verification_strategy" "$run_all_crons" "$webapi_postgres_url" "$location_resolver" "$landing_port" "$hosting"
+            _run_dev_jupiter_webapp_with_pm2 "$INSTANCE" "$WEBAPI_PORT" "$WEBAPI_POSTGRES_PORT" "$API_PORT" "$WEBUI_PORT" "$PUBLISHED_PORT" "$DOCS_PORT" "$MCP_PORT" "$should_wait" "$should_monit" "$in_ci" "$source" "$version" "$clear_first" "$webapi_storage_engine" "$webapi_telemetry" "$webapi_search" "$webapi_crm" "$webapi_auth_provider" "$webapi_email_sender" "$email_verification_strategy" "$run_all_crons" "$webapi_postgres_url" "$location_resolver" "$landing_port" "$hosting" "$webhooks_port" "$stripe_sandbox"
         else
             _run_dev_jupiter_webapp_with_docker "$INSTANCE" "$WEBAPI_PORT" "$WEBAPI_POSTGRES_PORT" "$API_PORT" "$WEBUI_PORT" "$PUBLISHED_PORT" "$DOCS_PORT" "$MCP_PORT" "$should_wait" "$should_monit" "$in_ci" "$source" "$version" "$clear_first" "$webapi_storage_engine" "$webapi_telemetry" "$webapi_search" "$webapi_crm" "$webapi_auth_provider" "$webapi_email_sender" "$email_verification_strategy" "$run_all_crons" "$webapi_postgres_url" "$location_resolver"
         fi
@@ -649,6 +719,7 @@ _run_dev_jupiter_webapp_with_pm2() {
     local mcpPort=$8
     local mcpServerUrl=http://localhost:${mcpPort}
     local mcpLogFile=../../$RUN_ROOT/$instance/mcp.log
+    local webhooksLogFile=../../$RUN_ROOT/$instance/webhooks.log
     local should_wait=$9
     shift 9
     local should_monit=$1
@@ -669,6 +740,24 @@ _run_dev_jupiter_webapp_with_pm2() {
     local location_resolver=${14:-}
     local landingPort=${15:-}
     local hosting=${16:-}
+    # The webhooks service (ADR 0024) is what Stripe pushes to, which only the hosted offering
+    # has: a self-hosted instance never gets one.
+    local webhooksPort=${17:-}
+    local stripe_sandbox=${18:-}
+    local webhooksServerUrl=""
+    if [[ "$hosting" != "self-hosted" ]]; then
+        webhooksPort=${webhooksPort:-$(get_free_port)}
+        webhooksServerUrl=http://localhost:${webhooksPort}
+    else
+        webhooksPort=""
+    fi
+    # `stripe listen` forwards what Stripe says about the sandbox to the webhooks service, which
+    # nothing else can do for an instance on a developer's machine.
+    local stripe_listen=""
+    if [[ -n "$stripe_sandbox" ]]; then
+        stripe_listen=true
+    fi
+    local stripeListenLogFile=../../$RUN_ROOT/$instance/stripe-listen.log
     local landingLogFile=../../$RUN_ROOT/$instance/landing.log
     local landingServerUrl=""
     if [[ -n "$landingPort" ]]; then
@@ -695,6 +784,9 @@ _run_dev_jupiter_webapp_with_pm2() {
     export WEBAPI_EMAIL_SENDER="$webapi_email_sender"
     # Empty means what the universe says, which the services take as not set.
     export HOSTING="$hosting"
+    export_dev_license_signing_key
+    export_stripe_sandbox "$stripe_sandbox" "$hosting"
+    write_jupiter_run_stripe_sandbox "$instance" "$stripe_sandbox"
 
     local webapiAlembicIniPath="../../core/migrations/alembic.sqlite.ini"
     local webapiAlembicMigrationsPath="../../core/migrations/sqlite"
@@ -747,7 +839,7 @@ _run_dev_jupiter_webapp_with_pm2() {
         log info "Starting only must-run WebAPI crons locally (pass --run-all-crons to start can-skip crons too)"
     fi
 
-    pm2_base_data=$(jo instance="$instance" webapiLogFile="$webapiLogFile" webapiSqliteDbUrl="$webapiSqliteDbUrl" webapiPort="$webapiPort" webapiServerUrl="$webapiServerUrl" webapiPostgresLogFile="$webapiPostgresLogFile" webapiPostgresPort="$webapiPostgresPort" webapiPostgresDb="$webapiPostgresDb" webapiPostgresUser="$webapiPostgresUser" webapiPostgresPassword="$webapiPostgresPassword" webapiPostgresPgdataHostPath="$webapiPostgresPgdataHostPath" webapiPostgresVersion="$POSTGRES_VERSION" webapiStorageEngine="$webapi_storage_engine" jupiterTelemetry="$webapi_telemetry" webapiSearch="$webapi_search" webapiImageStore="$webapi_image_store" webapiImageStoreLocalRoot="$webapiImageStoreLocalRoot" jupiterCrm="$webapi_crm" jupiterAuthProvider="$webapi_auth_provider" jupiterHosting="$hosting" jupiterLocationResolver="$location_resolver" jupiterEmailVerificationStrategy="$email_verification_strategy" jupiterEmailSender="$webapi_email_sender" webapiPostgresDbUrl="$webapiPostgresDbUrl" webapiAlembicIniPath="$webapiAlembicIniPath" webapiAlembicMigrationsPath="$webapiAlembicMigrationsPath" webapiSqliteOnly=$webapiSqliteOnly webapiStartLocalPostgresSidecar=$webapiStartLocalPostgresSidecar webapiCronExecutionMode="$WEBAPI_CRON_EXECUTION_MODE_LOCAL" apiLogFile="$apiLogFile" apiPort="$apiPort" apiServerUrl="$apiServerUrl" webuiLogFile="$webuiLogFile" webuiPort="$webuiPort" webuiServerUrl="$webuiServerUrl" publishedLogFile="$publishedLogFile" publishedPort="$publishedPort" publishedServerUrl="$publishedServerUrl" docsLogFile="$docsLogFile" docsPort="$docsPort" docsServerUrl="$docsServerUrl" docsPublicName="$docsPublicName" docsAuthor="$docsAuthor" docsCopyright="$docsCopyright" landingLogFile="$landingLogFile" landingPort="$landingPort" landingServerUrl="$landingServerUrl" mcpLogFile="$mcpLogFile" mcpPort="$mcpPort" mcpServerUrl="$mcpServerUrl")
+    pm2_base_data=$(jo instance="$instance" webapiLogFile="$webapiLogFile" webapiSqliteDbUrl="$webapiSqliteDbUrl" webapiPort="$webapiPort" webapiServerUrl="$webapiServerUrl" webapiPostgresLogFile="$webapiPostgresLogFile" webapiPostgresPort="$webapiPostgresPort" webapiPostgresDb="$webapiPostgresDb" webapiPostgresUser="$webapiPostgresUser" webapiPostgresPassword="$webapiPostgresPassword" webapiPostgresPgdataHostPath="$webapiPostgresPgdataHostPath" webapiPostgresVersion="$POSTGRES_VERSION" webapiStorageEngine="$webapi_storage_engine" jupiterTelemetry="$webapi_telemetry" webapiSearch="$webapi_search" webapiImageStore="$webapi_image_store" webapiImageStoreLocalRoot="$webapiImageStoreLocalRoot" jupiterCrm="$webapi_crm" jupiterAuthProvider="$webapi_auth_provider" jupiterHosting="$hosting" jupiterLocationResolver="$location_resolver" jupiterEmailVerificationStrategy="$email_verification_strategy" jupiterEmailSender="$webapi_email_sender" webapiPostgresDbUrl="$webapiPostgresDbUrl" webapiAlembicIniPath="$webapiAlembicIniPath" webapiAlembicMigrationsPath="$webapiAlembicMigrationsPath" webapiSqliteOnly=$webapiSqliteOnly webapiStartLocalPostgresSidecar=$webapiStartLocalPostgresSidecar webapiCronExecutionMode="$WEBAPI_CRON_EXECUTION_MODE_LOCAL" apiLogFile="$apiLogFile" apiPort="$apiPort" apiServerUrl="$apiServerUrl" webuiLogFile="$webuiLogFile" webuiPort="$webuiPort" webuiServerUrl="$webuiServerUrl" publishedLogFile="$publishedLogFile" publishedPort="$publishedPort" publishedServerUrl="$publishedServerUrl" docsLogFile="$docsLogFile" docsPort="$docsPort" docsServerUrl="$docsServerUrl" docsPublicName="$docsPublicName" docsAuthor="$docsAuthor" docsCopyright="$docsCopyright" landingLogFile="$landingLogFile" landingPort="$landingPort" landingServerUrl="$landingServerUrl" mcpLogFile="$mcpLogFile" mcpPort="$mcpPort" mcpServerUrl="$mcpServerUrl" webhooksLogFile="$webhooksLogFile" webhooksPort="$webhooksPort" webhooksServerUrl="$webhooksServerUrl" stripeListen="$stripe_listen" stripeListenLogFile="$stripeListenLogFile")
     data=$(jupiter_pm2_render_data_with_cron_apps "$pm2_base_data" "$instance" "$RUN_ROOT" "$run_all_crons")
     if [[ "$in_ci" == "dev" ]]; then
         node tasks/_resources/render-hbs.mjs tasks/_resources/pm2.config.dev.js.hbs "$data" > "$RUN_ROOT/$instance/pm2.config.js"
@@ -776,6 +868,9 @@ _run_dev_jupiter_webapp_with_pm2() {
         save_jupiter_url "$instance" "landing" "$landingServerUrl"
     fi
     save_jupiter_url "$instance" "mcp" "$mcpServerUrl"
+    if [[ -n "$webhooksPort" ]]; then
+        save_jupiter_url "$instance" "webhooks" "$webhooksServerUrl"
+    fi
 
     if [[ "$should_wait" == "wait:all" ]]; then
         wait_for_service_to_start webapi:srv "$webapiServerUrl"
@@ -1661,6 +1756,32 @@ write_jupiter_run_webapi_env() {
     } > "$out"
     chmod 600 "$out"
     log info "Wrote WebAPI run env: $out"
+}
+
+# Save which Stripe sandbox an instance sells through, as `.build-cache/run/<instance>/stripe-sandbox`,
+# so that what runs against the instance (`mise test:int`) uses the same one. An instance that sells
+# nothing has no file, and one that is started again without a sandbox loses the one it had.
+write_jupiter_run_stripe_sandbox() {
+    local instance=$1
+    local sandbox=${2:-}
+    local out="$RUN_ROOT/$instance/stripe-sandbox"
+
+    mkdir -p "$RUN_ROOT/$instance"
+    if [[ -n "$sandbox" ]]; then
+        printf '%s\n' "$sandbox" > "$out"
+    else
+        rm -f "$out"
+    fi
+}
+
+# The Stripe sandbox an instance was started with, or nothing if it sells nothing (or is not a local instance).
+get_jupiter_run_stripe_sandbox() {
+    local instance=$1
+    local file="$RUN_ROOT/$instance/stripe-sandbox"
+
+    if [[ -f "$file" ]]; then
+        tr -d '[:space:]' < "$file"
+    fi
 }
 
 get_dev_service_url() {

@@ -49,6 +49,11 @@ def _parse_response(
 
         return response_401
 
+    if response.status_code == 402:
+        response_402 = ErrorResponse.from_dict(response.json())
+
+        return response_402
+
     if response.status_code == 404:
         response_404 = ErrorResponse.from_dict(response.json())
 
@@ -114,7 +119,8 @@ def sync_detailed(
     """Use case for creating a user from an invite, on a self-hosted instance.
 
     The invite has to be pending, and the user has to sign up with the address
-    it is for. It is used up in the same transaction that creates the user.
+    it is for, and the license has to have a seat for them. It is used up in the
+    same transaction that creates the user.
 
     Args:
         body (InitCreateUserInviteArgs | Unset): Init create user from an invite use case
@@ -147,7 +153,8 @@ def sync(
     """Use case for creating a user from an invite, on a self-hosted instance.
 
     The invite has to be pending, and the user has to sign up with the address
-    it is for. It is used up in the same transaction that creates the user.
+    it is for, and the license has to have a seat for them. It is used up in the
+    same transaction that creates the user.
 
     Args:
         body (InitCreateUserInviteArgs | Unset): Init create user from an invite use case
@@ -175,7 +182,8 @@ async def asyncio_detailed(
     """Use case for creating a user from an invite, on a self-hosted instance.
 
     The invite has to be pending, and the user has to sign up with the address
-    it is for. It is used up in the same transaction that creates the user.
+    it is for, and the license has to have a seat for them. It is used up in the
+    same transaction that creates the user.
 
     Args:
         body (InitCreateUserInviteArgs | Unset): Init create user from an invite use case
@@ -206,7 +214,8 @@ async def asyncio(
     """Use case for creating a user from an invite, on a self-hosted instance.
 
     The invite has to be pending, and the user has to sign up with the address
-    it is for. It is used up in the same transaction that creates the user.
+    it is for, and the license has to have a seat for them. It is used up in the
+    same transaction that creates the user.
 
     Args:
         body (InitCreateUserInviteArgs | Unset): Init create user from an invite use case

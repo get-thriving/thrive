@@ -97,7 +97,6 @@ export default defineConfig(({ command }) => ({
       "react/jsx-dev-runtime",
       "react/jsx-runtime",
       "stylis",
-      "ua-parser-js",
       "zod",
       "zodix",
     ],

@@ -37,6 +37,7 @@ from jupiter.framework.global_properties import (
 from jupiter.framework.mutation_inovcation.invocation_record import (
     MutationInvocationRecord,
 )
+from jupiter.framework.mutation_inovcation.reader import MutationInvocationReader
 from jupiter.framework.mutation_inovcation.recorder import (
     MutationInvocationRecorder,
 )
@@ -331,7 +332,7 @@ class ReadonlyUseCase(
 
     _realm_codec_registry: Final[RealmCodecRegistry]
     _concept_registry: Final[ConceptRegistry]
-    _invocation_recorder: Final[MutationInvocationRecorder]
+    _invocation_reader: Final[MutationInvocationReader]
 
     def __init__(
         self,
@@ -339,13 +340,13 @@ class ReadonlyUseCase(
         global_properties: _GlobalPropertiesT,
         realm_codec_registry: RealmCodecRegistry,
         concept_registry: ConceptRegistry,
-        invocation_recorder: MutationInvocationRecorder,
+        invocation_reader: MutationInvocationReader,
     ) -> None:
         """Constructor."""
         super().__init__(ports, global_properties)
         self._realm_codec_registry = realm_codec_registry
         self._concept_registry = concept_registry
-        self._invocation_recorder = invocation_recorder
+        self._invocation_reader = invocation_reader
 
     async def execute(
         self,
@@ -556,7 +557,7 @@ class GuestReadonlyUseCase(
         time_provider: TimeProvider,
         realm_codec_registry: RealmCodecRegistry,
         concept_registry: ConceptRegistry,
-        invocation_recorder: MutationInvocationRecorder,
+        invocation_reader: MutationInvocationReader,
         auth_token_stamper: AuthTokenStamper,
     ) -> None:
         """Constructor."""
@@ -565,7 +566,7 @@ class GuestReadonlyUseCase(
             global_properties,
             realm_codec_registry,
             concept_registry,
-            invocation_recorder,
+            invocation_reader,
         )
         self._time_provider = time_provider
         self._auth_token_stamper = auth_token_stamper
@@ -926,7 +927,7 @@ class LoggedInReadonlyUseCase(
         time_provider: TimeProvider,
         realm_codec_registry: RealmCodecRegistry,
         concept_registry: ConceptRegistry,
-        invocation_recorder: MutationInvocationRecorder,
+        invocation_reader: MutationInvocationReader,
         auth_token_stamper: AuthTokenStamper,
     ) -> None:
         """Constructor."""
@@ -935,7 +936,7 @@ class LoggedInReadonlyUseCase(
             global_properties,
             realm_codec_registry,
             concept_registry,
-            invocation_recorder,
+            invocation_reader,
         )
         self._time_provider = time_provider
         self._auth_token_stamper = auth_token_stamper

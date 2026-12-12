@@ -1,5 +1,13 @@
-const { appUrl, docsUrl, communityUrl, sourceUrl, supportEmail } =
-  __LANDING_LINKS__;
+const {
+  appUrl,
+  docsUrl,
+  communityUrl,
+  sourceUrl,
+  supportEmail,
+  linkTermsUrl,
+  linkPrivacyUrl,
+  linkRefundsUrl,
+} = __LANDING_LINKS__;
 
 function download(distribution: string): string {
   return `${appUrl}/apps-latest-versions?distribution=${distribution}`;
@@ -15,6 +23,12 @@ export const landingLinks = {
   supportMailto: `mailto:${supportEmail}`,
   supportEmail,
   selfHostGuide: `${docsUrl}/how-tos/self-hosting/`,
+  buySelfHostedLicense: `${appUrl}/app/public/store/self-hosted`,
+  manageSelfHostedSubscription: `${appUrl}/app/public/store/self-hosted/manage`,
+  // The merchant of record of what is sold (ADR 0024).
+  linkTerms: linkTermsUrl,
+  linkPrivacy: linkPrivacyUrl,
+  linkRefunds: linkRefundsUrl,
   cli: `${docsUrl}/concepts/clients/`,
   downloadMac: download("mac-web"),
   downloadIos: download("app-store"),

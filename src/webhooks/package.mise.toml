@@ -1,0 +1,127 @@
+["package:src:webhooks:prepare"]
+hide = true
+run = "true"
+
+["package:src:webhooks:fix:markdownlint"]
+hide = true
+sources = ["src/webhooks/README.md"]
+outputs = { auto = true }
+run = "./tasks/_resources/check/lint/markdownlint-cli2.sh --fix src/webhooks/README.md"
+
+["package:src:webhooks:fix:autoflake"]
+hide = true
+sources = ["src/webhooks/**/*.py"]
+outputs = { auto = true }
+run = "uv run autoflake --config=tasks/_resources/check/lint/autoflake src/webhooks"
+
+["package:src:webhooks:fix:black"]
+hide = true
+sources = ["src/webhooks/**/*.py"]
+outputs = { auto = true }
+run = "uv run black src/webhooks"
+
+["package:src:webhooks:fix:ruff"]
+hide = true
+sources = ["src/webhooks/**/*.py"]
+outputs = { auto = true }
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/webhooks --fix"
+
+["package:src:webhooks:fix"]
+description = "Fix src/webhooks module"
+depends = ["package:src:webhooks:fix:*"]
+run = "true"
+
+["package:src:webhooks:lint:toml"]
+hide = true
+sources = ["src/webhooks/package.mise.toml"]
+outputs = { auto = true }
+run = "npx eslint src/webhooks/package.mise.toml"
+
+["package:src:webhooks:lint:hadolint"]
+hide = true
+sources = ["src/webhooks/Dockerfile"]
+outputs = { auto = true }
+run = '''
+#!/usr/bin/env bash
+set -e -o pipefail
+docker run --rm -i \
+  -v "$(pwd)/tasks/_resources/check/lint/hadolint":/hadolint \
+  -v "$(pwd)/src/webhooks/Dockerfile:/Dockerfile" \
+  hadolint/hadolint:latest-debian \
+  hadolint \
+  --config=/hadolint \
+  /Dockerfile
+'''
+
+["package:src:webhooks:lint:mypy"]
+env.MYPYPATH = "../core"
+hide = true
+sources = ["src/webhooks/**/*.py"]
+outputs = { auto = true }
+run = "cd src/webhooks && uv run mypy --config=../../tasks/_resources/check/lint/mypy --package jupiter.webhooks --package tests --explicit-package-bases --show-absolute-path"
+
+["package:src:webhooks:lint:ruff"]
+env.MYPYPATH = "../core"
+hide = true
+sources = ["src/webhooks/**/*.py"]
+outputs = { auto = true }
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/webhooks"
+
+["package:src:webhooks:lint:markdownlint-readme"]
+hide = true
+sources = ["src/webhooks/README.md"]
+outputs = { auto = true }
+run = "./tasks/_resources/check/lint/markdownlint-cli2.sh src/webhooks/README.md"
+
+["package:src:webhooks:lint:pyflakes"]
+hide = true
+sources = ["src/webhooks/**/*.py"]
+outputs = { auto = true }
+run = "uv run pyflakes src/webhooks"
+
+["package:src:webhooks:lint:bandit"]
+hide = true
+sources = ["src/webhooks/**/*.py"]
+outputs = { auto = true }
+run = "uv run bandit --configfile=./tasks/_resources/check/lint/bandit --ini=./tasks/_resources/check/lint/bandit.src.ini -r src/webhooks"
+
+["package:src:webhooks:lint:pydocstyle"]
+hide = true
+sources = ["src/webhooks/**/*.py"]
+outputs = { auto = true }
+run = "uv run pydocstyle --config=./tasks/_resources/check/lint/pydocstyle src/webhooks"
+
+["package:src:webhooks:lint"]
+description = "Check src/webhooks module"
+depends = ["package:src:webhooks:lint:*"]
+run = "true"
+
+["package:src:webhooks:test"]
+description = "Run tests"
+run = """
+cd src/webhooks
+python -m pytest tests $@
+"""
+
+["package:src:webhooks:audit:pip-audit"]
+hide = true
+run = '''
+#!/usr/bin/env bash
+set -e -o pipefail
+cd src/webhooks
+uv run pip-audit --disable-pip -r <(uv export --format requirements.txt --all-groups)
+'''
+
+["package:src:webhooks:audit"]
+description = "Audit src/webhooks module"
+depends = ["package:src:webhooks:audit:*"]
+run = "true"
+
+["package:src:webhooks:libyear:libyear-toml"]
+hide = true
+run = "libyear toml src/webhooks/pyproject.toml"
+
+["package:src:webhooks:libyear"]
+description = "Check src/webhooks libyear"
+depends = ["package:src:webhooks:libyear:*"]
+run = "true"

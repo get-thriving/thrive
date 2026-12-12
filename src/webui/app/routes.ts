@@ -122,6 +122,22 @@ export default [
       "lifecycle/login/local/login",
       "routes/app/lifecycle/login/local/login.tsx",
     ),
+    route(
+      "public/store/self-hosted",
+      "routes/app/public/store/self-hosted.tsx",
+    ),
+    route(
+      "public/store/self-hosted/success",
+      "routes/app/public/store/self-hosted-success.tsx",
+    ),
+    route(
+      "public/store/self-hosted/license",
+      "routes/app/public/store/self-hosted-license.tsx",
+    ),
+    route(
+      "public/store/self-hosted/manage",
+      "routes/app/public/store/self-hosted-manage.tsx",
+    ),
     route("oauth/authorize", "routes/app/oauth/authorize.tsx"),
     route("pick-server", "routes/app/pick-server.tsx"),
     route("lifecycle/logout", "routes/app/lifecycle/logout.tsx"),
@@ -397,7 +413,9 @@ export default [
       route("settings", "routes/app/workspace/settings.tsx"),
       route("admin", "routes/app/workspace/admin.tsx", [
         index("routes/app/workspace/admin/index.tsx"),
-        route("license", "routes/app/workspace/admin/license.tsx"),
+        route("license", "routes/app/workspace/admin/license.tsx", [
+          route(":id", "routes/app/workspace/admin/license/$id.tsx"),
+        ]),
         route("users", "routes/app/workspace/admin/users.tsx", [
           route("invite", "routes/app/workspace/admin/users/invite.tsx"),
           route(
@@ -406,6 +424,13 @@ export default [
           ),
           route(":id", "routes/app/workspace/admin/users/$id.tsx"),
         ]),
+      ]),
+      route("billing", "routes/app/workspace/billing.tsx", [
+        route(
+          "subscriptions/:id",
+          "routes/app/workspace/billing/subscriptions/$id.tsx",
+        ),
+        route("invoices/:id", "routes/app/workspace/billing/invoices/$id.tsx"),
       ]),
       route("account", "routes/app/workspace/account.tsx", [
         route("password", "routes/app/workspace/account/password.tsx"),

@@ -2,6 +2,7 @@
 
 from .accept_access_to_entity_args import AcceptAccessToEntityArgs
 from .accept_access_to_entity_result import AcceptAccessToEntityResult
+from .access import Access
 from .access_domain import AccessDomain
 from .access_grant import AccessGrant
 from .access_invite import AccessInvite
@@ -12,6 +13,7 @@ from .access_request import AccessRequest
 from .access_request_load_args import AccessRequestLoadArgs
 from .access_request_load_result import AccessRequestLoadResult
 from .access_request_status import AccessRequestStatus
+from .access_state import AccessState
 from .access_status import AccessStatus
 from .access_status_reason import AccessStatusReason
 from .achieved_time_and_effort_summary import AchievedTimeAndEffortSummary
@@ -46,6 +48,10 @@ from .admin_find_users_result import AdminFindUsersResult
 from .admin_invite_summary import AdminInviteSummary
 from .admin_load_invite_args import AdminLoadInviteArgs
 from .admin_load_invite_result import AdminLoadInviteResult
+from .admin_load_license_args import AdminLoadLicenseArgs
+from .admin_load_license_info_args import AdminLoadLicenseInfoArgs
+from .admin_load_license_info_result import AdminLoadLicenseInfoResult
+from .admin_load_license_result import AdminLoadLicenseResult
 from .admin_load_user_args import AdminLoadUserArgs
 from .admin_load_user_result import AdminLoadUserResult
 from .admin_remove_user_args import AdminRemoveUserArgs
@@ -144,6 +150,7 @@ from .big_plan_update_result import BigPlanUpdateResult
 from .big_plan_work_summary import BigPlanWorkSummary
 from .big_screen_home_tab_widget_placement import BigScreenHomeTabWidgetPlacement
 from .big_screen_home_tab_widget_placement_kind import BigScreenHomeTabWidgetPlacementKind
+from .billing_interval import BillingInterval
 from .bulleted_list_block import BulletedListBlock
 from .bulleted_list_block_kind import BulletedListBlockKind
 from .calendar_events_entries import CalendarEventsEntries
@@ -181,6 +188,7 @@ from .chapter_update_result import ChapterUpdateResult
 from .checklist_block import ChecklistBlock
 from .checklist_block_kind import ChecklistBlockKind
 from .checklist_item import ChecklistItem
+from .checkout_destination import CheckoutDestination
 from .chore import Chore
 from .chore_archive_args import ChoreArchiveArgs
 from .chore_collection import ChoreCollection
@@ -265,6 +273,7 @@ from .collaboration_entry import CollaborationEntry
 from .collaboration_invite_entry import CollaborationInviteEntry
 from .collaboration_request_entry import CollaborationRequestEntry
 from .color_scheme import ColorScheme
+from .commerce_domain import CommerceDomain
 from .contact import Contact
 from .contact_archive_args import ContactArchiveArgs
 from .contact_create_args import ContactCreateArgs
@@ -281,15 +290,24 @@ from .contact_remove_args import ContactRemoveArgs
 from .contact_update_args import ContactUpdateArgs
 from .contact_update_args_name import ContactUpdateArgsName
 from .contact_update_result import ContactUpdateResult
+from .create_checkout_session_args import CreateCheckoutSessionArgs
+from .create_checkout_session_result import CreateCheckoutSessionResult
 from .create_email_task_for_test_args import CreateEmailTaskForTestArgs
 from .create_email_task_for_test_result import CreateEmailTaskForTestResult
 from .create_email_verification_attempt_args import CreateEmailVerificationAttemptArgs
+from .create_invoice_page_args import CreateInvoicePageArgs
+from .create_invoice_page_result import CreateInvoicePageResult
+from .create_portal_session_args import CreatePortalSessionArgs
+from .create_portal_session_result import CreatePortalSessionResult
 from .create_slack_task_for_test_args import CreateSlackTaskForTestArgs
 from .create_slack_task_for_test_result import CreateSlackTaskForTestResult
+from .create_test_clock_customer_args import CreateTestClockCustomerArgs
+from .create_test_clock_customer_result import CreateTestClockCustomerResult
 from .crm_backfill_do_all_args import CrmBackfillDoAllArgs
 from .crm_domain import CRMDomain
 from .crm_entity_indexing_record import CRMEntityIndexingRecord
 from .crm_upsert_result import CrmUpsertResult
+from .customer_summary import CustomerSummary
 from .difficulty import Difficulty
 from .dir_ import Dir
 from .dir_archive_args import DirArchiveArgs
@@ -335,6 +353,8 @@ from .docs_find_shared_doc_entry import DocsFindSharedDocEntry
 from .docs_find_shared_result import DocsFindSharedResult
 from .docs_help_subject import DocsHelpSubject
 from .eisen import Eisen
+from .email_my_license_args import EmailMyLicenseArgs
+from .email_my_license_result import EmailMyLicenseResult
 from .email_task import EmailTask
 from .email_task_archive_args import EmailTaskArchiveArgs
 from .email_task_archive_service_result import EmailTaskArchiveServiceResult
@@ -580,6 +600,11 @@ from .invite_status import InviteStatus
 from .invite_users_to_entity_args import InviteUsersToEntityArgs
 from .invite_users_to_entity_result import InviteUsersToEntityResult
 from .invocation_history_entry import InvocationHistoryEntry
+from .invoice_load_args import InvoiceLoadArgs
+from .invoice_load_result import InvoiceLoadResult
+from .invoice_summary import InvoiceSummary
+from .issue_manual_license_args import IssueManualLicenseArgs
+from .issue_manual_license_result import IssueManualLicenseResult
 from .journal import Journal
 from .journal_archive_args import JournalArchiveArgs
 from .journal_change_time_config_args import JournalChangeTimeConfigArgs
@@ -642,6 +667,7 @@ from .jupiter_archival_reason import JupiterArchivalReason
 from .jupiter_archive_crown_entity_args import JupiterArchiveCrownEntityArgs
 from .jupiter_archive_leaf_support_entity_args import JupiterArchiveLeafSupportEntityArgs
 from .jupiter_auth_provider import JupiterAuthProvider
+from .jupiter_commerce_backend import JupiterCommerceBackend
 from .jupiter_create_crown_entity_args import JupiterCreateCrownEntityArgs
 from .jupiter_create_leaf_support_entity_args import JupiterCreateLeafSupportEntityArgs
 from .jupiter_crm_backend import JupiterCrmBackend
@@ -665,6 +691,13 @@ from .key_big_plans_progress_home_widget_properties_kind import KeyBigPlansProgr
 from .key_habits_streaks_home_widget_properties import KeyHabitsStreaksHomeWidgetProperties
 from .key_habits_streaks_home_widget_properties_kind import KeyHabitsStreaksHomeWidgetPropertiesKind
 from .keyboard_action import KeyboardAction
+from .license_channel import LicenseChannel
+from .license_domain import LicenseDomain
+from .license_file import LicenseFile
+from .license_holder_kind import LicenseHolderKind
+from .license_source import LicenseSource
+from .license_status import LicenseStatus
+from .license_summary import LicenseSummary
 from .life_plan import LifePlan
 from .life_plan_eval_approach import LifePlanEvalApproach
 from .life_plan_eval_task_generation_in_advance_days import LifePlanEvalTaskGenerationInAdvanceDays
@@ -705,8 +738,16 @@ from .link_google_native_args import LinkGoogleNativeArgs
 from .list_item import ListItem
 from .load_access_grant_args import LoadAccessGrantArgs
 from .load_access_grant_result import LoadAccessGrantResult
+from .load_billing_args import LoadBillingArgs
+from .load_billing_result import LoadBillingResult
 from .load_progress_reporter_token_args import LoadProgressReporterTokenArgs
 from .load_progress_reporter_token_result import LoadProgressReporterTokenResult
+from .load_self_hosted_checkout_result_args import LoadSelfHostedCheckoutResultArgs
+from .load_self_hosted_checkout_result_result import LoadSelfHostedCheckoutResultResult
+from .load_self_hosted_portal_args import LoadSelfHostedPortalArgs
+from .load_self_hosted_portal_result import LoadSelfHostedPortalResult
+from .load_sent_emails_args import LoadSentEmailsArgs
+from .load_sent_emails_result import LoadSentEmailsResult
 from .load_top_level_info_args import LoadTopLevelInfoArgs
 from .load_top_level_info_result import LoadTopLevelInfoResult
 from .load_top_level_info_result_default_user_feature_flags import LoadTopLevelInfoResultDefaultUserFeatureFlags
@@ -923,6 +964,7 @@ from .planned_time_and_effort_summary_activities_by_feasability import (
 )
 from .planned_time_and_effort_summary_hours_by_feasability import PlannedTimeAndEffortSummaryHoursByFeasability
 from .planned_time_and_effort_summary_score_by_feasability import PlannedTimeAndEffortSummaryScoreByFeasability
+from .price_lookup_key import PriceLookupKey
 from .principal_type import PrincipalType
 from .prm import PRM
 from .promote_to_admin_args import PromoteToAdminArgs
@@ -945,6 +987,8 @@ from .push_generation_extra_info import PushGenerationExtraInfo
 from .push_integration_group import PushIntegrationGroup
 from .quote_block import QuoteBlock
 from .quote_block_kind import QuoteBlockKind
+from .receive_stripe_webhook_args import ReceiveStripeWebhookArgs
+from .receive_stripe_webhook_result import ReceiveStripeWebhookResult
 from .record_score_result import RecordScoreResult
 from .recurring_task_gen_params import RecurringTaskGenParams
 from .recurring_task_period import RecurringTaskPeriod
@@ -1068,6 +1112,9 @@ from .search_mutation_log_record import SearchMutationLogRecord
 from .search_mutation_log_status import SearchMutationLogStatus
 from .search_mutation_requeue_do_all_args import SearchMutationRequeueDoAllArgs
 from .search_result import SearchResult
+from .self_hosted_checkout_state import SelfHostedCheckoutState
+from .sent_message import SentMessage
+from .sent_message_attachment import SentMessageAttachment
 from .slack_task import SlackTask
 from .slack_task_archive_args import SlackTaskArchiveArgs
 from .slack_task_archive_service_result import SlackTaskArchiveServiceResult
@@ -1132,15 +1179,24 @@ from .smart_list_update_args import SmartListUpdateArgs
 from .smart_list_update_args_icon import SmartListUpdateArgsIcon
 from .smart_list_update_args_name import SmartListUpdateArgsName
 from .smart_list_update_result import SmartListUpdateResult
+from .start_self_hosted_checkout_args import StartSelfHostedCheckoutArgs
+from .start_self_hosted_checkout_result import StartSelfHostedCheckoutResult
 from .stats_do_all_args import StatsDoAllArgs
 from .stats_do_args import StatsDoArgs
 from .stats_load_runs_args import StatsLoadRunsArgs
 from .stats_load_runs_result import StatsLoadRunsResult
 from .stats_log import StatsLog
 from .stats_log_entry import StatsLogEntry
+from .stripe_event_type import StripeEventType
+from .stripe_webhook_outcome import StripeWebhookOutcome
+from .subscription_load_args import SubscriptionLoadArgs
+from .subscription_load_result import SubscriptionLoadResult
+from .subscription_status import SubscriptionStatus
+from .subscription_summary import SubscriptionSummary
 from .suggested_date import SuggestedDate
 from .sync_apple_user_data_do_all_args import SyncAppleUserDataDoAllArgs
 from .sync_google_user_data_do_all_args import SyncGoogleUserDataDoAllArgs
+from .sync_subscriptions_args import SyncSubscriptionsArgs
 from .sync_target import SyncTarget
 from .table_block import TableBlock
 from .table_block_kind import TableBlockKind
@@ -1359,6 +1415,8 @@ from .travel_wish_update_result import TravelWishUpdateResult
 from .unlink_auth_method_args import UnlinkAuthMethodArgs
 from .update_grant_for_entity_args import UpdateGrantForEntityArgs
 from .update_grant_for_entity_result import UpdateGrantForEntityResult
+from .upload_license_args import UploadLicenseArgs
+from .upload_license_result import UploadLicenseResult
 from .user import User
 from .user_auth_method import UserAuthMethod
 from .user_avatar_clear_args import UserAvatarClearArgs
@@ -1470,6 +1528,7 @@ from .workspace_update_result import WorkspaceUpdateResult
 __all__ = (
     "AcceptAccessToEntityArgs",
     "AcceptAccessToEntityResult",
+    "Access",
     "AccessDomain",
     "AccessGrant",
     "AccessInvite",
@@ -1480,6 +1539,7 @@ __all__ = (
     "AccessRequestLoadArgs",
     "AccessRequestLoadResult",
     "AccessRequestStatus",
+    "AccessState",
     "AccessStatus",
     "AccessStatusReason",
     "AchievedTimeAndEffortSummary",
@@ -1504,6 +1564,10 @@ __all__ = (
     "AdminInviteSummary",
     "AdminLoadInviteArgs",
     "AdminLoadInviteResult",
+    "AdminLoadLicenseArgs",
+    "AdminLoadLicenseInfoArgs",
+    "AdminLoadLicenseInfoResult",
+    "AdminLoadLicenseResult",
     "AdminLoadUserArgs",
     "AdminLoadUserResult",
     "AdminRemoveUserArgs",
@@ -1602,6 +1666,7 @@ __all__ = (
     "BigPlanWorkSummary",
     "BigScreenHomeTabWidgetPlacement",
     "BigScreenHomeTabWidgetPlacementKind",
+    "BillingInterval",
     "BulletedListBlock",
     "BulletedListBlockKind",
     "CalendarEventsEntries",
@@ -1639,6 +1704,7 @@ __all__ = (
     "ChecklistBlock",
     "ChecklistBlockKind",
     "ChecklistItem",
+    "CheckoutDestination",
     "Chore",
     "ChoreArchiveArgs",
     "ChoreCollection",
@@ -1723,6 +1789,7 @@ __all__ = (
     "CollaborationInviteEntry",
     "CollaborationRequestEntry",
     "ColorScheme",
+    "CommerceDomain",
     "Contact",
     "ContactArchiveArgs",
     "ContactCreateArgs",
@@ -1739,15 +1806,24 @@ __all__ = (
     "ContactUpdateArgs",
     "ContactUpdateArgsName",
     "ContactUpdateResult",
+    "CreateCheckoutSessionArgs",
+    "CreateCheckoutSessionResult",
     "CreateEmailTaskForTestArgs",
     "CreateEmailTaskForTestResult",
     "CreateEmailVerificationAttemptArgs",
+    "CreateInvoicePageArgs",
+    "CreateInvoicePageResult",
+    "CreatePortalSessionArgs",
+    "CreatePortalSessionResult",
     "CreateSlackTaskForTestArgs",
     "CreateSlackTaskForTestResult",
+    "CreateTestClockCustomerArgs",
+    "CreateTestClockCustomerResult",
     "CrmBackfillDoAllArgs",
     "CRMDomain",
     "CRMEntityIndexingRecord",
     "CrmUpsertResult",
+    "CustomerSummary",
     "Difficulty",
     "Dir",
     "DirArchiveArgs",
@@ -1793,6 +1869,8 @@ __all__ = (
     "DocUpdateArgsParentDirRefId",
     "DocUpdateResult",
     "Eisen",
+    "EmailMyLicenseArgs",
+    "EmailMyLicenseResult",
     "EmailTask",
     "EmailTaskArchiveArgs",
     "EmailTaskArchiveServiceResult",
@@ -2038,6 +2116,11 @@ __all__ = (
     "InviteUsersToEntityArgs",
     "InviteUsersToEntityResult",
     "InvocationHistoryEntry",
+    "InvoiceLoadArgs",
+    "InvoiceLoadResult",
+    "InvoiceSummary",
+    "IssueManualLicenseArgs",
+    "IssueManualLicenseResult",
     "Journal",
     "JournalArchiveArgs",
     "JournalChangeTimeConfigArgs",
@@ -2096,6 +2179,7 @@ __all__ = (
     "JupiterArchiveCrownEntityArgs",
     "JupiterArchiveLeafSupportEntityArgs",
     "JupiterAuthProvider",
+    "JupiterCommerceBackend",
     "JupiterCreateCrownEntityArgs",
     "JupiterCreateLeafSupportEntityArgs",
     "JupiterCrmBackend",
@@ -2119,6 +2203,13 @@ __all__ = (
     "KeyboardAction",
     "KeyHabitsStreaksHomeWidgetProperties",
     "KeyHabitsStreaksHomeWidgetPropertiesKind",
+    "LicenseChannel",
+    "LicenseDomain",
+    "LicenseFile",
+    "LicenseHolderKind",
+    "LicenseSource",
+    "LicenseStatus",
+    "LicenseSummary",
     "LifePlan",
     "LifePlanEvalApproach",
     "LifePlanEvalTaskGenerationInAdvanceDays",
@@ -2149,8 +2240,16 @@ __all__ = (
     "ListItem",
     "LoadAccessGrantArgs",
     "LoadAccessGrantResult",
+    "LoadBillingArgs",
+    "LoadBillingResult",
     "LoadProgressReporterTokenArgs",
     "LoadProgressReporterTokenResult",
+    "LoadSelfHostedCheckoutResultArgs",
+    "LoadSelfHostedCheckoutResultResult",
+    "LoadSelfHostedPortalArgs",
+    "LoadSelfHostedPortalResult",
+    "LoadSentEmailsArgs",
+    "LoadSentEmailsResult",
     "LoadTopLevelInfoArgs",
     "LoadTopLevelInfoResult",
     "LoadTopLevelInfoResultDefaultUserFeatureFlags",
@@ -2363,6 +2462,7 @@ __all__ = (
     "PlannedTimeAndEffortSummaryActivitiesByFeasability",
     "PlannedTimeAndEffortSummaryHoursByFeasability",
     "PlannedTimeAndEffortSummaryScoreByFeasability",
+    "PriceLookupKey",
     "PrincipalType",
     "PRM",
     "PromoteToAdminArgs",
@@ -2385,6 +2485,8 @@ __all__ = (
     "PushIntegrationGroup",
     "QuoteBlock",
     "QuoteBlockKind",
+    "ReceiveStripeWebhookArgs",
+    "ReceiveStripeWebhookResult",
     "RecordScoreResult",
     "RecurringTaskGenParams",
     "RecurringTaskPeriod",
@@ -2504,6 +2606,9 @@ __all__ = (
     "SearchMutationLogStatus",
     "SearchMutationRequeueDoAllArgs",
     "SearchResult",
+    "SelfHostedCheckoutState",
+    "SentMessage",
+    "SentMessageAttachment",
     "SlackTask",
     "SlackTaskArchiveArgs",
     "SlackTaskArchiveServiceResult",
@@ -2566,15 +2671,24 @@ __all__ = (
     "SmartListUpdateArgsIcon",
     "SmartListUpdateArgsName",
     "SmartListUpdateResult",
+    "StartSelfHostedCheckoutArgs",
+    "StartSelfHostedCheckoutResult",
     "StatsDoAllArgs",
     "StatsDoArgs",
     "StatsLoadRunsArgs",
     "StatsLoadRunsResult",
     "StatsLog",
     "StatsLogEntry",
+    "StripeEventType",
+    "StripeWebhookOutcome",
+    "SubscriptionLoadArgs",
+    "SubscriptionLoadResult",
+    "SubscriptionStatus",
+    "SubscriptionSummary",
     "SuggestedDate",
     "SyncAppleUserDataDoAllArgs",
     "SyncGoogleUserDataDoAllArgs",
+    "SyncSubscriptionsArgs",
     "SyncTarget",
     "TableBlock",
     "TableBlockKind",
@@ -2787,6 +2901,8 @@ __all__ = (
     "UnlinkAuthMethodArgs",
     "UpdateGrantForEntityArgs",
     "UpdateGrantForEntityResult",
+    "UploadLicenseArgs",
+    "UploadLicenseResult",
     "User",
     "UserAuthMethod",
     "UserAvatarClearArgs",

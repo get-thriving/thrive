@@ -9,7 +9,7 @@
   "homepage": "https://get-thriving.com",
   "repository": "https://github.com/get-thriving/thrive",
   "documentation": "https://docs.get-thriving.com",
-  "license": "MIT",
+  "license": "Elastic-2.0",
   "readme": "README.md",
   "type": "module",
   "dependencies": {

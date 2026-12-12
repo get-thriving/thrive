@@ -65,7 +65,7 @@ These Terms are governed by and construed in accordance with the laws of [Your J
 
 If you have any questions or concerns about these Terms, please contact us at:
 
-horia@get-thriving.com
+mike@get-thriving.com
 
 ---
 

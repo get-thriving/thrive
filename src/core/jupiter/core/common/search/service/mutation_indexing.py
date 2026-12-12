@@ -31,7 +31,7 @@ from jupiter.framework.base.mutation_id import MutationId
 from jupiter.framework.concepts.registry import ConceptRegistry
 from jupiter.framework.entity import CrownEntity, StubEntity
 from jupiter.framework.mutation_inovcation.entity_event import MutationEntityEvent
-from jupiter.framework.mutation_inovcation.recorder import MutationInvocationRecorder
+from jupiter.framework.mutation_inovcation.reader import MutationInvocationReader
 from jupiter.framework.realm.realm import RealmCodecRegistry
 from jupiter.framework.time_provider import TimeProvider
 
@@ -91,7 +91,7 @@ class SearchIndexingForMutationService:
     _concept_registry: Final[ConceptRegistry]
     _realm_codec_registry: Final[RealmCodecRegistry]
     _time_provider: Final[TimeProvider]
-    _invocation_recorder: Final[MutationInvocationRecorder]
+    _invocation_reader: Final[MutationInvocationReader]
 
     def __init__(
         self,
@@ -99,21 +99,19 @@ class SearchIndexingForMutationService:
         concept_registry: ConceptRegistry,
         realm_codec_registry: RealmCodecRegistry,
         time_provider: TimeProvider,
-        invocation_recorder: MutationInvocationRecorder,
+        invocation_reader: MutationInvocationReader,
     ) -> None:
         """Constructor."""
         self._ports = ports
         self._concept_registry = concept_registry
         self._realm_codec_registry = realm_codec_registry
         self._time_provider = time_provider
-        self._invocation_recorder = invocation_recorder
+        self._invocation_reader = invocation_reader
 
     async def apply_for_mutation(self, mutation_id: MutationId) -> None:
         """Mirror the search follow-up enqueued by :meth:`JupiterLoggedInMutationUseCase._perform_pre_mutation_work`."""
-        all_events = (
-            await self._invocation_recorder.find_all_entity_events_for_mutation(
-                mutation_id,
-            )
+        all_events = await self._invocation_reader.find_all_entity_events_for_mutation(
+            mutation_id,
         )
         if len(all_events) == 0:
             return

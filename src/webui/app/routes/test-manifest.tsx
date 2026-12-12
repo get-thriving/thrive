@@ -18,5 +18,9 @@ export async function loader() {
     authStrategy: GLOBAL_PROPERTIES.authProvider,
     emailVerificationStrategy: GLOBAL_PROPERTIES.emailVerificationStrategy,
     locationResolver: GLOBAL_PROPERTIES.locationResolver,
+    // For the tests that only make sense on an instance that sells, as the ones
+    // that go through Stripe's pages.
+    hosting: GLOBAL_PROPERTIES.hosting,
+    commerceBackend: GLOBAL_PROPERTIES.commerceBackend,
   });
 }

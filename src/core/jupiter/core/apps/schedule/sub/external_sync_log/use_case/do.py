@@ -33,6 +33,9 @@ class ScheduleExternalSyncDoUseCase(
 ):
     """The command for doing a sync."""
 
+    # It makes new things for the user, which needs a license in force.
+    requires_license = True
+
     async def _perform_mutation(
         self,
         progress_reporter: ProgressReporter,

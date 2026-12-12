@@ -4,7 +4,7 @@
   "private": true,
   "description": "Thrive is a small tool for _life planning_.",
   "author": "Mike Bestcat <mike@get-thriving.com>",
-  "license": "MIT",
+  "license": "Elastic-2.0",
   "homepage": "https://get-thriving.com",
   "readme": "README.md",
   "repository": "https://github.com/get-thriving/thrive",

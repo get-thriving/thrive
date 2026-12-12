@@ -59,6 +59,15 @@ const LANDING_LINKS = {
   communityUrl: requiredSetting("COMMUNITY_URL"),
   sourceUrl: requiredSetting("SOURCE_URL"),
   supportEmail: requiredSetting("SUPPORT_EMAIL"),
+  linkTermsUrl: requiredSetting("LINK_TERMS_URL"),
+  linkPrivacyUrl: requiredSetting("LINK_PRIVACY_URL"),
+  linkRefundsUrl: requiredSetting("LINK_REFUNDS_URL"),
+};
+
+const LANDING_COMPANY = {
+  name: requiredSetting("COMPANY_NAME"),
+  id: requiredSetting("COMPANY_ID"),
+  address: requiredSetting("COMPANY_ADDRESS"),
 };
 
 export default defineConfig({
@@ -69,6 +78,7 @@ export default defineConfig({
   },
   define: {
     __LANDING_LINKS__: JSON.stringify(LANDING_LINKS),
+    __LANDING_COMPANY__: JSON.stringify(LANDING_COMPANY),
   },
   resolve: {
     alias: [

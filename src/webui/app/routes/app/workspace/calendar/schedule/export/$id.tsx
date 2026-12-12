@@ -24,6 +24,7 @@ import { parseForm, parseParams } from "zodix";
 import { EntityNoteEditor } from "@jupiter/core/infra/component/entity-note-editor";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
+import { PUBLIC_SCHEDULE_EXPORT_PATH } from "@jupiter/core/infra/routes";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import {
   ActionSingle,
@@ -190,7 +191,7 @@ export default function ScheduleExportViewOne() {
     navigation.state === "idle" && !loaderData.scheduleExport.archived;
   const externalId =
     (loaderData.scheduleExport as { external_id?: string }).external_id ?? "";
-  const externalCalendarUrl = `${serviceProperties.webUiUrl}/app/public/schedule/export/${externalId}`;
+  const externalCalendarUrl = `${serviceProperties.webUiUrl}${PUBLIC_SCHEDULE_EXPORT_PATH}/${externalId}`;
 
   async function copyExternalCalendarUrl() {
     await navigator.clipboard.writeText(externalCalendarUrl);

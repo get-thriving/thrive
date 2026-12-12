@@ -12,6 +12,7 @@ import { AuthService } from './services/AuthService';
 import { BigPlansService } from './services/BigPlansService';
 import { CalendarService } from './services/CalendarService';
 import { ChoresService } from './services/ChoresService';
+import { CommerceService } from './services/CommerceService';
 import { ContactsService } from './services/ContactsService';
 import { DocsService } from './services/DocsService';
 import { GcService } from './services/GcService';
@@ -22,6 +23,7 @@ import { ImagesService } from './services/ImagesService';
 import { InboxTasksService } from './services/InboxTasksService';
 import { InfraService } from './services/InfraService';
 import { JournalsService } from './services/JournalsService';
+import { LicenseService } from './services/LicenseService';
 import { LifePlanService } from './services/LifePlanService';
 import { LocationsService } from './services/LocationsService';
 import { McpKeyService } from './services/McpKeyService';
@@ -54,6 +56,7 @@ export class ApiClient {
     public readonly bigPlans: BigPlansService;
     public readonly calendar: CalendarService;
     public readonly chores: ChoresService;
+    public readonly commerce: CommerceService;
     public readonly contacts: ContactsService;
     public readonly docs: DocsService;
     public readonly gc: GcService;
@@ -64,6 +67,7 @@ export class ApiClient {
     public readonly inboxTasks: InboxTasksService;
     public readonly infra: InfraService;
     public readonly journals: JournalsService;
+    public readonly license: LicenseService;
     public readonly lifePlan: LifePlanService;
     public readonly locations: LocationsService;
     public readonly mcpKey: McpKeyService;
@@ -107,6 +111,7 @@ export class ApiClient {
         this.bigPlans = new BigPlansService(this.request);
         this.calendar = new CalendarService(this.request);
         this.chores = new ChoresService(this.request);
+        this.commerce = new CommerceService(this.request);
         this.contacts = new ContactsService(this.request);
         this.docs = new DocsService(this.request);
         this.gc = new GcService(this.request);
@@ -117,6 +122,7 @@ export class ApiClient {
         this.inboxTasks = new InboxTasksService(this.request);
         this.infra = new InfraService(this.request);
         this.journals = new JournalsService(this.request);
+        this.license = new LicenseService(this.request);
         this.lifePlan = new LifePlanService(this.request);
         this.locations = new LocationsService(this.request);
         this.mcpKey = new McpKeyService(this.request);

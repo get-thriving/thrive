@@ -113,7 +113,7 @@ class GetEntityMutationHistoryUseCase(
                 )
 
         all_events = (
-            await self._invocation_recorder.find_all_entity_events_by_timestamp_desc(
+            await self._invocation_reader.find_all_entity_events_by_timestamp_desc(
                 args.entity_type.value,
                 args.entity_ref_id,
             )
@@ -121,7 +121,7 @@ class GetEntityMutationHistoryUseCase(
 
         for linked_type_name, linked_ref_id in linked_support_entities:
             all_events.extend(
-                await self._invocation_recorder.find_all_entity_events_by_timestamp_desc(
+                await self._invocation_reader.find_all_entity_events_by_timestamp_desc(
                     linked_type_name,
                     linked_ref_id,
                 )
@@ -130,7 +130,7 @@ class GetEntityMutationHistoryUseCase(
         all_events.sort(key=lambda e: e.timestamp, reverse=True)
 
         all_mutations: list[MutationInvocationRecord] = (
-            await self._invocation_recorder.find_all_invocation_records(
+            await self._invocation_reader.find_all_invocation_records(
                 list({m.mutation_id for m in all_events})
             )
         )

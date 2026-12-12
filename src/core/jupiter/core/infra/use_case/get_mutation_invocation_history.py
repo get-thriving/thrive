@@ -86,7 +86,7 @@ class GetMutationInvocationHistoryUseCase(
         context_str = context.as_str()
 
         records, total_cnt = (
-            await self._invocation_recorder.find_all_invocation_records_by_context_str(
+            await self._invocation_reader.find_all_invocation_records_by_context_str(
                 context_str,
                 retrieve_offset,
                 retrieve_limit,

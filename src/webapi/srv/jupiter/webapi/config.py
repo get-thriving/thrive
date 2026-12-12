@@ -22,7 +22,9 @@ from jupiter.core.application.use_case.login_local import (
 )
 from jupiter.core.auth.sub.local.password_plain import PasswordPlainWebDecoder
 from jupiter.core.backend_blend import (
+    JupiterCommerceBackend,
     JupiterCrmBackend,
+    JupiterLocationResolver,
     JupiterTelemetry,
     JupiterWebApiEmailSender,
     JupiterWebApiSearchBackend,
@@ -32,6 +34,7 @@ from jupiter.core.common.email_address import EmailAddress, EmailAddressDatabase
 from jupiter.core.common.sub.images.sub.image.image_store_properties import (
     ImageStoreProperties,
 )
+from jupiter.core.common.url import URL, URLDatabaseDecoder
 from jupiter.core.config import (
     JupiterComponentProperties,
     JupiterGlobalProperties,
@@ -129,6 +132,18 @@ class JupiterWebApiProperties(ServiceProperties):
     resend_api_key: str
     resend_from_email: EmailAddress
     google_maps_api_key: str
+    # Stripe's secret key, and the signing secret of the webhook endpoint. Both
+    # are only used when `COMMERCE=stripe`.
+    stripe_api_key: str
+    stripe_webhook_secret: str
+    # The login page of Stripe's customer portal, where a self-hosted buyer, who
+    # has no account here, goes to manage their subscription. Left out of the
+    # license emails when it isn't set.
+    stripe_portal_login_url: URL | None
+    # Whether Stripe is the merchant of record of what is sold (Managed Payments).
+    # It is activated per Stripe account, so a sandbox that hasn't got it works
+    # with this off.
+    stripe_managed_payments: bool
 
     @property
     def sync_sqlite_db_url(self) -> str:
@@ -137,8 +152,15 @@ class JupiterWebApiProperties(ServiceProperties):
         return self.sqlite_db_url.replace("sqlite+aiosqlite", "sqlite+pysqlite")
 
 
-def build_web_api_properties() -> JupiterWebApiProperties:
-    """Build the web api properties from the environment."""
+def build_web_api_properties(
+    global_properties: JupiterGlobalProperties,
+) -> JupiterWebApiProperties:
+    """Build the web api properties from the environment.
+
+    The global properties are what decide which of the settings are needed, so
+    a setting that is needed and missing stops the process here, and what comes
+    out is something the ports can be built from without checking it again.
+    """
 
     def find_up_the_dir_tree(partial_path: Union[str, Path]) -> Path:
         last_here = None
@@ -204,6 +226,32 @@ def build_web_api_properties() -> JupiterWebApiProperties:
     resend_api_key = cast(str, os.getenv("RESEND_API_KEY", ""))
     resend_from_email = EmailAddress(cast(str, os.getenv("RESEND_FROM_EMAIL", "")))
     google_maps_api_key = cast(str, os.getenv("GOOGLE_MAPS_API_KEY", ""))
+    stripe_api_key = cast(str, os.getenv("STRIPE_API_KEY"))
+    stripe_webhook_secret = cast(str, os.getenv("STRIPE_WEBHOOK_SECRET"))
+    raw_portal_login_url = os.getenv("STRIPE_PORTAL_LOGIN_URL", "").strip()
+    stripe_portal_login_url = (
+        URLDatabaseDecoder().from_raw_str(raw_portal_login_url)
+        if raw_portal_login_url
+        else None
+    )
+    raw_managed_payments = os.getenv("STRIPE_MANAGED_PAYMENTS", "false")
+    if raw_managed_payments not in ("true", "false"):
+        raise Exception(
+            f"Invalid STRIPE_MANAGED_PAYMENTS '{raw_managed_payments}', "
+            "expected true or false"
+        )
+    stripe_managed_payments = raw_managed_payments == "true"
+
+    if global_properties.commerce_backend == JupiterCommerceBackend.STRIPE:
+        if not stripe_api_key:
+            raise Exception("STRIPE_API_KEY is required when COMMERCE=stripe")
+        if not stripe_webhook_secret:
+            raise Exception("STRIPE_WEBHOOK_SECRET is required when COMMERCE=stripe")
+    if global_properties.location_resolver == JupiterLocationResolver.GOOGLE_MAPS:
+        if not google_maps_api_key:
+            raise Exception(
+                "GOOGLE_MAPS_API_KEY is required when LOCATION_RESOLVER=google-maps"
+            )
 
     if not alembic_ini_path.is_absolute():
         alembic_ini_path = find_up_the_dir_tree(alembic_ini_path)
@@ -240,6 +288,10 @@ def build_web_api_properties() -> JupiterWebApiProperties:
         resend_api_key=resend_api_key,
         resend_from_email=resend_from_email,
         google_maps_api_key=google_maps_api_key,
+        stripe_api_key=stripe_api_key,
+        stripe_webhook_secret=stripe_webhook_secret,
+        stripe_portal_login_url=stripe_portal_login_url,
+        stripe_managed_payments=stripe_managed_payments,
     )
 
 
@@ -464,7 +516,7 @@ class JupiterWebApiAppForm(
             realm_codec_registry=self._realm_codec_registry,
             concept_registry=self._concept_registry,
             auth_token_stamper=self._auth_token_stamper,
-            invocation_recorder=self._invocation_recorder,
+            invocation_reader=self._invocation_recorder,
             ports=self._ports,
         )
 

@@ -15,6 +15,7 @@ group "default" {
     "webapi-cron",
     "api",
     "mcp",
+    "webhooks",
     "cli",
     "docs",
     "webui",
@@ -55,6 +56,7 @@ target "webapi-cron" {
     cron = [
       "gc-do-all",
       "clear-abandoned-users-do-all",
+      "commerce-sync-do-all",
       "image-gc-do-all",
       "sync-google-user-data-do-all",
       "sync-apple-user-data-do-all",
@@ -89,6 +91,15 @@ target "mcp" {
   tags = [
     "jupiter/mcp:latest-${ARCH}",
     "jupiter/mcp:${VERSION}-${ARCH}",
+  ]
+}
+
+target "webhooks" {
+  inherits = ["_python"]
+  target   = "webhooks"
+  tags = [
+    "jupiter/webhooks:latest-${ARCH}",
+    "jupiter/webhooks:${VERSION}-${ARCH}",
   ]
 }
 
