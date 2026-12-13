@@ -7,6 +7,7 @@ const NAV_LINKS = [
   { label: "Features", href: "/#features" },
   { label: "Get Thrive", href: "/#get" },
   { label: "Self-host", href: "/#self-host" },
+  { label: "Pricing", href: "/#pricing" },
   { label: "Docs", href: landingLinks.docs },
   { label: "Discord", href: landingLinks.community },
   { label: "GitHub", href: landingLinks.source },

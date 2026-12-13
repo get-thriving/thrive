@@ -1,4 +1,5 @@
 import { landingLinks } from "~/landing-links";
+import { CLOUD_FROM, formatPrice, TRIAL_DAYS } from "~/plans";
 
 export function Hero() {
   return (
@@ -22,6 +23,10 @@ export function Hero() {
           </a>
         </div>
         <p className="hero-platforms">Web · macOS · iOS · Android · CLI</p>
+        <p className="hero-price">
+          Free for {TRIAL_DAYS} days, then from {formatPrice(CLOUD_FROM.price)}{" "}
+          a {CLOUD_FROM.per}. <a href="#pricing">See pricing</a>
+        </p>
       </div>
     </section>
   );

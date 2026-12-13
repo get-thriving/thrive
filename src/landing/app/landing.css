@@ -1092,6 +1092,76 @@ h2 {
   color: var(--strata-text-secondary);
 }
 
+/* ---- Pricing ---- */
+
+.pricing {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  padding-top: 96px;
+  padding-bottom: 40px;
+  scroll-margin-top: 16px;
+}
+
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
+}
+
+.plan h3 {
+  font-size: 20px;
+}
+
+.plan-price {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.plan-amount {
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.025em;
+}
+
+.plan-per {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--strata-text-faint);
+}
+
+.plan-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--strata-row-divider);
+  list-style: none;
+  font-size: 14px;
+  color: var(--strata-text-secondary);
+}
+
+.pricing-notes {
+  max-width: 80ch;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--strata-text-muted);
+}
+
+.pricing-notes a,
+.hero-price a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.hero-price {
+  font-size: 14px;
+  color: var(--strata-text-muted);
+}
+
 .terminal {
   display: flex;
   flex-direction: column;

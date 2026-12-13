@@ -22,6 +22,7 @@ export function SiteFooter() {
             <a href="/#features">Features</a>
             <a href="/#get">Get Thrive</a>
             <a href="/#self-host">Self-host</a>
+            <a href="/#pricing">Pricing</a>
             <a href={landingLinks.docs}>Docs</a>
           </nav>
           <nav aria-label="Community" className="footer-nav">
