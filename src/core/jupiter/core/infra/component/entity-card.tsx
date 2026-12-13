@@ -196,6 +196,7 @@ interface EntityLinkProps {
   light?: boolean;
   inline?: boolean;
   singleLine?: boolean;
+  dense?: boolean;
   // "intent" loads what the link points at once the pointer settles on it, so
   // opening it doesn't wait for a round trip - without loading everything the
   // pointer merely passes over on the way.
@@ -217,6 +218,7 @@ export function EntityLink(props: PropsWithChildren<EntityLinkProps>) {
         inline={props.inline === true ? "true" : "false"}
         light={props.light === true ? "true" : "false"}
         singleline={props.singleLine ? "true" : "false"}
+        dense={props.dense ? "true" : "false"}
       >
         {props.children}
       </StandardLink>

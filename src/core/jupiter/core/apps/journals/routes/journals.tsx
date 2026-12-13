@@ -1,38 +1,34 @@
 import { z } from "zod";
 import type {
-  JournalFindResultEntry,
-  JournalStats,
-  Tag,
   ADate,
-  Journal,
-  UserLight,
+  JournalFindResultEntry,
+  Tag,
 } from "@jupiter/webapi-client";
-import { RecurringTaskPeriod, DocsHelpSubject } from "@jupiter/webapi-client";
+import { DocsHelpSubject } from "@jupiter/webapi-client";
 import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import { Link } from "react-router";
 import { useContext } from "react";
-import { Button, Stack } from "@mui/material";
 import TuneIcon from "@mui/icons-material/Tune";
 import QuestionAnswerIcon from "@mui/icons-material/QuestionAnswer";
 
 import {
-  findJournalsThatAreActive,
-  sortJournalsNaturally,
-} from "#/core/apps/journals/root";
+  BY_YEAR_AND_MONTH,
+  buildPeriodTree,
+  periodHolds,
+  pickLatest,
+} from "#/core/common/period-tree";
+import { PeriodTreeView } from "#/core/common/component/period-tree-view";
+import { useOpenLatestBranch } from "#/core/infra/component/layout/use-open-latest-branch";
+import { UserLightChip } from "#/core/users/components/user-light-chip";
 import { EntityNoNothingCard } from "#/core/infra/component/entity-no-nothing-card";
 import { makeTrunkErrorBoundary } from "#/core/infra/component/error-boundary";
 import { NestingAwareBlock } from "#/core/infra/component/layout/nesting-aware-block";
 import { NestedOutlet } from "#/core/infra/component/layout/nested-outlet";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
-import { JournalCard } from "#/core/apps/journals/component/card";
-import { JournalStack } from "#/core/apps/journals/component/stack";
-import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
-import type { TopLevelInfo } from "#/core/infra/top-level-context";
 import {
   FilterManyOptions,
   SectionActions,
@@ -41,13 +37,14 @@ import {
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
+import { openLatestBranch } from "#/core/infra/open-latest-branch.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 import { strataTrunkLabel } from "#/core/infra/strata/strata-trunk-label";
 
 export const handle = {
   displayType: DisplayType.TRUNK,
-  strata: { size: "S", grow: true } satisfies StrataHandle,
+  strata: { size: "S" } satisfies StrataHandle,
   label: strataTrunkLabel,
 };
 
@@ -58,7 +55,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       allow_archived: false,
       include_notes: false,
       include_writing_tasks: false,
-      include_journal_stats: true,
+      include_journal_stats: false,
       include_tags: true,
     }),
     apiClient.journals.journalLoadSettings({}),
@@ -66,6 +63,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
       allow_archived: false,
     }),
   ]);
+
+  await openLatestBranch(request, apiClient, TRUNK_PATH, (today, userRefId) =>
+    latestJournalPath(response.entries, today, userRefId),
+  );
 
   return {
     entries: response.entries,
@@ -78,6 +79,27 @@ export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
 
 const PANEL_ID = "journals";
+const TRUNK_PATH = "/app/workspace/apps/journals";
+
+/** Where the latest journal is, the user's own first. */
+function latestJournalPath(
+  entries: Array<JournalFindResultEntry>,
+  today: ADate,
+  userRefId: string,
+): string | undefined {
+  const latest = pickLatest(
+    entries.map((entry) => ({
+      entity: entry,
+      period: entry.journal.period,
+      rightNow: entry.journal.right_now,
+    })),
+    today,
+    (entry) => entry.owner.ref_id === userRefId,
+  );
+  return latest === undefined
+    ? undefined
+    : `${TRUNK_PATH}/${latest.journal.ref_id}`;
+}
 
 const FILTERS = z.object({
   tags: z.array(z.string()).default([]),
@@ -87,68 +109,53 @@ export default function Journals() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
 
   const topLevelInfo = useContext(TopLevelInfoContext);
-  const isBigScreen = useBigScreen();
+  const today = topLevelInfo.today;
 
   const [{ tags: selectedTagsRefId }, setFilters] = useSectionFilters(
     PANEL_ID,
     FILTERS,
   );
 
-  const entries = loaderData.entries;
-  const entriesByRefId = new Map<string, JournalFindResultEntry>();
-  for (const entry of entries) {
-    entriesByRefId.set(entry.journal.ref_id, entry);
-  }
-
-  const activeJournals = findJournalsThatAreActive(
-    entries.map((e) => e.journal),
-    topLevelInfo.today,
-  );
-
-  function pickCurrentJournal(
-    period: RecurringTaskPeriod,
-  ): Journal | undefined {
-    const forPeriod = activeJournals.filter((j) => j.period === period);
-    return (
-      forPeriod.find(
-        (j) =>
-          entriesByRefId.get(j.ref_id)?.owner.ref_id ===
-          topLevelInfo.user.ref_id,
-      ) ?? forPeriod[0]
-    );
-  }
-
-  const yearJournal = pickCurrentJournal(RecurringTaskPeriod.YEARLY);
-  const quarterJournal = pickCurrentJournal(RecurringTaskPeriod.QUARTERLY);
-  const monthJournal = pickCurrentJournal(RecurringTaskPeriod.MONTHLY);
-  const weekJournal = pickCurrentJournal(RecurringTaskPeriod.WEEKLY);
-  const dayJournal = pickCurrentJournal(RecurringTaskPeriod.DAILY);
-
-  const sortedJournals = sortJournalsNaturally(
-    entries.map((e) => e.journal),
-  ).filter((journal) => {
+  const entries = loaderData.entries.filter((entry) => {
     if (selectedTagsRefId.length === 0) {
       return true;
     }
-    const entry = entriesByRefId.get(journal.ref_id);
-    return entry?.tags?.some((tag: Tag) =>
+    return entry.tags?.some((tag: Tag) =>
       selectedTagsRefId.includes(tag.ref_id),
     );
   });
-  const journalStatsByJournalRefId = new Map<string, JournalStats>();
-  const journalTagsByJournalRefId = new Map<string, Array<Tag>>();
-  const journalOwnersByJournalRefId = new Map<string, UserLight>();
-  for (const entry of entries) {
-    journalStatsByJournalRefId.set(entry.journal.ref_id, entry.journal_stats!);
-    journalTagsByJournalRefId.set(entry.journal.ref_id, entry.tags ?? []);
-    journalOwnersByJournalRefId.set(entry.journal.ref_id, entry.owner);
-  }
+  const filtered = selectedTagsRefId.length > 0;
+  const items = entries.map((entry) => ({
+    entity: entry,
+    period: entry.journal.period,
+    rightNow: entry.journal.right_now,
+  }));
+
+  // The periods asked for in the settings that have no journal for now yet,
+  // to make one for. Not while the list is filtered, where they'd be noise.
+  const missingNow = filtered
+    ? []
+    : loaderData.journalSettings.periods
+        .filter(
+          (period) =>
+            !loaderData.entries.some(
+              (entry) =>
+                entry.journal.period === period &&
+                periodHolds(period, entry.journal.right_now, today),
+            ),
+        )
+        .map((period) => ({ period, date: today }));
+  const tree = buildPeriodTree(items, missingNow, BY_YEAR_AND_MONTH);
+
+  useOpenLatestBranch(
+    latestJournalPath(loaderData.entries, today, topLevelInfo.user.ref_id),
+  );
 
   return (
     <EntityPanel
       kind="trunk"
       key={"journals"}
-      count={sortedJournals.length}
+      count={entries.length}
       returnLocation="/app/workspace"
       actions={
         <SectionActions
@@ -186,7 +193,7 @@ export default function Journals() {
       }
     >
       <NestingAwareBlock>
-        {sortedJournals.length === 0 && (
+        {entries.length === 0 && (
           <EntityNoNothingCard
             title="You Have To Start Somewhere"
             message="There are no journals to show. You can create a new journal."
@@ -195,195 +202,33 @@ export default function Journals() {
           />
         )}
 
-        <Stack direction={isBigScreen ? "row" : "column"} spacing={2}>
-          {loaderData.journalSettings.periods.includes(
-            RecurringTaskPeriod.YEARLY,
-          ) && (
-            <CurrentJournal
-              today={topLevelInfo.today}
-              period={RecurringTaskPeriod.YEARLY}
-              topLevelInfo={topLevelInfo}
-              journal={yearJournal}
-              journalStats={
-                yearJournal
-                  ? journalStatsByJournalRefId.get(yearJournal.ref_id)
-                  : undefined
-              }
-              owner={
-                yearJournal
-                  ? journalOwnersByJournalRefId.get(yearJournal.ref_id)
-                  : undefined
-              }
-              label="Yearly Journal"
-              tags={
-                yearJournal
-                  ? (journalTagsByJournalRefId.get(yearJournal.ref_id) ?? [])
-                  : []
-              }
+        <PeriodTreeView
+          id="journals-tree"
+          nodes={tree}
+          today={today}
+          entityId={(entry) => `journal-${entry.journal.ref_id}`}
+          entityLink={(entry) =>
+            `/app/workspace/apps/journals/${entry.journal.ref_id}`
+          }
+          entityExtra={(entry) => (
+            <UserLightChip
+              user={entry.owner}
+              currentUserRefId={topLevelInfo.user.ref_id}
             />
           )}
-
-          {loaderData.journalSettings.periods.includes(
-            RecurringTaskPeriod.QUARTERLY,
-          ) && (
-            <CurrentJournal
-              today={topLevelInfo.today}
-              period={RecurringTaskPeriod.QUARTERLY}
-              topLevelInfo={topLevelInfo}
-              journal={quarterJournal}
-              journalStats={
-                quarterJournal
-                  ? journalStatsByJournalRefId.get(quarterJournal.ref_id)
-                  : undefined
-              }
-              owner={
-                quarterJournal
-                  ? journalOwnersByJournalRefId.get(quarterJournal.ref_id)
-                  : undefined
-              }
-              label="Quarterly Journal"
-              tags={
-                quarterJournal
-                  ? (journalTagsByJournalRefId.get(quarterJournal.ref_id) ?? [])
-                  : []
-              }
-            />
-          )}
-
-          {loaderData.journalSettings.periods.includes(
-            RecurringTaskPeriod.MONTHLY,
-          ) && (
-            <CurrentJournal
-              today={topLevelInfo.today}
-              period={RecurringTaskPeriod.MONTHLY}
-              topLevelInfo={topLevelInfo}
-              journal={monthJournal}
-              journalStats={
-                monthJournal
-                  ? journalStatsByJournalRefId.get(monthJournal.ref_id)
-                  : undefined
-              }
-              owner={
-                monthJournal
-                  ? journalOwnersByJournalRefId.get(monthJournal.ref_id)
-                  : undefined
-              }
-              label="Monthly Journal"
-              tags={
-                monthJournal
-                  ? (journalTagsByJournalRefId.get(monthJournal.ref_id) ?? [])
-                  : []
-              }
-            />
-          )}
-
-          {loaderData.journalSettings.periods.includes(
-            RecurringTaskPeriod.WEEKLY,
-          ) && (
-            <CurrentJournal
-              today={topLevelInfo.today}
-              period={RecurringTaskPeriod.WEEKLY}
-              topLevelInfo={topLevelInfo}
-              journal={weekJournal}
-              journalStats={
-                weekJournal
-                  ? journalStatsByJournalRefId.get(weekJournal.ref_id)
-                  : undefined
-              }
-              owner={
-                weekJournal
-                  ? journalOwnersByJournalRefId.get(weekJournal.ref_id)
-                  : undefined
-              }
-              label="Weekly Journal"
-              tags={
-                weekJournal
-                  ? (journalTagsByJournalRefId.get(weekJournal.ref_id) ?? [])
-                  : []
-              }
-            />
-          )}
-
-          {loaderData.journalSettings.periods.includes(
-            RecurringTaskPeriod.DAILY,
-          ) && (
-            <CurrentJournal
-              today={topLevelInfo.today}
-              period={RecurringTaskPeriod.DAILY}
-              topLevelInfo={topLevelInfo}
-              journal={dayJournal}
-              journalStats={
-                dayJournal
-                  ? journalStatsByJournalRefId.get(dayJournal.ref_id)
-                  : undefined
-              }
-              owner={
-                dayJournal
-                  ? journalOwnersByJournalRefId.get(dayJournal.ref_id)
-                  : undefined
-              }
-              label="Daily Journal"
-              tags={
-                dayJournal
-                  ? (journalTagsByJournalRefId.get(dayJournal.ref_id) ?? [])
-                  : []
-              }
-            />
-          )}
-        </Stack>
-
-        <JournalStack
-          topLevelInfo={topLevelInfo}
-          journals={sortedJournals}
-          journalStatsByJournalRefId={journalStatsByJournalRefId}
-          journalTagsByJournalRefId={journalTagsByJournalRefId}
-          journalOwnersByJournalRefId={journalOwnersByJournalRefId}
+          createLink={(node) =>
+            !filtered &&
+            loaderData.journalSettings.periods.includes(node.period) &&
+            node.start <= today &&
+            today <= node.end
+              ? `/app/workspace/apps/journals/new?initialPeriod=${node.period}&initialRightNow=${today}`
+              : undefined
+          }
         />
       </NestingAwareBlock>
 
       <NestedOutlet />
     </EntityPanel>
-  );
-}
-
-interface CurrentJournalProps {
-  label: string;
-  today: ADate;
-  period: RecurringTaskPeriod;
-  journal?: Journal;
-  journalStats?: JournalStats;
-  owner?: UserLight;
-  tags: Array<Tag>;
-  topLevelInfo: TopLevelInfo;
-}
-
-function CurrentJournal(props: CurrentJournalProps) {
-  if (!props.journal) {
-    return (
-      <Button
-        variant="outlined"
-        component={Link}
-        to={`/app/workspace/apps/journals/new?initialPeriod=${props.period}&initialRightNow=${props.today}`}
-      >
-        Create a {props.label}
-      </Button>
-    );
-  }
-
-  return (
-    <JournalCard
-      key={`journal-${props.journal.ref_id}`}
-      topLevelInfo={props.topLevelInfo}
-      journal={props.journal}
-      journalStats={props.journalStats}
-      owner={props.owner}
-      tags={props.tags}
-      label={props.label}
-      showOptions={{
-        showSource: false,
-        showPeriod: false,
-      }}
-    />
   );
 }
 

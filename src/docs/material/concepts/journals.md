@@ -3,7 +3,14 @@
 A journal is a brief recounting of how a particular day, week, month, or other
 time period went.Journals live in the "journals" view.
 
-![Journals: the list of journals, each with its period and score](../assets/journals-overview.png "Journals: the list of journals, each with its period and score")
+![Journals: the journals as a tree of years, months and weeks, with the latest one open](../assets/journals-overview.png "Journals: the journals as a tree of years, months and weeks, with the latest one open")
+
+The view lists your journals as a tree of the periods they are about: years
+hold months, and months hold the weeks and days in them (and quarters sit
+between years and months when you keep quarterly journals). Each journal is one
+line, named by its period, like "W47 · Nov 16" or "Q4 · Oct". Opening the view opens the
+latest journal beside the list. When a period you journal in has no journal for
+now yet, the list offers to create it.
 
 ## Auto-Generation
 

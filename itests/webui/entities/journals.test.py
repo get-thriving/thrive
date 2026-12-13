@@ -253,7 +253,7 @@ def test_webui_journal_acl_reader_can_read_but_not_update_or_archive(
     _login_as_other_user(page, another_user_with_journals_enabled)
 
     page.goto("/app/workspace/apps/journals")
-    expect(page.locator(f"#journal-{journal.ref_id}")).to_have_count(1)
+    expect(page.locator(f"#journals-tree #journal-{journal.ref_id}")).to_have_count(1)
 
     page.goto(f"/app/workspace/apps/journals/{journal.ref_id}")
     page.wait_for_selector("#leaf-panel")
@@ -353,16 +353,18 @@ def test_webui_journal_view_all(page: Page, create_journal) -> None:
 
     page.goto("/app/workspace/apps/journals")
 
-    # Journals are displayed by their timeline/name, not by ref_id
-    # The name is built from the date and period
+    # The journals are a tree of periods, each named by its period alone.
+    today = pendulum.now()
+    week_start = today.subtract(days=1).start_of("week")
+    month = today.subtract(days=7)
     expect(page.locator(f"#journal-{journal1.ref_id}").last).to_contain_text(
-        f"Daily journal for {pendulum.now().format('YYYY-MM-DD')}"
+        f"{today.format('ddd')} · {today.format('MMM D')}"
     )
     expect(page.locator(f"#journal-{journal2.ref_id}").last).to_contain_text(
-        f"Weekly journal for {pendulum.now().subtract(days=1).format('YYYY-MM-DD')}"
+        f"W{week_start.week_of_year} · {week_start.format('MMM D')}"
     )
     expect(page.locator(f"#journal-{journal3.ref_id}").last).to_contain_text(
-        f"Monthly journal for {pendulum.now().subtract(days=7).format('YYYY-MM-DD')}"
+        month.format("MMMM")
     )
 
 
@@ -548,7 +550,7 @@ def test_webui_journal_remove(page: Page, create_journal) -> None:
     page.wait_for_selector("#leaf-panel")
     click_entity_remove(page, "leaf")
     page.locator("button[id='leaf-entity-archive-confirm']").click()
-    page.wait_for_url("/app/workspace/apps/journals")
+    page.wait_for_url(re.compile(r"/app/workspace/apps/journals(/\d+)?$"))
 
     page.goto(f"/app/workspace/apps/journals/{journal.ref_id}")
     expect(page.locator("body")).to_contain_text(
@@ -783,10 +785,10 @@ def test_webui_journal_generate_includes_period_questions_in_note(
     page.wait_for_selector("#trunk-panel")
     page.reload()
     page.wait_for_selector("#trunk-panel")
-    expect(page.locator("#trunk-panel")).to_contain_text(
-        "Weekly journal for 2098-06-04"
-    )
-    page.locator("a", has_text="Weekly journal for 2098-06-04").click()
+    # The journals are a tree of periods: the week's is under 2098 and June.
+    expect(page.locator("#journals-tree")).to_contain_text("2098")
+    expect(page.locator("#journals-tree")).to_contain_text("June")
+    page.locator("#journals-tree [id^='journal-'] [data-period='weekly']").click()
     page.wait_for_url(re.compile(r"/app/workspace/apps/journals/\d+"))
     page.wait_for_selector("#leaf-panel")
     headings = _note_heading_texts(page)

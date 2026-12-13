@@ -6,6 +6,8 @@ interface StyledLinkProps {
   light?: string;
   inline?: string;
   singleline?: string;
+  // A row of a dense list, such as a tree, sits closer to the next one.
+  dense?: string;
 }
 
 type StandardLinkComponent = React.ComponentType<
@@ -14,7 +16,7 @@ type StandardLinkComponent = React.ComponentType<
 
 export const StandardLink: StandardLinkComponent = styled(
   Link,
-)<StyledLinkProps>(({ theme, light, singleline, inline }) => ({
+)<StyledLinkProps>(({ theme, light, singleline, inline, dense }) => ({
   textDecoration: "none",
   width: inline === "true" ? undefined : "100%",
   minWidth: inline === "true" ? undefined : 0,
@@ -34,7 +36,8 @@ export const StandardLink: StandardLinkComponent = styled(
   gap: "0.5rem",
   flexGrow: inline === "true" ? undefined : "1",
   flexWrap: singleline === "true" ? undefined : "wrap",
-  padding: inline === "true" ? undefined : "16px",
+  padding:
+    inline === "true" ? undefined : dense === "true" ? "6px 12px" : "16px",
   alignItems: "center",
   WebkitTapHighlightColor: "transparent",
 }));
