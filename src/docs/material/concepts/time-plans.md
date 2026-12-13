@@ -17,6 +17,13 @@ Whereasjournals are backward looking, time plans are forward looking.
 
 ![Time plans: the list of plans by period, and a quarterly plan with its notes, progress and activities](../assets/time-plans-overview.png "Time plans: the list of plans by period, and a quarterly plan with its notes, progress and activities")
 
+The view lists your time plans as a tree of the periods they are about: years
+hold quarters and months, and months hold the weeks and days in them. Each plan
+is one line, named by its period, with up to three of its goals (or, without
+goals, two of its chapters) as small tags. Opening the view opens the latest
+plan beside the list. When a period you plan for has no plan for now yet, the
+list offers to create it.
+
 ## Auto-Generation
 
 Time plans can be configured to be generated automatically, via the[task gen

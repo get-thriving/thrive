@@ -231,7 +231,7 @@ from jupiter_webapi_client.models.workspace_set_feature_args import (
     WorkspaceSetFeatureArgs,
 )
 from jupiter_webapi_client.types import UNSET
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from itests.helpers import (
@@ -754,15 +754,20 @@ def test_webui_time_plan_view_all(page: Page, create_time_plan) -> None:
 
     page.goto("/app/workspace/apps/time-plans")
 
-    expect(page.locator(f"#time-plan-{time_plan1.ref_id}")).to_contain_text(
-        "Daily plan for 2024-06-18"
+    # The plans are a tree of periods, each named by its period alone: the days
+    # are in their week, which is in June, which is in 2024.
+    tree = page.locator("#time-plans-all")
+    expect(tree.locator(f"#time-plan-{time_plan1.ref_id}")).to_contain_text(
+        "Tue · Jun 18"
     )
-    expect(page.locator(f"#time-plan-{time_plan2.ref_id}")).to_contain_text(
-        "Daily plan for 2024-06-19"
+    expect(tree.locator(f"#time-plan-{time_plan2.ref_id}")).to_contain_text(
+        "Wed · Jun 19"
     )
-    expect(page.locator(f"#time-plan-{time_plan3.ref_id}")).to_contain_text(
-        "Weekly plan for 2024-06-19"
+    expect(tree.locator(f"#time-plan-{time_plan3.ref_id}")).to_contain_text(
+        "W25 · Jun 17–23"
     )
+    expect(tree).to_contain_text("June")
+    expect(tree).to_contain_text("2024")
 
 
 def test_webui_time_plan_view_one(page: Page, create_time_plan) -> None:
@@ -1120,7 +1125,7 @@ def test_webui_time_plan_archive(page: Page, create_time_plan) -> None:
     click_entity_archive(page, "branch")
     page.locator("#branch-entity-archive-confirm").click()
 
-    page.wait_for_url("/app/workspace/apps/time-plans")
+    page.wait_for_url(re.compile(r"/app/workspace/apps/time-plans(/\d+)?$"))
 
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}")
     page.wait_for_selector("#branch-panel")
@@ -3525,8 +3530,8 @@ def test_webui_time_plan_generate_standard_config_via_gen(page: Page, new_user) 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
 
-    expect(page.locator("#time-plans-all")).to_contain_text("Weekly plan for")
-    expect(page.locator("#time-plans-all")).to_contain_text("Quarterly plan for")
+    expect(_time_plans_of_period(page, "weekly").first).to_be_visible()
+    expect(_time_plans_of_period(page, "quarterly").first).to_be_visible()
 
     page.goto("/app/workspace/core/inbox-tasks")
 
@@ -3565,6 +3570,11 @@ def test_webui_time_plan_generate_includes_period_questions_in_note(
     assert question.name in headings
 
 
+def _time_plans_of_period(page: Page, period: str) -> Locator:
+    """The rows of the time plans of a period in the tree of them all."""
+    return page.locator(f"#time-plans-all [id^='time-plan-'] [data-period='{period}']")
+
+
 def test_webui_time_plan_generate_standard_config_via_save(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans/settings")
 
@@ -3573,8 +3583,8 @@ def test_webui_time_plan_generate_standard_config_via_save(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
 
-    expect(page.locator("#time-plans-all")).to_contain_text("Weekly plan for")
-    expect(page.locator("#time-plans-all")).to_contain_text("Quarterly plan for")
+    expect(_time_plans_of_period(page, "weekly").first).to_be_visible()
+    expect(_time_plans_of_period(page, "quarterly").first).to_be_visible()
 
     page.goto("/app/workspace/core/inbox-tasks")
 
@@ -3596,9 +3606,9 @@ def test_webui_time_plan_generate_different_config_add_monthly(page: Page) -> No
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
 
-    expect(page.locator("#time-plans-all")).to_contain_text("Monthly plan for")
-    expect(page.locator("#time-plans-all")).to_contain_text("Weekly plan for")
-    expect(page.locator("#time-plans-all")).to_contain_text("Quarterly plan for")
+    expect(_time_plans_of_period(page, "monthly").first).to_be_visible()
+    expect(_time_plans_of_period(page, "weekly").first).to_be_visible()
+    expect(_time_plans_of_period(page, "quarterly").first).to_be_visible()
 
     page.goto("/app/workspace/core/inbox-tasks")
 
@@ -3617,8 +3627,8 @@ def test_webui_time_plan_generate_different_config_remove_quarterly(page: Page) 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
 
-    expect(page.locator("#time-plans-all")).to_contain_text("Weekly plan for")
-    expect(page.locator("#time-plans-all")).not_to_contain_text("Quarterly plan for")
+    expect(_time_plans_of_period(page, "weekly").first).to_be_visible()
+    expect(_time_plans_of_period(page, "quarterly")).to_have_count(0)
 
     page.goto("/app/workspace/core/inbox-tasks")
 
@@ -3636,8 +3646,8 @@ def test_webui_time_plan_generate_no_planning_tasks(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
 
-    expect(page.locator("#time-plans-all")).to_contain_text("Weekly plan for")
-    expect(page.locator("#time-plans-all")).to_contain_text("Quarterly plan for")
+    expect(_time_plans_of_period(page, "weekly").first).to_be_visible()
+    expect(_time_plans_of_period(page, "quarterly").first).to_be_visible()
 
     page.goto("/app/workspace/core/inbox-tasks")
 
@@ -3655,8 +3665,8 @@ def test_webui_time_plan_generate_no_nothing(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
 
-    expect(page.locator("#time-plans-all")).not_to_contain_text("Weekly plan for")
-    expect(page.locator("#time-plans-all")).not_to_contain_text("Quarterly plan for")
+    expect(_time_plans_of_period(page, "weekly")).to_have_count(0)
+    expect(_time_plans_of_period(page, "quarterly")).to_have_count(0)
 
     page.goto("/app/workspace/core/inbox-tasks")
 
@@ -3674,8 +3684,8 @@ def test_webui_time_plan_generate_no_nothing_and_regenerate(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
 
-    expect(page.locator("#time-plans-all")).not_to_contain_text("Weekly plan for")
-    expect(page.locator("#time-plans-all")).not_to_contain_text("Quarterly plan for")
+    expect(_time_plans_of_period(page, "weekly")).to_have_count(0)
+    expect(_time_plans_of_period(page, "quarterly")).to_have_count(0)
 
     page.goto("/app/workspace/apps/time-plans/settings")
 
@@ -3686,8 +3696,8 @@ def test_webui_time_plan_generate_no_nothing_and_regenerate(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
 
-    expect(page.locator("#time-plans-all")).to_contain_text("Weekly plan for")
-    expect(page.locator("#time-plans-all")).to_contain_text("Quarterly plan for")
+    expect(_time_plans_of_period(page, "weekly").first).to_be_visible()
+    expect(_time_plans_of_period(page, "quarterly").first).to_be_visible()
 
     page.goto("/app/workspace/core/inbox-tasks")
 
@@ -3718,14 +3728,8 @@ def test_webui_time_plan_generate_does_not_override_existing_time_plans(
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
 
-    expect(page.locator("#time-plans-all")).to_contain_text("Weekly plan for")
-    expect(page.locator("#time-plans-all", has_text="Weekly plan for")).to_contain_text(
-        "User"
-    )
-    expect(page.locator("#time-plans-all")).to_contain_text("Quarterly plan for")
-    expect(
-        page.locator("#time-plans-all", has_text="Quarterly plan for")
-    ).to_contain_text("Recurring")
+    expect(_time_plans_of_period(page, "weekly").first).to_be_visible()
+    expect(_time_plans_of_period(page, "quarterly").first).to_be_visible()
 
     page.goto("/app/workspace/core/inbox-tasks")
 
@@ -3748,14 +3752,8 @@ def test_webui_time_plan_generate_does_not_override_existing_time_plans_with_no_
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
 
-    expect(page.locator("#time-plans-all")).to_contain_text("Weekly plan for")
-    expect(page.locator("#time-plans-all", has_text="Weekly plan for")).to_contain_text(
-        "User"
-    )
-    expect(page.locator("#time-plans-all")).to_contain_text("Quarterly plan for")
-    expect(
-        page.locator("#time-plans-all", has_text="Quarterly plan for")
-    ).to_contain_text("Recurring")
+    expect(_time_plans_of_period(page, "weekly").first).to_be_visible()
+    expect(_time_plans_of_period(page, "quarterly").first).to_be_visible()
 
     page.goto("/app/workspace/core/inbox-tasks")
 
@@ -3771,7 +3769,7 @@ def test_webui_time_plan_generate_time_plan_is_not_editable(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
 
-    page.locator("#time-plans-all", has_text="Weekly plan for").click()
+    _time_plans_of_period(page, "weekly").first.click()
 
     expect(page.locator("input[name='rightNow']")).to_have_attribute("readonly", "")
     # Check the Select dropdown is disabled (compact mode)
@@ -4280,7 +4278,7 @@ def test_webui_time_plan_acl_writer_can_read_and_archive(
     click_entity_archive(page, "branch")
     page.locator("#branch-entity-archive-confirm").click()
 
-    page.wait_for_url("/app/workspace/apps/time-plans")
+    page.wait_for_url(re.compile(r"/app/workspace/apps/time-plans(/\d+)?$"))
 
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}")
     page.wait_for_selector("#branch-panel")
