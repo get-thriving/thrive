@@ -1,4 +1,7 @@
 import { landingLinks } from "~/landing-links";
+import { formatPrice, PLANS, TRIAL_DAYS } from "~/plans";
+
+const [MONTHLY, YEARLY, SELF_HOSTED] = PLANS;
 
 const PLATFORMS = [
   { name: "Web", href: landingLinks.signIn },
@@ -25,6 +28,13 @@ export function RunItYourWay() {
             <div>
               <dt>Sign in</dt>
               <dd>Google, Apple or email</dd>
+            </div>
+            <div>
+              <dt>Price</dt>
+              <dd>
+                Free for {TRIAL_DAYS} days, then {formatPrice(MONTHLY.price)} a{" "}
+                {MONTHLY.per} or {formatPrice(YEARLY.price)} a {YEARLY.per}
+              </dd>
             </div>
           </dl>
           <div className="downloads">
@@ -71,7 +81,10 @@ export function RunItYourWay() {
             </div>
             <div>
               <dt>Yearly license</dt>
-              <dd>One instance, up to five people</dd>
+              <dd>
+                {formatPrice(SELF_HOSTED.price)} a {SELF_HOSTED.per}. One
+                instance, up to five people. Free for {TRIAL_DAYS} days
+              </dd>
             </div>
           </dl>
           <div className="button-row panel-actions">

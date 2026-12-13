@@ -34,8 +34,11 @@ interface BillingPanelProps {
  * `subscribe-yearly` and `manage-billing` intents. The money is taken on
  * Stripe's pages, never here.
  *
- * The mobile apps sell nothing: the stores want their cut of what is sold in
- * an app, so they send the user to the web instead.
+ * The store apps (iOS and Android) sell nothing and send nowhere to buy: the
+ * stores' rules forbid buttons, links and wording that point to paying
+ * anywhere but the store. They show where the user stands, and say only that
+ * this can't be done in the app (ADR 0024). A phone's browser is the web, and
+ * has the buttons.
  */
 export function BillingPanel(props: BillingPanelProps) {
   const topLevelInfo = useContext(TopLevelInfoContext);
@@ -79,13 +82,12 @@ export function BillingPanel(props: BillingPanelProps) {
       </Typography>
 
       <Typography id="billing-next-step" variant="body2">
-        {nextStep.text}
+        {inMobileApp ? nextStep.storeAppText : nextStep.text}
       </Typography>
 
       {inMobileApp ? (
-        <Typography id="billing-on-the-web" variant="body2">
-          Subscriptions are managed on the web. Sign in at the web version of
-          Thrive to subscribe, or to change or cancel a subscription.
+        <Typography id="billing-not-in-app" variant="body2">
+          Subscriptions can&apos;t be bought or changed in this app.
         </Typography>
       ) : (
         <Stack
