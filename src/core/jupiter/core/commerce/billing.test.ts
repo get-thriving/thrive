@@ -92,6 +92,29 @@ describe("billingNextStep", () => {
     expect(step.text).toContain("again");
   });
 
+  it("never invites to pay in the store apps", () => {
+    const steps = [
+      billingNextStep(access(AccessState.TRIAL), []),
+      billingNextStep(access(AccessState.GRACE), []),
+      billingNextStep(access(AccessState.GRACE), [
+        subscription(SubscriptionStatus.CANCELED),
+      ]),
+      billingNextStep(access(AccessState.READ_ONLY), []),
+      billingNextStep(access(AccessState.READ_ONLY), [
+        subscription(SubscriptionStatus.CANCELED),
+      ]),
+      billingNextStep(access(AccessState.GRACE), [
+        subscription(SubscriptionStatus.PAST_DUE),
+      ]),
+      billingNextStep(access(AccessState.LICENSED), []),
+      billingNextStep(undefined, []),
+    ];
+
+    for (const step of steps) {
+      expect(step.storeAppText).not.toMatch(/subscribe|update|pay |web/i);
+    }
+  });
+
   it("invites when there is no information", () => {
     expect(billingNextStep(undefined, []).kind).toBe("subscribe");
     expect(billingNextStep(null, []).kind).toBe("subscribe");

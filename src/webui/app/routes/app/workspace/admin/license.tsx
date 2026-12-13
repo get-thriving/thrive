@@ -1,4 +1,4 @@
-import { AccessState, LicenseStatus } from "@jupiter/webapi-client";
+import { AccessState, AppShell, LicenseStatus } from "@jupiter/webapi-client";
 import { Link, Stack, Typography } from "@mui/material";
 import { useContext } from "react";
 import { DateTime } from "luxon";
@@ -41,6 +41,7 @@ import {
 } from "@jupiter/core/licensing/access";
 import { LicenseUpload } from "@jupiter/core/licensing/components/license-upload";
 import { GlobalPropertiesContext } from "@jupiter/core/config-client";
+import { FrontDoorInfoContext } from "@jupiter/core/infra/frontdoor-info-context";
 import {
   SELF_HOSTED_STORE_MANAGE_PATH,
   SELF_HOSTED_STORE_PATH,
@@ -103,6 +104,11 @@ export default function AdminLicense() {
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const hostedStoreUrl = useContext(GlobalPropertiesContext).hostedGlobalDomain;
+  // The store apps (iOS and Android) neither link to the store nor take a
+  // license file: their rules forbid pointing to paying anywhere but the
+  // store, and unlocking the app with a license key (ADR 0024).
+  const inMobileApp =
+    useContext(FrontDoorInfoContext).appShell === AppShell.MOBILE_CAPACITOR;
   const inputsEnabled = navigation.state === "idle";
 
   const seats = access.seats ?? current?.seats ?? null;
@@ -152,43 +158,55 @@ export default function AdminLicense() {
           />
           {access.state === AccessState.READ_ONLY && (
             <Typography id="license-read-only-note" variant="body2">
-              There is no license in force. Upload one to carry on.
+              {inMobileApp
+                ? "There is no license in force."
+                : "There is no license in force. Upload one to carry on."}
+            </Typography>
+          )}
+          {inMobileApp && (
+            <Typography id="license-not-in-app" variant="body2">
+              Licenses can&apos;t be bought or added in this app.
             </Typography>
           )}
         </Stack>
       </StrataSection>
 
-      <StrataSection id="license-buy-section" title="Buy or manage a license">
-        <Typography id="license-buy-note" variant="body2">
-          A yearly license for this instance, for up to five people, comes from
-          the Thrive store, as a file sent to you by email: upload it below. The
-          subscription renews every year, and each renewal sends a new file.
-        </Typography>
-        <Stack direction="row" spacing={2} useFlexGap>
-          <Link
-            id="license-buy-link"
-            href={`${hostedStoreUrl}${SELF_HOSTED_STORE_PATH}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {access.state === AccessState.LICENSED
-              ? "Open the store"
-              : "Buy a license"}
-          </Link>
-          <Link
-            id="license-manage-link"
-            href={`${hostedStoreUrl}${SELF_HOSTED_STORE_MANAGE_PATH}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Manage your subscription
-          </Link>
-        </Stack>
-      </StrataSection>
+      {!inMobileApp && (
+        <StrataSection id="license-buy-section" title="Buy or manage a license">
+          <Typography id="license-buy-note" variant="body2">
+            A yearly license for this instance, for up to five people, comes
+            from the Thrive store, as a file sent to you by email: upload it
+            below. The subscription renews every year, and each renewal sends a
+            new file.
+          </Typography>
+          <Stack direction="row" spacing={2} useFlexGap>
+            <Link
+              id="license-buy-link"
+              href={`${hostedStoreUrl}${SELF_HOSTED_STORE_PATH}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {access.state === AccessState.LICENSED
+                ? "Open the store"
+                : "Buy a license"}
+            </Link>
+            <Link
+              id="license-manage-link"
+              href={`${hostedStoreUrl}${SELF_HOSTED_STORE_MANAGE_PATH}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Manage your subscription
+            </Link>
+          </Stack>
+        </StrataSection>
+      )}
 
-      <StrataSection id="license-upload-section" title="Upload a license">
-        <LicenseUpload inputsEnabled={inputsEnabled} />
-      </StrataSection>
+      {!inMobileApp && (
+        <StrataSection id="license-upload-section" title="Upload a license">
+          <LicenseUpload inputsEnabled={inputsEnabled} />
+        </StrataSection>
+      )}
 
       <StrataSection
         id="license-history-section"
