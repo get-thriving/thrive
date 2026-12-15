@@ -16,11 +16,13 @@ export function SmartAppBar(props: PropsWithChildren<SmartAppBarProps>) {
       }}
     >
       <Toolbar
-        sx={
-          props.compact
+        sx={{
+          // A NavigationProgress inside it sits on the bar's lower edge.
+          position: "relative",
+          ...(props.compact
             ? { minHeight: 56, "@media (min-width:600px)": { minHeight: 56 } }
-            : undefined
-        }
+            : {}),
+        }}
       >
         {props.children}
       </Toolbar>
