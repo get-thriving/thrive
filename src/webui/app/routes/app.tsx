@@ -17,6 +17,7 @@ import { FrontDoorInfoContext } from "@jupiter/core/infra/frontdoor-info-context
 import { GoogleMapsApiKeyContext } from "@jupiter/core/infra/google-maps-api-key-context";
 import { OverdueThresholdsContext } from "@jupiter/core/infra/overdue-thresholds-context";
 import { ServiceLinksContext } from "@jupiter/core/infra/service-links-context";
+import { StartupLoadingScreen } from "@jupiter/core/infra/component/startup-loading-screen";
 import { hasShellFeature, ShellFeature } from "@jupiter/core/frontdoor";
 import { loadFrontDoorInfo } from "@jupiter/core/frontdoor.server";
 
@@ -50,30 +51,15 @@ export default function App() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // The native splash screen stays up from launch, over the shell's loading
-    // page and the frontdoor redirects, until the first page of the app is
-    // ready. Effects run once React has hydrated the page, and "load" fires
-    // once its styles, fonts and images are in, so hide it after both. If
-    // we never get here (say the server fails), the splash still hides on its
-    // own after a while (launchShowDuration in the mobile capacitor.config).
+    // The shell already hid the splash on its loading page; this is in case
+    // we got here another way. The StartupLoadingScreen below covers the
+    // page until it is ready.
     if (
-      loaderData.serviceProperties.frontDoorInfo.appShell !==
+      loaderData.serviceProperties.frontDoorInfo.appShell ===
       AppShell.MOBILE_CAPACITOR
     ) {
-      return;
-    }
-
-    function hideSplash() {
       SplashScreen.hide();
     }
-
-    if (document.readyState === "complete") {
-      hideSplash();
-      return;
-    }
-
-    window.addEventListener("load", hideSplash, { once: true });
-    return () => window.removeEventListener("load", hideSplash);
   }, [loaderData.serviceProperties.frontDoorInfo]);
 
   useEffect(() => {
@@ -154,6 +140,8 @@ export default function App() {
                 value={loaderData.serviceProperties}
               >
                 <Outlet />
+                {loaderData.serviceProperties.frontDoorInfo.appShell ===
+                  AppShell.MOBILE_CAPACITOR && <StartupLoadingScreen />}
               </GoogleMapsApiKeyContext.Provider>
             </OverdueThresholdsContext.Provider>
           </ServiceLinksContext.Provider>
