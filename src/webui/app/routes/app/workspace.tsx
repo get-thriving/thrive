@@ -56,6 +56,7 @@ import { SmartAppBar } from "@jupiter/core/infra/component/smart-appbar";
 import { ReleaseUpdateWidget } from "@jupiter/core/infra/component/release-update-widget";
 import { SearchWidget } from "@jupiter/core/common/search/components/search-widget";
 import { LicenseBanner } from "@jupiter/core/licensing/components/license-banner";
+import { NavigationProgress } from "@jupiter/core/infra/component/navigation-progress";
 import { StrataColumnsShell } from "@jupiter/core/infra/component/layout/strata-columns-shell";
 import { StrataRail } from "@jupiter/core/infra/component/shell/strata-rail";
 import { StrataDrawer } from "@jupiter/core/infra/component/shell/strata-drawer";
@@ -231,6 +232,7 @@ export default function Workspace() {
       access={loaderData.access}
     >
       <WorkspaceContainer>
+        <NavigationProgress />
         <StrataColumnsShell
           offsetLeft={showRail ? railWidth : 0}
           phone={strataPhone}
