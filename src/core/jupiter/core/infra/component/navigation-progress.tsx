@@ -6,9 +6,12 @@ import { useNavigation } from "react-router";
 const SHOW_AFTER_MS = 150;
 
 /**
- * A thin bar along the top of the screen while React Router is loading the
- * next page or submitting a form. The old page stays on screen until the new
+ * A thin bar along the lower edge of the app bar while React Router is loading
+ * the next page or submitting a form. The old page stays on screen until the new
  * one's loader is done, so without it a slow loader looks like nothing happened.
+ *
+ * Render it inside a SmartAppBar: it lies over the app bar's bottom hairline,
+ * which stays put on every page, where the eye already rests.
  */
 export function NavigationProgress() {
   const navigation = useNavigation();
@@ -32,13 +35,13 @@ export function NavigationProgress() {
     <LinearProgress
       aria-label="Loading"
       sx={{
-        position: "fixed",
-        top: "env(safe-area-inset-top)",
+        position: "absolute",
+        // Over the app bar's 1px bottom border, half of it inside the bar.
+        bottom: "-1px",
         left: 0,
         right: 0,
         height: 2,
-        // Above the app bar, which sits above the drawer.
-        zIndex: (theme) => theme.zIndex.drawer + 11,
+        zIndex: 1,
       }}
     />
   );
