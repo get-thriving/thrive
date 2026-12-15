@@ -1,6 +1,7 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
+    <meta charset="utf-8" />
     <meta
       http-equiv="refresh"
       content="0; url='/app/lifecycle/init/local/create-user'"
@@ -9,6 +10,94 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
     />
+    <title>Loading</title>
+    <!--
+      The meta refresh starts the next page, but this one stays on screen
+      until the server has rendered it, which on a phone can take a while.
+      So show the app's background and a loading bar, in the Strata colors
+      (ADR 0019), rather than a blank white page. Inline, so it paints with
+      no other request. Keep the two frontdoor-redirect-hack pages alike.
+    -->
+    <style>
+      :root {
+        --ground: #0e1012;
+        --accent: #f0b43c;
+        --track: rgba(240, 180, 60, 0.13);
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --ground: #f1efeb;
+          --accent: #b97a00;
+          --track: rgba(185, 122, 0, 0.13);
+        }
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background-color: var(--ground);
+      }
+      .loading {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        height: 100%;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right)
+          env(safe-area-inset-bottom) env(safe-area-inset-left);
+        box-sizing: border-box;
+        /* A quick redirect shows nothing, so it doesn't flash. */
+        opacity: 0;
+        animation: appear 200ms ease-out 150ms forwards;
+      }
+      .loading img {
+        width: 56px;
+        height: 56px;
+      }
+      .bar {
+        position: relative;
+        width: 120px;
+        height: 3px;
+        border-radius: 2px;
+        overflow: hidden;
+        background-color: var(--track);
+      }
+      .bar::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 40%;
+        border-radius: 2px;
+        background-color: var(--accent);
+        animation: slide 1.1s ease-in-out infinite;
+      }
+      @keyframes appear {
+        to {
+          opacity: 1;
+        }
+      }
+      @keyframes slide {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(250%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .bar::after {
+          animation-duration: 3s;
+        }
+      }
+    </style>
   </head>
-  <body></body>
+  <body>
+    <div class="loading" role="progressbar" aria-label="Loading">
+      <img src="/logo.png" alt="" />
+      <div class="bar"></div>
+    </div>
+  </body>
 </html>
