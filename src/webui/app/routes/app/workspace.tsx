@@ -232,12 +232,13 @@ export default function Workspace() {
       access={loaderData.access}
     >
       <WorkspaceContainer>
-        <NavigationProgress />
         <StrataColumnsShell
           offsetLeft={showRail ? railWidth : 0}
           phone={strataPhone}
         >
           <SmartAppBar compact={strataPhone}>
+            <NavigationProgress />
+
             {strataPhone && (
               <StrataPhoneLead onOpenDrawer={() => setShowDrawer(true)} />
             )}
