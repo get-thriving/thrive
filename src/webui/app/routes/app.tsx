@@ -139,9 +139,10 @@ export default function App() {
               <GoogleMapsApiKeyContext.Provider
                 value={loaderData.serviceProperties}
               >
-                <Outlet />
+                {/* Ahead of the page, so it is drawn first. */}
                 {loaderData.serviceProperties.frontDoorInfo.appShell ===
                   AppShell.MOBILE_CAPACITOR && <StartupLoadingScreen />}
+                <Outlet />
               </GoogleMapsApiKeyContext.Provider>
             </OverdueThresholdsContext.Provider>
           </ServiceLinksContext.Provider>

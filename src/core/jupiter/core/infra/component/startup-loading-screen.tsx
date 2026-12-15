@@ -1,18 +1,35 @@
 import { useEffect, useState } from "react";
-import { strataColors } from "#/core/infra/component/strata-tokens";
 
+import { STARTUP_LOADING_LOGO_DATA_URI } from "#/core/infra/component/startup-loading-logo";
+import { strataPalettes } from "#/core/infra/component/strata-tokens";
+
+const ID = "startup-loading";
 // How long the screen takes to fade out once the page is ready.
 const FADE_OUT_MS = 200;
 // If the page never says it is ready (its scripts failed to load, say), the
 // screen goes away on its own after this long, so it can't hide a page that
 // is there for good.
 const GIVE_UP_AFTER_S = 20;
+// One pass of the bar, and its slower one for reduced motion. Keep them, and
+// the phase script, the same as the frontdoor-redirect-hack pages'.
+const SLIDE_MS = 1100;
+const SLIDE_REDUCED_MS = 3000;
+
+// Whether the screen has been up and gone. It only covers the first page the
+// server renders: a later mount (the person leaves the app's routes and comes
+// back) has nothing to wait for.
+let done = false;
 
 // In a style element rather than MUI's sx, because the server renders it and
-// it must look right before any script runs. It matches the
-// frontdoor-redirect-hack pages, which come just before it.
+// it must look right before any script runs. It is the screen of the
+// frontdoor-redirect-hack pages, which come just before it, so it has their
+// colors: the device's scheme, not the one the person picked in the app, which
+// the pages before can't know. The app shows in that one once this goes.
 const CSS = `
-.startup-loading {
+#${ID} {
+  --startup-loading-ground: ${strataPalettes.dark.ground};
+  --startup-loading-accent: ${strataPalettes.dark.amber};
+  --startup-loading-track: ${strataPalettes.dark.amberTint};
   position: fixed;
   inset: 0;
   z-index: 10000;
@@ -24,24 +41,36 @@ const CSS = `
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
     env(safe-area-inset-bottom) env(safe-area-inset-left);
   box-sizing: border-box;
-  background-color: ${strataColors.ground};
-  transition: opacity ${FADE_OUT_MS}ms ease-out;
+  background-color: var(--startup-loading-ground);
   animation: startup-loading-give-up ${FADE_OUT_MS}ms ease-out
     ${GIVE_UP_AFTER_S}s forwards;
 }
-.startup-loading img {
+@media (prefers-color-scheme: light) {
+  #${ID} {
+    --startup-loading-ground: ${strataPalettes.light.ground};
+    --startup-loading-accent: ${strataPalettes.light.amber};
+    --startup-loading-track: ${strataPalettes.light.amberTint};
+  }
+}
+#${ID}.startup-loading-done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity ${FADE_OUT_MS}ms ease-out, visibility 0s linear ${FADE_OUT_MS}ms;
+}
+#${ID} img {
   width: 56px;
   height: 56px;
 }
-.startup-loading-bar {
+#${ID} .startup-loading-bar {
   position: relative;
   width: 120px;
   height: 3px;
   border-radius: 2px;
   overflow: hidden;
-  background-color: ${strataColors.amberTint};
+  background-color: var(--startup-loading-track);
 }
-.startup-loading-bar::after {
+#${ID} .startup-loading-bar::after {
   content: "";
   position: absolute;
   top: 0;
@@ -49,8 +78,9 @@ const CSS = `
   left: 0;
   width: 40%;
   border-radius: 2px;
-  background-color: ${strataColors.amber};
-  animation: startup-loading-slide 1.1s ease-in-out infinite;
+  background-color: var(--startup-loading-accent);
+  animation: startup-loading-slide ${SLIDE_MS}ms ease-in-out infinite;
+  animation-delay: var(--startup-loading-phase, 0ms);
 }
 @keyframes startup-loading-slide {
   from {
@@ -67,11 +97,22 @@ const CSS = `
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .startup-loading-bar::after {
-    animation-duration: 3s;
+  #${ID} .startup-loading-bar::after {
+    animation-duration: ${SLIDE_REDUCED_MS}ms;
   }
 }
 `;
+
+// Starts the bar where the wall clock says it is, rather than at the left.
+// The frontdoor-redirect-hack pages do the same, so the bar carries on
+// across the change of page instead of jumping back. Runs as the server's HTML
+// is read, before the first paint.
+const PHASE_SCRIPT = `(function(){
+  var screen = document.getElementById("${ID}");
+  if (!screen) { return; }
+  var period = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? ${SLIDE_REDUCED_MS} : ${SLIDE_MS};
+  screen.style.setProperty("--startup-loading-phase", -(Date.now() % period) + "ms");
+})();`;
 
 /**
  * A full screen logo and loading bar over the first page an app shell
@@ -80,49 +121,60 @@ const CSS = `
  * up from the shell's own loading page until the app can be used, rather than
  * the page showing half drawn.
  *
- * It is in the server's HTML, so it is up from the first paint. It goes once
- * React has hydrated the page (effects only run after that) and the window's
- * "load" event has fired, so styles, fonts and images are in too.
+ * It is plain HTML, CSS and a script in the server's page, ahead of the page
+ * itself, so it is the first thing drawn, and is drawn the same as the
+ * redirect page before it: same colors, logo inline, bar where that one's was.
+ * React only takes it away: once it has hydrated the page (effects only run
+ * after that) and the window's "load" event has fired, so styles, fonts and
+ * images are in too. It does so on the element itself, so nothing about it
+ * changes as React renders.
  */
 export function StartupLoadingScreen() {
-  const [state, setState] = useState<"showing" | "hiding" | "gone">("showing");
+  // Fixed at mount, so a render while it fades doesn't cut that short.
+  const [show] = useState(() => !done);
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined = undefined;
+    if (!show) {
+      return;
+    }
+
+    const screen = document.getElementById(ID);
+    if (screen === null) {
+      return;
+    }
 
     function hide() {
-      setState("hiding");
-      timer = setTimeout(() => setState("gone"), FADE_OUT_MS);
+      done = true;
+      screen?.classList.add("startup-loading-done");
     }
 
     if (document.readyState === "complete") {
       hide();
-    } else {
-      window.addEventListener("load", hide, { once: true });
+      return;
     }
 
-    return () => {
-      window.removeEventListener("load", hide);
-      clearTimeout(timer);
-    };
-  }, []);
+    window.addEventListener("load", hide, { once: true });
+    return () => window.removeEventListener("load", hide);
+  }, [show]);
 
-  if (state === "gone") {
+  if (!show) {
     return null;
   }
 
   return (
-    <div
-      className="startup-loading"
-      role="progressbar"
-      aria-label="Loading"
-      style={
-        state === "hiding" ? { opacity: 0, pointerEvents: "none" } : undefined
-      }
-    >
+    <>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      <img src="/logo.png" alt="" />
-      <div className="startup-loading-bar" />
-    </div>
+      {/* The phase script sets a style on it before React hydrates. */}
+      <div
+        id={ID}
+        role="progressbar"
+        aria-label="Loading"
+        suppressHydrationWarning
+      >
+        <img src={STARTUP_LOADING_LOGO_DATA_URI} alt="" />
+        <div className="startup-loading-bar" />
+      </div>
+      <script dangerouslySetInnerHTML={{ __html: PHASE_SCRIPT }} />
+    </>
   );
 }
