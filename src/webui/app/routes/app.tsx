@@ -50,13 +50,33 @@ export default function App() {
   const navigate = useNavigate();
 
   useEffect(() => {
+    // The native splash screen stays up from launch, over the shell's loading
+    // page and the frontdoor redirects, until the first page of the app is
+    // ready. Effects run once React has hydrated the page, and "load" fires
+    // once its styles, fonts and images are in, so hide it after both. If
+    // we never get here (say the server fails), the splash still hides on its
+    // own after a while (launchShowDuration in the mobile capacitor.config).
     if (
-      loaderData.serviceProperties.frontDoorInfo.appShell ===
+      loaderData.serviceProperties.frontDoorInfo.appShell !==
       AppShell.MOBILE_CAPACITOR
     ) {
+      return;
+    }
+
+    function hideSplash() {
       SplashScreen.hide();
     }
 
+    if (document.readyState === "complete") {
+      hideSplash();
+      return;
+    }
+
+    window.addEventListener("load", hideSplash, { once: true });
+    return () => window.removeEventListener("load", hideSplash);
+  }, [loaderData.serviceProperties.frontDoorInfo]);
+
+  useEffect(() => {
     async function setupBackButton() {
       const backHandler = await CapacitorApp.addListener("backButton", () => {
         if (window.history.state?.idx > 0) {

@@ -6,7 +6,10 @@ import { SHELL_CONFIG } from "./shell.js";
 document.addEventListener("DOMContentLoaded", async () => {
   let webUiUrl;
   try {
-    await adapter.init();
+    // No adapter.init() here: it hides the splash screen, and this page only
+    // passes through on the way to the server. The app hides the splash once
+    // its first page has loaded, so the person never sees this page or the
+    // frontdoor redirects behind it (see routes/app.tsx in the WebUI).
     const hostedGlobal =
       new URLSearchParams(window.location.search).get("hostedGlobal") ===
       "true";

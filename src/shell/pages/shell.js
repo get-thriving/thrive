@@ -4,7 +4,9 @@
  * Every platform-specific call goes through the adapter, which each app's
  * Vite build aliases to its own module as "#adapter". An adapter exports:
  *
- * - `init()`: anything to do once a page loads (e.g. hide the splash screen).
+ * - `init()`: anything to do once a page the person stays on loads (e.g.
+ *   hide the splash screen). The loading page doesn't call it, as it leaves
+ *   for the server, and the app hides the splash itself once it has loaded.
  * - `getServerInfo()`: `{ serverUrl, hostedGlobalUrl }`, the picked server
  *   and the official one.
  * - `getWebUiUrl({ hostedGlobal })`: the frontdoor URL to load, for the picked
