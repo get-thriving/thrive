@@ -24,12 +24,7 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SplashScreen: {
-      // The WebUI hides the splash once its first page has loaded, and the
-      // shell's error and server picker pages hide it too. This is only the
-      // backstop for when neither happens, e.g. the server answers with a
-      // page that isn't the app. It matches the shell's load timeout.
-      launchAutoHide: true,
-      launchShowDuration: 10_000,
+      launchAutoHide: false,
     },
     Keyboard: {
       resize: KeyboardResize.Body, // try Body first
