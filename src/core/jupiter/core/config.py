@@ -30,14 +30,14 @@ from jupiter.core.backend_blend import (
     JupiterTelemetry,
 )
 from jupiter.core.commerce.stripe_client import StripeClient
-from jupiter.core.common.search.domain import SearchDomain
-from jupiter.core.common.search.indexing_storage_engine import (
-    SearchIndexingStorageEngine,
-)
-from jupiter.core.common.search.mutation_log_record import SearchMutationLogRecord
-from jupiter.core.common.search.storage_engine import SearchStorageEngine
 from jupiter.core.common.sub.images.image_store import ImageStore
 from jupiter.core.common.sub.locations.resolver.resolver import LocationResolver
+from jupiter.core.common.sub.search.domain import SearchDomain
+from jupiter.core.common.sub.search.indexing_storage_engine import (
+    SearchIndexingStorageEngine,
+)
+from jupiter.core.common.sub.search.mutation_log_record import SearchMutationLogRecord
+from jupiter.core.common.sub.search.storage_engine import SearchStorageEngine
 from jupiter.core.common.url_path import UrlPath, UrlPathDatabaseDecoder
 from jupiter.core.env import Env
 from jupiter.core.features import UserFeature, WorkspaceFeature
@@ -69,6 +69,7 @@ from jupiter.framework.global_properties import GlobalProperties
 from jupiter.framework.ports import DomainPorts
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainStorageEngine
+from jupiter.framework.telemetry.log_context import LogIdentity
 from jupiter.framework.use_case import (
     BackgroundMutationContext,
     BackgroundMutationUseCase,
@@ -550,6 +551,13 @@ class JupiterLoggedInMutationContext(LoggedInMutationContext):
         """The string representation of the context."""
         return f"user:{self.user.ref_id}+workspace:{self.workspace.ref_id}"
 
+    def log_identity(self) -> LogIdentity | None:
+        """The user and the workspace this runs for, by their ids alone."""
+        return LogIdentity(
+            user_id=str(self.user.ref_id),
+            tags={"workspace_id": str(self.workspace.ref_id)},
+        )
+
     @staticmethod
     def unwrap_str(context_str: str) -> tuple[EntityId, EntityId]:
         """Unwrap the context string into a tuple of user and workspace IDs."""
@@ -622,6 +630,13 @@ class JupiterLoggedInReadonlyContext(LoggedInReadonlyContext):
     def as_str(self) -> str:
         """The string representation of the context."""
         return f"user:{self.user.ref_id}+workspace:{self.workspace.ref_id}"
+
+    def log_identity(self) -> LogIdentity | None:
+        """The user and the workspace this runs for, by their ids alone."""
+        return LogIdentity(
+            user_id=str(self.user.ref_id),
+            tags={"workspace_id": str(self.workspace.ref_id)},
+        )
 
     @staticmethod
     def unwrap_str(context_str: str) -> tuple[EntityId, EntityId]:

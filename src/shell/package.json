@@ -14,6 +14,7 @@
   "documentation": "https://docs.get-thriving.com",
   "exports": {
     "./check-server": "./lib/check-server.js",
+    "./telemetry": "./lib/telemetry.js",
     "./vite": "./vite.js"
   },
   "dependencies": {

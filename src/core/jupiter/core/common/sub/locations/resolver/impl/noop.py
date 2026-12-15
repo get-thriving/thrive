@@ -2,12 +2,12 @@
 
 import logging
 
-from jupiter.core.common.search.limit import SearchLimit
-from jupiter.core.common.search.query import SearchQuery
 from jupiter.core.common.sub.locations.resolver.resolver import (
     LocationResolver,
     LocationResolverMatchesPage,
 )
+from jupiter.core.common.sub.search.limit import SearchLimit
+from jupiter.core.common.sub.search.query import SearchQuery
 
 LOGGER = logging.getLogger(__name__)
 

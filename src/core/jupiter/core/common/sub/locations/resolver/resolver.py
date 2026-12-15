@@ -3,13 +3,13 @@
 import abc
 
 from jupiter.core.backend_blend import JupiterLocationResolver
-from jupiter.core.common.search.limit import SearchLimit
-from jupiter.core.common.search.query import SearchQuery
 from jupiter.core.common.sub.locations.sub.location.address_line import AddressLine
 from jupiter.core.common.sub.locations.sub.location.country import CountryCode
 from jupiter.core.common.sub.locations.sub.location.gps import GpsCoordinates
 from jupiter.core.common.sub.locations.sub.location.name import LocationName
 from jupiter.core.common.sub.locations.sub.location.root import Location
+from jupiter.core.common.sub.search.limit import SearchLimit
+from jupiter.core.common.sub.search.query import SearchQuery
 from jupiter.framework.value import CompositeValue, value
 
 

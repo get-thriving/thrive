@@ -5,11 +5,11 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from jupiter.core.backend_blend import JupiterLocationResolver
-from jupiter.core.common.search.limit import SearchLimit
-from jupiter.core.common.search.query import SearchQuery
 from jupiter.core.common.sub.locations.resolver.impl.google_maps import (
     GoogleMapsLocationResolver,
 )
+from jupiter.core.common.sub.search.limit import SearchLimit
+from jupiter.core.common.sub.search.query import SearchQuery
 
 
 def _autocomplete_response(suggestions: list[dict[str, Any]]) -> MagicMock:

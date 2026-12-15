@@ -52,9 +52,14 @@ import {
 } from "@jupiter/core/gamification/component/score-snackbar-manager";
 import { makeRootErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { WorkspaceContainer } from "@jupiter/core/infra/component/layout/workspace-container";
+import {
+  clearBrowserIdentity,
+  tagBrowserWithIdentity,
+  tagRequestWithIdentity,
+} from "@jupiter/core/infra/telemetry/sentry/sentry-tags";
 import { SmartAppBar } from "@jupiter/core/infra/component/smart-appbar";
 import { ReleaseUpdateWidget } from "@jupiter/core/infra/component/release-update-widget";
-import { SearchWidget } from "@jupiter/core/common/search/components/search-widget";
+import { SearchWidget } from "@jupiter/core/common/sub/search/components/search-widget";
 import { LicenseBanner } from "@jupiter/core/licensing/components/license-banner";
 import { NavigationProgress } from "@jupiter/core/infra/component/navigation-progress";
 import { StrataColumnsShell } from "@jupiter/core/infra/component/layout/strata-columns-shell";
@@ -101,6 +106,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (!response.user || !response.user.verified || !response.workspace) {
     return redirectForLifecycleState(response);
   }
+
+  // From here on, what fails in this request says who it hit.
+  tagRequestWithIdentity({
+    userId: String(response.user.ref_id),
+    workspaceId: String(response.workspace.ref_id),
+  });
 
   const [
     progressReporterTokenResponse,
@@ -193,6 +204,16 @@ export default function Workspace() {
   };
 
   const [badgeRef, animateBadge] = useAnimate();
+
+  const userRefId = loaderData.user.ref_id;
+  const workspaceRefId = loaderData.workspace.ref_id;
+  useEffect(() => {
+    tagBrowserWithIdentity({
+      userId: String(userRefId),
+      workspaceId: String(workspaceRefId),
+    });
+    return clearBrowserIdentity;
+  }, [userRefId, workspaceRefId]);
 
   useEffect(() => {
     if (!scoreAction) return;

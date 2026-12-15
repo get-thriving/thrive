@@ -63,7 +63,11 @@ from jupiter.framework.auth.auth_token_ext import (
     AuthTokenExt,
     AuthTokenExtDatabaseDecoder,
 )
-from jupiter.framework.base.trace_id import TraceId, TraceIdDatabaseDecoder
+from jupiter.framework.base.trace_id import (
+    TRACE_ID_HEADER,
+    TraceId,
+    TraceIdDatabaseDecoder,
+)
 from jupiter.framework.realm.standard import (
     _StandardEnumValueDatabaseDecoder,
 )
@@ -78,7 +82,6 @@ INSTANCE_HEADER: Final[str] = "X-Jupiter-Instance"
 HOSTING_HEADER: Final[str] = "X-Jupiter-Hosting"
 VERSION_HEADER: Final[str] = "X-Jupiter-Version"
 FRONTDOOR_HEADER: Final[str] = "X-Jupiter-FrontDoor"
-TRACE_ID_HEADER: Final[str] = "X-Jupiter-Trace-Id"
 
 _AUTH_TOKEN_EXT_DECODER = AuthTokenExtDatabaseDecoder()
 _APP_VERSION_DECODER = AppVersionDatabaseDecoder()
@@ -118,6 +121,7 @@ class JupiterWebApiProperties(ServiceProperties):
     alembic_migrations_path: Path
     auth_token_secret: str
     sentry_dsn: str
+    sentry_traces_sample_rate: float
     algolia_app_id: str
     algolia_write_api_key: str
     google_client_id: str
@@ -198,6 +202,7 @@ def build_web_api_properties(
     alembic_migrations_path = Path(cast(str, os.getenv("ALEMBIC_MIGRATIONS_PATH")))
     auth_token_secret = cast(str, os.getenv("AUTH_TOKEN_SECRET"))
     sentry_dsn = cast(str, os.getenv("SENTRY_DSN"))
+    sentry_traces_sample_rate = float(cast(str, os.getenv("SENTRY_TRACES_SAMPLE_RATE")))
     algolia_app_id = cast(str, os.getenv("ALGOLIA_APP_ID"))
     algolia_write_api_key = cast(str, os.getenv("ALGOLIA_WRITE_API_KEY"))
     storage_engine = JupiterWebApiStorageEngine(
@@ -269,6 +274,7 @@ def build_web_api_properties(
         crm_backend=crm_backend,
         email_sender_backend=email_sender_backend,
         sentry_dsn=sentry_dsn,
+        sentry_traces_sample_rate=sentry_traces_sample_rate,
         sqlite_db_url=sqlite_db_url,
         postgres_db_url=postgres_db_url,
         alembic_ini_path=alembic_ini_path,

@@ -27,3 +27,41 @@ jobs:
         run: mise run --jobs=1 prepare
       - name: Check scripts
         run: mise run check
+
+  web-source-maps:
+    # The platform builds the web apps from the same commit with no token and no
+    # maps; this builds them again, the same bytes plus the maps, and sends the
+    # maps to Sentry under the release (ADR 0026). Without the repository's
+    # SENTRY_AUTH_TOKEN secret it builds, sends nothing and passes.
+    name: Web source maps
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+        with:
+          version: 2025.9.19
+          install: true
+          install_args: node pnpm
+          cache: true
+          experimental: true
+      - name: Install what the web apps build with
+        # The same packages as their Dockerfiles install.
+        run: >-
+          pnpm install --frozen-lockfile
+          --filter @jupiter/webui...
+          --filter @jupiter/published...
+          --filter jupiter
+      - name: Compile the API client
+        run: pnpm --dir gen/ts/webapi-client exec tsc
+      - name: Make the secrets the tasks read
+        run: mkdir -p secrets && touch secrets/Config.secrets
+      - name: Build the web apps with their source maps
+        run: mise run build:web-source-maps
+      - name: Send the source maps to Sentry
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        # The tasks read their secrets from this file, over any in the environment.
+        run: |
+          echo "SENTRY_AUTH_TOKEN=$SENTRY_AUTH_TOKEN" >> secrets/Config.secrets
+          mise run release:continuous:upload-sourcemaps

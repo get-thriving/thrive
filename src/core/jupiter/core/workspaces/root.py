@@ -21,7 +21,6 @@ from jupiter.core.apps.vacations.collection import VacationCollection
 from jupiter.core.apps.working_mem.collection import (
     WorkingMemCollection,
 )
-from jupiter.core.common.search.domain import SearchDomain
 from jupiter.core.common.sub.contacts.root import ContactDomain
 from jupiter.core.common.sub.inbox_tasks.collection import (
     InboxTaskCollection,
@@ -45,6 +44,7 @@ from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
 from jupiter.core.common.sub.locations.root import LocationDomain
 from jupiter.core.common.sub.notes.collection import NoteCollection
 from jupiter.core.common.sub.publish.root import PublishDomain
+from jupiter.core.common.sub.search.domain import SearchDomain
 from jupiter.core.common.sub.tags.root import TagDomain
 from jupiter.core.common.sub.time_events.domain import TimeEventDomain
 from jupiter.core.features import (

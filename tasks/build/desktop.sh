@@ -77,6 +77,10 @@ cp LICENSE src/desktop/LICENSE
 
 (cd src/desktop && ENV=production npx vite build --mode production --config vite.config.ts)
 
+# The shell's source maps go to Sentry and are deleted, so they are not packaged
+# with the app (ADR 0026). With no SENTRY_AUTH_TOKEN there are none to send.
+./tasks/release/versioned/upload-app-sourcemaps.sh desktop src/desktop/dist
+
 # Electron forge is exceedinly stupid wrt symlinks going out of it. So
 # before the build we fix this.
 mv src/desktop/node_modules/@jupiter/webapi-client src/desktop/node_modules/@jupiter/webapi-client.bak

@@ -18,6 +18,7 @@ def capacitor_pods
   pod 'CapacitorPreferences', :path => '../../../../node_modules/@capacitor/preferences'
   pod 'CapacitorSplashScreen', :path => '../../../../node_modules/@capacitor/splash-screen'
   pod 'CapgoCapacitorSocialLogin', :path => '../../../../node_modules/@capgo/capacitor-social-login'
+  pod 'SentryCapacitor', :path => '../../../../node_modules/@sentry/capacitor'
 end
 
 target 'App' do

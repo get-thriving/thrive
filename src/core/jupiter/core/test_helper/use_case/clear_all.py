@@ -29,7 +29,6 @@ from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.scheduling_params import (
     SchedulingParams,
 )
-from jupiter.core.common.search.domain import SearchDomain
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.grant.service.grant_rights_to_user import (
     GrantRightsToUserService,
@@ -39,6 +38,7 @@ from jupiter.core.common.sub.access.sub.grant.service.remove_access_for_workspac
 )
 from jupiter.core.common.sub.notes.collection import NoteCollection
 from jupiter.core.common.sub.notes.root import Note, NoteRepository
+from jupiter.core.common.sub.search.domain import SearchDomain
 from jupiter.core.common.timezone import Timezone
 from jupiter.core.config import (
     JupiterLoggedInMutationContext,

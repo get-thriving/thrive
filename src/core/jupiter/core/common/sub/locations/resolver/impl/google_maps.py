@@ -5,8 +5,6 @@ from typing import Final, cast
 
 import httpx
 from jupiter.core.backend_blend import JupiterLocationResolver
-from jupiter.core.common.search.limit import SearchLimit
-from jupiter.core.common.search.query import SearchQuery
 from jupiter.core.common.sub.locations.resolver.resolver import (
     LocationResolver,
     LocationResolverCandidate,
@@ -16,6 +14,8 @@ from jupiter.core.common.sub.locations.sub.location.address_line import AddressL
 from jupiter.core.common.sub.locations.sub.location.country import CountryCode
 from jupiter.core.common.sub.locations.sub.location.gps import GpsCoordinates
 from jupiter.core.common.sub.locations.sub.location.name import LocationName
+from jupiter.core.common.sub.search.limit import SearchLimit
+from jupiter.core.common.sub.search.query import SearchQuery
 from jupiter.framework.errors import InputValidationError
 
 LOGGER = logging.getLogger(__name__)

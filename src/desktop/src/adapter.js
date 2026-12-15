@@ -25,3 +25,7 @@ export function checkServer(input) {
 export function pickServer(input) {
   return window.pickServer.pickServer(input);
 }
+
+export function report(payload) {
+  return window.shellTelemetry.report(payload);
+}

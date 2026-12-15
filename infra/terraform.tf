@@ -7,7 +7,7 @@ terraform {
 
     sentry = {
       source  = "jianyuan/sentry"
-      version = "0.14.8"
+      version = "0.15.8"
     }
 
     render = {
@@ -1045,6 +1045,14 @@ resource "sentry_project" "webapi_sync_google_user_data_do_all" {
   platform     = "python-fastapi"
 }
 
+resource "sentry_project" "webapi_sync_apple_user_data_do_all" {
+  organization = data.sentry_organization.main.slug
+  teams        = [sentry_team.thrive.slug]
+  name         = "webapi-sync-apple-user-data-do-all"
+  slug         = "webapi-sync-apple-user-data-do-all"
+  platform     = "python-fastapi"
+}
+
 resource "sentry_project" "webapi_gen_do_all" {
   organization = data.sentry_organization.main.slug
   teams        = [sentry_team.thrive.slug]
@@ -1165,6 +1173,263 @@ resource "sentry_project" "mobile" {
   platform     = "capacitor"
 }
 
+# The landing page (ADR 0022) and the docs are static sites: they run no code of
+# ours that could report, so their projects hold only the issues their uptime
+# checks open.
+resource "sentry_project" "landing" {
+  organization = data.sentry_organization.main.slug
+  teams        = [sentry_team.thrive.slug]
+  name         = "landing"
+  slug         = "landing"
+  platform     = "javascript"
+}
+
+resource "sentry_project" "docs" {
+  organization = data.sentry_organization.main.slug
+  teams        = [sentry_team.thrive.slug]
+  name         = "docs"
+  slug         = "docs"
+  platform     = "javascript"
+}
+
+## DSNs
+
+# Every program reports to the project of its own, through the DSN of a key of
+# that project (ADR 0026). The map is keyed by the name of the service on Render
+# for the Python services, and by the project's slug for the apps. A key is
+# created here, rather than read from the project's default one, so that it
+# can be changed or replaced here.
+locals {
+  sentry_projects = {
+    "jupiter-webapi-srv"                              = sentry_project.webapi_srv
+    "jupiter-webapi-gc-do-all"                        = sentry_project.webapi_gc_do_all
+    "jupiter-webapi-clear-abandoned-users-do-all"     = sentry_project.webapi_clear_abandoned_users_do_all
+    "jupiter-webapi-image-gc-do-all"                  = sentry_project.webapi_image_gc_do_all
+    "jupiter-webapi-sync-google-user-data-do-all"     = sentry_project.webapi_sync_google_user_data_do_all
+    "jupiter-webapi-sync-apple-user-data-do-all"      = sentry_project.webapi_sync_apple_user_data_do_all
+    "jupiter-webapi-gen-do-all"                       = sentry_project.webapi_gen_do_all
+    "jupiter-webapi-schedule-external-sync-do-all"    = sentry_project.webapi_schedule_external_sync_do_all
+    "jupiter-webapi-search-index-backfill-do-all"     = sentry_project.webapi_search_index_backfill_do_all
+    "jupiter-webapi-crm-backfill-do-all"              = sentry_project.webapi_crm_backfill_do_all
+    "jupiter-webapi-search-mutation-log-drain-do-all" = sentry_project.webapi_search_mutation_log_drain_do_all
+    "jupiter-webapi-search-mutation-requeue-do-all"   = sentry_project.webapi_search_mutation_requeue_do_all
+    "jupiter-webapi-stats-do-all"                     = sentry_project.webapi_stats_do_all
+    "jupiter-webapi-commerce-sync-do-all"             = sentry_project.webapi_commerce_sync_do_all
+    "jupiter-api"                                     = sentry_project.api
+    "jupiter-mcp"                                     = sentry_project.mcp
+    "jupiter-webhooks"                                = sentry_project.webhooks
+    "jupiter-webui"                                   = sentry_project.webui
+    "jupiter-published"                               = sentry_project.published
+    "jupiter-landing"                                 = sentry_project.landing
+    "jupiter-docs"                                    = sentry_project.docs
+    "cli"                                             = sentry_project.cli
+    "desktop"                                         = sentry_project.desktop
+    "mobile"                                          = sentry_project.mobile
+  }
+}
+
+# The keys have no rate limit: Sentry's plan has to include them, ours does not,
+# and Sentry drops the setting without an error, which breaks the apply.
+resource "sentry_key" "main" {
+  for_each = local.sentry_projects
+
+  organization = data.sentry_organization.main.slug
+  project      = each.value.slug
+  name         = "Thrive"
+}
+
+## Alerts
+
+# Who hears, and when (ADR 0026). Sentry creates a rule in each project that
+# sends an email for every new high-priority issue, which stays where it was
+# created; these add what it lacks, and say what they are about in their names so
+# the two can be told apart. Delete the old one once these are applied if two
+# emails for a new issue is one too many.
+#
+# The canary is an info-level issue that each deploy re-sends on purpose, and is
+# left out by its tag: it is proof that events arrive, not something to act on.
+# The cron monitors' failures and misses are issues too, so they are told as well.
+#
+# An alert listens to monitors, and every project has one that Sentry makes, of
+# all its issues: errors, missed check-ins and failed uptime checks alike.
+data "sentry_project_issue_stream_monitor" "main" {
+  for_each = local.sentry_projects
+
+  organization = data.sentry_organization.main.slug
+  # Not the slug: that is known before a new project is made, and the plan would
+  # look for it then, and fail.
+  project = each.value.internal_id
+}
+
+resource "sentry_alert" "new_or_back" {
+  for_each = local.sentry_projects
+
+  organization = data.sentry_organization.main.slug
+  name         = "A new issue, or one that came back"
+  monitor_ids  = [data.sentry_project_issue_stream_monitor.main[each.key].id]
+
+  frequency_minutes = 60
+
+  trigger_conditions = [
+    { first_seen_event = {} },
+    { regression_event = {} },
+    { reappeared_event = {} },
+  ]
+
+  action_filters = [
+    {
+      logic_type = "all"
+      conditions = [
+        {
+          tagged_event = {
+            key   = "canary"
+            match = "ns" # not set
+          }
+        },
+      ]
+      actions = [
+        {
+          email = {
+            target_type      = "issue_owners"
+            fallthrough_type = "ActiveMembers"
+          }
+        },
+      ]
+    },
+  ]
+}
+
+# What reaches people is worth more than what only happens in a job: a failure
+# that hits several users in an hour is told even if it is not new.
+locals {
+  sentry_user_facing = toset([
+    "jupiter-webapi-srv",
+    "jupiter-api",
+    "jupiter-mcp",
+    "jupiter-webui",
+    "jupiter-published",
+  ])
+}
+
+resource "sentry_alert" "many_users" {
+  for_each = { for name, project in local.sentry_projects : name => project if contains(local.sentry_user_facing, name) }
+
+  organization = data.sentry_organization.main.slug
+  name         = "An issue that is hitting several users"
+  monitor_ids  = [data.sentry_project_issue_stream_monitor.main[each.key].id]
+
+  frequency_minutes = 60
+
+  # No trigger means every event. Sentry takes a count only as a filter, though
+  # the provider offers it as a trigger too.
+  trigger_conditions = []
+
+  action_filters = [
+    {
+      logic_type = "all"
+      conditions = [
+        {
+          event_unique_user_frequency_count = {
+            value    = 5
+            interval = "1h"
+          }
+        },
+        {
+          tagged_event = {
+            key   = "canary"
+            match = "ns" # not set
+          }
+        },
+      ]
+      actions = [
+        {
+          email = {
+            target_type      = "issue_owners"
+            fallthrough_type = "ActiveMembers"
+          }
+        },
+      ]
+    },
+  ]
+}
+
+## Uptime
+
+# Whether each public program can be reached from the internet, which the
+# heartbeats cannot say: they prove a process can send to Sentry, not that DNS,
+# the certificate and the platform's router let anyone in (ADR 0026). Each check
+# asks the health path the platform asks too, and belongs to that program's own
+# project, so its failure is an issue there, told by the alert above. The map is
+# keyed as `sentry_projects` is; a test holds it to the domains of `render.yaml`.
+# The landing page and the docs are static sites with no health path, so their
+# home pages are asked, on their first domains (landing's `www` one redirects).
+#
+# The resource is in beta, and first appears in provider 0.15.1. It needs the
+# organization on Sentry's "New Monitors and Alerts".
+locals {
+  sentry_uptime_checks = {
+    "jupiter-webapi-srv" = "https://webapi.infra.get-thriving.com/healthz"
+    "jupiter-api"        = "https://api.get-thriving.com/healthz"
+    "jupiter-mcp"        = "https://mcp.get-thriving.com/healthz"
+    "jupiter-webhooks"   = "https://webhooks.get-thriving.com/healthz"
+    "jupiter-webui"      = "https://app.get-thriving.com/healthz"
+    "jupiter-published"  = "https://published.get-thriving.com/publish/healthz"
+    "jupiter-landing"    = "https://get-thriving.com/"
+    "jupiter-docs"       = "https://docs.get-thriving.com/"
+  }
+
+  # Sentry's plan includes one uptime monitor, so only these are made. One that is
+  # over the quota, or made turned off, breaks the apply: Sentry turns a new one
+  # on or off by whether there is room for it, whatever it was asked. Add the
+  # others once the plan is a paid one with a pay-as-you-go budget for them.
+  sentry_uptime_enabled = toset(["jupiter-webui"])
+}
+
+resource "sentry_uptime_monitor" "healthz" {
+  for_each = { for name, url in local.sentry_uptime_checks : name => url if contains(local.sentry_uptime_enabled, name) }
+
+  organization = data.sentry_organization.main.slug
+  project      = local.sentry_projects[each.key].slug
+  name         = "${each.key} can be reached"
+  description  = "${each.value} did not answer with a 2xx. The service, its DNS record, its certificate or Render's router is the place to look."
+
+  owner = {
+    team_id = sentry_team.thrive.internal_id
+  }
+
+  environment = "production"
+
+  url              = each.value
+  method           = "GET"
+  interval_seconds = 60
+  timeout_ms       = 10000
+
+  # Three misses in a row, so a deploy that restarts a service is not an outage.
+  downtime_threshold = 3
+  recovery_threshold = 1
+
+  # A 2xx, as `provider::sentry::assertion` would build it, written out so that
+  # it does not need a Terraform new enough for provider functions.
+  assertion_json = jsonencode({
+    root = {
+      op = "and"
+      children = [
+        { op = "status_code_check", operator = { cmp = "greater_than" }, value = 199 },
+        { op = "status_code_check", operator = { cmp = "less_than" }, value = 300 },
+      ]
+    }
+  })
+}
+
+# Set each Python service's DSN as SENTRY_DSN on its own service on Render, and
+# the apps' as the DSN their builds read:
+#   terraform output -json sentry_dsns | jq -r '."jupiter-webapi-gc-do-all"'
+output "sentry_dsns" {
+  description = "The Sentry DSN of each program, by Render service name or project slug"
+  value       = { for name, key in sentry_key.main : name => key.dsn["public"] }
+  sensitive   = true
+}
+
 # Algolia
 
 variable "ALGOLIA_APP_ID" {
@@ -1185,10 +1450,10 @@ provider "algolia" {
 }
 
 # Entity search indices (schema aligned with SQLite `search_index` in
-# jupiter.core.common.search.impl.sqlite.repository.SqliteSearchRepository), plus `instance`
+# jupiter.core.common.sub.search.impl.sqlite.repository.SqliteSearchRepository), plus `instance`
 # for per-deployment filtering. Searchable attributes and facets must stay in
 # sync with ``ALGOLIA_ENTITIES_INDEX_SETTINGS`` in
-# ``src/core/jupiter/core/common/search/impl/algolia/index_settings.py``.
+# ``src/core/jupiter/core/common/sub/search/impl/algolia/index_settings.py``.
 #
 # Index names follow docs/universe.md: {universe}-{environment}-entities. The map
 # keys below are this stack's deployment slots; each slot sets which universe /

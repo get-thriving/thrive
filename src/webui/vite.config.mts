@@ -145,6 +145,7 @@ export default defineConfig({
       "@nivo/calendar",
       "@nivo/line",
       "@popperjs/core",
+      "@sentry/react-router",
       "buffer-polyfill",
       "clsx",
       "dotenv",
@@ -174,6 +175,11 @@ export default defineConfig({
     ],
   },
   build: {
+    // Hidden: the maps are made, and nothing in the bundles points to them. Only
+    // CI's build makes them, to send to Sentry (`build:web-source-maps`, ADR
+    // 0026); with them or not, every other byte of the build is the same, which
+    // is what lets Sentry match CI's maps to what the platform built.
+    sourcemap: process.env.BUILD_SOURCE_MAPS === "hidden" ? "hidden" : false,
     commonjsOptions: {
       include: [/node_modules/, /gen\/ts\/webapi-client/],
     },

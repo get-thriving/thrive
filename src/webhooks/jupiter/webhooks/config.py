@@ -27,6 +27,7 @@ class JupiterWebhooksProperties(ServiceProperties):
     host: str
     port: int
     sentry_dsn: str
+    sentry_traces_sample_rate: float
     webapi_url: str
 
 
@@ -54,6 +55,7 @@ def build_webhooks_properties() -> JupiterWebhooksProperties:
     host = cast(str, os.getenv("HOST"))
     port = int(cast(str, os.getenv("PORT")))
     sentry_dsn = cast(str, os.getenv("SENTRY_DSN"))
+    sentry_traces_sample_rate = float(cast(str, os.getenv("SENTRY_TRACES_SAMPLE_RATE")))
     webapi_server_host = cast(str, os.getenv("WEBAPI_SERVER_HOST"))
     webapi_server_port = int(cast(str, os.getenv("WEBAPI_SERVER_PORT")))
     webapi_url = f"http://{webapi_server_host}:{webapi_server_port}"
@@ -62,6 +64,7 @@ def build_webhooks_properties() -> JupiterWebhooksProperties:
         host=host,
         port=port,
         sentry_dsn=sentry_dsn,
+        sentry_traces_sample_rate=sentry_traces_sample_rate,
         webapi_url=webapi_url,
     )
 

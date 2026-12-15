@@ -25,6 +25,7 @@
     "@capgo/capacitor-social-login": "^8.5.15",
     "@jupiter/shell": "workspace:*",
     "@jupiter/webapi-client": "workspace:*",
+    "@sentry/capacitor": "^4.3.0",
     "dotenv": "^18.0.5"
   },
   "devDependencies": {

@@ -26,6 +26,7 @@
       "#/core/*": ["./jupiter/core/*"]
     },
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true
   }

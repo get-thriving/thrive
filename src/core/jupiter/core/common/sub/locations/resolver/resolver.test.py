@@ -1,12 +1,12 @@
 """Tests for location query matching."""
 
-from jupiter.core.common.search.query import SearchQuery
 from jupiter.core.common.sub.locations.resolver.resolver import location_matches_query
 from jupiter.core.common.sub.locations.sub.location.address_line import AddressLine
 from jupiter.core.common.sub.locations.sub.location.country import CountryCode
 from jupiter.core.common.sub.locations.sub.location.gps import GpsCoordinates
 from jupiter.core.common.sub.locations.sub.location.name import LocationName
 from jupiter.core.common.sub.locations.sub.location.root import Location
+from jupiter.core.common.sub.search.query import SearchQuery
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.mutation_id import MutationId
 from jupiter.framework.base.timestamp import Timestamp

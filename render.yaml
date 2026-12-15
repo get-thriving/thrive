@@ -78,8 +78,9 @@ envVarGroups:
         sync: false
       - key: RESEND_API_KEY
         sync: false
-      - key: SENTRY_DSN
-        sync: false
+      # No SENTRY_DSN here: each Python service sets its own, so that it reports to
+      # its own Sentry project. The value is the one of the same name in
+      # `terraform output sentry_dsns` (ADR 0026).
       - key: GOOGLE_MAPS_API_KEY
         sync: false
       - key: IMAGE_STORE_GCS_CREDENTIALS
@@ -147,6 +148,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_SERVER_HOST
       fromService:
         name: jupiter-webapi-srv
@@ -215,6 +218,13 @@ services:
     - key: INSTANCE
       value: Main
       previewValue: TO-FILL
+    # No shared group here, so the telemetry is set here. A pull request preview
+    # reports to its own console, as the group does for the others.
+    - key: TELEMETRY
+      value: sentry
+      previewValue: local
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_SERVER_HOST
       fromService:
         name: jupiter-webapi-srv
@@ -268,6 +278,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: SQLITE_DB_URL
       value: sqlite+aiosqlite:////data/jupiter.sqlite
     - key: POSTGRES_DB_URL
@@ -296,6 +308,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -323,6 +337,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -350,6 +366,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -377,6 +395,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -404,6 +424,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -431,6 +453,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -458,6 +482,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -485,6 +511,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -512,6 +540,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -539,6 +569,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -567,6 +599,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -594,6 +628,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -621,6 +657,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -653,6 +691,14 @@ services:
     generation: automatic
     plan: starter
   envVars:
+    # These two read no shared group, so they set the telemetry themselves. Without
+    # it they fall back to `local` and never report to Sentry. A pull request
+    # preview reports to its own console, as the group does for the others.
+    - key: TELEMETRY
+      value: sentry
+      previewValue: local
+    - key: SENTRY_DSN
+      sync: false
     - key: UNIVERSE
       value: thrive
     - key: ENV
@@ -697,6 +743,14 @@ services:
     generation: automatic
     plan: starter
   envVars:
+    # These two read no shared group, so they set the telemetry themselves. Without
+    # it they fall back to `local` and never report to Sentry. A pull request
+    # preview reports to its own console, as the group does for the others.
+    - key: TELEMETRY
+      value: sentry
+      previewValue: local
+    - key: SENTRY_DSN
+      sync: false
     - key: UNIVERSE
       value: thrive
     - key: ENV
@@ -748,6 +802,13 @@ services:
   numInstances: 1
   healthCheckPath: /healthz
   envVars:
+    # Reads no shared group, so it sets the telemetry itself, as the API and the
+    # MCP do. A pull request preview reports to its own console.
+    - key: TELEMETRY
+      value: sentry
+      previewValue: local
+    - key: SENTRY_DSN
+      sync: false
     - key: UNIVERSE
       value: thrive
     - key: ENV

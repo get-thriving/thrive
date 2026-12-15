@@ -16,6 +16,7 @@ dependencies {
     implementation project(':capacitor-preferences')
     implementation project(':capacitor-splash-screen')
     implementation project(':capgo-capacitor-social-login')
+    implementation project(':sentry-capacitor')
 
 }
 

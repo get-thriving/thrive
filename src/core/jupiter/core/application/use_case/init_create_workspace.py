@@ -53,8 +53,6 @@ from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.scheduling_params import (
     SchedulingParams,
 )
-from jupiter.core.common.search.domain import SearchDomain
-from jupiter.core.common.search.mutation_log_record import SearchMutationLogRecord
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.grant.service.grant_rights_to_user import (
     GrantRightsToUserService,
@@ -70,6 +68,8 @@ from jupiter.core.common.sub.locations.root import LocationDomain
 from jupiter.core.common.sub.notes.collection import NoteCollection
 from jupiter.core.common.sub.notes.root import Note
 from jupiter.core.common.sub.publish.root import PublishDomain
+from jupiter.core.common.sub.search.domain import SearchDomain
+from jupiter.core.common.sub.search.mutation_log_record import SearchMutationLogRecord
 from jupiter.core.common.sub.tags.root import TagDomain
 from jupiter.core.common.sub.time_events.domain import TimeEventDomain
 from jupiter.core.common.timezone import Timezone

@@ -69,9 +69,8 @@ class ScheduleExternalSyncDoAllUseCase(
 
         for workspace in workspaces:
             LOGGER.info(
-                "schedule_external_sync_do_all workspace ref_id=%s name=%s",
+                "schedule_external_sync_do_all workspace ref_id=%s",
                 workspace.ref_id.as_int(),
-                workspace.name,
             )
             user = users_by_id[users_id_by_workspace_id[workspace.ref_id]]
             async with self._ports.domain_storage_engine.get_unit_of_work() as uow:

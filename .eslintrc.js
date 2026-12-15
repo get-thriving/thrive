@@ -48,6 +48,16 @@ module.exports = {
       },
     },
 
+    // Node loads these as they are, before anything is built (ADR 0026), so it
+    // has to find their imports itself, which it does not through `#/core`.
+    {
+      files: [
+        'src/core/jupiter/core/infra/telemetry/sentry/instrument.server.ts',
+        'src/core/jupiter/core/infra/telemetry/sentry/sentry-server.ts',
+      ],
+      rules: { 'no-restricted-imports': 'off' },
+    },
+
     // One tsconfig per package. The import resolver warns, and does extra
     // lookups, when `project` lists more than one — and each package is linted
     // on its own, with its own path mappings.

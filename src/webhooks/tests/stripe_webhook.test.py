@@ -42,7 +42,11 @@ def client(web_api: _WebApi) -> Iterator[TestClient]:
     ports = JupiterWebhooksPorts(webapi_client=cast(Any, SimpleNamespace(client=None)))
     global_properties = cast(Any, SimpleNamespace(version="1.0.0"))
     service_properties = JupiterWebhooksProperties(
-        host="127.0.0.1", port=0, sentry_dsn="", webapi_url="http://webapi"
+        host="127.0.0.1",
+        port=0,
+        sentry_dsn="",
+        sentry_traces_sample_rate=0.0,
+        webapi_url="http://webapi",
     )
     service = JupiterWebhooksService.build(
         ports, global_properties, service_properties, StripeWebhook

@@ -84,6 +84,7 @@ Current topics include (non-exhaustive; browse the directory):
 | 0023 | Instance admins (roles on users, admin use cases) |
 | 0024 | Commerce and licensing (trial, read-only, signed licenses, Stripe) |
 | 0025 | The code is under the Elastic License 2.0; nothing shipped may be GPL or AGPL |
+| 0026 | Error tracking and structured logging (what must reach Sentry) |
 
 ## Code layout
 
@@ -95,6 +96,26 @@ Keep one definition per file:
 - **One value, one enum and one entity per file.** Each file is named after the
   thing it defines (`client_id.py`, `pkce_code_challenge_method.py`, `root.py`
   for an entity). The codecs for a value live in the same file as the value.
+
+## Framework and core
+
+The Python code is in two layers, and dependencies only go one way:
+
+- **Framework** (`src/alib/py/framework`, `jupiter.framework`) is generic code
+  that could serve any kind of project: use cases, entities, storage, app forms,
+  services, telemetry.
+- **Core** (`src/core`, `jupiter.core`) is Thrive itself: its entities, use
+  cases and concepts, and its integrations with third parties (Stripe, Algolia,
+  Resend and so on).
+
+Core may depend on the framework. The framework must not depend on core, and
+that covers ideas as well as imports. A framework module does not import from
+`jupiter.core`, and it does not name core concepts either, not even as plain
+strings or fields: universe, environment, instance, hosting, workspace, Thrive's
+services or its third parties. When the framework needs
+something only core knows, it takes it through an opaque extension that core
+fills in, the way `jupiter/core/config.py` extends the framework's use case
+classes, global properties and contexts.
 
 ## Generating code
 

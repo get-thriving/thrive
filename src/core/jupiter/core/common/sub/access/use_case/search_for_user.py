@@ -1,7 +1,7 @@
 """Use case for searching users by name or email."""
 
-from jupiter.core.common.search.limit import SearchLimit
-from jupiter.core.common.search.query import SearchQuery
+from jupiter.core.common.sub.search.limit import SearchLimit
+from jupiter.core.common.sub.search.query import SearchQuery
 from jupiter.core.config import (
     JupiterLoggedInReadonlyContext,
     JupiterTransactionalLoggedInReadOnlyUseCase,

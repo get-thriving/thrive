@@ -4,7 +4,6 @@ from jupiter.core.apps.crm.root import (
     THE_CRM_DOMAIN_REF_ID,
     CRMDomain,
 )
-from jupiter.core.common.search.domain import SearchDomain
 from jupiter.core.common.sub.access.sub.grant.service.remove_access_for_workspace_and_user import (
     RemoveAccessForWorkspaceAndUserService,
 )
@@ -14,6 +13,7 @@ from jupiter.core.common.sub.images.service.remove_owner_image_objects import (
 from jupiter.core.common.sub.images.service.remove_owner_image_rows import (
     RemoveOwnerImageRowsService,
 )
+from jupiter.core.common.sub.search.domain import SearchDomain
 from jupiter.core.config import (
     JupiterLoggedInMutationContext,
     JupiterLoggedInMutationUseCase,

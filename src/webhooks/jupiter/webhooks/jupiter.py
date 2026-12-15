@@ -4,8 +4,10 @@ import asyncio
 
 from jupiter.core.backend_blend import JupiterTelemetry
 from jupiter.core.config import build_global_properties
+from jupiter.core.infra.telemetry.sentry.jupiter_sentry_telemetry import (
+    JupiterSentryTelemetry,
+)
 from jupiter.framework.telemetry.local.local import LocalTelemetry
-from jupiter.framework.telemetry.sentry.sentry import SentryTelemetry
 from jupiter.framework.telemetry.telemetry import Telemetry
 from jupiter.webhooks.config import (
     JupiterWebhooksPorts,
@@ -22,13 +24,23 @@ async def main() -> None:
     global_properties = build_global_properties()
     service_properties = build_webhooks_properties()
 
+    # Telemetry comes before anything else is built, so a failure in the rest of
+    # the startup is reported too (ADR 0026). A server that keeps running, so it
+    # sends a canary and checks in while it lives.
     telemetry: Telemetry
-
     if global_properties.telemetry == JupiterTelemetry.SENTRY:
-        telemetry = SentryTelemetry(service_properties.sentry_dsn)
+        telemetry = JupiterSentryTelemetry(
+            global_properties,
+            service_properties.sentry_dsn,
+            service="webhooks",
+            long_running=True,
+            traces_sample_rate=service_properties.sentry_traces_sample_rate,
+            # Third parties are not told: they would learn our trace ids and the
+            # release.
+            trace_propagation_targets=(service_properties.webapi_url,),
+        )
     else:
         telemetry = LocalTelemetry()
-
     telemetry.prepare()
 
     ports = JupiterWebhooksPorts(

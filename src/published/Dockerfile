@@ -72,11 +72,15 @@ COPY assets/jupiter.png src/published/public/logo.png
 
 ARG PORT=10040
 ENV HOST=0.0.0.0
+# The `service` tag on what this program sends to Sentry (ADR 0026).
+ENV SENTRY_SERVICE=published
 ENV PORT=$PORT
 EXPOSE $PORT
 
 WORKDIR /jupiter/src/published
 
+# A plain build: no maps, nothing secret, nothing sent anywhere. The maps come
+# from CI's build of the same commit, which makes the same bytes (ADR 0026).
 RUN pnpm exec react-router build
 
 ENTRYPOINT ["dumb-init", "sh", "./docker-entrypoint.sh"]

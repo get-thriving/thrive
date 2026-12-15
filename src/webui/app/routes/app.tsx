@@ -20,6 +20,10 @@ import { ServiceLinksContext } from "@jupiter/core/infra/service-links-context";
 import { StartupLoadingScreen } from "@jupiter/core/infra/component/startup-loading-screen";
 import { hasShellFeature, ShellFeature } from "@jupiter/core/frontdoor";
 import { loadFrontDoorInfo } from "@jupiter/core/frontdoor.server";
+import {
+  tagBrowserWithAppShell,
+  tagRequestWithAppShell,
+} from "@jupiter/core/infra/telemetry/sentry/sentry-tags";
 
 import { ServicePropertiesContext } from "~/logic/config";
 import {
@@ -34,6 +38,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     request.headers.get("Cookie"),
     request.headers.get("User-Agent"),
   );
+  tagRequestWithAppShell(frontDoor);
 
   return {
     globalProperties: serverToClientGlobalProperties(GLOBAL_PROPERTIES),
@@ -49,6 +54,10 @@ export const shouldRevalidate: ShouldRevalidateFunction = () => false;
 export default function App() {
   const loaderData = useLoaderData<typeof loader>();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    tagBrowserWithAppShell(loaderData.serviceProperties.frontDoorInfo);
+  }, [loaderData.serviceProperties.frontDoorInfo]);
 
   useEffect(() => {
     // The shell already hid the splash on its loading page; this is in case

@@ -16,6 +16,7 @@ import { config } from "dotenv";
 
 import { checkedCommerceBackend } from "#/core/commerce-backend";
 import { newOrGenerateInstance } from "#/core/instance";
+import { parseTracesSampleRate } from "#/core/infra/telemetry/sentry/sentry-server";
 import { effectiveHosting, isThriveUniverse } from "#/core/universe";
 
 export interface GlobalPropertiesServer {
@@ -29,6 +30,11 @@ export interface GlobalPropertiesServer {
   authProvider: JupiterAuthProvider;
   emailVerificationStrategy: JupiterEmailVerificationStrategy;
   telemetry: JupiterTelemetry;
+  // The DSN of this program's Sentry project. Empty unless one is set, which is
+  // how a self-hosted instance stays out of ours (ADR 0026).
+  sentryDsn: string;
+  // The share of requests that are traced, from 0 to 1.
+  sentryTracesSampleRate: number;
   crmBackend: JupiterCrmBackend;
   commerceBackend: JupiterCommerceBackend;
   locationResolver: JupiterLocationResolver;
@@ -72,6 +78,10 @@ function loadGlobalPropertiesOnServer(): GlobalPropertiesServer {
     emailVerificationStrategy: (process.env.EMAIL_VERIFICATION_STRATEGY ??
       "none") as JupiterEmailVerificationStrategy,
     telemetry: (process.env.TELEMETRY ?? "local") as JupiterTelemetry,
+    sentryDsn: (process.env.SENTRY_DSN ?? "").trim(),
+    sentryTracesSampleRate: parseTracesSampleRate(
+      process.env.SENTRY_TRACES_SAMPLE_RATE,
+    ),
     crmBackend: (process.env.CRM ?? "noop") as JupiterCrmBackend,
     commerceBackend: checkedCommerceBackend(process.env.COMMERCE, hosting),
     locationResolver: (process.env.LOCATION_RESOLVER ??

@@ -1,7 +1,10 @@
 import * as adapter from "#adapter";
 
 import { ErrorReason, errorPageUrl } from "../lib/errors.js";
+import { installErrorReporting } from "./report.js";
 import { SHELL_CONFIG } from "./shell.js";
+
+installErrorReporting();
 
 document.addEventListener("DOMContentLoaded", async () => {
   let webUiUrl;

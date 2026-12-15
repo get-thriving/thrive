@@ -216,9 +216,9 @@ In terms of representation:
   need for updating them, even as infrequent as releases isn't as big.
 
 In terms of working, see [Doing a Release](do-a-release.md) for the full
-step-by-step process: `release:prepare`, editing release notes and
-`mkdocs.yml`, `release:finish`, building artifacts, then `release:upload-gh`,
-`release:upload-docker`, and optional App Store / Play Store uploads.
+step-by-step process: `release:versioned:prepare`, editing release notes and
+`mkdocs.yml`, `release:versioned:finish`, building artifacts, then `release:versioned:upload-gh`,
+`release:versioned:upload-docker`, and optional App Store / Play Store uploads.
 
 For humans, these are useful too. The documentation has links to release notes,
 which are useful for folks.
@@ -228,7 +228,7 @@ which are useful for folks.
 There is a new release banner. Helps you reload the app if there's a new
 named version, or even download it if there's no app stores releases.
 
-It depends on scripts in `./tasks/release` to prepare the right
+It depends on scripts in `./tasks/release/versioned` to prepare the right
 release manifest (a `release-manifest.json` file) on GitHub releases.
 This means we're depending "live" on this system.
 

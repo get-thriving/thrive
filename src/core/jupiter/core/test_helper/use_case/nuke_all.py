@@ -1,13 +1,13 @@
 """The command for destroying all users, workspaces, and user workspace links."""
 
 from jupiter.core.apps.crm.root import CRMDomainRepository
-from jupiter.core.common.search.domain import SearchDomain
 from jupiter.core.common.sub.images.service.remove_owner_image_objects import (
     RemoveOwnerImageObjectsService,
 )
 from jupiter.core.common.sub.images.service.remove_owner_image_rows import (
     RemoveOwnerImageRowsService,
 )
+from jupiter.core.common.sub.search.domain import SearchDomain
 from jupiter.core.config import (
     JupiterGuestMutationContext,
     JupiterGuestMutationUseCase,

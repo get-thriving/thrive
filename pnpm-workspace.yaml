@@ -35,3 +35,10 @@ allowBuilds:
   "@modelcontextprotocol/ext-apps": true
   # postinstall runs scripts/install-clients.mjs. The WebUI image does not need that.
   "@modelcontextprotocol/inspector": false
+  # postinstall downloads the binary from Sentry's CDN when the package for the
+  # platform (@sentry/cli-linux-x64 and so on) is missing. They are optional
+  # dependencies and always installed, so it is never needed, and an install
+  # that reaches out to a CDN is not one that can be repeated.
+  "@sentry/cli": false
+  # postinstall only checks that the @sentry packages' versions agree.
+  "@sentry/capacitor": false

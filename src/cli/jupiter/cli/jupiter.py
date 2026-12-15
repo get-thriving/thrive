@@ -16,14 +16,14 @@ from jupiter.core.apps.crm.impl.sqlite.indexing_storage_engine import (
 from jupiter.core.auth.sub.email_verification.impl.noop import NoOpEmailSender
 from jupiter.core.backend_blend import JupiterCrmBackend
 from jupiter.core.commerce.impl.noop_stripe_client import NoopStripeClient
-from jupiter.core.common.search.impl.sqlite.indexing_storage_engine import (
-    SqliteSearchIndexingStorageEngine,
-)
-from jupiter.core.common.search.impl.sqlite.storage_engine import (
-    SqliteSearchStorageEngine,
-)
 from jupiter.core.common.sub.images.impl.noop import NoOpImageStore
 from jupiter.core.common.sub.locations.resolver.impl.noop import NoOpLocationResolver
+from jupiter.core.common.sub.search.impl.sqlite.indexing_storage_engine import (
+    SqliteSearchIndexingStorageEngine,
+)
+from jupiter.core.common.sub.search.impl.sqlite.storage_engine import (
+    SqliteSearchStorageEngine,
+)
 from jupiter.core.config import (
     JupiterPorts,
     build_global_properties,

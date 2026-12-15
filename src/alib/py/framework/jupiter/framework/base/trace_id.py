@@ -2,6 +2,7 @@
 
 import re
 import uuid
+from typing import Final
 
 from jupiter.framework.realm.realm import (
     DatabaseRealm,
@@ -11,6 +12,10 @@ from jupiter.framework.realm.realm import (
     RealmThing,
 )
 from jupiter.framework.value import AtomicValue, value
+
+# The header a client puts its trace id in, so that what it does and what the
+# server does for it are one trace.
+TRACE_ID_HEADER: Final[str] = "X-Jupiter-Trace-Id"
 
 _TRACE_ID_RE: re.Pattern[str] = re.compile(
     r"^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-4[a-fA-F0-9]{3}-[89abAB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}$|^bad-trace-id$"
@@ -27,6 +32,17 @@ class TraceId(AtomicValue[str]):
     def new() -> "TraceId":
         """Create a new trace id."""
         return TraceId(str(uuid.uuid4()))
+
+    @staticmethod
+    def from_header_or_new(header_value: str | None) -> "TraceId":
+        """The trace id a client sent, or a new one if it sent none or a bad one.
+
+        A bad one is not an error: a trace id is there to find things by, and a
+        request is not worth refusing over it.
+        """
+        if header_value is not None and _TRACE_ID_RE.match(header_value):
+            return TraceId(header_value)
+        return TraceId.new()
 
 
 class TraceIdDatabaseEncoder(RealmEncoder[TraceId, DatabaseRealm]):

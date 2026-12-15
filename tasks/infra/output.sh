@@ -20,7 +20,7 @@ log info "Reading the infrastructure output ${usage_name:-(all)}"
 if [[ -z "$usage_name" ]]; then
     (cd infra && terraform output)
 else
-    (cd infra && terraform output -raw "$usage_name")
+    (cd infra && terraform output -json "$usage_name" | jq -r '.')
     # `-raw` ends without a newline, which a terminal shows glued to the prompt.
     if [[ -t 1 ]]; then
         echo

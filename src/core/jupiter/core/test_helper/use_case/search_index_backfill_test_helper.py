@@ -1,6 +1,6 @@
 """Drain deferred search indexing from tests (same work as the mutation-log drain cron)."""
 
-from jupiter.core.common.search.use_case.search_mutation_log_drain_do_all import (
+from jupiter.core.common.sub.search.use_case.search_mutation_log_drain_do_all import (
     SearchMutationLogDrainDoAllUseCase,
 )
 from jupiter.core.config import (

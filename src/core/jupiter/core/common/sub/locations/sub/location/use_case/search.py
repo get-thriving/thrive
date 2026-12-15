@@ -1,7 +1,5 @@
 """Use case for searching stored locations and resolver candidates."""
 
-from jupiter.core.common.search.limit import SearchLimit
-from jupiter.core.common.search.query import SearchQuery
 from jupiter.core.common.sub.locations.resolver.resolver import (
     LocationResolverCandidate,
 )
@@ -10,6 +8,8 @@ from jupiter.core.common.sub.locations.sub.location.root import (
     Location,
     LocationRepository,
 )
+from jupiter.core.common.sub.search.limit import SearchLimit
+from jupiter.core.common.sub.search.query import SearchQuery
 from jupiter.core.config import (
     JupiterLoggedInReadonlyContext,
     JupiterLoggedInReadonlyUseCase,

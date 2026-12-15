@@ -1,7 +1,10 @@
 import * as adapter from "#adapter";
 
 import { describeReason } from "../lib/errors.js";
+import { installErrorReporting, reportFailure } from "./report.js";
 import { isSameOrigin } from "./shell.js";
+
+installErrorReporting();
 
 // We get here from the loader, from the native layer when a navigation fails
 // or the server answers with a 5xx, or from Capacitor's errorPath with no
@@ -29,6 +32,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   await adapter.init();
 
   const params = new URLSearchParams(window.location.search);
+  reportFailure(params);
   message.textContent = describeReason(params);
 
   const { serverUrl, hostedGlobalUrl } = await adapter.getServerInfo();

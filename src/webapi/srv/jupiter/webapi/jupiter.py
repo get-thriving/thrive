@@ -36,26 +36,6 @@ from jupiter.core.commerce.impl.noop_stripe_client import NoopStripeClient
 from jupiter.core.commerce.impl.stripe_stripe_client import StripeStripeClient
 from jupiter.core.commerce.stripe_client import StripeClient
 from jupiter.core.commerce.stripe_origin import StripeOrigin
-from jupiter.core.common.search.impl.algolia.storage_engine import (
-    AlgoliaSearchStorageEngine,
-    AlgoliaSearchStorageEngineConfig,
-)
-from jupiter.core.common.search.impl.postgres.indexing_storage_engine import (
-    PostgresSearchIndexingStorageEngine,
-)
-from jupiter.core.common.search.impl.postgres.storage_engine import (
-    PostgresSearchStorageEngine,
-)
-from jupiter.core.common.search.impl.sqlite.indexing_storage_engine import (
-    SqliteSearchIndexingStorageEngine,
-)
-from jupiter.core.common.search.impl.sqlite.storage_engine import (
-    SqliteSearchStorageEngine,
-)
-from jupiter.core.common.search.indexing_storage_engine import (
-    SearchIndexingStorageEngine,
-)
-from jupiter.core.common.search.storage_engine import SearchStorageEngine
 from jupiter.core.common.sub.images.image_store import ImageStore
 from jupiter.core.common.sub.images.impl.gcs import GcsImageStore
 from jupiter.core.common.sub.images.impl.local import LocalImageStore
@@ -64,7 +44,30 @@ from jupiter.core.common.sub.locations.resolver.impl.google_maps import (
 )
 from jupiter.core.common.sub.locations.resolver.impl.noop import NoOpLocationResolver
 from jupiter.core.common.sub.locations.resolver.resolver import LocationResolver
+from jupiter.core.common.sub.search.impl.algolia.storage_engine import (
+    AlgoliaSearchStorageEngine,
+    AlgoliaSearchStorageEngineConfig,
+)
+from jupiter.core.common.sub.search.impl.postgres.indexing_storage_engine import (
+    PostgresSearchIndexingStorageEngine,
+)
+from jupiter.core.common.sub.search.impl.postgres.storage_engine import (
+    PostgresSearchStorageEngine,
+)
+from jupiter.core.common.sub.search.impl.sqlite.indexing_storage_engine import (
+    SqliteSearchIndexingStorageEngine,
+)
+from jupiter.core.common.sub.search.impl.sqlite.storage_engine import (
+    SqliteSearchStorageEngine,
+)
+from jupiter.core.common.sub.search.indexing_storage_engine import (
+    SearchIndexingStorageEngine,
+)
+from jupiter.core.common.sub.search.storage_engine import SearchStorageEngine
 from jupiter.core.config import JupiterPorts, build_global_properties
+from jupiter.core.infra.telemetry.sentry.jupiter_sentry_telemetry import (
+    JupiterSentryTelemetry,
+)
 from jupiter.framework.auth.auth_token_stamper import AuthTokenStamper
 from jupiter.framework.concepts.standard import ModuleExplorerConceptRegistry
 from jupiter.framework.mutation_inovcation.recorders.impl.postgres import (
@@ -91,7 +94,6 @@ from jupiter.framework.storage.sqlite.storage_engine import (
     SqliteDomainStorageEngine,
 )
 from jupiter.framework.telemetry.local.local import LocalTelemetry
-from jupiter.framework.telemetry.sentry.sentry import SentryTelemetry
 from jupiter.framework.telemetry.telemetry import Telemetry
 from jupiter.framework.time_provider import PerRequestTimeProvider
 from jupiter.webapi.config import JupiterWebApiAppForm, build_web_api_properties
@@ -103,6 +105,21 @@ async def main() -> None:
     # Load configuration
     global_properties = build_global_properties()
     service_properties = build_web_api_properties(global_properties)
+
+    # Telemetry comes before anything else is built, so a failure in the rest of
+    # the startup is reported too (ADR 0026).
+    telemetry: Telemetry
+    if service_properties.telemetry == JupiterTelemetry.SENTRY:
+        telemetry = JupiterSentryTelemetry(
+            global_properties,
+            service_properties.sentry_dsn,
+            service="webapi-srv",
+            long_running=True,
+            traces_sample_rate=service_properties.sentry_traces_sample_rate,
+        )
+    else:
+        telemetry = LocalTelemetry()
+    telemetry.prepare()
 
     # Basic infrastructure
     realm_codec_registry = ModuleExplorerRealmCodecRegistry.build_from_module_root(
@@ -134,16 +151,6 @@ async def main() -> None:
                 service_properties.alembic_migrations_path,
             ),
         )
-
-    # Operational infrastructure
-    telemetry: Telemetry
-
-    if service_properties.telemetry == JupiterTelemetry.SENTRY:
-        telemetry = SentryTelemetry(service_properties.sentry_dsn)
-    else:
-        telemetry = LocalTelemetry()
-
-    telemetry.prepare()
 
     mutation_invocation_storage_engine: MutationInvocationStorageEngine
     if service_properties.storage_engine == JupiterWebApiStorageEngine.SQLITE:
