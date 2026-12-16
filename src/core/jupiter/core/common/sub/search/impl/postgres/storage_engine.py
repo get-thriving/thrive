@@ -74,3 +74,6 @@ class PostgresSearchStorageEngine(SearchStorageEngine):
                 self._realm_codec_registry, connection, self._metadata
             )
             yield PostgresSearchUnitOfWork(search_repository=search_repository)
+
+    async def close(self) -> None:
+        """Nothing to release: the connection is its owner's to dispose of."""

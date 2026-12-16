@@ -14,6 +14,22 @@ export function isExpectedRouteError(error: unknown): boolean {
   return error instanceof Error && error.message.startsWith("No route matches");
 }
 
+/**
+ * One line for the log about an expected error: what was asked for and how it was
+ * answered. Bots ask for pages that do not exist all day, and the stack of each
+ * would bury everything else. It has neither the query string, which can hold
+ * tokens, nor what was thrown, which can hold anything.
+ */
+export function describeExpectedRouteError(
+  error: unknown,
+  request: Request,
+): string {
+  const status = isRouteErrorResponse(error)
+    ? `${error.status} ${error.statusText}`.trim()
+    : "404 Not Found";
+  return `${request.method} ${new URL(request.url).pathname}: ${status}`;
+}
+
 /** `HydratedRouter`'s `onError`: Sentry's, without the expected errors. */
 export function onClientRouteError(
   error: unknown,

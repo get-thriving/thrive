@@ -292,6 +292,10 @@ async def main() -> None:
         else:
             await postgres_connection.dispose()
         try:
+            await search_storage_engine.close()
+        finally:
+            pass
+        try:
             await crm.close()
         finally:
             pass

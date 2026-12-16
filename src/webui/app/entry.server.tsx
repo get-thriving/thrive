@@ -1,5 +1,6 @@
-import { PassThrough, Readable } from "stream";
+import { PassThrough } from "stream";
 
+import { createReadableStreamFromReadable } from "@react-router/node";
 import type { EntryContext, HandleErrorFunction } from "react-router";
 import * as Sentry from "@sentry/react-router";
 import { ServerRouter } from "react-router";
@@ -13,7 +14,10 @@ import {
   VERSION_HEADER,
   AUTH_TOKEN_NAME,
 } from "@jupiter/core/infra/names";
-import { isExpectedRouteError } from "@jupiter/core/infra/telemetry/sentry/sentry-route-errors";
+import {
+  describeExpectedRouteError,
+  isExpectedRouteError,
+} from "@jupiter/core/infra/telemetry/sentry/sentry-route-errors";
 import { registerApiClients } from "@jupiter/core/infra/api-clients.server";
 
 import { SERVICE_PROPERTIES } from "~/logic/config.server";
@@ -45,9 +49,9 @@ export const streamTimeout = 5000;
 const reportToSentry = Sentry.createSentryHandleError({ logErrors: true });
 export const handleError: HandleErrorFunction = (error, args) => {
   if (isExpectedRouteError(error)) {
-    // Not an issue, but as before it is in the log.
+    // Not an issue, but it is in the log, at the level of one (ADR 0026).
     if (!args.request.signal.aborted) {
-      console.error(error);
+      console.warn(describeExpectedRouteError(error, args.request));
     }
     return;
   }
@@ -88,7 +92,10 @@ export default function handleRequest(
 
           resolve(
             new Response(
-              Readable.toWeb(body) as globalThis.ReadableStream<Uint8Array>,
+              // Not Node's own `Readable.toWeb`: when the client goes away with
+              // data still queued, it writes to the closed stream from an event
+              // handler, which nothing can catch and which ends the process.
+              createReadableStreamFromReadable(body),
               {
                 headers: responseHeaders,
                 status: didError ? 500 : responseStatusCode,

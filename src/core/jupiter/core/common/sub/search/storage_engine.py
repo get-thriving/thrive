@@ -24,3 +24,7 @@ class SearchStorageEngine(StorageEngine[SearchUnitOfWork]):
     @abc.abstractmethod
     def get_unit_of_work(self) -> AbstractAsyncContextManager[SearchUnitOfWork]:
         """Build a unit of work."""
+
+    @abc.abstractmethod
+    async def close(self) -> None:
+        """Release what the engine holds open, at the end of the program."""

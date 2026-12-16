@@ -313,6 +313,10 @@ async def main() -> None:
         finally:
             pass
         try:
+            await search_storage_engine.close()
+        finally:
+            pass
+        try:
             await crm.close()
         finally:
             pass

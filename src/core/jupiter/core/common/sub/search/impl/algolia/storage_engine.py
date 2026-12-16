@@ -117,3 +117,7 @@ class AlgoliaSearchStorageEngine(SearchStorageEngine):
             self._config.instance,
         )
         yield AlgoliaSearchUnitOfWork(search_repository=search_repository)
+
+    async def close(self) -> None:
+        """Close the client's HTTP session, which aiohttp reports as leaked if left."""
+        await self._client.close()

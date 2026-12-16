@@ -52,7 +52,8 @@ export interface GlobalPropertiesServer {
 
 // @secureFn
 function loadGlobalPropertiesOnServer(): GlobalPropertiesServer {
-  config({ path: `${process.cwd()}/../Config.global` });
+  // Quiet, as its banner goes to stderr, which is reported as an error (ADR 0026).
+  config({ path: `${process.cwd()}/../Config.global`, quiet: true });
 
   const universe = process.env.UNIVERSE as Universe;
   const hosting = effectiveHosting(universe, process.env.HOSTING);
@@ -135,10 +136,10 @@ export const GLOBAL_PROPERTIES = loadGlobalPropertiesOnServer();
 
 /** Load Config.project and optional Config.project.secret from the same directory. */
 export function loadConfigProjectEnv(configProjectPath: string): void {
-  config({ path: configProjectPath });
+  config({ path: configProjectPath, quiet: true });
   const secretsPath = `${configProjectPath}.secret`;
   if (existsSync(secretsPath)) {
-    config({ path: secretsPath, override: true });
+    config({ path: secretsPath, override: true, quiet: true });
   }
 }
 
