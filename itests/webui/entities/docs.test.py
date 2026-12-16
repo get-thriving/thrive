@@ -187,6 +187,13 @@ def create_dir(
     return _create_dir
 
 
+def _wait_for_folder_without_doc(page: Page, doc: Doc) -> None:
+    """Wait for the folder of a doc, which opens another of its docs, if any."""
+    page.wait_for_url(
+        re.compile(rf".*/docs/{doc.parent_dir_ref_id}(/doc/(?!{doc.ref_id}$)[^/]+)?$")
+    )
+
+
 def test_webui_docs_doc_view_nothing(page: Page) -> None:
     page.goto("/app/workspace/apps/docs/root-redirect")
 
@@ -205,6 +212,21 @@ def test_webui_docs_doc_view_all(page: Page, create_doc) -> None:
     expect(page.locator(f"#doc-{doc1.ref_id}")).to_contain_text("Doc 1")
     expect(page.locator(f"#doc-{doc2.ref_id}")).to_contain_text("Doc 2")
     expect(page.locator(f"#doc-{doc3.ref_id}")).to_contain_text("Doc 3")
+
+
+def test_webui_docs_folder_opens_its_first_doc(
+    page: Page, create_doc, create_dir
+) -> None:
+    folder = create_dir("Opened Folder")
+    doc_b = create_doc("B Doc", "b", parent_dir_ref_id=folder.ref_id)
+    doc_a = create_doc("A Doc", "a", parent_dir_ref_id=folder.ref_id)
+
+    for sort, doc in (("name_asc", doc_a), ("name_desc", doc_b)):
+        page.goto(f"/app/workspace/apps/docs/{folder.ref_id}?docs[sort]={sort}")
+        page.wait_for_url(
+            re.compile(rf".*/docs/{folder.ref_id}/doc/{doc.ref_id}(\?.*)?$")
+        )
+        page.wait_for_selector("#leaf-panel")
 
 
 def test_webui_docs_doc_create_write_and_list(page: Page, root_dir_ref_id: str) -> None:
@@ -256,7 +278,7 @@ def test_webui_docs_doc_archive_via_leaf_panel(page: Page, create_doc) -> None:
 
     click_entity_archive(page, "leaf")
     page.locator("#leaf-entity-archive-confirm").click()
-    page.wait_for_url(re.compile(rf".*/docs/{doc.parent_dir_ref_id}$"))
+    _wait_for_folder_without_doc(page, doc)
 
     page.goto(f"/app/workspace/apps/docs/{doc.parent_dir_ref_id}")
     expect(page.locator(f"#doc-{doc.ref_id}")).to_have_count(0)
@@ -268,12 +290,12 @@ def test_webui_docs_doc_remove_via_leaf_panel(page: Page, create_doc) -> None:
 
     click_entity_archive(page, "leaf")
     page.locator("#leaf-entity-archive-confirm").click()
-    page.wait_for_url(re.compile(rf".*/docs/{doc.parent_dir_ref_id}$"))
+    _wait_for_folder_without_doc(page, doc)
 
     page.goto(f"/app/workspace/apps/docs/{doc.parent_dir_ref_id}/doc/{doc.ref_id}")
     click_entity_remove(page, "leaf")
     page.locator("#leaf-entity-archive-confirm").click()
-    page.wait_for_url(re.compile(rf".*/docs/{doc.parent_dir_ref_id}$"))
+    _wait_for_folder_without_doc(page, doc)
 
     page.reload()
 
@@ -298,7 +320,7 @@ def test_webui_docs_dir_create_folder_and_see_in_parent(
     folder_id = match.group(1)
 
     page.locator("#docs-parent").click()
-    page.wait_for_url(re.compile(rf".*/docs/{root_dir_ref_id}$"))
+    page.wait_for_url(re.compile(rf".*/docs/{root_dir_ref_id}(/doc/[^/]+)?$"))
     expect(page.locator(f"#dir-{folder_id}")).to_contain_text(name)
 
 

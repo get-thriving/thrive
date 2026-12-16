@@ -3,7 +3,7 @@ import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import type { Tag } from "@jupiter/webapi-client";
+import type { SmartListFindResponseEntry, Tag } from "@jupiter/webapi-client";
 import { DocsHelpSubject } from "@jupiter/webapi-client";
 import { useContext } from "react";
 
@@ -15,6 +15,7 @@ import { EntityStack } from "#/core/infra/component/entity-stack";
 import { makeTrunkErrorBoundary } from "#/core/infra/component/error-boundary";
 import { NestingAwareBlock } from "#/core/infra/component/layout/nesting-aware-block";
 import { NestedOutlet } from "#/core/infra/component/layout/nested-outlet";
+import { useOpenDefaultBranch } from "#/core/infra/component/layout/use-open-default-branch";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { TagTag } from "#/core/common/sub/tags/component/tag-tag";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
@@ -28,6 +29,7 @@ import { UserLightChip } from "#/core/users/components/user-light-chip";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
+import { openDefaultBranch } from "#/core/infra/open-default-branch.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 import { strataTrunkLabel } from "#/core/infra/strata/strata-trunk-label";
@@ -52,6 +54,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
     allow_archived: false,
   });
 
+  await openDefaultBranch(request, apiClient, TRUNK_PATH, (_today, userRefId) =>
+    firstSmartListPath(smartListResponse.entries, userRefId),
+  );
+
   return {
     entries: smartListResponse.entries,
     allTags: allTags.tags as Array<Tag>,
@@ -62,6 +68,19 @@ export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
 
 const PANEL_ID = "smart-lists";
+const TRUNK_PATH = "/app/workspace/apps/smart-lists";
+
+/** Where the first smart list of the list is, the user's own first. */
+function firstSmartListPath(
+  entries: Array<SmartListFindResponseEntry>,
+  userRefId: string,
+): string | undefined {
+  const first =
+    entries.find((entry) => entry.owner.ref_id === userRefId) ?? entries[0];
+  return first === undefined
+    ? undefined
+    : `${TRUNK_PATH}/${first.smart_list.ref_id}`;
+}
 
 const FILTERS = z.object({
   tags: z.array(z.string()).default([]),
@@ -91,6 +110,10 @@ export default function SmartLists() {
       smartListTagsBySmartListRefId.get(entry.smart_list.ref_id) ?? [];
     return tags.some((tag) => selectedTagsRefId.includes(tag.ref_id));
   });
+
+  useOpenDefaultBranch(
+    firstSmartListPath(loaderData.entries, topLevelInfo.user.ref_id),
+  );
 
   return (
     <EntityPanel

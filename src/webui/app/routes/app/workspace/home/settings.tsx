@@ -1,5 +1,6 @@
 import {
   EntityId,
+  HomeConfig,
   HomeTab,
   HomeTabTarget,
   DocsHelpSubject,
@@ -33,6 +34,7 @@ import {
 } from "@jupiter/core/infra/component/entity-card";
 import { NestingAwareBlock } from "@jupiter/core/infra/component/layout/nesting-aware-block";
 import { NestedOutlet } from "@jupiter/core/infra/component/layout/nested-outlet";
+import { useOpenDefaultBranch } from "@jupiter/core/infra/component/layout/use-open-default-branch";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { PanelNewAction } from "@jupiter/core/infra/component/layout/panel-new-action";
 import { EntityNameComponent } from "@jupiter/core/common/component/entity-name";
@@ -41,6 +43,7 @@ import { handleActionApiError } from "@jupiter/core/infra/errors.server";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import { openDefaultBranch } from "@jupiter/core/infra/open-default-branch.server";
 import { getIntent, makeIntent } from "@jupiter/core/infra/intent";
 
 const ParamsSchema = z.object({});
@@ -58,6 +61,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
 
   const homeConfigResponse = await apiClient.home.homeConfigLoad({});
+
+  await openDefaultBranch(request, apiClient, TRUNK_PATH, () =>
+    firstTabPath(homeConfigResponse.home_config, homeConfigResponse.tabs),
+  );
 
   return {
     homeConfig: homeConfigResponse.home_config,
@@ -112,6 +119,25 @@ export async function action({ request }: ActionFunctionArgs) {
 export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
 
+const TRUNK_PATH = "/app/workspace/home/settings";
+
+/** Where the first tab of the list is, those for a big screen going first. */
+function firstTabPath(
+  homeConfig: HomeConfig,
+  tabs: Array<HomeTab>,
+): string | undefined {
+  const [first] = [
+    HomeTabTarget.BIG_SCREEN,
+    HomeTabTarget.SMALL_SCREEN,
+  ].flatMap((target) =>
+    sortTabsByOrder(
+      tabs.filter((tab) => tab.target === target),
+      homeConfig.order_of_tabs[target],
+    ),
+  );
+  return first === undefined ? undefined : `${TRUNK_PATH}/tabs/${first.ref_id}`;
+}
+
 export default function HomeSettings() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
   const actionData = useActionData<typeof action>();
@@ -124,6 +150,8 @@ export default function HomeSettings() {
     loaderData.tabs.filter((tab) => tab.target === HomeTabTarget.SMALL_SCREEN),
     loaderData.homeConfig.order_of_tabs[HomeTabTarget.SMALL_SCREEN],
   );
+
+  useOpenDefaultBranch(firstTabPath(loaderData.homeConfig, loaderData.tabs));
 
   return (
     <EntityPanel

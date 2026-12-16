@@ -12,6 +12,9 @@ In the workspace overview, you can view the set of metrics:
 
 ![Metrics: the list of metrics, each with its icon](../assets/metrics-overview.png "Metrics: the list of metrics, each with its icon")
 
+On a big screen, opening the view opens the first metric beside the list, your
+own first.
+
 Each metric contains many entries or records, for example:
 
 ![A metric open next to the list of metrics, with its chart and its entries](../assets/metrics-list.png "A metric open next to the list of metrics, with its chart and its entries")

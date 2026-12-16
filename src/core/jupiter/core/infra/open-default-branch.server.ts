@@ -10,23 +10,25 @@ import { bigScreenFor } from "#/core/infra/big-screen";
 const MD_BREAKPOINT_PX = 900;
 
 /**
- * A list that is about periods (journals, time plans) is never open on its
- * own. Loaded as a page at `trunkPath`, without one of its entries, it goes on
- * to the entry `latest` picks, for the user and their today, keeping the query
- * (the filters of the list) as it is. This throws that redirect.
+ * A list whose entries open beside it (journals, time plans, metrics, smart
+ * lists and so on) is never open on its own. Loaded as a page at `trunkPath`,
+ * without one of its entries, it goes on to the entry `pick` gives the path of,
+ * for the user and their today, keeping the query (the filters of the list) as
+ * it is. This throws that redirect, so call it outside of any `try` that turns
+ * what is thrown into an error.
  *
  * It is done here, before the page is sent, and not once the page has started:
  * a click made on the list before it is ready would be undone by it. Moving
- * about within the app is left to `useOpenLatestBranch`.
+ * about within the app is left to `useOpenDefaultBranch`.
  *
  * Not on a phone, where the list is a screen of its own. A desktop browser is
  * taken to be wide, as it is on its first paint.
  */
-export async function openLatestBranch(
+export async function openDefaultBranch(
   request: Request,
   apiClient: ApiClient,
   trunkPath: string,
-  latest: (today: ADate, userRefId: string) => string | undefined,
+  pick: (today: ADate, userRefId: string) => string | undefined,
 ): Promise<void> {
   const url = new URL(request.url);
   if (
@@ -48,7 +50,7 @@ export async function openLatestBranch(
     return;
   }
   const today = DateTime.local({ zone: user.timezone }).toISODate() as ADate;
-  const to = latest(today, user.ref_id);
+  const to = pick(today, user.ref_id);
   if (to === undefined) {
     return;
   }

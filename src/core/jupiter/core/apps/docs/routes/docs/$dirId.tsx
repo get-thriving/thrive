@@ -2,6 +2,7 @@ import {
   ApiError,
   DocsHelpSubject,
   NamedEntityTag,
+  type ApiClient,
   type DirLoadResultEntry,
   type DirLoadSubdirEntry,
   type DocsFindSharedDirEntry,
@@ -33,6 +34,7 @@ import { EntityStack } from "#/core/infra/component/entity-stack";
 import { makeTrunkErrorBoundary } from "#/core/infra/component/error-boundary";
 import { NestingAwareBlock } from "#/core/infra/component/layout/nesting-aware-block";
 import { NestedOutlet } from "#/core/infra/component/layout/nested-outlet";
+import { useOpenDefaultBranch } from "#/core/infra/component/layout/use-open-default-branch";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import {
   FilterFewOptionsCompact,
@@ -63,6 +65,8 @@ import { handleLoaderApiError } from "#/core/infra/errors.server";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
+import { openDefaultBranch } from "#/core/infra/open-default-branch.server";
+import { readSectionFilters } from "#/core/infra/section-filters";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 import { strataEntityLabel } from "#/core/infra/strata/strata-entity-label";
@@ -105,6 +109,21 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { dirId } = parseParams(params, ParamsSchema);
 
+  const folder = await loadFolder(apiClient, dirId);
+
+  const { sort } = readSectionFilters(
+    new URL(request.url).searchParams,
+    PANEL_ID,
+    FILTERS,
+  );
+  await openDefaultBranch(request, apiClient, folderPath(dirId), () =>
+    firstDocPath(dirId, folder.dirLoad?.entries ?? [], sort),
+  );
+
+  return folder;
+}
+
+async function loadFolder(apiClient: ApiClient, dirId: string) {
   try {
     try {
       const [dirLoad, allTags] = await Promise.all([
@@ -209,6 +228,22 @@ const FILTERS = z.object({
   sort: z.nativeEnum(DocsSortOrder).default(DocsSortOrder.MODIFIED_DESC),
 });
 
+function folderPath(dirId: string): string {
+  return `/app/workspace/apps/docs/${dirId}`;
+}
+
+/** Where the first doc of the folder is, in the order the list shows them. */
+function firstDocPath(
+  dirId: string,
+  entries: DirLoadResultEntry[],
+  order: DocsSortOrder,
+): string | undefined {
+  const first = sortDocEntries(entries, order)[0];
+  return first === undefined
+    ? undefined
+    : `${folderPath(dirId)}/doc/${first.doc.ref_id}`;
+}
+
 export default function DocsInFolder() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
   const navigation = useNavigation();
@@ -252,6 +287,10 @@ export default function DocsInFolder() {
   const sortedFilteredEntries = useMemo(
     () => sortDocEntries(filteredEntries, sortOrder),
     [filteredEntries, sortOrder],
+  );
+
+  useOpenDefaultBranch(
+    firstDocPath(loaderData.dirId, dirLoad?.entries ?? [], sortOrder),
   );
 
   if (parentAccessDenied || dirLoad === null) {

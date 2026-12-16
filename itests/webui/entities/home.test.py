@@ -284,6 +284,15 @@ def test_webui_home_key_habits_widget_properties(
     expect(page.get_by_text("Widget Properties")).to_be_visible()
 
 
+def test_webui_home_settings_opens_a_tab(page: Page, create_home_tab) -> None:
+    create_home_tab("Opened Tab")
+
+    page.goto("/app/workspace/home/settings")
+
+    page.wait_for_url(re.compile(r"/app/workspace/home/settings/tabs/\d+(\?.*)?$"))
+    expect(page.locator("#branch-panel")).to_be_visible()
+
+
 def test_webui_home_key_big_plans_widget_properties(
     page: Page,
     create_home_tab,

@@ -158,6 +158,22 @@ def test_webui_smart_list_view_all(page: Page, create_smart_list) -> None:
     )
 
 
+def test_webui_smart_list_view_all_opens_a_smart_list(
+    page: Page, create_smart_list
+) -> None:
+    smart_list = create_smart_list("Smart List 1")
+
+    page.goto("/app/workspace/apps/smart-lists")
+
+    page.wait_for_url(
+        re.compile(rf"/app/workspace/apps/smart-lists/{smart_list.ref_id}$")
+    )
+    expect(page.locator("#branch-panel")).to_be_visible()
+    expect(page.locator(f"#smart-list-{smart_list.ref_id}")).to_contain_text(
+        "Smart List 1"
+    )
+
+
 def test_webui_smart_list_view_one_nothing(page: Page, create_smart_list) -> None:
     smart_list = create_smart_list("Smart List 1")
     page.goto(f"/app/workspace/apps/smart-lists/{smart_list.ref_id}/items")

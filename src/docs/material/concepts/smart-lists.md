@@ -10,6 +10,9 @@ In the workspace overview, you can view the set of smart lists:
 
 ![Smart lists: the list of smart lists](../assets/smart-lists-overview.png "Smart lists: the list of smart lists")
 
+On a big screen, opening the view opens the first smart list beside the list,
+your own first.
+
 Smart list items are the actual books you want to read, movies you've seen, or
 courses you've attended.They are attached to a particular smart list.
 

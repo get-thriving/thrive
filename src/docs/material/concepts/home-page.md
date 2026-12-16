@@ -20,6 +20,8 @@ with many rows.
 
 ![Home settings: the list of home tabs, which can be reordered](../assets/home-screen-tab-editor.png "Home settings: the list of home tabs, which can be reordered")
 
+On a big screen, opening the home settings opens the first tab beside the list.
+
 There are many types of widgets, and more are constantly added. Some
 examplesare:
 

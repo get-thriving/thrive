@@ -20,7 +20,7 @@ import {
   pickLatest,
 } from "#/core/common/period-tree";
 import { PeriodTreeView } from "#/core/common/component/period-tree-view";
-import { useOpenLatestBranch } from "#/core/infra/component/layout/use-open-latest-branch";
+import { useOpenDefaultBranch } from "#/core/infra/component/layout/use-open-default-branch";
 import { UserLightChip } from "#/core/users/components/user-light-chip";
 import { EntityNoNothingCard } from "#/core/infra/component/entity-no-nothing-card";
 import { makeTrunkErrorBoundary } from "#/core/infra/component/error-boundary";
@@ -37,7 +37,7 @@ import {
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
-import { openLatestBranch } from "#/core/infra/open-latest-branch.server";
+import { openDefaultBranch } from "#/core/infra/open-default-branch.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 import { strataTrunkLabel } from "#/core/infra/strata/strata-trunk-label";
@@ -64,7 +64,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     }),
   ]);
 
-  await openLatestBranch(request, apiClient, TRUNK_PATH, (today, userRefId) =>
+  await openDefaultBranch(request, apiClient, TRUNK_PATH, (today, userRefId) =>
     latestJournalPath(response.entries, today, userRefId),
   );
 
@@ -147,7 +147,7 @@ export default function Journals() {
         .map((period) => ({ period, date: today }));
   const tree = buildPeriodTree(items, missingNow, BY_YEAR_AND_MONTH);
 
-  useOpenLatestBranch(
+  useOpenDefaultBranch(
     latestJournalPath(loaderData.entries, today, topLevelInfo.user.ref_id),
   );
 

@@ -169,6 +169,16 @@ def test_webui_metric_view_all(page: Page, create_metric) -> None:
     expect(page.locator(f"#metric-{metric3.ref_id}")).to_contain_text("Metric 3")
 
 
+def test_webui_metric_view_all_opens_a_metric(page: Page, create_metric) -> None:
+    metric = create_metric("Metric 1")
+
+    page.goto("/app/workspace/apps/metrics")
+
+    page.wait_for_url(re.compile(rf"/app/workspace/apps/metrics/{metric.ref_id}$"))
+    expect(page.locator("#branch-panel")).to_be_visible()
+    expect(page.locator(f"#metric-{metric.ref_id}")).to_contain_text("Metric 1")
+
+
 def test_webui_metric_view_one_nothing(page: Page, create_metric) -> None:
     metric = create_metric("Metric 1")
     page.goto(f"/app/workspace/apps/metrics/{metric.ref_id}")
