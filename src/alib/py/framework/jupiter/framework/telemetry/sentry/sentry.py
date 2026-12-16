@@ -7,6 +7,7 @@ import threading
 from collections.abc import Mapping
 from types import FrameType
 from typing import Final, Generic, TypeVar
+from urllib.parse import urlsplit
 
 import sentry_sdk
 from jupiter.framework.global_properties import GlobalProperties
@@ -14,7 +15,14 @@ from jupiter.framework.telemetry.json_logging import prepare_json_logging
 from jupiter.framework.telemetry.log_context import current_log_context
 from jupiter.framework.telemetry.telemetry import Telemetry
 from sentry_sdk.integrations.logging import LoggingIntegration
-from sentry_sdk.types import Event, Hint, Log, SamplingContext
+from sentry_sdk.types import (
+    Breadcrumb,
+    BreadcrumbHint,
+    Event,
+    Hint,
+    Log,
+    SamplingContext,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -216,9 +224,13 @@ class SentryTelemetry(Telemetry, abc.ABC, Generic[_GlobalPropertiesT]):
             server_name=self._service,
             send_default_pii=False,
             max_request_body_size="never",
+            # They hold whatever the code was working on: entities, users and the
+            # arguments of mutations.
+            include_local_variables=False,
             enable_logs=True,
             integrations=[LoggingIntegration(sentry_logs_level=_LOG_LEVEL)],
             before_send=self._scrub_event,
+            before_breadcrumb=self._scrub_breadcrumb,
             before_send_log=self._scrub_log,
             before_send_transaction=self._scrub_transaction,
             shutdown_timeout=_SHUTDOWN_TIMEOUT,
@@ -383,17 +395,7 @@ class SentryTelemetry(Telemetry, abc.ABC, Generic[_GlobalPropertiesT]):
         """
         _ = hint
         attributes = log["attributes"]
-        logger_name = attributes.get("logger.name")
-        if not isinstance(logger_name, str) or not logger_name.startswith(
-            _LOGGER_PREFIX
-        ):
-            return None
-        if logger_name.startswith(
-            (
-                *FRAMEWORK_LOGGERS_WITHOUT_SENTRY_LOGS,
-                *self._loggers_without_sentry_logs(),
-            )
-        ):
+        if not self._is_logger_for_sentry(attributes.get("logger.name")):
             return None
         for name in [n for n in attributes if n.startswith("sentry.message.parameter")]:
             del attributes[name]
@@ -401,6 +403,51 @@ class SentryTelemetry(Telemetry, abc.ABC, Generic[_GlobalPropertiesT]):
             # Sentry's own name for who it was is the one it groups users by.
             attributes["user.id" if name == "user_id" else name] = value
         return log
+
+    def _scrub_breadcrumb(
+        self, crumb: Breadcrumb, hint: BreadcrumbHint
+    ) -> Breadcrumb | None:
+        """Hold the trail that led to an error to the rules of what else is sent.
+
+        A log line in it is one that Sentry Logs would get too. An outgoing
+        request keeps its method, its host and how it was answered: its path can
+        name who it was about (a contact by their email address), and its query
+        string can carry a key.
+        """
+        _ = hint
+        if crumb.get("type") == "log":
+            return crumb if self._is_logger_for_sentry(crumb.get("category")) else None
+        data = crumb.get("data")
+        if crumb.get("type") == "http" and isinstance(data, dict):
+            for key in _SPAN_QUERY_KEYS:
+                data.pop(key, None)
+            for key in _SPAN_URL_KEYS:
+                value = data.get(key)
+                if isinstance(value, str):
+                    data[key] = self._origin(value)
+        return crumb
+
+    def _is_logger_for_sentry(self, logger_name: object) -> bool:
+        """Whether a logger is the program's own and not one that prints content."""
+        return (
+            isinstance(logger_name, str)
+            and logger_name.startswith(_LOGGER_PREFIX)
+            and not logger_name.startswith(
+                (
+                    *FRAMEWORK_LOGGERS_WITHOUT_SENTRY_LOGS,
+                    *self._loggers_without_sentry_logs(),
+                )
+            )
+        )
+
+    @staticmethod
+    def _origin(url: str) -> str:
+        """The scheme and host of a URL, without what it may say about someone."""
+        try:
+            parts = urlsplit(url)
+            return f"{parts.scheme}://{parts.hostname}" if parts.hostname else ""
+        except ValueError:
+            return ""
 
     def _sample_trace(self, context: SamplingContext) -> float:
         """Decide whether a request is traced: a share are, and never a health check.

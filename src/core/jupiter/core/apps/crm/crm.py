@@ -40,6 +40,14 @@ class CrmUpsertResult(CompositeValue):
     revision: int
 
 
+class CrmUserRejectedError(Exception):
+    """The CRM refused a user for what they are, such as their email address.
+
+    Trying again gives the same answer until the user changes, so it is not a
+    failure of the sync. The message must not hold the address (ADR 0026).
+    """
+
+
 class CRM(ABC):
     """A representation of the CRM domain."""
 

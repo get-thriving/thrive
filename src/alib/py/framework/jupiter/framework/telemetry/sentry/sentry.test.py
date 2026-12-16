@@ -452,6 +452,53 @@ def test_the_loggers_that_print_content_do_not_reach_sentry_logs(
     assert _flushed_logs(transport) == []
 
 
+def test_the_trail_to_an_error_keeps_to_the_same_rules(
+    transport: _MemoryTransport,
+) -> None:
+    """No library or content logger's line, and of a request only where it went."""
+    sentry_sdk.get_isolation_scope().clear_breadcrumbs()
+    _LOGGER.info("started the thing")
+    logging.getLogger("httpx").info("HTTP Request: PATCH https://crm.test/c/a@b.test")
+    logging.getLogger("jupiter.test.chatty.resend").warning("failed for a@b.test")
+    sentry_sdk.add_breadcrumb(
+        type="http",
+        category="httplib",
+        data={
+            "url": "https://crm.test/contacts/a@b.test?key=abc",
+            "http.query": "key=abc",
+            "http.method": "PATCH",
+            "http.response.status_code": 422,
+        },
+    )
+
+    _LOGGER.error("it broke")
+
+    (event,) = transport.events
+    crumbs = event["breadcrumbs"]["values"]
+    assert [crumb["category"] for crumb in crumbs] == ["jupiter.test.sentry", "httplib"]
+    assert crumbs[1]["data"] == {
+        "url": "https://crm.test",
+        "http.method": "PATCH",
+        "http.response.status_code": 422,
+    }
+
+
+def test_an_error_does_not_hold_the_local_variables(
+    transport: _MemoryTransport,
+) -> None:
+    """They are whatever the code was working on, such as a user and their address."""
+    address = "@".join(["a", "b.test"])
+    try:
+        raise RuntimeError("it broke")
+    except RuntimeError:
+        _LOGGER.exception("it broke")
+
+    (event,) = transport.events
+    assert address not in str(event)
+    frames = event["exception"]["values"][0]["stacktrace"]["frames"]
+    assert not [frame for frame in frames if "vars" in frame]
+
+
 def test_log_lines_keep_their_template_and_not_their_arguments(
     transport: _MemoryTransport,
 ) -> None:

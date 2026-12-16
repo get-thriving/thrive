@@ -7,9 +7,14 @@ from typing import Callable, cast
 from unittest.mock import patch
 
 import httpx
-from jupiter.core.apps.crm.crm import CrmDeploymentContext
+import pytest
+from jupiter.core.apps.crm.crm import CrmDeploymentContext, CrmUserRejectedError
 from jupiter.core.apps.crm.entity_indexing_record import CRMEntityIndexingRecord
-from jupiter.core.apps.crm.impl.resend import ResendCRM
+from jupiter.core.apps.crm.impl.resend import (
+    ResendCRM,
+    ResendEmailRejectedError,
+    ResendRequestError,
+)
 from jupiter.core.env import Env
 from jupiter.core.instance import Instance
 from jupiter.core.universe import Universe
@@ -180,6 +185,63 @@ def test_drops_deployment_properties_when_resend_rejects_them() -> None:
 
     asyncio.run(run())
     assert "properties" not in _body(calls[-1])
+
+
+def test_an_email_resend_refuses_rejects_the_user_and_keeps_the_properties() -> None:
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/contact-properties":
+            return httpx.Response(200, json={"id": "p"})
+        if request.url.path == "/contacts/k@k.k":
+            return httpx.Response(
+                422,
+                json={
+                    "statusCode": 422,
+                    "message": "The `email` must be a valid email.",
+                    "name": "validation_error",
+                },
+            )
+        return httpx.Response(200, json={"id": "c-1"})
+
+    refused = cast(User, SimpleNamespace(ref_id="66", name="K", email_address="k@k.k"))
+
+    async def run() -> None:
+        crm = _crm(handler, calls)
+        with pytest.raises(CrmUserRejectedError) as error:
+            await crm.upsert_as_user(refused, deployment=DEPLOYMENT)
+        assert "User:66" in str(error.value)
+        assert "k@k.k" not in str(error.value)
+        # Resend's own error is the cause, and stays behind the CRM's.
+        assert isinstance(error.value.__cause__, ResendEmailRejectedError)
+        assert "k@k.k" not in str(error.value.__cause__)
+        await crm.upsert_as_user(USER, deployment=DEPLOYMENT)
+
+    asyncio.run(run())
+    # It is asked once, and the next user still gets the properties.
+    assert _summary(calls)[-2:] == [
+        "PATCH /contacts/k@k.k",
+        "PATCH /contacts/ada@example.com",
+    ]
+    assert "properties" in _body(calls[-1])
+
+
+def test_a_failure_does_not_say_whose_address_it_was() -> None:
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/contact-properties":
+            return httpx.Response(200, json={"id": "p"})
+        return httpx.Response(500, json={})
+
+    async def run() -> None:
+        crm = _crm(handler, calls)
+        with pytest.raises(ResendRequestError) as error:
+            await crm.upsert_as_user(USER, deployment=DEPLOYMENT)
+        assert "500" in str(error.value)
+        assert "ada@example.com" not in str(error.value)
+
+    asyncio.run(run())
 
 
 def test_waits_out_the_rate_limit() -> None:

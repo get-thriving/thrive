@@ -833,6 +833,7 @@ services:
     paths:
       - src/docs/**
       - tasks/build/docs.sh
+      - tasks/_sentry-build-canary.sh
       - src/Config.global
   runtime: static
   buildCommand: ./tasks/build/docs.sh
@@ -842,6 +843,9 @@ services:
   previews:
     generation: automatic
   envVars:
+    # Where the build sends its canary (tasks/_sentry-build-canary.sh).
+    - key: SENTRY_DSN
+      sync: false
     - key: UNIVERSE
       value: thrive
     - key: ENV
@@ -870,6 +874,7 @@ services:
       - src/core/jupiter/core/infra/component/strata-color-variables.tsx
       - assets/jupiter.ico
       - tasks/build/landing.sh
+      - tasks/_sentry-build-canary.sh
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
@@ -883,6 +888,9 @@ services:
   previews:
     generation: automatic
   envVars:
+    # Where the build sends its canary (tasks/_sentry-build-canary.sh).
+    - key: SENTRY_DSN
+      sync: false
     - key: NODE_VERSION
       value: 22.23.3
     # Production links to the hosted apps (the defaults in src/Config.global):

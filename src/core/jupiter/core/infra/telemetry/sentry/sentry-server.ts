@@ -156,14 +156,12 @@ const HEARTBEAT_MARGIN_MINUTES = 5;
 
 /** The part of the SDK that says a server is alive. */
 interface LivenessReporter {
-  captureMessage(
-    message: string,
-    context: {
-      level: "info";
-      fingerprint: string[];
-      tags: Record<string, string>;
-    },
-  ): unknown;
+  captureEvent(event: {
+    message: string;
+    level: "info";
+    fingerprint: string[];
+    tags: Record<string, string>;
+  }): unknown;
   captureCheckIn(
     checkIn: { monitorSlug: string; status: "ok" },
     config: {
@@ -190,7 +188,11 @@ export function startLiveness(
   // One issue per service however often it starts (the fingerprint is fixed),
   // at info level so that no alert rule treats it as a failure. The release is
   // in its message so that a deploy is checked by finding one for its release.
-  sentry.captureMessage(`canary: ${service} ${release} started`, {
+  // It is an event and not `captureMessage`, which adds a stack trace: Sentry then
+  // titles the issue after this function, and not with the message as it does
+  // those of the Python services.
+  sentry.captureEvent({
+    message: `canary: ${service} ${release} started`,
     level: "info",
     fingerprint: ["canary", service],
     tags: { canary: "true" },

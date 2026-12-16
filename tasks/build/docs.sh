@@ -10,6 +10,7 @@ set -e -o pipefail
 mkdir -p secrets
 touch secrets/Config.secrets # In build this doesn't exist
 source tasks/_common.sh
+source tasks/_sentry-build-canary.sh
 
 mkdir -p .build-cache/docs
 
@@ -30,3 +31,5 @@ log info "Building documentation"
 mkdocs build --config-file src/docs/mkdocs.yml --site-dir ../../.build-cache/docs --clean
 
 log info "Documentation built in .build-cache/docs"
+
+send_build_canary docs

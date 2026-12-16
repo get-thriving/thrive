@@ -181,10 +181,10 @@ type CheckInRecord = {
 
 function fakeSentry() {
   return {
-    messages: [] as { message: string; context: object }[],
+    events: [] as object[],
     checkIns: [] as CheckInRecord[],
-    captureMessage(message: string, context: object) {
-      this.messages.push({ message, context });
+    captureEvent(event: object) {
+      this.events.push(event);
     },
     captureCheckIn(checkIn: object, config: object) {
       this.checkIns.push({ checkIn, config } as CheckInRecord);
@@ -206,14 +206,12 @@ describe("startLiveness", () => {
     const stop = startLiveness(sentry, { service: "webui", release: "1.3.3" });
     stop();
 
-    expect(sentry.messages).toEqual([
+    expect(sentry.events).toEqual([
       {
         message: "canary: webui 1.3.3 started",
-        context: {
-          level: "info",
-          fingerprint: ["canary", "webui"],
-          tags: { canary: "true" },
-        },
+        level: "info",
+        fingerprint: ["canary", "webui"],
+        tags: { canary: "true" },
       },
     ]);
   });

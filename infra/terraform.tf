@@ -1175,7 +1175,7 @@ resource "sentry_project" "mobile" {
 
 # The landing page (ADR 0022) and the docs are static sites: they run no code of
 # ours that could report, so their projects hold only the issues their uptime
-# checks open.
+# checks open and the canaries their builds send.
 resource "sentry_project" "landing" {
   organization = data.sentry_organization.main.slug
   teams        = [sentry_team.thrive.slug]

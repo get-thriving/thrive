@@ -2,7 +2,7 @@
 
 import logging
 
-from jupiter.core.apps.crm.crm import CrmDeploymentContext
+from jupiter.core.apps.crm.crm import CrmDeploymentContext, CrmUserRejectedError
 from jupiter.core.apps.crm.entity_indexing_record import CRM_USER_ENTITY_TYPE
 from jupiter.core.apps.crm.root import CRMDomainRepository
 from jupiter.core.apps.crm.service.entity_index import (
@@ -60,6 +60,7 @@ class CrmBackfillDoAllUseCase(
         summary_by_id = {s.ref_id: s for s in summaries}
 
         indexed = 0
+        rejected = 0
         failed = 0
         for summary in summaries:
             row = by_id.get(summary.ref_id)
@@ -73,6 +74,15 @@ class CrmBackfillDoAllUseCase(
                         crm_domain.ref_id,
                         summary.ref_id,
                     )
+                except CrmUserRejectedError:
+                    # Nothing is broken: the CRM has no use for such a user, and
+                    # takes them once they have an address it accepts.
+                    LOGGER.warning(
+                        "crm_backfill skipped User:%s, whom the CRM does not accept",
+                        summary.ref_id,
+                    )
+                    rejected += 1
+                    continue
                 except Exception:
                     LOGGER.exception(
                         "crm_backfill failed to sync User:%s",
@@ -114,11 +124,12 @@ class CrmBackfillDoAllUseCase(
                 removed += 1
 
         LOGGER.info(
-            "crm_backfill finished users=%d map_rows=%d indexed=%d failed=%d "
-            "removed=%d remove_failed=%d",
+            "crm_backfill finished users=%d map_rows=%d indexed=%d rejected=%d "
+            "failed=%d removed=%d remove_failed=%d",
             len(summaries),
             len(map_rows),
             indexed,
+            rejected,
             failed,
             removed,
             remove_failed,

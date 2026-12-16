@@ -17,7 +17,12 @@ import logging
 from typing import Final, cast
 
 import httpx
-from jupiter.core.apps.crm.crm import CRM, CrmDeploymentContext, CrmUpsertResult
+from jupiter.core.apps.crm.crm import (
+    CRM,
+    CrmDeploymentContext,
+    CrmUpsertResult,
+    CrmUserRejectedError,
+)
 from jupiter.core.apps.crm.entity_indexing_record import (
     FIRST_CRM_REVISION,
     CRMEntityIndexingRecord,
@@ -42,6 +47,22 @@ _DEPLOYMENT_PROPERTY_KEYS: Final = (
 _MAX_RATE_LIMIT_RETRIES: Final = 5
 _DEFAULT_RETRY_AFTER_SECONDS: Final = 1.0
 _MAX_RETRY_AFTER_SECONDS: Final = 30.0
+
+
+class ResendRequestError(Exception):
+    """Resend answered a request with an error.
+
+    It stands in for the HTTP client's own error, whose message has the URL of the
+    request, and so the email address of a contact looked up by it. Errors go to
+    Sentry, which must never get one (ADR 0026).
+    """
+
+
+class ResendEmailRejectedError(Exception):
+    """Resend does not take the email address of a contact for a valid one.
+
+    The message must not hold the address (ADR 0026).
+    """
 
 
 class ResendCRM(CRM):
@@ -97,7 +118,16 @@ class ResendCRM(CRM):
                 indexing_record.object_id, user, email, deployment
             )
         if contact_id is None:
-            contact_id = await self._upsert_contact_by_email(user, email, deployment)
+            try:
+                contact_id = await self._upsert_contact_by_email(
+                    user, email, deployment
+                )
+            except ResendEmailRejectedError as err:
+                # The one Resend error that means something to the CRM's callers,
+                # who know nothing of Resend.
+                raise CrmUserRejectedError(
+                    f"The CRM does not accept the email address of User:{user.ref_id}"
+                ) from err
 
         return CrmUpsertResult(object_id=contact_id, revision=next_revision)
 
@@ -172,11 +202,13 @@ class ResendCRM(CRM):
         deployment: CrmDeploymentContext,
     ) -> str:
         update = await self._patch_contact(email, user, deployment)
+        self._check_email_accepted(update)
         if update.status_code != 404:
             self._raise_for_status(update, "update", email)
             return self._contact_id(update)
 
         create = await self._post_contact(user, email, deployment)
+        self._check_email_accepted(create)
         if create.is_error and create.status_code in {400, 409, 422}:
             # Lost a race with another writer that created the contact between
             # our update and our create. Resend does not document the duplicate
@@ -237,6 +269,7 @@ class ResendCRM(CRM):
             self._omit_properties
             or "properties" not in body
             or response.status_code not in {400, 422}
+            or self._rejected_email(response)
         ):
             return False
         LOGGER.warning(
@@ -247,6 +280,33 @@ class ResendCRM(CRM):
         )
         self._omit_properties = True
         return True
+
+    def _check_email_accepted(self, response: httpx.Response) -> None:
+        if self._rejected_email(response):
+            raise ResendEmailRejectedError(
+                "Resend does not accept the email address of the contact"
+            )
+
+    @staticmethod
+    def _rejected_email(response: httpx.Response) -> bool:
+        """Whether Resend refused the email address itself.
+
+        It is stricter than Thrive is at sign up, and turns down addresses such as
+        the ones at a top-level domain of one letter. The answer is a 422 with the
+        message "The `email` must be a valid email.".
+        """
+        if response.status_code not in {400, 422}:
+            return False
+        try:
+            body = response.json()
+        except ValueError:
+            return False
+        if not isinstance(body, dict):
+            return False
+        return (
+            body.get("name") == "validation_error"
+            and "valid email" in str(body.get("message", "")).lower()
+        )
 
     async def _ensure_deployment_properties(self) -> None:
         """Create the deployment contact properties once per process."""
@@ -306,7 +366,9 @@ class ResendCRM(CRM):
                 response.status_code,
                 response.text,
             )
-        response.raise_for_status()
+            raise ResendRequestError(
+                f"Resend CRM {action} failed with status {response.status_code}"
+            )
 
 
 def _retry_after_seconds(response: httpx.Response) -> float:
