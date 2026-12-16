@@ -72,8 +72,14 @@ COPY src/core/README.md src/core/README.md
 COPY src/core/jupiter src/core/jupiter
 COPY src/core/migrations src/core/migrations
 
+# uv keeps the wheels it builds of the workspace's packages in its cache, which
+# outlives an image build, and reuses one for as long as the pyproject.toml is the
+# same, even when the code is not. So what was just copied is always built again.
 RUN --mount=type=cache,id=uv,target=/root/.cache/uv,sharing=locked \
-    uv sync --frozen --no-dev --no-editable --package jupiter-webapi-srv
+    uv sync --frozen --no-dev --no-editable \
+    --reinstall-package jupiter-framework \
+    --reinstall-package jupiter-core \
+    --package jupiter-webapi-srv
 
 COPY LICENSE LICENSE
 COPY src/Config.global src/Config.global
@@ -269,8 +275,13 @@ FROM webapi-installed AS api
 COPY gen/py/webapi-client/README.md gen/py/webapi-client/README.md
 COPY gen/py/webapi-client/jupiter_webapi_client gen/py/webapi-client/jupiter_webapi_client
 
+# uv keeps the wheels it builds of the workspace's packages in its cache, which
+# outlives an image build, and reuses one for as long as the pyproject.toml is the
+# same, even when the code is not. So what was just copied is always built again.
 RUN --mount=type=cache,id=uv,target=/root/.cache/uv,sharing=locked \
-    uv sync --frozen --no-dev --no-editable --package jupiter-api
+    uv sync --frozen --no-dev --no-editable \
+    --reinstall-package jupiter-webapi-client \
+    --package jupiter-api
 
 COPY src/api/README.md src/api/README.md
 COPY src/api/Config.project src/api/Config.project
@@ -290,8 +301,13 @@ FROM webapi-installed AS mcp
 COPY gen/py/webapi-client/README.md gen/py/webapi-client/README.md
 COPY gen/py/webapi-client/jupiter_webapi_client gen/py/webapi-client/jupiter_webapi_client
 
+# uv keeps the wheels it builds of the workspace's packages in its cache, which
+# outlives an image build, and reuses one for as long as the pyproject.toml is the
+# same, even when the code is not. So what was just copied is always built again.
 RUN --mount=type=cache,id=uv,target=/root/.cache/uv,sharing=locked \
-    uv sync --frozen --no-dev --no-editable --package jupiter-mcp
+    uv sync --frozen --no-dev --no-editable \
+    --reinstall-package jupiter-webapi-client \
+    --package jupiter-mcp
 
 COPY src/mcp/README.md src/mcp/README.md
 COPY src/mcp/Config.project src/mcp/Config.project
@@ -311,8 +327,13 @@ FROM webapi-installed AS webhooks
 COPY gen/py/webapi-client/README.md gen/py/webapi-client/README.md
 COPY gen/py/webapi-client/jupiter_webapi_client gen/py/webapi-client/jupiter_webapi_client
 
+# uv keeps the wheels it builds of the workspace's packages in its cache, which
+# outlives an image build, and reuses one for as long as the pyproject.toml is the
+# same, even when the code is not. So what was just copied is always built again.
 RUN --mount=type=cache,id=uv,target=/root/.cache/uv,sharing=locked \
-    uv sync --frozen --no-dev --no-editable --package jupiter-webhooks
+    uv sync --frozen --no-dev --no-editable \
+    --reinstall-package jupiter-webapi-client \
+    --package jupiter-webhooks
 
 COPY src/webhooks/README.md src/webhooks/README.md
 COPY src/webhooks/Config.project src/webhooks/Config.project

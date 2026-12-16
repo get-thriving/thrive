@@ -59,8 +59,14 @@ COPY src/core/README.md src/core/README.md
 COPY src/core/jupiter src/core/jupiter
 COPY src/core/migrations src/core/migrations
 
+# uv keeps the wheels it builds of the workspace's packages in its cache, which
+# outlives an image build, and reuses one for as long as the pyproject.toml is the
+# same, even when the code is not. So what was just copied is always built again.
 RUN --mount=type=cache,id=uv,target=/root/.cache/uv,sharing=locked \
-    uv sync --frozen --no-dev --no-editable --package jupiter-cli
+    uv sync --frozen --no-dev --no-editable \
+    --reinstall-package jupiter-framework \
+    --reinstall-package jupiter-core \
+    --package jupiter-cli
 
 COPY LICENSE LICENSE
 COPY src/Config.global src/Config.global

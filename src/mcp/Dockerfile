@@ -62,8 +62,15 @@ COPY src/core/migrations src/core/migrations
 COPY gen/py/webapi-client/README.md gen/py/webapi-client/README.md
 COPY gen/py/webapi-client/jupiter_webapi_client gen/py/webapi-client/jupiter_webapi_client
 
+# uv keeps the wheels it builds of the workspace's packages in its cache, which
+# outlives an image build, and reuses one for as long as the pyproject.toml is the
+# same, even when the code is not. So what was just copied is always built again.
 RUN --mount=type=cache,id=uv,target=/root/.cache/uv,sharing=locked \
-    uv sync --frozen --no-dev --no-editable --package jupiter-mcp
+    uv sync --frozen --no-dev --no-editable \
+    --reinstall-package jupiter-framework \
+    --reinstall-package jupiter-core \
+    --reinstall-package jupiter-webapi-client \
+    --package jupiter-mcp
 
 COPY LICENSE LICENSE
 COPY src/Config.global src/Config.global

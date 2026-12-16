@@ -4,6 +4,7 @@ import type { EntryContext, HandleErrorFunction } from "react-router";
 import * as Sentry from "@sentry/react-router";
 import { ServerRouter } from "react-router";
 import { renderToPipeableStream } from "react-dom/server";
+import { PUBLISHED_ROUTE_PREFIX } from "@jupiter/core/common/sub/publish/published-share-url";
 import { GLOBAL_PROPERTIES } from "@jupiter/core/config-server";
 import {
   ENV_HEADER,
@@ -53,6 +54,16 @@ export default function handleRequest(
   responseHeaders: Headers,
   routerContext: EntryContext,
 ) {
+  // Bots, probes and people who open the bare domain ask for `/` and the like,
+  // which no route can match. The router renders nothing at all outside its
+  // basename, and warns about it, so don't get it involved.
+  if (!isUnderBasename(new URL(request.url).pathname)) {
+    return new Response("Not Found", {
+      status: responseStatusCode,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+
   return new Promise((resolve, reject) => {
     let didError = false;
     let done = false;
@@ -106,4 +117,9 @@ export default function handleRequest(
       }
     }, ABORT_DELAY);
   });
+}
+
+/** Whether the router would take this path, which ignores case as it does. */
+function isUnderBasename(pathname: string): boolean {
+  return `${pathname.toLowerCase()}/`.startsWith(`${PUBLISHED_ROUTE_PREFIX}/`);
 }
