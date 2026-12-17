@@ -98,10 +98,7 @@ run = "true"
 
 ["package:src:mcp:test"]
 description = "Run tests"
-run = """
-cd src/mcp
-python -m pytest tests $@
-"""
+run = "pytest -c tasks/_resources/test/pytest.ini --rootdir . src/mcp $@"
 
 ["package:src:mcp:audit:pip-audit"]
 hide = true

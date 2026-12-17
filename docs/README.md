@@ -153,8 +153,27 @@ where this thing is more clear, there is something that the shell does.
 
 ## Running Tests
 
-The full test suite is run via `mise check`. This runs linters, type checkers, and
-various test batteriess on all the sources, config files, etc.
+`mise check` runs the linters and type checkers on all the sources, config files,
+etc. It does not run any tests.
+
+### Unit Tests
+
+`mise test` runs the unit tests of every package: the Python ones (`*.test.py`,
+with `pytest`) in one run and the TypeScript and JavaScript ones (`*.test.ts`,
+`*.test.js`, with `vitest`) in another, both measuring coverage. It ends with a
+report over the whole code base: the tests that ran, by file and by package, and
+the coverage (lines, branches, functions) of every source file, of every package
+and in total. Source files that no test touches count as well, at 0%.
+
+```bash
+% mise test                # everything
+% mise test --lang python  # only the Python packages
+% mise test --no-files     # leave the coverage of each file out of the report
+```
+
+The line-by-line reports are in `.build-cache/test/coverage/python/html` and
+`.build-cache/test/coverage/ts`. The configs are in `tasks/_resources/test`.
+The TypeScript tests need the WebAPI client compiled (`mise prepare`).
 
 There is `mise lint:lint-fast` that runs just the linters and type checkers and
 is used for quicker feedback on the changes that you're doing. Most of the info

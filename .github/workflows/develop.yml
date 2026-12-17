@@ -27,6 +27,8 @@ jobs:
         run: mise run --jobs=1 prepare
       - name: Check scripts
         run: mise run check
+      - name: Unit tests
+        run: mise run test
 
   web-source-maps:
     # The platform builds the web apps from the same commit with no token and no

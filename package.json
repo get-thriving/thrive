@@ -14,6 +14,7 @@
     "@trivago/prettier-plugin-sort-imports": "^6.0.2",
     "@typescript-eslint/eslint-plugin": "^8.71.0",
     "@typescript-eslint/parser": "^8.71.0",
+    "@vitest/coverage-v8": "5.0.3",
     "baseline-browser-mapping": "^2.11.27",
     "eslint": "^8.57.1",
     "eslint-config-prettier": "^10.1.8",

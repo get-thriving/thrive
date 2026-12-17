@@ -161,7 +161,17 @@ screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
 
 - Auto-fix: `mise run lint:fix`
 - Lint check: `mise run lint:lint`
-- Full check: `mise run check`
+- Full check (linters and type checkers only, no tests): `mise run check`
+
+### Unit tests and coverage
+
+- `mise run test` runs the unit tests of every package (Python with pytest, TypeScript
+  and JavaScript with vitest) and ends with a report of the tests that ran and the
+  coverage by file, by package and of the whole code base. `--lang python|ts` runs one
+  side only; `--no-files` leaves the coverage of each file out.
+- Python unit tests are named `*.test.py` and TypeScript ones `*.test.ts`, next to the
+  code. Their configs (pytest, coverage, vitest) are in `tasks/_resources/test`.
+- The integration tests are separate: `mise run test:int`.
 
 ### Gotchas
 

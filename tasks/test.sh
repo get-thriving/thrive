@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+
+#MISE description="Run the unit tests of every package, with coverage"
+#USAGE flag "--lang <lang>" default="all" help="Which unit tests to run" {
+#USAGE   choices "all" "python" "ts"
+#USAGE }
+#USAGE flag "--no-files" help="Leave the coverage of each file out of the report at the end"
+#USAGE flag "--log <log>" default="info" help="Log output" {
+#USAGE   choices "info" "debug" "trace"
+#USAGE }
+
+# The unit tests of the Python packages run in one pytest run, and those of the
+# TypeScript and JavaScript packages in one vitest run, each measuring coverage over
+# every source file of every package. At the end comes one report over both: the
+# tests that ran, and the coverage by file, by package and of the whole code base.
+# The integration tests are `test:int`.
+
+: "${usage_lang:=all}"
+: "${usage_no_files:=}"
+
+set -e -o pipefail
+
+source tasks/_common.sh
+
+OUT=.build-cache/test
+
+rm -rf "$OUT/coverage" "$OUT/python-junit.xml" "$OUT/ts-junit.xml"
+mkdir -p "$OUT"
+
+failed=()
+
+if [[ "$usage_lang" == "all" || "$usage_lang" == "python" ]]; then
+    log info "Running the Python unit tests"
+    if ! pytest \
+        -c tasks/_resources/test/pytest.ini \
+        --rootdir . \
+        -v \
+        --cov \
+        --cov-config=tasks/_resources/test/coveragerc \
+        --cov-report=json \
+        --cov-report=html \
+        --junitxml="$OUT/python-junit.xml"; then
+        failed+=("python")
+    fi
+fi
+
+if [[ "$usage_lang" == "all" || "$usage_lang" == "ts" ]]; then
+    if [[ ! -d gen/ts/webapi-client/dist ]]; then
+        log error "The TypeScript WebAPI client is not compiled: run mise run prepare first"
+        exit 1
+    fi
+    log info "Running the TypeScript unit tests"
+    if ! npx vitest run \
+        --config tasks/_resources/test/vitest.config.ts \
+        --coverage; then
+        failed+=("typescript")
+    fi
+fi
+
+python tasks/_resources/test/report.py --out "$OUT" ${usage_no_files:+--no-files}
+
+if [[ ${#failed[@]} -gt 0 ]]; then
+    log error "Unit tests failed: ${failed[*]}"
+    exit 1
+fi

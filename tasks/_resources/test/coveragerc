@@ -1,0 +1,30 @@
+# The coverage config for the unit tests of every Python package (`mise run test`).
+#
+# Every source file of the packages below counts, whether a test imported it or not,
+# so the total is the coverage of the code base and not only of what was tested.
+[run]
+data_file = .build-cache/test/coverage/python/.coverage
+relative_files = true
+branch = true
+source =
+    src/alib/py/framework/jupiter
+    src/core/jupiter
+    src/api/jupiter
+    src/cli/jupiter
+    src/mcp/jupiter
+    src/webhooks/jupiter
+    src/webapi/srv/jupiter
+omit =
+    */*.test.py
+    */conftest.py
+
+[report]
+include_namespace_packages = true
+skip_empty = true
+precision = 1
+
+[json]
+output = .build-cache/test/coverage/python/coverage.json
+
+[html]
+directory = .build-cache/test/coverage/python/html

@@ -130,10 +130,7 @@ run = "true"
 
 ["package:src:core:test:pytest"]
 hide = true
-run = '''
-mkdir -p .build-cache/test
-pytest src/core --html-report=.build-cache/test/test-report.html --title="Jupiter Tests" $@
-'''
+run = "pytest -c tasks/_resources/test/pytest.ini --rootdir . src/core $@"
 
 ["package:src:core:test:vitest"]
 hide = true

@@ -61,6 +61,7 @@ dev = [
     "pylibyear>=0.3.4,<0.4",
     "pytest-retry>=1.7.0",
     "matplotlib>=3.10.0,<4",
+    "pytest-cov>=7.1.0,<8",
 ]
 
 [tool.uv]

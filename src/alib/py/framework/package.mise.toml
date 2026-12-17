@@ -80,10 +80,7 @@ run = "true"
 
 ["package:src:alib:py:framework:test"]
 description = "Run tests"
-run = '''
-mkdir -p .build-cache/test
-pytest src/alib/py/framework --html-report=.build-cache/test/test-report.html --title="Jupiter Tests" $@
-'''
+run = "pytest -c tasks/_resources/test/pytest.ini --rootdir . src/alib/py/framework $@"
 
 ["package:src:alib:py:framework:audit:pip-audit"]
 hide = true
