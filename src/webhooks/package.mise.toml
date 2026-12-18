@@ -58,7 +58,7 @@ env.MYPYPATH = "../core"
 hide = true
 sources = ["src/webhooks/**/*.py"]
 outputs = { auto = true }
-run = "cd src/webhooks && uv run mypy --config=../../tasks/_resources/check/lint/mypy --package jupiter.webhooks --package tests --explicit-package-bases --show-absolute-path"
+run = "cd src/webhooks && uv run mypy --config=../../tasks/_resources/check/lint/mypy --package jupiter.webhooks --explicit-package-bases --show-absolute-path && ../../tasks/_resources/check/lint/mypy-tests.sh"
 
 ["package:src:webhooks:lint:ruff"]
 env.MYPYPATH = "../core"

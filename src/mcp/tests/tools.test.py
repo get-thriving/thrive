@@ -25,7 +25,7 @@ from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 
 class _FakeTool(
     McpApiGatewayTool[  # type: ignore[explicit-any]
-        object, object, object, object, Unset, ErrorResponse, object, object, object
+        Any, Any, Any, Any, Unset, ErrorResponse, Any, Any, Any
     ]
 ):
     def get_authenticated_client(  # type: ignore[explicit-any]

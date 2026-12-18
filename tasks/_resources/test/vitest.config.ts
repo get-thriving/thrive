@@ -19,7 +19,13 @@ const OUT = path.join(ROOT, ".build-cache/test");
 export default defineConfig({
   root: ROOT,
   test: {
-    projects: ["src/core", "src/shell"],
+    projects: [
+      "src/core",
+      "src/webui",
+      "src/published",
+      "src/landing",
+      "src/shell",
+    ],
     reporters: ["verbose", "junit"],
     outputFile: {
       junit: path.join(OUT, "ts-junit.xml"),
@@ -41,6 +47,8 @@ export default defineConfig({
       ],
       exclude: [
         "**/*.test.*",
+        // What tests are built on, which is not tested itself (ADR 0027).
+        "src/core/jupiter/core/testing/**",
         "**/*.d.ts",
         "**/node_modules/**",
         "**/build/**",

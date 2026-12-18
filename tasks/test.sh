@@ -13,7 +13,8 @@
 # TypeScript and JavaScript packages in one vitest run, each measuring coverage over
 # every source file of every package. At the end comes one report over both: the
 # tests that ran, and the coverage by file, by package and of the whole code base.
-# The integration tests are `test:int`.
+# The Python tests run on one worker per CPU (pytest-xdist), each with its own
+# copy of the seed database (ADR 0027). The integration tests are `test:int`.
 
 : "${usage_lang:=all}"
 : "${usage_no_files:=}"
@@ -34,6 +35,7 @@ if [[ "$usage_lang" == "all" || "$usage_lang" == "python" ]]; then
     if ! pytest \
         -c tasks/_resources/test/pytest.ini \
         --rootdir . \
+        -n "${PYTEST_WORKERS:-auto}" \
         -v \
         --cov \
         --cov-config=tasks/_resources/test/coveragerc \

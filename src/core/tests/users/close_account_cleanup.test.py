@@ -140,10 +140,10 @@ def _run_cron(
 
     engine = SimpleNamespace(get_unit_of_work=lambda: _Uow(users, links))
     use_case = object.__new__(ClearAbandonedUsersUseCase)
-    use_case._ports = SimpleNamespace(  # type: ignore[attr-defined]
+    use_case._ports = SimpleNamespace(  # type: ignore[attr-defined, assignment]
         domain_storage_engine=engine, image_store=None
     )
-    use_case._time_provider = SimpleNamespace(  # type: ignore[attr-defined]
+    use_case._time_provider = SimpleNamespace(  # type: ignore[attr-defined, misc, assignment]
         get_current_time=lambda: _after(now_after_days)
     )
     context = SimpleNamespace(domain_context=_ctx(_after(now_after_days)))

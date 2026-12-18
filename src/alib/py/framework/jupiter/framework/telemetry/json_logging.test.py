@@ -229,7 +229,7 @@ class TestRequestMiddlewares:
 
         response = asyncio.run(
             WebApiAppForm._log_context_middleware(
-                None,
+                None,  # type: ignore[arg-type]
                 _request(_OTHER_TRACE),
                 _logging_endpoint,  # type: ignore[arg-type]
             )
@@ -243,7 +243,7 @@ class TestRequestMiddlewares:
     def test_webapi_makes_one_up_when_there_is_none(self) -> None:
         response = asyncio.run(
             WebApiAppForm._log_context_middleware(
-                None,
+                None,  # type: ignore[arg-type]
                 _request(None),
                 _logging_endpoint,  # type: ignore[arg-type]
             )
@@ -256,7 +256,7 @@ class TestRequestMiddlewares:
 
         response = asyncio.run(
             RestService._trace_id_middleware(
-                None,
+                None,  # type: ignore[arg-type]
                 request,
                 _logging_endpoint,  # type: ignore[arg-type]
             )

@@ -11,6 +11,10 @@
   "documentation": "https://docs.get-thriving.com",
   "devDependencies": {
     "@modelcontextprotocol/inspector": "2.9.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@trivago/prettier-plugin-sort-imports": "^6.0.2",
     "@typescript-eslint/eslint-plugin": "^8.71.0",
     "@typescript-eslint/parser": "^8.71.0",
@@ -26,6 +30,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-toml": "^0.13.1",
     "handlebars": "^4.7.9",
+    "happy-dom": "^21.0.4",
     "libyear": "^0.9.3",
     "markdownlint-cli2": "^0.23.3",
     "openapi-typescript-codegen": "^0.31.0",

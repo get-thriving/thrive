@@ -1,5 +1,7 @@
 """Tests for the properties of a home widget."""
 
+from typing import Any, cast
+
 import jupiter.core
 import pytest
 from jupiter.core.home.sub.widget.properties.empty import EmptyHomeWidgetProperties
@@ -17,7 +19,13 @@ from jupiter.core.home.sub.widget.properties.one_of import (
 from jupiter.core.home.widget import WidgetType
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
-from jupiter.framework.realm.realm import DatabaseRealm, Realm, WebRealm
+from jupiter.framework.realm.realm import (
+    DatabaseRealm,
+    Realm,
+    RealmDecoder,
+    RealmEncoder,
+    WebRealm,
+)
 from jupiter.framework.realm.standard import ModuleExplorerRealmCodecRegistry
 
 
@@ -33,6 +41,25 @@ def _habits(*ref_ids: str) -> KeyHabitsStreaksHomeWidgetProperties:
 
 def _big_plans(*ref_ids: str) -> KeyBigPlansProgressHomeWidgetProperties:
     return KeyBigPlansProgressHomeWidgetProperties.new([EntityId(r) for r in ref_ids])
+
+
+def _encoder(
+    registry: ModuleExplorerRealmCodecRegistry, realm: type[Realm]
+) -> RealmEncoder[OneOfHomeWidgetProperties, Realm]:
+    # The union is a type to the registry, but not one mypy lets it take.
+    return cast(
+        RealmEncoder[OneOfHomeWidgetProperties, Realm],
+        registry.get_encoder(cast(Any, OneOfHomeWidgetProperties), realm),
+    )
+
+
+def _decoder(
+    registry: ModuleExplorerRealmCodecRegistry, realm: type[Realm]
+) -> RealmDecoder[OneOfHomeWidgetProperties, Realm]:
+    return cast(
+        RealmDecoder[OneOfHomeWidgetProperties, Realm],
+        registry.get_decoder(cast(Any, OneOfHomeWidgetProperties), realm),
+    )
 
 
 @pytest.mark.parametrize("realm", [DatabaseRealm, WebRealm])
@@ -52,12 +79,8 @@ def test_properties_round_trip_picks_the_right_variant(
     properties: OneOfHomeWidgetProperties,
 ) -> None:
     """A stored value comes back as the same variant, with the same order."""
-    encoded = realm_codec_registry.get_encoder(OneOfHomeWidgetProperties, realm).encode(
-        properties
-    )
-    decoded = realm_codec_registry.get_decoder(OneOfHomeWidgetProperties, realm).decode(
-        encoded
-    )
+    encoded = _encoder(realm_codec_registry, realm).encode(properties)
+    decoded = _decoder(realm_codec_registry, realm).decode(encoded)
 
     assert decoded == properties
     assert type(decoded) is type(properties)
@@ -67,9 +90,7 @@ def test_properties_are_stored_with_integer_ids(
     realm_codec_registry: ModuleExplorerRealmCodecRegistry,
 ) -> None:
     """The database holds ids as integers, which the migration relies on."""
-    encoded = realm_codec_registry.get_encoder(
-        OneOfHomeWidgetProperties, DatabaseRealm
-    ).encode(_habits("3", "1"))
+    encoded = _encoder(realm_codec_registry, DatabaseRealm).encode(_habits("3", "1"))
 
     assert encoded == {"kind": "key-habits-streaks", "habit_ref_ids": [3, 1]}
 
@@ -78,9 +99,7 @@ def test_big_plan_properties_are_stored_with_integer_ids(
     realm_codec_registry: ModuleExplorerRealmCodecRegistry,
 ) -> None:
     """The database holds ids as integers, which the migration relies on."""
-    encoded = realm_codec_registry.get_encoder(
-        OneOfHomeWidgetProperties, DatabaseRealm
-    ).encode(_big_plans("3", "1"))
+    encoded = _encoder(realm_codec_registry, DatabaseRealm).encode(_big_plans("3", "1"))
 
     assert encoded == {"kind": "key-big-plans-progress", "big_plan_ref_ids": [3, 1]}
 
@@ -89,7 +108,7 @@ def test_properties_with_an_unknown_kind_do_not_decode(
     realm_codec_registry: ModuleExplorerRealmCodecRegistry,
 ) -> None:
     """Something that is neither variant is refused rather than guessed at."""
-    decoder = realm_codec_registry.get_decoder(OneOfHomeWidgetProperties, WebRealm)
+    decoder = _decoder(realm_codec_registry, WebRealm)
 
     with pytest.raises(Exception, match="Could not decode"):
         decoder.decode({"kind": "nope"})

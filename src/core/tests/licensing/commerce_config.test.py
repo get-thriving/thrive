@@ -133,7 +133,11 @@ def test_a_signing_key_has_its_id_and_the_private_key() -> None:
 
 
 @pytest.mark.parametrize(
-    ("kid", "pem"), [("dev-1", None), ("dev-1", ""), (None, _SIGNING_KEY_PEM)]
+    ("kid", "pem"),
+    [("dev-1", None), ("dev-1", ""), (None, _SIGNING_KEY_PEM)],
+    # The key is made afresh on each run, so it cannot name a test: parallel
+    # workers must collect the same names.
+    ids=["no-key", "empty-key", "no-id"],
 )
 def test_the_id_and_the_key_come_together(kid: str | None, pem: str | None) -> None:
     """One without the other is a mistake that stops the process."""

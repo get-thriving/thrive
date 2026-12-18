@@ -175,6 +175,16 @@ The line-by-line reports are in `.build-cache/test/coverage/python/html` and
 `.build-cache/test/coverage/ts`. The configs are in `tasks/_resources/test`.
 The TypeScript tests need the WebAPI client compiled (`mise prepare`).
 
+Every source file is to have a test file next to it (`foo.py` and `foo.test.py`,
+`foo.tsx` and `foo.test.tsx`). The report ends with how far each package is from
+that, and the source files with no test yet are listed in
+`.build-cache/test/one-to-one.txt`. Python use cases, services and repositories
+are tested against a real SQLite database through the `world` fixture, and React
+components in happy-dom with Testing Library. How to write each kind of test,
+and the helpers in `jupiter.core.testing` and `jupiter/core/testing`, are in
+[ADR 0027](adrs/0027.unit-tests.md). The Python tests run on one worker per CPU;
+`PYTEST_WORKERS=0 mise test` runs them in one process.
+
 There is `mise lint:lint-fast` that runs just the linters and type checkers and
 is used for quicker feedback on the changes that you're doing. Most of the info
 here is given by various IDE tooling (which in the case of VS Code is configured

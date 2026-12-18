@@ -2,7 +2,7 @@
 
 import base64
 import json
-from typing import Any
+from typing import Any, cast
 
 import jwt
 import pytest
@@ -84,7 +84,10 @@ def _segment(raw: dict[str, Any]) -> str:
 
 
 def _unsegment(segment: str) -> dict[str, Any]:
-    return json.loads(base64.urlsafe_b64decode(segment + "=" * (-len(segment) % 4)))
+    return cast(
+        dict[str, Any],
+        json.loads(base64.urlsafe_b64decode(segment + "=" * (-len(segment) % 4))),
+    )
 
 
 @pytest.mark.parametrize("claims", [_instance_claims(), _hosted_claims()])

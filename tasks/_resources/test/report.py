@@ -5,7 +5,10 @@ left in `.build-cache/test` and prints, for the whole code base:
 
 * the tests that ran, by test file and by package;
 * the coverage of each source file, of each package and in total. Files with no
-  code (an empty `__init__.py`, a module of types only) are left out.
+  code (an empty `__init__.py`, a module of types only) are left out;
+* how far each package is from one test file per source file (ADR 0027): the
+  source files with no `.test` file next to them, and the test files with no
+  source file next to them. The full list goes to `one-to-one.txt`.
 
 Coverage is given for lines, branches and functions. Lines alone flatter Python: a
 module's imports and its `def` and `class` lines run as soon as it is imported, and
@@ -18,12 +21,13 @@ Only the standard library is used, so it runs with any Python.
 import argparse
 import json
 import os
+import subprocess  # nosec B404 - runs git, with fixed arguments
 import sys
 
 # nosec B405 - the reports are written by our own test runs
 from collections import defaultdict
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Self
 from xml.etree import (
     ElementTree,
@@ -274,6 +278,126 @@ def print_coverage(coverage: dict[str, dict[str, Coverage]], show_files: bool) -
     print(_bold(f"{'':<26} {'all':<12} {all_files:>6} ") + row(total))
 
 
+# What has to have a test file next to it (ADR 0027): the code the coverage is
+# measured over (`coveragerc`, `vitest.config.ts`), less what holds no logic of
+# its own to test.
+_ONE_TO_ONE_SOURCES = (
+    "src/alib/py/framework/jupiter/**/*.py",
+    "src/core/jupiter/**/*.py",
+    "src/api/jupiter/**/*.py",
+    "src/cli/jupiter/**/*.py",
+    "src/mcp/jupiter/**/*.py",
+    "src/webhooks/jupiter/**/*.py",
+    "src/webapi/srv/jupiter/**/*.py",
+    "src/core/jupiter/**/*.ts",
+    "src/core/jupiter/**/*.tsx",
+    "src/webui/app/**/*.ts",
+    "src/webui/app/**/*.tsx",
+    "src/published/app/**/*.ts",
+    "src/published/app/**/*.tsx",
+    "src/landing/app/**/*.ts",
+    "src/landing/app/**/*.tsx",
+    "src/shell/lib/**/*.js",
+    "src/shell/pages/**/*.js",
+    "src/desktop/main.js",
+    "src/desktop/src/**/*.js",
+    "src/mobile/src/**/*.js",
+)
+_ONE_TO_ONE_SKIPPED = (
+    "**/__init__.py",
+    "**/config.py",
+    "**/conftest.py",
+    "**/*.d.ts",
+    "**/*.config.ts",
+    "**/jupiter/framework/testing/**",
+    "**/jupiter/core/testing/**",
+)
+_TEST_SUFFIXES = (".test.py", ".test.ts", ".test.tsx", ".test.js", ".test.jsx")
+
+
+def _stem(path: str) -> str:
+    """A path without its extension, and without `.test` for a test file."""
+    for suffix in _TEST_SUFFIXES:
+        if path.endswith(suffix):
+            return path[: -len(suffix)]
+    return path.rsplit(".", 1)[0]
+
+
+def _is_test(path: str) -> bool:
+    return path.endswith(_TEST_SUFFIXES)
+
+
+def _matches(path: str, patterns: tuple[str, ...]) -> bool:
+    pure = PurePosixPath(path)
+    return any(pure.full_match(pattern) for pattern in patterns)
+
+
+def read_one_to_one() -> tuple[dict[str, tuple[int, int]], list[str], list[str]]:
+    """Per package, the source files and those with a test. Then what lacks one.
+
+    Returns the counts by package, the source files with no test file, and the
+    test files with no source file.
+    """
+    listed = subprocess.run(  # nosec B603 B607 - git, with fixed arguments
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.splitlines()
+    files = [f for f in listed if (ROOT / f).is_file()]
+    # Every unit test, wherever it is, so the ones in a `tests/` folder show.
+    tests = {f for f in files if _is_test(f) and f.startswith("src/")}
+    tested_stems = {_stem(f) for f in tests}
+    all_stems = {_stem(f) for f in files if not _is_test(f)}
+    sources = [
+        f
+        for f in files
+        if not _is_test(f)
+        and _matches(f, _ONE_TO_ONE_SOURCES)
+        and not _matches(f, _ONE_TO_ONE_SKIPPED)
+    ]
+    counts: dict[str, tuple[int, int]] = {}
+    untested = []
+    for source in sources:
+        total, tested = counts.get(package_of(source), (0, 0))
+        has_test = _stem(source) in tested_stems
+        counts[package_of(source)] = (total + 1, tested + int(has_test))
+        if not has_test:
+            untested.append(source)
+    orphans = sorted(f for f in tests if _stem(f) not in all_stems)
+    return counts, sorted(untested), orphans
+
+
+def print_one_to_one(out: Path) -> None:
+    """Print how far each package is from a test file per source file."""
+    counts, untested, orphans = read_one_to_one()
+    header("One test file per source file")
+    print(_bold(f"{'package':<40} {'tested/sources':>21} {'missing':>8}"))
+    all_total, all_tested = 0, 0
+    for package in sorted(counts):
+        total, tested = counts[package]
+        all_total += total
+        all_tested += tested
+        print(f"{package:<40} {Ratio(tested, total).render():>21} {total - tested:>8}")
+    print(
+        _bold(f"{'all':<40} ")
+        + f"{Ratio(all_tested, all_total).render():>21} {all_total - all_tested:>8}"
+    )
+    if orphans:
+        print()
+        print(_bold("Test files with no source file next to them:"))
+        for orphan in orphans:
+            print(f"  {orphan}")
+    report = out / "one-to-one.txt"
+    report.write_text(
+        "# Source files with no test file next to them\n"
+        + "".join(f"{f}\n" for f in untested)
+        + "\n# Test files with no source file next to them\n"
+        + "".join(f"{f}\n" for f in orphans)
+    )
+
+
 def main() -> None:
     """Print the report."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -297,6 +421,7 @@ def main() -> None:
 
     print_tests(tests)
     print_coverage(coverage, show_files=not args.no_files)
+    print_one_to_one(out)
 
     print()
     print("Reports:")
@@ -305,6 +430,7 @@ def main() -> None:
         f"  {out}/coverage/ts/index.html            (TypeScript coverage, line by line)"
     )
     print(f"  {out}/python-junit.xml, {out}/ts-junit.xml")
+    print(f"  {out}/one-to-one.txt   (the source files with no test file yet)")
 
 
 if __name__ == "__main__":

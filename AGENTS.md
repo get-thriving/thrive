@@ -85,6 +85,7 @@ Current topics include (non-exhaustive; browse the directory):
 | 0024 | Commerce and licensing (trial, read-only, signed licenses, Stripe) |
 | 0025 | The code is under the Elastic License 2.0; nothing shipped may be GPL or AGPL |
 | 0026 | Error tracking and structured logging (what must reach Sentry) |
+| 0027 | Unit tests (one test file per source file, a `World` on real SQLite, TS harness) |
 
 ## Code layout
 
@@ -169,8 +170,17 @@ screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
   and JavaScript with vitest) and ends with a report of the tests that ran and the
   coverage by file, by package and of the whole code base. `--lang python|ts` runs one
   side only; `--no-files` leaves the coverage of each file out.
-- Python unit tests are named `*.test.py` and TypeScript ones `*.test.ts`, next to the
-  code. Their configs (pytest, coverage, vitest) are in `tasks/_resources/test`.
+- Python unit tests are named `*.test.py` and TypeScript ones `*.test.ts(x)`, next to the
+  code: one test file per source file, testing only that file (no `tests/` folders).
+  Their configs (pytest, coverage, vitest) are in `tasks/_resources/test`.
+- Read ADR 0027 before writing a unit test. Python use cases, services and repositories
+  run against a real SQLite database through the `world` fixture
+  (`jupiter.core.testing.world`); builders for test data are in
+  `jupiter.core.testing.builders`. React components render with `renderWithProviders`
+  from `#/core/testing/render`. Python tests are plain functions, and they are
+  type-checked by the packages' mypy lint tasks.
+- The report at the end of `mise run test` says how many source files still lack a test
+  file; the list is in `.build-cache/test/one-to-one.txt`.
 - The integration tests are separate: `mise run test:int`.
 
 ### Gotchas

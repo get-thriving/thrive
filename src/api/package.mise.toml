@@ -58,7 +58,7 @@ env.MYPYPATH = "../core"
 hide = true
 sources = ["src/api/**/*.py"]
 outputs = { auto = true }
-run = "cd src/api && uv run mypy --config=../../tasks/_resources/check/lint/mypy --package jupiter.api --package tests --explicit-package-bases --show-absolute-path"
+run = "cd src/api && uv run mypy --config=../../tasks/_resources/check/lint/mypy --package jupiter.api --package tests --explicit-package-bases --show-absolute-path && ../../tasks/_resources/check/lint/mypy-tests.sh"
 
 ["package:src:api:lint:ruff"]
 env.MYPYPATH = "../core"

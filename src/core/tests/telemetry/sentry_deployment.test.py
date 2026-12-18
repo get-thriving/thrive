@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from typing import Any, Final
 
-import yaml
+import yaml  # type: ignore[import-untyped]
 
 _ROOT: Final[Path] = next(
     parent

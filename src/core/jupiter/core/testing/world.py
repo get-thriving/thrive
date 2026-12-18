@@ -1,0 +1,473 @@
+"""A Thrive instance for a unit test: a real SQLite database, and fakes for the rest.
+
+A `World` is what a use case or a service runs against in a unit test. Its
+storage is the real SQLite storage, on a copy of a database that was migrated and
+given one user with one workspace once per test session. What would talk to the
+outside (email, the CRM, Stripe, images, locations) is a no-op or a recording
+fake. Time stands still until the test moves it (`world.time`); the log of the
+mutations that ran nudges its timestamps apart so a use case can run twice.
+
+    async def test_creating_a_chore(world: World) -> None:
+        result = await world.execute(ChoreCreateUseCase, ChoreCreateArgs(...))
+        async with world.uow() as uow:
+            chore = await uow.get_for(Chore).load_by_id(result.new_chore.ref_id)
+        assert chore.name == ChoreName("Water the plants")
+
+See ADR 0027.
+"""
+
+import functools
+import shutil
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Final, TypeVar, cast
+
+import jupiter.core
+from jupiter.core.application.use_case.init_create_user_local import (
+    InitCreateUserLocalArgs,
+    InitCreateUserLocalUseCase,
+)
+from jupiter.core.application.use_case.init_create_workspace import (
+    InitCreateWorkspaceArgs,
+    InitCreateWorkspaceUseCase,
+)
+from jupiter.core.apps.crm.crm import CrmDeploymentContext
+from jupiter.core.apps.crm.impl.sqlite.indexing_storage_engine import (
+    SqliteCRMIndexingStorageEngine,
+)
+from jupiter.core.apps.life_plan.sub.aspects.name import AspectName
+from jupiter.core.apps.schedule.sub.stream.name import ScheduleStreamName
+from jupiter.core.auth.sub.local.password_new_plain import PasswordNewPlain
+from jupiter.core.commerce.impl.noop_stripe_client import NoopStripeClient
+from jupiter.core.commerce.stripe_client import StripeClient
+from jupiter.core.common.birth_year import BirthYear
+from jupiter.core.common.birthday import Birthday
+from jupiter.core.common.email_address import EmailAddress
+from jupiter.core.common.sub.images.impl.local import LocalImageStore
+from jupiter.core.common.sub.locations.resolver.impl.noop import NoOpLocationResolver
+from jupiter.core.common.sub.search.impl.sqlite.indexing_storage_engine import (
+    SqliteSearchIndexingStorageEngine,
+)
+from jupiter.core.common.sub.search.impl.sqlite.storage_engine import (
+    SqliteSearchStorageEngine,
+)
+from jupiter.core.common.timezone import Timezone
+from jupiter.core.config import (
+    JupiterGlobalProperties,
+    JupiterGuestSession,
+    JupiterLoggedInSession,
+    JupiterPorts,
+)
+from jupiter.core.features import FeatureControl, WorkspaceFeature
+from jupiter.core.test_helper.use_case.workspace_set_feature import (
+    WorkspaceSetFeatureArgs,
+    WorkspaceSetFeatureUseCase,
+)
+from jupiter.core.testing.component_properties import make_component_properties
+from jupiter.core.testing.domain_context import make_domain_context
+from jupiter.core.testing.global_properties import make_global_properties
+from jupiter.core.testing.recording_crm import RecordingCRM
+from jupiter.core.testing.recording_email_sender import RecordingEmailSender
+from jupiter.core.users.name import UserName
+from jupiter.core.users.root import User
+from jupiter.core.utils.feature_flag_controls import infer_feature_flag_controls
+from jupiter.core.workspaces.name import WorkspaceName
+from jupiter.core.workspaces.root import Workspace
+from jupiter.framework.auth.auth_token_ext import AuthTokenExt
+from jupiter.framework.auth.auth_token_stamper import AuthTokenStamper
+from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.trace_id import TraceId
+from jupiter.framework.concepts.standard import ModuleExplorerConceptRegistry
+from jupiter.framework.context import DomainContext
+from jupiter.framework.mutation_inovcation.recorder import MutationInvocationRecorder
+from jupiter.framework.mutation_inovcation.recorders.impl.sqlite import (
+    SqliteMutationInvocationStorageEngine,
+)
+from jupiter.framework.mutation_inovcation.recorders.persistent import (
+    PersistentMutationInvocationRecorder,
+)
+from jupiter.framework.progress_reporter.reporters.noop import (
+    NoOpProgressReporterFactory,
+)
+from jupiter.framework.realm.standard import ModuleExplorerRealmCodecRegistry
+from jupiter.framework.storage.repository import DomainUnitOfWork
+from jupiter.framework.storage.sqlite.connection import SqliteConnection
+from jupiter.framework.storage.sqlite.storage_engine import SqliteDomainStorageEngine
+from jupiter.framework.testing.fixed_time_provider import FixedTimeProvider
+from jupiter.framework.testing.uniquely_stamped_invocation_recorder import (
+    UniquelyStampedMutationInvocationRecorder,
+)
+from jupiter.framework.time_provider import TimeProvider
+from jupiter.framework.use_case import (
+    BackgroundMutationUseCase,
+    EmptySession,
+    GuestMutationUseCase,
+    GuestReadonlyUseCase,
+    LoggedInMutationUseCase,
+    LoggedInReadonlyUseCase,
+    UseCase,
+)
+from jupiter.framework.use_case_io import UseCaseArgsBase, UseCaseResultBase
+
+_UseCaseT = TypeVar("_UseCaseT", bound=UseCase[Any, Any, Any, Any, Any, Any, Any])
+_ArgsT = TypeVar("_ArgsT", bound=UseCaseArgsBase)
+_ResultT = TypeVar("_ResultT", bound=UseCaseResultBase | None)
+
+_REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[5]
+ALEMBIC_INI_PATH: Final[Path] = _REPO_ROOT / "src/core/migrations/alembic.sqlite.ini"
+ALEMBIC_MIGRATIONS_PATH: Final[Path] = _REPO_ROOT / "src/core/migrations/sqlite"
+
+_AUTH_TOKEN_SECRET: Final[str] = (  # nosec B105 - only signs test tokens
+    "the-unit-tests-sign-their-tokens-with-this"
+)
+
+DEFAULT_EMAIL_ADDRESS: Final[str] = "ada@example.com"
+DEFAULT_PASSWORD: Final[str] = "a-Strong-password-1"  # nosec B105 - a test user's
+
+
+class AsGuest:
+    """Run a use case as nobody: no one is logged in."""
+
+
+AS_GUEST: Final[AsGuest] = AsGuest()
+
+
+@functools.cache
+def realm_codec_registry() -> ModuleExplorerRealmCodecRegistry:
+    """The codecs of every value and entity of Thrive, built once per test run."""
+    return ModuleExplorerRealmCodecRegistry.build_from_module_root(jupiter.core)
+
+
+@functools.cache
+def concept_registry() -> ModuleExplorerConceptRegistry:
+    """The concepts of Thrive, built once per test run."""
+    return ModuleExplorerConceptRegistry.build_from_module_root(jupiter.core)
+
+
+def _sqlite_url(db_path: Path) -> str:
+    return f"sqlite+aiosqlite:///{db_path}"
+
+
+@dataclass(frozen=True)
+class WorldSeed:
+    """Migrated databases to start each test from.
+
+    `db_path` has one user, who has one workspace. `bare_db_path` is only
+    migrated, for tests of signing up and of what happens before anyone has. They
+    are built once per test session (`build`) and copied for each test
+    (`copy_to`), which is much faster than migrating a database every time.
+    """
+
+    db_path: Path
+    bare_db_path: Path
+    user_ref_id: EntityId
+    workspace_ref_id: EntityId
+    email_address: EmailAddress
+
+    @staticmethod
+    async def build(directory: Path) -> "WorldSeed":
+        """Migrate a database in a directory, and sign one user up in a copy of it."""
+        bare_db_path = directory / "bare.sqlite"
+        connection = SqliteConnection(
+            SqliteConnection.Config(
+                _sqlite_url(bare_db_path), ALEMBIC_INI_PATH, ALEMBIC_MIGRATIONS_PATH
+            )
+        )
+        await connection.prepare()
+        await connection.dispose()
+
+        db_path = directory / "seed.sqlite"
+        shutil.copyfile(bare_db_path, db_path)
+        async with World.open(db_path, image_root=directory / "images") as world:
+            user_ref_id, workspace_ref_id = await world.sign_up(
+                EmailAddress(DEFAULT_EMAIL_ADDRESS)
+            )
+        return WorldSeed(
+            db_path=db_path,
+            bare_db_path=bare_db_path,
+            user_ref_id=user_ref_id,
+            workspace_ref_id=workspace_ref_id,
+            email_address=EmailAddress(DEFAULT_EMAIL_ADDRESS),
+        )
+
+    def copy_to(self, directory: Path, *, bare: bool = False) -> Path:
+        """A fresh copy of a database, for one test."""
+        db_path = directory / "world.sqlite"
+        shutil.copyfile(self.bare_db_path if bare else self.db_path, db_path)
+        return db_path
+
+
+class World:
+    """A Thrive instance for one unit test. See the module docs."""
+
+    time: Final[FixedTimeProvider]
+    global_properties: Final[JupiterGlobalProperties]
+    ports: Final[JupiterPorts]
+    email_sender: Final[RecordingEmailSender]
+    crm: Final[RecordingCRM]
+    invocation_recorder: Final[MutationInvocationRecorder]
+    _user_ref_id: EntityId | None
+    _workspace_ref_id: EntityId | None
+    _auth_token_stamper: Final[AuthTokenStamper]
+
+    def __init__(
+        self,
+        *,
+        time: FixedTimeProvider,
+        global_properties: JupiterGlobalProperties,
+        ports: JupiterPorts,
+        email_sender: RecordingEmailSender,
+        crm: RecordingCRM,
+        invocation_recorder: MutationInvocationRecorder,
+        user_ref_id: EntityId | None,
+        workspace_ref_id: EntityId | None,
+    ) -> None:
+        """Constructor. Use `World.open`, or the `world` fixture."""
+        self.time = time
+        self.global_properties = global_properties
+        self.ports = ports
+        self.email_sender = email_sender
+        self.crm = crm
+        self.invocation_recorder = invocation_recorder
+        self._user_ref_id = user_ref_id
+        self._workspace_ref_id = workspace_ref_id
+        # Tokens are checked against the real clock, not the test's, so they
+        # are stamped with it.
+        self._auth_token_stamper = AuthTokenStamper(_AUTH_TOKEN_SECRET, TimeProvider())
+
+    @staticmethod
+    @asynccontextmanager
+    async def open(
+        db_path: Path,
+        *,
+        image_root: Path,
+        seed: WorldSeed | None = None,
+        time: FixedTimeProvider | None = None,
+        global_properties: JupiterGlobalProperties | None = None,
+        stripe_client: StripeClient | None = None,
+    ) -> AsyncIterator["World"]:
+        """A world over an already migrated database."""
+        global_properties = global_properties or make_global_properties()
+        time = time or FixedTimeProvider()
+        connection = SqliteConnection(
+            SqliteConnection.Config(
+                _sqlite_url(db_path), ALEMBIC_INI_PATH, ALEMBIC_MIGRATIONS_PATH
+            )
+        )
+        realms = realm_codec_registry()
+        email_sender = RecordingEmailSender()
+        deployment = CrmDeploymentContext(
+            universe=global_properties.universe,
+            env=global_properties.env,
+            instance=global_properties.instance,
+        )
+        crm = RecordingCRM(deployment=deployment)
+        ports = JupiterPorts(
+            domain_storage_engine=SqliteDomainStorageEngine.build_from_module_root(
+                realms, connection, jupiter.core
+            ),
+            search_storage_engine=SqliteSearchStorageEngine(realms, connection),
+            search_indexing_storage_engine=SqliteSearchIndexingStorageEngine(
+                realms, connection
+            ),
+            crm_indexing_storage_engine=SqliteCRMIndexingStorageEngine(
+                realms, connection
+            ),
+            crm=crm,
+            email_sender=email_sender,
+            stripe_client=stripe_client or NoopStripeClient(),
+            image_store=LocalImageStore(image_root, global_properties.instance),
+            location_resolver=NoOpLocationResolver(),
+        )
+        invocation_recorder = UniquelyStampedMutationInvocationRecorder(
+            PersistentMutationInvocationRecorder(
+                storage_engine=SqliteMutationInvocationStorageEngine(
+                    realms, connection
+                ),
+            )
+        )
+        try:
+            yield World(
+                time=time,
+                global_properties=global_properties,
+                ports=ports,
+                email_sender=email_sender,
+                crm=crm,
+                invocation_recorder=invocation_recorder,
+                user_ref_id=seed.user_ref_id if seed else None,
+                workspace_ref_id=seed.workspace_ref_id if seed else None,
+            )
+        finally:
+            await connection.dispose()
+
+    @property
+    def user_ref_id(self) -> EntityId:
+        """The id of the user use cases run as, unless told otherwise."""
+        if self._user_ref_id is None:
+            raise Exception("This world has no user yet")
+        return self._user_ref_id
+
+    @property
+    def workspace_ref_id(self) -> EntityId:
+        """The id of the workspace of the user."""
+        if self._workspace_ref_id is None:
+            raise Exception("This world has no workspace yet")
+        return self._workspace_ref_id
+
+    def auth_token_ext(self, user_ref_id: EntityId | None = None) -> AuthTokenExt:
+        """A token that logs in as a user, the world's own unless given another."""
+        return self._auth_token_stamper.stamp_for_general_long(
+            user_ref_id or self.user_ref_id
+        ).to_ext()
+
+    def use_case(self, use_case_type: type[_UseCaseT]) -> _UseCaseT:
+        """An instance of a use case, wired the way the WebAPI wires it."""
+        common: dict[str, Any] = {
+            "ports": self.ports,
+            "global_properties": self.global_properties,
+            "time_provider": self.time,
+            "realm_codec_registry": realm_codec_registry(),
+            "concept_registry": concept_registry(),
+        }
+        if issubclass(use_case_type, BackgroundMutationUseCase):
+            return use_case_type(  # type: ignore[call-arg]
+                **common,
+                invocation_recorder=self.invocation_recorder,
+                progress_reporter_factory=NoOpProgressReporterFactory(),
+            )
+        if issubclass(use_case_type, GuestMutationUseCase | LoggedInMutationUseCase):
+            return use_case_type(  # type: ignore[call-arg]
+                **common,
+                invocation_recorder=self.invocation_recorder,
+                progress_reporter_factory=NoOpProgressReporterFactory(),
+                auth_token_stamper=self._auth_token_stamper,
+            )
+        if issubclass(use_case_type, GuestReadonlyUseCase | LoggedInReadonlyUseCase):
+            return use_case_type(  # type: ignore[call-arg]
+                **common,
+                invocation_reader=self.invocation_recorder,
+                auth_token_stamper=self._auth_token_stamper,
+            )
+        raise Exception(f"Unsupported use case type {use_case_type.__name__}")
+
+    async def execute(
+        self,
+        use_case_type: type[UseCase[Any, Any, Any, Any, Any, _ArgsT, _ResultT]],
+        args: _ArgsT,
+        *,
+        as_user: EntityId | AsGuest | None = None,
+    ) -> _ResultT:
+        """Run a use case, as the world's user unless told otherwise.
+
+        Pass `as_user=AS_GUEST` to run it with no one logged in, or the id of
+        another user (from `sign_up`) to run it as them. A guest use case runs
+        with the user's token unless it is run as a guest.
+        """
+        use_case = self.use_case(use_case_type)
+        trace_id = TraceId.new()
+        session: Any
+        if issubclass(use_case_type, BackgroundMutationUseCase):
+            session = EmptySession()
+        elif issubclass(use_case_type, GuestMutationUseCase | GuestReadonlyUseCase):
+            token = None
+            if not isinstance(as_user, AsGuest) and (
+                as_user is not None or self._user_ref_id is not None
+            ):
+                token = self.auth_token_ext(as_user)
+            session = JupiterGuestSession(
+                component_properties=make_component_properties(),
+                trace_id=trace_id,
+                auth_token_ext=token,
+            )
+        else:
+            if isinstance(as_user, AsGuest):
+                raise Exception(f"{use_case_type.__name__} needs a logged in user")
+            session = JupiterLoggedInSession(
+                component_properties=make_component_properties(),
+                trace_id=trace_id,
+                auth_token_ext=self.auth_token_ext(as_user),
+            )
+        _, result = await use_case.execute(session, args)
+        return cast(_ResultT, result)
+
+    @asynccontextmanager
+    async def uow(self) -> AsyncIterator[DomainUnitOfWork]:
+        """A unit of work on the world's storage, to set things up or check them."""
+        async with self.ports.domain_storage_engine.get_unit_of_work() as uow:
+            yield uow
+
+    def domain_context(self) -> DomainContext:
+        """A context to build entities with directly, at the world's time."""
+        return make_domain_context(
+            self.time.get_current_time(),
+            f"user:{self.user_ref_id}+workspace:{self.workspace_ref_id}",
+        )
+
+    async def user(self) -> User:
+        """The world's user, as stored now."""
+        async with self.uow() as uow:
+            return await uow.get_for(User).load_by_id(self.user_ref_id)
+
+    async def workspace(self) -> Workspace:
+        """The world's workspace, as stored now."""
+        async with self.uow() as uow:
+            return await uow.get_for(Workspace).load_by_id(self.workspace_ref_id)
+
+    async def set_workspace_feature(
+        self, feature: WorkspaceFeature, value: bool
+    ) -> None:
+        """Turn a feature of the world's workspace on or off."""
+        await self.execute(
+            WorkspaceSetFeatureUseCase, WorkspaceSetFeatureArgs(feature, value)
+        )
+
+    async def sign_up(
+        self,
+        email_address: EmailAddress,
+        *,
+        name: str = "Ada",
+        password: str = DEFAULT_PASSWORD,
+    ) -> tuple[EntityId, EntityId]:
+        """Sign a user up and give them a workspace, the way the web app does.
+
+        The workspace has every feature the instance allows on: a test turns off what it is about
+        (`set_workspace_feature`). The first user signed up in a world becomes its
+        user. Returns the ids of the user and of their workspace.
+        """
+        user_result = await self.execute(
+            InitCreateUserLocalUseCase,
+            InitCreateUserLocalArgs(
+                user_email_address=email_address,
+                user_name=UserName(name),
+                auth_password=PasswordNewPlain.from_raw(password),
+                auth_password_repeat=PasswordNewPlain.from_raw(password),
+            ),
+            as_user=AS_GUEST,
+        )
+        user_ref_id = user_result.new_user.ref_id
+        _, workspace_controls = infer_feature_flag_controls(self.global_properties)
+        workspace_result = await self.execute(
+            InitCreateWorkspaceUseCase,
+            InitCreateWorkspaceArgs(
+                user_id=user_ref_id,
+                timezone=Timezone("Europe/London"),
+                birthday=Birthday(day=15, month=6),
+                birth_year=BirthYear(1990),
+                name=WorkspaceName("Work"),
+                first_schedule_stream_name=ScheduleStreamName("Work"),
+                root_aspect_name=AspectName("Life"),
+                feature_flags={
+                    feature
+                    for feature, control in workspace_controls.controls.items()
+                    if control in (FeatureControl.ALWAYS_ON, FeatureControl.USER)
+                },
+            ),
+            as_user=user_ref_id,
+        )
+        workspace_ref_id = workspace_result.new_workspace.ref_id
+        if self._user_ref_id is None:
+            self._user_ref_id = user_ref_id
+            self._workspace_ref_id = workspace_ref_id
+        return user_ref_id, workspace_ref_id

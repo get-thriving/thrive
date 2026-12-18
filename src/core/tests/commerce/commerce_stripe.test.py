@@ -304,10 +304,14 @@ def client_answering(
     """A client whose Stripe answers with these objects, as the SDK builds them."""
 
     async def retrieve_subscription(_id: str) -> Any:
-        return stripe.Subscription.construct_from(subscription, "sk_test_unused")
+        return stripe.Subscription.construct_from(
+            cast(dict[str, Any], subscription), "sk_test_unused"
+        )
 
     async def retrieve_customer(_id: str) -> Any:
-        return stripe.Customer.construct_from(customer, "sk_test_unused")
+        return stripe.Customer.construct_from(
+            cast(dict[str, Any], customer), "sk_test_unused"
+        )
 
     client = real_client()
     client._client = cast(  # type: ignore[misc]
@@ -1139,7 +1143,7 @@ def test_a_checkout_session_that_carries_no_note_of_ours_reads_as_unstamped() ->
 
 
 def test_a_checkout_session_stripe_does_not_have_is_none() -> None:
-    error = stripe.InvalidRequestError(
+    error = stripe.InvalidRequestError(  # type: ignore[no-untyped-call]
         "No such checkout session", param="id", code="resource_missing"
     )
 
@@ -1147,7 +1151,9 @@ def test_a_checkout_session_stripe_does_not_have_is_none() -> None:
 
 
 def test_any_other_failure_to_read_a_checkout_session_is_raised() -> None:
-    error = stripe.InvalidRequestError("Bad", param="id", code="parameter_invalid")
+    error = stripe.InvalidRequestError(  # type: ignore[no-untyped-call]
+        "Bad", param="id", code="parameter_invalid"
+    )
 
     with pytest.raises(stripe.InvalidRequestError):
         read_checkout_session(error)
@@ -1324,7 +1330,9 @@ def expire_checkouts(
 
     async def expire_async(session_id: str) -> Any:
         if session_id in (paid_meanwhile or set()):
-            raise stripe.InvalidRequestError("not open", None)
+            raise stripe.InvalidRequestError(  # type: ignore[no-untyped-call]
+                "not open", None
+            )
         expired.append(session_id)
 
     async def retrieve_async(session_id: str) -> Any:
@@ -1457,7 +1465,7 @@ def test_a_subscription_that_went_away_while_cancelling_is_not_an_error() -> Non
         )
 
     async def cancel_async(subscription_id: str) -> Any:
-        raise stripe.InvalidRequestError(
+        raise stripe.InvalidRequestError(  # type: ignore[no-untyped-call]
             "No such subscription", param="id", code="resource_missing"
         )
 
@@ -1477,7 +1485,9 @@ def test_any_other_failure_to_cancel_is_raised() -> None:
         )
 
     async def cancel_async(subscription_id: str) -> Any:
-        raise stripe.InvalidRequestError("Nope", param="id", code="other")
+        raise stripe.InvalidRequestError(  # type: ignore[no-untyped-call]
+            "Nope", param="id", code="other"
+        )
 
     client = client_with(
         subscriptions=SimpleNamespace(

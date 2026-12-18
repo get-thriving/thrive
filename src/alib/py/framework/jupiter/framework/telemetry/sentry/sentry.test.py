@@ -165,7 +165,7 @@ def _prepared(
     def init_with_memory_transport(**kwargs: Any) -> Any:  # type: ignore[explicit-any]
         return real_init(**kwargs, transport=memory)
 
-    monkeypatch.setattr(sentry_module.sentry_sdk, "init", init_with_memory_transport)
+    monkeypatch.setattr(sentry_sdk, "init", init_with_memory_transport)
 
     root = logging.getLogger()
     saved_handlers, saved_level = list(root.handlers), root.level
@@ -921,7 +921,7 @@ def test_the_scrubber_takes_query_strings_out_of_a_trace() -> None:
     assert "SECRET" not in str(scrubbed)
     assert scrubbed["user"] == {"id": "7"}
     assert scrubbed["request"] == {"url": "https://app.test/page"}
-    http_span, db_span = scrubbed["spans"]
+    http_span, db_span = cast(list[dict[str, object]], scrubbed["spans"])
     assert http_span["description"] == "GET https://api.test/v1/send"
     assert http_span["data"] == {
         "url": "https://api.test/v1/send",

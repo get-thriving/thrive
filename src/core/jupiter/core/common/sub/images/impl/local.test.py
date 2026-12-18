@@ -10,6 +10,7 @@ from jupiter.core.common.sub.images.sub.image.image_content_type import ImageCon
 from jupiter.core.common.sub.images.sub.image.image_path import ImagePath
 from jupiter.core.common.sub.images.sub.image.image_purpose import ImagePurpose
 from jupiter.core.common.sub.images.sub.image.stored_image import StoredImage
+from jupiter.core.common.sub.images.sub.image.stored_image_info import StoredImageInfo
 from jupiter.core.instance import Instance
 
 _IMAGE = StoredImage(b"not really a webp", ImageContentType.WEBP)
@@ -89,7 +90,7 @@ def test_list_images_reports_size_and_time(tmp_path: Path) -> None:
     store = LocalImageStore(tmp_path, Instance("Main"))
     asyncio.run(store.put(ImagePurpose.AVATARS, ImagePath("one.webp"), _IMAGE))
 
-    async def collect() -> list:
+    async def collect() -> list[StoredImageInfo]:
         return [info async for info in store.list_images(ImagePurpose.AVATARS)]
 
     (info,) = asyncio.run(collect())

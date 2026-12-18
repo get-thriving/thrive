@@ -1583,7 +1583,7 @@ def test_a_subscription_that_does_not_exist_is_not_found_either() -> None:
 
 async def _invoice_page(w: World, user: User, ref_id: EntityId) -> Any:
     use_case = object.__new__(CreateInvoicePageUseCase)
-    use_case._ports = SimpleNamespace(  # type: ignore[misc]
+    use_case._ports = SimpleNamespace(  # type: ignore[misc, assignment]
         domain_storage_engine=_Engine(w.uow), stripe_client=w.stripe
     )
     return await use_case._perform_mutation(

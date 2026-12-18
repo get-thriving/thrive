@@ -56,12 +56,12 @@ class _FakeBlob:
 
     def download_as_bytes(self) -> bytes:
         if self._key not in self._objects:
-            raise NotFound("no such object")
+            raise NotFound("no such object")  # type: ignore[no-untyped-call]
         return self._objects[self._key].content
 
     def delete(self) -> None:
         if self._key not in self._objects:
-            raise NotFound("no such object")
+            raise NotFound("no such object")  # type: ignore[no-untyped-call]
         del self._objects[self._key]
 
 

@@ -13,6 +13,7 @@ from jupiter.core.common.sub.time_events.impl.schedule_event_visibility import (
 from jupiter.framework.base.entity_id import EntityId
 from sqlalchemy import Boolean, Column, Date, Integer, MetaData, String, Table, select
 from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.engine import Dialect
 
 _METADATA = MetaData()
 _BLOCKS = Table(
@@ -28,7 +29,7 @@ _BLOCKS = Table(
 def _compiled_sql(
     schedule_stream_ref_ids: list[EntityId],
     user_ref_id: EntityId | None,
-    dialect: object = None,
+    dialect: Dialect | None = None,
 ) -> str:
     clause = visible_schedule_event_blocks_clause(
         _BLOCKS.c.owner,
@@ -40,7 +41,7 @@ def _compiled_sql(
     statement = select(_BLOCKS).where(clause)
     return str(
         statement.compile(
-            dialect=dialect or postgresql.dialect(),
+            dialect=dialect or postgresql.dialect(),  # type: ignore[no-untyped-call]
             compile_kwargs={"literal_binds": True},
         )
     )

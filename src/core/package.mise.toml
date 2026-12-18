@@ -61,7 +61,7 @@ run = "npx eslint src/core/package.mise.toml"
 hide = true
 sources = ["src/core/**/*.py"]
 outputs = { auto = true }
-run = "cd src/core && uv run mypy --config=../../tasks/_resources/check/lint/mypy --package jupiter.core --explicit-package-bases --show-absolute-path"
+run = "cd src/core && uv run mypy --config=../../tasks/_resources/check/lint/mypy --package jupiter.core --explicit-package-bases --show-absolute-path && ../../tasks/_resources/check/lint/mypy-tests.sh"
 
 ["package:src:core:lint:ruff"]
 hide = true

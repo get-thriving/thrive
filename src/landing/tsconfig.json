@@ -4,7 +4,8 @@
     "**/*.ts",
     "**/*.tsx",
     "vite.config.mts",
-    "react-router.config.ts"
+    "react-router.config.ts",
+    "../core/jupiter/core/testing/setup.ts"
   ],
   "compilerOptions": {
     "types": ["@react-router/node", "vite/client"],

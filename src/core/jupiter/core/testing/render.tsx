@@ -1,0 +1,68 @@
+// Rendering a component the way the app does, for a test (ADR 0027).
+//
+// The component gets the Strata theme, the top level info of a standard user,
+// and a data router, so that links, `useFetcher` and `useNavigation` work. The
+// returned `user` drives it the way a person would:
+//
+//   const { user } = renderWithProviders(<ChoreCard chore={chore} />);
+//   await user.click(screen.getByRole("button", { name: "Archive" }));
+import { ThemeProvider } from "@mui/material";
+import { type RenderResult, render } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { createRoutesStub } from "react-router";
+
+import { buildStrataTheme } from "#/core/infra/component/strata-theme";
+import {
+  type TopLevelInfo,
+  TopLevelInfoContext,
+} from "#/core/infra/top-level-context";
+import { makeTopLevelInfo } from "#/core/testing/top-level-info";
+
+type StubRoute = Parameters<typeof createRoutesStub>[0][number];
+
+export interface RenderOptions {
+  // What `TopLevelInfoContext` gives, on top of `makeTopLevelInfo()`.
+  topLevelInfo?: Partial<TopLevelInfo>;
+  // The address the component is shown at.
+  path?: string;
+  // Other routes the page can link, post or navigate to.
+  routes?: StubRoute[];
+}
+
+export interface RenderWithProvidersResult extends RenderResult {
+  user: UserEvent;
+}
+
+export function Providers(props: {
+  topLevelInfo?: Partial<TopLevelInfo>;
+  children: ReactNode;
+}) {
+  return (
+    <ThemeProvider theme={buildStrataTheme()}>
+      <TopLevelInfoContext.Provider
+        value={makeTopLevelInfo(props.topLevelInfo)}
+      >
+        {props.children}
+      </TopLevelInfoContext.Provider>
+    </ThemeProvider>
+  );
+}
+
+export function renderWithProviders(
+  ui: ReactNode,
+  options: RenderOptions = {},
+): RenderWithProvidersResult {
+  const path = options.path ?? "/";
+  const Stub = createRoutesStub([
+    {
+      path,
+      Component: () => (
+        <Providers topLevelInfo={options.topLevelInfo}>{ui}</Providers>
+      ),
+    },
+    ...(options.routes ?? []),
+  ]);
+  const user = userEvent.setup();
+  return { user, ...render(<Stub initialEntries={[path]} />) };
+}

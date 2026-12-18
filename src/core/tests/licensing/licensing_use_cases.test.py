@@ -59,6 +59,7 @@ from jupiter.core.leaf_support_entity_support import (
     JupiterUpdateLeafSupportEntityUseCase,
     JupiterUpsertLeafSupportEntityUseCase,
 )
+from jupiter.core.licensing.access import Access
 from jupiter.core.licensing.access_state import AccessState
 from jupiter.core.licensing.channel import LicenseChannel
 from jupiter.core.licensing.claims import LicenseClaims
@@ -562,7 +563,9 @@ class TestWhereLicensingUseCasesAreAvailable:
         """Hosted has no admins, and a license page would mean nothing there."""
         props = lambda hosting: SimpleNamespace(hosting=hosting)  # noqa: E731
 
-        assert tuple(use_case.get_only_for_use_case_context()) == (UserRole.ADMIN,)
+        assert tuple(use_case.get_only_for_use_case_context() or ()) == (
+            UserRole.ADMIN,
+        )
         for hosting, expected in (
             (Hosting.HOSTED_GLOBAL, False),
             (Hosting.SELF_HOSTED, True),
@@ -570,7 +573,7 @@ class TestWhereLicensingUseCasesAreAvailable:
         ):
             assert (
                 JupiterGlobalProperties.allows(
-                    props(hosting),  # type: ignore[arg-type]
+                    props(hosting),  # type: ignore[arg-type, no-untyped-call]
                     use_case.get_only_for_globally(),
                     use_case.get_excluded_globally(),
                 )
@@ -582,7 +585,9 @@ class TestWhereLicensingUseCasesAreAvailable:
         use_case = IssueManualLicenseUseCase
         props = lambda env: SimpleNamespace(env=env)  # noqa: E731
 
-        assert tuple(use_case.get_only_for_use_case_context()) == (UserRole.ADMIN,)
+        assert tuple(use_case.get_only_for_use_case_context() or ()) == (
+            UserRole.ADMIN,
+        )
         for env, expected in (
             (Env.PRODUCTION, False),
             (Env.STAGING, True),
@@ -590,7 +595,7 @@ class TestWhereLicensingUseCasesAreAvailable:
         ):
             assert (
                 JupiterGlobalProperties.allows(
-                    props(env),  # type: ignore[arg-type]
+                    props(env),  # type: ignore[arg-type, no-untyped-call]
                     use_case.get_only_for_globally(),
                     use_case.get_excluded_globally(),
                 )
@@ -788,7 +793,9 @@ async def _trial(world_: World, owner: User, holder_kind: LicenseHolderKind) -> 
     await world_.initial(owner, holder_kind, days_ago=5)
 
 
-async def _gate(world_: World, owner: User, hosting: Hosting = Hosting.SELF_HOSTED):
+async def _gate(
+    world_: World, owner: User, hosting: Hosting = Hosting.SELF_HOSTED
+) -> Access:
     return await RequireLicenseService(hosting).do_it(world_.uow, owner, NOW)
 
 

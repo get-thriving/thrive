@@ -58,7 +58,7 @@ env.MYPYPATH = "../core"
 hide = true
 sources = ["src/mcp/**/*.py"]
 outputs = { auto = true }
-run = "cd src/mcp && uv run mypy --config=../../tasks/_resources/check/lint/mypy --package jupiter.mcp --package tests --explicit-package-bases --show-absolute-path"
+run = "cd src/mcp && uv run mypy --config=../../tasks/_resources/check/lint/mypy --package jupiter.mcp --package tests --explicit-package-bases --show-absolute-path && ../../tasks/_resources/check/lint/mypy-tests.sh"
 
 ["package:src:mcp:lint:ruff"]
 env.MYPYPATH = "../core"
