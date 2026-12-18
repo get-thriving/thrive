@@ -48,7 +48,7 @@ export default defineConfig({
       exclude: [
         "**/*.test.*",
         // What tests are built on, which is not tested itself (ADR 0027).
-        "src/core/jupiter/core/testing/**",
+        "**/testing/**",
         "**/*.d.ts",
         "**/node_modules/**",
         "**/build/**",

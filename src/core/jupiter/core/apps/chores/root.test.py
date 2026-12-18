@@ -2,12 +2,12 @@
 
 import pytest
 from jupiter.core.apps.chores.name import ChoreName
-from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.testing.builders.chores import (
+from jupiter.core.apps.chores.testing.builders import (
     chore_gen_params,
     new_chore,
     update_chore,
 )
+from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.testing.domain_context import make_domain_context
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.errors import InputValidationError

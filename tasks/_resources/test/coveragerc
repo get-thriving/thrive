@@ -17,9 +17,9 @@ source =
 omit =
     */*.test.py
     */conftest.py
-    # What tests are built on, which is not tested itself (ADR 0027).
-    */jupiter/framework/testing/*
-    */jupiter/core/testing/*
+    # What tests are built on, which is not tested itself: every `testing`
+    # package, the shared ones and each app's own (ADR 0027).
+    */testing/*
 
 [report]
 include_namespace_packages = true

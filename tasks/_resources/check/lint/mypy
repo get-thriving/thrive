@@ -95,9 +95,10 @@ ignore_missing_imports = True
 [mypy-google.cloud.*]
 ignore_missing_imports = True
 
-# What unit tests share: builders take any field of what they build.
+# What unit tests are built on, in every `testing` package: builders take any
+# field of what they build.
 [mypy-jupiter.framework.testing.*]
 disallow_any_explicit = False
 
-[mypy-jupiter.core.testing.*]
+[mypy-jupiter.core.*.testing.*]
 disallow_any_explicit = False

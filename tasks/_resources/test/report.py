@@ -309,8 +309,7 @@ _ONE_TO_ONE_SKIPPED = (
     "**/conftest.py",
     "**/*.d.ts",
     "**/*.config.ts",
-    "**/jupiter/framework/testing/**",
-    "**/jupiter/core/testing/**",
+    "**/testing/**",
 )
 _TEST_SUFFIXES = (".test.py", ".test.ts", ".test.tsx", ".test.js", ".test.jsx")
 

@@ -3,6 +3,7 @@
 import pytest
 from jupiter.core.apps.chores.name import ChoreName
 from jupiter.core.apps.chores.root import Chore
+from jupiter.core.apps.chores.testing.builders import chore_create_args
 from jupiter.core.apps.chores.use_case.create import (
     ChoreCreateUseCase,
 )
@@ -12,7 +13,6 @@ from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.testing.builders.chores import chore_create_args
 from jupiter.core.testing.world import World
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink

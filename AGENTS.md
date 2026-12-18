@@ -175,8 +175,9 @@ screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
   Their configs (pytest, coverage, vitest) are in `tasks/_resources/test`.
 - Read ADR 0027 before writing a unit test. Python use cases, services and repositories
   run against a real SQLite database through the `world` fixture
-  (`jupiter.core.testing.world`); builders for test data are in
-  `jupiter.core.testing.builders`. React components render with `renderWithProviders`
+  (`jupiter.core.testing.world`). Each app keeps the builders for its test data in its
+  own `testing` package (e.g. `jupiter.core.apps.chores.testing.builders`), which
+  production never imports. React components render with `renderWithProviders`
   from `#/core/testing/render`. Python tests are plain functions, and they are
   type-checked by the packages' mypy lint tasks.
 - The report at the end of `mise run test` says how many source files still lack a test

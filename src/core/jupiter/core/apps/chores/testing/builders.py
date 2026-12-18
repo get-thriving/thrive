@@ -1,4 +1,4 @@
-"""Builders for chores."""
+"""Builders for chores: valid ones, with what a test cares about given."""
 
 from typing import Any
 
