@@ -58,7 +58,7 @@ env.MYPYPATH = "../../core"
 hide = true
 sources = ["src/webapi/srv/**/*.py"]
 outputs = { auto = true }
-run = "cd src/webapi/srv && uv run mypy --config=../../../tasks/_resources/check/lint/mypy --package jupiter.webapi --package tests --explicit-package-bases --show-absolute-path && ../../../tasks/_resources/check/lint/mypy-tests.sh"
+run = "cd src/webapi/srv && uv run mypy --config=../../../tasks/_resources/check/lint/mypy --package jupiter.webapi --explicit-package-bases --show-absolute-path && ../../../tasks/_resources/check/lint/mypy-tests.sh"
 
 ["package:src:webapi:srv:lint:ruff"]
 hide = true

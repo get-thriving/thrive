@@ -125,6 +125,11 @@ sources = ["README.md"]
 outputs = { auto = true }
 run = "./tasks/_resources/check/lint/markdownlint-cli2.sh README.md"
 
+["root:lint:conventions"]
+hide = true
+description = "Check that the parts of the repository agree (ADR 0027)"
+run = "uv run pytest -q -c tasks/_resources/check/conventions/pytest.ini --rootdir tasks/_resources/check/conventions tasks/_resources/check/conventions"
+
 ["root:lint"]
 description = "Check root lint"
 depends = ["root:lint:*"]

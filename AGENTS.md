@@ -162,7 +162,12 @@ screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
 
 - Auto-fix: `mise run lint:fix`
 - Lint check: `mise run lint:lint`
-- Full check (linters and type checkers only, no tests): `mise run check`
+- Full check (linters and type checkers only, no tests): `mise run check`. It also
+  runs the convention checks in `tasks/_resources/check/conventions`: pytest files that
+  check the repository as a whole (every admin use case is gated, every mutation is
+  gated by the license or open on purpose, Terraform sells what the code says, the
+  Dockerfiles, CI and Sentry agree, every route has a label). A check like that goes
+  there, not next to a source file.
 
 ### Unit tests and coverage
 
@@ -175,8 +180,9 @@ screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
   Their configs (pytest, coverage, vitest) are in `tasks/_resources/test`.
 - Read ADR 0027 before writing a unit test. Python use cases, services and repositories
   run against a real SQLite database through the `world` fixture
-  (`jupiter.core.testing.world`). Each app keeps the builders for its test data in its
-  own `testing` package (e.g. `jupiter.core.apps.chores.testing.builders`), which
+  (`jupiter.core.testing.world`). Each app, and each other area of core (users, admin,
+  licensing, commerce, auth), keeps the builders and fakes for its test data in its own
+  `testing` package (e.g. `jupiter.core.apps.chores.testing.builders`), which
   production never imports. React components render with `renderWithProviders`
   from `#/core/testing/render`. Python tests are plain functions, and they are
   type-checked by the packages' mypy lint tasks.

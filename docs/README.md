@@ -154,7 +154,9 @@ where this thing is more clear, there is something that the shell does.
 ## Running Tests
 
 `mise check` runs the linters and type checkers on all the sources, config files,
-etc. It does not run any tests.
+etc. It does not run the unit or integration tests. It does run the convention
+checks in `tasks/_resources/check/conventions`, which check that the parts of the
+repository agree with each other (ADR 0027).
 
 ### Unit Tests
 
