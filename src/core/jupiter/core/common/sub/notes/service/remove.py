@@ -30,7 +30,9 @@ class NoteRemoveService:
         root_is_removed: bool = False,
     ) -> None:
         """Execute the command's action."""
-        note = await uow.get(NoteRepository).load_optional_for_owner(owner)
+        note = await uow.get(NoteRepository).load_optional_for_owner(
+            owner, allow_archived=True
+        )
         if note is None:
             return
         if not root_is_removed and not note.can_be_removed_independently:

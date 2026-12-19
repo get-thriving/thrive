@@ -1,0 +1,15 @@
+"""Tests for the Sqlite repositories of the images domain."""
+
+from jupiter.core.common.sub.images.impl.sqlite import SqliteImageDomainRepository
+from jupiter.core.common.sub.images.testing import repository_checks
+from jupiter.core.testing.world import World
+
+
+async def test_is_what_sqlite_storage_uses(sqlite_world: World) -> None:
+    """The Sqlite storage hands it out."""
+    await repository_checks.repository_is(sqlite_world, SqliteImageDomainRepository)
+
+
+async def test_the_image_domain_is_loaded(sqlite_world: World) -> None:
+    """The one the migrations made."""
+    await repository_checks.the_image_domain_is_loaded(sqlite_world)
