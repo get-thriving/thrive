@@ -7,7 +7,7 @@
 Thrive (codenamed Jupiter) is a life planning tool with a monorepo containing:
 
 | Service | Tech |
-|---|---|
+| --- | --- |
 | **WebAPI** (backend) | Python/FastAPI, SQLite |
 | **WebUI** (frontend) | TypeScript/React Router/React |
 | **Published** (public pages) | TypeScript/React Router/React |
@@ -62,7 +62,7 @@ Accepted architecture and product decisions live in [`docs/adrs/`](docs/adrs/). 
 Current topics include (non-exhaustive; browse the directory):
 
 | ADR | Topic |
-|-----|--------|
+| --- | --- |
 | 0002 | Dev environment and mise tasks |
 | 0004 | API and MCP |
 | 0005 | Recording events |

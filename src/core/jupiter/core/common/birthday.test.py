@@ -1,7 +1,9 @@
 """Tests for the birthday of a person."""
 
+import calendar
+
 import pytest
-from hypothesis import given
+from hypothesis import assume, given
 from hypothesis import strategies as st
 from jupiter.core.common.birthday import (
     Birthday,
@@ -18,6 +20,7 @@ _MONTHS = st.integers(min_value=1, max_value=12)
 @given(day=_DAYS, month=_MONTHS)
 def test_goes_to_the_database_and_back_unchanged(day: int, month: int) -> None:
     """What is stored is what is read back."""
+    assume(day <= calendar.monthrange(2000, month)[1])
     birthday = Birthday.build(day, month)
 
     stored = BirthdayDatabaseEncoder().encode(birthday)
@@ -67,12 +70,29 @@ def test_falls_in_the_year_of_the_given_date() -> None:
     ) == ADate.from_components(2026, 6, 15)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=ValueError,
-    reason="Birthday.build accepts days a month does not have, such as 31 Feb",
-)
-def test_rejects_a_day_its_month_does_not_have() -> None:
-    """There is no 31 February."""
-    with pytest.raises(InputValidationError):
-        Birthday.build(31, 2).birthday_in_year(ADate.from_components(2026, 1, 1))
+@pytest.mark.parametrize(("day", "month"), [(30, 2), (31, 2), (31, 4), (31, 11)])
+def test_rejects_a_day_its_month_does_not_have(day: int, month: int) -> None:
+    """There is no 31 February, nor 31 April."""
+    with pytest.raises(InputValidationError, match=f"has no day {day}"):
+        Birthday.build(day, month)
+
+
+def test_29_february_is_a_birthday() -> None:
+    """Some people are born on it."""
+    assert Birthday.build(29, 2) == Birthday(29, 2)
+
+
+@pytest.mark.parametrize(("year", "day"), [(2028, 29), (2026, 28), (2100, 28)])
+def test_29_february_falls_on_the_last_day_of_february(year: int, day: int) -> None:
+    """In the years with no 29th, the birthday is on the 28th."""
+    assert Birthday.build(29, 2).birthday_in_year(
+        ADate.from_components(year, 1, 1)
+    ) == ADate.from_components(year, 2, day)
+
+
+@pytest.mark.parametrize(("raw", "day"), [("31 Feb", 29), ("31 Apr", 30)])
+def test_a_stored_day_past_the_end_of_its_month_is_read_as_its_last_day(
+    raw: str, day: int
+) -> None:
+    """Such days were stored before they were refused, and still load."""
+    assert BirthdayDatabaseDecoder().decode(raw).day == day
