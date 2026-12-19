@@ -77,7 +77,9 @@ class OAuthTokenExchangeUseCase(
 
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
             try:
-                grant = await uow.get_for(OAuthGrant).load_by_id(ref_id)
+                grant = await uow.get_for(OAuthGrant).load_by_id(
+                    ref_id, allow_archived=True
+                )
             except EntityNotFoundError as err:
                 raise InvalidOAuthGrantError("Unknown code") from err
             if grant.archived:

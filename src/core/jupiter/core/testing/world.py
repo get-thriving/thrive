@@ -85,6 +85,7 @@ from jupiter.core.users.root import User
 from jupiter.core.utils.feature_flag_controls import infer_feature_flag_controls
 from jupiter.core.workspaces.name import WorkspaceName
 from jupiter.core.workspaces.root import Workspace
+from jupiter.framework.auth.auth_token import AuthToken
 from jupiter.framework.auth.auth_token_ext import AuthTokenExt
 from jupiter.framework.auth.auth_token_stamper import AuthTokenStamper
 from jupiter.framework.base.entity_id import EntityId
@@ -438,6 +439,10 @@ class World:
         return self._auth_token_stamper.stamp_for_general_long(
             user_ref_id or self.user_ref_id
         ).to_ext()
+
+    def verify_auth_token(self, auth_token_ext: AuthTokenExt) -> AuthToken:
+        """What a token a use case handed out says, checked as the WebAPI checks it."""
+        return self._auth_token_stamper.verify_auth_token_general(auth_token_ext)
 
     def use_case(self, use_case_type: type[_UseCaseT]) -> _UseCaseT:
         """An instance of a use case, wired the way the WebAPI wires it."""

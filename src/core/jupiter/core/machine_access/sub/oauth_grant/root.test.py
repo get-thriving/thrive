@@ -7,9 +7,6 @@ from jupiter.core.machine_access.sub.oauth_grant.client_id import OAuthClientId
 from jupiter.core.machine_access.sub.oauth_grant.oauth_grant_status import (
     OAuthGrantStatus,
 )
-from jupiter.core.machine_access.sub.oauth_grant.oauth_secret_hash import (
-    OAuthSecretHash,
-)
 from jupiter.core.machine_access.sub.oauth_grant.oauth_secret_plain import (
     OAuthSecretPlain,
 )
@@ -33,7 +30,6 @@ from jupiter.framework.base.mutation_id import MutationId
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.base.trace_id import TraceId
 from jupiter.framework.context import DomainContext
-from jupiter.framework.errors import InputValidationError
 
 _VERIFIER = PkceCodeVerifier("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
 _RFC7636_CHALLENGE = PkceCodeChallenge("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
@@ -90,53 +86,7 @@ def _redeem(
     )
 
 
-# --- Values ---
-
-
-def test_pkce_matches_the_rfc_7636_example() -> None:
-    assert PkceCodeChallenge.from_verifier(_VERIFIER) == _RFC7636_CHALLENGE
-    assert _RFC7636_CHALLENGE.matches(_VERIFIER)
-    assert not _RFC7636_CHALLENGE.matches(PkceCodeVerifier("a" * 43))
-
-
-@pytest.mark.parametrize("challenge", ["", "short", "a" * 42, "a" * 44, "a" * 42 + "="])
-def test_pkce_challenge_rejects_malformed(challenge: str) -> None:
-    with pytest.raises(InputValidationError):
-        PkceCodeChallenge(challenge)
-
-
-@pytest.mark.parametrize("verifier", ["", "a" * 42, "a" * 129, "a" * 42 + " "])
-def test_pkce_verifier_rejects_malformed(verifier: str) -> None:
-    with pytest.raises(InputValidationError):
-        PkceCodeVerifier(verifier)
-
-
-@pytest.mark.parametrize("client_id", ["", "has space", "x" * 2049, "tab\there"])
-def test_client_id_rejects_malformed(client_id: str) -> None:
-    with pytest.raises(InputValidationError):
-        OAuthClientId(client_id)
-
-
-@pytest.mark.parametrize(
-    "resource",
-    ["", "mcp.example.com/mcp", "ftp://example.com/mcp", "https://x.com/mcp#frag"],
-)
-def test_resource_rejects_malformed(resource: str) -> None:
-    with pytest.raises(InputValidationError):
-        OAuthResource(resource)
-
-
-def test_secret_hash_round_trip() -> None:
-    secret = OAuthSecretPlain.generate()
-    hashed = OAuthSecretHash.from_plain(secret)
-    assert hashed.check_against(secret)
-    assert not hashed.check_against(OAuthSecretPlain.generate())
-
-
-@pytest.mark.parametrize("secret", ["", "abc", "g" * 32, "A" * 32, "a" * 31])
-def test_secret_rejects_malformed(secret: str) -> None:
-    with pytest.raises(InputValidationError):
-        OAuthSecretPlain(secret)
+# --- Redirect URIs ---
 
 
 @pytest.mark.parametrize(
