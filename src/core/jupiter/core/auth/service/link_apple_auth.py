@@ -46,7 +46,7 @@ class LinkAppleAuthService:
             pass
         else:
             raise AuthMethodAlreadyLinkedError(
-                "A Apple account is already linked. Unlink it first to use another."
+                "An Apple account is already linked. Unlink it first to use another."
             )
 
         if apple_user_info.encrypted_refresh_token is None:

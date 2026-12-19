@@ -19,8 +19,8 @@ See ADR 0027.
 
 import functools
 import shutil
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, TypeVar, cast
@@ -43,6 +43,8 @@ from jupiter.core.apps.crm.impl.sqlite.indexing_storage_engine import (
 )
 from jupiter.core.apps.life_plan.sub.aspects.name import AspectName
 from jupiter.core.apps.schedule.sub.stream.name import ScheduleStreamName
+from jupiter.core.auth.sub.apple.oauth_client import AppleOauthClient
+from jupiter.core.auth.sub.google.oauth_client import GoogleOauthClient
 from jupiter.core.auth.sub.local.password_new_plain import PasswordNewPlain
 from jupiter.core.commerce.impl.noop_stripe_client import NoopStripeClient
 from jupiter.core.commerce.stripe_client import StripeClient
@@ -376,6 +378,8 @@ class World:
         time: FixedTimeProvider | None = None,
         global_properties: JupiterGlobalProperties | None = None,
         stripe_client: StripeClient | None = None,
+        google_oauth_client: GoogleOauthClient | None = None,
+        apple_oauth_client: AppleOauthClient | None = None,
     ) -> AsyncIterator["World"]:
         """A world over an already migrated database."""
         global_properties = global_properties or make_global_properties()
@@ -396,6 +400,8 @@ class World:
             stripe_client=stripe_client or NoopStripeClient(),
             image_store=LocalImageStore(image_root, global_properties.instance),
             location_resolver=NoOpLocationResolver(),
+            google_oauth_client=google_oauth_client,
+            apple_oauth_client=apple_oauth_client,
         )
         invocation_recorder = UniquelyStampedMutationInvocationRecorder(
             PersistentMutationInvocationRecorder(
@@ -593,3 +599,8 @@ class World:
             self._user_ref_id = user_ref_id
             self._workspace_ref_id = workspace_ref_id
         return user_ref_id, workspace_ref_id
+
+
+# The type of the `make_world` fixture: it opens a `World` with what `World.open`
+# takes, as in `async with make_world(global_properties=...) as world`.
+MakeWorld = Callable[..., AbstractAsyncContextManager[World]]
