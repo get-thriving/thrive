@@ -77,7 +77,7 @@ class PostgresContactRepository(
         result = await self._connection.execute(stmt)
         new_id = result.scalar_one()
 
-        contact = contact.assign_ref_id(EntityId(new_id))
+        contact = contact.assign_ref_id(EntityId(str(new_id)))
 
         await upsert_events(
             self._realm_codec_registry,
@@ -163,7 +163,7 @@ class PostgresContactLinkRepository(
         result = await self._connection.execute(stmt)
         new_id = result.scalar_one()
 
-        contact_link = contact_link.assign_ref_id(EntityId(new_id))
+        contact_link = contact_link.assign_ref_id(EntityId(str(new_id)))
 
         await upsert_events(
             self._realm_codec_registry,

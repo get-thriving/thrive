@@ -144,7 +144,7 @@ class SqliteLocationLinkRepository(
         result = await self._connection.execute(stmt)
         new_id = result.scalar_one()
 
-        location_link = location_link.assign_ref_id(EntityId(new_id))
+        location_link = location_link.assign_ref_id(EntityId(str(new_id)))
 
         await upsert_events(
             self._realm_codec_registry,

@@ -72,7 +72,7 @@ class SqliteTagRepository(SqliteLeafEntityRepository[Tag], TagRepository):
         result = await self._connection.execute(stmt)
         new_id = result.scalar_one()
 
-        tag = tag.assign_ref_id(EntityId(new_id))
+        tag = tag.assign_ref_id(EntityId(str(new_id)))
 
         await upsert_events(
             self._realm_codec_registry,
@@ -131,7 +131,7 @@ class SqliteTagLinkRepository(SqliteLeafEntityRepository[TagLink], TagLinkReposi
         result = await self._connection.execute(stmt)
         new_id = result.scalar_one()
 
-        tag_link = tag_link.assign_ref_id(EntityId(new_id))
+        tag_link = tag_link.assign_ref_id(EntityId(str(new_id)))
 
         await upsert_events(
             self._realm_codec_registry,
