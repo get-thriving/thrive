@@ -8,11 +8,15 @@ import time
 import types
 from collections.abc import Iterator
 from json import JSONDecodeError
-from typing import Any, Final, Generic, TypeVar, get_args, get_origin
+from typing import Any, Final, Generic, TypeVar, get_origin
 
 import sentry_sdk.crons
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from jupiter.framework.appform.appform import AppForm
+from jupiter.framework.appform.appform import (
+    AppForm,
+    handled_exception_type,
+    handler_for,
+)
 from jupiter.framework.appform.cron.commands import CronMutationCommand
 from jupiter.framework.appform.cron.exception import CronExceptionHandler
 from jupiter.framework.appform.cron.exceptions import (
@@ -189,7 +193,7 @@ class Cron(
                 if len(obj.__parameters__) > 0:  # type: ignore[attr-defined]
                     continue
 
-                exception_type = get_args(obj.__orig_bases__[0])[0]  # type: ignore
+                exception_type = handled_exception_type(obj)
                 yield exception_type, obj
 
         cron_app = cls(
@@ -293,7 +297,7 @@ class Cron(
             await self._command.execute()
         except Exception as exception:
             status = sentry_sdk.crons.MonitorStatus.ERROR
-            handler = self._exception_handlers.get(type(exception))
+            handler = handler_for(self._exception_handlers, exception)
             if handler is None:
                 raise
             handler.handle(exception)

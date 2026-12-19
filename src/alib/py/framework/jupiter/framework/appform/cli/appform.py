@@ -7,7 +7,11 @@ import types
 from collections.abc import Iterator
 from typing import Any, Final, Generic, TypeVar, get_args, get_origin
 
-from jupiter.framework.appform.appform import AppForm
+from jupiter.framework.appform.appform import (
+    AppForm,
+    handled_exception_type,
+    handler_for,
+)
 from jupiter.framework.appform.cli.commands import (
     Command,
     GuestMutationCommand,
@@ -51,9 +55,7 @@ from jupiter.framework.global_properties import (
     GlobalProperties,
     UnavailableGloballyError,
 )
-from jupiter.framework.mutation_inovcation.recorder import (
-    MutationInvocationRecorder,
-)
+from jupiter.framework.mutation_inovcation.recorder import MutationInvocationRecorder
 from jupiter.framework.ports import Ports
 from jupiter.framework.progress_reporter.reporter import ProgressReporterFactory
 from jupiter.framework.progress_reporter.reporters.noop import (
@@ -351,7 +353,7 @@ class CliAppForm(
                     # This is not a concret type and we can move on
                     continue
 
-                exception_type = get_args(obj.__orig_bases__[0])[0]  # type: ignore
+                exception_type = handled_exception_type(obj)
 
                 yield exception_type, obj
 
@@ -692,10 +694,11 @@ class CliAppForm(
                 try:
                     await command.run(self._console, args)
                 except Exception as e:
-                    if type(e) not in self._exception_handlers:
+                    handler = handler_for(self._exception_handlers, e)
+                    if handler is None:
                         raise
 
-                    self._exception_handlers[type(e)].handle(self._console, e)
+                    handler.handle(self._console, e)
 
             command_postscript = command.get_postscript()
             if command_postscript is not None:

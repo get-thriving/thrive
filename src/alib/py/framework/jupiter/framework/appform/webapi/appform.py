@@ -25,7 +25,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.openapi.utils import get_openapi
 from fastapi.routing import APIRoute
 from fastapi.security import OAuth2PasswordRequestForm
-from jupiter.framework.appform.appform import AppForm
+from jupiter.framework.appform.appform import AppForm, handled_exception_type
 from jupiter.framework.appform.webapi.commands import (
     Command,
     GuestMutationCommand,
@@ -65,9 +65,7 @@ from jupiter.framework.global_properties import (
     GlobalProperties,
     UnavailableGloballyError,
 )
-from jupiter.framework.mutation_inovcation.recorder import (
-    MutationInvocationRecorder,
-)
+from jupiter.framework.mutation_inovcation.recorder import MutationInvocationRecorder
 from jupiter.framework.openapi import OPENAPI_ERROR_RESPONSES
 from jupiter.framework.optional import normalize_optional
 from jupiter.framework.ports import Ports
@@ -142,6 +140,7 @@ class WebApiAppForm(
     _progress_reporter_factory: Final[WebsocketProgressReporterFactory]
     _auth_token_stamper: Final[AuthTokenStamper]
     _fast_app: Final[FastAPI]
+    _middlewares_added: bool
     _guest_mutation_command_ctor: type[GuestMutationCommand]  # type: ignore[type-arg]
     _guest_readoly_command_ctor: type[GuestReadonlyCommand]  # type: ignore[type-arg]
     _logged_in_mutation_command_ctor: type[LoggedInMutationCommand]  # type: ignore[type-arg]
@@ -210,6 +209,7 @@ class WebApiAppForm(
         self._commands = {}
         self._use_case_commands = {}
         self._exception_handlers = {}
+        self._middlewares_added = False
 
     @classmethod
     def build_from_module_root(
@@ -322,7 +322,7 @@ class WebApiAppForm(
                     # This is not a concret type and we can move on
                     continue
 
-                exception_type = get_args(obj.__orig_bases__[0])[0]  # type: ignore
+                exception_type = handled_exception_type(obj)
 
                 yield exception_type, obj
 
@@ -423,20 +423,25 @@ class WebApiAppForm(
 
         return app
 
+    def asgi_app(self) -> FastAPI:
+        """The app to serve, with its middlewares, which are added the first time."""
+        if not self._middlewares_added:
+            self._fast_app.add_middleware(
+                BaseHTTPMiddleware, dispatch=self._time_provider_middleware
+            )
+            self._fast_app.add_middleware(
+                BaseHTTPMiddleware, dispatch=self._log_context_middleware
+            )
+            self._fast_app.add_middleware(
+                BaseHTTPMiddleware, dispatch=self._setting_middleware
+            )
+            self._middlewares_added = True
+        return self._fast_app
+
     async def run(self, argv: list[str]) -> None:
         """Run the Web API app form."""
-        self._fast_app.add_middleware(
-            BaseHTTPMiddleware, dispatch=self._time_provider_middleware
-        )
-        self._fast_app.add_middleware(
-            BaseHTTPMiddleware, dispatch=self._log_context_middleware
-        )
-        self._fast_app.add_middleware(
-            BaseHTTPMiddleware, dispatch=self._setting_middleware
-        )
-
         config = uvicorn.Config(
-            self._fast_app,
+            self.asgi_app(),
             host=self.host,
             port=self.port,
             log_config=None,

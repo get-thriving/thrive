@@ -37,32 +37,26 @@ class SessionStorage:
 
     def load(self) -> SessionInfo:
         """Load session data."""
-        try:
-            with self._session_info_path.open() as f:
-                session_str = f.read()
-                session_dict = json.loads(session_str)
-                if "auth_token_ext" not in session_dict:
-                    raise SessionInfoNotFoundError("No auth token found")
-                auth_token_ext = self._realm_codec_registry.db_decode(
-                    AuthTokenExt, session_dict["auth_token_ext"]
-                )
-                return SessionInfo(auth_token_ext=auth_token_ext)
-        except (FileNotFoundError, RealmDecodingError) as err:
-            raise SessionInfoNotFoundError("No session info found") from err
+        session_info = self.load_optional()
+        if session_info is None:
+            raise SessionInfoNotFoundError("No session info found")
+        return session_info
 
     def load_optional(self) -> SessionInfo | None:
-        """Load session data, and return null if it isn't there."""
+        """Load session data, and return null if it isn't there or can't be read."""
         try:
             with self._session_info_path.open() as f:
-                session_str = f.read()
-                session_dict = json.loads(session_str)
-                if "auth_token_ext" not in session_dict:
-                    return None
-                auth_token_ext = self._realm_codec_registry.db_decode(
-                    AuthTokenExt, session_dict["auth_token_ext"]
-                )
-                return SessionInfo(auth_token_ext=auth_token_ext)
-        except (FileNotFoundError, RealmDecodingError):
+                session_dict = json.loads(f.read())
+            if (
+                not isinstance(session_dict, dict)
+                or "auth_token_ext" not in session_dict
+            ):
+                return None
+            auth_token_ext = self._realm_codec_registry.db_decode(
+                AuthTokenExt, session_dict["auth_token_ext"]
+            )
+            return SessionInfo(auth_token_ext=auth_token_ext)
+        except (FileNotFoundError, json.JSONDecodeError, RealmDecodingError):
             return None
 
     def store(self, session: SessionInfo) -> None:
