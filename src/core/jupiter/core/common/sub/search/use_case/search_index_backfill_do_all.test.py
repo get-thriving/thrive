@@ -1,0 +1,151 @@
+"""Tests for bringing the search index in line with what is stored."""
+
+import dataclasses
+from typing import Any
+
+from jupiter.core.apps.chores.name import ChoreName
+from jupiter.core.apps.chores.use_case.update import ChoreUpdateArgs, ChoreUpdateUseCase
+from jupiter.core.apps.smart_lists.testing.builders import (
+    a_smart_list,
+    a_smart_list_item,
+)
+from jupiter.core.common.sub.search.entity_indexing_record import (
+    SearchEntityIndexingRecord,
+)
+from jupiter.core.common.sub.search.service.entity_index import INDEX_METHOD_VERSION
+from jupiter.core.common.sub.search.testing.builders import (
+    a_chore_named,
+    an_indexing_record,
+    names_in,
+    search_domain_ref_id,
+    search_for,
+)
+from jupiter.core.common.sub.search.use_case.search_index_backfill_do_all import (
+    SearchIndexBackfillDoAllArgs,
+    SearchIndexBackfillDoAllUseCase,
+)
+from jupiter.core.testing.world import World
+from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.update_action import UpdateAction
+
+
+def _no_change(ref_id: EntityId) -> ChoreUpdateArgs:
+    nothing: UpdateAction[Any] = UpdateAction.do_nothing()
+    return ChoreUpdateArgs(
+        ref_id=ref_id,
+        name=nothing,
+        aspect_ref_id=nothing,
+        chapter_ref_id=nothing,
+        goal_ref_id=nothing,
+        stack_ref_id=nothing,
+        is_key=nothing,
+        eisen=nothing,
+        difficulty=nothing,
+        actionable_from_day=nothing,
+        actionable_from_month=nothing,
+        due_at_day=nothing,
+        due_at_month=nothing,
+        must_do=nothing,
+        skip_rule=nothing,
+        start_at_date=nothing,
+        end_at_date=nothing,
+        schedulability=nothing,
+        scheduling_event_duration_mins=nothing,
+        scheduling_event_count=nothing,
+        suspended=nothing,
+    )
+
+
+async def _backfill(world: World) -> None:
+    await world.execute(SearchIndexBackfillDoAllUseCase, SearchIndexBackfillDoAllArgs())
+
+
+async def _record(
+    world: World, entity_type: str, ref_id: EntityId
+) -> SearchEntityIndexingRecord | None:
+    domain_ref_id = await search_domain_ref_id(world)
+    async with world.ports.search_indexing_storage_engine.get_unit_of_work() as uow:
+        return await uow.search_entity_indexing_record_repository.load_optional(
+            domain_ref_id, entity_type, ref_id
+        )
+
+
+async def test_what_is_not_indexed_is_indexed(world: World) -> None:
+    """Of every kind, children of other entities included."""
+    chore = await a_chore_named(world, "Books")
+    smart_list = await a_smart_list(world, "Movies")
+    await a_smart_list_item(world, smart_list.ref_id, "Dune")
+
+    await _backfill(world)
+
+    assert names_in(await search_for(world, "Books")) == ["Books"]
+    assert names_in(await search_for(world, "Movies")) == ["Movies"]
+    assert names_in(await search_for(world, "Dune")) == ["Dune"]
+    record = await _record(world, "Chore", chore.ref_id)
+    assert record is not None
+    assert record.index_method_version == INDEX_METHOD_VERSION
+
+
+async def test_what_is_indexed_and_unchanged_is_left_alone(world: World) -> None:
+    """It is not indexed again."""
+    chore = await a_chore_named(world, "Books")
+    await _backfill(world)
+    indexed_at = world.time.get_current_time()
+    world.time.advance(minutes=5)
+
+    await _backfill(world)
+
+    record = await _record(world, "Chore", chore.ref_id)
+    assert record is not None
+    assert record.last_modified_time == indexed_at
+
+
+async def test_what_changed_since_it_was_indexed_is_indexed_again(
+    world: World,
+) -> None:
+    """As it is now."""
+    chore = await a_chore_named(world, "Books")
+    await _backfill(world)
+    world.time.advance(minutes=5)
+    await world.execute(
+        ChoreUpdateUseCase,
+        dataclasses.replace(
+            _no_change(chore.ref_id), name=UpdateAction.change_to(ChoreName("Movies"))
+        ),
+    )
+
+    await _backfill(world)
+
+    assert names_in(await search_for(world, "Books")) == []
+    assert names_in(await search_for(world, "Movies")) == ["Movies"]
+
+
+async def test_what_was_indexed_the_old_way_is_indexed_again(world: World) -> None:
+    """With the way of now."""
+    chore = await a_chore_named(world, "Books")
+    await _backfill(world)
+    record = await _record(world, "Chore", chore.ref_id)
+    assert record is not None
+    async with world.ports.search_indexing_storage_engine.get_unit_of_work() as uow:
+        await uow.search_entity_indexing_record_repository.upsert(
+            dataclasses.replace(record, index_method_version=INDEX_METHOD_VERSION - 1)
+        )
+
+    await _backfill(world)
+
+    again = await _record(world, "Chore", chore.ref_id)
+    assert again is not None
+    assert again.index_method_version == INDEX_METHOD_VERSION
+
+
+async def test_what_is_indexed_but_gone_is_taken_out(world: World) -> None:
+    """With the record of where it was."""
+    domain_ref_id = await search_domain_ref_id(world)
+    async with world.ports.search_indexing_storage_engine.get_unit_of_work() as uow:
+        await uow.search_entity_indexing_record_repository.upsert(
+            an_indexing_record(domain_ref_id, "999", "Chore", object_id="Chore:999")
+        )
+
+    await _backfill(world)
+
+    assert await _record(world, "Chore", EntityId("999")) is None

@@ -3,13 +3,11 @@
 import abc
 from contextlib import AbstractAsyncContextManager
 
-from jupiter.core.common.sub.search.repository import (
-    SearchRepository,
-)
+from jupiter.core.common.sub.search.repository import SearchRepository
 from jupiter.framework.storage.repository import StorageEngine, UnitOfWork
 
 
-class SearchUnitOfWork(UnitOfWork):
+class SearchUnitOfWork(UnitOfWork, abc.ABC):
     """A unit of work from a search engine."""
 
     @property

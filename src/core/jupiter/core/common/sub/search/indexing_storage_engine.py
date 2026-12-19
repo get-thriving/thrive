@@ -12,7 +12,7 @@ from jupiter.core.common.sub.search.mutation_log_record import (
 from jupiter.framework.storage.repository import StorageEngine, UnitOfWork
 
 
-class SearchIndexingUnitOfWork(UnitOfWork):
+class SearchIndexingUnitOfWork(UnitOfWork, abc.ABC):
     """Unit of work for search indexing persistence."""
 
     @property

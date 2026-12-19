@@ -170,8 +170,9 @@ screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
 - Full check (linters and type checkers only, no tests): `mise run check`. It also
   runs the convention checks in `tasks/_resources/check/conventions`: pytest files that
   check the repository as a whole (every admin use case is gated, every mutation is
-  gated by the license or open on purpose, Terraform sells what the code says, the
-  Dockerfiles, CI and Sentry agree, every route has a label). A check like that goes
+  gated by the license or open on purpose, Terraform sells what the code says and
+  sets up the search index it uses, the Dockerfiles, CI and Sentry agree, every route
+  has a label). A check like that goes
   there, not next to a source file.
 
 ### Unit tests and coverage
