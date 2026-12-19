@@ -1,7 +1,8 @@
-"""A Thrive instance for a unit test: a real SQLite database, and fakes for the rest.
+"""A Thrive instance for a unit test: a real database, and fakes for the rest.
 
 A `World` is what a use case or a service runs against in a unit test. Its
-storage is the real SQLite storage, on a copy of a database that was migrated and
+storage is the real SQLite storage, or the real Postgres storage when the tests
+run with `--storage postgres`, on a copy of a database that was migrated and
 given one user with one workspace once per test session. What would talk to the
 outside (email, the CRM, Stripe, images, locations) is a no-op or a recording
 fake. Time stands still until the test moves it (`world.time`); the log of the
@@ -34,6 +35,9 @@ from jupiter.core.application.use_case.init_create_workspace import (
     InitCreateWorkspaceUseCase,
 )
 from jupiter.core.apps.crm.crm import CrmDeploymentContext
+from jupiter.core.apps.crm.impl.postgres.indexing_storage_engine import (
+    PostgresCRMIndexingStorageEngine,
+)
 from jupiter.core.apps.crm.impl.sqlite.indexing_storage_engine import (
     SqliteCRMIndexingStorageEngine,
 )
@@ -47,6 +51,12 @@ from jupiter.core.common.birthday import Birthday
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.common.sub.images.impl.local import LocalImageStore
 from jupiter.core.common.sub.locations.resolver.impl.noop import NoOpLocationResolver
+from jupiter.core.common.sub.search.impl.postgres.indexing_storage_engine import (
+    PostgresSearchIndexingStorageEngine,
+)
+from jupiter.core.common.sub.search.impl.postgres.storage_engine import (
+    PostgresSearchStorageEngine,
+)
 from jupiter.core.common.sub.search.impl.sqlite.indexing_storage_engine import (
     SqliteSearchIndexingStorageEngine,
 )
@@ -82,6 +92,9 @@ from jupiter.framework.base.trace_id import TraceId
 from jupiter.framework.concepts.standard import ModuleExplorerConceptRegistry
 from jupiter.framework.context import DomainContext
 from jupiter.framework.mutation_inovcation.recorder import MutationInvocationRecorder
+from jupiter.framework.mutation_inovcation.recorders.impl.postgres import (
+    PostgresMutationInvocationStorageEngine,
+)
 from jupiter.framework.mutation_inovcation.recorders.impl.sqlite import (
     SqliteMutationInvocationStorageEngine,
 )
@@ -92,10 +105,16 @@ from jupiter.framework.progress_reporter.reporters.noop import (
     NoOpProgressReporterFactory,
 )
 from jupiter.framework.realm.standard import ModuleExplorerRealmCodecRegistry
+from jupiter.framework.storage.postgres.connection import PostgresConnection
+from jupiter.framework.storage.postgres.storage_engine import (
+    PostgresDomainStorageEngine,
+)
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.storage.sqlite.connection import SqliteConnection
 from jupiter.framework.storage.sqlite.storage_engine import SqliteDomainStorageEngine
 from jupiter.framework.testing.fixed_time_provider import FixedTimeProvider
+from jupiter.framework.testing.postgres_server import PostgresServer
+from jupiter.framework.testing.storage_backend import Backend
 from jupiter.framework.testing.uniquely_stamped_invocation_recorder import (
     UniquelyStampedMutationInvocationRecorder,
 )
@@ -118,6 +137,12 @@ _ResultT = TypeVar("_ResultT", bound=UseCaseResultBase | None)
 _REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[5]
 ALEMBIC_INI_PATH: Final[Path] = _REPO_ROOT / "src/core/migrations/alembic.sqlite.ini"
 ALEMBIC_MIGRATIONS_PATH: Final[Path] = _REPO_ROOT / "src/core/migrations/sqlite"
+POSTGRES_ALEMBIC_INI_PATH: Final[Path] = (
+    _REPO_ROOT / "src/core/migrations/alembic.postgres.ini"
+)
+POSTGRES_ALEMBIC_MIGRATIONS_PATH: Final[Path] = (
+    _REPO_ROOT / "src/core/migrations/postgres"
+)
 
 _AUTH_TOKEN_SECRET: Final[str] = (  # nosec B105 - only signs test tokens
     "the-unit-tests-sign-their-tokens-with-this"
@@ -151,52 +176,155 @@ def _sqlite_url(db_path: Path) -> str:
 
 
 @dataclass(frozen=True)
+class WorldDatabase:
+    """Where a world keeps its data: a SQLite file, or a Postgres database."""
+
+    backend: Backend
+    url: str
+
+    @staticmethod
+    def sqlite(db_path: Path) -> "WorldDatabase":
+        """A SQLite database in a file."""
+        return WorldDatabase("sqlite", _sqlite_url(db_path))
+
+    def connection(self) -> SqliteConnection | PostgresConnection:
+        """A connection to it, with the migrations of its backend."""
+        if self.backend == "sqlite":
+            return SqliteConnection(
+                SqliteConnection.Config(
+                    self.url, ALEMBIC_INI_PATH, ALEMBIC_MIGRATIONS_PATH
+                )
+            )
+        return PostgresConnection(
+            PostgresConnection.Config(
+                self.url, POSTGRES_ALEMBIC_INI_PATH, POSTGRES_ALEMBIC_MIGRATIONS_PATH
+            )
+        )
+
+
+async def _migrate(database: WorldDatabase) -> None:
+    connection = database.connection()
+    try:
+        await connection.prepare()
+    finally:
+        await connection.dispose()
+
+
+@dataclass(frozen=True)
 class WorldSeed:
     """Migrated databases to start each test from.
 
-    `db_path` has one user, who has one workspace. `bare_db_path` is only
-    migrated, for tests of signing up and of what happens before anyone has. They
-    are built once per test session (`build`) and copied for each test
-    (`copy_to`), which is much faster than migrating a database every time.
+    The seed has one user, who has one workspace. The bare one is only migrated,
+    for tests of signing up and of what happens before anyone has. They are built
+    once per test session (`build`) and copied for each test (`new_database`),
+    which is much faster than migrating a database every time. On SQLite they are
+    files; on Postgres, template databases on the test worker's server.
     """
 
-    db_path: Path
-    bare_db_path: Path
+    backend: Backend
+    seed: str
+    bare: str
     user_ref_id: EntityId
     workspace_ref_id: EntityId
     email_address: EmailAddress
+    postgres_server: PostgresServer | None = None
 
     @staticmethod
-    async def build(directory: Path) -> "WorldSeed":
-        """Migrate a database in a directory, and sign one user up in a copy of it."""
-        bare_db_path = directory / "bare.sqlite"
-        connection = SqliteConnection(
-            SqliteConnection.Config(
-                _sqlite_url(bare_db_path), ALEMBIC_INI_PATH, ALEMBIC_MIGRATIONS_PATH
-            )
-        )
-        await connection.prepare()
-        await connection.dispose()
+    async def build(
+        directory: Path,
+        backend: Backend = "sqlite",
+        postgres_server: PostgresServer | None = None,
+    ) -> "WorldSeed":
+        """Migrate a database, and sign one user up in a copy of it."""
+        signed_up: list[EntityId] = []
 
-        db_path = directory / "seed.sqlite"
-        shutil.copyfile(bare_db_path, db_path)
-        async with World.open(db_path, image_root=directory / "images") as world:
-            user_ref_id, workspace_ref_id = await world.sign_up(
-                EmailAddress(DEFAULT_EMAIL_ADDRESS)
+        async def sign_up(database: WorldDatabase) -> None:
+            async with World.open(database, image_root=directory / "images") as world:
+                signed_up.extend(
+                    await world.sign_up(EmailAddress(DEFAULT_EMAIL_ADDRESS))
+                )
+
+        if backend == "sqlite":
+            bare_db_path = directory / "bare.sqlite"
+            await _migrate(WorldDatabase.sqlite(bare_db_path))
+            db_path = directory / "seed.sqlite"
+            shutil.copyfile(bare_db_path, db_path)
+            await sign_up(WorldDatabase.sqlite(db_path))
+            bare, seed = str(bare_db_path), str(db_path)
+        else:
+            if postgres_server is None:
+                raise Exception("A world on Postgres needs a Postgres server")
+
+            async def migrate(url: str) -> None:
+                await _migrate(WorldDatabase("postgres", url))
+
+            async def sign_up_on(url: str) -> None:
+                await sign_up(WorldDatabase("postgres", url))
+
+            bare = await postgres_server.template("thrive_bare", migrate)
+            seed = await postgres_server.template(
+                "thrive_seed", sign_up_on, based_on=bare
             )
+
+        user_ref_id, workspace_ref_id = signed_up
         return WorldSeed(
-            db_path=db_path,
-            bare_db_path=bare_db_path,
+            backend=backend,
+            seed=seed,
+            bare=bare,
             user_ref_id=user_ref_id,
             workspace_ref_id=workspace_ref_id,
             email_address=EmailAddress(DEFAULT_EMAIL_ADDRESS),
+            postgres_server=postgres_server,
         )
 
-    def copy_to(self, directory: Path, *, bare: bool = False) -> Path:
+    async def new_database(
+        self, directory: Path, *, bare: bool = False
+    ) -> WorldDatabase:
         """A fresh copy of a database, for one test."""
-        db_path = directory / "world.sqlite"
-        shutil.copyfile(self.bare_db_path if bare else self.db_path, db_path)
-        return db_path
+        source = self.bare if bare else self.seed
+        if self.postgres_server is None:
+            db_path = directory / "world.sqlite"
+            shutil.copyfile(source, db_path)
+            return WorldDatabase.sqlite(db_path)
+        url = await self.postgres_server.database_from(source)
+        return WorldDatabase("postgres", url)
+
+    async def release(self, database: WorldDatabase) -> None:
+        """Let go of a copy: a Postgres database is dropped, a file stays."""
+        if self.postgres_server is not None:
+            await self.postgres_server.drop(database.url)
+
+
+def _storage_ports(
+    connection: SqliteConnection | PostgresConnection,
+) -> dict[str, Any]:
+    """The storage of the ports, on SQLite or on Postgres, as the WebAPI wires it."""
+    realms = realm_codec_registry()
+    if isinstance(connection, SqliteConnection):
+        return {
+            "domain_storage_engine": SqliteDomainStorageEngine.build_from_module_root(
+                realms, connection, jupiter.core
+            ),
+            "search_storage_engine": SqliteSearchStorageEngine(realms, connection),
+            "search_indexing_storage_engine": SqliteSearchIndexingStorageEngine(
+                realms, connection
+            ),
+            "crm_indexing_storage_engine": SqliteCRMIndexingStorageEngine(
+                realms, connection
+            ),
+        }
+    return {
+        "domain_storage_engine": PostgresDomainStorageEngine.build_from_module_root(
+            realms, connection, jupiter.core
+        ),
+        "search_storage_engine": PostgresSearchStorageEngine(realms, connection),
+        "search_indexing_storage_engine": PostgresSearchIndexingStorageEngine(
+            realms, connection
+        ),
+        "crm_indexing_storage_engine": PostgresCRMIndexingStorageEngine(
+            realms, connection
+        ),
+    }
 
 
 class World:
@@ -240,7 +368,7 @@ class World:
     @staticmethod
     @asynccontextmanager
     async def open(
-        db_path: Path,
+        database: WorldDatabase,
         *,
         image_root: Path,
         seed: WorldSeed | None = None,
@@ -251,11 +379,7 @@ class World:
         """A world over an already migrated database."""
         global_properties = global_properties or make_global_properties()
         time = time or FixedTimeProvider()
-        connection = SqliteConnection(
-            SqliteConnection.Config(
-                _sqlite_url(db_path), ALEMBIC_INI_PATH, ALEMBIC_MIGRATIONS_PATH
-            )
-        )
+        connection = database.connection()
         realms = realm_codec_registry()
         email_sender = RecordingEmailSender()
         deployment = CrmDeploymentContext(
@@ -265,16 +389,7 @@ class World:
         )
         crm = RecordingCRM(deployment=deployment)
         ports = JupiterPorts(
-            domain_storage_engine=SqliteDomainStorageEngine.build_from_module_root(
-                realms, connection, jupiter.core
-            ),
-            search_storage_engine=SqliteSearchStorageEngine(realms, connection),
-            search_indexing_storage_engine=SqliteSearchIndexingStorageEngine(
-                realms, connection
-            ),
-            crm_indexing_storage_engine=SqliteCRMIndexingStorageEngine(
-                realms, connection
-            ),
+            **_storage_ports(connection),
             crm=crm,
             email_sender=email_sender,
             stripe_client=stripe_client or NoopStripeClient(),
@@ -283,8 +398,10 @@ class World:
         )
         invocation_recorder = UniquelyStampedMutationInvocationRecorder(
             PersistentMutationInvocationRecorder(
-                storage_engine=SqliteMutationInvocationStorageEngine(
-                    realms, connection
+                storage_engine=(
+                    SqliteMutationInvocationStorageEngine(realms, connection)
+                    if isinstance(connection, SqliteConnection)
+                    else PostgresMutationInvocationStorageEngine(realms, connection)
                 ),
             )
         )

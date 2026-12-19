@@ -4,6 +4,9 @@
 #USAGE flag "--lang <lang>" default="all" help="Which unit tests to run" {
 #USAGE   choices "all" "python" "ts"
 #USAGE }
+#USAGE flag "--storage <storage>" default="sqlite" help="The storage core's tests run on (the framework's run on both)" {
+#USAGE   choices "sqlite" "postgres"
+#USAGE }
 #USAGE flag "--no-files" help="Leave the coverage of each file out of the report at the end"
 #USAGE flag "--log <log>" default="info" help="Log output" {
 #USAGE   choices "info" "debug" "trace"
@@ -15,8 +18,15 @@
 # tests that ran, and the coverage by file, by package and of the whole code base.
 # The Python tests run on one worker per CPU (pytest-xdist), each with its own
 # copy of the seed database (ADR 0027). The integration tests are `test:int`.
+#
+# The framework's storage tests run on SQLite and on Postgres. The tests of the
+# use cases and services of core run on SQLite, or on Postgres with
+# `--storage postgres`. Postgres is a throwaway server each worker starts from the
+# server programs `mise install` puts on the path (or `TEST_POSTGRES_BIN_DIR`, or
+# a running server at `TEST_POSTGRES_URL`).
 
 : "${usage_lang:=all}"
+: "${usage_storage:=sqlite}"
 : "${usage_no_files:=}"
 
 set -e -o pipefail
@@ -36,6 +46,7 @@ if [[ "$usage_lang" == "all" || "$usage_lang" == "python" ]]; then
         -c tasks/_resources/test/pytest.ini \
         --rootdir . \
         -n "${PYTEST_WORKERS:-auto}" \
+        --storage "$usage_storage" \
         -v \
         --cov \
         --cov-config=tasks/_resources/test/coveragerc \

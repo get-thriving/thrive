@@ -8,12 +8,12 @@ from jupiter.framework.testing.sample.archival_reason import ArchivalReason
 from jupiter.framework.testing.sample.book import Book
 from jupiter.framework.testing.sample.bookmark import Bookmark
 from jupiter.framework.testing.sample_context import sample_ctx
-from jupiter.framework.testing.sample_world import SampleWorld
+from jupiter.framework.testing.sample_world import AnySampleWorld
 from jupiter.framework.utils.generic_crown_archiver import generic_crown_archiver
 
 
 async def test_an_entity_and_what_it_owns_are_archived(
-    sample_world: SampleWorld,
+    sample_world: AnySampleWorld,
 ) -> None:
     """Only the entity is reported: what it owns is support."""
     shelf = await sample_world.new_shelf()
@@ -39,7 +39,7 @@ async def test_an_entity_and_what_it_owns_are_archived(
     assert [e.ref_id for e in reporter.updated_entities] == [book.ref_id]
 
 
-async def test_an_archived_entity_is_left_alone(sample_world: SampleWorld) -> None:
+async def test_an_archived_entity_is_left_alone(sample_world: AnySampleWorld) -> None:
     """Archiving again changes and reports nothing."""
     shelf = await sample_world.new_shelf()
     book = await sample_world.new_book(shelf)
@@ -61,7 +61,7 @@ async def test_an_archived_entity_is_left_alone(sample_world: SampleWorld) -> No
 
 
 async def test_an_entity_that_is_not_there_cannot_be_archived(
-    sample_world: SampleWorld,
+    sample_world: AnySampleWorld,
 ) -> None:
     """Unlike removal, which does nothing."""
     async with sample_world.uow() as uow:

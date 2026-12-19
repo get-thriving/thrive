@@ -4,11 +4,11 @@ from jupiter.framework.entity import CrownEntity
 from jupiter.framework.testing.sample.archival_reason import ArchivalReason
 from jupiter.framework.testing.sample.room import Room
 from jupiter.framework.testing.sample_context import sample_ctx
-from jupiter.framework.testing.sample_world import SampleWorld
+from jupiter.framework.testing.sample_world import AnySampleWorld
 from jupiter.framework.utils.nested_removal import remove_nested_first
 
 
-async def test_the_deepest_are_handed_over_first(sample_world: SampleWorld) -> None:
+async def test_the_deepest_are_handed_over_first(sample_world: AnySampleWorld) -> None:
     """Each nested entity after the ones nested in it, archived ones too."""
     shelf = await sample_world.new_shelf()
     hall = await sample_world.new_room(shelf, "Hall")
@@ -35,7 +35,7 @@ async def test_the_deepest_are_handed_over_first(sample_world: SampleWorld) -> N
 
 
 async def test_an_entity_that_does_not_nest_hands_nothing_over(
-    sample_world: SampleWorld,
+    sample_world: AnySampleWorld,
 ) -> None:
     """A book is in no other book."""
     book = await sample_world.new_book(await sample_world.new_shelf())

@@ -9,11 +9,13 @@ from jupiter.framework.testing.sample.review import Review
 from jupiter.framework.testing.sample.room import Room
 from jupiter.framework.testing.sample.shelf import Shelf
 from jupiter.framework.testing.sample_context import sample_ctx
-from jupiter.framework.testing.sample_world import SampleWorld
+from jupiter.framework.testing.sample_world import AnySampleWorld
 from jupiter.framework.utils.generic_full_archiver import generic_full_archiver
 
 
-async def test_everything_under_a_root_is_archived(sample_world: SampleWorld) -> None:
+async def test_everything_under_a_root_is_archived(
+    sample_world: AnySampleWorld,
+) -> None:
     """Trunks and crowns are archived, and records removed."""
     shelf = await sample_world.new_shelf()
     library_ref_id = shelf.parent_ref_id
@@ -46,7 +48,7 @@ async def test_everything_under_a_root_is_archived(sample_world: SampleWorld) ->
 
 
 async def test_already_archived_crowns_are_left_alone(
-    sample_world: SampleWorld,
+    sample_world: AnySampleWorld,
 ) -> None:
     """As are their records."""
     shelf = await sample_world.new_shelf()
@@ -70,7 +72,7 @@ async def test_already_archived_crowns_are_left_alone(
 
 
 async def test_a_root_missing_a_trunk_it_must_have_cannot_be_archived(
-    sample_world: SampleWorld,
+    sample_world: AnySampleWorld,
 ) -> None:
     """A library always has its shelf."""
     async with sample_world.uow() as uow:

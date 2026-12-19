@@ -32,7 +32,7 @@ from jupiter.framework.testing.sample.library import Library
 from jupiter.framework.testing.sample.review import Review
 from jupiter.framework.testing.sample.shelf import Shelf
 from jupiter.framework.testing.sample_builders import a_book
-from jupiter.framework.testing.sample_world import SampleWorld
+from jupiter.framework.testing.sample_world import SqliteSampleWorld
 from sqlalchemy import func, select
 
 _T = TypeVar("_T", bound=Book)
@@ -146,29 +146,31 @@ def _repositories_module() -> types.ModuleType:
 
 
 async def _engine_with(
-    sample_world: SampleWorld, *modules: types.ModuleType
+    sqlite_sample_world: SqliteSampleWorld, *modules: types.ModuleType
 ) -> SqliteDomainStorageEngine:
     engine = SqliteDomainStorageEngine.build_from_module_root(
-        sample_world.codecs, sample_world.connection, sample, *modules
+        sqlite_sample_world.codecs, sqlite_sample_world.connection, sample, *modules
     )
     await engine.initialize()
     return engine
 
 
 async def test_every_entity_gets_a_standard_repository(
-    sample_world: SampleWorld,
+    sqlite_sample_world: SqliteSampleWorld,
 ) -> None:
     """Of the kind its entity is, and records get the ones they bring."""
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         assert uow.get_for_record(Review) is not None
         assert isinstance(uow.get_for(Library), SqliteRootEntityRepository)
         assert isinstance(uow.get_for(Shelf), SqliteTrunkEntityRepository)
         assert isinstance(uow.get_for(Book), SqliteCrownEntityRepository)
 
 
-async def test_an_unknown_type_has_no_repository(sample_world: SampleWorld) -> None:
+async def test_an_unknown_type_has_no_repository(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> None:
     """Asking for one is an error."""
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         with pytest.raises(ValueError, match="No repository for entity type"):
             uow.get_for(_Stranger)
         with pytest.raises(ValueError, match="No repository for type"):
@@ -177,11 +179,13 @@ async def test_an_unknown_type_has_no_repository(sample_world: SampleWorld) -> N
             uow.get_for_record(_StrayNote)
 
 
-async def test_custom_repositories_are_found(sample_world: SampleWorld) -> None:
+async def test_custom_repositories_are_found(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> None:
     """By their entity, by their record, and by their abstract repository."""
-    engine = await _engine_with(sample_world, _repositories_module())
-    shelf = await sample_world.new_shelf()
-    await sample_world.new_book(shelf, "Dune")
+    engine = await _engine_with(sqlite_sample_world, _repositories_module())
+    shelf = await sqlite_sample_world.new_shelf()
+    await sqlite_sample_world.new_book(shelf, "Dune")
 
     async with engine.get_unit_of_work() as uow:
         books = uow.get_for(Book)
@@ -200,7 +204,9 @@ async def test_custom_repositories_are_found(sample_world: SampleWorld) -> None:
     assert shelves == 1
 
 
-def test_an_entity_cannot_have_two_repositories(sample_world: SampleWorld) -> None:
+def test_an_entity_cannot_have_two_repositories(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> None:
     """Two modules that both store the books are a mistake."""
     first = _module("first_books", SqliteBookRepository)
     second = _module(
@@ -209,11 +215,13 @@ def test_an_entity_cannot_have_two_repositories(sample_world: SampleWorld) -> No
 
     with pytest.raises(Exception, match="already has a repository"):
         SqliteDomainStorageEngine.build_from_module_root(
-            sample_world.codecs, sample_world.connection, first, second
+            sqlite_sample_world.codecs, sqlite_sample_world.connection, first, second
         )
 
 
-def test_a_record_cannot_have_two_repositories(sample_world: SampleWorld) -> None:
+def test_a_record_cannot_have_two_repositories(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> None:
     """Nor two that both store the reviews."""
     first = _module("first_reviews", SqliteReviewRepository)
     second = _module(
@@ -222,18 +230,18 @@ def test_a_record_cannot_have_two_repositories(sample_world: SampleWorld) -> Non
 
     with pytest.raises(Exception, match="already has a repository"):
         SqliteDomainStorageEngine.build_from_module_root(
-            sample_world.codecs, sample_world.connection, first, second
+            sqlite_sample_world.codecs, sqlite_sample_world.connection, first, second
         )
 
 
 async def test_a_unit_of_work_rolls_back_on_an_error(
-    sample_world: SampleWorld,
+    sqlite_sample_world: SqliteSampleWorld,
 ) -> None:
     """Nothing done in it is kept."""
-    shelf = await sample_world.new_shelf()
+    shelf = await sqlite_sample_world.new_shelf()
 
     async def change_my_mind() -> None:
-        async with sample_world.uow() as uow:
+        async with sqlite_sample_world.uow() as uow:
             await uow.get_for(Book).create(
                 a_book(None, shelf_ref_id=shelf.ref_id.the_id)
             )
@@ -242,13 +250,15 @@ async def test_a_unit_of_work_rolls_back_on_an_error(
     with pytest.raises(RuntimeError, match="changed my mind"):
         await change_my_mind()
 
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         assert await uow.get_for(Book).find_all(shelf.ref_id) == []
 
 
-async def test_a_unit_of_work_is_its_own_context(sample_world: SampleWorld) -> None:
+async def test_a_unit_of_work_is_its_own_context(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> None:
     """Entering it gives it back, and leaving it does nothing more."""
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         assert isinstance(uow, SqliteDomainUnitOfWork)
         with uow as entered:
             assert entered is uow

@@ -18,7 +18,7 @@ from jupiter.framework.testing.sample.library import Library
 from jupiter.framework.testing.sample.shelf import Shelf
 from jupiter.framework.testing.sample_builders import a_book
 from jupiter.framework.testing.sample_context import sample_ctx
-from jupiter.framework.testing.sample_world import SampleWorld
+from jupiter.framework.testing.sample_world import SqliteSampleWorld
 from jupiter.framework.update_action import UpdateAction
 from jupiter.framework.value import EnumValue, enum_value
 from sqlalchemy import MetaData
@@ -35,34 +35,38 @@ class _WhyArchived(EnumValue):
     LENT = "lent"
 
 
-async def test_create_saves_and_assigns_an_id(sample_world: SampleWorld) -> None:
+async def test_create_saves_and_assigns_an_id(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> None:
     """The database hands out the id, and the entity loads back the same."""
-    shelf = await sample_world.new_shelf()
+    shelf = await sqlite_sample_world.new_shelf()
 
-    book = await sample_world.new_book(shelf)
+    book = await sqlite_sample_world.new_book(shelf)
 
     assert book.ref_id != EntityId("bad-entity-id")
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         loaded = await uow.get_for(Book).load_by_id(book.ref_id)
     assert loaded == book
     assert loaded.isbn == Isbn("9780441013593")
 
 
 async def test_create_refuses_an_entity_that_has_an_id(
-    sample_world: SampleWorld,
+    sqlite_sample_world: SqliteSampleWorld,
 ) -> None:
     """Saved entities are saved, not created again."""
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         with pytest.raises(Exception, match="ref_id already set"):
             await uow.get_for(Book).create(a_book("7"))
 
 
-async def test_create_refuses_a_duplicate(sample_world: SampleWorld) -> None:
+async def test_create_refuses_a_duplicate(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> None:
     """A constraint broken is an already-exists error, and the rest goes on."""
-    shelf = await sample_world.new_shelf()
-    await sample_world.new_book(shelf, "Dune")
+    shelf = await sqlite_sample_world.new_shelf()
+    await sqlite_sample_world.new_book(shelf, "Dune")
 
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         with pytest.raises(EntityAlreadyExistsError, match="with name Dune"):
             await uow.get_for(Book).create(
                 a_book(None, "Dune", shelf_ref_id=shelf.ref_id.the_id)
@@ -71,15 +75,17 @@ async def test_create_refuses_a_duplicate(sample_world: SampleWorld) -> None:
             a_book(None, "Emma", shelf_ref_id=shelf.ref_id.the_id)
         )
 
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         assert await uow.get_for(Book).load_by_id(other.ref_id) == other
 
 
-async def test_save_writes_a_new_version(sample_world: SampleWorld) -> None:
+async def test_save_writes_a_new_version(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> None:
     """What changed is stored."""
-    book = await sample_world.new_book(await sample_world.new_shelf())
+    book = await sqlite_sample_world.new_book(await sqlite_sample_world.new_shelf())
 
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         await uow.get_for(Book).save(
             book.update(
                 sample_ctx(_LATER),
@@ -87,7 +93,7 @@ async def test_save_writes_a_new_version(sample_world: SampleWorld) -> None:
                 genre=UpdateAction.change_to(Genre.SCIENCE),
             )
         )
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         loaded = await uow.get_for(Book).load_by_id(book.ref_id)
 
     assert loaded.name == BookName("Dune Messiah")
@@ -96,13 +102,13 @@ async def test_save_writes_a_new_version(sample_world: SampleWorld) -> None:
     assert loaded.last_modified_time == _LATER
 
 
-async def test_save_refuses_a_duplicate(sample_world: SampleWorld) -> None:
+async def test_save_refuses_a_duplicate(sqlite_sample_world: SqliteSampleWorld) -> None:
     """Renaming into another book's name breaks the constraint."""
-    shelf = await sample_world.new_shelf()
-    await sample_world.new_book(shelf, "Dune")
-    emma = await sample_world.new_book(shelf, "Emma")
+    shelf = await sqlite_sample_world.new_shelf()
+    await sqlite_sample_world.new_book(shelf, "Dune")
+    emma = await sqlite_sample_world.new_book(shelf, "Emma")
 
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         with pytest.raises(EntityAlreadyExistsError):
             await uow.get_for(Book).save(
                 emma.update(
@@ -113,32 +119,36 @@ async def test_save_refuses_a_duplicate(sample_world: SampleWorld) -> None:
             )
 
 
-async def test_save_refuses_what_is_not_there(sample_world: SampleWorld) -> None:
+async def test_save_refuses_what_is_not_there(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> None:
     """An entity that was never created cannot be saved."""
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         with pytest.raises(EntityNotFoundError):
             await uow.get_for(Book).save(a_book("404"))
 
 
-async def test_load_misses_an_unknown_id(sample_world: SampleWorld) -> None:
+async def test_load_misses_an_unknown_id(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> None:
     """A missing entity is an error, or nothing when asked for optionally."""
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         with pytest.raises(EntityNotFoundError):
             await uow.get_for(Book).load_by_id(EntityId("404"))
         assert await uow.get_for(Book).load_optional_by_id(EntityId("404")) is None
 
 
 async def test_archived_entities_are_hidden_unless_asked_for(
-    sample_world: SampleWorld,
+    sqlite_sample_world: SqliteSampleWorld,
 ) -> None:
     """By reason, by reasons, or all of them."""
-    book = await sample_world.new_book(await sample_world.new_shelf())
-    async with sample_world.uow() as uow:
+    book = await sqlite_sample_world.new_book(await sqlite_sample_world.new_shelf())
+    async with sqlite_sample_world.uow() as uow:
         await uow.get_for(Book).save(
             book.mark_archived(sample_ctx(_LATER), _WhyArchived.WORN_OUT)
         )
 
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         repo = uow.get_for(Book)
         assert await repo.load_optional_by_id(book.ref_id) is None
         assert (await repo.load_by_id(book.ref_id, allow_archived=True)).archived
@@ -160,19 +170,19 @@ async def test_archived_entities_are_hidden_unless_asked_for(
         )
 
 
-async def test_find_all_of_a_parent(sample_world: SampleWorld) -> None:
+async def test_find_all_of_a_parent(sqlite_sample_world: SqliteSampleWorld) -> None:
     """Crowns are found under their parent, archived ones when asked."""
-    shelf = await sample_world.new_shelf()
-    other_shelf = await sample_world.new_shelf("Bo")
-    dune = await sample_world.new_book(shelf, "Dune")
-    emma = await sample_world.new_book(shelf, "Emma")
-    await sample_world.new_book(other_shelf, "Ulysses")
-    async with sample_world.uow() as uow:
+    shelf = await sqlite_sample_world.new_shelf()
+    other_shelf = await sqlite_sample_world.new_shelf("Bo")
+    dune = await sqlite_sample_world.new_book(shelf, "Dune")
+    emma = await sqlite_sample_world.new_book(shelf, "Emma")
+    await sqlite_sample_world.new_book(other_shelf, "Ulysses")
+    async with sqlite_sample_world.uow() as uow:
         await uow.get_for(Book).save(
             emma.mark_archived(sample_ctx(_LATER), _WhyArchived.LOST)
         )
 
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         repo = uow.get_for(Book)
         live = await repo.find_all(shelf.ref_id)
         everything = await repo.find_all(shelf.ref_id, allow_archived=True)
@@ -192,12 +202,12 @@ async def test_find_all_of_a_parent(sample_world: SampleWorld) -> None:
     assert dune in live
 
 
-async def test_find_all_of_the_roots(sample_world: SampleWorld) -> None:
+async def test_find_all_of_the_roots(sqlite_sample_world: SqliteSampleWorld) -> None:
     """Roots have no parent to look under."""
-    await sample_world.new_shelf("Ana")
-    await sample_world.new_shelf("Bo")
+    await sqlite_sample_world.new_shelf("Ana")
+    await sqlite_sample_world.new_shelf("Bo")
 
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         libraries = await uow.get_for(Library).find_all()
         first = await uow.get_for(Library).find_all(filter_ref_ids=[EntityId("1")])
         archived_too = await uow.get_for(Library).find_all(
@@ -212,14 +222,18 @@ async def test_find_all_of_the_roots(sample_world: SampleWorld) -> None:
     assert len(archived_too) == len(by_reason) == 2
 
 
-async def test_find_all_generic_filters_by_fields(sample_world: SampleWorld) -> None:
+async def test_find_all_generic_filters_by_fields(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> None:
     """Values, enums, ids and lists of ids filter the rows."""
-    shelf = await sample_world.new_shelf()
-    dune = await sample_world.new_book(shelf, "Dune", genre=Genre.FICTION)
-    emma = await sample_world.new_book(shelf, "Emma", genre=Genre.FICTION, isbn=None)
-    cosmos = await sample_world.new_book(shelf, "Cosmos", genre=Genre.SCIENCE)
+    shelf = await sqlite_sample_world.new_shelf()
+    dune = await sqlite_sample_world.new_book(shelf, "Dune", genre=Genre.FICTION)
+    emma = await sqlite_sample_world.new_book(
+        shelf, "Emma", genre=Genre.FICTION, isbn=None
+    )
+    cosmos = await sqlite_sample_world.new_book(shelf, "Cosmos", genre=Genre.SCIENCE)
 
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         repo = uow.get_for(Book)
         fiction = await repo.find_all_generic(
             parent_ref_id=shelf.ref_id, genre=Genre.FICTION
@@ -237,17 +251,17 @@ async def test_find_all_generic_filters_by_fields(sample_world: SampleWorld) -> 
 
 
 async def test_find_all_generic_hides_archived_unless_asked(
-    sample_world: SampleWorld,
+    sqlite_sample_world: SqliteSampleWorld,
 ) -> None:
     """The same archival rules as the other finds."""
-    shelf = await sample_world.new_shelf()
-    book = await sample_world.new_book(shelf)
-    async with sample_world.uow() as uow:
+    shelf = await sqlite_sample_world.new_shelf()
+    book = await sqlite_sample_world.new_book(shelf)
+    async with sqlite_sample_world.uow() as uow:
         await uow.get_for(Book).save(
             book.mark_archived(sample_ctx(_LATER), _WhyArchived.LENT)
         )
 
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         repo = uow.get_for(Book)
         assert await repo.find_all_generic(parent_ref_id=shelf.ref_id) == []
         assert len(await repo.find_all_generic(allow_archived=True)) == 1
@@ -255,17 +269,17 @@ async def test_find_all_generic_hides_archived_unless_asked(
         assert len(await repo.find_all_generic(allow_archived=[_WhyArchived.LENT])) == 1
 
 
-async def test_find_summary_is_light(sample_world: SampleWorld) -> None:
+async def test_find_summary_is_light(sqlite_sample_world: SqliteSampleWorld) -> None:
     """Only ids, modification times and archival, for the indexers."""
-    shelf = await sample_world.new_shelf()
-    dune = await sample_world.new_book(shelf, "Dune")
-    emma = await sample_world.new_book(shelf, "Emma")
-    async with sample_world.uow() as uow:
+    shelf = await sqlite_sample_world.new_shelf()
+    dune = await sqlite_sample_world.new_book(shelf, "Dune")
+    emma = await sqlite_sample_world.new_book(shelf, "Emma")
+    async with sqlite_sample_world.uow() as uow:
         await uow.get_for(Book).save(
             emma.mark_archived(sample_ctx(_LATER), _WhyArchived.LOST)
         )
 
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         repo = uow.get_for(Book)
         live = await repo.find_summary(shelf.ref_id)
         everything = await repo.find_summary(shelf.ref_id, allow_archived=True)
@@ -288,43 +302,45 @@ async def test_find_summary_is_light(sample_world: SampleWorld) -> None:
 
 
 async def test_find_summary_of_a_child_needs_its_parent(
-    sample_world: SampleWorld,
+    sqlite_sample_world: SqliteSampleWorld,
 ) -> None:
     """Only roots can be summarised across the whole table."""
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         with pytest.raises(ValueError, match="requires parent_ref_id"):
             await uow.get_for(Book).find_summary()
 
 
-async def test_remove_deletes_and_leaves_a_tombstone(sample_world: SampleWorld) -> None:
+async def test_remove_deletes_and_leaves_a_tombstone(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> None:
     """The row and its events go, and a removal event is left."""
-    book = await sample_world.new_book(await sample_world.new_shelf())
+    book = await sqlite_sample_world.new_book(await sqlite_sample_world.new_shelf())
 
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         removed = await uow.get_for(Book).remove(sample_ctx(_LATER), book.ref_id)
     assert removed == book
 
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         assert await uow.get_for(Book).load_optional_by_id(book.ref_id) is None
         with pytest.raises(EntityNotFoundError):
             await uow.get_for(Book).remove(sample_ctx(_LATER), book.ref_id)
 
 
 async def test_a_trunk_is_found_and_removed_by_its_parent(
-    sample_world: SampleWorld,
+    sqlite_sample_world: SqliteSampleWorld,
 ) -> None:
     """There is one shelf per library."""
-    shelf = await sample_world.new_shelf()
+    shelf = await sqlite_sample_world.new_shelf()
     library_ref_id = shelf.parent_ref_id
 
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         assert await uow.get_for(Shelf).load_by_parent(library_ref_id) == shelf
         removed = await uow.get_for(Shelf).remove_by_parent(
             sample_ctx(_LATER), library_ref_id
         )
     assert removed == shelf
 
-    async with sample_world.uow() as uow:
+    async with sqlite_sample_world.uow() as uow:
         with pytest.raises(EntityNotFoundError):
             await uow.get_for(Shelf).load_by_parent(library_ref_id)
         with pytest.raises(EntityNotFoundError):
@@ -334,16 +350,16 @@ async def test_a_trunk_is_found_and_removed_by_its_parent(
 
 
 async def test_creation_and_changes_are_kept_as_events(
-    sample_world: SampleWorld,
+    sqlite_sample_world: SqliteSampleWorld,
 ) -> None:
     """Each event of an entity is a row of the events table."""
-    book = await sample_world.new_book(await sample_world.new_shelf())
-    async with sample_world.uow() as uow:
+    book = await sqlite_sample_world.new_book(await sqlite_sample_world.new_shelf())
+    async with sqlite_sample_world.uow() as uow:
         await uow.get_for(Book).save(
             book.mark_archived(sample_ctx(_LATER), _WhyArchived.LOST)
         )
 
-    async with sample_world.storage_engine.get_unit_of_work() as uow:
+    async with sqlite_sample_world.storage_engine.get_unit_of_work() as uow:
         repo = uow.get_for(Book)
         assert isinstance(repo, SqliteEntityRepository)
         rows = (

@@ -20,19 +20,23 @@ from jupiter.framework.mutation_inovcation.recorders.persistent import (
 )
 from jupiter.framework.testing.fixed_time_provider import DEFAULT_TEST_TIME
 from jupiter.framework.testing.sample_context import SAMPLE_EVENT_SOURCE
-from jupiter.framework.testing.sample_world import SampleWorld
+from jupiter.framework.testing.sample_world import SqliteSampleWorld
 from sqlalchemy import MetaData
 
 
 @pytest.fixture()
-async def recorder(sample_world: SampleWorld) -> PersistentMutationInvocationRecorder:
+async def recorder(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> PersistentMutationInvocationRecorder:
     """A recorder on the sample database, with the table of the record made."""
     metadata = MetaData()
-    async with sample_world.connection.sql_engine.begin() as conn:
-        SqliteMutationInvocationRecordRepository(sample_world.codecs, conn, metadata)
+    async with sqlite_sample_world.connection.sql_engine.begin() as conn:
+        SqliteMutationInvocationRecordRepository(
+            sqlite_sample_world.codecs, conn, metadata
+        )
         await conn.run_sync(metadata.create_all)
     engine = SqliteMutationInvocationStorageEngine(
-        sample_world.codecs, sample_world.connection
+        sqlite_sample_world.codecs, sqlite_sample_world.connection
     )
     await engine.initialize()
     return PersistentMutationInvocationRecorder(engine)
@@ -152,11 +156,12 @@ async def test_clearing_a_context_forgets_only_its_records(
 
 
 async def test_the_events_of_an_entity_are_found_by_the_entity_and_the_mutation(
-    sample_world: SampleWorld, recorder: PersistentMutationInvocationRecorder
+    sqlite_sample_world: SqliteSampleWorld,
+    recorder: PersistentMutationInvocationRecorder,
 ) -> None:
     """The events the storage wrote of an entity, read back through the record."""
-    shelf = await sample_world.new_shelf()
-    book = await sample_world.new_book(shelf)
+    shelf = await sqlite_sample_world.new_shelf()
+    book = await sqlite_sample_world.new_book(shelf)
     [created] = book.events
 
     by_entity = await recorder.find_all_entity_events_by_timestamp_desc(

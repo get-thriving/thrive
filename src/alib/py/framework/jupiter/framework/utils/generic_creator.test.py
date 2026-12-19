@@ -4,11 +4,11 @@ from jupiter.framework.progress_reporter.reporters.noop import NoOpProgressRepor
 from jupiter.framework.testing.sample.bookmark import Bookmark
 from jupiter.framework.testing.sample_builders import a_book
 from jupiter.framework.testing.sample_context import sample_ctx
-from jupiter.framework.testing.sample_world import SampleWorld
+from jupiter.framework.testing.sample_world import AnySampleWorld
 from jupiter.framework.utils.generic_creator import generic_creator
 
 
-async def test_an_entity_is_created_and_reported(sample_world: SampleWorld) -> None:
+async def test_an_entity_is_created_and_reported(sample_world: AnySampleWorld) -> None:
     """With the id the storage gave it."""
     shelf = await sample_world.new_shelf()
     reporter = NoOpProgressReporter()
@@ -23,7 +23,7 @@ async def test_an_entity_is_created_and_reported(sample_world: SampleWorld) -> N
 
 
 async def test_a_support_entity_is_created_but_not_reported(
-    sample_world: SampleWorld,
+    sample_world: AnySampleWorld,
 ) -> None:
     """It shows as part of what it supports."""
     shelf = await sample_world.new_shelf()

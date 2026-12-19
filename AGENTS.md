@@ -175,11 +175,15 @@ screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
   and JavaScript with vitest) and ends with a report of the tests that ran and the
   coverage by file, by package and of the whole code base. `--lang python|ts` runs one
   side only; `--no-files` leaves the coverage of each file out.
+- The framework's storage tests run on SQLite and on Postgres every time. Core's run on
+  SQLite, or on Postgres with `mise run test --storage postgres` (CI runs both). The
+  tests start a throwaway Postgres server of their own from the programs `mise install`
+  puts on the path (or `TEST_POSTGRES_BIN_DIR`), or use `TEST_POSTGRES_URL`. See ADR 0027.
 - Python unit tests are named `*.test.py` and TypeScript ones `*.test.ts(x)`, next to the
   code: one test file per source file, testing only that file (no `tests/` folders).
   Their configs (pytest, coverage, vitest) are in `tasks/_resources/test`.
 - Read ADR 0027 before writing a unit test. Python use cases, services and repositories
-  run against a real SQLite database through the `world` fixture
+  run against a real database (SQLite, or Postgres) through the `world` fixture
   (`jupiter.core.testing.world`). Each app, and each other area of core (users, admin,
   licensing, commerce, auth), keeps the builders and fakes for its test data in its own
   `testing` package (e.g. `jupiter.core.apps.chores.testing.builders`), which

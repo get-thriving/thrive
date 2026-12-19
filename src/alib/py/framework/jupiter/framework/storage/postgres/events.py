@@ -1,6 +1,7 @@
 """Common tooling for PostgreSQL repositories."""
 
 import json
+from typing import Final
 
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.mutation_id import MutationId
@@ -19,6 +20,7 @@ from jupiter.framework.realm.realm import (
 from sqlalchemy import (
     Column,
     DateTime,
+    Index,
     Integer,
     MetaData,
     String,
@@ -30,36 +32,52 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+_UNIQUE_INDEX: Final[str] = "uq_mutation_entity_event_by_entity_and_session"
+
+
+def _unique_index_elements(event_table: Table) -> list[Column[object]]:
+    """The columns of the unique index an event is upserted by."""
+    return [
+        event_table.c.entity_type,
+        event_table.c.entity_ref_id,
+        event_table.c.name,
+        event_table.c.timestamp,
+        event_table.c.session_index,
+    ]
+
 
 def build_event_table(entity_table: Table, metadata: MetaData) -> Table:
-    """Construct a standard events table for a given entity table."""
+    """Construct a standard events table for a given entity table.
+
+    Every entity shares the one table. Its key and its unique index are the
+    migrations': an event is one entity's, at one version, so two entities of
+    different types with the same id do not overwrite each other's events. The
+    upserts below skip an event already there by the index.
+    """
     return Table(
         "mutation_entity_event",
         metadata,
-        Column(
-            "entity_type",
-            String(48),
-            nullable=False,
-        ),
-        Column(
-            "entity_ref_id",
-            Integer,
-            primary_key=True,
-        ),
-        Column("entity_version", Integer, nullable=False),
-        Column("kind", String(16), nullable=False),
+        Column("entity_type", String(48), primary_key=True),
+        Column("entity_ref_id", Integer, primary_key=True),
+        Column("entity_version", Integer, primary_key=True),
+        Column("kind", String(16), primary_key=True),
         Column("name", String(128), primary_key=True),
-        Column("trace_id", String(64), nullable=False),
-        Column("mutation_id", String(64), nullable=False),
-        Column(
-            "timestamp",
-            DateTime(timezone=True),
-            primary_key=True,
-        ),
+        Column("trace_id", String(64), primary_key=True),
+        Column("mutation_id", String(64), primary_key=True),
+        Column("timestamp", DateTime(timezone=True), primary_key=True),
         Column("session_index", Integer, primary_key=True),
         Column("source", String(128), nullable=False),
         Column("context_str", String(128), nullable=False),
-        Column("data", JSONB, nullable=True),
+        Column("data", JSONB, nullable=False),
+        Index(
+            _UNIQUE_INDEX,
+            "entity_type",
+            "entity_ref_id",
+            "name",
+            "timestamp",
+            "session_index",
+            unique=True,
+        ),
         keep_existing=True,
     )
 
@@ -89,12 +107,7 @@ async def upsert_events(
                 data=_serialize_event(realm_codec_registry, event),
             )
             .on_conflict_do_nothing(
-                index_elements=[
-                    event_table.c.entity_ref_id,
-                    event_table.c.name,
-                    event_table.c.timestamp,
-                    event_table.c.session_index,
-                ],
+                index_elements=_unique_index_elements(event_table),
             ),
         )
 
@@ -228,11 +241,6 @@ async def insert_removed_entity_event(
             data=None,
         )
         .on_conflict_do_nothing(
-            index_elements=[
-                event_table.c.entity_ref_id,
-                event_table.c.name,
-                event_table.c.timestamp,
-                event_table.c.session_index,
-            ],
+            index_elements=_unique_index_elements(event_table),
         ),
     )

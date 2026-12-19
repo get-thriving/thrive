@@ -7,6 +7,9 @@ It is loaded by the unit tests' pytest config (`-p`), so no test imports it:
 * `make_world`: opens a `World` with other settings, as in
   `async with make_world(global_properties=make_global_properties(hosting=...))`.
 
+They are on SQLite, or on Postgres with `--storage postgres` (the framework's
+plugin has the option, and the server, `postgres_server`).
+
 It imports Thrive only once a fixture runs: pytest loads it before coverage
 starts, and a module imported then would count as never run.
 """
@@ -23,14 +26,26 @@ import pytest
 
 if TYPE_CHECKING:
     from jupiter.core.testing.world import World, WorldSeed
+    from jupiter.framework.testing.storage_backend import Backend
 
 
 @pytest.fixture(scope="session")
-def world_seed(tmp_path_factory: pytest.TempPathFactory) -> WorldSeed:
+def world_seed(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    storage_backend: Backend,
+) -> WorldSeed:
     """The databases every world starts from, built once per test session."""
     from jupiter.core.testing.world import WorldSeed
 
-    return asyncio.run(WorldSeed.build(tmp_path_factory.mktemp("world-seed")))
+    server = (
+        request.getfixturevalue("postgres_server")
+        if storage_backend == "postgres"
+        else None
+    )
+    return asyncio.run(
+        WorldSeed.build(tmp_path_factory.mktemp("world-seed"), storage_backend, server)
+    )
 
 
 @pytest.fixture()
@@ -45,14 +60,17 @@ def make_world(
 
         directory = tmp_path / f"world-{len(list(tmp_path.glob('world-*')))}"
         directory.mkdir()
-        db_path = world_seed.copy_to(directory, bare=bare)
-        async with World.open(
-            db_path,
-            image_root=directory / "images",
-            seed=None if bare else world_seed,
-            **kwargs,
-        ) as world:
-            yield world
+        database = await world_seed.new_database(directory, bare=bare)
+        try:
+            async with World.open(
+                database,
+                image_root=directory / "images",
+                seed=None if bare else world_seed,
+                **kwargs,
+            ) as world:
+                yield world
+        finally:
+            await world_seed.release(database)
 
     return _make_world
 

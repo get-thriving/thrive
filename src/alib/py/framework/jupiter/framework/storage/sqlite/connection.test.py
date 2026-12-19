@@ -113,3 +113,15 @@ def test_nuke_refuses_a_database_with_no_file(tmp_path: Path) -> None:
 
     with pytest.raises(ConnectionPrepareError, match="names no file"):
         connection.nuke()
+
+
+async def test_prepare_takes_a_url_with_a_percent_in_it(tmp_path: Path) -> None:
+    """Alembic's config would read a "%" as the start of an interpolation."""
+    directory = tmp_path / "100%"
+    directory.mkdir()
+    connection = _connection(directory)
+
+    await connection.prepare()
+
+    await connection.dispose()
+    assert (directory / "db.sqlite").exists()

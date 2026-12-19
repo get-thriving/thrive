@@ -15,12 +15,15 @@ from jupiter.framework.storage.sqlite.events import (
     remove_events,
     upsert_events,
 )
+from jupiter.framework.testing.sample.archival_reason import ArchivalReason
 from jupiter.framework.testing.sample.book import Book
 from jupiter.framework.testing.sample.book_name import BookName
 from jupiter.framework.testing.sample.genre import Genre
+from jupiter.framework.testing.sample.library import Library
+from jupiter.framework.testing.sample.shelf import Shelf
 from jupiter.framework.testing.sample_builders import a_book
 from jupiter.framework.testing.sample_context import SAMPLE_EVENT_SOURCE, sample_ctx
-from jupiter.framework.testing.sample_world import SampleWorld, sample_metadata
+from jupiter.framework.testing.sample_world import SqliteSampleWorld, sample_metadata
 from jupiter.framework.update_action import UpdateAction
 from sqlalchemy import Table, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -35,9 +38,11 @@ def event_table() -> Table:
 
 
 @pytest.fixture()
-async def conn(sample_world: SampleWorld) -> AsyncIterator[AsyncConnection]:
+async def conn(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> AsyncIterator[AsyncConnection]:
     """A connection to the sample database, in a transaction."""
-    async with sample_world.connection.sql_engine.begin() as connection:
+    async with sqlite_sample_world.connection.sql_engine.begin() as connection:
         yield connection
 
 
@@ -75,26 +80,26 @@ def test_every_entity_shares_the_one_table(event_table: Table) -> None:
 
 
 async def test_upserting_twice_keeps_one_row_per_event(
-    sample_world: SampleWorld, conn: AsyncConnection, event_table: Table
+    sqlite_sample_world: SqliteSampleWorld, conn: AsyncConnection, event_table: Table
 ) -> None:
     """Saving an entity writes its events again, and they are not doubled."""
     book = _renamed(a_book("1"))
 
-    await upsert_events(sample_world.codecs, conn, event_table, book)
-    await upsert_events(sample_world.codecs, conn, event_table, book)
+    await upsert_events(sqlite_sample_world.codecs, conn, event_table, book)
+    await upsert_events(sqlite_sample_world.codecs, conn, event_table, book)
 
     assert await _count(conn, event_table) == 2
 
 
 async def test_events_come_back_newest_first(
-    sample_world: SampleWorld, conn: AsyncConnection, event_table: Table
+    sqlite_sample_world: SqliteSampleWorld, conn: AsyncConnection, event_table: Table
 ) -> None:
     """With what was recorded about each."""
     book = _renamed(a_book("1"))
-    await upsert_events(sample_world.codecs, conn, event_table, book)
+    await upsert_events(sqlite_sample_world.codecs, conn, event_table, book)
 
     events = await find_entity_events_by_timestamp_desc(
-        sample_world.codecs, conn, event_table, "Book", EntityId("1")
+        sqlite_sample_world.codecs, conn, event_table, "Book", EntityId("1")
     )
 
     assert [(e.kind, e.entity_version, e.session_index) for e in events] == [
@@ -109,18 +114,18 @@ async def test_events_come_back_newest_first(
 
 
 async def test_events_are_found_by_their_mutation(
-    sample_world: SampleWorld, conn: AsyncConnection, event_table: Table
+    sqlite_sample_world: SqliteSampleWorld, conn: AsyncConnection, event_table: Table
 ) -> None:
     """A mutation's events, of whichever entities it touched."""
     book = _renamed(a_book("1"))
-    await upsert_events(sample_world.codecs, conn, event_table, book)
+    await upsert_events(sqlite_sample_world.codecs, conn, event_table, book)
     renaming = book.events[-1].mutation_id
 
     events = await find_entity_events_by_mutation_id(
-        sample_world.codecs, conn, event_table, renaming
+        sqlite_sample_world.codecs, conn, event_table, renaming
     )
     none = await find_entity_events_by_mutation_id(
-        sample_world.codecs, conn, event_table, MutationId.new()
+        sqlite_sample_world.codecs, conn, event_table, MutationId.new()
     )
 
     assert [e.kind for e in events] == [EventKind.UPDATE]
@@ -128,16 +133,16 @@ async def test_events_are_found_by_their_mutation(
 
 
 async def test_entities_of_different_types_keep_their_own_events(
-    sample_world: SampleWorld, conn: AsyncConnection, event_table: Table
+    sqlite_sample_world: SqliteSampleWorld, conn: AsyncConnection, event_table: Table
 ) -> None:
     """The library and the shelf both have id 1, and their events do not mix."""
-    shelf = await sample_world.new_shelf()
+    shelf = await sqlite_sample_world.new_shelf()
 
     library_events = await find_entity_events_by_timestamp_desc(
-        sample_world.codecs, conn, event_table, "Library", shelf.parent_ref_id
+        sqlite_sample_world.codecs, conn, event_table, "Library", shelf.parent_ref_id
     )
     shelf_events = await find_entity_events_by_timestamp_desc(
-        sample_world.codecs, conn, event_table, "Shelf", shelf.ref_id
+        sqlite_sample_world.codecs, conn, event_table, "Shelf", shelf.ref_id
     )
 
     assert shelf.ref_id == shelf.parent_ref_id
@@ -146,23 +151,23 @@ async def test_entities_of_different_types_keep_their_own_events(
 
 
 async def test_removing_deletes_only_that_entitys_events(
-    sample_world: SampleWorld, conn: AsyncConnection, event_table: Table
+    sqlite_sample_world: SqliteSampleWorld, conn: AsyncConnection, event_table: Table
 ) -> None:
     """Other entities, even with the same id, keep theirs."""
-    await sample_world.new_shelf()
+    await sqlite_sample_world.new_shelf()
 
     await remove_events(conn, event_table, "Shelf", EntityId("1"))
 
     assert (
         await find_entity_events_by_timestamp_desc(
-            sample_world.codecs, conn, event_table, "Shelf", EntityId("1")
+            sqlite_sample_world.codecs, conn, event_table, "Shelf", EntityId("1")
         )
         == []
     )
     assert (
         len(
             await find_entity_events_by_timestamp_desc(
-                sample_world.codecs, conn, event_table, "Library", EntityId("1")
+                sqlite_sample_world.codecs, conn, event_table, "Library", EntityId("1")
             )
         )
         == 1
@@ -170,17 +175,17 @@ async def test_removing_deletes_only_that_entitys_events(
 
 
 async def test_a_removed_entity_leaves_a_tombstone(
-    sample_world: SampleWorld, conn: AsyncConnection, event_table: Table
+    sqlite_sample_world: SqliteSampleWorld, conn: AsyncConnection, event_table: Table
 ) -> None:
     """One row that says it was removed, when and by whom."""
     ctx = sample_ctx(_LATER, as_whom="librarian")
 
     await insert_removed_entity_event(
-        sample_world.codecs, conn, event_table, ctx, "Book", EntityId("9")
+        sqlite_sample_world.codecs, conn, event_table, ctx, "Book", EntityId("9")
     )
 
     (tombstone,) = await find_entity_events_by_timestamp_desc(
-        sample_world.codecs, conn, event_table, "Book", EntityId("9")
+        sqlite_sample_world.codecs, conn, event_table, "Book", EntityId("9")
     )
     assert tombstone.kind is EventKind.REMOVED
     assert tombstone.entity_version == -1
@@ -192,15 +197,41 @@ async def test_a_removed_entity_leaves_a_tombstone(
 
 
 async def test_an_optional_frame_arg_is_encoded_by_its_value(
-    sample_world: SampleWorld, conn: AsyncConnection, event_table: Table
+    sqlite_sample_world: SqliteSampleWorld, conn: AsyncConnection, event_table: Table
 ) -> None:
     """`Isbn | None` has no encoder of its own, so the value's class is used."""
     book = a_book("1", genre=Genre.SCIENCE)
 
-    await upsert_events(sample_world.codecs, conn, event_table, book)
+    await upsert_events(sqlite_sample_world.codecs, conn, event_table, book)
 
     (created,) = await find_entity_events_by_timestamp_desc(
-        sample_world.codecs, conn, event_table, "Book", EntityId("1")
+        sqlite_sample_world.codecs, conn, event_table, "Book", EntityId("1")
     )
     assert '"isbn": "9780441013593"' in created.data
     assert '"genre": "science"' in created.data
+
+
+async def test_the_same_change_to_entities_of_different_types_keeps_both(
+    sqlite_sample_world: SqliteSampleWorld, conn: AsyncConnection, event_table: Table
+) -> None:
+    """A library and its shelf, both id 1, archived at once, keep their events."""
+    at_once = sample_ctx(_LATER)
+    library = (
+        Library.new_library(sample_ctx(), "Ana")
+        .assign_ref_id(EntityId("1"))
+        .mark_archived(at_once, ArchivalReason.CLOSED)
+    )
+    shelf = (
+        Shelf.new_shelf(sample_ctx(), EntityId("1"))
+        .assign_ref_id(EntityId("1"))
+        .mark_archived(at_once, ArchivalReason.CLOSED)
+    )
+
+    await upsert_events(sqlite_sample_world.codecs, conn, event_table, library)
+    await upsert_events(sqlite_sample_world.codecs, conn, event_table, shelf)
+
+    for entity_type in ["Library", "Shelf"]:
+        events = await find_entity_events_by_timestamp_desc(
+            sqlite_sample_world.codecs, conn, event_table, entity_type, EntityId("1")
+        )
+        assert [e.kind for e in events] == [EventKind.ARCHIVE, EventKind.CREATE]

@@ -29,6 +29,11 @@ jobs:
         run: mise run check
       - name: Unit tests
         run: mise run test
+      # The framework's storage tests ran on both storages above; this runs the
+      # tests of core's use cases and services on Postgres too (ADR 0027), on a
+      # throwaway server from the Postgres that `mise install` put on the path.
+      - name: Unit tests on Postgres
+        run: mise run test --lang python --storage postgres --no-files
 
   web-source-maps:
     # The platform builds the web apps from the same commit with no token and no

@@ -53,10 +53,14 @@ class SqliteConnection(Connection):
                     alembic_cfg.set_section_option(
                         "alembic",
                         "script_location",
-                        str(self._config.alembic_migrations_path),
+                        str(self._config.alembic_migrations_path).replace("%", "%%"),
                     )
                     alembic_cfg.set_main_option(
-                        "sqlalchemy.url", self._config.sqlite_db_url
+                        # The config is a ConfigParser, where a "%" starts an
+                        # interpolation: one in a URL (an encoded password, a
+                        # socket path) is doubled to stay itself.
+                        "sqlalchemy.url",
+                        self._config.sqlite_db_url.replace("%", "%%"),
                     )
 
                     # Give Alembic a *sync* connection

@@ -1,13 +1,13 @@
 """Tests for the explorer of the support entities linked to an entity."""
 
-from jupiter.framework.testing.sample_world import SampleWorld
+from jupiter.framework.testing.sample_world import AnySampleWorld
 from jupiter.framework.utils.generic_support_entity_explorer import (
     generic_support_entity_explorer,
 )
 
 
 async def test_the_support_entities_an_entity_owns_are_found(
-    sample_world: SampleWorld,
+    sample_world: AnySampleWorld,
 ) -> None:
     """By their type and id, archived or not."""
     shelf = await sample_world.new_shelf()
@@ -23,7 +23,7 @@ async def test_the_support_entities_an_entity_owns_are_found(
 
 
 async def test_an_entity_that_owns_nothing_has_no_support(
-    sample_world: SampleWorld,
+    sample_world: AnySampleWorld,
 ) -> None:
     """A room owns nothing."""
     hall = await sample_world.new_room(await sample_world.new_shelf(), "Hall")

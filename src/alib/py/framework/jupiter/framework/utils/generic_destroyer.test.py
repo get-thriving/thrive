@@ -5,11 +5,13 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.storage.repository import EntityNotFoundError
 from jupiter.framework.testing.sample.library import Library
 from jupiter.framework.testing.sample_context import sample_ctx
-from jupiter.framework.testing.sample_world import SampleWorld
+from jupiter.framework.testing.sample_world import AnySampleWorld
 from jupiter.framework.utils.generic_destroyer import generic_destroyer
 
 
-async def test_everything_under_a_root_goes_with_it(sample_world: SampleWorld) -> None:
+async def test_everything_under_a_root_goes_with_it(
+    sample_world: AnySampleWorld,
+) -> None:
     """Trunks, crowns, what they own, their records, and the root itself."""
     shelf = await sample_world.new_shelf()
     book = await sample_world.new_book(shelf)
@@ -34,7 +36,7 @@ async def test_everything_under_a_root_goes_with_it(sample_world: SampleWorld) -
 
 
 async def test_a_root_that_is_not_there_is_already_destroyed(
-    sample_world: SampleWorld,
+    sample_world: AnySampleWorld,
 ) -> None:
     """Nothing happens."""
     async with sample_world.uow() as uow:
@@ -44,7 +46,7 @@ async def test_a_root_that_is_not_there_is_already_destroyed(
 
 
 async def test_a_root_missing_a_trunk_it_must_have_cannot_be_destroyed(
-    sample_world: SampleWorld,
+    sample_world: AnySampleWorld,
 ) -> None:
     """A library always has its shelf."""
     async with sample_world.uow() as uow:

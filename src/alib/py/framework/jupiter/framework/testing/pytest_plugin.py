@@ -2,22 +2,51 @@
 
 It is loaded by the unit tests' pytest config (`-p`), so no test imports it.
 
-It gives the `sample_world` fixture, the framework's sample domain on a real
-SQLite database, to the framework's storage and service tests.
+It gives the framework's tests its sample domain on a real database:
+
+* `sample_world`: on SQLite, then again on Postgres (the test runs twice);
+* `sqlite_sample_world` and `postgres_sample_world`: on the one backend, for the
+  tests of that backend's storage.
+
+The Postgres ones run on `postgres_server`, a throwaway server each test worker
+starts the first time a test needs it (`PostgresServer`).
+
+`--storage sqlite|postgres` says what the projects' own tests run on (SQLite
+unless told otherwise); their fixtures read it with `storage_backend`. The
+framework's tests above do not depend on it: they run on both.
 
 It sets the Hypothesis profile: no deadline, since a test that goes through
 a real database can be slow on a busy machine, and its example database kept
 in pytest's cache directory, away from the code.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 import pytest
 from hypothesis import HealthCheck, settings
 from hypothesis.database import DirectoryBasedExampleDatabase
-from jupiter.framework.testing.sample_world import SampleWorld
+from jupiter.framework.testing.postgres_server import PostgresServer
+from jupiter.framework.testing.sample_world import (
+    AnySampleWorld,
+    PostgresSampleWorld,
+    SqliteSampleWorld,
+)
+from jupiter.framework.testing.sample_world import (
+    postgres_sample_world as make_postgres_sample_world,
+)
 from jupiter.framework.testing.sample_world import sample_world as make_sample_world
+from jupiter.framework.testing.storage_backend import BACKENDS, Backend
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    """Add `--storage`, the backend the projects' own tests run on."""
+    parser.addoption(
+        "--storage",
+        choices=BACKENDS,
+        default="sqlite",
+        help="The storage the unit tests run on, where they can run on either.",
+    )
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -34,8 +63,48 @@ def pytest_configure(config: pytest.Config) -> None:
     settings.load_profile("unit-tests")
 
 
+@pytest.fixture(scope="session")
+def storage_backend(pytestconfig: pytest.Config) -> Backend:
+    """The storage the projects' own tests run on, as `--storage` says."""
+    backend: Backend = pytestconfig.getoption("storage")
+    return backend
+
+
+@pytest.fixture(scope="session")
+def postgres_server() -> Iterator[PostgresServer]:
+    """A Postgres server for this test worker, started when first asked for."""
+    server = PostgresServer.from_environment()
+    try:
+        yield server
+    finally:
+        server.stop()
+
+
 @pytest.fixture()
-async def sample_world(tmp_path: Path) -> AsyncIterator[SampleWorld]:
-    """The framework's sample domain on a real SQLite database of its own."""
+async def sqlite_sample_world(tmp_path: Path) -> AsyncIterator[SqliteSampleWorld]:
+    """The framework's sample domain on a SQLite database of its own."""
     async with make_sample_world(tmp_path) as world:
         yield world
+
+
+@pytest.fixture()
+async def postgres_sample_world(
+    postgres_server: PostgresServer,
+) -> AsyncIterator[PostgresSampleWorld]:
+    """The framework's sample domain on a Postgres database of its own."""
+    async with make_postgres_sample_world(postgres_server) as world:
+        yield world
+
+
+@pytest.fixture(params=BACKENDS)
+async def sample_world(
+    request: pytest.FixtureRequest, tmp_path: Path
+) -> AsyncIterator[AnySampleWorld]:
+    """The framework's sample domain on SQLite, and again on Postgres."""
+    if request.param == "sqlite":
+        async with make_sample_world(tmp_path) as world:
+            yield world
+    else:
+        server: PostgresServer = request.getfixturevalue("postgres_server")
+        async with make_postgres_sample_world(server) as pg_world:
+            yield pg_world
