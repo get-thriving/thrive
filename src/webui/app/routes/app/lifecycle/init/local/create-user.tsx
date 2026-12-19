@@ -81,7 +81,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
     session.set(AUTH_TOKEN_NAME, result.auth_token_ext);
 
-    return redirect(emailVerificationVerifyUrl(result.new_user.ref_id), {
+    return redirect(emailVerificationVerifyUrl(), {
       headers: {
         "Set-Cookie": await commitSession(session),
       },

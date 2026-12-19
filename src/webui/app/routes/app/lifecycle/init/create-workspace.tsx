@@ -20,7 +20,7 @@ import {
 } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
-import { parseForm, parseQuery } from "zodix";
+import { parseForm } from "zodix";
 import { BirthYearSelect } from "#/core/common/component/birth-year-select";
 import { CommunityLink } from "@jupiter/core/infra/component/community-link";
 import { DocsHelp } from "@jupiter/core/infra/component/docs-help";
@@ -49,12 +49,7 @@ import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
 
 import { redirectForLifecycleState } from "~/routes/app/lifecycle/lifecycle-redirects.server";
 
-const QuerySchema = z.object({
-  userId: z.string(),
-});
-
 const InitCreateWorkspaceFormSchema = z.object({
-  userId: z.string(),
   userTimezone: z.string(),
   userBirthday: z.string(),
   userBirthYear: z.string().transform((v) => parseInt(v, 10)),
@@ -66,18 +61,13 @@ const InitCreateWorkspaceFormSchema = z.object({
 
 // @secureFn
 export async function loader({ request }: LoaderFunctionArgs) {
-  const query = parseQuery(request, QuerySchema);
   const apiClient = await getGuestApiClient(request);
   const result = await apiClient.application.loadTopLevelInfo({});
   if (!result.user || !result.user.verified || result.workspace) {
     return redirectForLifecycleState(result);
   }
-  if (result.user.ref_id !== query.userId) {
-    return redirectForLifecycleState(result);
-  }
 
   return {
-    userId: query.userId,
     defaultWorkspaceName: result.deafult_workspace_name,
     defaultRootAspectName: result.default_root_aspect_name,
     defaultFirstScheduleStreamName: result.default_first_schedule_stream_name,
@@ -93,7 +83,6 @@ export async function action({ request }: ActionFunctionArgs) {
 
   try {
     const result = await apiClient.application.initCreateWorkspace({
-      user_id: form.userId,
       timezone: form.userTimezone,
       birthday: form.userBirthday,
       birth_year: form.userBirthYear,
@@ -155,8 +144,6 @@ export default function InitCreateWorkspace() {
             />
           }
         >
-          <input type="hidden" name="userId" value={loaderData.userId} />
-
           <FormControl fullWidth>
             <TimezoneSelect
               id="userTimezone"

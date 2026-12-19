@@ -22,7 +22,7 @@ def test_webui_lifecycle_google_create_workspace(
     goto_init_create_user(page)
     sign_in_with_google(page, itest_google_user, itest_google_pass)
 
-    page.wait_for_url("**/app/lifecycle/init/create-workspace?userId=*")
+    page.wait_for_url("**/app/lifecycle/init/create-workspace")
     expect(page.locator("body")).to_contain_text("New Workspace")
 
     submit_init_create_workspace(page)
@@ -40,7 +40,7 @@ def test_webui_lifecycle_google_login_after_user_without_workspace_goes_to_creat
     goto_init_create_user(page)
     sign_in_with_google(page, itest_google_user, itest_google_pass)
 
-    page.wait_for_url("**/app/lifecycle/init/create-workspace?userId=*")
+    page.wait_for_url("**/app/lifecycle/init/create-workspace")
     expect(page.locator("body")).to_contain_text("New Workspace")
 
     page.context.clear_cookies()
@@ -53,7 +53,7 @@ def test_webui_lifecycle_google_login_after_user_without_workspace_goes_to_creat
 
     sign_in_with_google(page, itest_google_user, itest_google_pass)
 
-    page.wait_for_url("**/app/lifecycle/init/create-workspace?userId=*")
+    page.wait_for_url("**/app/lifecycle/init/create-workspace")
     expect(page.locator("body")).to_contain_text("New Workspace")
 
 

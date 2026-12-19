@@ -12,7 +12,7 @@ from jupiter.core.config import (
     JupiterGuestMutationUseCase,
 )
 from jupiter.core.users.root import User, UserEmailAlreadyVerifiedError
-from jupiter.framework.base.entity_id import EntityId
+from jupiter.core.users.service.load_session_user import LoadSessionUserService
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.secure import secure_class
 from jupiter.framework.use_case_io import (
@@ -25,9 +25,11 @@ from jupiter.framework.use_case_io import (
 
 @use_case_args
 class VerifyEmailVerificationAttemptArgs(UseCaseArgsBase):
-    """Verify email verification attempt args."""
+    """Verify email verification attempt args.
 
-    user_id: EntityId
+    It is for the user signed in, who has just signed up.
+    """
+
     code: VerificationCodePlain
 
 
@@ -57,7 +59,7 @@ class VerifyEmailVerificationAttemptUseCase(
         right_now = self._time_provider.get_current_time()
 
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-            user = await uow.get_for(User).load_by_id(args.user_id)
+            user = await LoadSessionUserService().do_it(uow, context)
             if user.verified:
                 raise UserEmailAlreadyVerifiedError(
                     "The user's email is already verified"

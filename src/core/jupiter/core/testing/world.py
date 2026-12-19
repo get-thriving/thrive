@@ -44,6 +44,10 @@ from jupiter.core.apps.crm.impl.sqlite.indexing_storage_engine import (
 from jupiter.core.apps.life_plan.sub.aspects.name import AspectName
 from jupiter.core.apps.schedule.sub.stream.name import ScheduleStreamName
 from jupiter.core.auth.sub.apple.oauth_client import AppleOauthClient
+from jupiter.core.auth.sub.email_verification.use_case.verify import (
+    VerifyEmailVerificationAttemptArgs,
+    VerifyEmailVerificationAttemptUseCase,
+)
 from jupiter.core.auth.sub.google.oauth_client import GoogleOauthClient
 from jupiter.core.auth.sub.local.password_new_plain import PasswordNewPlain
 from jupiter.core.commerce.impl.noop_stripe_client import NoopStripeClient
@@ -551,18 +555,17 @@ class World:
             WorkspaceSetFeatureUseCase, WorkspaceSetFeatureArgs(feature, value)
         )
 
-    async def sign_up(
+    async def sign_up_without_a_workspace(
         self,
         email_address: EmailAddress,
         *,
         name: str = "Ada",
         password: str = DEFAULT_PASSWORD,
-    ) -> tuple[EntityId, EntityId]:
-        """Sign a user up and give them a workspace, the way the web app does.
+    ) -> EntityId:
+        """Sign a user up, as far as the web app goes before the workspace.
 
-        The workspace has every feature the instance allows on: a test turns off what it is about
-        (`set_workspace_feature`). The first user signed up in a world becomes its
-        user. Returns the ids of the user and of their workspace.
+        Where the instance verifies emails, the user has been sent a code and
+        has not used it yet. Returns the id of the user.
         """
         user_result = await self.execute(
             InitCreateUserLocalUseCase,
@@ -574,12 +577,43 @@ class World:
             ),
             as_user=AS_GUEST,
         )
-        user_ref_id = user_result.new_user.ref_id
+        return user_result.new_user.ref_id
+
+    async def sign_up(
+        self,
+        email_address: EmailAddress,
+        *,
+        name: str = "Ada",
+        password: str = DEFAULT_PASSWORD,
+    ) -> tuple[EntityId, EntityId]:
+        """Sign a user up and give them a workspace, the way the web app does.
+
+        Where the instance verifies emails, the user enters the code they were
+        sent first. The workspace has every feature the instance allows on: a
+        test turns off what it is about (`set_workspace_feature`). The first
+        user signed up in a world becomes its user. Returns the ids of the user
+        and of their workspace.
+        """
+        user_ref_id = await self.sign_up_without_a_workspace(
+            email_address, name=name, password=password
+        )
+        async with self.uow() as uow:
+            verified = (await uow.get_for(User).load_by_id(user_ref_id)).verified
+        if not verified:
+            (code, *_) = [
+                sent.verification_code
+                for sent in reversed(self.email_sender.verification_emails)
+                if sent.email_address == email_address
+            ]
+            await self.execute(
+                VerifyEmailVerificationAttemptUseCase,
+                VerifyEmailVerificationAttemptArgs(code=code),
+                as_user=user_ref_id,
+            )
         _, workspace_controls = infer_feature_flag_controls(self.global_properties)
         workspace_result = await self.execute(
             InitCreateWorkspaceUseCase,
             InitCreateWorkspaceArgs(
-                user_id=user_ref_id,
                 timezone=Timezone("Europe/London"),
                 birthday=Birthday(day=15, month=6),
                 birth_year=BirthYear(1990),

@@ -1,10 +1,17 @@
-import { DocsHelpSubject } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
+import { DocsHelpSubject, JupiterAuthProvider } from "@jupiter/webapi-client";
+import {
+  FormControl,
+  InputLabel,
+  OutlinedInput,
+  Typography,
+} from "@mui/material";
+import { useContext } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { redirect, useActionData, useNavigation } from "react-router";
 import { z } from "zod";
 import { parseForm } from "zodix";
 import { useCanStartWorkspace } from "@jupiter/core/auth/use-can-start-workspace";
+import { GlobalPropertiesContext } from "@jupiter/core/config-client";
 import { CommunityLink } from "@jupiter/core/infra/component/community-link";
 import { DocsHelp } from "@jupiter/core/infra/component/docs-help";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
@@ -74,6 +81,9 @@ export async function action({ request }: LoaderFunctionArgs) {
 
 export default function ResetPassword() {
   const canStartWorkspace = useCanStartWorkspace();
+  const globalProperties = useContext(GlobalPropertiesContext);
+  const providersEnabled =
+    globalProperties.authProvider === JupiterAuthProvider.LOCAL_GOOGLE_APPLE;
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const inputsEnabled = navigation.state === "idle";
@@ -129,6 +139,13 @@ export default function ResetPassword() {
             />
           }
         >
+          {providersEnabled && (
+            <Typography variant="body2" color="text.secondary">
+              Signed up with Google or Apple? There is no password to reset:
+              sign in with them instead.
+            </Typography>
+          )}
+
           <FormControl fullWidth>
             <InputLabel htmlFor="emailAddress">Email Address</InputLabel>
             <OutlinedInput

@@ -6,12 +6,13 @@ import {
   type SignUpNav as SignUpNavLink,
 } from "@jupiter/core/auth/sign-up-offer";
 
-export function emailVerificationVerifyUrl(userId: string): string {
-  return `/app/lifecycle/email-verification/verify?userId=${userId}`;
+// Both pages are for the user signed in, whom the session names.
+export function emailVerificationVerifyUrl(): string {
+  return "/app/lifecycle/email-verification/verify";
 }
 
-export function createWorkspaceUrl(userId: string): string {
-  return `/app/lifecycle/init/create-workspace?userId=${userId}`;
+export function createWorkspaceUrl(): string {
+  return "/app/lifecycle/init/create-workspace";
 }
 
 export function signUpUrl(
@@ -33,29 +34,25 @@ export function redirectForLifecycleState(
     return redirect(signUpUrl(result));
   }
   if (!result.user.verified) {
-    return redirect(emailVerificationVerifyUrl(result.user.ref_id));
+    return redirect(emailVerificationVerifyUrl());
   }
   if (result.workspace) {
     return redirectDocument("/app/workspace");
   }
-  return redirect(createWorkspaceUrl(result.user.ref_id));
+  return redirect(createWorkspaceUrl());
 }
 
 export function redirectForEmailVerificationPage(
   result: LoadTopLevelInfoResult,
-  userId: string,
 ): Response | null {
   if (!result.user) {
     return redirect(signUpUrl(result));
-  }
-  if (result.user.ref_id !== userId) {
-    return redirectForLifecycleState(result);
   }
   if (result.user.verified) {
     if (result.workspace) {
       return redirectDocument("/app/workspace");
     }
-    return redirect(createWorkspaceUrl(result.user.ref_id));
+    return redirect(createWorkspaceUrl());
   }
   return null;
 }

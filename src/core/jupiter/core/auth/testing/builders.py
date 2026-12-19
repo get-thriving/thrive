@@ -1,5 +1,7 @@
 """Builders for the ways users sign in, on a `World`. See ADR 0027."""
 
+import dataclasses
+
 from jupiter.core.application.use_case.init_create_user_or_login_google import (
     InitCreateUserOrLoginGoogleArgs,
     InitCreateUserOrLoginGoogleUseCase,
@@ -67,6 +69,17 @@ async def mark_verified(world: World, user_ref_id: EntityId | None = None) -> No
         await uow.get_for(User).save(user.mark_verified(world.domain_context()))
 
 
+async def stored_as_unverified(world: World, user_ref_id: EntityId) -> None:
+    """The user is stored as not verified, though they have a workspace.
+
+    Signing up no longer leads there, as a workspace needs a verified email
+    address, but users from before that rule can be so.
+    """
+    async with world.uow() as uow:
+        user = await uow.get_for(User).load_by_id(user_ref_id)
+        await uow.get_for(User).save(dataclasses.replace(user, verified=False))
+
+
 async def without_a_password(
     world: World, user_ref_id: EntityId | None = None, *, verified: bool = True
 ) -> None:
@@ -99,10 +112,10 @@ def verifying_properties() -> JupiterGlobalProperties:
 async def unverified_user(world: World, email: str = "bob@example.com") -> EntityId:
     """A user who signed up and has not verified their email yet.
 
-    The world must verify emails, as with `verifying_properties`.
+    The world must verify emails, as with `verifying_properties`. They have no
+    workspace: they can't make one before they verify.
     """
-    user_ref_id, _ = await world.sign_up(EmailAddress(email), name="Bob")
-    return user_ref_id
+    return await world.sign_up_without_a_workspace(EmailAddress(email), name="Bob")
 
 
 def last_code_sent(

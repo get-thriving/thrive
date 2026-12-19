@@ -1,7 +1,6 @@
 """Tests for resetting a forgotten password."""
 
 import pytest
-from jupiter.core.application.use_case.login_local import InvalidLoginMethodError
 from jupiter.core.auth.sub.local.password_new_plain import PasswordNewPlain
 from jupiter.core.auth.sub.local.password_plain import PasswordPlain
 from jupiter.core.auth.sub.local.root import AuthLocal
@@ -68,12 +67,14 @@ async def test_a_wrong_token_or_address_changes_nothing(world: World) -> None:
     assert await _password_works(world, DEFAULT_PASSWORD)
 
 
-async def test_an_account_without_a_password_has_none_to_reset(world: World) -> None:
-    """It signs in another way."""
+async def test_an_account_without_a_password_is_answered_as_a_wrong_token(
+    world: World,
+) -> None:
+    """It has none to reset, which says nothing of how the address signs in."""
     token = await new_recovery_token(world)
     await without_a_password(world)
 
-    with pytest.raises(InvalidLoginMethodError):
+    with pytest.raises(InvalidResetPasswordCredentialsError, match="Username or"):
         await _reset(world, token)
 
 

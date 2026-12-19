@@ -13,25 +13,22 @@ T = TypeVar("T", bound="VerifyEmailVerificationAttemptArgs")
 class VerifyEmailVerificationAttemptArgs:
     """Verify email verification attempt args.
 
-    Attributes:
-        user_id (str): A generic entity id.
-        code (str): A verification code in plain text, as received from a user.
+    It is for the user signed in, who has just signed up.
+
+        Attributes:
+            code (str): A verification code in plain text, as received from a user.
     """
 
-    user_id: str
     code: str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        user_id = self.user_id
-
         code = self.code
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
             {
-                "user_id": user_id,
                 "code": code,
             }
         )
@@ -41,12 +38,9 @@ class VerifyEmailVerificationAttemptArgs:
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
         d = dict(src_dict)
-        user_id = d.pop("user_id")
-
         code = d.pop("code")
 
         verify_email_verification_attempt_args = cls(
-            user_id=user_id,
             code=code,
         )
 

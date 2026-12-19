@@ -32,12 +32,9 @@ export async function action({ request }: ActionFunctionArgs) {
 
     session.set(AUTH_TOKEN_NAME, result.auth_token_ext);
 
-    return redirectDocument(
-      emailVerificationVerifyUrl(result.new_user.ref_id),
-      {
-        headers: { "Set-Cookie": await commitSession(session) },
-      },
-    );
+    return redirectDocument(emailVerificationVerifyUrl(), {
+      headers: { "Set-Cookie": await commitSession(session) },
+    });
   } catch (error) {
     if (error instanceof ApiError && error.status === StatusCodes.CONFLICT) {
       return redirectDocument("/app/lifecycle/util/user-already-exists");

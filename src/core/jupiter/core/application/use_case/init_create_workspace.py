@@ -7,9 +7,7 @@ from jupiter.core.apps.docs.sub.dir.name import DirName
 from jupiter.core.apps.docs.sub.dir.root import Dir
 from jupiter.core.apps.habits.collection import HabitCollection
 from jupiter.core.apps.journals.collection import JournalCollection
-from jupiter.core.apps.journals.generation_approach import (
-    JournalGenerationApproach,
-)
+from jupiter.core.apps.journals.generation_approach import JournalGenerationApproach
 from jupiter.core.apps.life_plan.root import LifePlan
 from jupiter.core.apps.life_plan.sub.aspects.name import AspectName
 from jupiter.core.apps.life_plan.sub.aspects.root import Aspect
@@ -23,23 +21,15 @@ from jupiter.core.apps.schedule.domain import ScheduleDomain
 from jupiter.core.apps.schedule.sub.external_sync_log.root import (
     ScheduleExternalSyncLog,
 )
-from jupiter.core.apps.schedule.sub.stream.color import (
-    ScheduleStreamColor,
-)
+from jupiter.core.apps.schedule.sub.stream.color import ScheduleStreamColor
 from jupiter.core.apps.schedule.sub.stream.name import ScheduleStreamName
 from jupiter.core.apps.schedule.sub.stream.root import ScheduleStream
-from jupiter.core.apps.smart_lists.collection import (
-    SmartListCollection,
-)
+from jupiter.core.apps.smart_lists.collection import SmartListCollection
 from jupiter.core.apps.time_plans.domain import TimePlanDomain
-from jupiter.core.apps.time_plans.generation_approach import (
-    TimePlanGenerationApproach,
-)
+from jupiter.core.apps.time_plans.generation_approach import TimePlanGenerationApproach
 from jupiter.core.apps.todo.domain import TodoDomain
 from jupiter.core.apps.vacations.collection import VacationCollection
-from jupiter.core.apps.working_mem.collection import (
-    WorkingMemCollection,
-)
+from jupiter.core.apps.working_mem.collection import WorkingMemCollection
 from jupiter.core.apps.working_mem.root import WorkingMem
 from jupiter.core.auth.auth_method import UserAuthMethod
 from jupiter.core.auth.sub.local.root import AuthLocal
@@ -50,20 +40,14 @@ from jupiter.core.common.birthday import Birthday
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.common.scheduling_params import (
-    SchedulingParams,
-)
+from jupiter.core.common.scheduling_params import SchedulingParams
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.grant.service.grant_rights_to_user import (
     GrantRightsToUserService,
 )
 from jupiter.core.common.sub.contacts.root import ContactDomain
-from jupiter.core.common.sub.inbox_tasks.collection import (
-    InboxTaskCollection,
-)
-from jupiter.core.common.sub.inbox_tasks.root import (
-    WORKING_MEM_CLEANUP_TASK_DIFFICULTY,
-)
+from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
+from jupiter.core.common.sub.inbox_tasks.root import WORKING_MEM_CLEANUP_TASK_DIFFICULTY
 from jupiter.core.common.sub.locations.root import LocationDomain
 from jupiter.core.common.sub.notes.collection import NoteCollection
 from jupiter.core.common.sub.notes.root import Note
@@ -82,15 +66,9 @@ from jupiter.core.gc.log import GCLog
 from jupiter.core.gen.log import GenLog
 from jupiter.core.home.config import HomeConfig
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.push_integrations.group import (
-    PushIntegrationGroup,
-)
-from jupiter.core.push_integrations.sub.email.task_collection import (
-    EmailTaskCollection,
-)
-from jupiter.core.push_integrations.sub.slack.task_collection import (
-    SlackTaskCollection,
-)
+from jupiter.core.push_integrations.group import PushIntegrationGroup
+from jupiter.core.push_integrations.sub.email.task_collection import EmailTaskCollection
+from jupiter.core.push_integrations.sub.slack.task_collection import SlackTaskCollection
 from jupiter.core.stats.log import StatsLog
 from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLink,
@@ -98,14 +76,13 @@ from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLinkRepository,
 )
 from jupiter.core.users.root import User
+from jupiter.core.users.service.load_session_user import LoadSessionUserService
 from jupiter.core.utils.feature_flag_controls import infer_feature_flag_controls
 from jupiter.core.workspaces.name import WorkspaceName
 from jupiter.core.workspaces.root import Workspace, WorkspaceAlreadyExistsError
-from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
-from jupiter.framework.progress_reporter.reporter import (
-    ProgressReporter,
-)
+from jupiter.framework.errors import InputValidationError
+from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.secure import secure_class
 from jupiter.framework.update_action import UpdateAction
 from jupiter.framework.use_case_io import (
@@ -118,9 +95,11 @@ from jupiter.framework.use_case_io import (
 
 @use_case_args
 class InitCreateWorkspaceArgs(UseCaseArgsBase):
-    """Init create workspace use case arguments."""
+    """Init create workspace use case arguments.
 
-    user_id: EntityId
+    The workspace is for the user signed in, who has just signed up.
+    """
+
     timezone: Timezone
     birthday: Birthday
     birth_year: BirthYear
@@ -168,7 +147,11 @@ class InitCreateWorkspaceUseCase(
         new_recovery_token: RecoveryTokenPlain | None = None
 
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-            user = await uow.get_for(User).load_by_id(args.user_id)
+            user = await LoadSessionUserService().do_it(uow, context)
+            if not user.verified:
+                raise InputValidationError(
+                    "Verify your email address before creating a workspace"
+                )
             user = user.update(
                 context.domain_context,
                 name=UpdateAction.do_nothing(),
@@ -177,12 +160,12 @@ class InitCreateWorkspaceUseCase(
             user = await uow.get_for(User).save(user)
 
             try:
-                await uow.get(UserWorkspaceLinkRepository).load_by_user(args.user_id)
+                await uow.get(UserWorkspaceLinkRepository).load_by_user(user.ref_id)
             except UserWorkspaceLinkNotFoundError:
                 pass
             else:
                 raise WorkspaceAlreadyExistsError(
-                    f"A workspace already exists for user with id {args.user_id}"
+                    f"A workspace already exists for user with id {user.ref_id}"
                 )
 
             new_workspace = Workspace.new_workspace(
@@ -229,7 +212,7 @@ class InitCreateWorkspaceUseCase(
                 context.domain_context,
                 uow,
                 EntityLink.std(Aspect.__name__, new_root_aspect.ref_id),
-                args.user_id,
+                user.ref_id,
                 AccessLevel.OWNER,
             )
 
@@ -247,7 +230,7 @@ class InitCreateWorkspaceUseCase(
                 context.domain_context,
                 uow,
                 EntityLink.std(Milestone.__name__, new_birth_milestone.ref_id),
-                args.user_id,
+                user.ref_id,
                 AccessLevel.OWNER,
             )
 
@@ -358,7 +341,7 @@ class InitCreateWorkspaceUseCase(
                 EntityLink.std(
                     ScheduleStream.__name__, new_first_schedule_stream.ref_id
                 ),
-                args.user_id,
+                user.ref_id,
                 AccessLevel.OWNER,
             )
 
@@ -424,7 +407,7 @@ class InitCreateWorkspaceUseCase(
                 context.domain_context,
                 uow,
                 EntityLink.std(Dir.__name__, new_root_doc_dir.ref_id),
-                args.user_id,
+                user.ref_id,
                 AccessLevel.OWNER,
             )
 
@@ -473,7 +456,7 @@ class InitCreateWorkspaceUseCase(
                     context.domain_context,
                     uow,
                     EntityLink.std(Circle.__name__, new_circle.ref_id),
-                    args.user_id,
+                    user.ref_id,
                     AccessLevel.OWNER,
                 )
 
@@ -569,13 +552,13 @@ class InitCreateWorkspaceUseCase(
 
             new_user_workspace_link = UserWorkspaceLink.new_user_workspace_link(
                 ctx=context.domain_context,
-                user_ref_id=args.user_id,
+                user_ref_id=user.ref_id,
                 workspace_ref_id=new_workspace.ref_id,
             )
             await uow.get_for(UserWorkspaceLink).create(new_user_workspace_link)
 
             if user.auth_sign_up_method == UserAuthMethod.LOCAL:
-                auth = await uow.get_for(AuthLocal).load_by_parent(args.user_id)
+                auth = await uow.get_for(AuthLocal).load_by_parent(user.ref_id)
                 new_recovery_token_entity, new_recovery_token = (
                     RecoveryToken.new_recovery_token(
                         context.domain_context,

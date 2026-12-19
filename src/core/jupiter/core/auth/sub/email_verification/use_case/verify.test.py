@@ -25,6 +25,7 @@ from jupiter.core.auth.testing.builders import (
 )
 from jupiter.core.testing.world import AS_GUEST, MakeWorld, World
 from jupiter.core.users.root import User, UserEmailAlreadyVerifiedError
+from jupiter.framework.auth.auth_token import InvalidAuthTokenError
 from jupiter.framework.base.entity_id import EntityId
 
 
@@ -33,8 +34,8 @@ async def _verify(
 ) -> VerifyEmailVerificationAttemptResult:
     return await world.execute(
         VerifyEmailVerificationAttemptUseCase,
-        VerifyEmailVerificationAttemptArgs(user_id=user_ref_id, code=code),
-        as_user=AS_GUEST,
+        VerifyEmailVerificationAttemptArgs(code=code),
+        as_user=user_ref_id,
     )
 
 
@@ -96,10 +97,37 @@ async def test_the_newest_code_is_the_one_checked(make_world: MakeWorld) -> None
         world.time.advance(minutes=1)
         await world.execute(
             CreateEmailVerificationAttemptUseCase,
-            CreateEmailVerificationAttemptArgs(user_id=bob),
-            as_user=AS_GUEST,
+            CreateEmailVerificationAttemptArgs(),
+            as_user=bob,
         )
 
         result = await _verify(world, bob, last_code_sent(world))
 
         assert result.verified
+
+
+async def test_a_code_verifies_only_the_user_signed_in(
+    make_world: MakeWorld,
+) -> None:
+    """Carol's session can't use Bob's code: it checks Carol's attempts."""
+    async with make_world(global_properties=verifying_properties()) as world:
+        bob = await unverified_user(world)
+        carol = await unverified_user(world, "carol@example.com")
+
+        result = await _verify(world, carol, last_code_sent(world, "bob@example.com"))
+
+        assert not result.verified
+        assert not await _is_verified(world, bob)
+
+
+async def test_without_a_session_nothing_is_verified(make_world: MakeWorld) -> None:
+    """Nobody can try codes for whoever they name."""
+    async with make_world(global_properties=verifying_properties()) as world:
+        await unverified_user(world)
+
+        with pytest.raises(InvalidAuthTokenError):
+            await world.execute(
+                VerifyEmailVerificationAttemptUseCase,
+                VerifyEmailVerificationAttemptArgs(code=last_code_sent(world)),
+                as_user=AS_GUEST,
+            )

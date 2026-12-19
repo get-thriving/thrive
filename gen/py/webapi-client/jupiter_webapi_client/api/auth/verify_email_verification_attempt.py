@@ -121,6 +121,8 @@ def sync_detailed(
     Args:
         body (VerifyEmailVerificationAttemptArgs | Unset): Verify email verification attempt args.
 
+            It is for the user signed in, who has just signed up.
+
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
@@ -150,6 +152,8 @@ def sync(
     Args:
         body (VerifyEmailVerificationAttemptArgs | Unset): Verify email verification attempt args.
 
+            It is for the user signed in, who has just signed up.
+
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
@@ -173,6 +177,8 @@ async def asyncio_detailed(
 
     Args:
         body (VerifyEmailVerificationAttemptArgs | Unset): Verify email verification attempt args.
+
+            It is for the user signed in, who has just signed up.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -200,6 +206,8 @@ async def asyncio(
 
     Args:
         body (VerifyEmailVerificationAttemptArgs | Unset): Verify email verification attempt args.
+
+            It is for the user signed in, who has just signed up.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

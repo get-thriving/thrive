@@ -135,7 +135,7 @@ def test_webui_admin_sign_up_with_invite(
     page.locator('input[name="authPassword"]').fill(invitee.password)
     page.locator('input[name="authPasswordRepeat"]').fill(invitee.password)
     page.get_by_role("button", name="Create").click()
-    page.wait_for_url("**/app/lifecycle/init/create-workspace?userId=*")
+    page.wait_for_url("**/app/lifecycle/init/create-workspace")
 
     # The link works once.
     page.context.clear_cookies()

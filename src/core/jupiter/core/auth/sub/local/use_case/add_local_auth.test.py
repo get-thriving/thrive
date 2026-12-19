@@ -10,7 +10,11 @@ from jupiter.core.auth.sub.local.use_case.add_local_auth import (
     AddLocalAuthArgs,
     AddLocalAuthUseCase,
 )
-from jupiter.core.auth.testing.builders import mark_verified, without_a_password
+from jupiter.core.auth.testing.builders import (
+    mark_verified,
+    stored_as_unverified,
+    without_a_password,
+)
 from jupiter.core.backend_blend import JupiterEmailVerificationStrategy
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.testing.global_properties import make_global_properties
@@ -51,6 +55,7 @@ async def test_the_email_address_must_be_verified_first(
     async with make_world(global_properties=properties) as world:
         bob, _ = await world.sign_up(EmailAddress("bob@example.com"), name="Bob")
         await without_a_password(world, bob, verified=False)
+        await stored_as_unverified(world, bob)
 
         with pytest.raises(InputValidationError, match="Verify"):
             await world.execute(AddLocalAuthUseCase, _args(), as_user=bob)

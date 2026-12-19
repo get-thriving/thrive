@@ -20,7 +20,7 @@ def _submit_init_create_user(page: Page, user: TestUser) -> None:
     page.locator('input[name="authPassword"]').fill(user.password)
     page.locator('input[name="authPasswordRepeat"]').fill(user.password)
     page.get_by_role("button", name="Create").click()
-    page.wait_for_url("**/app/lifecycle/init/create-workspace?userId=*")
+    page.wait_for_url("**/app/lifecycle/init/create-workspace")
 
 
 def _submit_init_create_workspace(page: Page) -> None:
@@ -88,7 +88,7 @@ def test_webui_lifecycle_local_login_after_user_without_workspace_goes_to_create
     page.locator('input[name="password"]').fill(new_random_user.password)
     page.get_by_role("button", name="Login").click()
 
-    page.wait_for_url("**/app/lifecycle/init/create-workspace?userId=*")
+    page.wait_for_url("**/app/lifecycle/init/create-workspace")
     expect(page.locator("body")).to_contain_text("New Workspace")
 
 
