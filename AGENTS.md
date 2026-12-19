@@ -85,7 +85,7 @@ Current topics include (non-exhaustive; browse the directory):
 | 0024 | Commerce and licensing (trial, read-only, signed licenses, Stripe) |
 | 0025 | The code is under the Elastic License 2.0; nothing shipped may be GPL or AGPL |
 | 0026 | Error tracking and structured logging (what must reach Sentry) |
-| 0027 | Unit tests (one test file per source file, a `World` on real SQLite, TS harness) |
+| 0027 | Unit tests (one test file per source file, a `World` on real SQLite or Postgres, TS harness) |
 
 ## Code layout
 
@@ -139,10 +139,15 @@ scaffold with
 mise run add-migration "The name of the migration"
 ```
 
-This will generate a new file in src/core/migrations/sqlite/versions
-and in src/core/migrations/postgres/versions,
-link it in the sequence of migrations, and you can then edit it
+This generates a new file in src/core/migrations/sqlite/versions,
+linked in the sequence of SQLite migrations, and you can then edit it
 there, based on the patterns established.
+
+The Postgres migrations in src/core/migrations/postgres/versions are a
+sequence of their own, and the task does not make one for them: write it by
+hand, with the same name, a new revision id and the latest Postgres migration
+as its `down_revision`. `mise run test --storage postgres` builds its database
+from them, so it checks that they apply.
 
 ## Updating the docs pictures
 
