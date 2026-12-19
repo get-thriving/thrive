@@ -34,6 +34,7 @@ _NEEDS: dict[SyncTarget, WorkspaceFeature | UserFeature] = {
     SyncTarget.VACATIONS: WorkspaceFeature.VACATIONS,
     SyncTarget.ASPECTS: WorkspaceFeature.LIFE_PLAN,
     SyncTarget.CHAPTERS: WorkspaceFeature.LIFE_PLAN,
+    SyncTarget.GOALS: WorkspaceFeature.LIFE_PLAN,
     SyncTarget.MILESTONES: WorkspaceFeature.LIFE_PLAN,
     SyncTarget.VISIONS: WorkspaceFeature.LIFE_PLAN,
     SyncTarget.LIFE_PLAN_EVAL: WorkspaceFeature.LIFE_PLAN,
@@ -46,9 +47,6 @@ _NEEDS: dict[SyncTarget, WorkspaceFeature | UserFeature] = {
     SyncTarget.EMAIL_TASKS: WorkspaceFeature.EMAIL_TASKS,
     SyncTarget.GAMIFICATION: UserFeature.GAMIFICATION,
 }
-
-# Nothing is synced for goals yet, whatever the features.
-_NEVER = {SyncTarget.GOALS}
 
 
 def _user(*features: UserFeature) -> User:
@@ -74,8 +72,8 @@ def _with(feature: WorkspaceFeature | UserFeature) -> tuple[User, Workspace]:
 
 
 def test_every_target_is_accounted_for() -> None:
-    """Each target needs a feature, or is never synced."""
-    assert set(_NEEDS) | _NEVER == set(SyncTarget)
+    """Each target needs a feature."""
+    assert set(_NEEDS) == set(SyncTarget)
 
 
 @pytest.mark.parametrize(("target", "feature"), list(_NEEDS.items()))
@@ -96,9 +94,7 @@ def test_none_asks_for_every_target_the_features_allow() -> None:
     user = _user(*UserFeature)
     workspace = _workspace(*WorkspaceFeature)
 
-    assert infer_sync_targets_for_enabled_features(user, workspace) == [
-        target for target in SyncTarget if target not in _NEVER
-    ]
+    assert infer_sync_targets_for_enabled_features(user, workspace) == list(SyncTarget)
 
 
 def test_an_empty_list_asks_for_no_targets() -> None:
@@ -121,12 +117,10 @@ def test_the_targets_asked_for_keep_their_order() -> None:
     ) == [SyncTarget.CHORES, SyncTarget.HABITS]
 
 
-def test_goals_are_never_synced() -> None:
-    """Whatever the features."""
-    user = _user(*UserFeature)
-    workspace = _workspace(*WorkspaceFeature)
+def test_goals_come_with_the_life_plan() -> None:
+    """Like the rest of the life plan."""
+    workspace = _workspace(WorkspaceFeature.LIFE_PLAN)
 
-    assert (
-        infer_sync_targets_for_enabled_features(user, workspace, [SyncTarget.GOALS])
-        == []
-    )
+    assert infer_sync_targets_for_enabled_features(
+        _user(), workspace, [SyncTarget.GOALS]
+    ) == [SyncTarget.GOALS]
