@@ -17,6 +17,7 @@ from jupiter.core.common.sub.notes.use_case.archive import (
     NoteArchiveUseCase,
 )
 from jupiter.core.testing.world import World
+from jupiter.framework.errors import InputValidationError
 
 
 async def test_a_note_is_archived_by_the_user(world: World) -> None:
@@ -37,7 +38,7 @@ async def test_a_note_that_is_its_owners_body_is_not_archived(world: World) -> N
     """The working memory's note goes with the working memory."""
     note = await working_mem_note_of(world)
 
-    with pytest.raises(Exception, match="cannot be removed independently"):
+    with pytest.raises(InputValidationError, match="cannot be archived independently"):
         await world.execute(NoteArchiveUseCase, NoteArchiveArgs(ref_id=note.ref_id))
 
 

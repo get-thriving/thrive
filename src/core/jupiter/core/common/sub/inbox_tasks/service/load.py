@@ -40,7 +40,7 @@ from jupiter.core.push_integrations.sub.slack.task import SlackTask
 from jupiter.core.users.root import UserRepository
 from jupiter.core.users.user_light import UserLight
 from jupiter.framework.base.entity_id import EntityId
-from jupiter.framework.storage.repository import DomainUnitOfWork
+from jupiter.framework.storage.repository import DomainUnitOfWork, EntityNotFoundError
 from jupiter.framework.use_case_io import UseCaseResultBase, use_case_result
 
 
@@ -198,8 +198,8 @@ class InboxTaskLoadService:
             inbox_task.owner.ref_id, user_ref_id
         )
         if owner_user_ref_id is None:
-            raise Exception(
-                f"Could not resolve owner user for inbox task {inbox_task.ref_id}"
+            raise EntityNotFoundError(
+                f"Could not resolve the owner user of inbox task {inbox_task.ref_id}"
             )
         owners = await uow.get(UserRepository).find_all_light_by_ref_ids(
             [owner_user_ref_id]

@@ -46,12 +46,14 @@ async def upserting_a_contact_twice_keeps_one(world: World) -> None:
         contacts = await uow.get_for(Contact).find_all(domain_ref_id)
 
     assert first.ref_id == second.ref_id
+    # The second upsert is a new version of the row, not a new row at version 1.
+    assert (first.version, second.version, other.version) == (1, 2, 1)
     assert other.ref_id != first.ref_id
     assert sorted(str(contact.name) for contact in contacts) == ["home", "work"]
 
 
 async def upserting_an_archived_contact_brings_it_back(world: World) -> None:
-    """Contactging with the name of an archived contact uses it again."""
+    """Naming a contact with the name of an archived contact uses it again."""
     domain_ref_id = await contact_domain_ref_id(world)
     ctx = world.domain_context()
     async with world.uow() as uow:
@@ -69,6 +71,7 @@ async def upserting_an_archived_contact_brings_it_back(world: World) -> None:
         stored = await uow.get_for(Contact).load_by_id(again.ref_id)
 
     assert again.ref_id == contact.ref_id
+    assert again.version == stored.version == 3
     assert not stored.archived
 
 
@@ -96,8 +99,10 @@ async def a_contact_link_is_keyed_by_its_owner(world: World) -> None:
         )
 
     assert first.ref_id == second.ref_id
+    assert (first.version, second.version) == (1, 2)
     assert loaded is not None
     assert loaded.ref_id == first.ref_id
+    assert loaded.version == 2
     assert loaded.contacts_ref_ids == [EntityId("11"), EntityId("12")]
     assert other is None
 

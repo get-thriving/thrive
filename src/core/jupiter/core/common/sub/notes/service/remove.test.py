@@ -11,6 +11,7 @@ from jupiter.core.common.sub.notes.testing.builders import (
     working_mem_note_of,
 )
 from jupiter.core.testing.world import World
+from jupiter.framework.errors import InputValidationError
 
 
 async def _is_gone(world: World, note: Note) -> bool:
@@ -36,7 +37,9 @@ async def test_a_note_that_is_its_owners_body_goes_only_with_it(world: World) ->
     note = await working_mem_note_of(world)
 
     async with world.uow() as uow:
-        with pytest.raises(Exception, match="cannot be removed independently"):
+        with pytest.raises(
+            InputValidationError, match="cannot be removed independently"
+        ):
             await NoteRemoveService().remove(world.domain_context(), uow, note)
     assert not await _is_gone(world, note)
 
@@ -80,7 +83,9 @@ async def test_the_body_of_an_owner_goes_only_with_the_owner(world: World) -> No
     note = await working_mem_note_of(world)
 
     async with world.uow() as uow:
-        with pytest.raises(Exception, match="cannot be removed dependently"):
+        with pytest.raises(
+            InputValidationError, match="cannot be removed independently"
+        ):
             await NoteRemoveService().remove_for_owner(
                 world.domain_context(), uow, note.owner
             )

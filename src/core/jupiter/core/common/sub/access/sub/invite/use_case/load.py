@@ -2,6 +2,7 @@
 
 from jupiter.core.app import AppCore
 from jupiter.core.common.entity_summary import EntitySummary
+from jupiter.core.common.sub.access.shareable import shareable_entity_class
 from jupiter.core.common.sub.access.sub.grant.root import AccessGrant
 from jupiter.core.common.sub.access.sub.grant.service.load_user_that_owns_entity import (
     LoadUserThatOwnsEntityService,
@@ -16,8 +17,6 @@ from jupiter.core.config import (
 )
 from jupiter.core.users.user_light import UserLight
 from jupiter.framework.base.entity_id import EntityId
-from jupiter.framework.concepts.registry import ConceptNotFoundError
-from jupiter.framework.entity import CrownEntity, LeafSupportEntity
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.use_case import readonly_use_case
 from jupiter.framework.use_case_io import (
@@ -83,21 +82,9 @@ class AccessInviteLoadUseCase(
             access_grant.entity,
         )
 
-        try:
-            entity_cls = self._concept_registry.get_entity_by_name(
-                access_grant.entity.the_type,
-            )
-        except ConceptNotFoundError as err:
-            raise UserNotAllowedAccessToEntityError(
-                f"Unknown entity type {access_grant.entity.the_type!r}"
-            ) from err
-
-        if not issubclass(entity_cls, CrownEntity) or issubclass(
-            entity_cls, LeafSupportEntity
-        ):
-            raise UserNotAllowedAccessToEntityError(
-                f"Entity type {access_grant.entity.the_type} is not a crown entity"
-            )
+        entity_cls = shareable_entity_class(
+            self._concept_registry, access_grant.entity.the_type
+        )
 
         entity = await uow.get_for(entity_cls).load_by_id(
             access_grant.entity.ref_id,

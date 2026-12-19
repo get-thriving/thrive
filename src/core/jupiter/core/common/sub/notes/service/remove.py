@@ -3,6 +3,7 @@
 from jupiter.core.common.sub.notes.root import Note, NoteRepository
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.context import DomainContext
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import DomainUnitOfWork
 
 
@@ -18,7 +19,9 @@ class NoteRemoveService:
     ) -> None:
         """Execute the command's action."""
         if not root_is_removed and not note.can_be_removed_independently:
-            raise Exception(f"Note {note.ref_id} cannot be removed independently")
+            raise InputValidationError(
+                f"Note {note.ref_id} cannot be removed independently of its owner"
+            )
 
         await uow.get_for(Note).remove(ctx, note.ref_id)
 
@@ -36,5 +39,7 @@ class NoteRemoveService:
         if note is None:
             return
         if not root_is_removed and not note.can_be_removed_independently:
-            raise Exception(f"Note {note.ref_id} cannot be removed dependently")
+            raise InputValidationError(
+                f"Note {note.ref_id} cannot be removed independently of its owner"
+            )
         await uow.get_for(Note).remove(ctx, note.ref_id)

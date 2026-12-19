@@ -172,6 +172,26 @@ def test_assign_ref_id_gives_the_saved_id() -> None:
     assert book.ref_id == EntityId("12")
 
 
+def test_assign_stored_version_moves_the_events_along() -> None:
+    """The store says which version the root is at, and the events follow."""
+    book = _book().update(
+        sample_ctx(_LATER),
+        name=UpdateAction.change_to(BookName("Dune Messiah")),
+        genre=UpdateAction.do_nothing(),
+    )
+
+    stored = book.assign_stored_version(7)
+
+    assert stored.version == 7
+    assert [e.entity_version for e in stored.events] == [6, 7]
+    # The root it came from is left as it was.
+    assert book.version == FIRST_VERSION + 1
+    assert [e.entity_version for e in book.events] == [
+        FIRST_VERSION,
+        FIRST_VERSION + 1,
+    ]
+
+
 def test_archiving_marks_the_reason_time_and_event() -> None:
     """An archived entity says why and when."""
     book = _book()
@@ -277,7 +297,9 @@ def test_a_link_filters_by_fields_the_target_has() -> None:
 )
 def test_a_link_with_a_bad_filter_fails_at_once(filters: dict[str, object]) -> None:
     """A filter on a missing field, or of the wrong kind, is refused."""
-    with pytest.raises(Exception, match="does not have a field|not correct|not supported"):
+    with pytest.raises(
+        Exception, match="does not have a field|not correct|not supported"
+    ):
         EntityLink(Book, **filters)  # type: ignore[arg-type]
 
 

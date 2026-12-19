@@ -90,6 +90,22 @@ class Entity(Concept):
         """Assign a ref id to the root."""
         return dataclasses.replace(self, ref_id=ref_id)
 
+    def assign_stored_version(self: _EntityT, version: int) -> _EntityT:
+        """Take the version the store gave the root, as an upsert onto a row does.
+
+        The events recorded so far move along with it, so that they still name the
+        versions of the root they happened at.
+        """
+        shift = version - self.version
+        return dataclasses.replace(
+            self,
+            version=version,
+            events=[
+                dataclasses.replace(event, entity_version=event.entity_version + shift)
+                for event in self.events
+            ],
+        )
+
     def mark_archived(
         self: _EntityT,
         ctx: DomainContext,

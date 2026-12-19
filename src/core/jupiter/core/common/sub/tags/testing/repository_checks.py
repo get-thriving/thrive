@@ -42,6 +42,9 @@ async def upserting_a_tag_twice_keeps_one(world: World) -> None:
         tags = await uow.get_for(Tag).find_all(domain_ref_id)
 
     assert first.ref_id == second.ref_id
+    # The second upsert is a new version of the row, not a new row at version 1.
+    assert (first.version, second.version, other.version) == (1, 2, 1)
+    assert [event.entity_version for event in second.events] == [2]
     assert other.ref_id != first.ref_id
     assert sorted(str(tag.name) for tag in tags) == ["home", "work"]
 
@@ -63,6 +66,7 @@ async def upserting_an_archived_tag_brings_it_back(world: World) -> None:
         stored = await uow.get_for(Tag).load_by_id(again.ref_id)
 
     assert again.ref_id == tag.ref_id
+    assert again.version == stored.version == 3
     assert not stored.archived
 
 
@@ -88,7 +92,9 @@ async def a_tag_link_is_keyed_by_its_owner(world: World) -> None:
         )
 
     assert first.ref_id == second.ref_id
+    assert (first.version, second.version) == (1, 2)
     assert loaded is not None
     assert loaded.ref_id == first.ref_id
+    assert loaded.version == 2
     assert loaded.ref_ids == [EntityId("11"), EntityId("12")]
     assert other is None

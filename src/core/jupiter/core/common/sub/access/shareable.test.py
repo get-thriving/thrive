@@ -12,12 +12,14 @@ from jupiter.core.common.sub.access.shareable import (
     ALLOWED_SHARED_ACCESS_OWNER_TYPES,
     REFRESH_ACCESS_FOR_ENTITY_SERVICES,
     refresh_domain_specific_access_for_entity,
+    shareable_entity_class,
 )
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.testing.world import World, concept_registry
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import CrownEntity, LeafSupportEntity
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import DomainUnitOfWork
 
 
@@ -38,6 +40,19 @@ def test_what_can_be_shared_is_a_crown_entity(type_name: str) -> None:
 
     assert issubclass(entity_type, CrownEntity)
     assert not issubclass(entity_type, LeafSupportEntity)
+
+
+def test_the_class_of_what_can_be_shared_is_given() -> None:
+    """As a crown entity."""
+    assert shareable_entity_class(
+        concept_registry(), NamedEntityTag.SMART_LIST.value
+    ) is concept_registry().get_entity_by_name(NamedEntityTag.SMART_LIST.value)
+
+
+def test_what_cannot_be_shared_has_no_class_for_sharing() -> None:
+    """Even when it is an entity."""
+    with pytest.raises(InputValidationError, match="does not support shared access"):
+        shareable_entity_class(concept_registry(), NamedEntityTag.EMAIL_TASK.value)
 
 
 def test_support_entities_are_not_shared() -> None:

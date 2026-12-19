@@ -5,14 +5,11 @@ from __future__ import annotations
 from typing import Final
 
 from jupiter.framework.base.entity_link import EntityLink
-from jupiter.framework.errors import InputValidationError
 
 
 def parent_link_namespace_from_entity_link(link: EntityLink) -> str:
     """Build ``the_type:purpose`` from a full owner link (drops ref id)."""
-    wire = f"{link.the_type}:{link.purpose}"
-    _validate_parent_link_namespace(wire)
-    return wire
+    return f"{link.the_type}:{link.purpose}"
 
 
 def parent_link_namespace_allows_user_field_edits(pln: str) -> bool:
@@ -23,13 +20,6 @@ def parent_link_namespace_allows_user_field_edits(pln: str) -> bool:
 def parent_link_as_owner_prefix(pln: str) -> str:
     """Prefix for SQL ``LIKE`` / ``GLOB`` matching full ``EntityLink`` rows."""
     return f"{pln}:"
-
-
-def _validate_parent_link_namespace(value: str) -> None:
-    if not value or ":" not in value:
-        raise InputValidationError(
-            f"Invalid parent link namespace: {value!r}",
-        )
 
 
 TODO_TASK: Final[str] = "TodoTask:std"

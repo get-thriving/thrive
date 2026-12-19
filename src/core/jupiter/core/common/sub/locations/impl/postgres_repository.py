@@ -123,7 +123,7 @@ class PostgresLocationLinkRepository(
             .on_conflict_do_update(
                 index_elements=["owner"],
                 set_={
-                    "version": location_link.version,
+                    "version": self._table.c.version + 1,
                     "archived": location_link.archived,
                     "archival_reason": location_link.archival_reason,
                     "location_domain_ref_id": location_link.location_domain.ref_id.as_int(),
@@ -138,13 +138,15 @@ class PostgresLocationLinkRepository(
                     ],
                 },
             )
-            .returning(self._table.c.ref_id)
+            .returning(self._table.c.ref_id, self._table.c.version)
         )
 
         result = await self._connection.execute(stmt)
-        new_id = result.scalar_one()
+        new_id, new_version = result.one()
 
-        location_link = location_link.assign_ref_id(EntityId(str(new_id)))
+        location_link = location_link.assign_ref_id(
+            EntityId(str(new_id))
+        ).assign_stored_version(new_version)
 
         await upsert_events(
             self._realm_codec_registry,

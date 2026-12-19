@@ -2,6 +2,9 @@
 
 import pytest
 from jupiter.core.common.sub.access.access_level import AccessLevel
+from jupiter.core.common.sub.access.sub.grant.service.remove_grant_for_entity import (
+    RemoveGrantForEntityService,
+)
 from jupiter.core.common.sub.access.sub.grant.service.update_grant_for_entity import (
     UpdateGrantForEntityService,
 )
@@ -112,4 +115,19 @@ async def test_a_grant_on_what_is_not_shared_is_refused(world: World) -> None:
     )
 
     with pytest.raises(InputValidationError, match="does not support shared access"):
+        await _update(world, world.user_ref_id, grant.ref_id, AccessLevel.WRITER)
+
+
+async def test_a_revoked_grant_cannot_be_changed(world: World) -> None:
+    """The owner is told it is removed."""
+    bob = await another_user(world)
+    todo = await a_todo(world)
+    await invite(world, todo, bob)
+    grant = await the_grant_of(world, todo, bob)
+    async with world.uow() as uow:
+        await RemoveGrantForEntityService(concept_registry()).do_it(
+            world.domain_context(), uow, world.user_ref_id, grant.ref_id
+        )
+
+    with pytest.raises(InputValidationError, match="already removed"):
         await _update(world, world.user_ref_id, grant.ref_id, AccessLevel.WRITER)

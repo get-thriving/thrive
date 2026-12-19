@@ -10,6 +10,7 @@ from jupiter.core.common.sub.notes.testing.builders import (
     working_mem_note_of,
 )
 from jupiter.core.testing.world import World
+from jupiter.framework.errors import InputValidationError
 
 
 async def _reload(world: World, note: Note) -> Note:
@@ -62,7 +63,9 @@ async def test_a_note_that_is_its_owners_body_is_not_archived_alone(
     working_mem_note = await working_mem_note_of(world)
 
     async with world.uow() as uow:
-        with pytest.raises(Exception, match="cannot be removed independently"):
+        with pytest.raises(
+            InputValidationError, match="cannot be archived independently"
+        ):
             await NoteArchiveService().archive(
                 world.domain_context(),
                 uow,

@@ -1,5 +1,7 @@
 """Tests for loading an inbox task with the entities around it."""
 
+import pytest
+from jupiter.core.common.sub.access.sub.status.root import AccessStatusRepository
 from jupiter.core.common.sub.inbox_tasks.service.load import InboxTaskLoadService
 from jupiter.core.common.sub.inbox_tasks.testing.builders import (
     a_big_plan,
@@ -8,6 +10,7 @@ from jupiter.core.common.sub.inbox_tasks.testing.builders import (
     a_todo_task,
 )
 from jupiter.core.testing.world import World
+from jupiter.framework.storage.repository import EntityNotFoundError
 
 
 async def test_a_todo_task_comes_with_its_todo(world: World) -> None:
@@ -25,6 +28,21 @@ async def test_a_todo_task_comes_with_its_todo(world: World) -> None:
     assert result.chore is None
     assert result.big_plan is None
     assert result.owner.ref_id == world.user_ref_id
+
+
+async def test_a_task_whose_owner_has_no_owner_user_is_not_loaded(
+    world: World,
+) -> None:
+    """Without anyone to stand in for the owner either."""
+    task = await a_todo_task(world)
+    async with world.uow() as uow:
+        repository = uow.get(AccessStatusRepository)
+        for status in await repository.find_all_for_entity(task.owner):
+            await repository.remove(status.raw_key)
+
+    async with world.uow() as uow:
+        with pytest.raises(EntityNotFoundError, match="owner user of inbox task"):
+            await InboxTaskLoadService().do_it(uow, task)
 
 
 async def test_a_generated_task_comes_with_its_source(world: World) -> None:

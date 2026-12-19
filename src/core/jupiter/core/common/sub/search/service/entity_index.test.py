@@ -15,8 +15,10 @@ from jupiter.core.common.sub.search.testing.builders import (
     search_domain_ref_id,
     search_for,
 )
-from jupiter.core.testing.world import World
+from jupiter.core.named_entity_tag import NamedEntityTag
+from jupiter.core.testing.world import World, concept_registry
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.entity import CrownEntity, StubEntity
 
 _BOB = EntityId("202")
 
@@ -83,6 +85,26 @@ async def test_some_kinds_of_entity_are_never_indexed(
     )
 
     assert object_id == ""
+
+
+def test_every_named_entity_can_be_indexed() -> None:
+    """Each is a crown or a stub entity, as the search index takes."""
+    registry = concept_registry()
+    for tag in NamedEntityTag:
+        if tag is NamedEntityTag.OTHER:
+            continue
+        entity_cls = registry.get_entity_by_name(tag.value)
+        assert issubclass(entity_cls, (CrownEntity, StubEntity)), tag
+
+
+async def test_only_named_entities_are_indexed(world: World) -> None:
+    """The search domain is an entity, but not one to search for."""
+    domain_ref_id = await search_domain_ref_id(world)
+
+    with pytest.raises(ValueError, match="not a known named entity tag"):
+        await entity_index_service(world).index(
+            world.workspace_ref_id, domain_ref_id, "SearchDomain", domain_ref_id, []
+        )
 
 
 async def test_an_entity_is_indexed_only_in_its_own_workspace(world: World) -> None:

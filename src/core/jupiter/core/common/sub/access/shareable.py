@@ -1,7 +1,7 @@
 """Shareable entity allowlist and domain-specific access refresh registry."""
 
 from collections.abc import Mapping
-from typing import Final
+from typing import Final, cast
 
 from jupiter.core.apps.docs.service.refresh_dir_access import RefreshDirAccessService
 from jupiter.core.apps.docs.service.refresh_doc_access import RefreshDocAccessService
@@ -10,7 +10,10 @@ from jupiter.core.common.sub.access.service.refresh_access_for_entity import (
 )
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.concepts.registry import ConceptRegistry
 from jupiter.framework.context import DomainContext
+from jupiter.framework.entity import CrownEntity
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import DomainUnitOfWork
 
 # Allowed ``EntityLink.the_type`` values for shareable :class:`AccessGrant` owners.
@@ -39,6 +42,22 @@ ALLOWED_SHARED_ACCESS_OWNER_TYPES: Final[frozenset[str]] = frozenset(
         NamedEntityTag.PERSON.value,  # done #share
     }
 )
+
+
+def shareable_entity_class(
+    concept_registry: ConceptRegistry, entity_type: str
+) -> type[CrownEntity]:
+    """The class of an entity type that can be shared.
+
+    Every type that can be is a crown entity, and none is a leaf support entity,
+    which ``shareable.test.py`` checks.
+    """
+    if entity_type not in ALLOWED_SHARED_ACCESS_OWNER_TYPES:
+        raise InputValidationError(
+            f"Entity type {entity_type} does not support shared access"
+        )
+    return cast(type[CrownEntity], concept_registry.get_entity_by_name(entity_type))
+
 
 REFRESH_ACCESS_FOR_ENTITY_SERVICES: Final[
     Mapping[str, RefreshAccessForEntityService]

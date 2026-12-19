@@ -60,7 +60,7 @@ class PostgresContactRepository(
             .on_conflict_do_update(
                 index_elements=["contact_domain_ref_id", "name"],
                 set_={
-                    "version": contact.version,
+                    "version": self._table.c.version + 1,
                     "archived": contact.archived,
                     "archival_reason": contact.archival_reason,
                     "last_modified_time": self._realm_codec_registry.db_encode(
@@ -71,13 +71,15 @@ class PostgresContactRepository(
                     ),
                 },
             )
-            .returning(self._table.c.ref_id)
+            .returning(self._table.c.ref_id, self._table.c.version)
         )
 
         result = await self._connection.execute(stmt)
-        new_id = result.scalar_one()
+        new_id, new_version = result.one()
 
-        contact = contact.assign_ref_id(EntityId(str(new_id)))
+        contact = contact.assign_ref_id(EntityId(str(new_id))).assign_stored_version(
+            new_version
+        )
 
         await upsert_events(
             self._realm_codec_registry,
@@ -142,7 +144,7 @@ class PostgresContactLinkRepository(
             .on_conflict_do_update(
                 index_elements=["owner"],
                 set_={
-                    "version": contact_link.version,
+                    "version": self._table.c.version + 1,
                     "archived": contact_link.archived,
                     "archival_reason": contact_link.archival_reason,
                     "contact_domain_ref_id": contact_link.contact_domain.ref_id.as_int(),
@@ -157,13 +159,15 @@ class PostgresContactLinkRepository(
                     ],
                 },
             )
-            .returning(self._table.c.ref_id)
+            .returning(self._table.c.ref_id, self._table.c.version)
         )
 
         result = await self._connection.execute(stmt)
-        new_id = result.scalar_one()
+        new_id, new_version = result.one()
 
-        contact_link = contact_link.assign_ref_id(EntityId(str(new_id)))
+        contact_link = contact_link.assign_ref_id(
+            EntityId(str(new_id))
+        ).assign_stored_version(new_version)
 
         await upsert_events(
             self._realm_codec_registry,

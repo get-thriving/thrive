@@ -157,8 +157,10 @@ async def a_location_link_is_keyed_by_its_owner(world: World) -> None:
         loaded = await repository.load_optional_for_owner(owner)
 
     assert first.ref_id == second.ref_id
+    assert (first.version, second.version) == (1, 2)
     assert loaded is not None
     assert loaded.ref_id == first.ref_id
+    assert loaded.version == 2
     assert loaded.locations_ref_ids == [EntityId("11"), EntityId("12")]
 
 

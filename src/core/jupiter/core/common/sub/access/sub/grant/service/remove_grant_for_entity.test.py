@@ -26,7 +26,6 @@ from jupiter.core.testing.world import World, concept_registry
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.errors import InputValidationError
-from jupiter.framework.storage.repository import EntityNotFoundError
 
 
 async def _remove(world: World, acting: EntityId, grant_ref_id: EntityId) -> None:
@@ -103,14 +102,14 @@ async def test_the_owners_grant_stays(world: World) -> None:
 
 
 async def test_a_revoked_grant_is_not_revoked_again(world: World) -> None:
-    """It is not found."""
+    """The owner is told it already is."""
     bob = await another_user(world)
     todo = await a_todo(world)
     await invite(world, todo, bob)
     grant = await the_grant_of(world, todo, bob)
     await _remove(world, world.user_ref_id, grant.ref_id)
 
-    with pytest.raises(EntityNotFoundError):
+    with pytest.raises(InputValidationError, match="already removed"):
         await _remove(world, world.user_ref_id, grant.ref_id)
 
 
