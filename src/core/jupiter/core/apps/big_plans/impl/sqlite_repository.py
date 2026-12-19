@@ -1,7 +1,6 @@
 """The SQLite repository for big plans."""
 
 from collections.abc import Iterable
-from sqlite3 import IntegrityError
 from typing import Final, Mapping, cast
 
 from jupiter.core.apps.big_plans.root import BigPlan, BigPlanRepository
@@ -37,6 +36,7 @@ from sqlalchemy import (
     select,
     update,
 )
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 

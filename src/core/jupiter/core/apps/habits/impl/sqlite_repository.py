@@ -1,6 +1,5 @@
 """The SQLite repository for habits."""
 
-from sqlite3 import IntegrityError
 from typing import Final, Mapping, cast
 
 from jupiter.core.apps.habits.streak_mark import (
@@ -38,6 +37,7 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 

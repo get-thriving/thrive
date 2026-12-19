@@ -1,6 +1,5 @@
 """SQLite persistence for :class:`SearchMutationLogRecordRepository`."""
 
-from sqlite3 import IntegrityError
 from typing import Final, cast
 
 from jupiter.core.common.sub.search.mutation_log_record import (
@@ -32,6 +31,7 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 

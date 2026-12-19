@@ -1,6 +1,5 @@
 """The SQLite based time plans repository."""
 
-from sqlite3 import IntegrityError
 from typing import Final, Mapping, cast
 
 from jupiter.core.apps.time_plans.life_plan_links import (
@@ -50,6 +49,7 @@ from sqlalchemy import (
     select,
     update,
 )
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 

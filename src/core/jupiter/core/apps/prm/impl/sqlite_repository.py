@@ -1,6 +1,5 @@
 """The SQLite based PRM repositories."""
 
-from sqlite3 import IntegrityError
 from typing import Final, Mapping, cast
 
 from jupiter.core.apps.prm.sub.person_circle_links.root import (
@@ -27,6 +26,7 @@ from sqlalchemy import (
     select,
     update,
 )
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 
