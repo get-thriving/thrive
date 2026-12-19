@@ -1,12 +1,11 @@
 """Use case for changing the schedule stream of an event."""
 
-from jupiter.core.apps.schedule.sub.event_in_day.root import (
-    ScheduleEventInDay,
-)
+from jupiter.core.apps.schedule.sub.event_in_day.root import ScheduleEventInDay
 from jupiter.core.apps.schedule.sub.stream.root import ScheduleStream
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
+from jupiter.core.common.sub.access.sub.grant.service.refresh_parent_rights_for_entity import (
+    RefreshParentRightsForEntityService,
 )
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -16,9 +15,7 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import use_case_args
 
 
@@ -70,3 +67,8 @@ class ScheduleEventInDayChangeScheduleStreamUseCase(
                 schedule_event_in_day
             )
             await progress_reporter.mark_updated(schedule_event_in_day)
+            # The event goes with the stream: its owner owns it, and it is shared
+            # as the stream is. See ADR 0011.
+            await RefreshParentRightsForEntityService(self._concept_registry).do_it(
+                context.domain_context, uow, schedule_event_in_day
+            )
