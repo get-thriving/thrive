@@ -131,6 +131,7 @@ class RecordLink(Generic[_RecordT]):
 
     def __init__(self, the_type: type[_RecordT], **kwargs: RecordLinkFilterRaw):
         """Constructor."""
+        _check_record_can_be_filterd_by(the_type, kwargs)
         self.the_type = the_type
         self.filters = kwargs
 

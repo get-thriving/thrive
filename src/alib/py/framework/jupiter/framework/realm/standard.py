@@ -1984,7 +1984,7 @@ class ModuleExplorerRealmCodecRegistry(RealmCodecRegistry):
                     )
 
             for use_case_result in extract_use_case_result(m):
-                if not allowed_in_realm(use_case_args, WebRealm):
+                if not allowed_in_realm(use_case_result, WebRealm):
                     continue
 
                 if not registry._has_encoder(use_case_result, WebRealm):
