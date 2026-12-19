@@ -5,6 +5,7 @@ import uuid
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.realm.realm import (
     DatabaseRealm,
+    EventStoreRealm,
     RealmDecoder,
     RealmEncoder,
     RealmThing,
@@ -52,3 +53,13 @@ class RecoveryTokenPlainDatabaseDecoder(
         except (ValueError, TypeError) as err:
             raise InputValidationError("Recovery token has a bad format") from err
         return RecoveryTokenPlain(value)
+
+
+class RecoveryTokenPlainEventStoreRealmEncoder(
+    RealmEncoder[RecoveryTokenPlain, EventStoreRealm]
+):
+    """Encode a recovery token plain for the Event Store, without leaking it."""
+
+    def encode(self, value: RecoveryTokenPlain) -> RealmThing:
+        """Encode for the Event Store."""
+        return "*" * 32
