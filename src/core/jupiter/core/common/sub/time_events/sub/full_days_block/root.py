@@ -3,6 +3,7 @@
 import abc
 from typing import Final
 
+from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
@@ -244,7 +245,9 @@ class TimeEventFullDaysBlockRepository(
     async def load_for_owner(
         self,
         owner: EntityLink,
-        allow_archived: bool = False,
+        allow_archived: (
+            bool | JupiterArchivalReason | list[JupiterArchivalReason]
+        ) = False,
     ) -> TimeEventFullDaysBlock:
         """Load when exactly one block exists for this owner (schedule event, vacation)."""
 
@@ -252,7 +255,9 @@ class TimeEventFullDaysBlockRepository(
     async def find_for_owner(
         self,
         owner: EntityLink | list[EntityLink],
-        allow_archived: bool = False,
+        allow_archived: (
+            bool | JupiterArchivalReason | list[JupiterArchivalReason]
+        ) = False,
         start_date: ADate | None = None,
         end_date: ADate | None = None,
     ) -> list[TimeEventFullDaysBlock]:

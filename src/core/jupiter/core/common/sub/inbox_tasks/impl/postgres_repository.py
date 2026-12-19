@@ -17,9 +17,7 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.entity import NO_FILTER, NoFilter
-from jupiter.framework.storage.postgres.repository import (
-    PostgresLeafEntityRepository,
-)
+from jupiter.framework.storage.postgres.repository import PostgresLeafEntityRepository
 from sqlalchemy import func, or_, select
 
 
@@ -243,6 +241,10 @@ class PostgresInboxTaskRepository(
         filter_exclude_ref_ids: Iterable[EntityId] | None = None,
     ) -> list[InboxTask]:
         """Find all completed inbox tasks in a time range."""
+        # An iterable may be a generator, which is truthy even when empty.
+        include_parent_link_namespaces = list(filter_include_parent_link_namespaces)
+        if not include_parent_link_namespaces:
+            return []
         query_stmt = select(self._table).where(
             self._table.c.inbox_task_collection_ref_id == parent_ref_id.as_int(),
         )
@@ -271,7 +273,7 @@ class PostgresInboxTaskRepository(
 
         prefixes = [
             parent_link_as_owner_prefix(ns) + "%"
-            for ns in filter_include_parent_link_namespaces
+            for ns in include_parent_link_namespaces
         ]
         query_stmt = (
             query_stmt.where(
