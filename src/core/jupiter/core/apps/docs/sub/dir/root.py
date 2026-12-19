@@ -30,6 +30,11 @@ class Dir(LeafEntity):
 
     tag_link = OwnsAtMostOne(TagLink, owner=IsEntityLinkStd(NamedEntityTag.DIR.value))
 
+    @classmethod
+    def nested_under(cls) -> str | None:
+        """A directory is in another, but for the root one."""
+        return "parent_dir_ref_id"
+
     @staticmethod
     @create_entity_action
     def new_root_dir(

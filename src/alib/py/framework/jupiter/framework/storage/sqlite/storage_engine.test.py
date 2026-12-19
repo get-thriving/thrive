@@ -6,7 +6,8 @@ from typing import Generic, TypeVar
 
 import pytest
 from jupiter.framework.base.entity_id import EntityId
-from jupiter.framework.entity import RootEntity, entity
+from jupiter.framework.entity import ParentLink, RootEntity, entity
+from jupiter.framework.record import Record, record
 from jupiter.framework.storage.repository import (
     LeafEntityRepository,
     RecordRepository,
@@ -114,6 +115,13 @@ class _Stranger(RootEntity):
     """An entity of no module the engine was built from."""
 
 
+@record("Book")
+class _StrayNote(Record):
+    """A record of no module the engine was built from."""
+
+    book: ParentLink
+
+
 def _module(name: str, *classes: type) -> types.ModuleType:
     """A module that defines these classes, as the engine's search sees it."""
     module = types.ModuleType(name)
@@ -150,8 +158,9 @@ async def _engine_with(
 async def test_every_entity_gets_a_standard_repository(
     sample_world: SampleWorld,
 ) -> None:
-    """Of the kind its entity is."""
+    """Of the kind its entity is, and records get the ones they bring."""
     async with sample_world.uow() as uow:
+        assert uow.get_for_record(Review) is not None
         assert isinstance(uow.get_for(Library), SqliteRootEntityRepository)
         assert isinstance(uow.get_for(Shelf), SqliteTrunkEntityRepository)
         assert isinstance(uow.get_for(Book), SqliteCrownEntityRepository)
@@ -165,7 +174,7 @@ async def test_an_unknown_type_has_no_repository(sample_world: SampleWorld) -> N
         with pytest.raises(ValueError, match="No repository for type"):
             uow.get(ShelfCountRepository)
         with pytest.raises(ValueError, match="No repository for record type"):
-            uow.get_for_record(Review)
+            uow.get_for_record(_StrayNote)
 
 
 async def test_custom_repositories_are_found(sample_world: SampleWorld) -> None:

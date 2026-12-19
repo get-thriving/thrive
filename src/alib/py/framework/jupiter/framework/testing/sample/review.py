@@ -30,5 +30,5 @@ class Review(Record):
 
     @property
     def raw_key(self) -> object:
-        """A review is found by its reader."""
-        return self.reader
+        """A review is found by its book and its reader."""
+        return (self.book.ref_id, self.reader)

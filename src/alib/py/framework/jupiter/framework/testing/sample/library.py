@@ -2,12 +2,14 @@
 
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
+    ContainsMany,
     ContainsOne,
     IsRefId,
     RootEntity,
     create_entity_action,
     entity,
 )
+from jupiter.framework.testing.sample.room import Room
 from jupiter.framework.testing.sample.shelf import Shelf
 
 
@@ -18,6 +20,7 @@ class Library(RootEntity):
     owner: str
 
     shelf = ContainsOne(Shelf, library_ref_id=IsRefId())
+    rooms = ContainsMany(Room, library_ref_id=IsRefId())
 
     @staticmethod
     @create_entity_action

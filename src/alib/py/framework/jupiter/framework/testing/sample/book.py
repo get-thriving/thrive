@@ -5,6 +5,7 @@ from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
     IsRefId,
     LeafEntity,
+    OwnsAtMostOne,
     ParentLink,
     create_entity_action,
     entity,
@@ -13,6 +14,7 @@ from jupiter.framework.entity import (
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.record import ContainsManyRecords
 from jupiter.framework.testing.sample.book_name import BookName
+from jupiter.framework.testing.sample.bookmark import Bookmark
 from jupiter.framework.testing.sample.dimensions import Dimensions
 from jupiter.framework.testing.sample.genre import Genre
 from jupiter.framework.testing.sample.isbn import Isbn
@@ -32,6 +34,7 @@ class Book(LeafEntity):
     dimensions: Dimensions
 
     reviews = ContainsManyRecords(Review, book_ref_id=IsRefId())
+    bookmark = OwnsAtMostOne(Bookmark, book_ref_id=IsRefId())
 
     @staticmethod
     @create_entity_action

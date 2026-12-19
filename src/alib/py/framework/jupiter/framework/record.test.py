@@ -54,7 +54,8 @@ def test_no_change_is_the_same_record() -> None:
 
 def test_the_key_and_parent_are_declared_by_the_record() -> None:
     """A review is kept under its book, by its reader."""
-    assert _review().raw_key == "ana"
+    review = _review()
+    assert review.raw_key == (review.book.ref_id, "ana")
     assert Review.parent_type_name() == "Book"
 
 
@@ -120,7 +121,9 @@ def test_a_record_link_with_a_bad_filter_fails_at_once(
     filters: dict[str, object],
 ) -> None:
     """A filter on a missing field, or of the wrong kind, is refused."""
-    with pytest.raises(Exception, match="does not have a field|not correct|not supported"):
+    with pytest.raises(
+        Exception, match="does not have a field|not correct|not supported"
+    ):
         RecordLink(Review, **filters)  # type: ignore[arg-type]
 
 

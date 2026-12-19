@@ -11,6 +11,7 @@ from jupiter.framework.entity import (
     entity,
 )
 from jupiter.framework.testing.sample.book import Book
+from jupiter.framework.testing.sample.bookmark import Bookmark
 
 
 @entity("Library")
@@ -20,6 +21,7 @@ class Shelf(TrunkEntity):
     library: ParentLink
 
     books = ContainsMany(Book, shelf_ref_id=IsRefId())
+    bookmarks = ContainsMany(Bookmark, shelf_ref_id=IsRefId())
 
     @staticmethod
     @create_entity_action

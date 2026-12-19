@@ -22,7 +22,7 @@ from jupiter.framework.storage.repository import (
     EntityNotFoundError,
     RecordNotFoundError,
 )
-from jupiter.framework.utils.nested_dir_removal import remove_nested_dirs_first
+from jupiter.framework.utils.nested_removal import remove_nested_first
 
 
 async def generic_crown_remover(
@@ -35,10 +35,10 @@ async def generic_crown_remover(
     """Generic remover for entities."""
 
     async def _remover(entity: CrownEntity) -> None:
-        async def _recurse_into_child_dir(child: CrownEntity) -> None:
+        async def _recurse_into_nested(child: CrownEntity) -> None:
             await _remover(child)
 
-        await remove_nested_dirs_first(uow, entity, _recurse_into_child_dir)
+        await remove_nested_first(uow, entity, _recurse_into_nested)
 
         for field in entity.__class__.__dict__.values():
             if isinstance(field, RefsMany | OwnsLink):

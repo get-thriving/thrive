@@ -509,6 +509,17 @@ class CrownEntity(AboveGroundEntity):
 
     name: EntityName
 
+    @classmethod
+    def nested_under(cls) -> str | None:
+        """The field with the id of the entity of this type that this one is in.
+
+        Some crown entities make a tree among their own kind, like folders in
+        folders, besides the tree of parents every entity is in. Those name
+        the field that holds the id of the one they are in, or None at the top,
+        and removing one removes the ones in it first, the deepest first.
+        """
+        return None
+
 
 @dataclass(frozen=True)
 class BranchEntity(CrownEntity):

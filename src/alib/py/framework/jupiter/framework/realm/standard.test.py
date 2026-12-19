@@ -36,6 +36,7 @@ from jupiter.framework.realm.standard import (
 from jupiter.framework.testing import sample
 from jupiter.framework.testing.sample.book import Book
 from jupiter.framework.testing.sample.book_name import BookName
+from jupiter.framework.testing.sample.bookmark import Bookmark
 from jupiter.framework.testing.sample.catalogue_entry import CatalogueEntry
 from jupiter.framework.testing.sample.dimensions import Dimensions
 from jupiter.framework.testing.sample.genre import Genre
@@ -43,6 +44,7 @@ from jupiter.framework.testing.sample.isbn import Isbn
 from jupiter.framework.testing.sample.library import Library
 from jupiter.framework.testing.sample.rename_book import RenameBookArgs
 from jupiter.framework.testing.sample.review import Review
+from jupiter.framework.testing.sample.room import Room
 from jupiter.framework.testing.sample.shelf import Shelf
 from jupiter.framework.testing.sample.shelve_book import (
     ShelveBookArgs,
@@ -588,7 +590,7 @@ def test_registered_types_are_found_by_base_type(codecs: RealmCodecRegistry) -> 
     """The entities of the sample, and only those."""
     found = set(codecs.get_all_registered_types(Entity, DatabaseRealm))
 
-    assert found == {Library, Shelf, Book}
+    assert found == {Library, Shelf, Book, Bookmark, Room}
     assert BookName in set(codecs.get_all_registered_types(EntityName, DatabaseRealm))
 
 

@@ -1,0 +1,76 @@
+"""Tests for the generic archiver of crown entities."""
+
+import pytest
+from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.progress_reporter.reporters.noop import NoOpProgressReporter
+from jupiter.framework.storage.repository import EntityNotFoundError
+from jupiter.framework.testing.sample.archival_reason import ArchivalReason
+from jupiter.framework.testing.sample.book import Book
+from jupiter.framework.testing.sample.bookmark import Bookmark
+from jupiter.framework.testing.sample_context import sample_ctx
+from jupiter.framework.testing.sample_world import SampleWorld
+from jupiter.framework.utils.generic_crown_archiver import generic_crown_archiver
+
+
+async def test_an_entity_and_what_it_owns_are_archived(
+    sample_world: SampleWorld,
+) -> None:
+    """Only the entity is reported: what it owns is support."""
+    shelf = await sample_world.new_shelf()
+    book = await sample_world.new_book(shelf)
+    bookmark = await sample_world.new_bookmark(book)
+    reporter = NoOpProgressReporter()
+
+    async with sample_world.uow() as uow:
+        await generic_crown_archiver(
+            sample_ctx(), uow, reporter, Book, book.ref_id, ArchivalReason.WORN_OUT
+        )
+
+    async with sample_world.uow() as uow:
+        archived_book = await uow.get_for(Book).load_by_id(
+            book.ref_id, allow_archived=True
+        )
+        archived_bookmark = await uow.get_for(Bookmark).load_by_id(
+            bookmark.ref_id, allow_archived=True
+        )
+    assert archived_book.archived
+    assert archived_book.archival_reason == ArchivalReason.WORN_OUT.value
+    assert archived_bookmark.archived
+    assert [e.ref_id for e in reporter.updated_entities] == [book.ref_id]
+
+
+async def test_an_archived_entity_is_left_alone(sample_world: SampleWorld) -> None:
+    """Archiving again changes and reports nothing."""
+    shelf = await sample_world.new_shelf()
+    book = await sample_world.new_book(shelf)
+    async with sample_world.uow() as uow:
+        await uow.get_for(Book).save(
+            book.mark_archived(sample_ctx(), ArchivalReason.CLOSED)
+        )
+    reporter = NoOpProgressReporter()
+
+    async with sample_world.uow() as uow:
+        await generic_crown_archiver(
+            sample_ctx(), uow, reporter, Book, book.ref_id, ArchivalReason.WORN_OUT
+        )
+
+    async with sample_world.uow() as uow:
+        again = await uow.get_for(Book).load_by_id(book.ref_id, allow_archived=True)
+    assert again.archival_reason == ArchivalReason.CLOSED.value
+    assert list(reporter.updated_entities) == []
+
+
+async def test_an_entity_that_is_not_there_cannot_be_archived(
+    sample_world: SampleWorld,
+) -> None:
+    """Unlike removal, which does nothing."""
+    async with sample_world.uow() as uow:
+        with pytest.raises(EntityNotFoundError):
+            await generic_crown_archiver(
+                sample_ctx(),
+                uow,
+                NoOpProgressReporter(),
+                Book,
+                EntityId("404"),
+                ArchivalReason.CLOSED,
+            )
