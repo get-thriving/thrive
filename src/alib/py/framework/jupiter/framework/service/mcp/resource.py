@@ -230,6 +230,12 @@ class McpApiGatewayResource(
             parameters=params,
             return_annotation=str,
         )
+        # The MCP server validates the parameters of a templated resource from
+        # its annotations, not its signature.
+        resource_fn.__annotations__ = {
+            **{p.name: p.annotation for p in params},
+            "return": str,
+        }
         # Derive a human-readable name from the URI (e.g. "jupiter://inbox-tasks" → "inbox_tasks")
         resource_fn.__name__ = (
             re.sub(r"^[^:]+://", "", self._uri).replace("/", "_").replace("-", "_")

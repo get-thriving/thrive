@@ -719,7 +719,7 @@ class RestApiGatewayMethod(
                 query_dict = dict(request.query_params)
                 query_dict.update(_reduce_path_params(request))
                 return self._args.from_dict(query_dict)  # type: ignore[no-any-return]
-            except KeyError:
+            except (KeyError, ValueError, TypeError):
                 return None
 
         async def parse_args_from_body(request: Request) -> _ApiArgsT | None:
@@ -729,13 +729,13 @@ class RestApiGatewayMethod(
 
             try:
                 raw_body = await request.body()
-                if len(raw_body) == 0:
-                    body_dict = {}
-                else:
-                    body_dict = json.loads(raw_body)
+                body: object = {} if len(raw_body) == 0 else json.loads(raw_body)
+                if not isinstance(body, dict):
+                    return None
+                body_dict = cast(dict[str, object], body)
                 body_dict.update(_reduce_path_params(request))
                 return self._args.from_dict(body_dict)  # type: ignore[no-any-return]
-            except (KeyError, ValueError):
+            except (KeyError, ValueError, TypeError):
                 return None
 
         api_key = extract_bearer_token_from_request(request)
