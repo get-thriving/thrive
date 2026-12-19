@@ -22,13 +22,15 @@ class FakeAppleOauthClient(AppleOauthClient):
 
     The authorisation URL is the real one: it is built without a request. A
     refresh token is checked by its plain text: one in `rotations` comes back
-    as the token named there (or none, when Apple keeps it), and one in
-    `revoked` is turned down as Apple would.
+    as the token named there (or none, when Apple keeps it), one in `revoked`
+    is turned down as Apple would, and one in `broken` fails as when Apple
+    can't be reached.
     """
 
     user_info: AppleUserInfo | None
     rotations: dict[str, str | None]
     revoked: set[str]
+    broken: set[str]
     codes: list[tuple[str, SystemUrl | None, str | None]]
     validated: list[str]
 
@@ -46,6 +48,7 @@ class FakeAppleOauthClient(AppleOauthClient):
         self.user_info = user_info
         self.rotations = {}
         self.revoked = set()
+        self.broken = set()
         self.codes = []
         self.validated = []
 
@@ -71,6 +74,8 @@ class FakeAppleOauthClient(AppleOauthClient):
         self.validated.append(plain)
         if plain in self.revoked:
             raise AppleRefreshTokenRevokedError("The token was revoked")
+        if plain in self.broken:
+            raise ConnectionError("Apple could not be reached")
         rotated = self.rotations.get(plain)
         if rotated is None:
             return None

@@ -103,15 +103,21 @@ class ClearAbandonedUsersUseCase(
                     user.ref_id,
                 )
                 continue
-            async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-                await RemoveOwnerImageRowsService().do_it(
-                    context.domain_context, uow, owner
-                )
-                await generic_destroyer(context.domain_context, uow, User, user.ref_id)
-                LOGGER.info(
-                    "clear_abandoned_users removed user ref_id=%s",
+            try:
+                async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+                    await RemoveOwnerImageRowsService().do_it(
+                        context.domain_context, uow, owner
+                    )
+                    await generic_destroyer(
+                        context.domain_context, uow, User, user.ref_id
+                    )
+            except Exception:
+                LOGGER.exception(
+                    "clear_abandoned_users could not remove user ref_id=%s",
                     user.ref_id,
                 )
+                continue
+            LOGGER.info("clear_abandoned_users removed user ref_id=%s", user.ref_id)
             removed += 1
             removed_ref_ids.add(user.ref_id)
 

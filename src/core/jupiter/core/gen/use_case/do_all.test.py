@@ -6,6 +6,8 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from jupiter.core.common.email_address import EmailAddress
+from jupiter.core.gen.use_case.do_all import GenDoAllArgs, GenDoAllUseCase
 from jupiter.core.hosting import Hosting
 from jupiter.core.licensing.holder_kind import LicenseHolderKind
 from jupiter.core.licensing.testing.sqlite_world import (
@@ -15,6 +17,8 @@ from jupiter.core.licensing.testing.sqlite_world import (
     licensing_use_case,
     run_in_licensing_world,
 )
+from jupiter.core.testing.workspace_failures import FailsForOneWorkspace
+from jupiter.core.testing.world import World
 from jupiter.core.users.root import User
 from jupiter.framework.base.entity_id import EntityId
 
@@ -121,3 +125,16 @@ def test_gen_skips_a_workspace_whose_access_is_read_only(
     run_in_licensing_world(scenario)
 
     assert generated == ["paying"]
+
+
+async def test_a_workspace_that_fails_is_skipped_and_the_others_go_on(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its error is logged, and the next workspace is still generated."""
+    _, bobs = await world.sign_up(EmailAddress("bob@example.com"), name="Bob")
+    service = FailsForOneWorkspace(failing=world.workspace_ref_id)
+    monkeypatch.setattr("jupiter.core.gen.use_case.do_all.GenService", service)
+
+    await world.execute(GenDoAllUseCase, GenDoAllArgs())
+
+    assert service.done == [bobs]

@@ -2,7 +2,10 @@
 
 import logging
 
-from jupiter.core.auth.sub.apple.oauth_client import AppleRefreshTokenRevokedError
+from jupiter.core.auth.sub.apple.oauth_client import (
+    AppleOauthClient,
+    AppleRefreshTokenRevokedError,
+)
 from jupiter.core.auth.sub.apple.root import (
     AuthApple,
     AuthAppleNotFoundError,
@@ -59,56 +62,78 @@ class SyncAppleUserDataDoAllUseCase(
                 if linked_user is not None:
                     apple_users.append(linked_user)
 
+        failed = 0
         for user in apple_users:
-            async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-                try:
-                    auth_apple = await uow.get_for(AuthApple).load_by_parent(
-                        user.ref_id
-                    )
-                except AuthAppleNotFoundError:
-                    LOGGER.error(
-                        "sync_apple_user_data_do_all skipping user ref_id=%s: "
-                        "no AuthApple record",
-                        user.ref_id,
-                    )
-                    continue
+            # One user's failure is theirs alone: their changes are rolled back,
+            # and the others are still checked.
+            try:
+                await self._sync_user(context, apple_oauth_client, user)
+            except Exception:
+                failed += 1
+                LOGGER.exception(
+                    "sync_apple_user_data_do_all failed for user ref_id=%s; "
+                    "skipping and continuing with remaining users",
+                    user.ref_id,
+                )
 
-                if auth_apple.refresh_token_expired:
-                    LOGGER.warning(
-                        "sync_apple_user_data_do_all skipping user ref_id=%s: "
-                        "refresh token expired",
-                        user.ref_id,
-                    )
-                    continue
+        LOGGER.info(
+            "sync_apple_user_data_do_all finished user_count=%d failed=%d",
+            len(apple_users),
+            failed,
+        )
 
-                try:
-                    rotated_refresh_token = (
-                        await apple_oauth_client.validate_refresh_token(
-                            auth_apple.refresh_token
-                        )
-                    )
-                except AppleRefreshTokenRevokedError:
-                    auth_apple = auth_apple.revoke_refresh_token(
-                        context.domain_context,
-                        apple_oauth_client.cleared_refresh_token(),
-                    )
-                    await uow.get_for(AuthApple).save(auth_apple)
-                    LOGGER.info(
-                        "sync_apple_user_data_do_all revoked refresh token for "
-                        "user ref_id=%s",
-                        user.ref_id,
-                    )
-                    continue
+    async def _sync_user(
+        self,
+        context: JupiterBackgroundMutationContext,
+        apple_oauth_client: AppleOauthClient,
+        user: User,
+    ) -> None:
+        """Check one user's refresh token, and store it if Apple rotated it."""
+        async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+            try:
+                auth_apple = await uow.get_for(AuthApple).load_by_parent(user.ref_id)
+            except AuthAppleNotFoundError:
+                LOGGER.error(
+                    "sync_apple_user_data_do_all skipping user ref_id=%s: "
+                    "no AuthApple record",
+                    user.ref_id,
+                )
+                return
 
-                if rotated_refresh_token is not None:
-                    auth_apple = auth_apple.update_refresh_token(
-                        context.domain_context,
-                        rotated_refresh_token,
-                    )
-                    await uow.get_for(AuthApple).save(auth_apple)
+            if auth_apple.refresh_token_expired:
+                LOGGER.warning(
+                    "sync_apple_user_data_do_all skipping user ref_id=%s: "
+                    "refresh token expired",
+                    user.ref_id,
+                )
+                return
 
+            try:
+                rotated_refresh_token = await apple_oauth_client.validate_refresh_token(
+                    auth_apple.refresh_token
+                )
+            except AppleRefreshTokenRevokedError:
+                auth_apple = auth_apple.revoke_refresh_token(
+                    context.domain_context,
+                    apple_oauth_client.cleared_refresh_token(),
+                )
+                await uow.get_for(AuthApple).save(auth_apple)
                 LOGGER.info(
-                    "sync_apple_user_data_do_all validated refresh token for "
+                    "sync_apple_user_data_do_all revoked refresh token for "
                     "user ref_id=%s",
                     user.ref_id,
                 )
+                return
+
+            if rotated_refresh_token is not None:
+                auth_apple = auth_apple.update_refresh_token(
+                    context.domain_context,
+                    rotated_refresh_token,
+                )
+                await uow.get_for(AuthApple).save(auth_apple)
+
+            LOGGER.info(
+                "sync_apple_user_data_do_all validated refresh token for "
+                "user ref_id=%s",
+                user.ref_id,
+            )

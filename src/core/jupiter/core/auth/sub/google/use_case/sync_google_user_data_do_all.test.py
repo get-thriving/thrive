@@ -23,6 +23,7 @@ from jupiter.framework.base.entity_id import EntityId
 _T_1 = "t-1"
 _T_2 = "t-2"
 _T_REVOKED = "t-revoked"
+_T_LINUS = "t-linus"
 
 
 _GRACE = google_user_info(
@@ -153,6 +154,50 @@ async def test_a_revoked_token_is_cleared_and_the_others_go_on(
     assert revoked.refresh_token_expired
     assert google_refresh_token_plain(revoked.refresh_token) == ""
     assert user.name == UserName("Grace R.")
+
+
+async def test_a_user_who_fails_is_rolled_back_and_the_others_go_on(
+    make_world: MakeWorld,
+) -> None:
+    """Google moved Grace to an address another user has, which can't be saved."""
+    client = FakeGoogleOauthClient()
+    async with make_world(
+        global_properties=oauth_properties(), google_oauth_client=client
+    ) as world:
+        ada = await world.user()
+        grace = await signed_up_with_google(world, client, _GRACE)
+        linus = await signed_up_with_google(
+            world,
+            client,
+            google_user_info(
+                subject="s-linus",
+                email="linus@example.com",
+                name="Linus",
+                refresh_token=_T_LINUS,
+            ),
+        )
+        client.profiles[_T_1] = google_user_info(
+            subject="s-grace",
+            email=ada.email_address.the_address,
+            name="Grace",
+            refresh_token=_T_2,
+        )
+        client.profiles[_T_LINUS] = google_user_info(
+            subject="s-linus",
+            email="linus@example.com",
+            name="Linus T.",
+            refresh_token=None,
+        )
+
+        await _sync(world)
+
+        graces_auth = await _auth(world, grace)
+        graces = await _user(world, grace)
+        linuses = await _user(world, linus)
+
+    assert google_refresh_token_plain(graces_auth.refresh_token) == _T_1
+    assert graces.email_address == EmailAddress("grace@example.com")
+    assert linuses.name == UserName("Linus T.")
 
 
 async def test_a_deployment_without_google_skips_it(make_world: MakeWorld) -> None:

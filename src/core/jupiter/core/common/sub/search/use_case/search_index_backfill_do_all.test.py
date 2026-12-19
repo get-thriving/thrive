@@ -3,12 +3,16 @@
 import dataclasses
 from typing import Any
 
+import pytest
 from jupiter.core.apps.chores.name import ChoreName
+from jupiter.core.apps.chores.testing.builders import chore_create_args
+from jupiter.core.apps.chores.use_case.create import ChoreCreateUseCase
 from jupiter.core.apps.chores.use_case.update import ChoreUpdateArgs, ChoreUpdateUseCase
 from jupiter.core.apps.smart_lists.testing.builders import (
     a_smart_list,
     a_smart_list_item,
 )
+from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.common.sub.search.entity_indexing_record import (
     SearchEntityIndexingRecord,
 )
@@ -20,6 +24,7 @@ from jupiter.core.common.sub.search.testing.builders import (
     search_domain_ref_id,
     search_for,
 )
+from jupiter.core.common.sub.search.use_case import search_index_backfill_do_all
 from jupiter.core.common.sub.search.use_case.search_index_backfill_do_all import (
     SearchIndexBackfillDoAllArgs,
     SearchIndexBackfillDoAllUseCase,
@@ -149,3 +154,32 @@ async def test_what_is_indexed_but_gone_is_taken_out(world: World) -> None:
     await _backfill(world)
 
     assert await _record(world, "Chore", EntityId("999")) is None
+
+
+async def test_a_workspace_that_fails_is_skipped_and_the_others_go_on(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its error is logged, and the next workspace is still indexed."""
+    bob, bobs = await world.sign_up(EmailAddress("bob@example.com"), name="Bob")
+    await a_chore_named(world, "Books")
+    await world.execute(
+        ChoreCreateUseCase, chore_create_args(name=ChoreName("Comics")), as_user=bob
+    )
+    load = search_index_backfill_do_all._load_workspace_summaries_for_entity_tag
+
+    async def load_or_fail(uow: Any, workspace: Any, tag: Any) -> Any:
+        if workspace.ref_id == world.workspace_ref_id:
+            raise RuntimeError("Bad data")
+        return await load(uow, workspace, tag)
+
+    monkeypatch.setattr(
+        search_index_backfill_do_all,
+        "_load_workspace_summaries_for_entity_tag",
+        load_or_fail,
+    )
+
+    await _backfill(world)
+
+    assert names_in(await search_for(world, "Books")) == []
+    found = await search_for(world, "Comics", user_ref_id=bob, workspace_ref_id=bobs)
+    assert names_in(found) == ["Comics"]

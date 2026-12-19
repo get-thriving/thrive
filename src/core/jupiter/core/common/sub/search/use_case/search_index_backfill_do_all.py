@@ -325,98 +325,110 @@ class SearchIndexBackfillDoAllUseCase(
         )
         total_indexed = 0
         total_removed = 0
+        failed = 0
 
         for workspace in workspaces:
             LOGGER.info(
                 "search_index_backfill workspace ref_id=%s",
                 workspace.ref_id.as_int(),
             )
-            for tag in NamedEntityTag:
-                entity_type = tag.value
-                async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-                    search_domain = await uow.get_for(SearchDomain).load_by_parent(
-                        workspace.ref_id
-                    )
-                    summaries = await _load_workspace_summaries_for_entity_tag(
-                        uow, workspace, tag
-                    )
-                async with (
-                    self._ports.search_indexing_storage_engine.get_unit_of_work() as iuow
-                ):
-                    map_rows = await iuow.search_entity_indexing_record_repository.find_all_for_search_domain_entity_type(
-                        search_domain.ref_id,
-                        entity_type,
-                    )
-                by_id = {r.entity_ref_id: r for r in map_rows}
-                summary_by_id = {s.ref_id: s for s in summaries}
-
-                indexed_here = 0
-                for s in summaries:
-                    row = by_id.get(s.ref_id)
-                    if (
-                        row is None
-                        or s.last_modified_time > row.last_modified_time
-                        or row.index_method_version < INDEX_METHOD_VERSION
+            try:
+                for tag in NamedEntityTag:
+                    entity_type = tag.value
+                    async with (
+                        self._ports.domain_storage_engine.get_unit_of_work() as uow
                     ):
-                        async with (
-                            self._ports.domain_storage_engine.get_unit_of_work() as uow
-                        ):
-                            visible_to = await reader_user_ref_ids_service.do_it(
-                                uow,
-                                EntityLink.std(entity_type, s.ref_id),
-                            )
-                        object_id = await index_service.index(
-                            workspace.ref_id,
+                        search_domain = await uow.get_for(SearchDomain).load_by_parent(
+                            workspace.ref_id
+                        )
+                        summaries = await _load_workspace_summaries_for_entity_tag(
+                            uow, workspace, tag
+                        )
+                    async with (
+                        self._ports.search_indexing_storage_engine.get_unit_of_work() as iuow
+                    ):
+                        map_rows = await iuow.search_entity_indexing_record_repository.find_all_for_search_domain_entity_type(
                             search_domain.ref_id,
                             entity_type,
-                            s.ref_id,
-                            visible_to,
                         )
+                    by_id = {r.entity_ref_id: r for r in map_rows}
+                    summary_by_id = {s.ref_id: s for s in summaries}
+
+                    indexed_here = 0
+                    for s in summaries:
+                        row = by_id.get(s.ref_id)
+                        if (
+                            row is None
+                            or s.last_modified_time > row.last_modified_time
+                            or row.index_method_version < INDEX_METHOD_VERSION
+                        ):
+                            async with (
+                                self._ports.domain_storage_engine.get_unit_of_work() as uow
+                            ):
+                                visible_to = await reader_user_ref_ids_service.do_it(
+                                    uow,
+                                    EntityLink.std(entity_type, s.ref_id),
+                                )
+                            object_id = await index_service.index(
+                                workspace.ref_id,
+                                search_domain.ref_id,
+                                entity_type,
+                                s.ref_id,
+                                visible_to,
+                            )
+                            LOGGER.info(
+                                "Indexing %s:%s => %s time=%s",
+                                tag,
+                                s.ref_id,
+                                object_id,
+                                s.last_modified_time.value,
+                            )
+
+                            indexed_here += 1
+
+                    removed_here = 0
+                    for row in map_rows:
+                        if row.entity_ref_id not in summary_by_id:
+                            await index_service.remove(
+                                workspace_ref_id=workspace.ref_id,
+                                search_domain_ref_id=search_domain.ref_id,
+                                entity_type=row.entity_type,
+                                entity_ref_id=row.entity_ref_id,
+                            )
+                            LOGGER.info(
+                                "Removing %s:%s => %s time=%s",
+                                row.entity_type,
+                                row.entity_ref_id,
+                                row.object_id,
+                                row.last_modified_time.value,
+                            )
+
+                            removed_here += 1
+
+                    total_indexed += indexed_here
+                    total_removed += removed_here
+                    if indexed_here > 0 or removed_here > 0:
                         LOGGER.info(
-                            "Indexing %s:%s => %s time=%s",
-                            tag,
-                            s.ref_id,
-                            object_id,
-                            s.last_modified_time.value,
+                            "search_index_backfill tag=%s ref_id=%s "
+                            "summaries=%d map_rows=%d indexed=%d removed=%d",
+                            entity_type,
+                            workspace.ref_id.as_int(),
+                            len(summaries),
+                            len(map_rows),
+                            indexed_here,
+                            removed_here,
                         )
-
-                        indexed_here += 1
-
-                removed_here = 0
-                for row in map_rows:
-                    if row.entity_ref_id not in summary_by_id:
-                        await index_service.remove(
-                            workspace_ref_id=workspace.ref_id,
-                            search_domain_ref_id=search_domain.ref_id,
-                            entity_type=row.entity_type,
-                            entity_ref_id=row.entity_ref_id,
-                        )
-                        LOGGER.info(
-                            "Removing %s:%s => %s time=%s",
-                            row.entity_type,
-                            row.entity_ref_id,
-                            row.object_id,
-                            row.last_modified_time.value,
-                        )
-
-                        removed_here += 1
-
-                total_indexed += indexed_here
-                total_removed += removed_here
-                if indexed_here > 0 or removed_here > 0:
-                    LOGGER.info(
-                        "search_index_backfill tag=%s ref_id=%s "
-                        "summaries=%d map_rows=%d indexed=%d removed=%d",
-                        entity_type,
-                        workspace.ref_id.as_int(),
-                        len(summaries),
-                        len(map_rows),
-                        indexed_here,
-                        removed_here,
-                    )
+            except Exception:
+                failed += 1
+                LOGGER.exception(
+                    "search_index_backfill failed for workspace ref_id=%s; "
+                    "skipping and continuing with remaining workspaces",
+                    workspace.ref_id,
+                )
 
         LOGGER.info(
-            "search_index_backfill finished indexed=%d removed=%d",
+            "search_index_backfill finished indexed=%d removed=%d failed=%d",
             total_indexed,
             total_removed,
+            failed,
         )

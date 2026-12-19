@@ -106,6 +106,29 @@ async def test_a_revoked_token_is_cleared_and_the_others_go_on(
     assert apple_refresh_token_plain(bobs.refresh_token) == _T_BOB_2
 
 
+async def test_a_user_who_fails_is_skipped_and_the_others_go_on(
+    make_world: MakeWorld,
+) -> None:
+    """Their token is checked again the next day."""
+    client = FakeAppleOauthClient()
+    async with make_world(
+        global_properties=oauth_properties(), apple_oauth_client=client
+    ) as world:
+        bob, _ = await world.sign_up(EmailAddress("bob@example.com"), name="Bob")
+        linked = await link_apple(world, subject="s-ada", refresh_token=_T_1)
+        await link_apple(world, bob, subject="s-bob", refresh_token=_T_BOB)
+        client.broken.add(_T_1)
+        client.rotations[_T_BOB] = _T_BOB_2
+
+        await _sync(world)
+
+        adas = await _auth(world, world.user_ref_id)
+        bobs = await _auth(world, bob)
+
+    assert adas == linked
+    assert apple_refresh_token_plain(bobs.refresh_token) == _T_BOB_2
+
+
 async def test_a_deployment_without_apple_skips_it(make_world: MakeWorld) -> None:
     """It only signs in with a password, whatever records are left."""
     client = FakeAppleOauthClient()

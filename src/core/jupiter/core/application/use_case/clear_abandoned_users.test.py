@@ -89,12 +89,17 @@ def _reset() -> None:
 
 
 def _run_cron(
-    users: list[User], links: list[UserWorkspaceLink], now_after_days: int
+    users: list[User],
+    links: list[UserWorkspaceLink],
+    now_after_days: int,
+    failing_to_destroy: frozenset[EntityId] = frozenset(),
 ) -> list[EntityId]:
     """Run the cron, giving the ref ids of the users it destroyed."""
     destroyed: list[EntityId] = []
 
     async def destroyer(ctx: Any, uow: Any, entity_type: Any, ref_id: EntityId) -> None:
+        if ref_id in failing_to_destroy:
+            raise RuntimeError("Bad data")
         destroyed.append(ref_id)
 
     class _Service:
@@ -199,3 +204,18 @@ def test_abandoned_user_removed_is_not_cleaned_up() -> None:
 
     assert destroyed == [EntityId("1")]
     assert _CloseService.cleaned == []
+
+
+def test_a_user_that_cannot_be_removed_does_not_stop_the_others() -> None:
+    """Its error is logged, and it is tried again the next day."""
+    first = local_user("1")
+    second = local_user("2")
+
+    destroyed = _run_cron(
+        [first, second],
+        [],
+        now_after_days=20,
+        failing_to_destroy=frozenset({first.ref_id}),
+    )
+
+    assert destroyed == [EntityId("2")]

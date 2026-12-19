@@ -125,6 +125,7 @@ async def search_for(
     query: str,
     *,
     user_ref_id: EntityId | None = None,
+    workspace_ref_id: EntityId | None = None,
     limit: int = 10,
     offset: int = 0,
     include_archived: bool = False,
@@ -143,7 +144,7 @@ async def search_for(
     async with world.ports.search_storage_engine.get_unit_of_work() as uow:
         return await uow.search_repository.search(
             user_ref_id or world.user_ref_id,
-            world.workspace_ref_id,
+            workspace_ref_id or world.workspace_ref_id,
             SearchQuery(query),
             SearchLimit(limit),
             SearchOffset(offset),
