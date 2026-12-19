@@ -32,25 +32,22 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 
 def build_event_table(entity_table: Table, metadata: MetaData) -> Table:
-    """Construct a standard events table for a given entity table."""
+    """Construct a standard events table for a given entity table.
+
+    Every entity shares the one table. Its key is the migration's: an event is
+    one entity's, at one version, so two entities of different types with the
+    same id do not overwrite each other's events.
+    """
     return Table(
         "mutation_entity_event",
         metadata,
-        Column(
-            "entity_type",
-            String(48),
-            nullable=False,
-        ),
-        Column(
-            "entity_ref_id",
-            Integer,
-            primary_key=True,
-        ),
-        Column("entity_version", Integer, nullable=False),
-        Column("kind", String(16), nullable=False),
+        Column("entity_type", String(48), primary_key=True),
+        Column("entity_ref_id", Integer, primary_key=True),
+        Column("entity_version", Integer, primary_key=True),
+        Column("kind", String(16), primary_key=True),
         Column("name", String(128), primary_key=True),
-        Column("trace_id", String(64), nullable=False),
-        Column("mutation_id", String(64), nullable=False),
+        Column("trace_id", String(64), primary_key=True),
+        Column("mutation_id", String(64), primary_key=True),
         Column("timestamp", DateTime, primary_key=True),
         Column("session_index", Integer, primary_key=True),
         Column("source", String(128), nullable=False),
