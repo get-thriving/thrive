@@ -70,7 +70,7 @@ class RecurringTaskPeriod(EnumValue):
         """Compare this with another."""
         if not isinstance(other, RecurringTaskPeriod):
             raise Exception(
-                f"Cannot compare an entity id with {other.__class__.__name__}",
+                f"Cannot compare a period with {other.__class__.__name__}",
             )
 
         all_values = self.get_all_values()

@@ -13,7 +13,10 @@ def infer_sync_targets_for_enabled_features(
 ) -> list[SyncTarget]:
     """Filter and complete a set of sources according to the enabled features."""
     # Keep in sync with ts:webui:inferSyncTargetsForEnabledFeatures
-    all_sync_targets = sync_targets or [s for s in SyncTarget]
+    # None is every target. An empty list is none, as in the WebUI's.
+    all_sync_targets = (
+        list(sync_targets) if sync_targets is not None else list(SyncTarget)
+    )
     inferred_sync_targets: list[SyncTarget] = []
     for sync_target in all_sync_targets:
         if sync_target is SyncTarget.TODO_TASKS and workspace.is_feature_available(
