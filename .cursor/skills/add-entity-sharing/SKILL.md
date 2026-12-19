@@ -46,7 +46,10 @@ Sharing Progress:
   cascade, add a `RefreshAccessForEntityService` and register it in
   `REFRESH_ACCESS_FOR_ENTITY_SERVICES` in that same file.
 - Create must grant `OWNER` (via `JupiterCreateCrownEntityUseCase` /
-  `create_entity`).
+  `create_entity`). The writer gives it to the owner of the closest shared
+  ancestor when a collaborator makes a child (ADR 0011); a child that hangs
+  off its share root by a plain id field, as docs do off directories, must
+  pass that owner itself.
 - Load/find/update/archive/remove should already use
   `Jupiter*CrownEntityUseCase` bases (READER for load/find, WRITER for
   mutations). If not, migrate them.
