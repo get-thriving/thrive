@@ -85,6 +85,7 @@ Current topics include (non-exhaustive; browse the directory):
 | 0024 | Commerce and licensing (trial, read-only, signed licenses, Stripe) |
 | 0025 | The code is under the Elastic License 2.0; nothing shipped may be GPL or AGPL |
 | 0026 | Error tracking and structured logging (what must reach Sentry) |
+| 0027 | Inline edit and explicit sync (proposed) |
 
 ## Code layout
 
