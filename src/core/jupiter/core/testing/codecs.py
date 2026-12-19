@@ -8,7 +8,7 @@ as the storage does, so a test also checks the value has codecs at all.
 from typing import TypeVar
 
 from jupiter.core.testing.world import realm_codec_registry
-from jupiter.framework.realm.realm import DomainThing, RealmThing
+from jupiter.framework.realm.realm import DomainThing, Realm, RealmThing
 
 _T = TypeVar("_T", bound=DomainThing)
 
@@ -26,3 +26,13 @@ def read(value_type: type[_T], raw: RealmThing) -> _T:
 def stored_and_read_back(value: _T) -> _T:
     """A value, stored and read again."""
     return read(type(value), stored(value))
+
+
+def encoded_in(value: DomainThing, realm: type[Realm]) -> RealmThing:
+    """What a realm other than the database gets for a value, the web say."""
+    return realm_codec_registry().get_encoder(type(value), realm).encode(value)
+
+
+def decoded_in(value_type: type[_T], raw: RealmThing, realm: type[Realm]) -> _T:
+    """A value, read from what a realm other than the database sent."""
+    return realm_codec_registry().get_decoder(value_type, realm).decode(raw)

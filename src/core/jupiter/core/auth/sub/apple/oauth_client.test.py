@@ -1,4 +1,4 @@
-"""Tests for Apple ID token claims, redirect state, and the client-secret JWT."""
+"""Tests for the Apple OAuth client."""
 
 import asyncio
 
@@ -7,19 +7,8 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
-from jupiter.core.auth.sub.apple.apple_oauth_redirect_state import (
-    AppleOauthRedirectState,
-    AppleOauthRedirectStateWebDecoder,
-    AppleOauthRedirectStateWebEncoder,
-)
-from jupiter.core.auth.sub.apple.id_token_claims import AppleIdTokenClaims
 from jupiter.core.auth.sub.apple.oauth_client import AppleOauthClient
-from jupiter.core.auth.sub.apple.user_info import AppleUserInfo
-from jupiter.core.common.email_address import EmailAddress
-from jupiter.core.common.system_url import SystemUrl
-from jupiter.core.users.name import UserName
 from jupiter.framework.errors import InputValidationError
-from jupiter.framework.realm.realm import WebRealm
 from jupiter.framework.realm.standard import ModuleExplorerRealmCodecRegistry
 
 _TEAM_ID = "TEAMID123"
@@ -32,73 +21,6 @@ _NATIVE_CLIENT_ID = "com.example.thrive"
 def realm_codec_registry() -> ModuleExplorerRealmCodecRegistry:
     """Codec registry covering the core package."""
     return ModuleExplorerRealmCodecRegistry.build_from_module_root(jupiter.core)
-
-
-def test_id_token_claims_accept_string_email_verified(
-    realm_codec_registry: ModuleExplorerRealmCodecRegistry,
-) -> None:
-    """Apple sometimes returns email_verified and is_private_email as strings."""
-    claims = realm_codec_registry.get_decoder(AppleIdTokenClaims, WebRealm).decode(
-        {
-            "sub": "001234.abcdef",
-            "email": "ada@privaterelay.appleid.com",
-            "email_verified": "true",
-            "is_private_email": "true",
-        }
-    )
-
-    assert isinstance(claims, AppleIdTokenClaims)
-    assert claims.email_verified is True
-    assert claims.is_private_email is True
-    assert claims.sub.the_value == "001234.abcdef"
-
-
-def test_id_token_claims_allow_missing_private_email(
-    realm_codec_registry: ModuleExplorerRealmCodecRegistry,
-) -> None:
-    """is_private_email is optional on the ID token."""
-    claims = realm_codec_registry.get_decoder(AppleIdTokenClaims, WebRealm).decode(
-        {
-            "sub": "001234.abcdef",
-            "email": "ada@example.com",
-            "email_verified": False,
-        }
-    )
-
-    assert isinstance(claims, AppleIdTokenClaims)
-    assert claims.email_verified is False
-    assert claims.is_private_email is None
-
-
-def test_missing_first_sign_in_name_falls_back_to_email_local_part() -> None:
-    """Apple omits the name after the first authorisation."""
-    email = EmailAddress("ada.lovelace@example.com")
-
-    assert AppleUserInfo.user_name_from_apple_user_json(None, email) == UserName(
-        "ada.lovelace"
-    )
-    assert AppleUserInfo.user_name_from_apple_user_json(
-        '{"name":{"firstName":"Ada","lastName":"Lovelace"},"email":"ada@example.com"}',
-        email,
-    ) == UserName("Ada Lovelace")
-
-
-def test_redirect_state_round_trip() -> None:
-    """Encoded OAuth state decodes back to the same callback URLs."""
-    state = AppleOauthRedirectState.new(
-        SystemUrl(
-            "https://app.example.com/app/lifecycle/init/apple/create-or-login-user"
-        ),
-        SystemUrl("https://app.example.com/app/lifecycle/login/local/login"),
-    )
-
-    encoded = AppleOauthRedirectStateWebEncoder().encode(state)
-    assert isinstance(encoded, str)
-    decoded = AppleOauthRedirectStateWebDecoder().decode(encoded)
-
-    assert decoded.nonce == state.nonce
-    assert decoded.callback_success_url == state.callback_success_url
-    assert decoded.callback_failure_url == state.callback_failure_url
 
 
 def test_client_secret_jwt_claims(

@@ -35,7 +35,7 @@ class PasswordNewPlain(SecretValue):
 
         if len(password_raw) < _PASSWORD_MIN_LENGTH:
             raise InputValidationError(
-                f"Expected password to be longer than {_PASSWORD_MIN_LENGTH} characters"
+                f"Expected password to be at least {_PASSWORD_MIN_LENGTH} characters long"
             )
         return PasswordNewPlain(password_raw)
 
