@@ -1021,7 +1021,6 @@ export type { SubscriptionLoadArgs } from './models/SubscriptionLoadArgs';
 export type { SubscriptionLoadResult } from './models/SubscriptionLoadResult';
 export { SubscriptionStatus } from './models/SubscriptionStatus';
 export type { SubscriptionSummary } from './models/SubscriptionSummary';
-export type { SuggestedDate } from './models/SuggestedDate';
 export type { SyncAppleUserDataDoAllArgs } from './models/SyncAppleUserDataDoAllArgs';
 export type { SyncGoogleUserDataDoAllArgs } from './models/SyncGoogleUserDataDoAllArgs';
 export type { SyncSubscriptionsArgs } from './models/SyncSubscriptionsArgs';

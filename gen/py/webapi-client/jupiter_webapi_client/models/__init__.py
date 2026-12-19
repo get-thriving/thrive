@@ -1193,7 +1193,6 @@ from .subscription_load_args import SubscriptionLoadArgs
 from .subscription_load_result import SubscriptionLoadResult
 from .subscription_status import SubscriptionStatus
 from .subscription_summary import SubscriptionSummary
-from .suggested_date import SuggestedDate
 from .sync_apple_user_data_do_all_args import SyncAppleUserDataDoAllArgs
 from .sync_google_user_data_do_all_args import SyncGoogleUserDataDoAllArgs
 from .sync_subscriptions_args import SyncSubscriptionsArgs
@@ -2685,7 +2684,6 @@ __all__ = (
     "SubscriptionLoadResult",
     "SubscriptionStatus",
     "SubscriptionSummary",
-    "SuggestedDate",
     "SyncAppleUserDataDoAllArgs",
     "SyncGoogleUserDataDoAllArgs",
     "SyncSubscriptionsArgs",

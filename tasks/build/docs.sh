@@ -26,7 +26,9 @@ export NO_MKDOCS_2_WARNING=true
 
 log info "Building documentation"
 
-(cd src/docs && uv sync --active)
+# Install what the docs need, and leave the rest of the shared environment be:
+# locally it also holds the other packages, which an exact sync would remove.
+(cd src/docs && uv sync --active --inexact)
 
 mkdocs build --config-file src/docs/mkdocs.yml --site-dir ../../.build-cache/docs --clean
 
