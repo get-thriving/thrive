@@ -1431,11 +1431,15 @@ class CalendarLoadForDateAndPeriodService:
                 if te.start_date >= subschedule.first_day
                 and te.start_date <= subschedule.end_day
             )
+            # An event covers its start day and the days after it, as many as
+            # its duration. Its end date is the day after the last, so it is
+            # not one of them.
             schedule_event_full_days_cnt = sum(
                 1
                 for te in stream_full_days_time_events
                 if te.start_date <= subschedule.end_day
-                and te.end_date >= subschedule.first_day
+                and te.start_date.add_days(te.duration_days - 1)
+                >= subschedule.first_day
             )
 
             per_subperiod.append(
