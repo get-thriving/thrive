@@ -164,6 +164,8 @@ class HabitUpdateUseCase(
                     Aspect,
                     new_aspect_ref_id,
                 )
+                if aspect_changing:
+                    await self.check_in_same_workspace(uow, habit, aspect)
 
                 # A chapter or goal that is kept must still be of the aspect it
                 # moves to.
@@ -195,6 +197,7 @@ class HabitUpdateUseCase(
             stack = await self.load_entity(
                 uow, context.user.ref_id, HabitStack, new_stack_ref_id
             )
+            await self.check_in_same_workspace(uow, habit, stack)
             if stack.period != habit.gen_params.period:
                 raise InputValidationError("Habit period must match the stack period")
 

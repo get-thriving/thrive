@@ -113,6 +113,8 @@ class HabitStackUpdateUseCase(
                     Aspect,
                     new_aspect_ref_id,
                 )
+                if aspect_changing:
+                    await self.check_in_same_workspace(uow, habit_stack, aspect)
 
                 # A chapter or goal that is kept must still be of the aspect it
                 # moves to.
@@ -163,6 +165,14 @@ class HabitStackUpdateUseCase(
                 if len(habits) != len(habit_ref_ids):
                     raise InputValidationError("Some habits could not be found")
                 for habit in habits:
+                    if (
+                        habit.habit_collection.ref_id
+                        != habit_stack.habit_collection.ref_id
+                    ):
+                        raise InputValidationError(
+                            f"Habit '{habit.name}' is not in the workspace of the "
+                            "stack"
+                        )
                     if habit.gen_params.period != habit_stack.period:
                         raise InputValidationError(
                             f"Habit '{habit.name}' does not match the stack period"

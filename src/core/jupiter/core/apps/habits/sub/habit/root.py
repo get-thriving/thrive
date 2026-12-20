@@ -1,8 +1,6 @@
 """A habit."""
 
-from jupiter.core.apps.habits.repeats_strategy import (
-    HabitRepeatsStrategy,
-)
+from jupiter.core.apps.habits.repeats_strategy import HabitRepeatsStrategy
 from jupiter.core.apps.habits.streak_mark import HabitStreakMark
 from jupiter.core.apps.habits.sub.habit.name import HabitName
 from jupiter.core.apps.habits.sub.streak_inactive_period.root import (
@@ -11,6 +9,7 @@ from jupiter.core.apps.habits.sub.streak_inactive_period.root import (
 from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.scheduling_params import SchedulingParams
+from jupiter.core.common.sub.contacts.sub.link.root import ContactLink
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.locations.sub.link.root import LocationLink
 from jupiter.core.common.sub.notes.root import Note
@@ -65,6 +64,9 @@ class Habit(LeafEntity):
         owner=IsEntityLinkStd(NamedEntityTag.HABIT.value),
     )
     tag_link = OwnsAtMostOne(TagLink, owner=IsEntityLinkStd(NamedEntityTag.HABIT.value))
+    contact_link = OwnsAtMostOne(
+        ContactLink, owner=IsEntityLinkStd(NamedEntityTag.HABIT.value)
+    )
     location_link = OwnsAtMostOne(
         LocationLink, owner=IsEntityLinkStd(NamedEntityTag.HABIT.value)
     )

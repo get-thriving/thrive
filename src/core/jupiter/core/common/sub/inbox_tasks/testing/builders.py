@@ -126,6 +126,47 @@ async def store_chore_task(
     return task
 
 
+async def store_habit_task(
+    world: World,
+    habit_ref_id: EntityId,
+    *,
+    at: Timestamp,
+    completed_at: Timestamp | None = None,
+) -> InboxTask:
+    """An inbox task of a habit, stored as made at a time, done at another if given."""
+    task = InboxTask.new_inbox_task_for_habit(
+        make_domain_context(at),
+        inbox_task_collection_ref_id=await inbox_task_collection_ref_id(world),
+        name=InboxTaskName(f"Habit {habit_ref_id}"),
+        is_key=False,
+        eisen=Eisen.REGULAR,
+        difficulty=Difficulty.EASY,
+        actionable_date=None,
+        due_date=ADate.from_str("2026-07-10"),
+        habit_ref_id=habit_ref_id,
+        recurring_task_timeline="2026",
+        recurring_task_repeat_index=0,
+        recurring_task_gen_right_now=at,
+        repeats_in_period_count=None,
+    )
+    async with world.uow() as uow:
+        task = await uow.get_for(InboxTask).create(task)
+        if completed_at is not None:
+            task = await uow.get_for(InboxTask).save(
+                task.update(
+                    make_domain_context(completed_at),
+                    name=UpdateAction.do_nothing(),
+                    status=UpdateAction.change_to(InboxTaskStatus.DONE),
+                    is_key=UpdateAction.do_nothing(),
+                    actionable_date=UpdateAction.do_nothing(),
+                    due_date=UpdateAction.do_nothing(),
+                    eisen=UpdateAction.do_nothing(),
+                    difficulty=UpdateAction.do_nothing(),
+                )
+            )
+    return task
+
+
 async def a_todo_task(
     world: World, name: str = "Buy milk", *, as_user: EntityId | None = None
 ) -> InboxTask:

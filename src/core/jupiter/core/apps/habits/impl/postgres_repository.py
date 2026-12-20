@@ -109,7 +109,7 @@ class PostgresHabitStreakMarkRepository(
         )
         if result.rowcount == 0:
             raise RecordNotFoundError(
-                f"Habit streak mark for habit {record.habit.ref_id} already exists",
+                f"Habit streak mark for habit {record.habit.ref_id} on {record.date} not found",
             )
         return record
 
@@ -125,7 +125,7 @@ class PostgresHabitStreakMarkRepository(
         )
         if result.rowcount == 0:
             raise RecordNotFoundError(
-                f"Habit streak mark for habit {key[0]} already exists",
+                f"Habit streak mark for habit {key[0]} on {key[1]} not found",
             )
 
     async def load_by_key_optional(
