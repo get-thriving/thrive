@@ -4,7 +4,7 @@ import abc
 import dataclasses
 import types
 import typing
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Iterable
 from datetime import date, datetime
 from typing import (
     Final,
@@ -115,6 +115,7 @@ class PostgresEntityRepository(PostgresRepository, abc.ABC, Generic[_EntityT]):
     _entity_type: type[_EntityT]
     _already_exists_err_cls: Final[type[Exception]]
     _not_found_err_cls: Final[type[Exception]]
+    _removal_listener: Callable[[DomainContext, Entity], Awaitable[None]] | None = None
 
     def __init__(
         self,
@@ -144,6 +145,12 @@ class PostgresEntityRepository(PostgresRepository, abc.ABC, Generic[_EntityT]):
         self._entity_type = entity_type
         self._already_exists_err_cls = already_exists_err_cls
         self._not_found_err_cls = not_found_err_cls
+
+    def report_removals_to(
+        self, listener: Callable[[DomainContext, Entity], Awaitable[None]]
+    ) -> None:
+        """Have each entity this repository removes be handed to the listener."""
+        self._removal_listener = listener
 
     async def create(self, entity: _EntityT) -> _EntityT:
         """Create an entity."""
@@ -238,7 +245,10 @@ class PostgresEntityRepository(PostgresRepository, abc.ABC, Generic[_EntityT]):
             entity_type_name,
             ref_id,
         )
-        return self._row_to_entity(result)
+        removed = self._row_to_entity(result)
+        if self._removal_listener is not None:
+            await self._removal_listener(ctx, removed)
+        return removed
 
     async def load_by_id(
         self,

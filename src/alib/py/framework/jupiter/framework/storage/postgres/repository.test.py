@@ -370,9 +370,8 @@ async def test_creation_and_changes_are_kept_as_events(
         assert isinstance(repo, PostgresEntityRepository)
         rows = (
             await repo._connection.execute(
-                repo._event_table.select().where(
-                    repo._event_table.c.entity_type == "Book"
-                )
+                repo._event_table.select()
+                .where(repo._event_table.c.entity_type == "Book")
                 # Postgres gives rows back in no order unless asked for one.
                 .order_by(repo._event_table.c.entity_version)
             )

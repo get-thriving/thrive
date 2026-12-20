@@ -1,6 +1,7 @@
 """PostgreSQL storage engine generation code."""
 
-from collections.abc import AsyncIterator, Callable, Iterator
+import inspect
+from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from contextlib import asynccontextmanager
 from types import GenericAlias, ModuleType, TracebackType
 from typing import (
@@ -13,6 +14,7 @@ from typing import (
     overload,
 )
 
+from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
     CrownEntity,
     Entity,
@@ -32,6 +34,7 @@ from jupiter.framework.storage.postgres.repository import (
     PostgresStubEntityRepository,
     PostgresTrunkEntityRepository,
 )
+from jupiter.framework.storage.removal_hook import RemovalHook
 from jupiter.framework.storage.repository import (
     CrownEntityRepository,
     DomainStorageEngine,
@@ -68,6 +71,7 @@ class PostgresDomainUnitOfWork(DomainUnitOfWork):
         dict[type[Record], type[PostgresRecordRepository[Record, object]]]
     ]
     _repository_factories: Final[dict[type[Repository], type[PostgresRepository]]]
+    _removal_hooks: Final[Sequence[RemovalHook]]
 
     def __init__(
         self,
@@ -81,6 +85,7 @@ class PostgresDomainUnitOfWork(DomainUnitOfWork):
             type[Record], type[PostgresRecordRepository[Record, object]]
         ],
         repository_factories: dict[type[Repository], type[PostgresRepository]],
+        removal_hooks: Sequence[RemovalHook] = (),
     ) -> None:
         """Constructor."""
         self._realm_codec_registry = realm_codec_registry
@@ -89,6 +94,7 @@ class PostgresDomainUnitOfWork(DomainUnitOfWork):
         self._entity_repository_factories = entity_repository_factories
         self._record_repository_factories = record_repository_factories
         self._repository_factories = repository_factories
+        self._removal_hooks = removal_hooks
 
     def __enter__(self) -> "PostgresDomainUnitOfWork":
         """Enter the context."""
@@ -102,6 +108,16 @@ class PostgresDomainUnitOfWork(DomainUnitOfWork):
     ) -> None:
         """Exit context."""
 
+    async def _entity_removed(self, ctx: DomainContext, entity: Entity) -> None:
+        """Run the removal hooks for an entity just removed."""
+        for hook in self._removal_hooks:
+            await hook.entity_removed(ctx, self, entity)
+
+    def _watch_removals(self, repository: object) -> None:
+        """Have the hooks hear of the entities a repository removes."""
+        if self._removal_hooks and isinstance(repository, PostgresEntityRepository):
+            repository.report_removals_to(self._entity_removed)
+
     def get(self, repository_type: type[_RepositoryT]) -> _RepositoryT:
         """Retrieve a repository."""
         if repository_type not in self._repository_factories:
@@ -112,6 +128,7 @@ class PostgresDomainUnitOfWork(DomainUnitOfWork):
         repository = factory(
             self._realm_codec_registry, self._connection, self._metadata
         )
+        self._watch_removals(repository)
 
         return cast(_RepositoryT, repository)
 
@@ -157,6 +174,7 @@ class PostgresDomainUnitOfWork(DomainUnitOfWork):
         repository = factory(
             self._realm_codec_registry, self._connection, self._metadata
         )
+        self._watch_removals(repository)
 
         if issubclass(entity_type, RootEntity):
             return cast(
@@ -287,6 +305,7 @@ class PostgresDomainStorageEngine(DomainStorageEngine):
         dict[type[Record], type[PostgresRecordRepository[Record, object]]]
     ]
     _repository_factories: Final[dict[type[Repository], type[PostgresRepository]]]
+    _removal_hooks: Final[tuple[RemovalHook, ...]]
 
     def __init__(
         self,
@@ -299,6 +318,7 @@ class PostgresDomainStorageEngine(DomainStorageEngine):
             type[Record], type[PostgresRecordRepository[Record, object]]
         ],
         repository_factories: dict[type[Repository], type[PostgresRepository]],
+        removal_hooks: Sequence[RemovalHook] = (),
     ) -> None:
         """Constructor."""
         self._realm_codec_registry = realm_codec_registry
@@ -307,6 +327,7 @@ class PostgresDomainStorageEngine(DomainStorageEngine):
         self._entity_repository_factories = entity_repository_factories
         self._record_repository_factories = record_repository_factories
         self._repository_factories = repository_factories
+        self._removal_hooks = tuple(removal_hooks)
 
     async def initialize(self) -> None:
         """Initialize the storage engine."""
@@ -551,8 +572,23 @@ class PostgresDomainStorageEngine(DomainStorageEngine):
 
                 yield obj
 
+        def extract_removal_hooks(
+            the_module: ModuleType,
+        ) -> Iterator[RemovalHook]:
+            """Build the removal hooks a module defines."""
+            for _name, obj in the_module.__dict__.items():
+                if not (isinstance(obj, type) and issubclass(obj, RemovalHook)):
+                    continue
+                if obj.__module__ != the_module.__name__:
+                    # This is an import, and not a definition!
+                    continue
+                if inspect.isabstract(obj):
+                    continue
+                yield obj()
+
         entity_repository_factories = {}
         record_repository_factories = {}
+        removal_hooks: list[RemovalHook] = []
         repository_factories: dict[type[Repository], type[PostgresRepository]] = {}
 
         all_modules = find_all_modules(*module_roots)
@@ -599,6 +635,8 @@ class PostgresDomainStorageEngine(DomainStorageEngine):
                 repository_factories[abstract_record_repository_type] = (
                     concrete_record_repository_type
                 )
+
+            removal_hooks.extend(extract_removal_hooks(m))
 
             # extract all random repositories
             for (
@@ -649,6 +687,7 @@ class PostgresDomainStorageEngine(DomainStorageEngine):
             entity_repository_factories,
             record_repository_factories,
             repository_factories,
+            removal_hooks,
         )
 
     @asynccontextmanager
@@ -662,6 +701,7 @@ class PostgresDomainStorageEngine(DomainStorageEngine):
                 entity_repository_factories=self._entity_repository_factories,
                 record_repository_factories=self._record_repository_factories,
                 repository_factories=self._repository_factories,
+                removal_hooks=self._removal_hooks,
             )
 
 

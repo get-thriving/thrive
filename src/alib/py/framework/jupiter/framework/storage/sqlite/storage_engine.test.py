@@ -2,13 +2,16 @@
 
 import abc
 import types
-from typing import Generic, TypeVar
+from typing import ClassVar, Generic, TypeVar
 
 import pytest
 from jupiter.framework.base.entity_id import EntityId
-from jupiter.framework.entity import ParentLink, RootEntity, entity
+from jupiter.framework.context import DomainContext
+from jupiter.framework.entity import Entity, ParentLink, RootEntity, entity
 from jupiter.framework.record import Record, record
+from jupiter.framework.storage.removal_hook import RemovalHook
 from jupiter.framework.storage.repository import (
+    DomainUnitOfWork,
     LeafEntityRepository,
     RecordRepository,
     Repository,
@@ -32,6 +35,7 @@ from jupiter.framework.testing.sample.library import Library
 from jupiter.framework.testing.sample.review import Review
 from jupiter.framework.testing.sample.shelf import Shelf
 from jupiter.framework.testing.sample_builders import a_book
+from jupiter.framework.testing.sample_context import sample_ctx
 from jupiter.framework.testing.sample_world import SqliteSampleWorld
 from sqlalchemy import func, select
 
@@ -262,3 +266,92 @@ async def test_a_unit_of_work_is_its_own_context(
         assert isinstance(uow, SqliteDomainUnitOfWork)
         with uow as entered:
             assert entered is uow
+
+
+class _HeardRemovals(RemovalHook):
+    """Notes each removal, and what the unit of work still holds by then."""
+
+    heard: ClassVar[list[tuple[str, EntityId, int]]] = []
+
+    async def entity_removed(
+        self, ctx: DomainContext, uow: DomainUnitOfWork, entity: Entity
+    ) -> None:
+        """Note the removal and the books left on its shelf."""
+        assert isinstance(entity, Book)
+        left = await uow.get_for(Book).find_all(entity.parent_ref_id)
+        _HeardRemovals.heard.append((type(entity).__name__, entity.ref_id, len(left)))
+
+
+class _RefusesRemovals(RemovalHook):
+    """Fails each removal."""
+
+    async def entity_removed(
+        self, ctx: DomainContext, uow: DomainUnitOfWork, entity: Entity
+    ) -> None:
+        """Refuse it."""
+        raise RuntimeError("not this one")
+
+
+class _AbstractHook(RemovalHook, abc.ABC):
+    """Still abstract, so never built."""
+
+
+def _hooks_module(*hooks: type[RemovalHook]) -> types.ModuleType:
+    module = _module("sample_hooks", *hooks, _AbstractHook)
+    # Imported, not defined here: skipped.
+    module.__dict__["RemovalHook"] = RemovalHook
+    return module
+
+
+async def test_removal_hooks_hear_of_each_removal(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> None:
+    """In the unit of work, once the row is gone, by any way to the repository."""
+    _HeardRemovals.heard = []
+    engine = await _engine_with(
+        sqlite_sample_world, _repositories_module(), _hooks_module(_HeardRemovals)
+    )
+    shelf = await sqlite_sample_world.new_shelf()
+    dune = await sqlite_sample_world.new_book(shelf, "Dune")
+    emma = await sqlite_sample_world.new_book(shelf, "Emma")
+
+    async with engine.get_unit_of_work() as uow:
+        await uow.get_for(Book).remove(sample_ctx(), dune.ref_id)
+        await uow.get(BookRepository).remove(sample_ctx(), emma.ref_id)
+
+    assert _HeardRemovals.heard == [
+        ("Book", dune.ref_id, 1),
+        ("Book", emma.ref_id, 0),
+    ]
+
+
+async def test_a_failing_removal_hook_undoes_the_removal(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> None:
+    """Its work and the removal commit or roll back together."""
+    engine = await _engine_with(sqlite_sample_world, _hooks_module(_RefusesRemovals))
+    shelf = await sqlite_sample_world.new_shelf()
+    dune = await sqlite_sample_world.new_book(shelf, "Dune")
+
+    async def remove_it() -> None:
+        async with engine.get_unit_of_work() as uow:
+            await uow.get_for(Book).remove(sample_ctx(), dune.ref_id)
+
+    with pytest.raises(RuntimeError, match="not this one"):
+        await remove_it()
+
+    async with engine.get_unit_of_work() as uow:
+        assert await uow.get_for(Book).find_all(shelf.ref_id) == [dune]
+
+
+async def test_without_hooks_a_removal_is_just_a_removal(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> None:
+    """The engines built from the sample alone have none."""
+    shelf = await sqlite_sample_world.new_shelf()
+    dune = await sqlite_sample_world.new_book(shelf, "Dune")
+
+    async with sqlite_sample_world.uow() as uow:
+        removed = await uow.get_for(Book).remove(sample_ctx(), dune.ref_id)
+
+    assert removed == dune
