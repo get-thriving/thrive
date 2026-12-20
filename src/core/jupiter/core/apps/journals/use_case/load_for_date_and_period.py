@@ -9,9 +9,7 @@ from jupiter.core.apps.journals.stats import (
 )
 from jupiter.core.common import schedules
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.config import (
-    JupiterLoggedInReadonlyContext,
-)
+from jupiter.core.config import JupiterLoggedInReadonlyContext
 from jupiter.core.crown_entity_support import (
     JupiterFindCrownEntityArgs,
     JupiterFindCrownEntityUseCase,
@@ -20,9 +18,7 @@ from jupiter.core.features import WorkspaceFeature
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_name import EntityName
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    readonly_use_case,
-)
+from jupiter.framework.use_case import readonly_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -79,7 +75,7 @@ class JournalLoadForDateAndPeriodUseCase(
 
         all_journals = await uow.get(JournalRepository).find_all_in_range(
             parent_ref_id=journal_collection.ref_id,
-            allow_archived=False,
+            allow_archived=allow_archived,
             filter_periods=[args.period, *args.period.all_smaller_periods],
             filter_start_date=schedule.first_day,
             filter_end_date=schedule.end_day,

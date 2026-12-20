@@ -27,6 +27,7 @@ from jupiter.framework.entity import (
     entity,
     update_entity_action,
 )
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.record import ContainsOneRecord
 from jupiter.framework.storage.repository import (
     EntityAlreadyExistsError,
@@ -35,7 +36,7 @@ from jupiter.framework.storage.repository import (
 from jupiter.framework.update_action import UpdateAction
 
 
-class CannotModifyGeneratedJournalError(Exception):
+class CannotModifyGeneratedJournalError(InputValidationError):
     """Exception raised when you're trying to modify a generated journal."""
 
 
@@ -113,7 +114,11 @@ class Journal(LeafEntity):
         right_now: UpdateAction[ADate],
         period: UpdateAction[RecurringTaskPeriod],
     ) -> "Journal":
-        """Update the journal."""
+        """Update the journal, unless it was generated, which follows its collection."""
+        if not self.source.allow_user_changes:
+            raise CannotModifyGeneratedJournalError(
+                "The time of a generated journal cannot be changed"
+            )
         return self._new_version(
             ctx,
             name=Journal.build_name(
@@ -133,9 +138,11 @@ class Journal(LeafEntity):
         ctx: DomainContext,
         right_now: ADate,
     ) -> "Journal":
-        """Update the link to the journal collection."""
+        """Update the link to the journal collection, which only a generated one has."""
         if self.source is not JournalSource.GENERATED:
-            raise CannotModifyGeneratedJournalError
+            raise CannotModifyGeneratedJournalError(
+                "Only a generated journal follows its collection"
+            )
         return self._new_version(ctx, right_now=right_now)
 
     @staticmethod

@@ -1,8 +1,6 @@
 """A journal attached to a workspace."""
 
-from jupiter.core.apps.journals.generation_approach import (
-    JournalGenerationApproach,
-)
+from jupiter.core.apps.journals.generation_approach import JournalGenerationApproach
 from jupiter.core.apps.journals.root import Journal
 from jupiter.core.apps.journals.sub.question.root import JournalQuestion
 from jupiter.core.common.difficulty import Difficulty
@@ -77,26 +75,26 @@ class JournalCollection(TrunkEntity):
         elif generation_approach == JournalGenerationApproach.ONLY_JOURNAL:
             if periods != generation_in_advance_days.keys():
                 raise InputValidationError(
-                    "Periods must be set if generation approach is ONLY_JOURNAL"
+                    "Each period needs its days in advance, and only the periods have them"
                 )
             if writing_task_eisen is not None:
                 raise InputValidationError(
-                    "Writing task eisen cannot be set if generation approach is NONE"
+                    "Writing task eisen cannot be set if generation approach is ONLY_JOURNAL"
                 )
             if writing_task_difficulty is not None:
                 raise InputValidationError(
-                    "Writing task difficulty cannot be set if generation approach is NONE"
+                    "Writing task difficulty cannot be set if generation approach is ONLY_JOURNAL"
                 )
-            final_generation_in_advance_days = {}
+            final_generation_in_advance_days = generation_in_advance_days
             final_writing_task_gen_params = None
         elif generation_approach == JournalGenerationApproach.BOTH_JOURNAL_AND_TASK:
             if periods != generation_in_advance_days.keys():
                 raise InputValidationError(
-                    "Periods must be set if generation approach is BOTH_JOURNAL_AND_TASK"
+                    "Each period needs its days in advance, and only the periods have them"
                 )
             if writing_task_eisen is None:
                 raise InputValidationError(
-                    "Writing task eisen must be set if generation approach is ONLY_TASK"
+                    "Writing task eisen must be set if generation approach is BOTH_JOURNAL_AND_TASK"
                 )
             if writing_task_difficulty is None:
                 raise InputValidationError(
@@ -178,15 +176,15 @@ class JournalCollection(TrunkEntity):
         elif final_generation_approach == JournalGenerationApproach.ONLY_JOURNAL:
             if final_periods != final_generation_in_advance_days.keys():
                 raise InputValidationError(
-                    "Periods must be set if generation approach is ONLY_JOURNAL"
+                    "Each period needs its days in advance, and only the periods have them"
                 )
             if final_writing_task_eisen is not None:
                 raise InputValidationError(
-                    "Writing task eisen cannot be set if generation approach is NONE"
+                    "Writing task eisen cannot be set if generation approach is ONLY_JOURNAL"
                 )
             if final_writing_task_difficulty is not None:
                 raise InputValidationError(
-                    "Writing task difficulty cannot be set if generation approach is NONE"
+                    "Writing task difficulty cannot be set if generation approach is ONLY_JOURNAL"
                 )
             final_writing_task_gen_params = None
         elif (
@@ -194,11 +192,11 @@ class JournalCollection(TrunkEntity):
         ):
             if final_periods != final_generation_in_advance_days.keys():
                 raise InputValidationError(
-                    "Periods must be set if generation approach is BOTH_JOURNAL_AND_TASK"
+                    "Each period needs its days in advance, and only the periods have them"
                 )
             if final_writing_task_eisen is None:
                 raise InputValidationError(
-                    "Writing task eisen must be set if generation approach is ONLY_TASK"
+                    "Writing task eisen must be set if generation approach is BOTH_JOURNAL_AND_TASK"
                 )
             if final_writing_task_difficulty is None:
                 raise InputValidationError(
@@ -310,4 +308,20 @@ class JournalCollection(TrunkEntity):
             ):
                 raise InputValidationError(
                     "Generation in advance days for monthly must be between 1 and 30"
+                )
+        if RecurringTaskPeriod.QUARTERLY in generation_in_advance_days:
+            if (
+                generation_in_advance_days[RecurringTaskPeriod.QUARTERLY] < 1
+                or generation_in_advance_days[RecurringTaskPeriod.QUARTERLY] > 90
+            ):
+                raise InputValidationError(
+                    "Generation in advance days for quarterly must be between 1 and 90"
+                )
+        if RecurringTaskPeriod.YEARLY in generation_in_advance_days:
+            if (
+                generation_in_advance_days[RecurringTaskPeriod.YEARLY] < 1
+                or generation_in_advance_days[RecurringTaskPeriod.YEARLY] > 365
+            ):
+                raise InputValidationError(
+                    "Generation in advance days for yearly must be between 1 and 365"
                 )

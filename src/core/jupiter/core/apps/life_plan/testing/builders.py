@@ -78,12 +78,17 @@ async def a_goal(
     aspect: Aspect,
     name: str = "Run a marathon",
     *,
+    parent: Goal | None = None,
     as_user: EntityId | None = None,
 ) -> Goal:
-    """A goal of an aspect."""
+    """A goal of an aspect, under another goal if one is given."""
     result = await world.execute(
         GoalCreateUseCase,
-        GoalCreateArgs(name=GoalName(name), aspect_ref_id=aspect.ref_id),
+        GoalCreateArgs(
+            name=GoalName(name),
+            aspect_ref_id=aspect.ref_id,
+            parent_goal_ref_id=parent.ref_id if parent is not None else None,
+        ),
         as_user=as_user,
     )
     return result.new_goal

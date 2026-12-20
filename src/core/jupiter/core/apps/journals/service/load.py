@@ -3,13 +3,17 @@
 from jupiter.core.apps.journals.root import Journal, JournalRepository
 from jupiter.core.apps.journals.stats import JournalStats, JournalStatsRepository
 from jupiter.core.common import schedules
+from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.grant.service.get_access_level_for_entity import (
     GetAccessLevelForEntityService,
 )
 from jupiter.core.common.sub.access.sub.grant.service.load_user_that_owns_entity import (
     LoadUserThatOwnsEntityService,
 )
-from jupiter.core.common.sub.access.sub.status.root import AccessStatus
+from jupiter.core.common.sub.access.sub.status.root import (
+    AccessStatus,
+    AccessStatusRepository,
+)
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.notes.root import Note
 from jupiter.core.common.sub.publish.sub.entity.root import (
@@ -100,6 +104,20 @@ class JournalLoadService:
                 filter_start_date=schedule.first_day,
                 filter_end_date=schedule.end_day,
             )
+            if user_ref_id is not None:
+                # A journal shared on its own does not share the ones under it.
+                readable_ref_ids = {
+                    status.entity.ref_id
+                    for status in await uow.get(
+                        AccessStatusRepository
+                    ).find_all_for_user(Journal.__name__, user_ref_id)
+                    if status.access_level.allows(AccessLevel.READER)
+                }
+                sub_period_journals = [
+                    sub_period_journal
+                    for sub_period_journal in sub_period_journals
+                    if sub_period_journal.ref_id in readable_ref_ids
+                ]
         else:
             sub_period_journals = []
 
