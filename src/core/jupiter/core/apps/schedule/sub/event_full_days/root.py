@@ -7,6 +7,7 @@ from jupiter.core.apps.schedule.sub.external_sync_log.external_uid import (
     ScheduleExternalUid,
 )
 from jupiter.core.apps.schedule.sub.stream.source import ScheduleStreamSource
+from jupiter.core.common.sub.contacts.sub.link.root import ContactLink
 from jupiter.core.common.sub.locations.sub.link.root import LocationLink
 from jupiter.core.common.sub.notes.root import Note
 from jupiter.core.common.sub.publish.sub.entity.root import PublishEntity
@@ -27,6 +28,7 @@ from jupiter.framework.entity import (
     entity,
     update_entity_action,
 )
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.update_action import UpdateAction
 
 
@@ -47,6 +49,10 @@ class ScheduleEventFullDays(LeafEntity):
     )
     tag_link = OwnsAtMostOne(
         TagLink,
+        owner=IsEntityLinkStd(NamedEntityTag.SCHEDULE_EVENT_FULL_DAYS_BLOCK.value),
+    )
+    contact_link = OwnsAtMostOne(
+        ContactLink,
         owner=IsEntityLinkStd(NamedEntityTag.SCHEDULE_EVENT_FULL_DAYS_BLOCK.value),
     )
     location_link = OwnsAtMostOne(
@@ -107,7 +113,9 @@ class ScheduleEventFullDays(LeafEntity):
     ) -> "ScheduleEventFullDays":
         """Change the schedule stream."""
         if self.source == ScheduleStreamSource.EXTERNAL_ICAL:
-            raise Exception("Cannot change schedule stream for external iCal event.")
+            raise InputValidationError(
+                "Cannot change the schedule stream of an external iCal event"
+            )
         return self._new_version(
             ctx,
             schedule_stream_ref_id=schedule_stream_ref_id,

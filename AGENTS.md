@@ -172,7 +172,8 @@ screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
   check the repository as a whole (every admin use case is gated, every mutation is
   gated by the license or open on purpose, Terraform sells what the code says and
   sets up the search index it uses, the Dockerfiles, CI and Sentry agree, every route
-  has a label). A check like that goes
+  has a label, every kind of entity that tags, notes and the like may hang off
+  declares that it owns them). A check like that goes
   there, not next to a source file.
 
 ### Unit tests and coverage

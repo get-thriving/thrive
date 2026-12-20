@@ -10,13 +10,9 @@ from jupiter.core.apps.schedule.domain import ScheduleDomain
 from jupiter.core.apps.schedule.sub.event_full_days.name import (
     ScheduleEventFullDaysName,
 )
-from jupiter.core.apps.schedule.sub.event_full_days.root import (
-    ScheduleEventFullDays,
-)
+from jupiter.core.apps.schedule.sub.event_full_days.root import ScheduleEventFullDays
 from jupiter.core.apps.schedule.sub.event_in_day.name import ScheduleEventInDayName
-from jupiter.core.apps.schedule.sub.event_in_day.root import (
-    ScheduleEventInDay,
-)
+from jupiter.core.apps.schedule.sub.event_in_day.root import ScheduleEventInDay
 from jupiter.core.apps.schedule.sub.external_sync_log.entry import (
     ScheduleExternalSyncLogEntry,
 )
@@ -58,7 +54,7 @@ from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import CrownEntity, NoFilter
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
-from jupiter.framework.realm.realm import RealmCodecRegistry
+from jupiter.framework.realm.realm import RealmCodecRegistry, RealmDecodingError
 from jupiter.framework.storage.repository import DomainStorageEngine, DomainUnitOfWork
 from jupiter.framework.time_provider import TimeProvider
 from jupiter.framework.update_action import UpdateAction
@@ -242,14 +238,20 @@ class ScheduleExternalSyncService:
             async with progress_reporter.section("Processing stream"):
                 calendar = self._retrieve_calendar_ical(schedule_stream)
 
-                # Step 2: Update the schedule stream
-                name = self._realm_codec_registry.db_decode(
-                    ScheduleStreamName, calendar.get("X-WR-CALNAME")
-                )
-
+                # Step 2: Update the schedule stream. Not every calendar names
+                # itself, and one that does not keeps the name it has.
+                calendar_name = calendar.get("X-WR-CALNAME")
                 schedule_stream = schedule_stream.update(
                     ctx,
-                    name=UpdateAction.change_to(name),
+                    name=(
+                        UpdateAction.change_to(
+                            self._realm_codec_registry.db_decode(
+                                ScheduleStreamName, str(calendar_name)
+                            )
+                        )
+                        if calendar_name is not None
+                        else UpdateAction.do_nothing()
+                    ),
                     color=UpdateAction.do_nothing(),
                 )
                 async with self._domain_storage_engine.get_unit_of_work() as uow:
@@ -295,6 +297,7 @@ class ScheduleExternalSyncService:
                 for event in all_events:
                     if (
                         "SUMMARY" not in event
+                        or not str(event["SUMMARY"]).strip()
                         or "UID" not in event
                         or "DTSTART" not in event
                         or "DTEND" not in event
@@ -838,7 +841,9 @@ class ScheduleExternalSyncService:
             return sync_log_entry.mark_stream_success(
                 ctx, schedule_stream_ref_id=schedule_stream.ref_id
             )
-        except ValueError as err:
+        except (ValueError, RealmDecodingError) as err:
+            # What the calendar holds is not ours to vouch for: whatever of it
+            # cannot be read fails this stream, not the whole sync.
             return sync_log_entry.mark_stream_error(
                 ctx,
                 schedule_stream_ref_id=schedule_stream.ref_id,

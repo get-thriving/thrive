@@ -86,7 +86,7 @@ class ScheduleExternalSyncLogEntry(LeafSupportEntity):
     ) -> "ScheduleExternalSyncLogEntry":
         """Mark a stream as successfully synced."""
         if not self.opened:
-            raise Exception("Can't add an entity to a closed GC log entry.")
+            raise Exception("Can't change a closed sync log entry.")
         return self._new_version(
             ctx,
             per_stream_results=[
@@ -108,7 +108,7 @@ class ScheduleExternalSyncLogEntry(LeafSupportEntity):
     ) -> "ScheduleExternalSyncLogEntry":
         """Mark a stream as failed to sync."""
         if not self.opened:
-            raise Exception("Can't add an entity to a closed GC log entry.")
+            raise Exception("Can't change a closed sync log entry.")
         return self._new_version(
             ctx,
             per_stream_results=[
@@ -129,7 +129,7 @@ class ScheduleExternalSyncLogEntry(LeafSupportEntity):
     ) -> "ScheduleExternalSyncLogEntry":
         """Add an entity to the GC log entry."""
         if not self.opened:
-            raise Exception("Can't add an entity to a closed GC log entry.")
+            raise Exception("Can't change a closed sync log entry.")
         if len(self.entity_records) >= 100:
             return self._new_version(
                 ctx,

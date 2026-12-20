@@ -1,17 +1,15 @@
 """Use case for creating a schedule stream from an external iCal."""
 
+from urllib.parse import urlparse
+
 import requests
 from icalendar import Calendar
 from jupiter.core.apps.schedule.domain import ScheduleDomain
-from jupiter.core.apps.schedule.sub.stream.color import (
-    ScheduleStreamColor,
-)
+from jupiter.core.apps.schedule.sub.stream.color import ScheduleStreamColor
 from jupiter.core.apps.schedule.sub.stream.name import ScheduleStreamName
 from jupiter.core.apps.schedule.sub.stream.root import ScheduleStream
 from jupiter.core.common.url import URL
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterCreateCrownEntityArgs,
     JupiterCreateCrownEntityUseCase,
@@ -20,9 +18,7 @@ from jupiter.core.features import WorkspaceFeature
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -92,8 +88,17 @@ class ScheduleStreamCreateForExternalIcalUseCase(
                 f"Failed to parse iCal from {args.source_ical_url} ({err})"
             ) from err
 
+        # Not every calendar names itself: one that does not is named after
+        # where it comes from, until it is renamed.
+        calendar_name = calendar.get("X-WR-CALNAME")
         name = self._realm_codec_registry.db_decode(
-            ScheduleStreamName, calendar.get("X-WR-CALNAME")
+            ScheduleStreamName,
+            (
+                str(calendar_name)
+                if calendar_name is not None
+                else urlparse(args.source_ical_url.the_url).hostname
+                or "External calendar"
+            ),
         )
 
         schedule_stream = ScheduleStream.new_schedule_stream_from_external_ical(
