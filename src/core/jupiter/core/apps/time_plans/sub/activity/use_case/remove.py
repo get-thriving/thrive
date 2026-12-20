@@ -10,9 +10,7 @@ from jupiter.core.apps.time_plans.sub.activity.root import TimePlanActivity
 from jupiter.core.apps.todo.root import TodoTask
 from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
 from jupiter.core.common.sub.inbox_tasks.root import InboxTaskRepository
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterRemoveCrownEntityArgs,
     JupiterRemoveCrownEntityUseCase,
@@ -23,9 +21,7 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -91,7 +87,7 @@ class TimePlanActivityRemoveUseCase(
                     context.user.ref_id,
                     TimePlanActivity,
                     parent_ref_id=activity.parent_ref_id,
-                    allow_archived=False,
+                    allow_archived=True,
                     target=[
                         EntityLink.std("InboxTask", it.ref_id) for it in inbox_tasks
                     ],
@@ -125,7 +121,7 @@ class TimePlanActivityRemoveUseCase(
                     context.user.ref_id,
                     TimePlanActivity,
                     parent_ref_id=activity.parent_ref_id,
-                    allow_archived=False,
+                    allow_archived=True,
                     target=[
                         EntityLink.std("InboxTask", it.ref_id) for it in inbox_tasks
                     ],
@@ -159,7 +155,7 @@ class TimePlanActivityRemoveUseCase(
                     context.user.ref_id,
                     TimePlanActivity,
                     parent_ref_id=activity.parent_ref_id,
-                    allow_archived=False,
+                    allow_archived=True,
                     target=[
                         EntityLink.std("InboxTask", it.ref_id) for it in inbox_tasks
                     ],
@@ -189,7 +185,7 @@ class TimePlanActivityRemoveUseCase(
                     context.user.ref_id,
                     TimePlanActivity,
                     parent_ref_id=activity.parent_ref_id,
-                    allow_archived=False,
+                    allow_archived=True,
                     target=[
                         EntityLink.std(NamedEntityTag.HABIT.value, habit.ref_id)
                         for habit in member_habits
@@ -210,7 +206,7 @@ class TimePlanActivityRemoveUseCase(
                             context.user.ref_id,
                             TimePlanActivity,
                             parent_ref_id=activity.parent_ref_id,
-                            allow_archived=False,
+                            allow_archived=True,
                             target=[
                                 EntityLink.std("InboxTask", it.ref_id)
                                 for it in inbox_tasks
@@ -249,7 +245,7 @@ class TimePlanActivityRemoveUseCase(
                     context.user.ref_id,
                     TimePlanActivity,
                     parent_ref_id=activity.parent_ref_id,
-                    allow_archived=False,
+                    allow_archived=True,
                     target=[
                         EntityLink.std(NamedEntityTag.CHORE.value, chore.ref_id)
                         for chore in member_chores
@@ -270,7 +266,7 @@ class TimePlanActivityRemoveUseCase(
                             context.user.ref_id,
                             TimePlanActivity,
                             parent_ref_id=activity.parent_ref_id,
-                            allow_archived=False,
+                            allow_archived=True,
                             target=[
                                 EntityLink.std("InboxTask", it.ref_id)
                                 for it in inbox_tasks
@@ -313,7 +309,7 @@ class TimePlanActivityRemoveUseCase(
                     context.user.ref_id,
                     TimePlanActivity,
                     parent_ref_id=activity.parent_ref_id,
-                    allow_archived=False,
+                    allow_archived=True,
                     target=[
                         EntityLink.std("InboxTask", it.ref_id) for it in inbox_tasks
                     ],

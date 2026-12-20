@@ -9,6 +9,7 @@ from jupiter.core.apps.time_plans.life_plan_links import (
 )
 from jupiter.core.apps.time_plans.source import TimePlanSource
 from jupiter.core.apps.time_plans.sub.activity.root import TimePlanActivity
+from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.common import schedules
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
@@ -175,13 +176,18 @@ class TimePlan(LeafEntity):
         ctx: DomainContext,
         right_now: ADate,
     ) -> "TimePlan":
-        """Update the link to the time plan domain."""
+        """Follow the settings of the time plan domain, for a new day it is made on.
+
+        Only a generated time plan follows them. It keeps its period and so its
+        timeline and dates, and its name says the day it is made for.
+        """
         if self.source is not TimePlanSource.GENERATED:
-            raise CannotModifyGeneratedTimePlanError(
-                "Only a generated time plan follows the time plan domain"
+            raise InputValidationError(
+                "Only a generated time plan follows the time plan settings"
             )
         return self._new_version(
             ctx,
+            name=TimePlan.build_name(right_now, self.period),
             right_now=right_now,
         )
 
@@ -211,7 +217,7 @@ class TimePlanRepository(LeafEntityRepository[TimePlan], abc.ABC):
     async def find_all_in_range(
         self,
         parent_ref_id: EntityId,
-        allow_archived: bool,
+        allow_archived: bool | JupiterArchivalReason | list[JupiterArchivalReason],
         filter_periods: list[RecurringTaskPeriod],
         filter_start_date: ADate,
         filter_end_date: ADate,

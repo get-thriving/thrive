@@ -12,15 +12,11 @@ from jupiter.core.apps.time_plans.life_plan_links import (
     TimePlanGoalLink,
 )
 from jupiter.core.apps.time_plans.root import TimePlan
-from jupiter.core.apps.time_plans.service.build_note import (
-    BuildNoteService,
-)
+from jupiter.core.apps.time_plans.service.build_note import BuildNoteService
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.notes.collection import NoteCollection
 from jupiter.core.common.sub.notes.root import Note
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterCreateCrownEntityArgs,
     JupiterCreateCrownEntityUseCase,
@@ -137,7 +133,9 @@ class TimePlanCreateUseCase(
                     unique_chapter_ref_ids,
                     allow_archived=True,
                 )
-                if len(chapters) != len(unique_chapter_ref_ids):
+                if len(chapters) != len(unique_chapter_ref_ids) or any(
+                    chapter.life_plan.ref_id != life_plan.ref_id for chapter in chapters
+                ):
                     raise InputValidationError(
                         "Some chapters do not exist in this workspace"
                     )
@@ -158,7 +156,9 @@ class TimePlanCreateUseCase(
                     unique_aspect_ref_ids,
                     allow_archived=True,
                 )
-                if len(aspects) != len(unique_aspect_ref_ids):
+                if len(aspects) != len(unique_aspect_ref_ids) or any(
+                    aspect.life_plan.ref_id != life_plan.ref_id for aspect in aspects
+                ):
                     raise InputValidationError(
                         "Some aspects do not exist in this workspace"
                     )
@@ -179,7 +179,9 @@ class TimePlanCreateUseCase(
                     unique_goal_ref_ids,
                     allow_archived=True,
                 )
-                if len(goals) != len(unique_goal_ref_ids):
+                if len(goals) != len(unique_goal_ref_ids) or any(
+                    goal.life_plan.ref_id != life_plan.ref_id for goal in goals
+                ):
                     raise InputValidationError(
                         "Some goals do not exist in this workspace"
                     )

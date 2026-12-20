@@ -1,6 +1,5 @@
 """Use case for loading a time plan activity activity."""
 
-import asyncio
 from typing import cast
 
 from jupiter.core.app import AppCore
@@ -38,9 +37,7 @@ from jupiter.core.common.sub.notes.root import Note, NoteRepository
 from jupiter.core.common.sub.time_events.sub.in_day_block.root import (
     TimeEventInDayBlock,
 )
-from jupiter.core.config import (
-    JupiterLoggedInReadonlyContext,
-)
+from jupiter.core.config import JupiterLoggedInReadonlyContext
 from jupiter.core.crown_entity_support import (
     JupiterLoadCrownEntityArgs,
     JupiterLoadCrownEntityUseCase,
@@ -49,10 +46,9 @@ from jupiter.core.features import WorkspaceFeature
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
+from jupiter.framework.storage.gather_settled import gather_settled
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    readonly_use_case,
-)
+from jupiter.framework.use_case import readonly_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -264,7 +260,7 @@ class TimePlanActivityLoadUseCase(
 
         note, time_event_blocks, target_bundle = cast(
             tuple[Note | None, list[TimeEventInDayBlock], _TargetBundle],
-            await asyncio.gather(
+            await gather_settled(
                 uow.get(NoteRepository).load_optional_for_owner(
                     activity_owner_link,
                     allow_archived=allow_archived,

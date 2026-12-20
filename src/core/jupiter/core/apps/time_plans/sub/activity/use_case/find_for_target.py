@@ -1,14 +1,11 @@
 """The use case for finding the time plan activities for a particular target."""
 
 from jupiter.core.app import AppCore
-from jupiter.core.apps.time_plans.domain import TimePlanDomain
 from jupiter.core.apps.time_plans.root import TimePlan
 from jupiter.core.apps.time_plans.sub.activity.root import TimePlanActivity
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.status.root import AccessStatusRepository
-from jupiter.core.config import (
-    JupiterLoggedInReadonlyContext,
-)
+from jupiter.core.config import JupiterLoggedInReadonlyContext
 from jupiter.core.crown_entity_support import (
     JupiterFindCrownEntityArgs,
     JupiterFindCrownEntityUseCase,
@@ -18,9 +15,7 @@ from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    readonly_use_case,
-)
+from jupiter.framework.use_case import readonly_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -68,11 +63,6 @@ class TimePlanActivityFindForTargetUseCase(
         args: TimePlanActivityFindForTargetArgs,
     ) -> TimePlanActivityFindForTargetResult:
         allow_archived = args.allow_archived or False
-        workspace = context.workspace
-        time_plan_domain = await uow.get_for(TimePlanDomain).load_by_parent(
-            workspace.ref_id
-        )
-
         time_plan_activities = await uow.get_for(TimePlanActivity).find_all_generic(
             parent_ref_id=None,
             allow_archived=allow_archived,
@@ -100,10 +90,15 @@ class TimePlanActivityFindForTargetUseCase(
                 NamedEntityTag.TIME_PLAN,
                 list({activity.time_plan.ref_id for activity in time_plan_activities}),
             )
-            time_plans = await uow.get_for(TimePlan).find_all(
-                parent_ref_id=time_plan_domain.ref_id,
-                allow_archived=True,
-                filter_ref_ids=list(accessible_time_plan_ref_ids),
+            # A plan shared with the user is in its owner's domain, not theirs.
+            time_plans = (
+                await uow.get_for(TimePlan).find_all_generic(
+                    parent_ref_id=None,
+                    allow_archived=True,
+                    ref_id=list(accessible_time_plan_ref_ids),
+                )
+                if accessible_time_plan_ref_ids
+                else []
             )
         else:
             time_plans = []

@@ -6,9 +6,7 @@ from jupiter.core.apps.time_plans.service.load import (
     TimePlanLoadResult,
     TimePlanLoadService,
 )
-from jupiter.core.config import (
-    JupiterLoggedInReadonlyContext,
-)
+from jupiter.core.config import JupiterLoggedInReadonlyContext
 from jupiter.core.crown_entity_support import (
     JupiterLoadCrownEntityArgs,
     JupiterLoadCrownEntityUseCase,
@@ -63,7 +61,6 @@ class TimePlanLoadUseCase(
 
         return await TimePlanLoadService().do_it(
             uow,
-            context.workspace,
             time_plan,
             crown_entity_reader=self.crown_entity_reader(uow, context.user.ref_id),
             user_ref_id=context.user.ref_id,

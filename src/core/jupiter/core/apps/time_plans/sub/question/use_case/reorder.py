@@ -56,7 +56,10 @@ class TimePlanQuestionReorderUseCase(
         )
 
         question_ref_ids = {question.ref_id for question in questions}
-        if set(args.order_of_questions) != question_ref_ids:
+        if (
+            len(args.order_of_questions) != len(set(args.order_of_questions))
+            or set(args.order_of_questions) != question_ref_ids
+        ):
             raise InputValidationError(
                 "The new order of questions does not match the actual questions."
             )

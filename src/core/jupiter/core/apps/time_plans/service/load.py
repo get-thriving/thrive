@@ -1,6 +1,5 @@
 """Shared service for loading a time plan and its dependent entities."""
 
-import asyncio
 from typing import cast
 
 from jupiter.core.apps.big_plans.collection import BigPlanCollection
@@ -13,6 +12,7 @@ from jupiter.core.apps.habits.sub.stack.root import HabitStack
 from jupiter.core.apps.life_plan.sub.aspects.root import Aspect
 from jupiter.core.apps.life_plan.sub.chapters.root import Chapter
 from jupiter.core.apps.life_plan.sub.goals.root import Goal
+from jupiter.core.apps.time_plans.domain import TimePlanDomain
 from jupiter.core.apps.time_plans.life_plan_links import (
     TimePlanAspectLink,
     TimePlanChapterLink,
@@ -54,6 +54,7 @@ from jupiter.core.users.user_light import UserLight
 from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
+from jupiter.framework.storage.gather_settled import gather_settled
 from jupiter.framework.storage.repository import (
     DomainUnitOfWork,
     EntityNotFoundError,
@@ -98,7 +99,6 @@ class TimePlanLoadService:
     async def do_it(
         self,
         uow: DomainUnitOfWork,
-        workspace: Workspace,
         time_plan: TimePlan,
         *,
         crown_entity_reader: CrownEntityReader,
@@ -118,6 +118,14 @@ class TimePlanLoadService:
         """
         time_plan = await crown_entity_reader.load_entity(
             TimePlan, time_plan.ref_id, allow_archived=allow_archived
+        )
+        # A time plan is shown as it is in its own workspace, whoever looks
+        # at it: what it takes in comes from there, not from theirs.
+        time_plan_domain = await uow.get_for(TimePlanDomain).load_by_id(
+            time_plan.time_plan_domain.ref_id
+        )
+        workspace = await uow.get_for(Workspace).load_by_id(
+            time_plan_domain.workspace.ref_id
         )
         time_plan_link = EntityLink.std(
             NamedEntityTag.TIME_PLAN.value, time_plan.ref_id
@@ -314,7 +322,7 @@ class TimePlanLoadService:
                 UserLight,
                 AccessStatus | None,
             ],
-            await asyncio.gather(
+            await gather_settled(
                 load_activities(),
                 load_note(),
                 load_tags(),
@@ -470,7 +478,7 @@ class TimePlanLoadService:
                 list[Chore] | None,
                 list[ChoreStack] | None,
             ],
-            await asyncio.gather(
+            await gather_settled(
                 load_activity_time_event_blocks(),
                 load_target_inbox_tasks(),
                 load_target_todo_tasks(),
@@ -521,7 +529,7 @@ class TimePlanLoadService:
 
         todo_owned_inbox_tasks, target_big_plans = cast(
             tuple[list[InboxTask], list[BigPlan] | None],
-            await asyncio.gather(
+            await gather_settled(
                 load_todo_owned_inbox_tasks(),
                 load_target_big_plans(),
             ),
@@ -539,7 +547,7 @@ class TimePlanLoadService:
         async def load_completed_nontarget_inbox_tasks() -> list[InboxTask] | None:
             if not include_completed_nontarget or target_inbox_tasks is None:
                 return None
-            return await uow.get(InboxTaskRepository).find_completed_in_range(
+            completed = await uow.get(InboxTaskRepository).find_completed_in_range(
                 parent_ref_id=inbox_task_collection.ref_id,
                 allow_archived=True,
                 filter_start_completed_date=schedule.first_day,
@@ -550,6 +558,33 @@ class TimePlanLoadService:
                 ],
                 filter_exclude_ref_ids=[it.ref_id for it in target_inbox_tasks],
             )
+            # These are not in the plan, so having the plan says nothing of
+            # them: an inbox task is seen by whoever can see what it is for.
+            accessible_owners: set[tuple[str, EntityId]] = set()
+            owner_types: list[tuple[type[TodoTask | BigPlan], str]] = [
+                (TodoTask, NamedEntityTag.TODO_TASK.value),
+                (BigPlan, NamedEntityTag.BIG_PLAN.value),
+            ]
+            for owner_type, owner_tag in owner_types:
+                accessible_owners.update(
+                    (owner_tag, ref_id)
+                    for ref_id in await crown_entity_reader.check_all_entities(
+                        owner_type,
+                        list(
+                            {
+                                task.owner.ref_id
+                                for task in completed
+                                if task.owner.the_type == owner_tag
+                            }
+                        ),
+                        allow_archived=True,
+                    )
+                )
+            return [
+                task
+                for task in completed
+                if (task.owner.the_type, task.owner.ref_id) in accessible_owners
+            ]
 
         async def load_completed_nontarget_big_plans() -> list[BigPlan] | None:
             if (
@@ -575,7 +610,7 @@ class TimePlanLoadService:
             completed_nontarget_big_plans,
         ) = cast(
             tuple[list[InboxTask] | None, list[BigPlan] | None],
-            await asyncio.gather(
+            await gather_settled(
                 load_completed_nontarget_inbox_tasks(),
                 load_completed_nontarget_big_plans(),
             ),

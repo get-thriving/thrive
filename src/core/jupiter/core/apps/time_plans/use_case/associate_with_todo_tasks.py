@@ -5,19 +5,21 @@ from jupiter.core.apps.time_plans.root import TimePlan
 from jupiter.core.apps.time_plans.sub.activity.feasability import (
     TimePlanActivityFeasability,
 )
-from jupiter.core.apps.time_plans.sub.activity.kind import (
-    TimePlanActivityKind,
-)
+from jupiter.core.apps.time_plans.sub.activity.kind import TimePlanActivityKind
 from jupiter.core.apps.time_plans.sub.activity.root import (
     TimePlanActivity,
     TimePlanAlreadyAssociatedWithTargetError,
 )
 from jupiter.core.apps.todo.root import TodoTask
 from jupiter.core.common.sub.access.access_level import AccessLevel
-from jupiter.core.common.sub.inbox_tasks.root import InboxTask
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
+from jupiter.core.common.sub.access.sub.status.root import (
+    UserNotAllowedAccessToEntityError,
 )
+from jupiter.core.common.sub.access.sub.status.service.check_for_acl import (
+    CheckForAclService,
+)
+from jupiter.core.common.sub.inbox_tasks.root import InboxTask
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -29,9 +31,7 @@ from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -128,13 +128,25 @@ class TimePlanAssociateWithTodoTasksUseCase(
                 continue
 
             inbox_task = inbox_tasks[0]
-            if inbox_task.allow_user_changes and (
+            if not inbox_task.allow_user_changes or not (
                 inbox_task.due_date is None or args.override_existing_dates
             ):
-                inbox_task = inbox_task.change_due_date_via_time_plan(
-                    context.domain_context, due_date=time_plan.end_date
+                continue
+            # Planning a todo one only reads leaves its dates to its writers.
+            try:
+                await CheckForAclService().do_it(
+                    uow,
+                    TodoTask,
+                    todo_task.ref_id,
+                    context.user.ref_id,
+                    AccessLevel.WRITER,
                 )
-                await uow.get_for(InboxTask).save(inbox_task)
+            except UserNotAllowedAccessToEntityError:
+                continue
+            inbox_task = inbox_task.change_due_date_via_time_plan(
+                context.domain_context, due_date=time_plan.end_date
+            )
+            await uow.get_for(InboxTask).save(inbox_task)
 
         return TimePlanAssociateWithTodoTasksResult(
             new_time_plan_activities=new_time_plan_actitivies

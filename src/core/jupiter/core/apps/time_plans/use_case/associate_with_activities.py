@@ -10,18 +10,21 @@ from jupiter.core.apps.time_plans.root import TimePlan
 from jupiter.core.apps.time_plans.sub.activity.feasability import (
     TimePlanActivityFeasability,
 )
-from jupiter.core.apps.time_plans.sub.activity.kind import (
-    TimePlanActivityKind,
-)
+from jupiter.core.apps.time_plans.sub.activity.kind import TimePlanActivityKind
 from jupiter.core.apps.time_plans.sub.activity.root import (
     TimePlanActivity,
     TimePlanAlreadyAssociatedWithTargetError,
 )
 from jupiter.core.apps.todo.root import TodoTask
-from jupiter.core.common.sub.inbox_tasks.root import InboxTask
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
+from jupiter.core.common.sub.access.access_level import AccessLevel
+from jupiter.core.common.sub.access.sub.status.service.check_owner_link_for_acl import (
+    CheckOwnerLinkForAclService,
 )
+from jupiter.core.common.sub.inbox_tasks.root import (
+    ALLOWED_INBOX_TASK_OWNER_TYPES,
+    InboxTask,
+)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -33,9 +36,7 @@ from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -98,6 +99,11 @@ class TimePlanAssociateWithActivitiesUseCase(
             args.activity_ref_ids,
             allow_archived=False,
         )
+        for activity in activities:
+            if activity.time_plan.ref_id != args.other_time_plan_ref_id:
+                raise InputValidationError(
+                    f"Activity {activity.ref_id} is not in the time plan it is taken from"
+                )
 
         new_time_plan_actitivies = []
 
@@ -298,6 +304,16 @@ class TimePlanAssociateWithActivitiesUseCase(
                 continue
 
             inbox_task = await uow.get_for(InboxTask).load_by_id(activity.target.ref_id)
+            # Like every other target here, it is planned by someone who may
+            # change what it is for.
+            await CheckOwnerLinkForAclService(self._concept_registry).do_it(
+                uow,
+                inbox_task.owner,
+                context.user.ref_id,
+                context.workspace.ref_id,
+                AccessLevel.WRITER,
+                ALLOWED_INBOX_TASK_OWNER_TYPES,
+            )
 
             new_time_plan_activity = TimePlanActivity.new_activity_from_existing(
                 context.domain_context,

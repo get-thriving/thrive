@@ -2,9 +2,7 @@
 
 from jupiter.core.app import AppCore
 from jupiter.core.apps.time_plans.domain import TimePlanDomain
-from jupiter.core.apps.time_plans.generation_approach import (
-    TimePlanGenerationApproach,
-)
+from jupiter.core.apps.time_plans.generation_approach import TimePlanGenerationApproach
 from jupiter.core.apps.time_plans.root import (
     TimePlan,
     TimePlanRepository,
@@ -19,9 +17,7 @@ from jupiter.core.common.scheduling_params import (
     Schedulability,
     build_scheduling_params_update,
 )
-from jupiter.core.common.sub.inbox_tasks.collection import (
-    InboxTaskCollection,
-)
+from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.config import (
     JupiterLoggedInMutationContext,
@@ -33,11 +29,10 @@ from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.sync_target import SyncTarget
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.base.entity_name import EntityName
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.update_action import UpdateAction
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
 from jupiter.framework.utils.generic_crown_archiver import generic_crown_archiver
 
@@ -162,7 +157,9 @@ class TimePlanUpdateSettingsUseCase(
                     elif len(planning_tasks) == 1:
                         planning_task = planning_tasks[0]
                     else:
-                        raise Exception("Found multiple planning tasks for time plan")
+                        raise InputValidationError(
+                            "Found multiple planning tasks for time plan"
+                        )
 
                     if (
                         period not in time_plan_domain.periods

@@ -1,8 +1,6 @@
 """The time plan trunk domain object."""
 
-from jupiter.core.apps.time_plans.generation_approach import (
-    TimePlanGenerationApproach,
-)
+from jupiter.core.apps.time_plans.generation_approach import TimePlanGenerationApproach
 from jupiter.core.apps.time_plans.root import TimePlan
 from jupiter.core.apps.time_plans.sub.question.root import TimePlanQuestion
 from jupiter.core.common.difficulty import Difficulty
@@ -77,26 +75,26 @@ class TimePlanDomain(TrunkEntity):
         elif generation_approach == TimePlanGenerationApproach.ONLY_PLAN:
             if periods != generation_in_advance_days.keys():
                 raise InputValidationError(
-                    "Periods must be set if generation approach is ONLY_PLAN"
+                    "Each period needs its days in advance, and only the periods have them"
                 )
             if planning_task_eisen is not None:
                 raise InputValidationError(
-                    "Planning task eisen cannot be set if generation approach is NONE"
+                    "Planning task eisen cannot be set if generation approach is ONLY_PLAN"
                 )
             if planning_task_difficulty is not None:
                 raise InputValidationError(
-                    "Planning task difficulty cannot be set if generation approach is NONE"
+                    "Planning task difficulty cannot be set if generation approach is ONLY_PLAN"
                 )
-            final_generation_in_advance_days = {}
+            final_generation_in_advance_days = generation_in_advance_days
             final_planning_task_gen_params = None
         elif generation_approach == TimePlanGenerationApproach.BOTH_PLAN_AND_TASK:
             if periods != generation_in_advance_days.keys():
                 raise InputValidationError(
-                    "Periods must be set if generation approach is BOTH_PLAN_AND_TASK"
+                    "Each period needs its days in advance, and only the periods have them"
                 )
             if planning_task_eisen is None:
                 raise InputValidationError(
-                    "Planning task eisen must be set if generation approach is ONLY_TASK"
+                    "Planning task eisen must be set if generation approach is BOTH_PLAN_AND_TASK"
                 )
             if planning_task_difficulty is None:
                 raise InputValidationError(
@@ -178,25 +176,25 @@ class TimePlanDomain(TrunkEntity):
         elif final_generation_approach == TimePlanGenerationApproach.ONLY_PLAN:
             if final_periods != final_generation_in_advance_days.keys():
                 raise InputValidationError(
-                    "Periods must be set if generation approach is ONLY_PLAN"
+                    "Each period needs its days in advance, and only the periods have them"
                 )
             if final_planning_task_eisen is not None:
                 raise InputValidationError(
-                    "Planning task eisen cannot be set if generation approach is NONE"
+                    "Planning task eisen cannot be set if generation approach is ONLY_PLAN"
                 )
             if final_planning_task_difficulty is not None:
                 raise InputValidationError(
-                    "Planning task difficulty cannot be set if generation approach is NONE"
+                    "Planning task difficulty cannot be set if generation approach is ONLY_PLAN"
                 )
             final_planning_task_gen_params = None
         elif final_generation_approach == TimePlanGenerationApproach.BOTH_PLAN_AND_TASK:
             if final_periods != final_generation_in_advance_days.keys():
                 raise InputValidationError(
-                    "Periods must be set if generation approach is BOTH_PLAN_AND_TASK"
+                    "Each period needs its days in advance, and only the periods have them"
                 )
             if final_planning_task_eisen is None:
                 raise InputValidationError(
-                    "Planning task eisen must be set if generation approach is ONLY_TASK"
+                    "Planning task eisen must be set if generation approach is BOTH_PLAN_AND_TASK"
                 )
             if final_planning_task_difficulty is None:
                 raise InputValidationError(
