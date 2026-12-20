@@ -11,9 +11,7 @@ from jupiter.core.common import schedules
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_due_at_day import RecurringTaskDueAtDay
-from jupiter.core.common.recurring_task_due_at_month import (
-    RecurringTaskDueAtMonth,
-)
+from jupiter.core.common.recurring_task_due_at_month import RecurringTaskDueAtMonth
 from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.scheduling_params import (
@@ -23,19 +21,12 @@ from jupiter.core.common.scheduling_params import (
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
 from jupiter.core.common.sub.contacts.sub.contact.root import Contact
 from jupiter.core.common.sub.contacts.sub.link.root import ContactLinkRepository
-from jupiter.core.common.sub.inbox_tasks.collection import (
-    InboxTaskCollection,
-)
 from jupiter.core.common.sub.inbox_tasks.root import (
     InboxTask,
     InboxTaskRepository,
 )
-from jupiter.core.common.sub.inbox_tasks.service.archive import (
-    InboxTaskArchiveService,
-)
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.common.sub.inbox_tasks.service.archive import InboxTaskArchiveService
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -51,9 +42,7 @@ from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.update_action import UpdateAction
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -103,7 +92,6 @@ class PersonUpdateUseCase(
         args: PersonUpdateArgs,
     ) -> PersonUpdateResult:
         """Execute the command's action."""
-        workspace = context.workspace
 
         person = await self.load_entity(uow, context.user.ref_id, Person, args.ref_id)
         # Circles and links live under the person's owning PRM, not the caller's.
@@ -179,7 +167,7 @@ class PersonUpdateUseCase(
             or args.catch_up_actionable_from_day.should_change
             or args.catch_up_actionable_from_month.should_change
             or args.catch_up_due_at_day.should_change
-            or args.catch_up_due_at_month
+            or args.catch_up_due_at_month.should_change
         ):
             new_catch_up_period = None
             if args.catch_up_period.should_change:
@@ -255,9 +243,6 @@ class PersonUpdateUseCase(
         else:
             catch_up_params = UpdateAction.do_nothing()
 
-        await uow.get_for(InboxTaskCollection).load_by_parent(
-            workspace.ref_id,
-        )
         person_catch_up_tasks = await uow.get(
             InboxTaskRepository
         ).find_all_for_owner_created_desc(

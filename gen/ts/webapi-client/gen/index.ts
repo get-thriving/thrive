@@ -796,7 +796,6 @@ export type { PersonLoadPublicArgs } from './models/PersonLoadPublicArgs';
 export type { PersonLoadResult } from './models/PersonLoadResult';
 export type { PersonLoadSettingsArgs } from './models/PersonLoadSettingsArgs';
 export type { PersonLoadSettingsResult } from './models/PersonLoadSettingsResult';
-export type { PersonName } from './models/PersonName';
 export type { PersonOccasionEntry } from './models/PersonOccasionEntry';
 export type { PersonRegenArgs } from './models/PersonRegenArgs';
 export type { PersonRemoveArgs } from './models/PersonRemoveArgs';

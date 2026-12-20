@@ -2,7 +2,6 @@
 
 from jupiter.core.apps.prm.sub.person.root import Person
 from jupiter.core.apps.prm.sub.person.sub.occasion.root import Occasion
-from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask, InboxTaskRepository
 from jupiter.core.common.sub.notes.root import Note
 from jupiter.core.common.sub.tags.sub.link.root import TagLinkRepository
@@ -11,9 +10,7 @@ from jupiter.core.common.sub.time_events.sub.full_days_block.root import (
     TimeEventFullDaysBlock,
     TimeEventFullDaysBlockRepository,
 )
-from jupiter.core.config import (
-    JupiterLoggedInReadonlyContext,
-)
+from jupiter.core.config import JupiterLoggedInReadonlyContext
 from jupiter.core.crown_entity_support import (
     JupiterLoadCrownEntityArgs,
     JupiterLoadCrownEntityUseCase,
@@ -23,9 +20,7 @@ from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    readonly_use_case,
-)
+from jupiter.framework.use_case import readonly_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -66,7 +61,6 @@ class OccasionLoadUseCase(
     ) -> OccasionLoadResult:
         """Execute the command's action."""
         allow_archived = args.allow_archived or False
-        workspace = context.workspace
 
         occasion = await uow.get_for(Occasion).load_by_id(
             args.ref_id, allow_archived=allow_archived
@@ -103,10 +97,6 @@ class OccasionLoadUseCase(
         ).find_for_owner(
             EntityLink.std(NamedEntityTag.OCCASION.value, occasion.ref_id),
             allow_archived=False,
-        )
-
-        await uow.get_for(InboxTaskCollection).load_by_parent(
-            workspace.ref_id,
         )
 
         occasion_tasks = await uow.get(

@@ -2,6 +2,7 @@
 
 from jupiter.core.apps.prm.sub.circle.root import Circle
 from jupiter.core.apps.prm.sub.person.root import Person
+from jupiter.core.apps.prm.sub.person_circle_links.root import PersonCircleLink
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
@@ -12,6 +13,7 @@ from jupiter.framework.entity import (
     create_entity_action,
     entity,
 )
+from jupiter.framework.record import ContainsManyRecords
 
 MAX_CIRCLES_PER_PERSON = 3
 
@@ -25,6 +27,7 @@ class PRM(TrunkEntity):
 
     persons = ContainsMany(Person, prm_ref_id=IsRefId())
     circles = ContainsMany(Circle, prm_ref_id=IsRefId())
+    person_circle_links = ContainsManyRecords(PersonCircleLink, prm_ref_id=IsRefId())
 
     @staticmethod
     @create_entity_action

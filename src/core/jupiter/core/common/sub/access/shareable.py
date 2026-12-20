@@ -40,6 +40,7 @@ ALLOWED_SHARED_ACCESS_OWNER_TYPES: Final[frozenset[str]] = frozenset(
         NamedEntityTag.METRIC.value,  # done #share
         NamedEntityTag.METRIC_ENTRY.value,  # cascade from metric only
         NamedEntityTag.PERSON.value,  # done #share
+        NamedEntityTag.OCCASION.value,  # cascade from person only
     }
 )
 

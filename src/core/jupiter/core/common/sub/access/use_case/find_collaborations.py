@@ -5,9 +5,7 @@ from typing import Final
 
 from jupiter.core.app import AppCore
 from jupiter.core.common.entity_summary import EntitySummary
-from jupiter.core.common.sub.access.shareable import (
-    ALLOWED_SHARED_ACCESS_OWNER_TYPES,
-)
+from jupiter.core.common.sub.access.shareable import ALLOWED_SHARED_ACCESS_OWNER_TYPES
 from jupiter.core.common.sub.access.sub.grant.root import (
     AccessGrant,
     AccessGrantRepository,
@@ -52,6 +50,7 @@ _COLLABORATION_ENTITY_TYPES: Final[frozenset[str]] = frozenset(
         NamedEntityTag.TIME_PLAN_ACTIVITY.value,
         NamedEntityTag.SMART_LIST_ITEM.value,
         NamedEntityTag.METRIC_ENTRY.value,
+        NamedEntityTag.OCCASION.value,
     }
 )
 

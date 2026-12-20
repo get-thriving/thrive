@@ -104,6 +104,7 @@ class ModuleExplorerConceptRegistry(ConceptRegistry):
         registry._check_entity_link_targets()
         registry._check_contains_hierarchy()
         registry._check_only_leaves_contain_records()
+        registry._check_records_are_contained_by_their_parent()
         registry._check_no_contains_cycles()
         registry._check_no_owns_cycles()
 
@@ -257,6 +258,27 @@ class ModuleExplorerConceptRegistry(ConceptRegistry):
                         f"Entity '{class_name}' ({entity_kind}) has record "
                         f"link '{attr_name}' but only Root/Trunk/Branch/Leaf entities "
                         f"can contain records"
+                    )
+
+    def _check_records_are_contained_by_their_parent(self) -> None:
+        """Verify an entity contains only the records it is the parent of.
+
+        The generic remover and destroyer find an entity's records by the
+        entity's id as their parent, so a record contained by another entity
+        than its parent would be looked up by the wrong id.
+        """
+        for class_name, entity_cls in self._entities.items():
+            for attr_name, attr_value in entity_cls.__dict__.items():
+                if not isinstance(attr_value, ContainsRecordLink):
+                    continue
+                parent_type_name = getattr(
+                    attr_value.the_type, "__parent_type_name__", None
+                )
+                if parent_type_name != class_name:
+                    raise Exception(
+                        f"Entity '{class_name}' contains record "
+                        f"'{attr_value.the_type.__name__}' via '{attr_name}' "
+                        f"but the record's parent is '{parent_type_name}'"
                     )
 
     def _check_no_contains_cycles(self) -> None:

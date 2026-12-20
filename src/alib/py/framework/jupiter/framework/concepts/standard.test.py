@@ -4,6 +4,7 @@ import types
 from itertools import count
 
 import pytest
+from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_name import EntityName
 from jupiter.framework.concepts.registry import ConceptNotFoundError
 from jupiter.framework.concepts.standard import ModuleExplorerConceptRegistry
@@ -205,6 +206,25 @@ def test_only_some_entities_hold_records() -> None:
     with pytest.raises(Exception, match="only Root/Trunk/Branch/Leaf"):
         ModuleExplorerConceptRegistry.build_from_module_root(
             _module(_Root, _Note, _RecordingStub)
+        )
+
+
+def test_an_entity_contains_only_the_records_it_is_the_parent_of() -> None:
+    """They would be looked for by its id as their parent."""
+
+    @record("_Root")
+    class _Mark(Record):
+        root: ParentLink
+        leaf_ref_id: EntityId
+
+    @entity("_Root")
+    class _MarkedLeaf(LeafEntity):
+        root: ParentLink
+        marks = ContainsManyRecords(_Mark, leaf_ref_id=IsRefId())
+
+    with pytest.raises(Exception, match="the record's parent is '_Root'"):
+        ModuleExplorerConceptRegistry.build_from_module_root(
+            _module(_Root, _Mark, _MarkedLeaf)
         )
 
 

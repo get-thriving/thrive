@@ -17,7 +17,6 @@ from jupiter.core.common.scheduling_params import (
 )
 from jupiter.core.common.sub.contacts.sub.contact.root import Contact
 from jupiter.core.common.sub.contacts.sub.link.root import ContactLinkRepository
-from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
 from jupiter.core.common.sub.inbox_tasks.root import (
     OCCASION_TASK_DIFFICULTY,
     InboxTask,
@@ -27,9 +26,7 @@ from jupiter.core.common.sub.time_events.sub.full_days_block.root import (
     TimeEventFullDaysBlock,
     TimeEventFullDaysBlockRepository,
 )
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -43,9 +40,7 @@ from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.update_action import UpdateAction
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -120,10 +115,6 @@ class OccasionUpdateUseCase(
             raise InputValidationError("Person does not have a linked contact")
         contact = await uow.get_for(Contact).load_by_id(
             contact_link.contacts_ref_ids[0]
-        )
-
-        await uow.get_for(InboxTaskCollection).load_by_parent(
-            context.workspace.ref_id,
         )
 
         person_occasion_tasks = await uow.get(
