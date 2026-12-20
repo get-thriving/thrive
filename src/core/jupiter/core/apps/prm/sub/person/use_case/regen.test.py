@@ -18,7 +18,11 @@ from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,
 )
-from jupiter.core.common.sub.access.testing.builders import another_user
+from jupiter.core.common.sub.access.access_level import AccessLevel
+from jupiter.core.common.sub.access.testing.builders import another_user, invite
+from jupiter.core.common.sub.inbox_tasks.testing.builders import (
+    inbox_task_collection_ref_id,
+)
 from jupiter.core.testing.world import World
 from jupiter.framework.base.adate import ADate
 
@@ -53,3 +57,20 @@ async def test_only_who_can_write_the_person_regenerates_them(world: World) -> N
         await world.execute(
             PersonRegenUseCase, PersonRegenArgs(ref_id=grace.ref_id), as_user=bob
         )
+
+
+async def test_a_writer_regenerates_a_shared_person(world: World) -> None:
+    """In the owner's workspace, where the person and their tasks are."""
+    bob = await another_user(world)
+    grace = await a_person(world)
+    birthday = await an_occasion(world, grace)
+    await invite(world, person_link(grace), bob, level=AccessLevel.WRITER)
+
+    await world.execute(
+        PersonRegenUseCase, PersonRegenArgs(ref_id=grace.ref_id), as_user=bob
+    )
+
+    tasks = await tasks_of(world, occasion_link(birthday))
+    assert len(tasks) == 5
+    owners = await inbox_task_collection_ref_id(world)
+    assert all(task.inbox_task_collection.ref_id == owners for task in tasks)

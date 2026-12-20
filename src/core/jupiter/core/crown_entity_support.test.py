@@ -30,6 +30,7 @@ from jupiter.core.common.sub.access.testing.builders import (
 )
 from jupiter.core.crown_entity_reader import AclCrownEntityReader
 from jupiter.core.testing.world import World
+from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporters.noop import NoOpProgressReporter
@@ -261,6 +262,27 @@ async def test_an_update_links_only_to_what_is_in_the_same_workspace(
             await use_case.check_in_same_workspace(uow, shares.written, bobs)
 
     assert workspace_ref_id == world.workspace_ref_id
+
+
+async def test_the_workspace_of_an_entity_is_loaded_as_its_owners(
+    world: World,
+) -> None:
+    """The asker's own when it is theirs, its owner's when it is shared."""
+    shares = await _shares(world)
+    bobs = await a_smart_list(world, "Bob's", as_user=shares.bob)
+    use_case = world.use_case(SmartListUpdateUseCase)
+
+    async with world.uow() as uow:
+        bobs_workspace = await uow.get_for(Workspace).load_by_id(
+            await use_case.find_entity_workspace(uow, bobs)
+        )
+        own = await use_case.load_entity_workspace(uow, bobs_workspace, bobs)
+        shared = await use_case.load_entity_workspace(
+            uow, bobs_workspace, shares.written
+        )
+
+    assert own is bobs_workspace
+    assert shared.ref_id == world.workspace_ref_id
 
 
 async def test_archiving_takes_writer_access(world: World) -> None:

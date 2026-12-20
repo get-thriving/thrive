@@ -13,6 +13,9 @@ from jupiter.core.common.sub.access.sub.status.root import (
 )
 from jupiter.core.common.sub.access.testing.builders import another_user, invite
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
+from jupiter.core.common.sub.inbox_tasks.testing.builders import (
+    inbox_task_collection_ref_id,
+)
 from jupiter.core.testing.world import World
 
 
@@ -44,3 +47,27 @@ async def test_a_reader_cannot_regenerate(world: World) -> None:
         await world.execute(
             MetricRegenUseCase, MetricRegenArgs(ref_id=metric.ref_id), as_user=bob
         )
+
+
+async def test_a_writer_regenerates_a_shared_metric(world: World) -> None:
+    """In the owner's workspace, where the metric and its tasks are."""
+    bob = await another_user(world)
+    metric = await a_metric(world, collection_period=RecurringTaskPeriod.DAILY)
+    await invite(world, metric_link(metric), bob, level=AccessLevel.WRITER)
+    async with world.uow() as uow:
+        (task,) = await uow.get_for(InboxTask).find_all_generic(
+            allow_archived=True, owner=metric_link(metric)
+        )
+        await uow.get_for(InboxTask).remove(world.domain_context(), task.ref_id)
+
+    await world.execute(
+        MetricRegenUseCase, MetricRegenArgs(ref_id=metric.ref_id), as_user=bob
+    )
+
+    async with world.uow() as uow:
+        (task,) = await uow.get_for(InboxTask).find_all_generic(
+            allow_archived=True, owner=metric_link(metric)
+        )
+    assert task.inbox_task_collection.ref_id == await inbox_task_collection_ref_id(
+        world
+    )

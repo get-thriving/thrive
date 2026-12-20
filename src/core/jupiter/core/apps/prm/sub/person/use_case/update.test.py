@@ -24,6 +24,9 @@ from jupiter.core.common.sub.access.testing.builders import another_user, invite
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
 from jupiter.core.common.sub.contacts.sub.contact.root import ContactAlreadyExistsError
 from jupiter.core.common.sub.contacts.testing.builders import create_contact
+from jupiter.core.common.sub.inbox_tasks.testing.builders import (
+    inbox_task_collection_ref_id,
+)
 from jupiter.core.testing.world import World
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
@@ -155,3 +158,21 @@ async def test_a_writer_keeps_the_owners_circles_but_adds_only_theirs(
     with pytest.raises(UserNotAllowedAccessToEntityError):
         await _update(world, grace.ref_id, name=ContactName("G"), as_user=carol)
     assert await circles_of(world, grace) == {friends.ref_id}
+
+
+async def test_a_writer_starting_catch_ups_makes_the_task_for_the_owner(
+    world: World,
+) -> None:
+    """In the owner's workspace, where the person is."""
+    bob = await another_user(world)
+    grace = await a_person(world)
+    await invite(world, person_link(grace), bob, level=AccessLevel.WRITER)
+
+    await _update(
+        world, grace.ref_id, as_user=bob, catch_up_period=RecurringTaskPeriod.WEEKLY
+    )
+
+    (task,) = await tasks_of(world, person_link(grace))
+    assert task.inbox_task_collection.ref_id == await inbox_task_collection_ref_id(
+        world
+    )

@@ -48,7 +48,15 @@ class PersonRegenUseCase(JupiterUpdateCrownEntityUseCase[PersonRegenArgs, None])
         args: PersonRegenArgs,
         result: None,
     ) -> None:
-        """Execute the command's post-mutation work."""
+        """Generate the person's tasks, once the transaction has let go of the database.
+
+        They are generated in the workspace the person sits in, which for a
+        shared one is its owner's and not that of the one asking.
+        """
+        async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+            person = await uow.get_for(Person).load_by_id(args.ref_id)
+            workspace = await self.load_entity_workspace(uow, context.workspace, person)
+
         await GenService(
             self._ports.domain_storage_engine,
             self._concept_registry,
@@ -56,7 +64,7 @@ class PersonRegenUseCase(JupiterUpdateCrownEntityUseCase[PersonRegenArgs, None])
             ctx=context.domain_context,
             progress_reporter=progress_reporter,
             user=context.user,
-            workspace=context.workspace,
+            workspace=workspace,
             gen_even_if_not_modified=True,
             today=self._time_provider.get_current_date(),
             gen_targets=[SyncTarget.PERSONS],

@@ -10,7 +10,6 @@ from jupiter.core.crown_entity_support import (
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.stats.service.stats import StatsService
 from jupiter.core.sync_target import SyncTarget
-from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
@@ -57,11 +56,8 @@ class JournalRefreshStatsUseCase(
         """
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
             journal = await uow.get_for(Journal).load_by_id(args.ref_id)
-            workspace_ref_id = await self.find_entity_workspace(uow, journal)
-            workspace = (
-                context.workspace
-                if workspace_ref_id == context.workspace.ref_id
-                else await uow.get_for(Workspace).load_by_id(workspace_ref_id)
+            workspace = await self.load_entity_workspace(
+                uow, context.workspace, journal
             )
 
         stats_service = StatsService(self._ports.domain_storage_engine)

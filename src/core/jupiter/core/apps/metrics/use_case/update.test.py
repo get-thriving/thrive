@@ -21,6 +21,9 @@ from jupiter.core.common.sub.access.sub.status.root import (
 )
 from jupiter.core.common.sub.access.testing.builders import another_user, invite
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
+from jupiter.core.common.sub.inbox_tasks.testing.builders import (
+    inbox_task_collection_ref_id,
+)
 from jupiter.core.testing.world import World
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.update_action import UpdateAction
@@ -164,3 +167,21 @@ async def test_a_writer_updates_it_but_a_reader_cannot(world: World) -> None:
         await _update(world, metric.ref_id, as_user=bob, is_key=True)
     result = await _update(world, metric.ref_id, as_user=grace, is_key=True)
     assert result.updated_metric.is_key
+
+
+async def test_a_writer_starting_collection_makes_the_task_for_the_owner(
+    world: World,
+) -> None:
+    """In the owner's workspace, where the metric is."""
+    bob = await another_user(world)
+    metric = await a_metric(world)
+    await invite(world, metric_link(metric), bob, level=AccessLevel.WRITER)
+
+    await _update(
+        world, metric.ref_id, as_user=bob, collection_period=RecurringTaskPeriod.DAILY
+    )
+
+    (task,) = await _tasks(world, metric)
+    assert task.inbox_task_collection.ref_id == await inbox_task_collection_ref_id(
+        world
+    )

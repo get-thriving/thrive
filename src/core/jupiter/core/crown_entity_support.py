@@ -19,6 +19,7 @@ from jupiter.core.config import (
 )
 from jupiter.core.crown_entity_reader import AclCrownEntityReader
 from jupiter.core.crown_entity_writer import AclCrownEntityWriter
+from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
@@ -581,6 +582,22 @@ class JupiterUpdateCrownEntityUseCase(
         return await FindWorkspaceForEntityService(self._concept_registry).do_it(
             uow, entity
         )
+
+    async def load_entity_workspace(
+        self,
+        uow: DomainUnitOfWork,
+        own_workspace: Workspace,
+        entity: AboveGroundEntity,
+    ) -> Workspace:
+        """Load the workspace an entity sits in, which is where what is made for it goes.
+
+        That of the one asking when the entity is theirs, its owner's when it is
+        shared with them.
+        """
+        workspace_ref_id = await self.find_entity_workspace(uow, entity)
+        if workspace_ref_id == own_workspace.ref_id:
+            return own_workspace
+        return await uow.get_for(Workspace).load_by_id(workspace_ref_id)
 
     async def check_in_same_workspace(
         self,

@@ -267,7 +267,15 @@ class MetricUpdateUseCase(
         args: MetricUpdateArgs,
         result: MetricUpdateResult,
     ) -> None:
-        """Execute the command's post-mutation work."""
+        """Generate the metric's tasks, once the transaction has let go of the database.
+
+        They are generated in the workspace the metric sits in, which for a
+        shared one is its owner's and not that of the one asking.
+        """
+        async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+            metric = await uow.get_for(Metric).load_by_id(args.ref_id)
+            workspace = await self.load_entity_workspace(uow, context.workspace, metric)
+
         await GenService(
             self._ports.domain_storage_engine,
             self._concept_registry,
@@ -275,7 +283,7 @@ class MetricUpdateUseCase(
             context.domain_context,
             progress_reporter=progress_reporter,
             user=context.user,
-            workspace=context.workspace,
+            workspace=workspace,
             gen_even_if_not_modified=False,
             today=self._time_provider.get_current_date(),
             gen_targets=[SyncTarget.METRICS],
