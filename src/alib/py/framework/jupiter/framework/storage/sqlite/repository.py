@@ -75,6 +75,7 @@ from sqlalchemy import (
     String,
     Table,
     delete,
+    func,
     insert,
     select,
     update,
@@ -151,12 +152,14 @@ class SqliteEntityRepository(SqliteRepository, abc.ABC, Generic[_EntityT]):
             raise Exception("Cannot create an entity with a ref_id already set")
         # Same pattern as Postgres: confine constraint violations so callers can catch
         # AlreadyExists and continue (SQLite also leaves the txn failed otherwise).
+        ref_id = await self._next_ref_id()
         async with self._connection.begin_nested():
             try:
                 entity_for_db = self._entity_to_row(entity)
                 result = await self._connection.execute(
                     insert(self._table).values(
-                        **{r: v for r, v in entity_for_db.items() if r != "ref_id"}
+                        ref_id=ref_id,
+                        **{r: v for r, v in entity_for_db.items() if r != "ref_id"},
                     ),
                 )
             except IntegrityError as err:
@@ -177,6 +180,26 @@ class SqliteEntityRepository(SqliteRepository, abc.ABC, Generic[_EntityT]):
             entity,
         )
         return entity
+
+    async def _next_ref_id(self) -> int:
+        """An id no entity of this type has ever had.
+
+        SQLite gives a new row the id after the largest one in the table, so
+        removing the newest entity would hand its id to the next one, and with
+        it whatever else still points at that id. The removal leaves its id
+        in the events, so the next id is past both.
+        """
+        largest_in_table = (
+            await self._connection.execute(select(func.max(self._table.c.ref_id)))
+        ).scalar()
+        largest_in_events = (
+            await self._connection.execute(
+                select(func.max(self._event_table.c.entity_ref_id)).where(
+                    self._event_table.c.entity_type == self._entity_type.__name__
+                )
+            )
+        ).scalar()
+        return max(largest_in_table or 0, largest_in_events or 0) + 1
 
     async def save(self, entity: _EntityT) -> _EntityT:
         """Save an entity."""

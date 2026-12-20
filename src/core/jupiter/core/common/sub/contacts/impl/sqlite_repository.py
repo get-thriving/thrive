@@ -42,6 +42,7 @@ class SqliteContactRepository(SqliteLeafEntityRepository[Contact], ContactReposi
         stmt = (
             sqlite_insert(self._table)
             .values(
+                ref_id=await self._next_ref_id(),
                 version=contact.version,
                 archived=contact.archived,
                 archival_reason=contact.archival_reason,
@@ -120,6 +121,7 @@ class SqliteContactLinkRepository(
         stmt = (
             sqlite_insert(self._table)
             .values(
+                ref_id=await self._next_ref_id(),
                 version=contact_link.version,
                 archived=contact_link.archived,
                 archival_reason=contact_link.archival_reason,

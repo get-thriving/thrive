@@ -41,6 +41,7 @@ class SqliteTagRepository(SqliteLeafEntityRepository[Tag], TagRepository):
         stmt = (
             sqlite_insert(self._table)
             .values(
+                ref_id=await self._next_ref_id(),
                 version=tag.version,
                 archived=tag.archived,
                 archival_reason=tag.archival_reason,
@@ -94,6 +95,7 @@ class SqliteTagLinkRepository(SqliteLeafEntityRepository[TagLink], TagLinkReposi
         stmt = (
             sqlite_insert(self._table)
             .values(
+                ref_id=await self._next_ref_id(),
                 version=tag_link.version,
                 archived=tag_link.archived,
                 archival_reason=tag_link.archival_reason,

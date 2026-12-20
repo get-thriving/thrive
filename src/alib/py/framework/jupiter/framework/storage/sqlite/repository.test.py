@@ -326,6 +326,25 @@ async def test_remove_deletes_and_leaves_a_tombstone(
             await uow.get_for(Book).remove(sample_ctx(_LATER), book.ref_id)
 
 
+async def test_the_id_of_a_removed_entity_is_never_given_again(
+    sqlite_sample_world: SqliteSampleWorld,
+) -> None:
+    """Not even when it was the newest, as SQLite would on its own.
+
+    Whatever still points at the removed one must not point at a new one.
+    """
+    shelf = await sqlite_sample_world.new_shelf()
+    first = await sqlite_sample_world.new_book(shelf)
+    newest = await sqlite_sample_world.new_book(shelf, "Emma")
+
+    async with sqlite_sample_world.uow() as uow:
+        await uow.get_for(Book).remove(sample_ctx(_LATER), newest.ref_id)
+        await uow.get_for(Book).remove(sample_ctx(_LATER), first.ref_id)
+    after = await sqlite_sample_world.new_book(shelf, "Persuasion")
+
+    assert after.ref_id.as_int() == newest.ref_id.as_int() + 1
+
+
 async def test_a_trunk_is_found_and_removed_by_its_parent(
     sqlite_sample_world: SqliteSampleWorld,
 ) -> None:

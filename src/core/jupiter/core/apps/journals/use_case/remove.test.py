@@ -9,6 +9,10 @@ from jupiter.core.apps.journals.testing.builders import (
     journals_of,
     writing_tasks_of,
 )
+from jupiter.core.apps.journals.use_case.load import (
+    JournalLoadArgs,
+    JournalLoadUseCase,
+)
 from jupiter.core.apps.journals.use_case.remove import (
     JournalRemoveArgs,
     JournalRemoveUseCase,
@@ -80,3 +84,23 @@ async def test_a_writer_can_remove_a_shared_journal(world: World) -> None:
     )
 
     assert await journals_of(world) == []
+
+
+async def test_who_a_removed_journal_was_shared_with_cannot_read_the_next_one(
+    world: World,
+) -> None:
+    """Even if it were the newest, its id is not given to another."""
+    bob = await another_user(world)
+    removed = await a_journal(world)
+    await invite(world, journal_link(removed), bob)
+    await world.execute(JournalRemoveUseCase, JournalRemoveArgs(ref_id=removed.ref_id))
+
+    after = await a_journal(world, "2026-07-01")
+
+    assert after.ref_id != removed.ref_id
+    with pytest.raises(UserNotAllowedAccessToEntityError):
+        await world.execute(
+            JournalLoadUseCase,
+            JournalLoadArgs(ref_id=after.ref_id, allow_archived=False),
+            as_user=bob,
+        )

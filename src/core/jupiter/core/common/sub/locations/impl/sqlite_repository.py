@@ -101,6 +101,7 @@ class SqliteLocationLinkRepository(
         stmt = (
             sqlite_insert(self._table)
             .values(
+                ref_id=await self._next_ref_id(),
                 version=location_link.version,
                 archived=location_link.archived,
                 archival_reason=location_link.archival_reason,
