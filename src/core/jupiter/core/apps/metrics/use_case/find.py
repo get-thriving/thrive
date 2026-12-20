@@ -13,15 +13,11 @@ from jupiter.core.common.sub.access.sub.status.root import (
 from jupiter.core.common.sub.access.sub.status.service.owner_user_ref_ids_for_entities import (
     OwnerUserRefIdsForEntitiesService,
 )
-from jupiter.core.common.sub.contacts.sub.contact.root import Contact
-from jupiter.core.common.sub.contacts.sub.link.root import ContactLink
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.notes.root import Note
 from jupiter.core.common.sub.tags.sub.link.root import TagLinkRepository
 from jupiter.core.common.sub.tags.sub.tag.root import Tag
-from jupiter.core.config import (
-    JupiterLoggedInReadonlyContext,
-)
+from jupiter.core.config import JupiterLoggedInReadonlyContext
 from jupiter.core.crown_entity_reader import AclCrownEntityReader
 from jupiter.core.crown_entity_support import (
     JupiterFindCrownEntityArgs,
@@ -34,9 +30,7 @@ from jupiter.core.users.user_light import UserLight
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    readonly_use_case,
-)
+from jupiter.framework.use_case import readonly_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -65,7 +59,6 @@ class MetricFindResponseEntry(UseCaseResultBase):
 
     metric: Metric
     tags: list[Tag]
-    contacts: list[Contact]
     note: Note | None
     metric_entries: list[MetricEntry] | None
     metric_collection_inbox_tasks: list[InboxTask] | None
@@ -213,28 +206,6 @@ class MetricFindUseCase(
             all_tags_by_ref_id = {}
             tag_links_by_metric_ref_id = {}
 
-        # Load contacts linked to metrics
-        contact_links = await uow.get_for(ContactLink).find_all_generic(
-            allow_archived=False,
-            owner=[
-                EntityLink.std(NamedEntityTag.METRIC_ENTRY.value, m.ref_id)
-                for m in metrics
-            ],
-        )
-        metric_contacts_by_ref_id = {
-            link.owner.ref_id: link.contacts_ref_ids for link in contact_links
-        }
-        all_metric_contact_ref_ids = []
-        for contact_ref_ids in metric_contacts_by_ref_id.values():
-            all_metric_contact_ref_ids.extend(contact_ref_ids)
-        contacts = []
-        if all_metric_contact_ref_ids:
-            contacts = await uow.get_for(Contact).find_all_generic(
-                allow_archived=False,
-                ref_id=list(set(all_metric_contact_ref_ids)),
-            )
-        contacts_by_ref_id = {c.ref_id: c for c in contacts}
-
         owner_ref_ids_by_metric_ref_id = (
             await OwnerUserRefIdsForEntitiesService().do_it(
                 uow,
@@ -266,17 +237,10 @@ class MetricFindUseCase(
                         if m.ref_id in tag_links_by_metric_ref_id
                         else []
                     ),
-                    contacts=[
-                        contacts_by_ref_id[contact_ref_id]
-                        for contact_ref_id in metric_contacts_by_ref_id.get(
-                            m.ref_id, []
-                        )
-                        if contact_ref_id in contacts_by_ref_id
-                    ],
                     note=all_notes_by_metric_ref_id.get(m.ref_id, None),
                     metric_entries=(
                         metric_entries_by_ref_ids.get(m.ref_id, [])
-                        if len(metric_entries_by_ref_ids) > 0
+                        if include_entries
                         else None
                     ),
                     metric_collection_inbox_tasks=(
@@ -284,14 +248,18 @@ class MetricFindUseCase(
                             m.ref_id,
                             [],
                         )
-                        if len(metric_collection_inbox_tasks_by_ref_id) > 0
+                        if include_collection_inbox_tasks
                         else None
                     ),
-                    metric_entry_notes=[
-                        all_notes_by_metric_entry_ref_id[me.ref_id]
-                        for me in metric_entries_by_ref_ids.get(m.ref_id, [])
-                        if (me.ref_id in all_notes_by_metric_entry_ref_id)
-                    ],
+                    metric_entry_notes=(
+                        [
+                            all_notes_by_metric_entry_ref_id[me.ref_id]
+                            for me in metric_entries_by_ref_ids.get(m.ref_id, [])
+                            if (me.ref_id in all_notes_by_metric_entry_ref_id)
+                        ]
+                        if include_metric_entry_notes
+                        else None
+                    ),
                     owner=owners_by_ref_id[owner_ref_ids_by_metric_ref_id[m.ref_id]],
                     access_status=access_status_by_metric_ref_id[m.ref_id],
                 )

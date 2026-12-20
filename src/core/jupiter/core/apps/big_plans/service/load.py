@@ -143,7 +143,8 @@ class BigPlanLoadService:
             inbox_tasks_total_cnt = await uow.get(
                 InboxTaskRepository
             ).count_all_for_owner(
-                allow_archived=allow_archived,
+                # The pages below take in archived tasks too, so the count has to.
+                allow_archived=True,
                 owner=owner_link,
             )
             inbox_tasks = await uow.get(

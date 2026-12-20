@@ -4,9 +4,7 @@ import pytest
 from jupiter.core.apps.todo.root import TodoTask
 from jupiter.core.apps.todo.testing.builders import (
     a_todo,
-    dress_up,
     todo_link,
-    what_hangs_off,
 )
 from jupiter.core.apps.todo.use_case.archive import (
     TodoTaskArchiveArgs,
@@ -18,13 +16,14 @@ from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,
 )
 from jupiter.core.common.sub.access.testing.builders import another_user, invite
+from jupiter.core.testing.hanging_off import dress_up, what_hangs_off
 from jupiter.core.testing.world import World
 
 
 async def test_a_todo_task_is_archived_with_all_it_owns(world: World) -> None:
     """By the user, and everything hanging off it goes too."""
     created = await a_todo(world)
-    await dress_up(world, created.new_todo_task)
+    await dress_up(world, todo_link(created.new_todo_task), publish=True)
 
     await world.execute(
         TodoTaskArchiveUseCase,
@@ -37,7 +36,7 @@ async def test_a_todo_task_is_archived_with_all_it_owns(world: World) -> None:
         )
     assert task.archived
     assert task.archival_reason == JupiterArchivalReason.USER.value
-    hanging = await what_hangs_off(world, created.new_todo_task)
+    hanging = await what_hangs_off(world, todo_link(created.new_todo_task))
     assert all(all(archived) for archived in hanging.values())
 
 

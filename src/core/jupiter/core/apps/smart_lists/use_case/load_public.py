@@ -79,6 +79,8 @@ class SmartListLoadPublicUseCase(
                 allow_archived=False,
                 allow_archived_items=False,
                 allow_archived_tags=False,
-                include_item_tags_and_notes=args.include_item_tags_and_notes or True,
+                include_item_tags_and_notes=(
+                    args.include_item_tags_and_notes is not False
+                ),
                 include_publish_entity=False,
             )

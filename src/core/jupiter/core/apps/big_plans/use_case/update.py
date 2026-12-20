@@ -21,11 +21,12 @@ from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.status.service.check_for_acl import (
     CheckForAclService,
 )
+from jupiter.core.common.sub.access.sub.status.service.find_workspace_for_entity import (
+    FindWorkspaceForEntityService,
+)
 from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask, InboxTaskRepository
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -168,6 +169,19 @@ class BigPlanUpdateUseCase(
                     Aspect,
                     new_aspect_ref_id,
                 )
+
+                # A writer may reach aspects of their own as well, but the big
+                # plan stays in its owner's life plan.
+                if aspect_changing:
+                    find_workspace = FindWorkspaceForEntityService(
+                        self._concept_registry
+                    )
+                    if await find_workspace.do_it(
+                        uow, aspect
+                    ) != await find_workspace.do_it(uow, big_plan):
+                        raise InputValidationError(
+                            "The aspect is not in the life plan of the big plan"
+                        )
 
                 if chapter_changing and new_chapter_ref_id is not None:
                     chapter = await self.load_entity(

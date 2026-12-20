@@ -11,28 +11,20 @@ from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.entity_icon import EntityIcon
 from jupiter.core.common.recurring_task_due_at_day import RecurringTaskDueAtDay
-from jupiter.core.common.recurring_task_due_at_month import (
-    RecurringTaskDueAtMonth,
-)
+from jupiter.core.common.recurring_task_due_at_month import RecurringTaskDueAtMonth
 from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.scheduling_params import (
     Schedulability,
     build_scheduling_params_update,
 )
-from jupiter.core.common.sub.inbox_tasks.collection import (
-    InboxTaskCollection,
-)
+from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
 from jupiter.core.common.sub.inbox_tasks.root import (
     InboxTask,
     InboxTaskRepository,
 )
-from jupiter.core.common.sub.inbox_tasks.service.archive import (
-    InboxTaskArchiveService,
-)
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.common.sub.inbox_tasks.service.archive import InboxTaskArchiveService
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -47,9 +39,7 @@ from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.update_action import UpdateAction
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -113,7 +103,7 @@ class MetricUpdateUseCase(
             or args.collection_actionable_from_day.should_change
             or args.collection_actionable_from_month.should_change
             or args.collection_due_at_day.should_change
-            or args.collection_due_at_month
+            or args.collection_due_at_month.should_change
         ):
             new_collection_period = None
             if args.collection_period.should_change:

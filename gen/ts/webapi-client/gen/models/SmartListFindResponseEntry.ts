@@ -3,7 +3,6 @@
 /* tslint:disable */
 /* eslint-disable */
 import type { AccessStatus } from './AccessStatus';
-import type { Contact } from './Contact';
 import type { Note } from './Note';
 import type { SmartList } from './SmartList';
 import type { SmartListItem } from './SmartListItem';
@@ -15,7 +14,6 @@ import type { UserLight } from './UserLight';
 export type SmartListFindResponseEntry = {
     smart_list: SmartList;
     tags: Array<Tag>;
-    contacts: Array<Contact>;
     note?: (Note | null);
     smart_list_items?: (Array<SmartListItem> | null);
     smart_list_item_generic_tags?: (Record<string, Array<Tag>> | null);

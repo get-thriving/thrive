@@ -1,12 +1,8 @@
 """The command for hard removing a metric."""
 
 from jupiter.core.apps.metrics.root import Metric
-from jupiter.core.apps.metrics.service.remove import (
-    MetricRemoveService,
-)
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.apps.metrics.service.remove import MetricRemoveService
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterRemoveCrownEntityArgs,
     JupiterRemoveCrownEntityUseCase,
@@ -15,9 +11,7 @@ from jupiter.core.features import WorkspaceFeature
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import use_case_args
 
 
@@ -40,9 +34,8 @@ class MetricRemoveUseCase(JupiterRemoveCrownEntityUseCase[MetricRemoveArgs, None
         args: MetricRemoveArgs,
     ) -> None:
         """Execute the command's action."""
-        workspace = context.workspace
         metric = await self.load_entity(uow, context.user.ref_id, Metric, args.ref_id)
 
         await MetricRemoveService().execute(
-            context.domain_context, uow, progress_reporter, workspace, metric
+            context.domain_context, uow, progress_reporter, metric
         )

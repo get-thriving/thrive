@@ -9,9 +9,7 @@ from jupiter.core.common.sub.locations.sub.link.root import (
     LocationLinkRepository,
 )
 from jupiter.core.common.sub.locations.sub.location.root import Location
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterCreateCrownEntityArgs,
     JupiterCreateCrownEntityUseCase,
@@ -21,10 +19,8 @@ from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
-from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.storage.repository import DomainUnitOfWork, EntityNotFoundError
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -66,10 +62,18 @@ class TravelWishCreateUseCase(
         location_domain = await uow.get_for(LocationDomain).load_by_parent(
             context.workspace.ref_id,
         )
-        location = await uow.get_for(Location).load_by_id(
-            args.location_ref_id,
+        # Locations are a per-workspace namespace: a travel wish may only go
+        # to one of this workspace's, not to one found by its id elsewhere.
+        locations = await uow.get_for(Location).find_all_generic(
+            parent_ref_id=location_domain.ref_id,
             allow_archived=False,
+            ref_id=[args.location_ref_id],
         )
+        if not locations:
+            raise EntityNotFoundError(
+                f"Could not find location {args.location_ref_id} in this workspace"
+            )
+        location = locations[0]
 
         new_travel_wish = TravelWish.new_travel_wish(
             context.domain_context,

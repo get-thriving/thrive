@@ -6,7 +6,6 @@ import pytest
 from jupiter.core.apps.life_plan.testing.builders import a_chapter, a_goal, an_aspect
 from jupiter.core.apps.todo.testing.builders import (
     a_todo,
-    dress_up,
     todo_link,
     todo_update_args,
 )
@@ -24,6 +23,7 @@ from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.testing.builders import another_user, invite
 from jupiter.core.common.sub.inbox_tasks.status import InboxTaskStatus
 from jupiter.core.features import WorkspaceFeature
+from jupiter.core.testing.hanging_off import dress_up
 from jupiter.core.testing.world import World
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.use_case import UnavailableForContextError
@@ -65,7 +65,7 @@ async def _finish(
 async def test_only_the_todo_tasks_are_found_by_default(world: World) -> None:
     """With their owner and access, but nothing else hanging off them."""
     created = await a_todo(world)
-    await dress_up(world, created.new_todo_task)
+    await dress_up(world, todo_link(created.new_todo_task))
 
     result = await _find(world)
 
@@ -95,7 +95,7 @@ async def test_what_hangs_off_them_comes_when_asked_for(world: World) -> None:
         chapter_ref_id=chapter.ref_id,
         goal_ref_id=goal.ref_id,
     )
-    await dress_up(world, dressed.new_todo_task)
+    await dress_up(world, todo_link(dressed.new_todo_task))
     await a_todo(world, "Bare")
 
     result = await _find(

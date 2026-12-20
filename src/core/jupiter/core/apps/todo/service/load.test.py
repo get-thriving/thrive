@@ -4,11 +4,12 @@ import pytest
 from jupiter.core.apps.life_plan.testing.builders import a_chapter, a_goal, an_aspect
 from jupiter.core.apps.todo.root import TodoTask
 from jupiter.core.apps.todo.service.load import TodoTaskLoadResult, TodoTaskLoadService
-from jupiter.core.apps.todo.testing.builders import a_todo, dress_up, todo_link
+from jupiter.core.apps.todo.testing.builders import a_todo, todo_link
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.inbox_tasks.testing.builders import store_todo_task
 from jupiter.core.common.sub.publish.testing.builders import publish_entity
+from jupiter.core.testing.hanging_off import dress_up
 from jupiter.core.testing.world import World
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
@@ -64,7 +65,7 @@ async def test_everything_hanging_off_it_comes_along(world: World) -> None:
         chapter_ref_id=chapter.ref_id,
         goal_ref_id=goal.ref_id,
     )
-    await dress_up(world, created.new_todo_task)
+    await dress_up(world, todo_link(created.new_todo_task))
     published = await publish_entity(world, todo_link(created.new_todo_task))
 
     result = await _load(

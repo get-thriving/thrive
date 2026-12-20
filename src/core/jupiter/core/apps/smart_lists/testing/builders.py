@@ -12,8 +12,11 @@ from jupiter.core.apps.smart_lists.use_case.create import (
     SmartListCreateArgs,
     SmartListCreateUseCase,
 )
+from jupiter.core.named_entity_tag import NamedEntityTag
+from jupiter.core.testing.hanging_off import dress_up
 from jupiter.core.testing.world import World
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.entity_link import EntityLink
 
 
 async def a_smart_list(
@@ -47,3 +50,24 @@ async def a_smart_list_item(
         as_user=as_user,
     )
     return result.new_smart_list_item
+
+
+def smart_list_link(smart_list: SmartList) -> EntityLink:
+    """The link to a smart list, what hangs off it is owned by."""
+    return EntityLink.std(NamedEntityTag.SMART_LIST.value, smart_list.ref_id)
+
+
+def smart_list_item_link(item: SmartListItem) -> EntityLink:
+    """The link to a smart list item, what hangs off it is owned by."""
+    return EntityLink.std(NamedEntityTag.SMART_LIST_ITEM.value, item.ref_id)
+
+
+async def a_dressed_up_smart_list(world: World) -> tuple[SmartList, SmartListItem]:
+    """A published smart list with a published item, and all that can hang off both."""
+    smart_list = await a_smart_list(world)
+    item = await a_smart_list_item(world, smart_list.ref_id)
+    await dress_up(
+        world, smart_list_link(smart_list), contact=False, location=False, publish=True
+    )
+    await dress_up(world, smart_list_item_link(item), publish=True)
+    return smart_list, item

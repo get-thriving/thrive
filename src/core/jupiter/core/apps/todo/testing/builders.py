@@ -11,28 +11,8 @@ from jupiter.core.apps.todo.use_case.create import (
 from jupiter.core.apps.todo.use_case.update import TodoTaskUpdateArgs
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
-from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
-from jupiter.core.common.sub.contacts.sub.link.root import ContactLink
-from jupiter.core.common.sub.contacts.sub.link.use_case.upsert import (
-    ContactLinkUpsertArgs,
-    ContactLinkUpsertUseCase,
-)
 from jupiter.core.common.sub.inbox_tasks.name import InboxTaskName
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
-from jupiter.core.common.sub.locations.sub.link.root import LocationLink
-from jupiter.core.common.sub.locations.sub.link.use_case.upsert import (
-    LocationLinkUpsertArgs,
-    LocationLinkUpsertUseCase,
-)
-from jupiter.core.common.sub.locations.testing.builders import create_location
-from jupiter.core.common.sub.notes.root import Note
-from jupiter.core.common.sub.notes.testing.builders import create_note
-from jupiter.core.common.sub.tags.sub.link.root import TagLink
-from jupiter.core.common.sub.tags.sub.link.use_case.upsert import (
-    TagLinkUpsertArgs,
-    TagLinkUpsertUseCase,
-)
-from jupiter.core.common.sub.tags.sub.tag.name import TagName
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.testing.world import World
 from jupiter.framework.base.entity_id import EntityId
@@ -113,65 +93,3 @@ async def inbox_tasks_of(world: World, todo_task: TodoTask) -> list[InboxTask]:
         return await uow.get_for(InboxTask).find_all_generic(
             allow_archived=True, owner=todo_link(todo_task)
         )
-
-
-async def dress_up(
-    world: World, todo_task: TodoTask, *, as_user: EntityId | None = None
-) -> None:
-    """Hang a tag, a contact, a location and a note off a todo task."""
-    owner = todo_link(todo_task)
-    await world.execute(
-        TagLinkUpsertUseCase,
-        TagLinkUpsertArgs(owner=owner, tag_names={TagName("home")}),
-        as_user=as_user,
-    )
-    await world.execute(
-        ContactLinkUpsertUseCase,
-        ContactLinkUpsertArgs(owner=owner, contact_names={ContactName("Grace")}),
-        as_user=as_user,
-    )
-    location = await create_location(world, as_user=as_user)
-    await world.execute(
-        LocationLinkUpsertUseCase,
-        LocationLinkUpsertArgs(owner=owner, locations_ref_ids=[location.ref_id]),
-        as_user=as_user,
-    )
-    await create_note(world, owner, as_user=as_user)
-
-
-async def what_hangs_off(world: World, todo_task: TodoTask) -> dict[str, list[bool]]:
-    """Whether each thing a todo task owns is archived, by kind, removed ones left out."""
-    owner = todo_link(todo_task)
-    async with world.uow() as uow:
-        return {
-            "inbox_tasks": [
-                it.archived
-                for it in await uow.get_for(InboxTask).find_all_generic(
-                    allow_archived=True, owner=owner
-                )
-            ],
-            "notes": [
-                it.archived
-                for it in await uow.get_for(Note).find_all_generic(
-                    allow_archived=True, owner=owner
-                )
-            ],
-            "tag_links": [
-                it.archived
-                for it in await uow.get_for(TagLink).find_all_generic(
-                    allow_archived=True, owner=owner
-                )
-            ],
-            "contact_links": [
-                it.archived
-                for it in await uow.get_for(ContactLink).find_all_generic(
-                    allow_archived=True, owner=owner
-                )
-            ],
-            "location_links": [
-                it.archived
-                for it in await uow.get_for(LocationLink).find_all_generic(
-                    allow_archived=True, owner=owner
-                )
-            ],
-        }

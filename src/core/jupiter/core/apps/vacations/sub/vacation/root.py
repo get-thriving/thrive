@@ -3,6 +3,7 @@
 import typing
 
 from jupiter.core.apps.vacations.sub.vacation.name import VacationName
+from jupiter.core.common.sub.contacts.sub.link.root import ContactLink
 from jupiter.core.common.sub.locations.sub.link.root import LocationLink
 from jupiter.core.common.sub.notes.root import Note
 from jupiter.core.common.sub.publish.sub.entity.root import PublishEntity
@@ -39,6 +40,9 @@ class Vacation(LeafEntity):
 
     tag_link = OwnsAtMostOne(
         TagLink, owner=IsEntityLinkStd(NamedEntityTag.VACATION.value)
+    )
+    contact_link = OwnsAtMostOne(
+        ContactLink, owner=IsEntityLinkStd(NamedEntityTag.VACATION.value)
     )
     location_link = OwnsAtMostOne(
         LocationLink, owner=IsEntityLinkStd(NamedEntityTag.VACATION.value)

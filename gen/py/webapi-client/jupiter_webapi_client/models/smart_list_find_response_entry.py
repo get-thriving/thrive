@@ -10,7 +10,6 @@ from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
     from ..models.access_status import AccessStatus
-    from ..models.contact import Contact
     from ..models.note import Note
     from ..models.smart_list import SmartList
     from ..models.smart_list_find_response_entry_smart_list_item_generic_tags_type_0 import (
@@ -31,7 +30,6 @@ class SmartListFindResponseEntry:
     Attributes:
         smart_list (SmartList): A smart list.
         tags (list[Tag]):
-        contacts (list[Contact]):
         owner (UserLight): A user's ref id, name, and email address.
         access_status (AccessStatus): The effective access status of a principal over a resource.
         note (None | Note | Unset):
@@ -42,7 +40,6 @@ class SmartListFindResponseEntry:
 
     smart_list: SmartList
     tags: list[Tag]
-    contacts: list[Contact]
     owner: UserLight
     access_status: AccessStatus
     note: None | Note | Unset = UNSET
@@ -63,11 +60,6 @@ class SmartListFindResponseEntry:
         for tags_item_data in self.tags:
             tags_item = tags_item_data.to_dict()
             tags.append(tags_item)
-
-        contacts = []
-        for contacts_item_data in self.contacts:
-            contacts_item = contacts_item_data.to_dict()
-            contacts.append(contacts_item)
 
         owner = self.owner.to_dict()
 
@@ -119,7 +111,6 @@ class SmartListFindResponseEntry:
             {
                 "smart_list": smart_list,
                 "tags": tags,
-                "contacts": contacts,
                 "owner": owner,
                 "access_status": access_status,
             }
@@ -138,7 +129,6 @@ class SmartListFindResponseEntry:
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
         from ..models.access_status import AccessStatus  # noqa: PLC0415
-        from ..models.contact import Contact  # noqa: PLC0415
         from ..models.note import Note  # noqa: PLC0415
         from ..models.smart_list import SmartList  # noqa: PLC0415
         from ..models.smart_list_find_response_entry_smart_list_item_generic_tags_type_0 import (
@@ -157,13 +147,6 @@ class SmartListFindResponseEntry:
             tags_item = Tag.from_dict(tags_item_data)
 
             tags.append(tags_item)
-
-        contacts = []
-        _contacts = d.pop("contacts")
-        for contacts_item_data in _contacts:
-            contacts_item = Contact.from_dict(contacts_item_data)
-
-            contacts.append(contacts_item)
 
         owner = UserLight.from_dict(d.pop("owner"))
 
@@ -254,7 +237,6 @@ class SmartListFindResponseEntry:
         smart_list_find_response_entry = cls(
             smart_list=smart_list,
             tags=tags,
-            contacts=contacts,
             owner=owner,
             access_status=access_status,
             note=note,

@@ -80,7 +80,7 @@ class MetricLoadPublicUseCase(
                 allow_archived_entries=False,
                 allow_archived_tags=False,
                 include_entry_tags_and_contacts=(
-                    args.include_entry_tags_and_contacts or True
+                    args.include_entry_tags_and_contacts is not False
                 ),
                 include_collection_tasks=False,
                 include_publish_entity=False,
