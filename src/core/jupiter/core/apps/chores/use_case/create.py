@@ -12,9 +12,7 @@ from jupiter.core.apps.time_plans.root import TimePlan
 from jupiter.core.apps.time_plans.sub.activity.feasability import (
     TimePlanActivityFeasability,
 )
-from jupiter.core.apps.time_plans.sub.activity.kind import (
-    TimePlanActivityKind,
-)
+from jupiter.core.apps.time_plans.sub.activity.kind import TimePlanActivityKind
 from jupiter.core.apps.time_plans.sub.activity.root import (
     TimePlanActivity,
     TimePlanAlreadyAssociatedWithTargetError,
@@ -26,9 +24,7 @@ from jupiter.core.apps.time_plans.use_case.associate_with_habits import (
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_due_at_day import RecurringTaskDueAtDay
-from jupiter.core.common.recurring_task_due_at_month import (
-    RecurringTaskDueAtMonth,
-)
+from jupiter.core.common.recurring_task_due_at_month import RecurringTaskDueAtMonth
 from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.recurring_task_skip_rule import RecurringTaskSkipRule
@@ -37,16 +33,12 @@ from jupiter.core.common.scheduling_params import (
     build_scheduling_params,
 )
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterCreateCrownEntityArgs,
     JupiterCreateCrownEntityUseCase,
 )
-from jupiter.core.features import (
-    WorkspaceFeature,
-)
+from jupiter.core.features import WorkspaceFeature
 from jupiter.core.gen.service.gen import GenService
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.sync_target import SyncTarget
@@ -177,6 +169,10 @@ class ChoreCreateUseCase(
             stack = await self.load_entity(
                 uow, context.user.ref_id, ChoreStack, stack_ref_id
             )
+            if stack.chore_collection.ref_id != chore_collection.ref_id:
+                raise InputValidationError(
+                    "The ChoreStack is not in the workspace of the Chore"
+                )
             if stack.period != args.period:
                 raise InputValidationError("Chore period must match the stack period")
 

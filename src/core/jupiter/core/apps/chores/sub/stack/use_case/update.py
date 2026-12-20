@@ -9,9 +9,7 @@ from jupiter.core.apps.chores.sub.stack.service.assign_chores import (
 from jupiter.core.apps.life_plan.sub.aspects.root import Aspect
 from jupiter.core.apps.life_plan.sub.chapters.root import Chapter
 from jupiter.core.apps.life_plan.sub.goals.root import Goal
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -115,8 +113,14 @@ class ChoreStackUpdateUseCase(
                     Aspect,
                     new_aspect_ref_id,
                 )
+                if aspect_changing:
+                    await self.check_in_same_workspace(uow, chore_stack, aspect)
 
-                if chapter_changing and new_chapter_ref_id is not None:
+                # A chapter or goal that is kept must still be of the aspect it
+                # moves to.
+                if (
+                    aspect_changing or chapter_changing
+                ) and new_chapter_ref_id is not None:
                     chapter = await self.load_entity(
                         uow, context.user.ref_id, Chapter, new_chapter_ref_id
                     )
@@ -125,7 +129,7 @@ class ChoreStackUpdateUseCase(
                             f"Chapter does not belong to aspect '{aspect.name}'"
                         )
 
-                if goal_changing and new_goal_ref_id is not None:
+                if (aspect_changing or goal_changing) and new_goal_ref_id is not None:
                     goal = await self.load_entity(
                         uow, context.user.ref_id, Goal, new_goal_ref_id
                     )
@@ -161,6 +165,14 @@ class ChoreStackUpdateUseCase(
                 if len(chores) != len(chore_ref_ids):
                     raise InputValidationError("Some chores could not be found")
                 for chore in chores:
+                    if (
+                        chore.chore_collection.ref_id
+                        != chore_stack.chore_collection.ref_id
+                    ):
+                        raise InputValidationError(
+                            f"Chore '{chore.name}' is not in the workspace of the "
+                            "stack"
+                        )
                     if chore.gen_params.period != chore_stack.period:
                         raise InputValidationError(
                             f"Chore '{chore.name}' does not match the stack period"

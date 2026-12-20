@@ -16,13 +16,8 @@ from jupiter.core.apps.big_plans.use_case.create import (
     BigPlanCreateUseCase,
 )
 from jupiter.core.apps.time_plans.sub.activity.root import TimePlanActivity
-from jupiter.core.apps.time_plans.use_case.create import (
-    TimePlanCreateArgs,
-    TimePlanCreateUseCase,
-)
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
-from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.time_events.sub.full_days_block.root import (
     TimeEventFullDaysBlock,
 )
@@ -139,21 +134,6 @@ async def a_dressed_up_big_plan(world: World) -> tuple[BigPlan, BigPlanMilestone
     await a_time_block(world, big_plan.ref_id)
     await dress_up(world, big_plan_link(big_plan), publish=True)
     return big_plan, milestone
-
-
-async def a_weekly_time_plan(
-    world: World, *, as_user: EntityId | None = None
-) -> EntityId:
-    """A new weekly time plan, for the week of the tests' day, and its id."""
-    result = await world.execute(
-        TimePlanCreateUseCase,
-        TimePlanCreateArgs(
-            right_now=world.time.get_current_date(),
-            period=RecurringTaskPeriod.WEEKLY,
-        ),
-        as_user=as_user,
-    )
-    return result.new_time_plan.ref_id
 
 
 async def what_else_hangs_off(world: World, big_plan: BigPlan) -> dict[str, list[bool]]:

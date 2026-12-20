@@ -5,7 +5,6 @@ from typing import Any
 import pytest
 from jupiter.core.apps.big_plans.testing.builders import (
     a_big_plan,
-    a_weekly_time_plan,
     big_plan_link,
 )
 from jupiter.core.apps.big_plans.use_case.create_inbox_task import (
@@ -17,6 +16,7 @@ from jupiter.core.apps.time_plans.sub.activity.feasability import (
     TimePlanActivityFeasability,
 )
 from jupiter.core.apps.time_plans.sub.activity.kind import TimePlanActivityKind
+from jupiter.core.apps.time_plans.testing.builders import a_weekly_time_plan
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.sub.access.access_level import AccessLevel

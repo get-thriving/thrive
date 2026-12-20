@@ -1,9 +1,6 @@
 """A use case for refreshing stats for a big plan."""
 
 from jupiter.core.apps.big_plans.root import BigPlan
-from jupiter.core.common.sub.access.sub.status.service.find_workspace_for_entity import (
-    FindWorkspaceForEntityService,
-)
 from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
@@ -57,9 +54,7 @@ class BigPlanRefreshStatsUseCase(
         """
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
             big_plan = await uow.get_for(BigPlan).load_by_id(args.ref_id)
-            workspace_ref_id = await FindWorkspaceForEntityService(
-                self._concept_registry
-            ).do_it(uow, big_plan)
+            workspace_ref_id = await self.find_entity_workspace(uow, big_plan)
             workspace = (
                 context.workspace
                 if workspace_ref_id == context.workspace.ref_id

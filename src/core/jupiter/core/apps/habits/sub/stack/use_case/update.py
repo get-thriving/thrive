@@ -9,9 +9,7 @@ from jupiter.core.apps.habits.sub.stack.service.assign_habits import (
 from jupiter.core.apps.life_plan.sub.aspects.root import Aspect
 from jupiter.core.apps.life_plan.sub.chapters.root import Chapter
 from jupiter.core.apps.life_plan.sub.goals.root import Goal
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -116,7 +114,11 @@ class HabitStackUpdateUseCase(
                     new_aspect_ref_id,
                 )
 
-                if chapter_changing and new_chapter_ref_id is not None:
+                # A chapter or goal that is kept must still be of the aspect it
+                # moves to.
+                if (
+                    aspect_changing or chapter_changing
+                ) and new_chapter_ref_id is not None:
                     chapter = await self.load_entity(
                         uow, context.user.ref_id, Chapter, new_chapter_ref_id
                     )
@@ -125,7 +127,7 @@ class HabitStackUpdateUseCase(
                             f"Chapter does not belong to aspect '{aspect.name}'"
                         )
 
-                if goal_changing and new_goal_ref_id is not None:
+                if (aspect_changing or goal_changing) and new_goal_ref_id is not None:
                     goal = await self.load_entity(
                         uow, context.user.ref_id, Goal, new_goal_ref_id
                     )

@@ -6,7 +6,6 @@ from jupiter.core.apps.big_plans.service.remove import BigPlanRemoveService
 from jupiter.core.apps.big_plans.testing.builders import (
     a_big_plan,
     a_dressed_up_big_plan,
-    a_weekly_time_plan,
     big_plan_link,
     what_else_hangs_off,
 )
@@ -15,6 +14,7 @@ from jupiter.core.apps.time_plans.sub.activity.feasability import (
 )
 from jupiter.core.apps.time_plans.sub.activity.kind import TimePlanActivityKind
 from jupiter.core.apps.time_plans.sub.activity.root import TimePlanActivity
+from jupiter.core.apps.time_plans.testing.builders import a_weekly_time_plan
 from jupiter.core.apps.time_plans.use_case.associate_inbox_task_with_plan import (
     TimePlanAssociateInboxTaskWithPlanArgs,
     TimePlanAssociateInboxTaskWithPlanUseCase,

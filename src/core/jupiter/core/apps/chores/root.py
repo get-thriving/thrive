@@ -3,6 +3,7 @@
 from jupiter.core.apps.chores.name import ChoreName
 from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
 from jupiter.core.common.scheduling_params import SchedulingParams
+from jupiter.core.common.sub.contacts.sub.link.root import ContactLink
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.locations.sub.link.root import LocationLink
 from jupiter.core.common.sub.notes.root import Note
@@ -56,6 +57,9 @@ class Chore(LeafEntity):
         owner=IsEntityLinkStd(NamedEntityTag.CHORE.value),
     )
     tag_link = OwnsAtMostOne(TagLink, owner=IsEntityLinkStd(NamedEntityTag.CHORE.value))
+    contact_link = OwnsAtMostOne(
+        ContactLink, owner=IsEntityLinkStd(NamedEntityTag.CHORE.value)
+    )
     location_link = OwnsAtMostOne(
         LocationLink, owner=IsEntityLinkStd(NamedEntityTag.CHORE.value)
     )

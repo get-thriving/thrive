@@ -21,9 +21,6 @@ from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.status.service.check_for_acl import (
     CheckForAclService,
 )
-from jupiter.core.common.sub.access.sub.status.service.find_workspace_for_entity import (
-    FindWorkspaceForEntityService,
-)
 from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask, InboxTaskRepository
 from jupiter.core.config import JupiterLoggedInMutationContext
@@ -170,20 +167,14 @@ class BigPlanUpdateUseCase(
                     new_aspect_ref_id,
                 )
 
-                # A writer may reach aspects of their own as well, but the big
-                # plan stays in its owner's life plan.
                 if aspect_changing:
-                    find_workspace = FindWorkspaceForEntityService(
-                        self._concept_registry
-                    )
-                    if await find_workspace.do_it(
-                        uow, aspect
-                    ) != await find_workspace.do_it(uow, big_plan):
-                        raise InputValidationError(
-                            "The aspect is not in the life plan of the big plan"
-                        )
+                    await self.check_in_same_workspace(uow, big_plan, aspect)
 
-                if chapter_changing and new_chapter_ref_id is not None:
+                # A chapter or goal that is kept must still be of the aspect it
+                # moves to.
+                if (
+                    aspect_changing or chapter_changing
+                ) and new_chapter_ref_id is not None:
                     chapter = await self.load_entity(
                         uow, context.user.ref_id, Chapter, new_chapter_ref_id
                     )
@@ -192,7 +183,7 @@ class BigPlanUpdateUseCase(
                             f"Chapter does not belong to aspect '{aspect.name}'"
                         )
 
-                if goal_changing and new_goal_ref_id is not None:
+                if (aspect_changing or goal_changing) and new_goal_ref_id is not None:
                     goal = await self.load_entity(
                         uow, context.user.ref_id, Goal, new_goal_ref_id
                     )

@@ -7,7 +7,6 @@ from jupiter.core.apps.big_plans.stats import BigPlanStatsRepository
 from jupiter.core.apps.big_plans.status import BigPlanStatus
 from jupiter.core.apps.big_plans.testing.builders import (
     a_big_plan,
-    a_weekly_time_plan,
     big_plan_create_args,
     big_plan_link,
 )
@@ -26,6 +25,7 @@ from jupiter.core.apps.time_plans.sub.activity.feasability import (
     TimePlanActivityFeasability,
 )
 from jupiter.core.apps.time_plans.sub.activity.kind import TimePlanActivityKind
+from jupiter.core.apps.time_plans.testing.builders import a_weekly_time_plan
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,

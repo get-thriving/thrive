@@ -143,6 +143,26 @@ async def test_a_chapter_or_goal_of_another_aspect_is_refused(
         )
 
 
+async def test_what_it_keeps_must_be_of_the_aspect_it_moves_to(world: World) -> None:
+    """Its chapter and goal are not left behind in the old one."""
+    work = await an_aspect(world, "Work")
+    created = await a_todo(world)
+    ref_id = created.new_todo_task.ref_id
+    await _update(
+        world,
+        ref_id,
+        aspect_ref_id=work.ref_id,
+        chapter_ref_id=(await a_chapter(world, work)).ref_id,
+        goal_ref_id=(await a_goal(world, work)).ref_id,
+    )
+    play = await an_aspect(world, "Play")
+
+    with pytest.raises(InputValidationError, match="Chapter does not belong"):
+        await _update(world, ref_id, aspect_ref_id=play.ref_id)
+    with pytest.raises(InputValidationError, match="Goal does not belong"):
+        await _update(world, ref_id, aspect_ref_id=play.ref_id, chapter_ref_id=None)
+
+
 @pytest.mark.parametrize("what", ["aspect_ref_id", "chapter_ref_id", "goal_ref_id"])
 async def test_without_the_life_plan_no_place_in_it_is_taken(
     world: World, what: str

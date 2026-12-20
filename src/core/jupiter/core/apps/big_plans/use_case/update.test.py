@@ -178,6 +178,25 @@ async def test_a_chapter_or_goal_must_be_of_the_aspect(world: World) -> None:
         await _update(world, big_plan, goal_ref_id=goal.ref_id)
 
 
+async def test_what_it_keeps_must_be_of_the_aspect_it_moves_to(world: World) -> None:
+    """Its chapter and goal are not left behind in the old one."""
+    aspect = await an_aspect(world)
+    chapter = await a_chapter(world, aspect)
+    goal = await a_goal(world, aspect)
+    big_plan = await a_big_plan(
+        world,
+        aspect_ref_id=aspect.ref_id,
+        chapter_ref_id=chapter.ref_id,
+        goal_ref_id=goal.ref_id,
+    )
+    root = await the_root_aspect(world)
+
+    with pytest.raises(InputValidationError, match="Chapter does not belong"):
+        await _update(world, big_plan, aspect_ref_id=root.ref_id)
+    with pytest.raises(InputValidationError, match="Goal does not belong"):
+        await _update(world, big_plan, aspect_ref_id=root.ref_id, chapter_ref_id=None)
+
+
 async def test_without_a_life_plan_it_cannot_be_moved_in_one(world: World) -> None:
     """But it can be taken out of a chapter."""
     big_plan = await a_big_plan(world)
@@ -248,7 +267,7 @@ async def test_a_writer_can_change_it_but_not_move_it_out(world: World) -> None:
     result = await _update(world, big_plan, name=BigPlanName("Move flat"), as_user=bob)
 
     assert result.updated_big_plan.name == BigPlanName("Move flat")
-    with pytest.raises(InputValidationError, match="not in the life plan"):
+    with pytest.raises(InputValidationError, match="not in the workspace"):
         await _update(world, big_plan, aspect_ref_id=bobs_aspect.ref_id, as_user=bob)
     with pytest.raises(UserNotAllowedAccessToEntityError):
         await _update(world, big_plan, name=BigPlanName("Mine"), as_user=carol)

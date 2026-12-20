@@ -240,3 +240,23 @@ async def plan_in_a_week(world: World, task: InboxTask) -> EntityId:
         ),
     )
     return time_plan_ref_id
+
+
+async def put_task_in_status(
+    world: World, task: InboxTask, status: InboxTaskStatus
+) -> InboxTask:
+    """Move an inbox task to a status in storage, at the world's time."""
+    async with world.uow() as uow:
+        stored = await uow.get_for(InboxTask).load_by_id(task.ref_id)
+        return await uow.get_for(InboxTask).save(
+            stored.update(
+                world.domain_context(),
+                name=UpdateAction.do_nothing(),
+                status=UpdateAction.change_to(status),
+                is_key=UpdateAction.do_nothing(),
+                actionable_date=UpdateAction.do_nothing(),
+                due_date=UpdateAction.do_nothing(),
+                eisen=UpdateAction.do_nothing(),
+                difficulty=UpdateAction.do_nothing(),
+            )
+        )
