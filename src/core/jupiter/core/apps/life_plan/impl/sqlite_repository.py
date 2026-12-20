@@ -2,9 +2,8 @@
 
 from jupiter.core.apps.life_plan.sub.aspects.root import Aspect, AspectRepository
 from jupiter.framework.base.entity_id import EntityId
-from jupiter.framework.storage.sqlite.repository import (
-    SqliteLeafEntityRepository,
-)
+from jupiter.framework.storage.repository import EntityNotFoundError
+from jupiter.framework.storage.sqlite.repository import SqliteLeafEntityRepository
 
 
 class SqliteAspectRepository(SqliteLeafEntityRepository[Aspect], AspectRepository):
@@ -19,6 +18,8 @@ class SqliteAspectRepository(SqliteLeafEntityRepository[Aspect], AspectRepositor
         )
 
         if len(aspects) == 0:
-            raise Exception("Root aspect not found.")
+            raise EntityNotFoundError(
+                f"The life plan {parent_ref_id} has no root aspect"
+            )
 
         return aspects[0]

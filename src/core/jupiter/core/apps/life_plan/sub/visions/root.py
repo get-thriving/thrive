@@ -40,7 +40,7 @@ class Vision(LeafEntity):
             ctx,
             life_plan=ParentLink(life_plan_ref_id),
             name=EntityName(
-                f"Vision for {ctx.action_timestamp.as_date().format('YYYY-MM-DD')}`"
+                f"Vision for {ctx.action_timestamp.as_date().format('YYYY-MM-DD')}"
             ),
             status=VisionStatus.DRAFT,
         )

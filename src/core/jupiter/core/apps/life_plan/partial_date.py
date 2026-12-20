@@ -1,5 +1,6 @@
 """A date in the life plan."""
 
+import calendar
 from typing import Final, cast
 
 from jupiter.framework.base.adate import ADate
@@ -56,8 +57,10 @@ class PartialDate(AtomicValue[str]):
             raise InputValidationError(
                 f"Expected month to be a valid month but was {month}"
             )
-        if day < 1 or day > 31:
-            raise InputValidationError(f"Expected day to be a valid day but was {day}")
+        if day < 1 or day > calendar.monthrange(year, month)[1]:
+            raise InputValidationError(
+                f"Expected day to be a valid day of the month but was {day}"
+            )
         return PartialDate(
             type=PartialDateType.ABSOLUTE_YMD,
             year=year,
@@ -199,7 +202,7 @@ class PartialDate(AtomicValue[str]):
             case PartialDateType.RELATIVE_DECADE:
                 return birthday.add_years(self.year or 0)
             case PartialDateType.MILESTONE:
-                return milestone_dates_by_ref_id[cast(EntityId, self.milestone_ref_id)]
+                return self._milestone_date(milestone_dates_by_ref_id)
             case PartialDateType.PERSENT:
                 return today
             case PartialDateType.START:
@@ -228,15 +231,25 @@ class PartialDate(AtomicValue[str]):
             case PartialDateType.RELATIVE_YEAR:
                 return birthday.add_years(self.year or 0).end_of("year")
             case PartialDateType.RELATIVE_DECADE:
-                return birthday.add_years(self.year or 0 + 9).end_of("year")
+                return birthday.add_years((self.year or 0) + 9).end_of("year")
             case PartialDateType.MILESTONE:
-                return milestone_dates_by_ref_id[cast(EntityId, self.milestone_ref_id)]
+                return self._milestone_date(milestone_dates_by_ref_id)
             case PartialDateType.PERSENT:
                 return today
             case PartialDateType.START:
                 return birthday
             case PartialDateType.END:
                 return birthday.add_years(MAX_AGE)
+
+    def _milestone_date(
+        self, milestone_dates_by_ref_id: dict[EntityId, ADate]
+    ) -> ADate:
+        milestone_ref_id = cast(EntityId, self.milestone_ref_id)
+        if milestone_ref_id not in milestone_dates_by_ref_id:
+            raise InputValidationError(
+                f"The milestone {milestone_ref_id} does not exist in the life plan"
+            )
+        return milestone_dates_by_ref_id[milestone_ref_id]
 
     def contains_milestone(self, milestone_ref_id: EntityId) -> bool:
         """Check if the partial date contains a milestone."""
@@ -309,5 +322,5 @@ class PartialDateDatabaseDecoder(RealmDecoder[PartialDate, DatabaseRealm]):
                     )
                 case _:
                     raise RealmDecodingError(f"Invalid partial date type: {value}")
-        except ValueError as err:
+        except (ValueError, IndexError, InputValidationError) as err:
             raise RealmDecodingError(f"Invalid partial date: {value}") from err

@@ -1,0 +1,25 @@
+"""Tests for the name of a life plan milestone."""
+
+import pytest
+from jupiter.core.apps.life_plan.sub.milestones.name import MilestoneName
+from jupiter.core.testing.codecs import read, stored_and_read_back
+from jupiter.framework.errors import InputValidationError
+
+
+def test_a_name_is_stored_and_read_back() -> None:
+    """As is."""
+    name = MilestoneName("Graduation")
+
+    assert str(name) == "Graduation"
+    assert stored_and_read_back(name) == name
+
+
+def test_a_name_is_read_without_its_extra_spaces() -> None:
+    """Around it and between its words."""
+    assert read(MilestoneName, "  Graduation ") == MilestoneName("Graduation")
+
+
+def test_a_name_is_not_empty() -> None:
+    """Spaces alone do not make one."""
+    with pytest.raises(InputValidationError):
+        read(MilestoneName, "   ")

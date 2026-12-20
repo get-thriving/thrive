@@ -25,6 +25,7 @@ from jupiter.framework.entity import (
     entity,
     update_entity_action,
 )
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import LeafEntityRepository
 from jupiter.framework.update_action import UpdateAction
 
@@ -95,7 +96,7 @@ class Aspect(LeafEntity):
     ) -> "Aspect":
         """Change the aspect."""
         if self.is_root and parent_aspect_ref_id.should_change:
-            raise Exception("Cannot change the parent of a root aspect.")
+            raise InputValidationError("Cannot change the parent of a root aspect.")
         return self._new_version(
             ctx,
             name=name.or_else(self.name),

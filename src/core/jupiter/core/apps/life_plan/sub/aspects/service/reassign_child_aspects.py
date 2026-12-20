@@ -52,3 +52,35 @@ class AspectReassignChildAspectsService:
                 await AspectCheckCyclesService().check_for_cycles(uow, child_aspect)
             except AspectTreeHasCyclesError as err:
                 raise InputValidationError("The aspect tree has cycles.") from err
+
+        # The live children take the place of the aspect among its parent's.
+        live_child_ref_ids = {
+            child_aspect.ref_id
+            for child_aspect in child_aspects
+            if not child_aspect.archived
+        }
+        moved_ref_ids = [
+            ref_id
+            for ref_id in old_aspect.order_of_child_aspects
+            if ref_id in live_child_ref_ids
+        ] + sorted(
+            live_child_ref_ids - set(old_aspect.order_of_child_aspects),
+            key=lambda ref_id: ref_id.as_int(),
+        )
+        new_parent = await uow.get_for(Aspect).load_by_id(new_parent_aspect_ref_id)
+        if old_aspect.ref_id in new_parent.order_of_child_aspects:
+            new_order = []
+            for ref_id in new_parent.order_of_child_aspects:
+                if ref_id == old_aspect.ref_id:
+                    new_order.extend(moved_ref_ids)
+                elif ref_id not in live_child_ref_ids:
+                    new_order.append(ref_id)
+        else:
+            new_order = [
+                ref_id
+                for ref_id in new_parent.order_of_child_aspects
+                if ref_id not in live_child_ref_ids
+            ] + moved_ref_ids
+        new_parent = new_parent.reorder_child_aspects(ctx, new_order)
+        await uow.get_for(Aspect).save(new_parent)
+        await progress_reporter.mark_updated(new_parent)

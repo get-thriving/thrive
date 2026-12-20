@@ -235,6 +235,22 @@ class LifePlan(TrunkEntity):
                 raise InputValidationError(
                     "Generation in advance days for monthly must be between 1 and 30"
                 )
+        if RecurringTaskPeriod.QUARTERLY in generation_in_advance_days:
+            if (
+                generation_in_advance_days[RecurringTaskPeriod.QUARTERLY] < 1
+                or generation_in_advance_days[RecurringTaskPeriod.QUARTERLY] > 90
+            ):
+                raise InputValidationError(
+                    "Generation in advance days for quarterly must be between 1 and 90"
+                )
+        if RecurringTaskPeriod.YEARLY in generation_in_advance_days:
+            if (
+                generation_in_advance_days[RecurringTaskPeriod.YEARLY] < 1
+                or generation_in_advance_days[RecurringTaskPeriod.YEARLY] > 365
+            ):
+                raise InputValidationError(
+                    "Generation in advance days for yearly must be between 1 and 365"
+                )
 
     @property
     def birthday_date(self) -> ADate:
