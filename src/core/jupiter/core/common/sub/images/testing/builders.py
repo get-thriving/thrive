@@ -1,5 +1,7 @@
 """Builders for images, in a `World`."""
 
+import io
+
 from jupiter.core.common.sub.images.root import ImageDomainRepository
 from jupiter.core.common.sub.images.sub.image.image_content_hash import ImageContentHash
 from jupiter.core.common.sub.images.sub.image.image_content_type import ImageContentType
@@ -11,11 +13,19 @@ from jupiter.core.common.sub.images.sub.image.stored_image import StoredImage
 from jupiter.core.testing.world import World
 from jupiter.core.users.root import User
 from jupiter.framework.base.entity_link import EntityLink
+from PIL import Image as PilImage
 
 
 def a_stored_image(content: bytes = b"not really a webp") -> StoredImage:
     """Some bytes, as the store holds them."""
     return StoredImage(content, ImageContentType.WEBP)
+
+
+def a_png(colour: tuple[int, int, int] = (30, 30, 200), size: int = 256) -> bytes:
+    """A real picture, one colour, big enough to be taken as an avatar."""
+    output = io.BytesIO()
+    PilImage.new("RGB", (size, size), colour).save(output, format="PNG")
+    return output.getvalue()
 
 
 def the_users_link(world: World) -> EntityLink:

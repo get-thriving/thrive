@@ -6,6 +6,14 @@
 data_file = .build-cache/test/coverage/python/.coverage
 relative_files = true
 branch = true
+# SQLAlchemy runs its async calls on greenlets. Without this, the lines after a
+# database call in a use case go uncounted, though they ran (the last line of
+# nearly every use case). With it, a few lines elsewhere are missed instead, so
+# it is closer to the truth but not all of it: about 470 lines more counted
+# right, about a dozen less.
+concurrency =
+    greenlet
+    thread
 source =
     src/alib/py/framework/jupiter
     src/core/jupiter
