@@ -11,9 +11,7 @@ from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.common.sub.access.shareable import (
-    ALLOWED_SHARED_ACCESS_OWNER_TYPES,
-)
+from jupiter.core.common.sub.access.shareable import ALLOWED_SHARED_ACCESS_OWNER_TYPES
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
 from jupiter.core.common.sub.inbox_tasks.name import InboxTaskName
 from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
@@ -22,18 +20,10 @@ from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
 )
 from jupiter.core.common.sub.inbox_tasks.status import InboxTaskStatus
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.push_integrations.extra_info import (
-    PushGenerationExtraInfo,
-)
-from jupiter.core.push_integrations.sub.email.user_name import (
-    EmailUserName,
-)
-from jupiter.core.push_integrations.sub.slack.channel_name import (
-    SlackChannelName,
-)
-from jupiter.core.push_integrations.sub.slack.user_name import (
-    SlackUserName,
-)
+from jupiter.core.push_integrations.extra_info import PushGenerationExtraInfo
+from jupiter.core.push_integrations.sub.email.user_name import EmailUserName
+from jupiter.core.push_integrations.sub.slack.channel_name import SlackChannelName
+from jupiter.core.push_integrations.sub.slack.user_name import SlackUserName
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
@@ -53,7 +43,7 @@ from jupiter.framework.storage.repository import LeafEntityRepository
 from jupiter.framework.update_action import UpdateAction
 
 
-class CannotModifyGeneratedTaskError(Exception):
+class CannotModifyGeneratedTaskError(InputValidationError):
     """Exception raised when you're trying to modify a generated task."""
 
     field: str
@@ -649,7 +639,6 @@ class InboxTask(LeafSupportEntity):
         the_working_time = self.working_time
         the_completed_time = self.completed_time
         if status.should_change:
-
             if (
                 not self.status.is_working_or_more
                 and status.just_the_value.is_working_or_more

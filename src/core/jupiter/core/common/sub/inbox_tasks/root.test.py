@@ -489,6 +489,8 @@ def test_a_generated_task_keeps_the_fields_of_its_source(
             **actions,
         )
     assert error.value.field == message
+    # A client's mistake, so the web API answers it with a 422, not a 500.
+    assert isinstance(error.value, InputValidationError)
 
     changed = _chore().update(
         _ctx(),

@@ -33,6 +33,7 @@ from jupiter.framework.entity import (
     entity,
     update_entity_action,
 )
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.record import ContainsManyRecords
 from jupiter.framework.storage.repository import (
     EntityAlreadyExistsError,
@@ -41,7 +42,7 @@ from jupiter.framework.storage.repository import (
 from jupiter.framework.update_action import UpdateAction
 
 
-class CannotModifyGeneratedTimePlanError(Exception):
+class CannotModifyGeneratedTimePlanError(InputValidationError):
     """Exception raised when you're trying to modify a generated time plan."""
 
 
@@ -144,7 +145,9 @@ class TimePlan(LeafEntity):
     ) -> "TimePlan":
         """Update the time plan."""
         if not self.source.allow_user_changes:
-            raise CannotModifyGeneratedTimePlanError
+            raise CannotModifyGeneratedTimePlanError(
+                "Cannot change the date or period of a generated time plan"
+            )
         schedule = schedules.get_schedule(
             period=period.or_else(self.period),
             name=EntityName("Test"),
@@ -174,7 +177,9 @@ class TimePlan(LeafEntity):
     ) -> "TimePlan":
         """Update the link to the time plan domain."""
         if self.source is not TimePlanSource.GENERATED:
-            raise CannotModifyGeneratedTimePlanError
+            raise CannotModifyGeneratedTimePlanError(
+                "Only a generated time plan follows the time plan domain"
+            )
         return self._new_version(
             ctx,
             right_now=right_now,
