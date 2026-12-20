@@ -3,12 +3,10 @@
 from jupiter.core.apps.docs.sub.dir.root import Dir
 from jupiter.core.apps.docs.sub.doc.root import DocRepository
 from jupiter.core.apps.docs.sub.doc.service.remove import DocRemoveService
-from jupiter.core.common.sub.tags.sub.link.service.remove import TagLinkRemoveService
-from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.context import DomainContext
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
+from jupiter.framework.utils.generic_crown_remover import generic_crown_remover
 
 
 class DirRemoveService:
@@ -49,12 +47,5 @@ class DirRemoveService:
         for doc in docs:
             await doc_remove.do_it(ctx, uow, progress_reporter, doc)
 
-        tag_link_remove_service = TagLinkRemoveService()
-        await tag_link_remove_service.remove_for_entity(
-            ctx,
-            uow,
-            EntityLink.std(NamedEntityTag.DIR.value, dir_entity.ref_id),
-        )
-
-        await uow.get_for(Dir).remove(ctx, dir_entity.ref_id)
-        await progress_reporter.mark_removed(dir_entity)
+        # Its tag link and publishing go with it.
+        await generic_crown_remover(ctx, uow, progress_reporter, Dir, dir_entity.ref_id)

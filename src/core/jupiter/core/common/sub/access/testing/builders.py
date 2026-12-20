@@ -33,6 +33,9 @@ from jupiter.core.common.sub.access.use_case.request_access_to_entity import (
 from jupiter.core.common.sub.inbox_tasks.testing.builders import a_todo_task
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.testing.world import World
+from jupiter.core.user_workspace_link.user_workspace_link import (
+    UserWorkspaceLinkRepository,
+)
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.entity import CrownEntity
@@ -44,6 +47,13 @@ async def another_user(
     """A user of their own, with a workspace of their own, besides the world's."""
     user_ref_id, _ = await world.sign_up(EmailAddress(email), name=name)
     return user_ref_id
+
+
+async def workspace_of(world: World, user_ref_id: EntityId) -> EntityId:
+    """The workspace a user works in."""
+    async with world.uow() as uow:
+        link = await uow.get(UserWorkspaceLinkRepository).load_by_user(user_ref_id)
+    return link.workspace_ref_id
 
 
 def link_to(entity: CrownEntity) -> EntityLink:
@@ -148,6 +158,15 @@ async def status_of(
         return await uow.get(AccessStatusRepository).load_optional_for_entity_and_user(
             entity, user_ref_id
         )
+
+
+async def drop_status(world: World, entity: EntityLink, user_ref_id: EntityId) -> None:
+    """Forget the access a user has to an entity, as if it was never worked out."""
+    async with world.uow() as uow:
+        repository = uow.get(AccessStatusRepository)
+        status = await repository.load_optional_for_entity_and_user(entity, user_ref_id)
+        assert status is not None
+        await repository.remove(status.raw_key)
 
 
 async def invites_for(

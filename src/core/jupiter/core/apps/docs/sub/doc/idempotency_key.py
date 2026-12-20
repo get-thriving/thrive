@@ -58,7 +58,7 @@ class DocIdempotencyKeyDatabaseDecoder(
 
         if len(value) > 36:
             raise InputValidationError(
-                "Document idempotency key must be shorter than 36 characters"
+                "Document idempotency key must be at most 36 characters"
             )
 
         return DocIdempotencyKey(value)

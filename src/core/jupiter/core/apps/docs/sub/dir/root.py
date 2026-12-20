@@ -3,6 +3,7 @@
 import abc
 
 from jupiter.core.apps.docs.sub.dir.name import DirName
+from jupiter.core.common.sub.publish.sub.entity.root import PublishEntity
 from jupiter.core.common.sub.tags.sub.link.root import TagLink
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.entity_id import EntityId
@@ -16,6 +17,7 @@ from jupiter.framework.entity import (
     entity,
     update_entity_action,
 )
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import LeafEntityRepository
 from jupiter.framework.update_action import UpdateAction
 
@@ -29,6 +31,9 @@ class Dir(LeafEntity):
     name: DirName
 
     tag_link = OwnsAtMostOne(TagLink, owner=IsEntityLinkStd(NamedEntityTag.DIR.value))
+    publish_entity = OwnsAtMostOne(
+        PublishEntity, owner=IsEntityLinkStd(NamedEntityTag.DIR.value)
+    )
 
     @classmethod
     def nested_under(cls) -> str | None:
@@ -75,11 +80,17 @@ class Dir(LeafEntity):
     ) -> "Dir":
         """Update the directory."""
         if self.is_root and parent_dir_ref_id.should_change:
-            raise Exception("Cannot change the parent of the root directory.")
+            raise InputValidationError(
+                "Cannot change the parent of the root directory."
+            )
         return self._new_version(
             ctx,
             name=name.or_else(self.name),
-            parent_dir_ref_id=parent_dir_ref_id.or_else(self.parent_dir_ref_id_sure),
+            parent_dir_ref_id=(
+                parent_dir_ref_id.just_the_value
+                if parent_dir_ref_id.should_change
+                else self.parent_dir_ref_id
+            ),
         )
 
     @property

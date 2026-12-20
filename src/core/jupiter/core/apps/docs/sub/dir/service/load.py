@@ -4,6 +4,7 @@ from typing import cast
 
 from jupiter.core.apps.docs.sub.dir.root import Dir
 from jupiter.core.apps.docs.sub.doc.root import Doc
+from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.grant.service.get_access_level_for_entity import (
     GetAccessLevelForEntityService,
 )
@@ -252,24 +253,28 @@ class DirLoadService:
             else None
         )
 
+        # The parent goes only to who can read it: one who can read just this
+        # directory learns nothing of the one it sits in, and a guest nothing
+        # of what is outside what was published.
         parent_dir: Dir | None = None
         parent_dir_access_status: AccessStatus | None = None
-        if dir_entity.parent_dir_ref_id is not None:
-            # Load without ACL so the UI can hide ".." when the parent is shared
-            # out of reach; do not raise if the viewer has no grant on it.
-            parent_dir = await uow.get_for(Dir).load_by_id(
-                dir_entity.parent_dir_ref_id,
-                allow_archived=allow_archived,
+        if dir_entity.parent_dir_ref_id is not None and user_ref_id is not None:
+            parent_dir_access_status = await uow.get(
+                AccessStatusRepository
+            ).load_optional_for_entity_and_user(
+                EntityLink.std(NamedEntityTag.DIR.value, dir_entity.parent_dir_ref_id),
+                user_ref_id,
             )
-            if user_ref_id is not None:
-                parent_dir_access_status = await uow.get(
-                    AccessStatusRepository
-                ).load_optional_for_entity_and_user(
-                    EntityLink.std(
-                        NamedEntityTag.DIR.value, dir_entity.parent_dir_ref_id
-                    ),
-                    user_ref_id,
+            if (
+                parent_dir_access_status is not None
+                and parent_dir_access_status.access_level.allows(AccessLevel.READER)
+            ):
+                parent_dir = await uow.get_for(Dir).load_by_id(
+                    dir_entity.parent_dir_ref_id,
+                    allow_archived=allow_archived,
                 )
+            else:
+                parent_dir_access_status = None
 
         return DirLoadResult(
             dir=dir_entity,

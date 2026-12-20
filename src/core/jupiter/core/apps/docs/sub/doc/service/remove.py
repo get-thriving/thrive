@@ -1,18 +1,10 @@
-"""Remove a doc."""
+"""A service for removing a doc."""
 
 from jupiter.core.apps.docs.sub.doc.root import Doc
-from jupiter.core.common.sub.locations.sub.link.service.remove import (
-    LocationLinkRemoveService,
-)
-from jupiter.core.common.sub.notes.service.remove import (
-    NoteRemoveService,
-)
-from jupiter.core.common.sub.tags.sub.link.service.remove import TagLinkRemoveService
-from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.context import DomainContext
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
+from jupiter.framework.utils.generic_crown_remover import generic_crown_remover
 
 
 class DocRemoveService:
@@ -25,26 +17,5 @@ class DocRemoveService:
         progress_reporter: ProgressReporter,
         doc: Doc,
     ) -> None:
-        """Execute the command's action."""
-        note_remove_service = NoteRemoveService()
-        await note_remove_service.remove_for_owner(
-            ctx,
-            uow,
-            EntityLink.std(NamedEntityTag.DOC.value, doc.ref_id),
-            root_is_removed=True,
-        )
-
-        tag_link_remove_service = TagLinkRemoveService()
-        await tag_link_remove_service.remove_for_entity(
-            ctx,
-            uow,
-            EntityLink.std(NamedEntityTag.DOC.value, doc.ref_id),
-        )
-        await LocationLinkRemoveService().remove_for_entity(
-            ctx,
-            uow,
-            EntityLink.std(NamedEntityTag.DOC.value, doc.ref_id),
-        )
-
-        await uow.get_for(Doc).remove(ctx, doc.ref_id)
-        await progress_reporter.mark_removed(doc)
+        """Remove a doc with its note, links and publishing."""
+        await generic_crown_remover(ctx, uow, progress_reporter, Doc, doc.ref_id)
