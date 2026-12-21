@@ -104,6 +104,25 @@ async def test_moves_that_break_the_tree_are_refused(world: World) -> None:
     assert (await load_aspect(world, sleep)).parent_aspect_ref_id == health.ref_id
 
 
+async def test_what_is_under_an_aspect_moves_with_it(world: World) -> None:
+    """So it must fit under the new parent too."""
+    root = await the_root_aspect(world)
+    health = await an_aspect(world, "Health")
+    sleep = await an_aspect(world, "Sleep", parent=health)
+    levels = []
+    deep = root
+    for depth in range(1, MAX_ASPECT_DEPTH_FROM_ROOT - 1):
+        deep = await an_aspect(world, f"Level {depth}", parent=deep)
+        levels.append(deep)
+
+    with pytest.raises(InputValidationError, match="deeper"):
+        await _update(world, health, parent=levels[-1].ref_id)
+    await _update(world, health, parent=levels[-2].ref_id)
+
+    assert (await load_aspect(world, health)).parent_aspect_ref_id == levels[-2].ref_id
+    assert (await load_aspect(world, sleep)).parent_aspect_ref_id == health.ref_id
+
+
 async def test_only_the_owner_changes_an_aspect(world: World) -> None:
     """Another user is refused."""
     bob = await another_user(world, "Bob")

@@ -9,10 +9,7 @@ from jupiter.core.application.use_case.login_local import (
 from jupiter.core.apps.big_plans.sub.milestones.root import (
     BigPlanMilestoneAlreadyExistsForDateError,
 )
-from jupiter.core.apps.journals.root import (
-    JournalExistsForDatePeriodCombinationError,
-)
-from jupiter.core.apps.life_plan.sub.aspects.errors import AspectInSignificantUseError
+from jupiter.core.apps.journals.root import JournalExistsForDatePeriodCombinationError
 from jupiter.core.apps.time_plans.root import (
     TimePlanExistsForDatePeriodCombinationError,
 )
@@ -192,26 +189,6 @@ class InvalidAPIKeyErrorHandler(JupiterExceptionHandler[InvalidAPIKeyError]):
             loc=["body"],
             msg=str(exception),
             error_type="value_error.invalidapikeyerror",
-        )
-
-
-class AspectInSignificantUseHandler(
-    JupiterExceptionHandler[AspectInSignificantUseError]
-):
-    """Handle aspect in significant use errors."""
-
-    @staticmethod
-    def get_status_code() -> int:
-        """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
-
-    def get_detail(self, exception: AspectInSignificantUseError) -> WebApiError:
-        """Handle aspect in significant use errors."""
-        return WebApiError.validation(
-            "Cannot remove because aspect",
-            loc=["body"],
-            msg=f"Cannot remove because: {exception}",
-            error_type="value_error.aspectinsignificantuserror",
         )
 
 

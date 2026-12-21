@@ -3,6 +3,10 @@
 import pytest
 from jupiter.core.apps.life_plan.partial_date import PartialDate
 from jupiter.core.apps.life_plan.sub.milestones.root import Milestone
+from jupiter.core.apps.life_plan.sub.milestones.use_case.remove import (
+    MilestoneRemoveArgs,
+    MilestoneRemoveUseCase,
+)
 from jupiter.core.apps.life_plan.testing.builders import (
     a_chapter,
     a_milestone,
@@ -52,12 +56,46 @@ async def test_a_life_can_start_earlier(world: World) -> None:
     assert (await the_life_plan(world)).birthday_date == ADate.from_str("1988-03-01")
 
 
-async def test_a_life_cannot_start_after_the_birth(world: World) -> None:
-    """The milestone of the birth would come before it; nothing changes."""
-    with pytest.raises(InputValidationError):
-        await _update(world, birth_year=1995)
+async def _milestone_dates(world: World) -> dict[str, str]:
+    life_plan = await the_life_plan(world)
+    async with world.uow() as uow:
+        milestones = await uow.get_for(Milestone).find_all(life_plan.ref_id)
+    return {str(m.name): str(m.date) for m in milestones}
 
+
+async def test_the_birth_moves_with_the_birthday(world: World) -> None:
+    """Later or earlier; the other milestones stay where they are."""
+    work = await an_aspect(world, "Work")
+    await a_milestone(world, work, "Graduation", "2012-06-30")
+
+    later = await _update(world, birth_year=1995)
+    after_later = await _milestone_dates(world)
+    await _update(world, birthday=Birthday.build(1, 3), birth_year=1988)
+
+    assert later.updated_life_plan.birthday_date == ADate.from_str("1995-06-15")
+    assert after_later == {"Birth": "1995-06-15", "Graduation": "2012-06-30"}
+    assert await _milestone_dates(world) == {
+        "Birth": "1988-03-01",
+        "Graduation": "2012-06-30",
+    }
+
+
+async def test_a_life_cannot_start_after_its_milestones(world: World) -> None:
+    """Nor after its chapters start; nothing changes."""
+    work = await an_aspect(world, "Work")
+    graduation = await a_milestone(world, work, "Graduation", "2012-06-30")
+
+    with pytest.raises(InputValidationError):
+        await _update(world, birth_year=2013)
+    await world.execute(
+        MilestoneRemoveUseCase, MilestoneRemoveArgs(ref_id=graduation.ref_id)
+    )
+    await a_chapter(world, work, "School", start=PartialDate.from_absolute_y(1996))
+
+    with pytest.raises(InputValidationError):
+        await _update(world, birth_year=2000)
     assert (await the_life_plan(world)).birthday_date == ADate.from_str("1990-06-15")
+    assert (await _milestone_dates(world))["Birth"] == "1990-06-15"
 
 
 async def test_a_life_cannot_end_before_its_milestones(world: World) -> None:

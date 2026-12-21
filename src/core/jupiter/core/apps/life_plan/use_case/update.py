@@ -15,9 +15,7 @@ from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.update_action import UpdateAction
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseArgsBase,
     UseCaseResultBase,
@@ -66,6 +64,7 @@ class LifePlanUpdateUseCase(
         life_plan = await uow.get_for(LifePlan).load_by_parent(
             workspace.ref_id,
         )
+        old_birthday_date = life_plan.birthday_date
         life_plan = life_plan.update(
             ctx=context.domain_context,
             birthday=args.birthday,
@@ -76,6 +75,24 @@ class LifePlanUpdateUseCase(
             parent_ref_id=life_plan.ref_id,
             allow_archived=False,
         )
+
+        # The milestones on the day of birth, like the "Birth" one made at
+        # sign up, move with the birthday.
+        if life_plan.birthday_date != old_birthday_date:
+            moved_milestones = []
+            for milestone in milestones:
+                if milestone.date == old_birthday_date:
+                    milestone = milestone.update(
+                        ctx=context.domain_context,
+                        name=UpdateAction.do_nothing(),
+                        date=UpdateAction.change_to(life_plan.birthday_date),
+                        aspect_ref_id=UpdateAction.do_nothing(),
+                    )
+                    milestone = await uow.get_for(Milestone).save(milestone)
+                    await progress_reporter.mark_updated(milestone)
+                moved_milestones.append(milestone)
+            milestones = moved_milestones
+
         milestone_dates_by_ref_id = {
             milestone.ref_id: milestone.date for milestone in milestones
         }

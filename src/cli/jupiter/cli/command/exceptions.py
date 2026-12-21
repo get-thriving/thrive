@@ -10,10 +10,7 @@ from jupiter.core.application.use_case.login_local import (
 from jupiter.core.apps.big_plans.sub.milestones.root import (
     BigPlanMilestoneAlreadyExistsForDateError,
 )
-from jupiter.core.apps.journals.root import (
-    JournalExistsForDatePeriodCombinationError,
-)
-from jupiter.core.apps.life_plan.sub.aspects.errors import AspectInSignificantUseError
+from jupiter.core.apps.journals.root import JournalExistsForDatePeriodCombinationError
 from jupiter.core.apps.time_plans.root import (
     TimePlanExistsForDatePeriodCombinationError,
 )
@@ -84,18 +81,6 @@ class InvalidLoginMethodHandler(JupiterExceptionHandler[InvalidLoginMethodError]
         """Handle invalid login method errors."""
         print("This account does not use local authentication.")
         print(str(exception))
-        sys.exit(1)
-
-
-class AspectInSignificantUseHandler(
-    JupiterExceptionHandler[AspectInSignificantUseError]
-):
-    """Handle aspect in significant use errors."""
-
-    def handle(self, console: Console, exception: AspectInSignificantUseError) -> None:
-        """Handle aspect in significant use errors."""
-        print(f"The selected aspect is still being used. Reason: {exception}")
-        print("Please select a backup aspect via --backup-aspect-id")
         sys.exit(1)
 
 

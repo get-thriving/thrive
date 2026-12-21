@@ -14,12 +14,13 @@ from jupiter.core.apps.life_plan.sub.aspects.service.check_cycles import (
 from jupiter.core.apps.life_plan.sub.aspects.service.compute_depth_from_root import (
     AspectComputeDepthFromRootService,
 )
+from jupiter.core.apps.life_plan.sub.aspects.service.compute_subtree_height import (
+    AspectComputeSubtreeHeightService,
+)
 from jupiter.core.apps.life_plan.sub.aspects.service.replicate_aspect_hierarchy_rights import (
     ReplicateAspectHierarchyRightsService,
 )
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -30,9 +31,7 @@ from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.update_action import UpdateAction
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -101,9 +100,12 @@ class AspectUpdateUseCase(
                     new_parent_depth = await AspectComputeDepthFromRootService().do_it(
                         uow, new_parent
                     )
-                    if new_parent_depth + 1 >= MAX_ASPECT_DEPTH_FROM_ROOT:
+                    height = await AspectComputeSubtreeHeightService().do_it(
+                        uow, aspect
+                    )
+                    if new_parent_depth + 1 + height >= MAX_ASPECT_DEPTH_FROM_ROOT:
                         raise InputValidationError(
-                            f"Cannot move a aspect deeper than {MAX_ASPECT_DEPTH_FROM_ROOT} levels from the root."
+                            f"Cannot move an aspect, with the aspects under it, deeper than {MAX_ASPECT_DEPTH_FROM_ROOT} levels from the root."
                         )
 
                     current_parent = current_parent.remove_child_aspect(

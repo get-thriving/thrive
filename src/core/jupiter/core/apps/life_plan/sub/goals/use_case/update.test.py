@@ -112,6 +112,25 @@ async def test_a_goal_cannot_be_moved_too_deep(world: World) -> None:
     assert (await _stored(world, loose)).parent_goal_ref_id is None
 
 
+async def test_what_is_under_a_goal_moves_with_it(world: World) -> None:
+    """So it must fit under the new parent too."""
+    health = await an_aspect(world, "Health")
+    marathon = await a_goal(world, health, "Run a marathon")
+    ten_k = await a_goal(world, health, "Run 10k", parent=marathon)
+    levels = []
+    parent = None
+    for depth in range(MAX_GOAL_DEPTH_FROM_ROOT - 1):
+        parent = await a_goal(world, health, f"Level {depth}", parent=parent)
+        levels.append(parent)
+
+    with pytest.raises(InputValidationError, match="deeper"):
+        await _update(world, marathon, parent=levels[-1])
+    await _update(world, marathon, parent=levels[-2])
+
+    assert (await _stored(world, marathon)).parent_goal_ref_id == levels[-2].ref_id
+    assert (await _stored(world, ten_k)).parent_goal_ref_id == marathon.ref_id
+
+
 async def test_only_the_owner_changes_a_goal(world: World) -> None:
     """Nor can they move it to someone else's aspect or goal."""
     bob = await another_user(world, "Bob", "bob@example.com")
