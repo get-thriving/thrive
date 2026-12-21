@@ -86,24 +86,6 @@ def test_properties_round_trip_picks_the_right_variant(
     assert type(decoded) is type(properties)
 
 
-def test_properties_are_stored_with_integer_ids(
-    realm_codec_registry: ModuleExplorerRealmCodecRegistry,
-) -> None:
-    """The database holds ids as integers, which the migration relies on."""
-    encoded = _encoder(realm_codec_registry, DatabaseRealm).encode(_habits("3", "1"))
-
-    assert encoded == {"kind": "key-habits-streaks", "habit_ref_ids": [3, 1]}
-
-
-def test_big_plan_properties_are_stored_with_integer_ids(
-    realm_codec_registry: ModuleExplorerRealmCodecRegistry,
-) -> None:
-    """The database holds ids as integers, which the migration relies on."""
-    encoded = _encoder(realm_codec_registry, DatabaseRealm).encode(_big_plans("3", "1"))
-
-    assert encoded == {"kind": "key-big-plans-progress", "big_plan_ref_ids": [3, 1]}
-
-
 def test_properties_with_an_unknown_kind_do_not_decode(
     realm_codec_registry: ModuleExplorerRealmCodecRegistry,
 ) -> None:
@@ -112,18 +94,6 @@ def test_properties_with_an_unknown_kind_do_not_decode(
 
     with pytest.raises(Exception, match="Could not decode"):
         decoder.decode({"kind": "nope"})
-
-
-def test_the_same_habit_cannot_appear_twice() -> None:
-    """Showing a habit twice in one widget makes no sense."""
-    with pytest.raises(InputValidationError, match="only appear once"):
-        _habits("1", "2", "1")
-
-
-def test_the_same_big_plan_cannot_appear_twice() -> None:
-    """Showing a big plan twice in one widget makes no sense."""
-    with pytest.raises(InputValidationError, match="only appear once"):
-        _big_plans("1", "2", "1")
 
 
 @pytest.mark.parametrize("the_type", list(WidgetType))

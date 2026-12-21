@@ -4,19 +4,24 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_name import EntityName
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
-    LeafEntity,
+    BranchEntity,
+    ContainsMany,
+    IsRefId,
     ParentLink,
     create_entity_action,
     entity,
 )
+from jupiter.framework.testing.sample.display import Display
 
 
 @entity("Library")
-class Room(LeafEntity):
+class Room(BranchEntity):
     """A room, in the library or in another of its rooms."""
 
     library: ParentLink
     inside_ref_id: EntityId | None
+
+    displays = ContainsMany(Display, room_ref_id=IsRefId())
 
     @classmethod
     def nested_under(cls) -> str | None:

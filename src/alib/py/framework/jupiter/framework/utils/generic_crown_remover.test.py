@@ -3,6 +3,7 @@
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.progress_reporter.reporters.noop import NoOpProgressReporter
 from jupiter.framework.testing.sample.book import Book
+from jupiter.framework.testing.sample.display import Display
 from jupiter.framework.testing.sample.room import Room
 from jupiter.framework.testing.sample_context import sample_ctx
 from jupiter.framework.testing.sample_world import AnySampleWorld
@@ -57,6 +58,28 @@ async def test_nested_entities_go_first(sample_world: AnySampleWorld) -> None:
         assert [
             r.ref_id for r in await uow.get_for(Room).find_all(shelf.parent_ref_id)
         ] == [garden.ref_id]
+
+
+async def test_an_entity_goes_with_what_it_contains(
+    sample_world: AnySampleWorld,
+) -> None:
+    """Those of another stay."""
+    shelf = await sample_world.new_shelf()
+    hall = await sample_world.new_room(shelf, "Hall")
+    garden = await sample_world.new_room(shelf, "Garden")
+    await sample_world.new_display(hall, "Maps")
+    await sample_world.new_display(hall, "Globes")
+    kept = await sample_world.new_display(garden, "Statues")
+    reporter = NoOpProgressReporter()
+
+    async with sample_world.uow() as uow:
+        await generic_crown_remover(sample_ctx(), uow, reporter, Room, hall.ref_id)
+
+    async with sample_world.uow() as uow:
+        assert await uow.get_for(Display).find_all_generic(
+            parent_ref_id=None, allow_archived=True
+        ) == [kept]
+    assert len(list(reporter.removed_entities)) == 3
 
 
 async def test_an_entity_that_is_not_there_is_already_removed(

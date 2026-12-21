@@ -6,6 +6,7 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
     ContainsAtMostOne,
+    ContainsLink,
     ContainsOne,
     CrownEntity,
     LeafSupportEntity,
@@ -41,7 +42,7 @@ async def generic_crown_remover(
         await remove_nested_first(uow, entity, _recurse_into_nested)
 
         for field in entity.__class__.__dict__.values():
-            if isinstance(field, RefsMany | OwnsLink):
+            if isinstance(field, RefsMany | OwnsLink | ContainsLink):
                 filters = field.get_for_entity(entity)
                 # Same rules as generic_destroyer: skip peer id-list refs (tags/contacts on links).
                 if not filters:

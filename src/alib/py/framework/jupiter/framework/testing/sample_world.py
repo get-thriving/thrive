@@ -35,6 +35,7 @@ from jupiter.framework.testing import sample, sample_postgres_storage, sample_st
 from jupiter.framework.testing.postgres_server import PostgresServer
 from jupiter.framework.testing.sample.book import Book
 from jupiter.framework.testing.sample.bookmark import Bookmark
+from jupiter.framework.testing.sample.display import Display
 from jupiter.framework.testing.sample.genre import Genre
 from jupiter.framework.testing.sample.library import Library
 from jupiter.framework.testing.sample.review import Review
@@ -113,6 +114,13 @@ class SampleWorld(Generic[_ConnectionT, _StorageEngineT]):
                 )
             )
 
+    async def new_display(self, room: Room, name: str) -> Display:
+        """A display in a room, saved."""
+        async with self.uow() as uow:
+            return await uow.get_for(Display).create(
+                Display.new_display(sample_ctx(), room.ref_id, EntityName(name))
+            )
+
     async def new_bookmark(self, book: Book, page: int = 7) -> Bookmark:
         """A bookmark of a book, saved."""
         async with self.uow() as uow:
@@ -150,7 +158,7 @@ AnySampleWorld = SqliteSampleWorld | PostgresSampleWorld
 def sample_metadata(backend: Backend = "sqlite") -> MetaData:
     """The tables of the sample domain, as a backend's repositories build them."""
     metadata = MetaData()
-    for entity_type in [Library, Shelf, Book, Bookmark, Room]:
+    for entity_type in [Library, Shelf, Book, Bookmark, Room, Display]:
         name = inflection.underscore(entity_type.__name__)
         if backend == "sqlite":
             SqliteEntityRepository._build_table_for_entity(name, metadata, entity_type)

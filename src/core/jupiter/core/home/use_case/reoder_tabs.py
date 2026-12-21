@@ -15,9 +15,7 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
 
 
@@ -56,7 +54,9 @@ class ReorderTabsUseCase(
         )
 
         tab_ref_ids = {tab.ref_id for tab in tabs}
-        if set(args.order_of_tabs) != tab_ref_ids:
+        if set(args.order_of_tabs) != tab_ref_ids or len(args.order_of_tabs) != len(
+            tab_ref_ids
+        ):
             raise InputValidationError(
                 "The new order of tabs does not match the actual tabs."
             )
