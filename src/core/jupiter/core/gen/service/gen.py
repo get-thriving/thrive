@@ -36,31 +36,23 @@ from jupiter.core.apps.time_plans.service.build_note import (
 from jupiter.core.apps.time_plans.source import TimePlanSource
 from jupiter.core.apps.vacations.collection import VacationCollection
 from jupiter.core.apps.vacations.sub.vacation.root import Vacation
-from jupiter.core.apps.working_mem.collection import (
-    WorkingMemCollection,
-)
+from jupiter.core.apps.working_mem.collection import WorkingMemCollection
 from jupiter.core.common import schedules
 from jupiter.core.common.recurring_task_due_at_day import RecurringTaskDueAtDay
-from jupiter.core.common.recurring_task_due_at_month import (
-    RecurringTaskDueAtMonth,
-)
+from jupiter.core.common.recurring_task_due_at_month import RecurringTaskDueAtMonth
 from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.contacts.root import ContactDomain
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
 from jupiter.core.common.sub.contacts.sub.contact.root import Contact
 from jupiter.core.common.sub.contacts.sub.link.root import ContactLinkRepository
-from jupiter.core.common.sub.inbox_tasks.collection import (
-    InboxTaskCollection,
-)
+from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
 from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
     LIFE_PLAN_EVAL,
     WORKING_MEM_CLEANUP,
 )
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask, InboxTaskRepository
-from jupiter.core.common.sub.inbox_tasks.service.remove import (
-    InboxTaskRemoveService,
-)
+from jupiter.core.common.sub.inbox_tasks.service.remove import InboxTaskRemoveService
 from jupiter.core.common.sub.notes.collection import NoteCollection
 from jupiter.core.common.sub.notes.root import Note
 from jupiter.core.common.sub.time_events.domain import TimeEventDomain
@@ -72,24 +64,14 @@ from jupiter.core.crown_entity_writer import AclCrownEntityWriter
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.gen.log import GenLog
 from jupiter.core.gen.log_entry import GenLogEntry
-from jupiter.core.infer_sync_targets import (
-    infer_sync_targets_for_enabled_features,
-)
+from jupiter.core.infer_sync_targets import infer_sync_targets_for_enabled_features
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.push_integrations.group import (
-    PushIntegrationGroup,
-)
+from jupiter.core.push_integrations.group import PushIntegrationGroup
 from jupiter.core.push_integrations.sub.email.task import EmailTask
-from jupiter.core.push_integrations.sub.email.task_collection import (
-    EmailTaskCollection,
-)
+from jupiter.core.push_integrations.sub.email.task_collection import EmailTaskCollection
 from jupiter.core.push_integrations.sub.slack.task import SlackTask
-from jupiter.core.push_integrations.sub.slack.task_collection import (
-    SlackTaskCollection,
-)
-from jupiter.core.sync_target import (
-    SyncTarget,
-)
+from jupiter.core.push_integrations.sub.slack.task_collection import SlackTaskCollection
+from jupiter.core.sync_target import SyncTarget
 from jupiter.core.users.root import User
 from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.base.adate import ADate
@@ -99,9 +81,7 @@ from jupiter.framework.base.entity_name import EntityName
 from jupiter.framework.concepts.registry import ConceptRegistry
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import NoFilter
-from jupiter.framework.progress_reporter.reporter import (
-    ProgressReporter,
-)
+from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainStorageEngine
 from jupiter.framework.use_case import UnavailableForContextError
 
@@ -217,8 +197,15 @@ class GenService:
             all_syncable_aspects = await uow.get_for(Aspect).find_all_generic(
                 parent_ref_id=life_plan.ref_id,
                 allow_archived=False,
-                ref_id=filter_aspect_ref_ids or NoFilter(),
+                ref_id=(
+                    filter_aspect_ref_ids
+                    if filter_aspect_ref_ids is not None
+                    else NoFilter()
+                ),
             )
+            # The live aspects asked for, all of them when none were. It is only
+            # empty when those asked for are gone, and then nothing is generated
+            # for them, rather than for every aspect.
             filter_aspect_ref_ids = [p.ref_id for p in all_syncable_aspects]
 
             inbox_task_collection = await uow.get_for(
@@ -406,7 +393,7 @@ class GenService:
                         parent_ref_id=habit_collection.ref_id,
                         allow_archived=False,
                         ref_id=filter_habit_ref_ids or NoFilter(),
-                        aspect_ref_id=filter_aspect_ref_ids or NoFilter(),
+                        aspect_ref_id=filter_aspect_ref_ids,
                     )
 
                 async with self._domain_storage_engine.get_unit_of_work() as uow:
@@ -464,7 +451,7 @@ class GenService:
                         parent_ref_id=chore_collection.ref_id,
                         allow_archived=False,
                         ref_id=filter_chore_ref_ids or NoFilter(),
-                        aspect_ref_id=filter_aspect_ref_ids or NoFilter(),
+                        aspect_ref_id=filter_aspect_ref_ids,
                     )
 
                 async with self._domain_storage_engine.get_unit_of_work() as uow:
