@@ -24,9 +24,7 @@ from jupiter.core.apps.prm.sub.person.root import Person
 from jupiter.core.common import schedules
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.schedules import Schedule
-from jupiter.core.common.sub.inbox_tasks.collection import (
-    InboxTaskCollection,
-)
+from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
 from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
     BIG_PLAN,
     CHORE,
@@ -53,18 +51,12 @@ from jupiter.core.features import (
     UserFeature,
     WorkspaceFeature,
 )
-from jupiter.core.gamification.service.score_overview import (
-    ScoreOverviewService,
-)
+from jupiter.core.gamification.service.score_overview import ScoreOverviewService
 from jupiter.core.push_integrations.group import PushIntegrationGroup
 from jupiter.core.push_integrations.sub.email.task import EmailTask
-from jupiter.core.push_integrations.sub.email.task_collection import (
-    EmailTaskCollection,
-)
+from jupiter.core.push_integrations.sub.email.task_collection import EmailTaskCollection
 from jupiter.core.push_integrations.sub.slack.task import SlackTask
-from jupiter.core.push_integrations.sub.slack.task_collection import (
-    SlackTaskCollection,
-)
+from jupiter.core.push_integrations.sub.slack.task_collection import SlackTaskCollection
 from jupiter.core.report.breakdown import ReportBreakdown
 from jupiter.core.report.period_result import (
     BigPlanWorkSummary,
@@ -205,7 +197,12 @@ class ReportService:
             aspects = await uow.get_for(Aspect).find_all_generic(
                 parent_ref_id=life_plan.ref_id,
                 allow_archived=True,
-                ref_id=filter_aspect_ref_ids or NoFilter(),
+                # An empty filter matches no aspect, and so nothing hanging off one.
+                ref_id=(
+                    filter_aspect_ref_ids
+                    if filter_aspect_ref_ids is not None
+                    else NoFilter()
+                ),
             )
             filter_aspect_ref_ids = [p.ref_id for p in aspects]
             aspects_by_ref_id: dict[EntityId, Aspect] = {p.ref_id: p for p in aspects}
@@ -259,7 +256,7 @@ class ReportService:
                     allow_archived=True,
                     parent_ref_id=habit_collection.ref_id,
                     ref_id=filter_habit_ref_ids or NoFilter(),
-                    aspect_ref_id=filter_aspect_ref_ids or NoFilter(),
+                    aspect_ref_id=filter_aspect_ref_ids,
                 )
                 all_habits_by_ref_id = {rt.ref_id: rt for rt in all_habits}
 
@@ -270,7 +267,7 @@ class ReportService:
                     allow_archived=True,
                     parent_ref_id=chore_collection.ref_id,
                     ref_id=filter_chore_ref_ids or NoFilter(),
-                    aspect_ref_id=filter_aspect_ref_ids or NoFilter(),
+                    aspect_ref_id=filter_aspect_ref_ids,
                 )
                 all_chores_by_ref_id = {rt.ref_id: rt for rt in all_chores}
 
@@ -290,7 +287,7 @@ class ReportService:
                     allow_archived=True,
                     parent_ref_id=big_plan_collection.ref_id,
                     ref_id=filter_big_plan_ref_ids or NoFilter(),
-                    aspect_ref_id=filter_aspect_ref_ids or NoFilter(),
+                    aspect_ref_id=filter_aspect_ref_ids,
                 )
                 big_plans_by_ref_id = {bp.ref_id: bp for bp in all_big_plans}
 

@@ -18,6 +18,7 @@ from jupiter.framework.entity import (
     create_entity_action,
     entity,
 )
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import LeafEntityRepository
 
 
@@ -42,8 +43,8 @@ class ScoreLogEntry(LeafSupportEntity):
     ) -> "ScoreLogEntry":
         """Create an entry from an inbox task."""
         if not inbox_task.status.is_completed:
-            raise Exception(
-                "Cannot create score logs for inbox tasks that are not complete!"
+            raise InputValidationError(
+                "Cannot create score logs for inbox tasks that are not complete"
             )
 
         has_lucky_puppy_bonus = None
@@ -71,10 +72,10 @@ class ScoreLogEntry(LeafSupportEntity):
         score_log_ref_id: EntityId,
         big_plan: BigPlan,
     ) -> "ScoreLogEntry":
-        """Create an entry from an inbox task."""
+        """Create an entry from a big plan."""
         if not big_plan.status.is_completed:
-            raise Exception(
-                "Cannot create score logs for big plans that are not completed!e"
+            raise InputValidationError(
+                "Cannot create score logs for big plans that are not complete"
             )
 
         return ScoreLogEntry._create(
