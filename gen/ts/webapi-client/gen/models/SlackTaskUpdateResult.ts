@@ -9,6 +9,6 @@ import type { SlackTask } from './SlackTask';
  */
 export type SlackTaskUpdateResult = {
     updated_slack_task: SlackTask;
-    updated_inbox_task: InboxTask;
+    updated_inbox_task?: (InboxTask | null);
 };
 

@@ -147,7 +147,9 @@ The Postgres migrations in src/core/migrations/postgres/versions are a
 sequence of their own, and the task does not make one for them: write it by
 hand, with the same name, a new revision id and the latest Postgres migration
 as its `down_revision`. `mise run test --storage postgres` builds its database
-from them, so it checks that they apply.
+from them, so it checks that they apply. Every `mise run test` also checks that the
+database they make has each column the repositories write, and that a column a
+repository keeps a composite value in is JSONB (`jupiter/core/testing/world.test.py`).
 
 ## Updating the docs pictures
 

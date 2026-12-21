@@ -9,6 +9,6 @@ import type { InboxTask } from './InboxTask';
  */
 export type EmailTaskUpdateResult = {
     updated_email_task: EmailTask;
-    updated_inbox_task: InboxTask;
+    updated_inbox_task?: (InboxTask | null);
 };
 

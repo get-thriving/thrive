@@ -6,18 +6,14 @@ from jupiter.core.common.scheduling_params import (
     Schedulability,
     build_scheduling_params_update,
 )
-from jupiter.core.common.sub.inbox_tasks.collection import (
-    InboxTaskCollection,
-)
+from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
 from jupiter.core.common.sub.inbox_tasks.name import InboxTaskName
 from jupiter.core.common.sub.inbox_tasks.root import (
     InboxTask,
     InboxTaskRepository,
 )
 from jupiter.core.common.sub.inbox_tasks.status import InboxTaskStatus
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -25,16 +21,10 @@ from jupiter.core.crown_entity_support import (
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.gen.service.gen import GenService
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.push_integrations.extra_info import (
-    PushGenerationExtraInfo,
-)
-from jupiter.core.push_integrations.sub.slack.channel_name import (
-    SlackChannelName,
-)
+from jupiter.core.push_integrations.extra_info import PushGenerationExtraInfo
+from jupiter.core.push_integrations.sub.slack.channel_name import SlackChannelName
 from jupiter.core.push_integrations.sub.slack.task import SlackTask
-from jupiter.core.push_integrations.sub.slack.user_name import (
-    SlackUserName,
-)
+from jupiter.core.push_integrations.sub.slack.user_name import SlackUserName
 from jupiter.core.sync_target import SyncTarget
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
@@ -42,9 +32,7 @@ from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.update_action import UpdateAction
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -76,7 +64,7 @@ class SlackTaskUpdateResult(UseCaseResultBase):
     """SlackTaskUpdate result."""
 
     updated_slack_task: SlackTask
-    updated_inbox_task: InboxTask
+    updated_inbox_task: InboxTask | None
 
 
 @mutation_use_case(WorkspaceFeature.SLACK_TASKS)
@@ -137,24 +125,6 @@ class SlackTaskUpdateUseCase(
         await uow.get_for(InboxTaskCollection).load_by_parent(
             workspace.ref_id,
         )
-        all_inbox_tasks = await uow.get(
-            InboxTaskRepository
-        ).find_all_for_owner_created_desc(
-            allow_archived=False,
-            owner=EntityLink.std(NamedEntityTag.SLACK_TASK.value, slack_task.ref_id),
-        )
-        generated_inbox_task = all_inbox_tasks[0]
-
-        generated_inbox_task = generated_inbox_task.update_link_to_slack_task(
-            ctx=context.domain_context,
-            user=slack_task.user,
-            channel=slack_task.channel,
-            message=slack_task.message,
-            generation_extra_info=slack_task.generation_extra_info,
-        )
-
-        generated_inbox_task = await uow.get_for(InboxTask).save(generated_inbox_task)
-
         slack_task_scheduling_params = build_scheduling_params_update(
             slack_task.scheduling_params,
             args.schedulability,
@@ -176,6 +146,28 @@ class SlackTaskUpdateUseCase(
 
         slack_task = await uow.get_for(SlackTask).save(slack_task)
         await progress_reporter.mark_updated(slack_task)
+
+        # The inbox task follows the task as it is now. It may not be there yet,
+        # or be archived: the generation after this makes or leaves it.
+        live_inbox_tasks = await uow.get(
+            InboxTaskRepository
+        ).find_all_for_owner_created_desc(
+            allow_archived=False,
+            owner=EntityLink.std(NamedEntityTag.SLACK_TASK.value, slack_task.ref_id),
+        )
+        generated_inbox_task: InboxTask | None = None
+        if len(live_inbox_tasks) > 0:
+            generated_inbox_task = live_inbox_tasks[0].update_link_to_slack_task(
+                ctx=context.domain_context,
+                user=slack_task.user,
+                channel=slack_task.channel,
+                message=slack_task.message,
+                generation_extra_info=slack_task.generation_extra_info,
+            )
+            generated_inbox_task = await uow.get_for(InboxTask).save(
+                generated_inbox_task
+            )
+            await progress_reporter.mark_updated(generated_inbox_task)
 
         return SlackTaskUpdateResult(
             updated_slack_task=slack_task,
