@@ -73,8 +73,9 @@ async def test_a_filter_for_a_feature_that_is_off_is_refused(
     """Even an empty one."""
     await world.set_workspace_feature(feature, False)
 
+    no_ids: dict[str, object] = {filter_name: []}
+
     with pytest.raises(UnavailableForContextError):
-        no_ids: dict[str, object] = {filter_name: []}
         await _report(world, **no_ids)
 
 
