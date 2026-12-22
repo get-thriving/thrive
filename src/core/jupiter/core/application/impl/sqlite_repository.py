@@ -45,10 +45,9 @@ from jupiter.core.common.sub.access.sub.invite.root import AccessInvite
 from jupiter.core.common.sub.access.sub.request.root import AccessRequest
 from jupiter.core.common.sub.access.sub.request.status import AccessRequestStatus
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
-from jupiter.core.common.sub.inbox_tasks.name import InboxTaskName
 from jupiter.framework.base.adate import ADate, ADateDatabaseDecoder
 from jupiter.framework.base.entity_id import EntityId, EntityIdDatabaseDecoder
-from jupiter.framework.base.entity_name import EntityNameDatabaseDecoder
+from jupiter.framework.base.entity_name import EntityName, EntityNameDatabaseDecoder
 from jupiter.framework.entity import Entity
 from jupiter.framework.realm.realm import DatabaseRealm, RealmThing
 from jupiter.framework.storage.sqlite.repository import (
@@ -60,8 +59,8 @@ from sqlalchemy import Table, or_, select, text
 _ENTITY_ID_DECODER = EntityIdDatabaseDecoder()
 _SCHEDULE_STREAM_NAME_DECODER = EntityNameDatabaseDecoder(ScheduleStreamName)
 _VACATION_NAME_DECODER = EntityNameDatabaseDecoder(VacationName)
-_INBOX_TASK_NAME_DECODER = EntityNameDatabaseDecoder(InboxTaskName)
 _TODO_TASK_NAME_DECODER = EntityNameDatabaseDecoder(TodoTaskName)
+_JOURNAL_NAME_DECODER = EntityNameDatabaseDecoder(EntityName)
 _ASPECT_NAME_DECODER = EntityNameDatabaseDecoder(AspectName)
 _CHAPTER_NAME_DECODER = EntityNameDatabaseDecoder(ChapterName)
 _GOAL_NAME_DECODER = EntityNameDatabaseDecoder(GoalName)
@@ -435,7 +434,7 @@ class SqliteFastInfoRepository(SqliteRepository, FastInfoRepository):
         return [
             JournalSummary(
                 ref_id=_ENTITY_ID_DECODER.decode(str(row["ref_id"])),
-                name=_INBOX_TASK_NAME_DECODER.decode(row["name"]),
+                name=_JOURNAL_NAME_DECODER.decode(row["name"]),
             )
             for row in result
         ]
