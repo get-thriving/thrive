@@ -12,8 +12,14 @@ from jupiter.core.application.use_case.clear_abandoned_users import (
     ClearAbandonedUsersArgs,
     ClearAbandonedUsersUseCase,
 )
+from jupiter.core.apps.todo.testing.builders import a_todo
 from jupiter.core.archival_reason import JupiterArchivalReason
+from jupiter.core.common.email_address import EmailAddress
+from jupiter.core.licensing.domain import LicenseDomain
+from jupiter.core.licensing.holder_kind import LicenseHolderKind
+from jupiter.core.licensing.license import License, LicenseRepository
 from jupiter.core.testing.domain_context import make_domain_context
+from jupiter.core.testing.world import World
 from jupiter.core.user_workspace_link.user_workspace_link import UserWorkspaceLink
 from jupiter.core.users.root import User
 from jupiter.core.users.testing.builders import local_user
@@ -126,6 +132,7 @@ def _run_cron(
         patch.object(clear_abandoned_users, "generic_destroyer", destroyer),
         patch.object(clear_abandoned_users, "RemoveOwnerImageObjectsService", _Service),
         patch.object(clear_abandoned_users, "RemoveOwnerImageRowsService", _Service),
+        patch.object(clear_abandoned_users, "KeepInstanceLicensesService", _Service),
     ):
         asyncio.run(
             use_case._execute(context, ClearAbandonedUsersArgs())  # type: ignore[arg-type]
@@ -219,3 +226,34 @@ def test_a_user_that_cannot_be_removed_does_not_stop_the_others() -> None:
     )
 
     assert destroyed == [EntityId("2")]
+
+
+async def test_an_abandoned_first_user_leaves_the_instance_its_license(
+    world: World,
+) -> None:
+    """Those who stay are not read-only, and on the same license as before."""
+    bob = await world.sign_up_without_a_workspace(EmailAddress("bob@example.com"))
+    async with world.uow() as uow:
+        bobs_domain = await uow.get_for(LicenseDomain).load_by_parent(bob)
+        [instance] = await uow.get(LicenseRepository).find_all_for_holder(
+            LicenseHolderKind.INSTANCE
+        )
+        # As if Bob had signed up first, and never made a workspace.
+        await uow.get_for(License).save(
+            instance.move_to(world.domain_context(), bobs_domain.ref_id)
+        )
+    world.time.advance(days=8)
+
+    await world.execute(ClearAbandonedUsersUseCase, ClearAbandonedUsersArgs())
+
+    async with world.uow() as uow:
+        assert await uow.get_for(User).find_all(allow_archived=True) == [
+            await world.user()
+        ]
+        [kept] = await uow.get(LicenseRepository).find_all_for_holder(
+            LicenseHolderKind.INSTANCE
+        )
+        adas_domain = await uow.get_for(LicenseDomain).load_by_parent(world.user_ref_id)
+    assert kept.jti == instance.jti
+    assert kept.license_domain.ref_id == adas_domain.ref_id
+    await a_todo(world, "Still writable")

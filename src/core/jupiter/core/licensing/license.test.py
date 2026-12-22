@@ -124,3 +124,15 @@ def test_a_license_taken_out_of_force_gives_nothing(
 
     assert changed.status == status
     assert changed.access_state_at(_at(20)) is None
+
+
+def test_a_license_moved_to_another_domain_is_otherwise_the_same() -> None:
+    """What it says and its status stay as they were."""
+    license_ = _uploaded()
+
+    moved = license_.move_to(make_domain_context(), EntityId("42"))
+
+    assert moved.license_domain.ref_id == EntityId("42")
+    assert moved.jti == license_.jti
+    assert moved.ends_at == license_.ends_at
+    assert moved.status == license_.status

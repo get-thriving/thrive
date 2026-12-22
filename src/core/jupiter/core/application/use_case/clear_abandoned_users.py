@@ -14,6 +14,9 @@ from jupiter.core.config import (
     JupiterBackgroundMutationContext,
     JupiterBackgroundMutationUseCase,
 )
+from jupiter.core.licensing.service.keep_instance_licenses import (
+    KeepInstanceLicensesService,
+)
 from jupiter.core.user_workspace_link.user_workspace_link import UserWorkspaceLink
 from jupiter.core.users.root import User
 from jupiter.core.users.service.close_user_account import CloseUserAccountService
@@ -107,6 +110,11 @@ class ClearAbandonedUsersUseCase(
                 async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
                     await RemoveOwnerImageRowsService().do_it(
                         context.domain_context, uow, owner
+                    )
+                    # The first user to sign up holds the instance's license, and
+                    # the others must not lose it with them.
+                    await KeepInstanceLicensesService().do_it(
+                        context.domain_context, uow, user.ref_id
                     )
                     await generic_destroyer(
                         context.domain_context, uow, User, user.ref_id

@@ -47,7 +47,8 @@ class License(LeafSupportEntity):
 
     It sits under the license domain of the user it was installed for, which on
     hosted is who it is for. On an instance it sits under the license domain
-    of the admin who uploaded it, and applies to everybody. It has no link into
+    of the admin who uploaded it, and applies to everybody; if that user is
+    removed, it moves to one who stays. It has no link into
     commerce: the `jti` is what ties it to the license that was issued.
 
     Only decisions are stored (`status`). Whether it is current, in grace or
@@ -150,6 +151,11 @@ class License(LeafSupportEntity):
     def revoke(self, ctx: DomainContext) -> "License":
         """Take it back, for example after a refund."""
         return self._new_version(ctx, status=LicenseStatus.REVOKED)
+
+    @update_entity_action
+    def move_to(self, ctx: DomainContext, license_domain_ref_id: EntityId) -> "License":
+        """Keep it under another license domain, when the one it is under goes."""
+        return self._new_version(ctx, license_domain=ParentLink(license_domain_ref_id))
 
     @property
     def grace_ends_at(self) -> Timestamp:

@@ -19,9 +19,8 @@ from jupiter.core.config import (
     JupiterLoggedInMutationUseCase,
 )
 from jupiter.core.env import Env
-from jupiter.core.licensing.domain import LicenseDomain
-from jupiter.core.licensing.service.set_up_user_licensing import (
-    SetUpUserLicensingService,
+from jupiter.core.licensing.service.keep_instance_licenses import (
+    KeepInstanceLicensesService,
 )
 from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLink,
@@ -120,21 +119,15 @@ class RemoveAllUseCase(JupiterLoggedInMutationUseCase[RemoveAllArgs, None]):
                 await RemoveOwnerImageRowsService().do_it(
                     context.domain_context, uow, owner
                 )
+            # The instance's licenses may be kept with this user, and the others
+            # must not lose them.
+            await KeepInstanceLicensesService().do_it(
+                context.domain_context, uow, user.ref_id
+            )
             await generic_destroyer(
                 context.domain_context, uow, Workspace, workspace.ref_id
             )
             await generic_destroyer(context.domain_context, uow, User, user.ref_id)
-            # The instance's license is kept with the licenses of its first user,
-            # so it went too if that was this user. Those left keep working.
-            others = await uow.get_for(User).find_all()
-            if others:
-                first = min(others, key=lambda other: other.ref_id.as_int())
-                license_domain = await uow.get_for(LicenseDomain).load_by_parent(
-                    first.ref_id
-                )
-                await SetUpUserLicensingService().ensure_instance_license(
-                    context.domain_context, uow, license_domain.ref_id
-                )
 
         async with self._ports.crm_indexing_storage_engine.get_unit_of_work() as iuow:
             await iuow.crm_entity_indexing_record_repository.remove_all_for_crm_domain(

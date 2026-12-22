@@ -45,9 +45,9 @@ class SetUpUserLicensingService:
                 holder_kind=LicenseHolderKind.USER,
             )
         )
-        await self.ensure_instance_license(ctx, uow, license_domain_ref_id)
+        await self._ensure_instance_license(ctx, uow, license_domain_ref_id)
 
-    async def ensure_instance_license(
+    async def _ensure_instance_license(
         self,
         ctx: DomainContext,
         uow: DomainUnitOfWork,
