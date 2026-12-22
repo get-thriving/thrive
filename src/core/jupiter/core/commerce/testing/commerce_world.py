@@ -185,6 +185,8 @@ class FakeStripe(StripeClient):
         self.stamp_fails = False
         self.fail_for: set[StripeSubscriptionId] = set()
         self.created_customers: list[tuple[str, str, EntityId]] = []
+        # The test clock each customer made was put on, in the same order.
+        self.customer_test_clocks: list[str | None] = []
         self.checkouts: list[dict[str, Any]] = []
         self.portals: list[tuple[StripeCustomerId, str]] = []
         self.canceled: list[StripeSubscriptionId] = []
@@ -290,6 +292,7 @@ class FakeStripe(StripeClient):
     ) -> StripeCustomerId:
         """Stand in for ``StripeClient.create_customer``."""
         self.created_customers.append((str(email), name, user_ref_id))
+        self.customer_test_clocks.append(test_clock_id)
         return StripeCustomerId(f"cus_Made{len(self.created_customers)}")
 
     async def expire_open_checkout_sessions(

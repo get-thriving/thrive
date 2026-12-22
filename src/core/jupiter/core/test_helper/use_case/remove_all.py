@@ -19,6 +19,10 @@ from jupiter.core.config import (
     JupiterLoggedInMutationUseCase,
 )
 from jupiter.core.env import Env
+from jupiter.core.licensing.domain import LicenseDomain
+from jupiter.core.licensing.service.set_up_user_licensing import (
+    SetUpUserLicensingService,
+)
 from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLink,
     UserWorkspaceLinkNotFoundError,
@@ -28,9 +32,7 @@ from jupiter.core.users.root import User
 from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
 from jupiter.framework.utils.generic_destroyer import generic_destroyer
 from jupiter.framework.utils.generic_root_remover import generic_root_remover
@@ -122,6 +124,17 @@ class RemoveAllUseCase(JupiterLoggedInMutationUseCase[RemoveAllArgs, None]):
                 context.domain_context, uow, Workspace, workspace.ref_id
             )
             await generic_destroyer(context.domain_context, uow, User, user.ref_id)
+            # The instance's license is kept with the licenses of its first user,
+            # so it went too if that was this user. Those left keep working.
+            others = await uow.get_for(User).find_all()
+            if others:
+                first = min(others, key=lambda other: other.ref_id.as_int())
+                license_domain = await uow.get_for(LicenseDomain).load_by_parent(
+                    first.ref_id
+                )
+                await SetUpUserLicensingService().ensure_instance_license(
+                    context.domain_context, uow, license_domain.ref_id
+                )
 
         async with self._ports.crm_indexing_storage_engine.get_unit_of_work() as iuow:
             await iuow.crm_entity_indexing_record_repository.remove_all_for_crm_domain(

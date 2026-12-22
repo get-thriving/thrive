@@ -27,6 +27,7 @@ from jupiter.core.licensing.service.set_up_user_licensing import (
 )
 from jupiter.core.licensing.source import LicenseSource
 from jupiter.core.licensing.status import LicenseStatus
+from jupiter.core.testing.world import World
 from jupiter.core.users.impl.sqlite_repository import SqliteUserRepository
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.mutation_id import MutationId
@@ -152,3 +153,16 @@ def test_later_users_get_only_their_own_so_the_instance_does_not_start_over() ->
     assert first_instance is not None
     assert instance_now is not None
     assert instance_now.ref_id == first_instance.ref_id
+
+
+async def test_initial_licenses_add_no_second_instance_license(world: World) -> None:
+    """A domain that gets them again has a new license of its own, and no more."""
+    async with world.uow() as uow:
+        domain = await uow.get_for(LicenseDomain).load_by_parent(world.user_ref_id)
+        await SetUpUserLicensingService().issue_initial_licenses(
+            world.domain_context(), uow, domain.ref_id
+        )
+        found = await uow.get_for(License).find_all(domain.ref_id)
+
+    kinds = sorted(held.holder_kind.value for held in found)
+    assert kinds == ["instance", "user", "user"]

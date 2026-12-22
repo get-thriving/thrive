@@ -18,6 +18,7 @@ from jupiter.core.users.root import User
 from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
+from jupiter.framework.use_case import guest_mutation_use_case
 from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
 from jupiter.framework.utils.generic_destroyer import generic_destroyer
 
@@ -27,6 +28,9 @@ class NukeAllArgs(UseCaseArgsBase):
     """Nuke all args."""
 
 
+# Anyone may call it, without signing in, so it is only on local instances: a
+# staging one is reachable from anywhere.
+@guest_mutation_use_case(exclude_globally=[Env.PRODUCTION, Env.STAGING])
 class NukeAllUseCase(JupiterGuestMutationUseCase[NukeAllArgs, None]):
     """Destroy every user, workspace, and user-workspace link in the database."""
 
@@ -37,8 +41,8 @@ class NukeAllUseCase(JupiterGuestMutationUseCase[NukeAllArgs, None]):
         args: NukeAllArgs,
     ) -> None:
         """Execute the command's action."""
-        if self._global_properties.env == Env.PRODUCTION:
-            raise Exception("Nuke all is not allowed in production")
+        if self._global_properties.env != Env.LOCAL:
+            raise Exception("Nuke all is only allowed on a local instance")
 
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
             users = await uow.get_for(User).find_all(allow_archived=True)
