@@ -490,7 +490,6 @@ export type { InboxTaskName } from './models/InboxTaskName';
 export type { InboxTaskRemoveArgs } from './models/InboxTaskRemoveArgs';
 export type { InboxTasksSummary } from './models/InboxTasksSummary';
 export { InboxTaskStatus } from './models/InboxTaskStatus';
-export type { InboxTaskSummary } from './models/InboxTaskSummary';
 export type { InboxTaskUpdateArgs } from './models/InboxTaskUpdateArgs';
 export type { InboxTaskUpdateResult } from './models/InboxTaskUpdateResult';
 export type { IndexedLocation } from './models/IndexedLocation';

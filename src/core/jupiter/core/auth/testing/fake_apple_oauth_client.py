@@ -24,7 +24,8 @@ class FakeAppleOauthClient(AppleOauthClient):
     refresh token is checked by its plain text: one in `rotations` comes back
     as the token named there (or none, when Apple keeps it), one in `revoked`
     is turned down as Apple would, and one in `broken` fails as when Apple
-    can't be reached.
+    can't be reached (to check it, or to revoke it). A revoked token is noted
+    in `revoked_at_apple`.
     """
 
     user_info: AppleUserInfo | None
@@ -33,6 +34,7 @@ class FakeAppleOauthClient(AppleOauthClient):
     broken: set[str]
     codes: list[tuple[str, SystemUrl | None, str | None]]
     validated: list[str]
+    revoked_at_apple: list[str]
 
     def __init__(self, user_info: AppleUserInfo | None = None) -> None:
         """Constructor."""
@@ -51,6 +53,7 @@ class FakeAppleOauthClient(AppleOauthClient):
         self.broken = set()
         self.codes = []
         self.validated = []
+        self.revoked_at_apple = []
 
     async def get_user_info(
         self, code: str, callback_uri: SystemUrl, user_json: str | None
@@ -82,6 +85,15 @@ class FakeAppleOauthClient(AppleOauthClient):
         return AppleRefreshTokenEncrypted.from_plain(
             AppleRefreshTokenPlain(rotated), REFRESH_TOKEN_KEY
         )
+
+    async def revoke_refresh_token(
+        self, refresh_token: AppleRefreshTokenEncrypted
+    ) -> None:
+        """Note the token as revoked, unless Apple can't be reached for it."""
+        plain = refresh_token.to_plain(REFRESH_TOKEN_KEY).token_raw
+        if plain in self.broken:
+            raise ConnectionError("Apple could not be reached")
+        self.revoked_at_apple.append(plain)
 
     def _the_user_info(self) -> AppleUserInfo:
         if self.user_info is None:

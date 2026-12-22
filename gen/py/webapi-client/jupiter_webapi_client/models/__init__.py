@@ -565,7 +565,6 @@ from .inbox_task_load_args import InboxTaskLoadArgs
 from .inbox_task_load_result import InboxTaskLoadResult
 from .inbox_task_remove_args import InboxTaskRemoveArgs
 from .inbox_task_status import InboxTaskStatus
-from .inbox_task_summary import InboxTaskSummary
 from .inbox_task_update_args import InboxTaskUpdateArgs
 from .inbox_task_update_args_actionable_date import InboxTaskUpdateArgsActionableDate
 from .inbox_task_update_args_difficulty import InboxTaskUpdateArgsDifficulty
@@ -2081,7 +2080,6 @@ __all__ = (
     "InboxTaskRemoveArgs",
     "InboxTasksSummary",
     "InboxTaskStatus",
-    "InboxTaskSummary",
     "InboxTaskUpdateArgs",
     "InboxTaskUpdateArgsActionableDate",
     "InboxTaskUpdateArgsDifficulty",
