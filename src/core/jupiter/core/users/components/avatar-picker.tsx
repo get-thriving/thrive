@@ -1,4 +1,4 @@
-import { Alert, Avatar, Button, Stack, Typography } from "@mui/material";
+import { Alert, Button, Stack, Typography } from "@mui/material";
 import type { ChangeEvent } from "react";
 import { useState } from "react";
 import { useFetcher } from "react-router";
@@ -6,6 +6,7 @@ import { useFetcher } from "react-router";
 import type { ActionResult } from "#/core/infra/action-result";
 import { GlobalError } from "#/core/infra/component/errors";
 import { useHydrated } from "#/core/infra/component/use-hidrated";
+import { UserAvatar } from "#/core/users/components/user-avatar";
 import {
   ACCEPTED_PICTURE_TYPES,
   MAX_PICTURE_BYTES,
@@ -71,11 +72,11 @@ export function AvatarPicker(props: AvatarPickerProps) {
   return (
     <Stack spacing={2}>
       <Stack direction="row" spacing={3} sx={{ alignItems: "center" }}>
-        <Avatar
+        <UserAvatar
           id="avatar-preview"
-          alt={props.name}
-          src={props.avatarUrl}
-          sx={{ width: 96, height: 96 }}
+          name={props.name}
+          avatarUrl={props.avatarUrl}
+          size={96}
         />
         <Stack spacing={1} sx={{ alignItems: "flex-start" }}>
           <Button component="label" variant="outlined" disabled={!canChoose}>

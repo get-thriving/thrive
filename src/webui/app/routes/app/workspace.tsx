@@ -19,7 +19,6 @@ import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import VpnKeyIcon from "@mui/icons-material/VpnKey";
 import SportsEsportsIcon from "@mui/icons-material/SportsEsports";
 import {
-  Avatar,
   Badge,
   Box,
   Divider,
@@ -61,6 +60,7 @@ import { SmartAppBar } from "@jupiter/core/infra/component/smart-appbar";
 import { ReleaseUpdateWidget } from "@jupiter/core/infra/component/release-update-widget";
 import { SearchWidget } from "@jupiter/core/common/sub/search/components/search-widget";
 import { LicenseBanner } from "@jupiter/core/licensing/components/license-banner";
+import { UserAvatar } from "@jupiter/core/users/components/user-avatar";
 import { NavigationProgress } from "@jupiter/core/infra/component/navigation-progress";
 import { StrataColumnsShell } from "@jupiter/core/infra/component/layout/strata-columns-shell";
 import { StrataRail } from "@jupiter/core/infra/component/shell/strata-rail";
@@ -330,10 +330,10 @@ export default function Workspace() {
                   }
                   color="success"
                 >
-                  <Avatar
-                    sx={{ width: "1.75rem", height: "1.75rem" }}
-                    alt={loaderData.user.name}
-                    src={loaderData.userAvatarUrl}
+                  <UserAvatar
+                    name={loaderData.user.name}
+                    avatarUrl={loaderData.userAvatarUrl}
+                    size="1.75rem"
                   />
                 </Badge>
               </IconButton>
