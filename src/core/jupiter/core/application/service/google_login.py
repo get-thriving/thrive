@@ -34,9 +34,7 @@ from jupiter.core.licensing.service.set_up_user_licensing import (
 )
 from jupiter.core.machine_access.domain import MachineAccessDomain
 from jupiter.core.users.root import User, UserAlreadyExistsButIsArchivedError
-from jupiter.core.users.service.decide_new_user_role import (
-    DecideNewUserRoleService,
-)
+from jupiter.core.users.service.decide_new_user_role import DecideNewUserRoleService
 from jupiter.core.users.sub.web_ui_settings.root import WebUiSettings
 from jupiter.core.utils.feature_flag_controls import infer_feature_flag_controls
 from jupiter.framework.auth.auth_token_ext import AuthTokenExt
@@ -108,17 +106,17 @@ class GoogleLoginService:
                 user = await uow.get_for(User).load_by_id(
                     auth_google.user.ref_id, allow_archived=True
                 )
+                # A closed account is refused before anything of it changes.
+                if user.archived:
+                    raise UserAlreadyExistsButIsArchivedError(
+                        "This account was previously closed and cannot be used to sign in again."
+                    )
                 if google_user_info.encrypted_refresh_token is not None:
                     auth_google = auth_google.update_refresh_token(
                         context.domain_context,
                         google_user_info.encrypted_refresh_token,
                     )
                     await uow.get_for(AuthGoogle).save(auth_google)
-
-        if user.archived:
-            raise UserAlreadyExistsButIsArchivedError(
-                "This account was previously closed and cannot be used to sign in again."
-            )
 
         if is_new_user and not user.verified:
             await CreateEmailVerificationAttemptService(

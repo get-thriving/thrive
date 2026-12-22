@@ -136,7 +136,7 @@ async def test_an_address_with_a_password_is_pointed_at_it(world: World) -> None
 
 
 async def test_a_closed_account_cannot_sign_in(make_world: MakeWorld) -> None:
-    """Even with Google still linked."""
+    """Even with Google still linked, and nothing of it changes."""
     async with make_world(global_properties=oauth_properties()) as world:
         bob = await _sign_in(world, _bob())
         async with world.uow() as uow:
@@ -145,7 +145,11 @@ async def test_a_closed_account_cannot_sign_in(make_world: MakeWorld) -> None:
             )
 
         with pytest.raises(UserAlreadyExistsButIsArchivedError):
-            await _sign_in(world, _bob())
+            await _sign_in(world, _bob(refresh_token="google-refresh-2"))
+
+        # What the account holds stays as it was closed.
+        auth = await _auth_of(world, bob)
+        assert google_refresh_token_plain(auth.refresh_token) == "google-refresh-1"
 
 
 async def test_an_unverified_address_is_sent_a_code(make_world: MakeWorld) -> None:
