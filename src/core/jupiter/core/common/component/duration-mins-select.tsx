@@ -50,10 +50,16 @@ export function DurationMinsSelect(props: DurationMinsSelectProps) {
       </ButtonGroup>
 
       <FormControl fullWidth>
-        <InputLabel id={props.name} shrink margin="dense">
+        <InputLabel
+          id={`${props.name}-label`}
+          htmlFor={props.name}
+          shrink
+          margin="dense"
+        >
           {label}
         </InputLabel>
         <OutlinedInput
+          id={props.name}
           type="number"
           inputProps={{ min: props.minMins, max: props.maxMins }}
           label={label}
