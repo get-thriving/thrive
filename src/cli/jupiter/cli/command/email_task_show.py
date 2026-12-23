@@ -14,7 +14,6 @@ from jupiter.cli.command.rendering import (
 )
 from jupiter.cli.config import JupiterLoggedInReadonlyCommand
 from jupiter.core.config import JupiterLoggedInReadonlyContext
-from jupiter.core.features import WorkspaceFeature
 from jupiter.core.push_integrations.sub.email.use_case.find import (
     EmailTaskFindResult,
     EmailTaskFindUseCase,
@@ -41,9 +40,6 @@ class EmailTaskShow(
         )
 
         rich_tree = Tree("💬 Email Tasks", guide_style="bold bright_blue")
-
-        if context.workspace.is_feature_available(WorkspaceFeature.LIFE_PLAN):
-            rich_tree.add(Text("The generation aspect is not available"))
 
         for email_task_entry in sorted_email_tasks:
             email_task = email_task_entry.email_task

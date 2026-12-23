@@ -48,7 +48,6 @@ class PersonShow(JupiterLoggedInReadonlyCommand[PersonFindUseCase, PersonFindRes
             person_text.append(" ")
             person_text.append(entity_name_to_rich_text(entry.contact.name))
 
-            person_text.append(" ")
             if person.catch_up_params:
                 person_text.append(" ")
                 person_text.append(period_to_rich_text(person.catch_up_params.period))

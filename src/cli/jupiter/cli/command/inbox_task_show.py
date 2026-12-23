@@ -106,9 +106,14 @@ class InboxTaskShow(
             elif person is not None and context.workspace.is_feature_available(
                 WorkspaceFeature.PRM
             ):
+                # A person is named by its contact; its own name is a placeholder.
                 inbox_task_info_text.append(" ")
                 inbox_task_info_text.append(
-                    parent_entity_name_to_rich_text(person.name),
+                    parent_entity_name_to_rich_text(
+                        inbox_task_entry.contact.name
+                        if inbox_task_entry.contact is not None
+                        else person.name
+                    ),
                 )
             elif slack_task is not None and context.workspace.is_feature_available(
                 WorkspaceFeature.SLACK_TASKS

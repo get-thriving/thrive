@@ -123,7 +123,8 @@ class MetricShow(JupiterLoggedInReadonlyCommand[MetricFindUseCase, MetricFindRes
                 metric_text,
                 guide_style="gray62" if metric.archived else "blue",
             )
-            metric_tree.add(metric_info_text)
+            if metric_info_text.plain:
+                metric_tree.add(metric_info_text)
 
             if metric_entries is not None and len(metric_entries) > 0:
                 sorted_metric_entries = sorted(

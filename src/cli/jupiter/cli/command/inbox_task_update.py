@@ -44,8 +44,10 @@ class InboxTaskUpdate(
                     "You got a 🐶lucky puppy🐶 bonus! ",
                     style="bold green",
                 )
+            score_overview = result.record_score_result.score_overview
             rich_text.append(
-                f"Which brings your total for today to {result.record_score_result.score_overview.daily_score} and for this week to {result.record_score_result.score_overview.weekly_score}."
+                f"Which brings your total for today to {score_overview.daily_score.total_score}"
+                f" and for this week to {score_overview.weekly_score.total_score}."
             )
 
             self.mark_postscript(rich_text)

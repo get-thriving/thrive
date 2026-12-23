@@ -139,6 +139,7 @@ class GenShow(JupiterLoggedInReadonlyCommand[GenLoadRunsUseCase, GenLoadRunsResu
 
                 for entity_record in entry.entity_created_records:
                     record_text = entity_tag_to_rich_text(entity_record.entity_tag)
+                    record_text.append(" ")
                     record_text.append(entity_id_to_rich_text(entity_record.ref_id))
                     record_text.append(" ")
                     record_text.append(
@@ -151,6 +152,7 @@ class GenShow(JupiterLoggedInReadonlyCommand[GenLoadRunsUseCase, GenLoadRunsResu
 
                 for entity_record in entry.entity_updated_records:
                     record_text = entity_tag_to_rich_text(entity_record.entity_tag)
+                    record_text.append(" ")
                     record_text.append(entity_id_to_rich_text(entity_record.ref_id))
                     record_text.append(" ")
                     record_text.append(
@@ -163,6 +165,7 @@ class GenShow(JupiterLoggedInReadonlyCommand[GenLoadRunsUseCase, GenLoadRunsResu
 
                 for entity_record in entry.entity_removed_records:
                     record_text = entity_tag_to_rich_text(entity_record.entity_tag)
+                    record_text.append(" ")
                     record_text.append(entity_id_to_rich_text(entity_record.ref_id))
                     record_text.append(" ")
                     record_text.append(
