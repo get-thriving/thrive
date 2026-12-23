@@ -226,6 +226,24 @@ def link_location(logged_in_client: AuthenticatedClient):
     return _link
 
 
+@pytest.fixture()
+def _enable_prm_feature(logged_in_client: AuthenticatedClient) -> Iterator[None]:
+    # Circles are searched for only where the PRM app is on, and it is off at
+    # sign-up.
+    try:
+        workspace_set_feature_sync(
+            client=logged_in_client,
+            body=WorkspaceSetFeatureArgs(feature=WorkspaceFeature.PRM, value=True),
+        )
+        yield
+    finally:
+        workspace_set_feature_sync(
+            client=logged_in_client,
+            body=WorkspaceSetFeatureArgs(feature=WorkspaceFeature.PRM, value=False),
+        )
+
+
+@pytest.mark.usefixtures("_enable_prm_feature")
 def test_api_search_finds_entities_seeded_at_sign_up(
     api_url: str,
     api_key: str,
