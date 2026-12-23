@@ -14,8 +14,6 @@ interface TimeEventFullDaysBlockStackProps {
 export function TimeEventFullDaysBlockStack(
   props: TimeEventFullDaysBlockStackProps,
 ) {
-  const actions = undefined;
-
   return (
     <StrataSection
       id="time-event-full-days-block-stack"
@@ -23,7 +21,6 @@ export function TimeEventFullDaysBlockStack(
       items={props.entries.length}
       split={{ size: 1 }}
       summary={countSummary(props.entries.length, "event", "events")}
-      actions={actions}
     >
       {props.entries.map((entry) => (
         <TimeEventFullDaysBlockCard

@@ -29,6 +29,17 @@ export const handle = {
 export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
 
+// How long an interval is, in whole minutes, or in seconds when it is shorter,
+// as the one for development is.
+function intervalLength(duration: Duration): string {
+  const minutes = Math.floor(duration.as("minutes"));
+  if (minutes >= 1) {
+    return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+  }
+  const seconds = Math.round(duration.as("seconds"));
+  return `${seconds} second${seconds === 1 ? "" : "s"}`;
+}
+
 export default function Pomodoro() {
   const globalProperties = useContext(GlobalPropertiesContext);
   const actualDuration = isDevelopment(globalProperties.env)
@@ -73,9 +84,7 @@ export default function Pomodoro() {
 
     new Notification(`${getPublicName(globalProperties)} Pomodoro Timer`, {
       icon: "/favicon.ico",
-      body: `Your ${actualDuration.toFormat(
-        "m",
-      )} minutes Pomodoro interval is finished!`,
+      body: `Your ${intervalLength(actualDuration)} Pomodoro interval is finished!`,
     });
   }, [actualDuration, globalProperties]);
 
@@ -89,15 +98,16 @@ export default function Pomodoro() {
     return () => clearInterval(intervalHandle);
   }, [intervalHandle]);
 
+  // Once: clearing the interval runs this again, with the timer still at zero.
   useEffect(() => {
-    if (timerValue.toMillis() === 0) {
+    if (timerValue.toMillis() === 0 && !timerFinished) {
       setTimerFinished(true);
       clearInterval(intervalHandle);
       setIntervalHandle(undefined);
       setTimeout(notifyToast, 0);
       setTimeout(notifyAudio, 0);
     }
-  }, [timerValue, intervalHandle, notifyToast]);
+  }, [timerValue, timerFinished, intervalHandle, notifyToast]);
 
   return (
     <ToolPanel>

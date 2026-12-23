@@ -42,6 +42,35 @@ describe("the pomodoro timer", () => {
     ).toBe(true);
   });
 
+  it("says once how long the interval was when it ends", async () => {
+    const notifications: Array<{ title: string; body?: string }> = [];
+    class FakeNotification {
+      static permission = "granted";
+      constructor(title: string, options?: { body?: string }) {
+        notifications.push({ title, body: options?.body });
+      }
+    }
+    class FakeAudio {
+      play() {
+        return Promise.resolve();
+      }
+    }
+    vi.stubGlobal("Notification", FakeNotification);
+    vi.stubGlobal("Audio", FakeAudio);
+    try {
+      await showTimer();
+      fireEvent.click(screen.getByRole("button", { name: "Start" }));
+      await tick(5000);
+      await tick(1000);
+
+      expect(notifications.map((n) => n.body)).toEqual([
+        "Your 4 seconds Pomodoro interval is finished!",
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("goes back to the whole interval when reset", async () => {
     await showTimer();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));

@@ -93,7 +93,7 @@ import { strataTrunkLabel } from "@jupiter/core/infra/strata/strata-trunk-label"
 import { useServiceProperties } from "~/logic/config";
 
 enum View {
-  SWIFTVIEW = "siwiftview",
+  SWIFTVIEW = "swiftview",
   KANBAN_BY_EISEN = "kanban-by-eisen",
   KANBAN = "kanban",
   LIST = "list",
@@ -127,8 +127,16 @@ export const shouldRevalidate: ShouldRevalidateFunction =
 
 const PANEL_ID = "inbox-tasks";
 
+// A link from before the view was spelled right still opens it.
+const MISSPELLED_SWIFTVIEW = "siwiftview";
+
 const FILTERS = z.object({
-  view: z.nativeEnum(View).default(View.SWIFTVIEW),
+  view: z
+    .union([
+      z.literal(MISSPELLED_SWIFTVIEW).transform(() => View.SWIFTVIEW),
+      z.nativeEnum(View),
+    ])
+    .default(View.SWIFTVIEW),
   actionableTime: z.nativeEnum(ActionableTime).default(ActionableTime.NOW),
 });
 

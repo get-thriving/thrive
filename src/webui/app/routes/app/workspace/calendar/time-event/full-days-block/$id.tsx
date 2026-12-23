@@ -19,7 +19,7 @@ import {
   useNavigation,
   useSearchParams,
 } from "react-router";
-import { useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { parseParams } from "zodix";
 import { parseEntityLinkStd } from "@jupiter/core/common/entity-link";
@@ -28,22 +28,14 @@ import { calendarLeafReturnLocation } from "@jupiter/core/apps/calendar/componen
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
-import {
-  ActionMultipleSpread,
-  ActionSingle,
-  SectionActions,
-} from "@jupiter/core/infra/component/section-actions";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { TimeEventSourceLink } from "@jupiter/core/common/sub/time_events/component/source-link";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import { handleLoaderApiError } from "@jupiter/core/infra/errors.server";
 import { basicShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 import { strataEntityLabel } from "@jupiter/core/infra/strata/strata-entity-label";
-
-import { getSession } from "~/sessions";
 
 const ParamsSchema = z.object({
   id: z.string(),
@@ -79,8 +71,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 }
 
-export async function action({ request, url, params }: ActionFunctionArgs) {
-  await getSession(request.headers.get("Cookie"));
+// The block is the calendar's, changed where it comes from: nothing here posts.
+export async function action({ url, params }: ActionFunctionArgs) {
   parseParams(params, ParamsSchema);
 
   return redirect(calendarLeafReturnLocation(url.searchParams));
@@ -91,7 +83,6 @@ export const shouldRevalidate: ShouldRevalidateFunction = basicShouldRevalidate;
 export default function TimeEventFullDaysBlockViewOne() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
   const actionData = useActionData<typeof action>();
-  const topLevelInfo = useContext(TopLevelInfoContext);
   const navigation = useNavigation();
   const [query] = useSearchParams();
 
@@ -148,24 +139,6 @@ export default function TimeEventFullDaysBlockViewOne() {
       <SectionCard
         id="time-event-full-days-block-properties"
         title="Properties"
-        actions={
-          <SectionActions
-            id="time-event-full-days-block-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionMultipleSpread({
-                actions: [
-                  ActionSingle({
-                    text: "Save",
-                    value: "update",
-                    highlight: true,
-                  }),
-                ],
-              }),
-            ]}
-          />
-        }
       >
         <Box sx={{ display: "flex", flexDirection: "row", gap: "0.25rem" }}>
           <FormControl fullWidth>

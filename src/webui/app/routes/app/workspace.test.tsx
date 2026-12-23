@@ -65,9 +65,6 @@ describe("the workspace", () => {
       user_score_overview: { daily: 1 },
       access: { mode: "full" },
     } as never);
-    apiClient.application.loadProgressReporterToken.mockResolvedValue({
-      progress_reporter_token_ext: "prt",
-    } as never);
     apiClient.tags.tagFind.mockResolvedValue({
       tags: [{ ref_id: "t" }],
     } as never);
@@ -90,9 +87,12 @@ describe("the workspace", () => {
       workspace: WORKSPACE,
       allTags: [{ ref_id: "t" }],
       allContacts: [{ ref_id: "c" }],
-      progressReporterToken: "prt",
       collaborationCount: 3,
     });
+    // The progress reporter is off, so its token is not asked for.
+    expect(
+      apiClient.application.loadProgressReporterToken,
+    ).not.toHaveBeenCalled();
     expect(tagRequestWithIdentity).toHaveBeenCalledWith({
       userId: "ada",
       workspaceId: "w",

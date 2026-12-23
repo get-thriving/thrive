@@ -14,15 +14,6 @@ import {
   LIFE_PLAN_EVAL,
 } from "#/core/common/sub/inbox_tasks/parent-link-namespace";
 
-export function allowUserChanges(namespace: string): boolean {
-  return (
-    namespace === TODO_TASK ||
-    namespace === BIG_PLAN ||
-    namespace === SLACK_TASK ||
-    namespace === EMAIL_TASK
-  );
-}
-
 export function inboxTaskNamespaceName(namespace: string): string {
   switch (namespace) {
     case TODO_TASK:

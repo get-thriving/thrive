@@ -208,17 +208,22 @@ export function filterInboxTasksForDisplay(
     }
 
     if (options.allowPeriodsIfHabit) {
-      const entry = entriesByRefId[inboxTask.ref_id];
-      const habit = entry.habit as Habit;
-      if (!options.allowPeriodsIfHabit.includes(habit.gen_params.period)) {
+      // A task of no habit is not this filter's to keep out.
+      const habit: Habit | undefined = entriesByRefId[inboxTask.ref_id]?.habit;
+      if (
+        habit &&
+        !options.allowPeriodsIfHabit.includes(habit.gen_params.period)
+      ) {
         return false;
       }
     }
 
     if (options.allowPeriodsIfChore) {
-      const entry = entriesByRefId[inboxTask.ref_id];
-      const chore = entry.chore as Chore;
-      if (!options.allowPeriodsIfChore.includes(chore.gen_params.period)) {
+      const chore: Chore | undefined = entriesByRefId[inboxTask.ref_id]?.chore;
+      if (
+        chore &&
+        !options.allowPeriodsIfChore.includes(chore.gen_params.period)
+      ) {
         return false;
       }
     }
@@ -361,13 +366,6 @@ export function isInboxTaskCoreFieldEditable(source: string): boolean {
     source === SLACK_TASK ||
     source === EMAIL_TASK
   );
-}
-
-export function canInboxTaskBeInStatus(
-  _inboxTasks: InboxTask,
-  _status: InboxTaskStatus,
-): boolean {
-  return true;
 }
 
 export function doesInboxTaskAllowChangingBigPlan(source: string): boolean {

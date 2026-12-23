@@ -14,7 +14,6 @@ import type { InboxTaskShowOptions } from "#/core/common/sub/inbox_tasks/compone
 import { InboxTaskCard } from "#/core/common/sub/inbox_tasks/component/card";
 import { InboxTaskStatusTag } from "#/core/common/sub/inbox_tasks/component/status-tag";
 import {
-  canInboxTaskBeInStatus,
   filterInboxTasksForDisplay,
   isInboxTaskCoreFieldEditable,
 } from "#/core/common/sub/inbox_tasks/root";
@@ -203,7 +202,7 @@ function InboxTasksColumn(props: InboxTasksColumnProps) {
     }
 
     if (props.draggedInboxTaskId !== undefined) {
-      if (allowDraggingOverStatus() && allowDraggingOverEisen()) {
+      if (allowDraggingOverEisen()) {
         return DragTargetStatus.ALLOW_DRAG;
       }
       return DragTargetStatus.FORBID_DRAG;
@@ -232,16 +231,6 @@ function InboxTasksColumn(props: InboxTasksColumnProps) {
     }
 
     return inboxTask.eisen === props.allowEisen;
-  }
-
-  function allowDraggingOverStatus() {
-    if (props.draggedInboxTaskId === undefined) {
-      return true;
-    }
-
-    const inboxTask = props.inboxTasksByRefId[props.draggedInboxTaskId];
-
-    return canInboxTaskBeInStatus(inboxTask, props.allowStatus);
   }
 
   const actionableTime = actionableTimeToDateTime(
@@ -296,10 +285,7 @@ function InboxTasksColumn(props: InboxTasksColumnProps) {
         type="inbox-task"
         droppableId={`inbox-tasks-column:${props.allowEisen}:${props.allowStatus}${props.groupId ? `:${props.groupId}` : ""}`}
         direction="vertical"
-        isDropDisabled={
-          props.allowMove === false ||
-          !(allowDraggingOverStatus() && allowDraggingOverEisen())
-        }
+        isDropDisabled={props.allowMove === false || !allowDraggingOverEisen()}
       >
         {(provided, snapshot) => (
           <InboxTasksColumnHighDiv

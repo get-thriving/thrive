@@ -25,7 +25,6 @@ import {
   METRIC,
 } from "#/core/common/sub/inbox_tasks/parent-link-namespace";
 import {
-  canInboxTaskBeInStatus,
   doesInboxTaskAllowChangingBigPlan,
   excludeInboxTasksAlreadyShown,
   filterInboxTasksForDisplay,
@@ -247,6 +246,30 @@ describe("filterInboxTasksForDisplay", () => {
     ).toEqual(["early", "in", "late"]);
   });
 
+  it("leaves the tasks of no habit or chore to the other filters", () => {
+    const tasks = [anInboxTask("1"), anInboxTask("2")];
+    const parents = {
+      "2": {
+        habit: { gen_params: { period: RecurringTaskPeriod.WEEKLY } } as Habit,
+      },
+    };
+
+    expect(
+      refIds(
+        filterInboxTasksForDisplay(
+          tasks,
+          parents,
+          {},
+          {
+            ...ALL_DATED,
+            allowPeriodsIfHabit: [RecurringTaskPeriod.DAILY],
+            allowPeriodsIfChore: [RecurringTaskPeriod.DAILY],
+          },
+        ),
+      ),
+    ).toEqual(["1"]);
+  });
+
   it("keeps habit and chore tasks of the periods asked for", () => {
     const tasks = [anInboxTask("1"), anInboxTask("2")];
     const parents = {
@@ -450,12 +473,6 @@ describe("what may change about an inbox task", () => {
     expect(doesInboxTaskAllowChangingBigPlan(BIG_PLAN)).toBe(true);
     expect(doesInboxTaskAllowChangingBigPlan(CHORE)).toBe(false);
     expect(doesInboxTaskAllowChangingBigPlan(SLACK_TASK)).toBe(false);
-  });
-
-  it("lets a task be in any status", () => {
-    for (const status of Object.values(InboxTaskStatus)) {
-      expect(canInboxTaskBeInStatus(anInboxTask("1"), status)).toBe(true);
-    }
   });
 
   it("guesses how long a task takes from its difficulty", () => {

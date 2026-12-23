@@ -113,21 +113,16 @@ export async function loader({ request }: LoaderFunctionArgs) {
     workspaceId: String(response.workspace.ref_id),
   });
 
-  const [
-    progressReporterTokenResponse,
-    allTagsResponse,
-    allContactsResponse,
-    summariesResponse,
-  ] = await Promise.all([
-    apiClient.application.loadProgressReporterToken({}),
-    apiClient.tags.tagFind({
-      allow_archived: false,
-    }),
-    apiClient.contacts.contactFind({
-      allow_archived: false,
-    }),
-    apiClient.application.getSummaries({}),
-  ]);
+  const [allTagsResponse, allContactsResponse, summariesResponse] =
+    await Promise.all([
+      apiClient.tags.tagFind({
+        allow_archived: false,
+      }),
+      apiClient.contacts.contactFind({
+        allow_archived: false,
+      }),
+      apiClient.application.getSummaries({}),
+    ]);
 
   return {
     userFeatureFlagControls: response.user_feature_flag_controls,
@@ -140,8 +135,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
     workspace: response.workspace,
     allTags: allTagsResponse.tags as Array<Tag>,
     allContacts: allContactsResponse.contacts as Array<Contact>,
-    progressReporterToken:
-      progressReporterTokenResponse.progress_reporter_token_ext,
     collaborationCount:
       summariesResponse.access_invites.length +
       summariesResponse.access_requests.length,
@@ -286,7 +279,9 @@ export default function Workspace() {
                 hideTrigger
               />
 
-              {/* <ProgressReporter token={loaderData.progressReporterToken} /> */}
+              {/* The progress reporter is off: to show it again, load its
+                  token here with loadProgressReporterToken, and render
+                  <ProgressReporter token={...} />. */}
 
               {strataPhone && (
                 <IconButton
