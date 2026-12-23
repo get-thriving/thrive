@@ -84,6 +84,21 @@ async def test_what_is_written_is_what_is_told(world: World) -> None:
     assert all(b.to_user_score() == _score(25, 0, 1) for b in bests)
 
 
+async def test_a_task_counts_on_the_day_it_was_done(world: World) -> None:
+    """Not on the day it is recorded, as when the stats run catches up."""
+    task = await a_task(world)
+    world.time.advance(days=1)
+
+    await record(world, task)
+
+    log = await score_log_of(world)
+    async with world.uow() as uow:
+        stats = await uow.get(ScoreStatsRepository).find_all(log.ref_id)
+    assert {s.timeline for s in stats if s.period == RecurringTaskPeriod.DAILY} == {
+        "2026,Q2,Jun,W25,D1"
+    }
+
+
 async def test_a_task_is_scored_once(world: World) -> None:
     """Recording it again changes nothing."""
     task = await a_task(world)

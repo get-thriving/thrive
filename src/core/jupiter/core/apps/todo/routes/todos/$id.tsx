@@ -26,6 +26,7 @@ import { useContext } from "react";
 import { z } from "zod";
 import { CheckboxAsString, parseForm, parseParams } from "zodix";
 
+import { saveScoreAction } from "#/core/gamification/scores.server";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import {
   sortInboxTaskTimeEventsNaturally,
@@ -269,7 +270,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           }
         }
 
-        await apiClient.todo.todoTaskUpdate({
+        const result = await apiClient.todo.todoTaskUpdate({
           ref_id: id,
           name: {
             should_change: true,
@@ -328,6 +329,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
           },
           ...schedulingParamsUpdateArgs(form),
         });
+
+        if (result.record_score_result) {
+          return redirect(`/app/workspace/apps/todos`, {
+            headers: {
+              "Set-Cookie": await saveScoreAction(result.record_score_result),
+            },
+          });
+        }
 
         return redirect(`/app/workspace/apps/todos`);
       }

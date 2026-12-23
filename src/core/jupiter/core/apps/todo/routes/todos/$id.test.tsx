@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { action, loader } from "#/core/apps/todo/routes/todos/$id";
+import { aScoreOverview } from "#/core/gamification/testing/score";
 import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
@@ -112,6 +113,23 @@ describe("the todo page's action", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("keeps the score earned, to show it", async () => {
+    apiClient.todo.todoTaskUpdate.mockResolvedValue({
+      record_score_result: {
+        latest_task_score: 2,
+        has_lucky_puppy_bonus: false,
+        score_overview: aScoreOverview(),
+      },
+    } as never);
+
+    const result = await action(
+      actionArgs(PATH, { intent: "mark-done", ...FIELDS }, PARAMS),
+    );
+
+    expect(locationOf(result)).toBe("/app/workspace/apps/todos");
+    expect((result as Response).headers.get("Set-Cookie")).toBeTruthy();
   });
 
   it.each([

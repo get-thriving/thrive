@@ -19,7 +19,11 @@ from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
 )
-from jupiter.core.features import WorkspaceFeature
+from jupiter.core.features import UserFeature, WorkspaceFeature
+from jupiter.core.gamification.service.record_score import (
+    RecordScoreResult,
+    RecordScoreService,
+)
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
@@ -65,6 +69,7 @@ class TodoTaskUpdateResult(UseCaseResultBase):
 
     updated_todo_task: TodoTask
     updated_inbox_task: InboxTask
+    record_score_result: RecordScoreResult | None
 
 
 @mutation_use_case(WorkspaceFeature.TODO_TASK)
@@ -200,7 +205,15 @@ class TodoTaskUpdateUseCase(
         )
         await uow.get_for(InboxTask).save(updated_inbox_task)
 
+        # Done through the todo, a task scores as it does through the inbox.
+        record_score_result = None
+        if context.user.is_feature_available(UserFeature.GAMIFICATION):
+            record_score_result = await RecordScoreService().record_task(
+                context.domain_context, uow, context.user, updated_inbox_task
+            )
+
         return TodoTaskUpdateResult(
             updated_todo_task=updated_todo_task,
             updated_inbox_task=updated_inbox_task,
+            record_score_result=record_score_result,
         )

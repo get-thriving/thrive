@@ -73,6 +73,10 @@ class RecordScoreService:
             # or not done, and we won't do it again!
             return None
 
+        # The score counts in the periods the task was completed in, not the
+        # ones it is recorded in: the stats run records last year's tasks.
+        completed_at = task.completed_time or ctx.action_timestamp
+
         # Update statistics at write time. All periods are read in one query,
         # merged in memory, and written back in one query, instead of a
         # read-then-write round trip per period.
@@ -86,7 +90,7 @@ class RecordScoreService:
             None,
         ]
         stats_keys = [
-            (score_log.ref_id, period, infer_timeline(period, ctx.action_timestamp))
+            (score_log.ref_id, period, infer_timeline(period, completed_at))
             for period in stats_periods
         ]
         existing_stats_by_key = {
@@ -130,7 +134,7 @@ class RecordScoreService:
             (
                 score_log.ref_id,
                 period,
-                infer_timeline(period, ctx.action_timestamp),
+                infer_timeline(period, completed_at),
                 sub_period,
             )
             for period, sub_period in best_specs

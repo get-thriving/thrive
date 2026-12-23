@@ -21,8 +21,12 @@ from jupiter.core.common.sub.inbox_tasks.name import InboxTaskName
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.inbox_tasks.status import InboxTaskStatus
 from jupiter.core.common.sub.inbox_tasks.testing.builders import store_todo_task
-from jupiter.core.features import WorkspaceFeature
+from jupiter.core.features import UserFeature, WorkspaceFeature
 from jupiter.core.testing.world import World
+from jupiter.core.users.use_case.change_feature_flags import (
+    UserChangeFeatureFlagsArgs,
+    UserChangeFeatureFlagsUseCase,
+)
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
@@ -62,6 +66,26 @@ async def test_the_todo_task_and_its_inbox_task_change_together(world: World) ->
     async with world.uow() as uow:
         stored = await uow.get_for(InboxTask).load_by_id(inbox_task.ref_id)
     assert stored == inbox_task
+
+
+async def test_doing_the_todo_task_scores_it(world: World) -> None:
+    """As doing its inbox task does, and only the once."""
+    await world.execute(
+        UserChangeFeatureFlagsUseCase,
+        UserChangeFeatureFlagsArgs(feature_flags={UserFeature.GAMIFICATION}),
+    )
+    created = await a_todo(world)
+
+    result = await _update(
+        world, created.new_todo_task.ref_id, status=InboxTaskStatus.DONE
+    )
+    again = await _update(
+        world, created.new_todo_task.ref_id, name=InboxTaskName("Buy milk")
+    )
+
+    assert result.record_score_result is not None
+    assert result.record_score_result.latest_task_score > 0
+    assert again.record_score_result is None
 
 
 async def test_nothing_named_changes_nothing(world: World) -> None:
