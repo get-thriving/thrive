@@ -23,6 +23,7 @@ import type {
   InboxTaskParent,
 } from "#/core/common/sub/inbox_tasks/root";
 import { parentLinkNamespaceFromEntityLinkWire } from "#/core/common/sub/inbox_tasks/parent-link-namespace";
+import { accessStatusAllowsWriterOrAbove } from "#/core/common/sub/access/access-level";
 
 enum DragTargetStatus {
   SOURCE_DRAG,
@@ -371,7 +372,10 @@ const InboxTaskColumnTasks = memo(function InboxTaskColumnTasks(
               props.allowMove === false ||
               (entry?.writeRequiresOwner === true &&
                 entry.owner !== undefined &&
-                entry.owner.ref_id !== props.topLevelInfo.user.ref_id)
+                entry.owner.ref_id !== props.topLevelInfo.user.ref_id) ||
+              // A task only read, shared with the user, stays where it is.
+              (entry?.accessStatus !== undefined &&
+                !accessStatusAllowsWriterOrAbove(entry.accessStatus))
             }
           >
             {(provided) => (
