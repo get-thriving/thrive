@@ -27,6 +27,7 @@ function sameContext(a: StrataKeysContext, b: StrataKeysContext): boolean {
     a.position === b.position &&
     a.resizable === b.resizable &&
     a.menu === b.menu &&
+    a.commands === b.commands &&
     a.closable === b.closable
   );
 }
