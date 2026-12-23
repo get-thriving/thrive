@@ -47,10 +47,16 @@ function TimeEventBufferField(props: TimeEventBufferFieldProps) {
       </ButtonGroup>
 
       <FormControl fullWidth>
-        <InputLabel id={props.name} shrink margin="dense">
+        <InputLabel
+          id={`${props.name}-label`}
+          htmlFor={props.name}
+          shrink
+          margin="dense"
+        >
           {props.label}
         </InputLabel>
         <OutlinedInput
+          id={props.name}
           type="number"
           label={props.label}
           name={props.name}
