@@ -101,7 +101,7 @@ export async function expectPost(
 export function publishPosts(
   path: string,
   params: Record<string, string> = {},
-  to: string = path,
+  to: string | null = path,
 ): Array<[string, PostCase]> {
   return PUBLISH_INTENTS.map(([intent, form, method, args]) => [
     intent,
