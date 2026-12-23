@@ -22,27 +22,38 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute(
-        """
-        CREATE UNIQUE INDEX uq_mutation_entity_event_by_entity_and_session
-            ON mutation_entity_event (
-                entity_type, entity_ref_id, name, timestamp, session_index
-            )
-        """
-    )
-    # Postgres cut the old name to its first 63 characters when it made the
-    # index, and cuts it the same way here.
-    op.execute(
-        "DROP INDEX ix_mutation_entity_event_entity_ref_id_name_timestamp_session_index"
-    )
+    # The events table is the biggest there is, and a plain CREATE INDEX would
+    # hold its writes back while it is built. CONCURRENTLY cannot run in a
+    # transaction, so this one runs on its own.
+    with op.get_context().autocommit_block():
+        op.execute(
+            """
+            CREATE UNIQUE INDEX CONCURRENTLY
+                IF NOT EXISTS uq_mutation_entity_event_by_entity_and_session
+                ON mutation_entity_event (
+                    entity_type, entity_ref_id, name, timestamp, session_index
+                )
+            """
+        )
+        # Postgres cut the old name to its first 63 characters when it made the
+        # index, and cuts it the same way here.
+        op.execute(
+            "DROP INDEX CONCURRENTLY IF EXISTS "
+            "ix_mutation_entity_event_entity_ref_id_name_timestamp_session_index"
+        )
 
 
 def downgrade() -> None:
     # This fails if events were kept since that the old index would have dropped.
-    op.execute(
-        """
-        CREATE UNIQUE INDEX ix_mutation_entity_event_entity_ref_id_name_timestamp_session_index
-            ON mutation_entity_event (entity_ref_id, name, timestamp, session_index)
-        """
-    )
-    op.execute("DROP INDEX uq_mutation_entity_event_by_entity_and_session")
+    with op.get_context().autocommit_block():
+        op.execute(
+            """
+            CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS
+                ix_mutation_entity_event_entity_ref_id_name_timestamp_session_index
+                ON mutation_entity_event (entity_ref_id, name, timestamp, session_index)
+            """
+        )
+        op.execute(
+            "DROP INDEX CONCURRENTLY IF EXISTS "
+            "uq_mutation_entity_event_by_entity_and_session"
+        )
