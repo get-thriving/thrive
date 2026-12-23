@@ -82,10 +82,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   if (timePlanReason === "for-time-plan") {
     if (!query.timePlanRefId) {
-      throw new Response("Missing Time Plan Ref Id", { status: 500 });
+      throw new Response("Missing Time Plan Ref Id", { status: 400 });
     }
     if (!query.timePlanActivityRefId) {
-      throw new Response("Missing Time Plan Activity Ref Id", { status: 500 });
+      throw new Response("Missing Time Plan Activity Ref Id", { status: 400 });
     }
   }
 
@@ -105,11 +105,11 @@ export async function action({ request }: ActionFunctionArgs) {
 
     if (timePlanReason === "for-time-plan") {
       if (!query.timePlanRefId) {
-        throw new Response("Missing Time Plan Ref Id", { status: 500 });
+        throw new Response("Missing Time Plan Ref Id", { status: 400 });
       }
       if (!query.timePlanActivityRefId) {
         throw new Response("Missing Time Plan Activity Ref Id", {
-          status: 500,
+          status: 400,
         });
       }
     }
