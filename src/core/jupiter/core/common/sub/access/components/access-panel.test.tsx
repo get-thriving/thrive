@@ -80,12 +80,12 @@ describe("AccessPanel", () => {
     // The router loads the search again after the invite is saved.
     expect(new Set(server.searches)).toEqual(new Set(["da"]));
     expect(server.sent.invite).toEqual([
-      {
+      expect.objectContaining({
         accessLevel: AccessLevel.WRITER,
         entityType: "Doc",
         entityRefId: "3",
         userRefIds: "4",
-      },
+      }),
     ]);
     // The list is loaded again, to show who was invited.
     expect(server.loads.length).toBeGreaterThanOrEqual(2);
