@@ -37,7 +37,6 @@ export function TodoInboxTasksWidget(props: WidgetProps) {
       InboxTaskStatus.NOT_STARTED,
       InboxTaskStatus.IN_PROGRESS,
       InboxTaskStatus.BLOCKED,
-      InboxTaskStatus.NOT_DONE,
     ],
     includeIfNoActionableDate: true,
     actionableDateEnd: actionableTime,
