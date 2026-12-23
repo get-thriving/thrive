@@ -14,6 +14,7 @@ import {
   InboxTaskStatus,
   Location,
   Metric,
+  Occasion,
   Person,
   RecurringTaskPeriod,
   SlackTask,
@@ -61,6 +62,7 @@ export interface InboxTaskParent {
   metric?: Metric;
   person?: Person;
   contact?: Contact;
+  occasion?: Occasion;
   slackTask?: SlackTask;
   emailTask?: EmailTask;
   location?: Location;
@@ -79,6 +81,7 @@ export function inboxTaskFindEntryToParent(
     metric: entry.metric ?? undefined,
     person: entry.person ?? undefined,
     contact: entry.contact ?? undefined,
+    occasion: entry.occasion ?? undefined,
     slackTask: entry.slack_task ?? undefined,
     emailTask: entry.email_task ?? undefined,
     owner: entry.owner ?? undefined,

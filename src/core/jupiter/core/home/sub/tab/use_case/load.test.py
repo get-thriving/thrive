@@ -40,7 +40,7 @@ async def _load(
 
 
 async def test_a_tab_comes_with_its_widgets(world: World) -> None:
-    """Archived ones too."""
+    """Not the ones archived from it."""
     tab = await a_tab(world)
     kept = await a_widget(world, tab)
     gone = await a_widget(world, tab, col=1)
@@ -51,7 +51,9 @@ async def test_a_tab_comes_with_its_widgets(world: World) -> None:
     result = await _load(world, tab)
 
     assert result.tab.ref_id == tab.ref_id
-    assert {w.ref_id for w in result.widgets} == {kept.ref_id, gone.ref_id}
+    assert {w.ref_id for w in result.widgets} == {kept.ref_id}
+    archived = await _load(world, tab, allow_archived=True)
+    assert {w.ref_id for w in archived.widgets} == {kept.ref_id}
 
 
 async def test_an_archived_tab_only_when_asked(world: World) -> None:
@@ -62,6 +64,17 @@ async def test_an_archived_tab_only_when_asked(world: World) -> None:
     with pytest.raises(EntityNotFoundError):
         await _load(world, tab)
     assert (await _load(world, tab, allow_archived=True)).tab.archived
+
+
+async def test_an_archived_tab_comes_with_its_widgets(world: World) -> None:
+    """Archived along with it."""
+    tab = await a_tab(world)
+    widget = await a_widget(world, tab)
+    await world.execute(HomeTabArchiveUseCase, HomeTabArchiveArgs(ref_id=tab.ref_id))
+
+    result = await _load(world, tab, allow_archived=True)
+
+    assert [w.ref_id for w in result.widgets] == [widget.ref_id]
 
 
 async def test_another_user_cannot_load_a_tab(world: World) -> None:
