@@ -46,10 +46,14 @@ export function ViewAsCalendarMonthly(props: ViewAsProps) {
 
         {days.map((day, idx) => {
           const weekDay = day.weekday;
-          const weekNumber = day.weekNumber;
-          const monthStartWeekNumber =
-            periodStartDate.startOf("month").weekNumber;
-          const weekOffset = weekNumber - monthStartWeekNumber;
+          // How many weeks, Monday to Sunday, the day is past the first of
+          // the month. Not by ISO week numbers: they start again from 1 in
+          // the last days of a December, and the first days of a January can
+          // be in week 52 or 53 of the year before.
+          const monthStartWeekday = periodStartDate.startOf("month").weekday;
+          const weekOffset = Math.floor(
+            (day.day - 1 + monthStartWeekday - 1) / 7,
+          );
 
           return (
             <Box

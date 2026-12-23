@@ -289,7 +289,7 @@ export function ViewAsCalendarEmptyCell(
     <Box
       sx={{
         minWidth: `${calendarTimeColumnsWidthRem(props.additionalTimezones)}rem`,
-        dispaly: "flex",
+        display: "flex",
         flexDirection: "column",
       }}
     >
