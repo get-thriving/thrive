@@ -237,6 +237,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             activityResponse.target_habit,
             activityResponse.target_chore,
             activityResponse.target_habit_stack,
+            activityResponse.target_chore_stack,
           );
         }
         return {

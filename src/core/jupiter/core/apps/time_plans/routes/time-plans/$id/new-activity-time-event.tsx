@@ -217,6 +217,7 @@ export default function TimePlanActivityTimeEventNew() {
               activity.targetHabit,
               activity.targetChore,
               activity.targetHabitStack,
+              activity.targetChoreStack,
             )}
             readOnly={true}
           />
