@@ -1,0 +1,77 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from "vitest";
+import { apiClient } from "@jupiter/core/testing/fake-api-client";
+import { actionArgs, loaderArgs } from "@jupiter/core/testing/route-args";
+import { expectPost } from "@jupiter/core/testing/route-cases";
+import { NamedEntityTag } from "@jupiter/webapi-client";
+
+import {
+  action,
+  loader,
+} from "~/routes/app/workspace/core/collaboration/grants/to-me/$id";
+
+vi.mock(
+  "@jupiter/core/infra/api-clients.server",
+  () => import("@jupiter/core/testing/fake-api-clients-server"),
+);
+
+const PATH = "/app/workspace/core/collaboration/grants/to-me/g";
+const PARAMS = { id: "g" };
+
+describe("a grant one was given", () => {
+  it("loads the grant, what it is for and whose it is", async () => {
+    apiClient.application.loadAccessGrant.mockResolvedValue({
+      access_grant: { ref_id: "g" },
+      entity: { ref_id: "7" },
+      owner: { ref_id: "ada" },
+      can_forget: true,
+    } as never);
+
+    expect(await loader(loaderArgs(PATH, PARAMS))).toEqual({
+      accessGrant: { ref_id: "g" },
+      entity: { ref_id: "7" },
+      owner: { ref_id: "ada" },
+    });
+  });
+
+  it("is not found for a grant one cannot give up", async () => {
+    apiClient.application.loadAccessGrant.mockResolvedValue({
+      can_forget: false,
+    } as never);
+
+    await expect(loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it("gives the grant up and goes back to the collaborations", async () => {
+    await expectPost(action, {
+      path: PATH,
+      params: PARAMS,
+      form: {
+        intent: "forget",
+        entityType: NamedEntityTag.DOC,
+        entityRefId: "7",
+      },
+      calls: "application.removeGrantForEntity",
+      with: {
+        entity_type: NamedEntityTag.DOC,
+        entity_ref_id: "7",
+        access_grant_ref_id: "g",
+      },
+      to: "/app/workspace/core/collaboration",
+    });
+  });
+
+  it("refuses an intent it does not know", async () => {
+    await expect(
+      action(
+        actionArgs(
+          PATH,
+          { intent: "keep", entityType: NamedEntityTag.DOC, entityRefId: "7" },
+          PARAMS,
+        ),
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+});
