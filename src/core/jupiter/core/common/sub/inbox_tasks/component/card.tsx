@@ -481,6 +481,7 @@ export function InboxTaskCard(props: InboxTaskCardProps) {
                   disabled={!inputsEnabled}
                   size="medium"
                   color="success"
+                  aria-label="Mark done"
                   onClick={markDoneHandler}
                 >
                   <CheckCircleIcon fontSize="medium" />
@@ -491,6 +492,7 @@ export function InboxTaskCard(props: InboxTaskCardProps) {
                   disabled={!inputsEnabled}
                   size="medium"
                   color="warning"
+                  aria-label="Mark not done"
                   onClick={markNotDoneHandler}
                 >
                   <DeleteIcon fontSize="medium" />
