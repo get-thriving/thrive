@@ -24,6 +24,7 @@ import { useLocationSearchInstant } from "#/core/common/sub/locations/component/
 import type { ActionResult, SomeErrorNoData } from "#/core/infra/action-result";
 import { isNoErrorSomeData } from "#/core/infra/action-result";
 import { FieldError, GlobalError } from "#/core/infra/component/errors";
+import { useAutoSave } from "#/core/infra/component/use-auto-save";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 
 export type ExistingOption = { kind: "existing"; location: Location };
@@ -165,13 +166,26 @@ export function useLocationsLinkEditor({
   const [locationsHiddenValue, setLocationsHiddenValue] = useState(
     initialSelected.map((option) => option.location.ref_id).join(","),
   );
-  const locationsHiddenValueRef = useRef(locationsHiddenValue);
-  locationsHiddenValueRef.current = locationsHiddenValue;
-  const submittedLocationsRef = useRef(locationsHiddenValue);
-  const [dataModified, setDataModified] = useState(false);
-  const [shouldAct, setShouldAct] = useState(false);
-  const [isActing, setIsActing] = useState(false);
-  const [hasActed, setHasActed] = useState(false);
+  const autoSave = useAutoSave(cardActionFetcher.state, () => {
+    cardActionFetcher.submit(
+      {
+        owner: owner ?? "",
+        locations: locationsHiddenValue,
+      },
+      {
+        method: "post",
+        action: "/app/workspace/core/locations/upsert-locations",
+      },
+    );
+  });
+  // Without an owner there is nothing to link to yet: the pick only goes in
+  // the hidden field, for the form that makes the entity.
+  const autoSaveChanged = autoSave.changed;
+  const markChanged = useCallback(() => {
+    if (owner) {
+      autoSaveChanged();
+    }
+  }, [autoSaveChanged, owner]);
 
   const selectedLabel =
     !allowMultiple && selectedOptions[0]
@@ -238,62 +252,6 @@ export function useLocationsLinkEditor({
     [candidateFetcher, owner],
   );
 
-  const act = useCallback(() => {
-    if (!owner) {
-      setDataModified(false);
-      return;
-    }
-    const locations = locationsHiddenValueRef.current;
-    submittedLocationsRef.current = locations;
-    setIsActing(true);
-    setShouldAct(false);
-    cardActionFetcher.submit(
-      {
-        owner,
-        locations,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/locations/upsert-locations",
-      },
-    );
-    setDataModified(false);
-  }, [cardActionFetcher, owner]);
-
-  useEffect(() => {
-    if (dataModified && editable && owner) {
-      if (!isActing) {
-        act();
-      } else {
-        setShouldAct(true);
-      }
-    }
-  }, [act, dataModified, editable, isActing, owner]);
-
-  useEffect(() => {
-    if (
-      isActing &&
-      cardActionFetcher.state === "idle" &&
-      cardActionFetcher.data
-    ) {
-      setIsActing(false);
-      // A later selection can land while the previous save is in flight. Keep
-      // saving until the request that just finished matches the latest value,
-      // otherwise "Saved!" shows for the first location and a reload drops the rest.
-      if (
-        shouldAct ||
-        locationsHiddenValueRef.current !== submittedLocationsRef.current
-      ) {
-        act();
-      } else {
-        setHasActed(true);
-        setTimeout(() => {
-          setHasActed(false);
-        }, 1000);
-      }
-    }
-  }, [act, isActing, cardActionFetcher, shouldAct]);
-
   useEffect(() => {
     if (
       candidateFetcher.state === "idle" &&
@@ -318,19 +276,22 @@ export function useLocationsLinkEditor({
         }
         return next;
       });
-      if (owner) {
-        setDataModified(true);
-      }
+      markChanged();
     }
-  }, [allowMultiple, candidateFetcher.data, candidateFetcher.state, owner]);
+  }, [
+    allowMultiple,
+    candidateFetcher.data,
+    candidateFetcher.state,
+    markChanged,
+  ]);
 
   const commitExisting = useCallback(
     (next: ExistingOption[], markModified: boolean) => {
       selectedOptionsRef.current = next;
       setSelectedOptions(next);
-      const hidden = next.map((option) => option.location.ref_id).join(",");
-      locationsHiddenValueRef.current = hidden;
-      setLocationsHiddenValue(hidden);
+      setLocationsHiddenValue(
+        next.map((option) => option.location.ref_id).join(","),
+      );
       if (allowMultiple) {
         // A pick must clear the query. Ignoring MUI's reset keeps an in-progress
         // search from being wiped when results arrive, so the next name would
@@ -338,10 +299,10 @@ export function useLocationsLinkEditor({
         setInputValue("");
       }
       if (markModified) {
-        setDataModified(true);
+        markChanged();
       }
     },
-    [allowMultiple],
+    [allowMultiple, markChanged],
   );
 
   const applySelection = useCallback(
@@ -386,7 +347,7 @@ export function useLocationsLinkEditor({
           });
           return;
         }
-        setDataModified(true);
+        markChanged();
         return;
       }
 
@@ -436,14 +397,14 @@ export function useLocationsLinkEditor({
         });
       }
     },
-    [allowMultiple, commitExisting, editable, submitResolvedPlace],
+    [allowMultiple, commitExisting, editable, markChanged, submitResolvedPlace],
   );
 
   // Making the location off a map candidate is part of the same piece of work
   // as linking it, so the two read as one "Saving..." rather than a gap and
   // then a label.
   const isActingOrResolvingCandidate =
-    isActing || candidateFetcher.state !== "idle";
+    autoSave.saving || candidateFetcher.state !== "idle";
 
   const actionResult = cardActionFetcher.data ?? candidateFetcher.data;
   const noOptionsText =
@@ -457,7 +418,7 @@ export function useLocationsLinkEditor({
     actionResult,
     applySelection,
     editable,
-    hasActed,
+    hasActed: autoSave.saved,
     handleInputChange,
     inputValue,
     isActing: isActingOrResolvingCandidate,
