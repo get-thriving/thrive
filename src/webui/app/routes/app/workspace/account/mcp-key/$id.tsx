@@ -90,7 +90,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       case "archive": {
         await apiClient.mcpKey.mCpKeyArchive({ ref_id: id });
 
-        return redirect(`/app/workspace/account/mcp-key`);
+        return redirect(`/app/workspace/account`);
       }
 
       default:

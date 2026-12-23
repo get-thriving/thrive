@@ -209,7 +209,7 @@ export default function HomeSettings() {
 }
 
 export const ErrorBoundary = makeBranchErrorBoundary(
-  "/app/workspace/home",
+  "/app/workspace",
   ParamsSchema,
   {
     notFound: () => `Could not find the home settings!`,

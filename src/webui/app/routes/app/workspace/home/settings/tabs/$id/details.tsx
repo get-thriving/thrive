@@ -178,7 +178,7 @@ export default function HomeTabDetails() {
 }
 
 export const ErrorBoundary = makeBranchErrorBoundary(
-  "/app/workspace/home/settings/tabs",
+  "/app/workspace/home/settings",
   ParamsSchema,
   {
     notFound: (params) => `Could not find tab #${params.id}!`,
