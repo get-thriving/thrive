@@ -1,5 +1,6 @@
 """The service which syncs external calendars with jupiter."""
 
+import datetime
 from typing import Final, TypeVar, cast
 
 import recurring_ical_events
@@ -61,6 +62,36 @@ from jupiter.framework.update_action import UpdateAction
 from jupiter.framework.utils.generic_crown_archiver import generic_crown_archiver
 
 _CrownEntityT = TypeVar("_CrownEntityT", bound=CrownEntity)
+_ScheduleEventT = TypeVar("_ScheduleEventT", ScheduleEventFullDays, ScheduleEventInDay)
+
+
+def _is_a_date(value: datetime.date | datetime.datetime) -> bool:
+    """Whether an iCal value is a date, not a time."""
+    return not isinstance(value, datetime.datetime)
+
+
+def _start_day(value: datetime.date | datetime.datetime) -> datetime.date:
+    """The day an event starts on."""
+    if isinstance(value, datetime.datetime):
+        return value.date()
+    return value
+
+
+def _end_day(
+    value: datetime.date | datetime.datetime, start_day: datetime.date
+) -> datetime.date:
+    """The day after the last one an event takes, as an iCal DTEND date is.
+
+    An end at a time takes that day in, unless it is midnight. An event takes
+    at least its first day.
+    """
+    if isinstance(value, datetime.datetime):
+        end_day = value.date()
+        if value.time() != datetime.time(0):
+            end_day += datetime.timedelta(days=1)
+    else:
+        end_day = value
+    return max(end_day, start_day + datetime.timedelta(days=1))
 
 
 class ScheduleExternalSyncService:
@@ -294,6 +325,11 @@ class ScheduleExternalSyncService:
                     start_of_window.the_date, end_of_window.the_date
                 )
 
+                # What the calendar itself says, which the expansion loses: a
+                # start on a date (the expansion makes it midnight), and which
+                # events recur (it gives every occurrence a RECURRENCE-ID).
+                date_start_uids, recurring_uids = self._scan_calendar(calendar)
+
                 for event in all_events:
                     if (
                         "SUMMARY" not in event
@@ -305,35 +341,39 @@ class ScheduleExternalSyncService:
                         # Skipping events that are malformed
                         continue
 
-                    if (
-                        "value" in event["DTSTART"].params
-                        and event["DTSTART"].params["value"] == "DATE"
-                        and "value" in event["DTEND"].params
-                        and event["DTEND"].params["value"] == "DATE"
-                    ):
-                        # Full day event
+                    event_uid_base = self._realm_codec_registry.db_decode(
+                        ScheduleExternalUid, event["UID"].to_ical().decode()
+                    )
+                    is_full_days = (
+                        event_uid_base.the_uid in date_start_uids
+                        or _is_a_date(event["DTSTART"].dt)
+                        or _is_a_date(event["DTEND"].dt)
+                    )
+
+                    if is_full_days:
+                        # Full day event: on dates, or from a date to a time.
                         event_name = self._realm_codec_registry.db_decode(
                             ScheduleEventFullDaysName, event["SUMMARY"]
                         )
-                        uid_base = self._realm_codec_registry.db_decode(
-                            ScheduleExternalUid, event["UID"].to_ical().decode()
-                        )
+                        start_day = _start_day(event["DTSTART"].dt)
                         start_date = self._realm_codec_registry.db_decode(
-                            ADate, event["DTSTART"].dt
-                        )
-                        uid = ScheduleExternalUid.from_string(
-                            f"{uid_base.the_uid}:{start_date}"
+                            ADate, start_day
                         )
                         end_date = self._realm_codec_registry.db_decode(
-                            ADate, event["DTEND"].dt
+                            ADate, _end_day(event["DTEND"].dt, start_day)
                         )
-                        if "RECURRENCE-ID" in event:
-                            recurrence_id = self._realm_codec_registry.db_decode(
-                                Timestamp, event["RECURRENCE-ID"].dt
-                            )
-                            uid = ScheduleExternalUid.from_string(
-                                f"{uid.the_uid}:{recurrence_id}"
-                            )
+                        uid, legacy_uid = self._external_uids(
+                            event, event_uid_base, str(start_date), recurring_uids
+                        )
+                        rekeyed = await self._adopt_by_legacy_uid(
+                            ctx,
+                            ScheduleEventFullDays,
+                            all_full_days_events_by_external_uid,
+                            uid,
+                            legacy_uid,
+                        )
+                        if rekeyed:
+                            processed_events_external_uids.add(legacy_uid)
                         last_modified = None
                         if "LAST-MODIFIED" in event:
                             last_modified = self._realm_codec_registry.db_decode(
@@ -419,7 +459,8 @@ class ScheduleExternalSyncService:
                                     ctx, schedule_event_full_days
                                 )
                         elif (
-                            sync_even_if_not_modified
+                            rekeyed
+                            or sync_even_if_not_modified
                             or (last_modified is None)
                             or (
                                 last_modified
@@ -532,34 +573,30 @@ class ScheduleExternalSyncService:
                                     )
 
                         processed_events_external_uids.add(uid)
-                    elif (
-                        "value" not in event["DTSTART"].params
-                        and "value" not in event["DTEND"].params
-                    ):
+                    else:
                         # In-day event
                         in_day_name = self._realm_codec_registry.db_decode(
                             ScheduleEventInDayName, event["SUMMARY"]
-                        )
-                        uid_base = self._realm_codec_registry.db_decode(
-                            ScheduleExternalUid, event["UID"].to_ical().decode()
                         )
                         # icalendar makes everything UTC so we don't need to.
                         start_time = self._realm_codec_registry.db_decode(
                             Timestamp, event["DTSTART"].dt
                         )
-                        uid = ScheduleExternalUid.from_string(
-                            f"{uid_base.the_uid}:{start_time}"
-                        )
                         end_time = self._realm_codec_registry.db_decode(
                             Timestamp, event["DTEND"].dt
                         )
-                        if "RECURRENCE-ID" in event:
-                            recurrence_id = self._realm_codec_registry.db_decode(
-                                Timestamp, event["RECURRENCE-ID"].dt
-                            )
-                            uid = ScheduleExternalUid.from_string(
-                                f"{uid.the_uid}:{recurrence_id}"
-                            )
+                        uid, legacy_uid = self._external_uids(
+                            event, event_uid_base, str(start_time), recurring_uids
+                        )
+                        rekeyed = await self._adopt_by_legacy_uid(
+                            ctx,
+                            ScheduleEventInDay,
+                            all_in_day_events_by_external_uid,
+                            uid,
+                            legacy_uid,
+                        )
+                        if rekeyed:
+                            processed_events_external_uids.add(legacy_uid)
                         last_modified = None
                         if "LAST-MODIFIED" in event:
                             last_modified = self._realm_codec_registry.db_decode(
@@ -648,7 +685,8 @@ class ScheduleExternalSyncService:
                                     ctx, schedule_event_in_day
                                 )
                         elif (
-                            sync_even_if_not_modified
+                            rekeyed
+                            or sync_even_if_not_modified
                             or (last_modified is None)
                             or (
                                 last_modified
@@ -771,12 +809,6 @@ class ScheduleExternalSyncService:
                                     )
 
                         processed_events_external_uids.add(uid)
-                    else:
-                        return sync_log_entry.mark_stream_error(
-                            ctx,
-                            schedule_stream_ref_id=schedule_stream.ref_id,
-                            error_msg=f"Unexpected event type {event}",
-                        )
 
             # Step 4: Archive old events not present in the stream anymore
             async with progress_reporter.section("Archiving old events"):
@@ -849,6 +881,67 @@ class ScheduleExternalSyncService:
                 schedule_stream_ref_id=schedule_stream.ref_id,
                 error_msg=f"{err}",
             )
+
+    def _scan_calendar(self, calendar: Component) -> tuple[set[str], set[str]]:
+        """The uids of the events that start on a date, and of those that recur."""
+        date_start_uids: set[str] = set()
+        recurring_uids: set[str] = set()
+        for vevent in calendar.walk("VEVENT"):
+            if "UID" not in vevent:
+                continue
+            the_uid = self._realm_codec_registry.db_decode(
+                ScheduleExternalUid, vevent["UID"].to_ical().decode()
+            ).the_uid
+            if "DTSTART" in vevent and _is_a_date(vevent["DTSTART"].dt):
+                date_start_uids.add(the_uid)
+            if "RRULE" in vevent or "RDATE" in vevent or "RECURRENCE-ID" in vevent:
+                recurring_uids.add(the_uid)
+        return date_start_uids, recurring_uids
+
+    def _external_uids(
+        self,
+        event: Component,
+        uid_base: ScheduleExternalUid,
+        start: str,
+        recurring_uids: set[str],
+    ) -> tuple[ScheduleExternalUid, ScheduleExternalUid]:
+        """The key an event is known by, and the one it was known by before.
+
+        An event is its UID, and an occurrence of a recurring one its UID and
+        RECURRENCE-ID, the start it was first given: neither changes when the
+        event moves. The keys used to hold the start too, so that a moved event
+        came in as a new one, and the events stored then still have those.
+        """
+        key = uid_base.the_uid
+        legacy_key = f"{uid_base.the_uid}:{start}"
+        if "RECURRENCE-ID" in event:
+            recurrence_id = self._realm_codec_registry.db_decode(
+                Timestamp, event["RECURRENCE-ID"].dt
+            )
+            legacy_key = f"{legacy_key}:{recurrence_id}"
+            if uid_base.the_uid in recurring_uids:
+                key = f"{key}:{recurrence_id}"
+        return (
+            ScheduleExternalUid.from_string(key),
+            ScheduleExternalUid.from_string(legacy_key),
+        )
+
+    async def _adopt_by_legacy_uid(
+        self,
+        ctx: DomainContext,
+        entity_type: type[_ScheduleEventT],
+        events_by_external_uid: dict[ScheduleExternalUid | None, _ScheduleEventT],
+        uid: ScheduleExternalUid,
+        legacy_uid: ScheduleExternalUid,
+    ) -> bool:
+        """Move an event stored under its old key to its key now."""
+        if uid in events_by_external_uid or legacy_uid not in events_by_external_uid:
+            return False
+        async with self._domain_storage_engine.get_unit_of_work() as uow:
+            event = events_by_external_uid.pop(legacy_uid).rekey_external_uid(ctx, uid)
+            event = await uow.get_for(entity_type).save(event)
+        events_by_external_uid[uid] = event
+        return True
 
     async def _create_schedule_crown_entity(
         self,

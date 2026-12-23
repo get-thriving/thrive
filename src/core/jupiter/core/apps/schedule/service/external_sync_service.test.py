@@ -1,5 +1,7 @@
 """Tests for the service that syncs the streams that follow external calendars."""
 
+import datetime
+
 import pytest
 import requests
 from jupiter.core.apps.schedule.service.external_sync_service import (
@@ -9,6 +11,9 @@ from jupiter.core.apps.schedule.sub.event_full_days.root import ScheduleEventFul
 from jupiter.core.apps.schedule.sub.event_in_day.root import ScheduleEventInDay
 from jupiter.core.apps.schedule.sub.external_sync_log.entry import (
     ScheduleExternalSyncLogEntry,
+)
+from jupiter.core.apps.schedule.sub.external_sync_log.external_uid import (
+    ScheduleExternalUid,
 )
 from jupiter.core.apps.schedule.sub.stream.root import ScheduleStream
 from jupiter.core.apps.schedule.testing.builders import (
@@ -37,6 +42,7 @@ from jupiter.core.users.root import User
 from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_link import EntityLink
+from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.progress_reporter.reporters.noop import NoOpProgressReporter
 
 
@@ -104,7 +110,7 @@ async def test_the_events_of_a_calendar_come_in_with_their_blocks_and_notes(
     (offsite,) = await events_full_days_of(world, stream)
     assert str(stand_up.name) == "Stand-up"
     assert stand_up.external_uid is not None
-    assert stand_up.external_uid.the_uid.startswith("a@x:2026-06-15 09:00:00")
+    assert stand_up.external_uid.the_uid == "a@x"
     in_day_block = await in_day_block_of(world, stand_up)
     assert str(in_day_block.start_date) == "2026-06-15"
     assert str(in_day_block.start_time_in_day) == "09:00"
@@ -214,13 +220,14 @@ async def test_a_description_that_goes_away_blanks_the_note(
     assert await _note_text(world, event_full_days_link(offsite)) == ""
 
 
-async def test_a_moved_event_in_a_day_is_a_new_one(
+async def test_a_moved_event_in_a_day_is_the_same_event_moved(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Its start is part of its identity, the old one is archived by the sync."""
+    """Its UID is what it is known by, not its start."""
     stream = await an_external_stream(world, monkeypatch)
     serve_ical(monkeypatch, an_ical("Team", an_ical_in_day_event("a@x", "Stand-up")))
     await _sync(world)
+    (before,) = await events_in_day_of(world, stream)
     serve_ical(
         monkeypatch,
         an_ical(
@@ -233,16 +240,89 @@ async def test_a_moved_event_in_a_day_is_a_new_one(
 
     await _sync(world)
 
-    old, new = sorted(
-        await events_in_day_of(world, stream), key=lambda event: event.ref_id.as_int()
+    (after,) = await events_in_day_of(world, stream)
+    assert after.ref_id == before.ref_id
+    assert not after.archived
+    block = await in_day_block_of(world, after)
+    assert str(block.start_date) == "2026-06-16"
+    assert block.duration_mins == 30
+
+
+async def test_a_moved_occurrence_of_a_recurring_event_is_the_same_one_moved(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An occurrence is known by the start it was first given."""
+    stream = await an_external_stream(world, monkeypatch)
+    weekly = an_ical_in_day_event("a@x", "Stand-up").replace(
+        "END:VEVENT", "RRULE:FREQ=WEEKLY;COUNT=3\r\nEND:VEVENT"
     )
-    assert old.archived
-    assert old.get_archival_reason(JupiterArchivalReason) == JupiterArchivalReason.SYNC
-    assert (await in_day_block_of(world, old)).archived
-    assert not new.archived
-    new_block = await in_day_block_of(world, new)
-    assert str(new_block.start_date) == "2026-06-16"
-    assert new_block.duration_mins == 30
+    serve_ical(monkeypatch, an_ical("Team", weekly))
+    await _sync(world)
+    before = {
+        str((await in_day_block_of(world, e)).start_date): e.ref_id
+        for e in await events_in_day_of(world, stream)
+    }
+    moved = an_ical_in_day_event(
+        "a@x", "Stand-up", "20260623T120000Z", "20260623T130000Z"
+    ).replace("END:VEVENT", "RECURRENCE-ID:20260622T090000Z\r\nEND:VEVENT")
+    serve_ical(monkeypatch, an_ical("Team", weekly, moved))
+
+    await _sync(world)
+
+    after = {
+        str((await in_day_block_of(world, e)).start_date): e.ref_id
+        for e in await events_in_day_of(world, stream)
+        if not e.archived
+    }
+    assert after == {
+        "2026-06-15": before["2026-06-15"],
+        "2026-06-23": before["2026-06-22"],
+        "2026-06-29": before["2026-06-29"],
+    }
+
+
+async def test_an_event_kept_under_its_old_key_is_taken_over(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The keys held the start once: such an event is kept, under its key now.
+
+    Its old key is had again only while it has not moved, so the first sync
+    takes it over before it can, and it moves as any other after that.
+    """
+    stream = await an_external_stream(world, monkeypatch)
+    serve_ical(monkeypatch, an_ical("Team", an_ical_in_day_event("a@x", "Stand-up")))
+    await _sync(world)
+    (event,) = await events_in_day_of(world, stream)
+    start = realm_codec_registry().db_decode(
+        Timestamp, datetime.datetime(2026, 6, 15, 9, tzinfo=datetime.UTC)
+    )
+    async with world.uow() as uow:
+        await uow.get_for(ScheduleEventInDay).save(
+            event.rekey_external_uid(
+                world.domain_context(),
+                ScheduleExternalUid.from_string(f"a@x:{start}:{start}"),
+            )
+        )
+
+    await _sync(world)
+
+    (kept,) = await events_in_day_of(world, stream)
+    assert kept.ref_id == event.ref_id
+    assert not kept.archived
+    assert kept.external_uid == ScheduleExternalUid.from_string("a@x")
+    serve_ical(
+        monkeypatch,
+        an_ical(
+            "Team",
+            an_ical_in_day_event(
+                "a@x", "Stand-up", "20260616T090000Z", "20260616T093000Z"
+            ),
+        ),
+    )
+    await _sync(world)
+    (moved,) = await events_in_day_of(world, stream)
+    assert moved.ref_id == event.ref_id
+    assert str((await in_day_block_of(world, moved)).start_date) == "2026-06-16"
 
 
 async def test_events_gone_from_the_calendar_are_archived_within_the_window(
@@ -331,31 +411,38 @@ async def test_a_malformed_event_is_skipped(
     assert entry.per_stream_results[0].success
 
 
-async def test_an_event_of_mixed_kinds_is_taken_as_one_within_a_day(
-    world: World, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("start", "end", "days"),
+    [
+        # A date start, as the calendar writes it, and the end at a time.
+        ("DTSTART;VALUE=DATE:20260615", "DTEND:20260615T100000Z", 1),
+        ("DTSTART;VALUE=DATE:20260615", "DTEND:20260617T000000Z", 2),
+        # A bare date, with no VALUE=DATE.
+        ("DTSTART:20260615", "DTEND:20260617", 2),
+    ],
+)
+async def test_an_event_that_starts_on_a_date_is_of_whole_days(
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+    start: str,
+    end: str,
+    days: int,
 ) -> None:
-    """Starting on a day and ending at a time, it starts at midnight."""
+    """However it ends: up to the day of its end, that day in if at a time."""
     stream = await an_external_stream(world, monkeypatch)
     odd = "\r\n".join(
-        [
-            "BEGIN:VEVENT",
-            "UID:a@x",
-            "SUMMARY:Odd",
-            "DTSTART;VALUE=DATE:20260615",
-            "DTEND:20260615T100000Z",
-            "END:VEVENT",
-        ]
+        ["BEGIN:VEVENT", "UID:a@x", "SUMMARY:Odd", start, end, "END:VEVENT"]
     )
     serve_ical(monkeypatch, an_ical("Team", odd))
 
     entry = await _sync(world)
 
     assert entry.per_stream_results[0].success
-    assert await events_full_days_of(world, stream) == []
-    (event,) = await events_in_day_of(world, stream)
-    block = await in_day_block_of(world, event)
-    assert str(block.start_time_in_day) == "00:00"
-    assert block.duration_mins == 600
+    assert await events_in_day_of(world, stream) == []
+    (event,) = await events_full_days_of(world, stream)
+    block = await full_days_block_of(world, event)
+    assert str(block.start_date) == "2026-06-15"
+    assert block.duration_days == days
 
 
 @pytest.mark.parametrize(

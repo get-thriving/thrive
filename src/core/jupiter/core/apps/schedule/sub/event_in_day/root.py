@@ -130,6 +130,18 @@ class ScheduleEventInDay(LeafEntity):
             name=name.or_else(self.name),
         )
 
+    @update_entity_action
+    def rekey_external_uid(
+        self,
+        ctx: DomainContext,
+        external_uid: ScheduleExternalUid,
+    ) -> "ScheduleEventInDay":
+        """Take the key the calendar sync now knows the event by."""
+        return self._new_version(
+            ctx,
+            external_uid=external_uid,
+        )
+
     @property
     def can_be_modified_independently(self) -> bool:
         """Return whether the event can be modified independently."""

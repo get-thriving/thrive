@@ -83,3 +83,12 @@ def test_an_update_renames_it_or_not() -> None:
 
     assert str(renamed.name) == "Retro"
     assert str(kept.name) == "Stand-up"
+
+
+def test_an_event_from_a_calendar_is_rekeyed() -> None:
+    """The sync moves it to the key it now knows it by."""
+    event = _external().rekey_external_uid(
+        make_domain_context(), ScheduleExternalUid("abc@example.com")
+    )
+
+    assert event.external_uid == ScheduleExternalUid("abc@example.com")
