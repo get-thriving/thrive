@@ -10,6 +10,11 @@ import {
 import { aGlobalError, noErrorSomeData } from "#/core/infra/action-result";
 import { renderWithProviders } from "#/core/testing/render";
 
+const screenSize = vi.hoisted(() => ({ big: true }));
+vi.mock("#/core/infra/component/use-big-screen", () => ({
+  useBigScreen: () => screenSize.big,
+}));
+
 // The search: Walk and Run for "w", nothing else; it fails for "boom".
 function searchRoutes() {
   const asked: Array<Record<string, string>> = [];
@@ -162,5 +167,30 @@ describe("SearchWidget", () => {
     await screen.findByRole("button", { name: "Open search" });
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(server.asked).toEqual([]);
+  });
+
+  it.each([
+    [true, "lays out in one row on a big screen"],
+    [false, "fills a small screen, with a close button of its own"],
+  ])("%s: %s", async (big) => {
+    screenSize.big = big;
+    try {
+      const server = searchRoutes();
+      const { user } = renderWithProviders(
+        <SearchWidget allTags={[]} allContacts={[]} />,
+        { routes: server.routes },
+      );
+
+      await user.click(
+        await screen.findByRole("button", { name: "Open search" }),
+      );
+      const smallClose = document.getElementById("instant-search-close-small")!;
+
+      expect(getComputedStyle(smallClose.parentElement!).display).toBe(
+        big ? "none" : "flex",
+      );
+    } finally {
+      screenSize.big = true;
+    }
   });
 });

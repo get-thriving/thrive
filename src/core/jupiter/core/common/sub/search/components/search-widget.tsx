@@ -335,13 +335,13 @@ export function SearchWidget({
               display: "flex",
               flexDirection: "column",
               overflow: "hidden",
-              m: { xs: 0, sm: "2rem" },
-              width: {
-                sm: "min(56rem, calc(100vw - 4rem))",
-              },
-              height: {
-                sm: "min(80vh, calc(100 * var(--vh, 1vh) - 4rem))",
-              },
+              m: isBigScreen ? "2rem" : 0,
+              // Full screen on a small screen, as ``useBigScreen`` decides;
+              // a box in the middle on a big one.
+              width: isBigScreen ? "min(56rem, calc(100vw - 4rem))" : undefined,
+              height: isBigScreen
+                ? "min(80vh, calc(100 * var(--vh, 1vh) - 4rem))"
+                : undefined,
             },
           },
         }}
@@ -378,7 +378,7 @@ export function SearchWidget({
               spacing={1}
               sx={{
                 alignItems: "center",
-                display: { xs: "flex", sm: "none" },
+                display: isBigScreen ? "none" : "flex",
                 mb: 1,
               }}
             >
@@ -434,7 +434,7 @@ export function SearchWidget({
               spacing={1}
               sx={{
                 alignItems: "center",
-                display: { xs: "flex", sm: "none" },
+                display: isBigScreen ? "none" : "flex",
                 flexWrap: "wrap",
               }}
             >
@@ -492,7 +492,7 @@ export function SearchWidget({
               spacing={1}
               sx={{
                 alignItems: "center",
-                display: { xs: "none", sm: "flex" },
+                display: isBigScreen ? "flex" : "none",
               }}
             >
               <TextField

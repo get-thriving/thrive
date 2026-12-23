@@ -71,9 +71,9 @@ async function show(
       </GlobalPropertiesContext.Provider>
     </Providers>,
   );
-  // It looks every five minutes.
+  // It looks as soon as it is up.
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+    await vi.advanceTimersByTimeAsync(0);
   });
 }
 
@@ -153,6 +153,17 @@ describe("ReleaseUpdateWidget", () => {
     await show(new Error("offline"));
     expect(screen.queryByRole("button")).toBeNull();
     expect(console.error).toHaveBeenCalled();
+  });
+
+  it("looks again every five minutes", async () => {
+    await show(manifest("1.0.0"));
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+    });
+
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("says nothing for a manifest that failed", async () => {
