@@ -1,0 +1,92 @@
+// @vitest-environment node
+import { Difficulty, Eisen } from "@jupiter/webapi-client";
+import { describe, expect, it, vi } from "vitest";
+
+import { action, loader } from "#/core/apps/todo/routes/todos/new";
+import { CREATE_AND_ANOTHER_INTENT } from "#/core/infra/create-and-another";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
+import { apiClient } from "#/core/testing/fake-api-client";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
+import { locationOf } from "#/core/testing/route-cases";
+
+vi.mock(
+  "#/core/infra/api-clients.server",
+  () => import("#/core/testing/fake-api-clients-server"),
+);
+
+const PATH = "/app/workspace/apps/todos/new";
+
+const FORM = {
+  name: "Write the report",
+  eisen: Eisen.IMPORTANT,
+  difficulty: Difficulty.MEDIUM,
+};
+
+describe("the new todo page", () => {
+  it("loads the life plan and the due date asked for", async () => {
+    apiClient.application.getSummaries.mockResolvedValue({
+      root_aspect: { ref_id: "1" },
+      life_plan: null,
+      aspects: [],
+      chapters: [],
+      goals: [],
+      milestones: [],
+    } as never);
+
+    expect(await loader(loaderArgs(`${PATH}?initialDueDate=week`))).toEqual(
+      expect.objectContaining({
+        rootAspect: { ref_id: "1" },
+        timePlan: null,
+        initialDueDate: "week",
+      }),
+    );
+  });
+
+  it("has no due date when none is asked for", async () => {
+    apiClient.application.getSummaries.mockResolvedValue({} as never);
+
+    expect(await loader(loaderArgs(PATH))).toMatchObject({
+      initialDueDate: null,
+    });
+  });
+
+  it("creates the todo and opens it", async () => {
+    apiClient.todo.todoTaskCreate.mockResolvedValue({
+      new_todo_task: { ref_id: "4" },
+    } as never);
+
+    const result = await action(
+      actionArgs(PATH, { intent: "create", ...FORM }),
+    );
+
+    expect(apiClient.todo.todoTaskCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Write the report" }),
+    );
+    expect(locationOf(result)).toBe("/app/workspace/apps/todos/4");
+  });
+
+  it("comes back to a blank form to make another", async () => {
+    apiClient.todo.todoTaskCreate.mockResolvedValue({
+      new_todo_task: { ref_id: "4" },
+    } as never);
+
+    const result = await action(
+      actionArgs(`${PATH}?initialDueDate=week`, {
+        intent: CREATE_AND_ANOTHER_INTENT,
+        ...FORM,
+      }),
+    );
+
+    expect(locationOf(result)).toMatch(/^\/app\/workspace\/apps\/todos\/new/u);
+  });
+
+  it("shows what the WebAPI refused", async () => {
+    apiClient.todo.todoTaskCreate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("name", "Too long")),
+    );
+
+    expect(
+      await action(actionArgs(PATH, { intent: "create", ...FORM })),
+    ).toMatchObject({ theType: "some-error-no-data" });
+  });
+});

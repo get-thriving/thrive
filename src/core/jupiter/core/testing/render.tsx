@@ -30,6 +30,10 @@ export interface RenderOptions {
   topLevelInfo?: Partial<TopLevelInfo>;
   // The address the component is shown at.
   path?: string;
+  // What the page's own loader gives (`useLoaderData`), for rendering a whole
+  // route module. With one, the page shows once the loader is done, so look
+  // for it with `findBy...`.
+  loader?: StubRoute["loader"];
   // What a post to the page itself does - a form or fetcher with no action
   // of its own posts there.
   action?: StubRoute["action"];
@@ -75,6 +79,7 @@ export function renderWithProviders(
   const pages: StubRoute[] = [
     {
       path,
+      loader: options.loader,
       action: options.action,
       Component: () => (
         <Providers topLevelInfo={options.topLevelInfo}>{ui}</Providers>
