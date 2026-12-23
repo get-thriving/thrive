@@ -130,7 +130,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           },
           generation_name: {
             should_change: true,
-            value: form.generationName,
+            value: form.generationName ? form.generationName : undefined,
           },
           generation_status: {
             should_change: true,
