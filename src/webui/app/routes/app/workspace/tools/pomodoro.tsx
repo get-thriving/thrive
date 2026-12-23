@@ -75,7 +75,7 @@ export default function Pomodoro() {
       icon: "/favicon.ico",
       body: `Your ${actualDuration.toFormat(
         "m",
-      )} minutes Pomodor interval is finished!`,
+      )} minutes Pomodoro interval is finished!`,
     });
   }, [actualDuration, globalProperties]);
 
@@ -83,6 +83,11 @@ export default function Pomodoro() {
     const notificationAudio = new Audio("/pomodoro-notification.mp3");
     notificationAudio.play();
   }
+
+  // A timer still running when the page goes stops with it.
+  useEffect(() => {
+    return () => clearInterval(intervalHandle);
+  }, [intervalHandle]);
 
   useEffect(() => {
     if (timerValue.toMillis() === 0) {
