@@ -124,7 +124,9 @@ export function PublishedDocDirPanel(props: PublishedDocDirPanelProps) {
             <SectionActions
               id="published-docs-actions"
               topLevelInfo={topLevelInfo}
-              inputsEnabled={false}
+              // The only actions are the sort and the tags, which change what
+              // the reader sees and nothing of the folder: they are for anyone.
+              inputsEnabled={true}
               actions={[
                 FilterFewOptionsCompact(
                   "Sort",
