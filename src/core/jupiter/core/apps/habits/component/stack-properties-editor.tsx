@@ -41,6 +41,12 @@ import type { TopLevelInfo } from "#/core/infra/top-level-context";
 import { LifePlanAssociations } from "#/core/apps/life_plan/components/life-plan-associations";
 import { lifePlanBirthdayDate } from "#/core/apps/life_plan/root";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
+import {
+  linkedOnly,
+  mergeForeignAspectSummaries,
+  mergeForeignChapterSummaries,
+  mergeForeignGoalSummaries,
+} from "#/core/apps/life_plan/foreign-summaries";
 
 interface HabitStackPropertiesEditorProps {
   title: string;
@@ -85,28 +91,25 @@ export function HabitStackPropertiesEditor(
   );
   const allAspects = useMemo(
     () =>
-      mergeForeignAspectSummary(
+      mergeForeignAspectSummaries(
         props.allAspects,
-        props.aspect,
-        props.habitStack.aspect_ref_id,
+        linkedOnly(props.aspect, props.habitStack.aspect_ref_id),
       ),
     [props.allAspects, props.aspect, props.habitStack.aspect_ref_id],
   );
   const allChapters = useMemo(
     () =>
-      mergeForeignChapterSummary(
+      mergeForeignChapterSummaries(
         props.allChapters,
-        props.chapter,
-        props.habitStack.chapter_ref_id,
+        linkedOnly(props.chapter, props.habitStack.chapter_ref_id),
       ),
     [props.allChapters, props.chapter, props.habitStack.chapter_ref_id],
   );
   const allGoals = useMemo(
     () =>
-      mergeForeignGoalSummary(
+      mergeForeignGoalSummaries(
         props.allGoals,
-        props.goal,
-        props.habitStack.goal_ref_id,
+        linkedOnly(props.goal, props.habitStack.goal_ref_id),
       ),
     [props.allGoals, props.goal, props.habitStack.goal_ref_id],
   );
@@ -306,87 +309,4 @@ function constructIntentName(
     return intent;
   }
   return `${intentPrefix}-${intent}`;
-}
-
-function mergeForeignAspectSummary(
-  allAspects: AspectSummary[],
-  aspect: Aspect | null | undefined,
-  aspectRefId: string,
-): AspectSummary[] {
-  if (allAspects.some((entry) => entry.ref_id === aspectRefId)) {
-    return allAspects;
-  }
-  if (
-    aspect === undefined ||
-    aspect === null ||
-    aspect.ref_id !== aspectRefId
-  ) {
-    return allAspects;
-  }
-  return [
-    ...allAspects,
-    {
-      ref_id: aspect.ref_id,
-      parent_aspect_ref_id: null,
-      name: aspect.name,
-      order_of_child_aspects: [],
-    },
-  ];
-}
-
-function mergeForeignChapterSummary(
-  allChapters: ChapterSummary[],
-  chapter: Chapter | null | undefined,
-  chapterRefId: string | null | undefined,
-): ChapterSummary[] {
-  if (
-    chapterRefId === undefined ||
-    chapterRefId === null ||
-    allChapters.some((entry) => entry.ref_id === chapterRefId)
-  ) {
-    return allChapters;
-  }
-  if (
-    chapter === undefined ||
-    chapter === null ||
-    chapter.ref_id !== chapterRefId
-  ) {
-    return allChapters;
-  }
-  return [
-    ...allChapters,
-    {
-      ref_id: chapter.ref_id,
-      name: chapter.name,
-      start_date: chapter.start_date,
-      end_date: chapter.end_date,
-      aspect_ref_id: chapter.aspect_ref_id,
-    },
-  ];
-}
-
-function mergeForeignGoalSummary(
-  allGoals: GoalSummary[],
-  goal: Goal | null | undefined,
-  goalRefId: string | null | undefined,
-): GoalSummary[] {
-  if (
-    goalRefId === undefined ||
-    goalRefId === null ||
-    allGoals.some((entry) => entry.ref_id === goalRefId)
-  ) {
-    return allGoals;
-  }
-  if (goal === undefined || goal === null || goal.ref_id !== goalRefId) {
-    return allGoals;
-  }
-  return [
-    ...allGoals,
-    {
-      ref_id: goal.ref_id,
-      name: goal.name,
-      aspect_ref_id: goal.aspect_ref_id,
-      parent_goal_ref_id: goal.parent_goal_ref_id,
-    },
-  ];
 }

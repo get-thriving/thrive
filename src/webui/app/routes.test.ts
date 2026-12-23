@@ -110,11 +110,11 @@ describe("the routes of the WebUI", () => {
   });
 
   it("would catch a path to a page that is not there", () => {
-    expect(served(parse("/app/workspace/account/api-key", true, false))).toBe(
+    expect(served(parse("/app/workspace/access/api-key", true, false))).toBe(
       false,
     );
     expect(
-      served(parse("/app/workspace/account/api-key/${id}", true, false)),
+      served(parse("/app/workspace/access/api-keys/${id}", true, false)),
     ).toBe(true);
     expect(
       served(
