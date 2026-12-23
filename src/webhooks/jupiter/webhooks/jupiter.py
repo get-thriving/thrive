@@ -1,5 +1,7 @@
 """The Jupiter webhooks service."""
 
+# Wiring (ADR 0027): builds the webhooks service from its config and serves it.
+
 import asyncio
 
 from jupiter.core.backend_blend import JupiterTelemetry

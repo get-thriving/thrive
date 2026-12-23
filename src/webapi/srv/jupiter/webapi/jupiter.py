@@ -1,5 +1,7 @@
 """The jupiter Web RPC API."""
 
+# Wiring (ADR 0027): builds the WebAPI from its config and serves it.
+
 import asyncio
 import sys
 

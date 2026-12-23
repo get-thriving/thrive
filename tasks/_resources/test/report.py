@@ -19,6 +19,7 @@ Only the standard library is used, so it runs with any Python.
 """
 
 import argparse
+import itertools
 import json
 import os
 import re
@@ -173,7 +174,7 @@ def read_python_coverage(path: Path) -> dict[str, Coverage]:
             cov.functions.total += 1
             if func["summary"]["covered_lines"] > 0:
                 cov.functions.covered += 1
-        if cov.lines.total or cov.functions.total:
+        if (cov.lines.total or cov.functions.total) and not _is_wiring(relative(name)):
             by_file[relative(name)] = cov
     return by_file
 
@@ -192,7 +193,7 @@ def read_ts_coverage(path: Path) -> dict[str, Coverage]:
             branches=Ratio(info["branches"]["covered"], info["branches"]["total"]),
             functions=Ratio(info["functions"]["covered"], info["functions"]["total"]),
         )
-        if cov.lines.total or cov.functions.total:
+        if (cov.lines.total or cov.functions.total) and not _is_wiring(relative(name)):
             by_file[relative(name)] = cov
     return by_file
 
@@ -342,6 +343,24 @@ def _is_type_only(path: str) -> bool:
     )
 
 
+# A file that only wires a service together and starts it (its entry point, the
+# client it reaches the WebAPI with) has nothing of its own for a unit test to
+# check; the integration tests run it. It says so near its top, in a line such as
+# `# Wiring (ADR 0027): builds the API from its config and serves it.`, and then
+# counts neither in the one-to-one report nor in the coverage.
+_WIRING_MARKER = re.compile(r"^\s*(?:#|//) Wiring \(ADR 0027\): \S", re.MULTILINE)
+_WIRING_HEAD_LINES = 20
+
+
+def _is_wiring(path: str) -> bool:
+    try:
+        with (ROOT / path).open(encoding="utf-8") as source:
+            head = "".join(itertools.islice(source, _WIRING_HEAD_LINES))
+    except (OSError, UnicodeDecodeError):
+        return False
+    return _WIRING_MARKER.search(head) is not None
+
+
 def _stem(path: str) -> str:
     """A path without its extension, and without `.test` for a test file."""
     for suffix in _TEST_SUFFIXES:
@@ -393,6 +412,7 @@ def read_one_to_one() -> tuple[dict[str, tuple[int, int]], list[str], list[str]]
         and _matches(f, _ONE_TO_ONE_SOURCES)
         and not _matches(f, _ONE_TO_ONE_SKIPPED)
         and not _is_type_only(f)
+        and not _is_wiring(f)
     ]
     counts: dict[str, tuple[int, int]] = {}
     untested = []

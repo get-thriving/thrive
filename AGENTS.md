@@ -201,7 +201,10 @@ screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
   from `#/core/testing/render`. Python tests are plain functions, and they are
   type-checked by the packages' mypy lint tasks.
 - The report at the end of `mise run test` says how many source files still lack a test
-  file; the list is in `.build-cache/test/one-to-one.txt`.
+  file; the list is in `.build-cache/test/one-to-one.txt`. A file that only wires a
+  service together (its `jupiter.py` entry point, its `webapi_client.py`) says so with a
+  `# Wiring (ADR 0027): ...` line near its top, and is left out of the count and the
+  coverage.
 - The integration tests are separate: `mise run test:int`.
 
 ### Gotchas

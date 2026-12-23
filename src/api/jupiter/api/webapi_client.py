@@ -1,5 +1,7 @@
 """The webapi client, as managed by the Jupiter API."""
 
+# Wiring (ADR 0027): the generated WebAPI client, with the headers the API sends.
+
 from jupiter.api.headers import (
     FRONTDOOR_HEADER,
     build_frontdoor_header,

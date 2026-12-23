@@ -1,5 +1,7 @@
 """The CLI entry-point for jupiter."""
 
+# Wiring (ADR 0027): builds the CLI from its config and runs the command asked for.
+
 import asyncio
 import logging
 import sys
