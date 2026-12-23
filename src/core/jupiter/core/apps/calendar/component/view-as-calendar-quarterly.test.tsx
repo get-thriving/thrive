@@ -75,12 +75,23 @@ describe("ViewAsCalendarQuarterly", () => {
     expect(placeOf("Week 5")).toEqual(["3", "w1"]);
   });
 
-  it("leaves out a December week that is the first of the next year", async () => {
+  it("shows December's last week, though ISO counts it in the next year", async () => {
     // 29 December 2025 is in ISO week 1 of 2026.
     showQuarter("2025-10-01", "2025-12-31");
 
     await screen.findByText("Viewing Q4 2025");
     expect(placeOf("Week 52")).toEqual(["4", "w4"]);
-    expect(screen.queryByRole("heading", { name: "Week 1" })).toBeNull();
+    expect(placeOf("Week 1")).toEqual(["4", "w5"]);
+  });
+
+  it("finds room for a month that spans six weeks", async () => {
+    // 1 August 2027 is a Sunday, so its 31 days touch six weeks. Its first
+    // week started in July, and is shown there.
+    showQuarter("2027-07-01", "2027-09-30");
+
+    await screen.findByText("Viewing Q3 2027");
+    expect(placeOf("Week 30")).toEqual(["2", "w5"]);
+    expect(placeOf("Week 31")).toEqual(["3", "w2"]);
+    expect(placeOf("Week 35")).toEqual(["3", "w6"]);
   });
 });

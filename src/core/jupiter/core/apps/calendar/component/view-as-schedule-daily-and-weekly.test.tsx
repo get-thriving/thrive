@@ -74,14 +74,27 @@ describe("ViewAsScheduleDailyAndWeekly", () => {
     expect(rowTexts()[0]).not.toContain("Jun-15");
   });
 
-  it("can leave out what has already started", async () => {
+  it("can leave out what is already over, but not what is going on", async () => {
     show({
       period: RecurringTaskPeriod.DAILY,
       periodEndDate: "2026-06-15" as ADate,
       showOnlyFromRightNowIfDaily: true,
+      entries: calendarEntriesOf(
+        [
+          anInDayEventEntry("5", "Dentist", "2026-06-15", "08:00", 30),
+          anInDayEventEntry("9", "Standup", "2026-06-15", "08:45", 30),
+          anInDayEventEntry("10", "Call", "2026-06-15", "08:30", 30),
+          anInDayEventEntry("6", "Yoga", "2026-06-15", "18:00", 60),
+        ],
+        [],
+      ),
     });
 
     expect(await screen.findByText(/Yoga/u)).toBeTruthy();
+    // 08:45 to 09:15, and it is 09:00.
+    expect(screen.getByText(/Standup/u)).toBeTruthy();
+    // 08:00 to 08:30, and 08:30 to 09:00: over.
     expect(screen.queryByText(/Dentist/u)).toBeNull();
+    expect(screen.queryByText(/Call/u)).toBeNull();
   });
 });

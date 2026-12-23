@@ -13,7 +13,7 @@ import { Fragment } from "react";
 
 import { allDaysBetween } from "#/core/common/adate";
 import {
-  calculateStartTimeForTimeEvent,
+  calculateEndTimeForTimeEvent,
   combinedTimeEventFullDayEntryPartionByDay,
   CombinedTimeEventFullDaysEntry,
   CombinedTimeEventInDayEntry,
@@ -64,7 +64,7 @@ export function ViewAsScheduleDailyAndWeekly(props: ViewAsProps) {
   for (const entry of props.entries.schedule_event_in_day_entries) {
     if (
       props.showOnlyFromRightNowIfDaily &&
-      calculateStartTimeForTimeEvent(entry.time_event) < props.rightNow
+      calculateEndTimeForTimeEvent(entry.time_event) <= props.rightNow
     ) {
       continue;
     }
@@ -81,7 +81,7 @@ export function ViewAsScheduleDailyAndWeekly(props: ViewAsProps) {
     for (const timeEvent of entry.time_events) {
       if (
         props.showOnlyFromRightNowIfDaily &&
-        calculateStartTimeForTimeEvent(timeEvent) < props.rightNow
+        calculateEndTimeForTimeEvent(timeEvent) <= props.rightNow
       ) {
         continue;
       }
@@ -99,7 +99,7 @@ export function ViewAsScheduleDailyAndWeekly(props: ViewAsProps) {
     for (const timeEvent of entry.time_events) {
       if (
         props.showOnlyFromRightNowIfDaily &&
-        calculateStartTimeForTimeEvent(timeEvent) < props.rightNow
+        calculateEndTimeForTimeEvent(timeEvent) <= props.rightNow
       ) {
         continue;
       }
@@ -117,7 +117,7 @@ export function ViewAsScheduleDailyAndWeekly(props: ViewAsProps) {
     for (const timeEvent of entry.time_events) {
       if (
         props.showOnlyFromRightNowIfDaily &&
-        calculateStartTimeForTimeEvent(timeEvent) < props.rightNow
+        calculateEndTimeForTimeEvent(timeEvent) <= props.rightNow
       ) {
         continue;
       }
@@ -135,7 +135,7 @@ export function ViewAsScheduleDailyAndWeekly(props: ViewAsProps) {
     for (const timeEvent of entry.time_events) {
       if (
         props.showOnlyFromRightNowIfDaily &&
-        calculateStartTimeForTimeEvent(timeEvent) < props.rightNow
+        calculateEndTimeForTimeEvent(timeEvent) <= props.rightNow
       ) {
         continue;
       }
@@ -153,7 +153,7 @@ export function ViewAsScheduleDailyAndWeekly(props: ViewAsProps) {
     for (const timeEvent of entry.time_events) {
       if (
         props.showOnlyFromRightNowIfDaily &&
-        calculateStartTimeForTimeEvent(timeEvent) < props.rightNow
+        calculateEndTimeForTimeEvent(timeEvent) <= props.rightNow
       ) {
         continue;
       }
