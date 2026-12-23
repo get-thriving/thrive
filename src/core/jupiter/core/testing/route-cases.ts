@@ -7,11 +7,13 @@
 //     expect(apiClient.publish[method]).toHaveBeenCalledWith(args);
 //     expect(locationOf(result)).toBe(PATH);
 //   });
+import type { WorkspaceFeature } from "@jupiter/webapi-client";
 import type { ActionFunctionArgs } from "react-router";
 import { type Mock, expect } from "vitest";
 
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs } from "#/core/testing/route-args";
+import { aWorkspace } from "#/core/workspaces/testing/workspace";
 
 /** The intents that publish an entity, the form they post, and the call they make. */
 export const PUBLISH_INTENTS = [
@@ -112,4 +114,24 @@ export function publishPosts(
       to,
     },
   ]);
+}
+
+/**
+ * Have the WebAPI's summaries give a workspace with the features `closed` off,
+ * and an empty life plan, as the pages that ask for them expect.
+ */
+export function withSummaries(
+  closed: WorkspaceFeature[] = [],
+  overrides: Record<string, unknown> = {},
+) {
+  apiClient.application.getSummaries.mockResolvedValue({
+    workspace: aWorkspace(closed),
+    root_aspect: null,
+    life_plan: null,
+    aspects: [],
+    chapters: [],
+    goals: [],
+    milestones: [],
+    ...overrides,
+  } as never);
 }
