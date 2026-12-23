@@ -2,6 +2,7 @@ import type {
   BigPlan,
   BigPlanStats,
   Contact,
+  EntityId,
   Habit,
   HabitStack,
   Chore,
@@ -170,7 +171,6 @@ import {
   latestEntities,
   selectTimePlanView,
 } from "#/core/apps/time_plans/store/view";
-import { fixSelectOutputEntityId, selectZod } from "#/core/common/select-form";
 import {
   handleActionApiError,
   handleLoaderApiError,
@@ -229,15 +229,19 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
     intent: z.literal("change-time-config"),
     rightNow: z.string(),
     period: z.nativeEnum(RecurringTaskPeriod),
-    chapterRefIds: selectZod(z.string()),
-    aspectRefIds: selectZod(z.string()),
-    goalRefIds: selectZod(z.string()),
+    // The editor posts these only with the life plan on, and then always:
+    // comma-separated, and empty for none.
+    chapterRefIds: z.string().optional(),
+    aspectRefIds: z.string().optional(),
+    goalRefIds: z.string().optional(),
   }),
   z.object({
     intent: z.literal("change-time-config-for-generated"),
-    chapterRefIds: selectZod(z.string()),
-    aspectRefIds: selectZod(z.string()),
-    goalRefIds: selectZod(z.string()),
+    // The editor posts these only with the life plan on, and then always:
+    // comma-separated, and empty for none.
+    chapterRefIds: z.string().optional(),
+    aspectRefIds: z.string().optional(),
+    goalRefIds: z.string().optional(),
   }),
   z.object({
     intent: z.literal("archive"),
@@ -258,6 +262,26 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
     publishEntityRefId: z.string(),
   }),
 ]);
+
+/**
+ * The change to the aspects, chapters or goals of the plan that a field of the
+ * form asks for: none when it is left out, and when it is empty, that they are
+ * all taken off.
+ */
+function lifePlanLinksUpdate(
+  raw: string | undefined,
+): { should_change: false } | { should_change: true; value: Array<EntityId> } {
+  if (raw === undefined) {
+    return { should_change: false };
+  }
+  return {
+    should_change: true,
+    value: raw
+      .split(",")
+      .map((refId) => refId.trim())
+      .filter((refId) => refId !== "") as Array<EntityId>,
+  };
+}
 
 export const handle = {
   displayType: DisplayType.BRANCH,
@@ -452,27 +476,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
             should_change: true,
             value: form.period,
           },
-          chapter_ref_ids:
-            form.chapterRefIds !== undefined
-              ? {
-                  should_change: true,
-                  value: fixSelectOutputEntityId(form.chapterRefIds) || [],
-                }
-              : { should_change: false },
-          aspect_ref_ids:
-            form.aspectRefIds !== undefined
-              ? {
-                  should_change: true,
-                  value: fixSelectOutputEntityId(form.aspectRefIds) || [],
-                }
-              : { should_change: false },
-          goal_ref_ids:
-            form.goalRefIds !== undefined
-              ? {
-                  should_change: true,
-                  value: fixSelectOutputEntityId(form.goalRefIds) || [],
-                }
-              : { should_change: false },
+          chapter_ref_ids: lifePlanLinksUpdate(form.chapterRefIds),
+          aspect_ref_ids: lifePlanLinksUpdate(form.aspectRefIds),
+          goal_ref_ids: lifePlanLinksUpdate(form.goalRefIds),
         });
         // Stays on the page: the way the plan is looked at is in its URL.
         return noErrorNoData();
@@ -487,27 +493,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
           period: {
             should_change: false,
           },
-          chapter_ref_ids:
-            form.chapterRefIds !== undefined
-              ? {
-                  should_change: true,
-                  value: fixSelectOutputEntityId(form.chapterRefIds) || [],
-                }
-              : { should_change: false },
-          aspect_ref_ids:
-            form.aspectRefIds !== undefined
-              ? {
-                  should_change: true,
-                  value: fixSelectOutputEntityId(form.aspectRefIds) || [],
-                }
-              : { should_change: false },
-          goal_ref_ids:
-            form.goalRefIds !== undefined
-              ? {
-                  should_change: true,
-                  value: fixSelectOutputEntityId(form.goalRefIds) || [],
-                }
-              : { should_change: false },
+          chapter_ref_ids: lifePlanLinksUpdate(form.chapterRefIds),
+          aspect_ref_ids: lifePlanLinksUpdate(form.aspectRefIds),
+          goal_ref_ids: lifePlanLinksUpdate(form.goalRefIds),
         });
         // Stays on the page: the way the plan is looked at is in its URL.
         return noErrorNoData();
