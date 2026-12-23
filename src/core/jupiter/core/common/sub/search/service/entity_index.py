@@ -28,6 +28,13 @@ ENTITY_TYPES_SKIPPED_BY_SEARCH_INDEXER: Final[frozenset[str]] = frozenset(
     (
         "EmailTask",
         "SlackTask",
+        # How a home page is laid out, not anything to find.
+        "HomeTab",
+        "HomeWidget",
+        # No one has access to these of their own, so no one would find them:
+        # they are reached through what they belong to.
+        "BigPlanMilestone",
+        "WorkingMem",
         "EmailVerificationAttempt",
         "OAuthGrant",
         "Image",

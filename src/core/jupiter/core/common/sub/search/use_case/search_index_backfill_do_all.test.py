@@ -4,10 +4,16 @@ import dataclasses
 from typing import Any
 
 import pytest
+from jupiter.core.apps.big_plans.testing.builders import a_big_plan
+from jupiter.core.apps.big_plans.testing.builders import (
+    a_milestone as a_big_plan_milestone,
+)
 from jupiter.core.apps.chores.name import ChoreName
 from jupiter.core.apps.chores.testing.builders import chore_create_args
 from jupiter.core.apps.chores.use_case.create import ChoreCreateUseCase
 from jupiter.core.apps.chores.use_case.update import ChoreUpdateArgs, ChoreUpdateUseCase
+from jupiter.core.apps.life_plan.testing.builders import a_milestone, an_aspect
+from jupiter.core.apps.prm.testing.builders import a_person, an_occasion
 from jupiter.core.apps.smart_lists.testing.builders import (
     a_smart_list,
     a_smart_list_item,
@@ -89,6 +95,32 @@ async def test_what_is_not_indexed_is_indexed(world: World) -> None:
     record = await _record(world, "Chore", chore.ref_id)
     assert record is not None
     assert record.index_method_version == INDEX_METHOD_VERSION
+
+
+async def test_what_is_indexed_when_saved_is_kept(world: World) -> None:
+    """Occasions and the milestones of a life plan included."""
+    person = await a_person(world, "Ada")
+    occasion = await an_occasion(world, person, "Graduation day")
+    milestone = await a_milestone(world, await an_aspect(world), "First marathon")
+
+    await _backfill(world)
+
+    assert await _record(world, "Occasion", occasion.ref_id) is not None
+    assert await _record(world, "Milestone", milestone.ref_id) is not None
+    assert names_in(await search_for(world, "Graduation")) == ["Graduation day"]
+    assert names_in(await search_for(world, "marathon")) == ["First marathon"]
+
+
+async def test_what_no_one_could_find_is_not_indexed(world: World) -> None:
+    """The milestones of a big plan, which are reached through the plan."""
+    big_plan = await a_big_plan(world, "Move house")
+    big_plan_milestone = await a_big_plan_milestone(
+        world, big_plan.ref_id, name="Boxes packed"
+    )
+
+    await _backfill(world)
+
+    assert await _record(world, "BigPlanMilestone", big_plan_milestone.ref_id) is None
 
 
 async def test_what_is_indexed_and_unchanged_is_left_alone(world: World) -> None:

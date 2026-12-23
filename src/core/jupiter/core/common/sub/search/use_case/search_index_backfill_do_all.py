@@ -20,6 +20,7 @@ from jupiter.core.apps.life_plan.root import LifePlan
 from jupiter.core.apps.life_plan.sub.aspects.root import Aspect
 from jupiter.core.apps.life_plan.sub.chapters.root import Chapter
 from jupiter.core.apps.life_plan.sub.goals.root import Goal
+from jupiter.core.apps.life_plan.sub.milestones.root import Milestone
 from jupiter.core.apps.life_plan.sub.visions.root import Vision
 from jupiter.core.apps.metrics.collection import MetricCollection
 from jupiter.core.apps.metrics.root import Metric
@@ -27,6 +28,7 @@ from jupiter.core.apps.metrics.sub.entry.root import MetricEntry
 from jupiter.core.apps.prm.root import PRM
 from jupiter.core.apps.prm.sub.circle.root import Circle
 from jupiter.core.apps.prm.sub.person.root import Person
+from jupiter.core.apps.prm.sub.person.sub.occasion.root import Occasion
 from jupiter.core.apps.schedule.domain import ScheduleDomain
 from jupiter.core.apps.schedule.sub.event_full_days.root import ScheduleEventFullDays
 from jupiter.core.apps.schedule.sub.event_in_day.root import ScheduleEventInDay
@@ -78,12 +80,27 @@ async def _load_workspace_summaries_for_entity_tag(
             | NamedEntityTag.HOME_WIDGET
             | NamedEntityTag.WORKING_MEM
             | NamedEntityTag.BIG_PLAN_MILESTONE
-            | NamedEntityTag.MILESTONE
-            | NamedEntityTag.OCCASION
             | NamedEntityTag.SLACK_TASK
             | NamedEntityTag.EMAIL_TASK
         ):
+            # Not in search: the indexer skips them too
+            # (``ENTITY_TYPES_SKIPPED_BY_SEARCH_INDEXER``), or, for ``OTHER``,
+            # there is no such entity.
             return []
+        case NamedEntityTag.OCCASION:
+            prm = await uow.get_for(PRM).load_by_parent(workspace.ref_id)
+            persons = await uow.get_for(Person).find_all(
+                parent_ref_id=prm.ref_id,
+                allow_archived=True,
+            )
+            occasion_summaries: list[EntityIndexingSummary] = []
+            for person in persons:
+                occasion_summaries.extend(
+                    await uow.get_for(Occasion).find_summary(
+                        person.ref_id, allow_archived=True
+                    )
+                )
+            return occasion_summaries
         case NamedEntityTag.TODO_TASK:
             todo_domain = await uow.get_for(TodoDomain).load_by_parent(workspace.ref_id)
             return await uow.get_for(TodoTask).find_summary(
@@ -211,6 +228,7 @@ async def _load_workspace_summaries_for_entity_tag(
             NamedEntityTag.ASPECT
             | NamedEntityTag.CHAPTER
             | NamedEntityTag.GOAL
+            | NamedEntityTag.MILESTONE
             | NamedEntityTag.VISION
         ):
             life_plan = await uow.get_for(LifePlan).load_by_parent(workspace.ref_id)
@@ -226,6 +244,10 @@ async def _load_workspace_summaries_for_entity_tag(
                     )
                 case NamedEntityTag.GOAL:
                     return await uow.get_for(Goal).find_summary(
+                        parent_id, allow_archived=True
+                    )
+                case NamedEntityTag.MILESTONE:
+                    return await uow.get_for(Milestone).find_summary(
                         parent_id, allow_archived=True
                     )
                 case NamedEntityTag.VISION:

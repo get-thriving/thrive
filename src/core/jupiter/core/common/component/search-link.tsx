@@ -289,7 +289,16 @@ export function SearchMatchLink({
     case NamedEntityTag.PERSON:
       return (
         <EntityLink to={`/app/workspace/apps/prm/persons/${summary.ref_id}`}>
-          <SlimChip label={"Persons"} color={"primary"} />
+          <SlimChip label={"Person"} color={"primary"} />
+          {commonSequence}
+        </EntityLink>
+      );
+    case NamedEntityTag.OCCASION:
+      return (
+        <EntityLink
+          to={`/app/workspace/apps/prm/persons/${summary.parent_ref_id}/occasions/${summary.ref_id}`}
+        >
+          <SlimChip label={"Occasion"} color={"primary"} />
           {commonSequence}
         </EntityLink>
       );
@@ -305,7 +314,7 @@ export function SearchMatchLink({
         <EntityLink
           to={`/app/workspace/push-integrations/slack-tasks/${summary.ref_id}`}
         >
-          <SlimChip label={"Slack Tasks"} color={"primary"} />
+          <SlimChip label={"Slack Task"} color={"primary"} />
           {commonSequence}
         </EntityLink>
       );
@@ -314,7 +323,7 @@ export function SearchMatchLink({
         <EntityLink
           to={`/app/workspace/push-integrations/email-tasks/${summary.ref_id}`}
         >
-          <SlimChip label={"Email Tasks"} color={"primary"} />
+          <SlimChip label={"Email Task"} color={"primary"} />
           {commonSequence}
         </EntityLink>
       );
