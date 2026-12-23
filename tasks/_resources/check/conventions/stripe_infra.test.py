@@ -142,3 +142,33 @@ def test_every_stripe_account_shows_the_picture_of_the_products() -> None:
     terraform = (INFRA / "terraform.tf").read_text()
 
     assert terraform.count("product_images = local.stripe_product_images") == 3
+
+
+# The plans of the landing page, by the price Terraform sells each as.
+_LANDING_PLAN_PRICES = {
+    "cloud-monthly": "hosted_monthly",
+    "cloud-yearly": "hosted_yearly",
+    "self-hosted-yearly": "selfhosted_yearly",
+}
+
+
+def test_the_landing_page_asks_what_terraform_charges() -> None:
+    """The page's prices are written by hand, so they are checked against Stripe's."""
+    plans_ts = (
+        Path(__file__).parents[4] / "src" / "landing" / "app" / "plans.ts"
+    ).read_text()
+    plans = {
+        match.group(1): (int(match.group(2)), match.group(3))
+        for match in re.finditer(
+            r'id: "([\w-]+)",.*?price: (\d+),\s*per: "(\w+)"', plans_ts, re.DOTALL
+        )
+    }
+    prices = _terraform_resources("stripe_price")
+
+    assert set(plans) == set(_LANDING_PLAN_PRICES)
+    for plan, price in _LANDING_PLAN_PRICES.items():
+        amount, per = plans[plan]
+        body = prices[price]
+        assert f"unit_amount = {amount * 100}\n" in body, plan
+        assert re.search(rf'interval = "{per}"', body), plan
+        assert 'currency    = "usd"' in body, plan

@@ -19,11 +19,19 @@ const TEST_LANDING_LINKS = {
   linkRefundsUrl: "https://example.com/refunds",
 };
 
+// Who provides Thrive, for the legal pages; the build reads it from `src/Config.global`.
+const TEST_LANDING_COMPANY = {
+  name: "Example Ltd",
+  id: "12345678",
+  address: "1 Example Street, Example City",
+};
+
 // The unit tests of the app (ADR 0027). They run with the same aliases as the
 // app, without the React Router plugin, on a browser-like page.
 export default defineConfig({
   define: {
     __LANDING_LINKS__: JSON.stringify(TEST_LANDING_LINKS),
+    __LANDING_COMPANY__: JSON.stringify(TEST_LANDING_COMPANY),
   },
   resolve: {
     alias: [
