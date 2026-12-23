@@ -1,6 +1,6 @@
 import { JupiterLocationResolver, type Location } from "@jupiter/webapi-client";
 import { screen } from "@testing-library/react";
-import type React from "react";
+import type { ContextType, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -58,7 +58,7 @@ vi.mock("#/core/common/sub/locations/component/locations-map-pool", () => ({
 const HOME = { latitude: 44.4, longitude: 26.1, id: "1", name: "Home" };
 
 function withMaps(
-  ui: React.ReactNode,
+  ui: ReactNode,
   options: { resolver?: JupiterLocationResolver; key?: string | null } = {},
 ) {
   return (
@@ -67,7 +67,7 @@ function withMaps(
         {
           locationResolver:
             options.resolver ?? JupiterLocationResolver.GOOGLE_MAPS,
-        } as React.ContextType<typeof GlobalPropertiesContext>
+        } as ContextType<typeof GlobalPropertiesContext>
       }
     >
       <GoogleMapsApiKeyContext.Provider
@@ -75,7 +75,7 @@ function withMaps(
           {
             googleMapsApiKey:
               options.key === undefined ? "maps-key" : options.key,
-          } as React.ContextType<typeof GoogleMapsApiKeyContext>
+          } as ContextType<typeof GoogleMapsApiKeyContext>
         }
       >
         <p>page</p>
@@ -132,7 +132,7 @@ describe("LocationsMap", () => {
     expect(borrowed.cacheKey).toBe("places");
     expect(borrowed.apiKey).toBe("maps-key");
     expect(borrowed.attached).toHaveLength(1);
-    expect(borrowed.shown.at(-1)).toEqual([HOME]);
+    expect(borrowed.shown[borrowed.shown.length - 1]).toEqual([HOME]);
 
     await user.click(
       screen.getByRole("button", { name: "Show all locations" }),
