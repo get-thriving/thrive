@@ -59,6 +59,7 @@ import { basicShouldRevalidate } from "#/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { strataEntityLabel } from "#/core/infra/strata/strata-entity-label";
+import { DurationMinsSelect } from "#/core/common/component/duration-mins-select";
 
 const ParamsSchema = z.object({
   id: z.string(),
@@ -522,32 +523,12 @@ function TimeEventInDayProperties({
         />
       </FormControl>
 
-      <Stack spacing={1.25} direction="row">
-        <ButtonGroup variant="outlined" disabled>
-          <Button variant={durationMins === 15 ? "contained" : "outlined"}>
-            15m
-          </Button>
-          <Button variant={durationMins === 30 ? "contained" : "outlined"}>
-            30m
-          </Button>
-          <Button variant={durationMins === 60 ? "contained" : "outlined"}>
-            60m
-          </Button>
-        </ButtonGroup>
-
-        <FormControl fullWidth>
-          <InputLabel id="durationMins" shrink margin="dense">
-            Duration (Mins)
-          </InputLabel>
-          <OutlinedInput
-            type="number"
-            label="Duration (Mins)"
-            name="durationMins"
-            readOnly={true}
-            defaultValue={durationMins}
-          />
-        </FormControl>
-      </Stack>
+      <DurationMinsSelect
+        name="durationMins"
+        inputsEnabled={false}
+        value={durationMins}
+        onChange={() => undefined}
+      />
 
       <TimeEventBuffersEditor
         inputsEnabled={false}

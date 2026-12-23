@@ -3,7 +3,7 @@ import type {
   HabitStack,
   TimePlanActivity,
 } from "@jupiter/webapi-client";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { SnackbarProvider } from "notistack";
 import { createRoutesStub } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -80,5 +80,16 @@ describe("the page that places an activity in the calendar", () => {
     });
 
     expect(field("startDate")).toHaveValue("2026-06-15");
+  });
+
+  it("names the duration's box by its label", () => {
+    renderPage({
+      activities: [anActivity("ChoreStack:std:s")],
+      choreStacks: [{ ref_id: "s", name: "Saturday" } as ChoreStack],
+    });
+
+    expect(screen.getByLabelText("Duration (Mins)")).toBe(
+      field("durationMins"),
+    );
   });
 });

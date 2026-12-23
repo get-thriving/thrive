@@ -1,11 +1,4 @@
-import {
-  Button,
-  ButtonGroup,
-  FormControl,
-  InputLabel,
-  OutlinedInput,
-  Stack,
-} from "@mui/material";
+import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
 import {
   useNavigate,
   useNavigation,
@@ -35,6 +28,7 @@ import { withTimePlanView } from "#/core/apps/time_plans/view-mode";
 import { useTimePlanStore } from "#/core/apps/time_plans/store/context";
 import { useTimePlanMutation } from "#/core/apps/time_plans/store/mutation";
 import { PLACE_TIME_EVENTS } from "#/core/apps/time_plans/store/mutations/place-time-events";
+import { DurationMinsSelect } from "#/core/common/component/duration-mins-select";
 
 const ParamsSchema = z.object({
   id: z.string(),
@@ -263,58 +257,14 @@ export default function TimePlanActivityTimeEventNew() {
           />
         </FormControl>
 
-        <Stack spacing={1.25} direction="row">
-          <ButtonGroup variant="outlined" disabled={!inputsEnabled}>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 15 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(15)}
-            >
-              15m
-            </Button>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 30 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(30)}
-            >
-              30m
-            </Button>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 60 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(60)}
-            >
-              60m
-            </Button>
-          </ButtonGroup>
-
-          <FormControl fullWidth>
-            <InputLabel id="durationMins" shrink margin="dense">
-              Duration (Mins)
-            </InputLabel>
-            <OutlinedInput
-              type="number"
-              label="Duration (Mins)"
-              name="durationMins"
-              readOnly={!inputsEnabled}
-              value={durationMins}
-              onChange={(e) => {
-                if (Number.isNaN(parseInt(e.target.value, 10))) {
-                  setDurationMins(0);
-                  e.preventDefault();
-                  return;
-                }
-
-                return setDurationMins(parseInt(e.target.value, 10));
-              }}
-            />
-
-            <FieldError
-              actionResult={error ?? undefined}
-              fieldName="/duration_mins"
-            />
-          </FormControl>
-        </Stack>
+        <DurationMinsSelect
+          name="durationMins"
+          inputsEnabled={inputsEnabled}
+          value={durationMins}
+          onChange={(mins) => setDurationMins(mins ?? 0)}
+          actionData={error ?? undefined}
+          fieldName="/duration_mins"
+        />
 
         <TimeEventBuffersEditor
           inputsEnabled={inputsEnabled}

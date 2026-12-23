@@ -1,12 +1,5 @@
 import type { ScheduleStreamSummary } from "@jupiter/webapi-client";
-import {
-  Button,
-  ButtonGroup,
-  FormControl,
-  InputLabel,
-  OutlinedInput,
-  Stack,
-} from "@mui/material";
+import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -49,6 +42,7 @@ import { withTimePlanView } from "#/core/apps/time_plans/view-mode";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
+import { DurationMinsSelect } from "#/core/common/component/duration-mins-select";
 
 const ParamsSchema = z.object({
   id: z.string(),
@@ -259,55 +253,14 @@ export default function TimePlanScheduleEventInDayNew() {
           />
         </FormControl>
 
-        <Stack spacing={1.25} direction="row">
-          <ButtonGroup variant="outlined" disabled={!inputsEnabled}>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 15 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(15)}
-            >
-              15m
-            </Button>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 30 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(30)}
-            >
-              30m
-            </Button>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 60 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(60)}
-            >
-              60m
-            </Button>
-          </ButtonGroup>
-
-          <FormControl fullWidth>
-            <InputLabel id="durationMins" shrink margin="dense">
-              Duration (Mins)
-            </InputLabel>
-            <OutlinedInput
-              type="number"
-              label="Duration (Mins)"
-              name="durationMins"
-              readOnly={!inputsEnabled}
-              value={durationMins}
-              onChange={(e) => {
-                if (Number.isNaN(parseInt(e.target.value, 10))) {
-                  setDurationMins(0);
-                  e.preventDefault();
-                  return;
-                }
-
-                return setDurationMins(parseInt(e.target.value, 10));
-              }}
-            />
-
-            <FieldError actionResult={actionData} fieldName="/duration_mins" />
-          </FormControl>
-        </Stack>
+        <DurationMinsSelect
+          name="durationMins"
+          inputsEnabled={inputsEnabled}
+          value={durationMins}
+          onChange={(mins) => setDurationMins(mins ?? 0)}
+          actionData={actionData}
+          fieldName="/duration_mins"
+        />
 
         <TimeEventBuffersEditor
           inputsEnabled={inputsEnabled}
