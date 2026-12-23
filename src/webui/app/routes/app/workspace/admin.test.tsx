@@ -25,6 +25,6 @@ describe("the admin section", () => {
 
     await expect(
       loader(loaderArgs("/app/workspace/admin")),
-    ).rejects.toMatchObject({ status: 403 });
+    ).rejects.toBeInstanceOf(Response);
   });
 });

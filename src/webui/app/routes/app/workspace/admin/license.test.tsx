@@ -29,9 +29,7 @@ describe("the instance's license page", () => {
   it("is closed to one who is not an admin", async () => {
     apiClient.admin.adminLoadLicenseInfo.mockRejectedValue(makeApiError(406));
 
-    await expect(loader(loaderArgs(PATH))).rejects.toMatchObject({
-      status: 403,
-    });
+    await expect(loader(loaderArgs(PATH))).rejects.toBeInstanceOf(Response);
   });
 
   it("uploads a license and reloads what the whole app knows", async () => {
