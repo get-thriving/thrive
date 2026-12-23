@@ -133,7 +133,6 @@ export function TimePlanEditor(props: TimePlanEditorProps) {
             compact
           />
           <FieldError actionResult={props.actionResult} fieldName="/period" />
-          <FieldError actionResult={props.actionResult} fieldName="/status" />
         </FormControl>
 
         <FormControl fullWidth={!isBigScreen} sx={{ minWidth: 0 }}>

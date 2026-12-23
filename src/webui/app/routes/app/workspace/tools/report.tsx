@@ -206,7 +206,7 @@ export default function Report() {
               value={period}
               onChange={handleChangePeriod}
             />
-            <FieldError actionResult={loaderData} fieldName="/status" />
+            <FieldError actionResult={loaderData} fieldName="/period" />
           </FormControl>
 
           <FormControl fullWidth>

@@ -92,7 +92,7 @@ export function JournalEditor(props: JournalEditorProps) {
             inputsEnabled={timeConfigEditable}
             defaultValue={journal.period}
           />
-          <FieldError actionResult={props.actionResult} fieldName="/status" />
+          <FieldError actionResult={props.actionResult} fieldName="/period" />
         </FormControl>
 
         <FormControl fullWidth sx={{ minWidth: 0 }}>
