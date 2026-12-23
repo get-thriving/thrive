@@ -52,7 +52,11 @@ describe("the journal question page", () => {
   });
 
   it.each([
-    ["archive", "journalQuestionArchive", PATH],
+    [
+      "archive",
+      "journalQuestionArchive",
+      "/app/workspace/apps/journals/questions",
+    ],
     [
       "remove",
       "journalQuestionRemove",

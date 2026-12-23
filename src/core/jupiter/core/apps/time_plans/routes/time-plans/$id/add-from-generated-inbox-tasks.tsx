@@ -164,9 +164,10 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
           period: fixSelectOutputToEnum<RecurringTaskPeriod>(form.period),
         });
 
+        const search = new URLSearchParams(query).toString();
         return redirect(
           withTimePlanView(
-            `/app/workspace/apps/time-plans/${id}/add-from-generated-inbox-tasks?${new URLSearchParams(query).toString()}`,
+            `/app/workspace/apps/time-plans/${id}/add-from-generated-inbox-tasks${search ? `?${search}` : ""}`,
             timePlanView,
           ),
         );

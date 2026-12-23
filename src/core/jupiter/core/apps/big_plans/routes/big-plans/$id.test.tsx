@@ -141,7 +141,7 @@ describe("the big plan page's action", () => {
     });
   });
 
-  it("stays on the big plan to show the score earned", async () => {
+  it("goes back to the list with the score earned, as without one", async () => {
     const result = await expectPost(action, {
       path: PATH,
       params: PARAMS,
@@ -155,7 +155,7 @@ describe("the big plan page's action", () => {
           score_overview: aScoreOverview(),
         },
       },
-      to: PATH,
+      to: BIG_PLANS,
     });
 
     expect((result as Response).headers.get("Set-Cookie")).toBeTruthy();

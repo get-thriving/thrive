@@ -84,14 +84,14 @@ describe("the location page", () => {
     });
   });
 
-  it("archives the location and stays on it", async () => {
+  it("archives the location and goes back to the list", async () => {
     await expectPost(action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "archive" },
       calls: "locations.locationArchive",
       with: { ref_id: "1" },
-      to: PATH,
+      to: "/app/workspace/core/locations",
     });
   });
 

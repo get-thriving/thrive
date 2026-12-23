@@ -52,14 +52,14 @@ describe("the tag page", () => {
     });
   });
 
-  it("archives the tag and stays on it", async () => {
+  it("archives the tag and goes back to the list", async () => {
     await expectPost(action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "archive" },
       calls: "tags.tagArchive",
       with: { ref_id: "1" },
-      to: PATH,
+      to: "/app/workspace/core/tags",
     });
   });
 

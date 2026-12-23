@@ -80,7 +80,7 @@ describe("adding generated tasks to a time plan", () => {
       },
       calls: "timePlans.timePlanGenForTimePlan",
       with: expect.anything(),
-      to: "/app/workspace/apps/time-plans/tp/add-from-generated-inbox-tasks?",
+      to: "/app/workspace/apps/time-plans/tp/add-from-generated-inbox-tasks",
     });
   });
 

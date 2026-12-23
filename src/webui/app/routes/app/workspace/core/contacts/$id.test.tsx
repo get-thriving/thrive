@@ -52,14 +52,14 @@ describe("the contact page", () => {
     });
   });
 
-  it("archives the contact and stays on it", async () => {
+  it("archives the contact and goes back to the list", async () => {
     await expectPost(action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "archive" },
       calls: "contacts.contactArchive",
       with: { ref_id: "1" },
-      to: PATH,
+      to: "/app/workspace/core/contacts",
     });
   });
 

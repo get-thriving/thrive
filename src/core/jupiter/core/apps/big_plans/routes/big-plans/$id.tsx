@@ -385,7 +385,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         });
 
         if (result.record_score_result) {
-          return redirect(`/app/workspace/apps/big-plans/${id}`, {
+          return redirect(`/app/workspace/apps/big-plans`, {
             headers: {
               "Set-Cookie": await saveScoreAction(result.record_score_result),
             },

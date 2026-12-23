@@ -53,14 +53,14 @@ describe("the time plan question page", () => {
     });
   });
 
-  it("archives the question and stays on it", async () => {
+  it("archives the question and goes back to the list", async () => {
     await expectPost(action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "archive" },
       calls: "timePlans.timePlanQuestionArchive",
       with: { ref_id: "q" },
-      to: PATH,
+      to: "/app/workspace/apps/time-plans/questions",
     });
   });
 

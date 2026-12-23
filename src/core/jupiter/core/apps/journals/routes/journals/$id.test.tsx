@@ -106,7 +106,7 @@ describe("the journal page", () => {
 
   it.each([
     ["refresh-stats", "journalRefreshStats", PATH],
-    ["archive", "journalArchive", PATH],
+    ["archive", "journalArchive", "/app/workspace/apps/journals"],
     ["remove", "journalRemove", "/app/workspace/apps/journals"],
   ])("does %s", async (intent, method, to) => {
     await expectPost(action, {

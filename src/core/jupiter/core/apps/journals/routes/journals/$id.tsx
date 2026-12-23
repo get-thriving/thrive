@@ -176,7 +176,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         await apiClient.journals.journalArchive({
           ref_id: id,
         });
-        return redirect(`/app/workspace/apps/journals/${id}`);
+        return redirect(`/app/workspace/apps/journals`);
       }
 
       case "remove": {

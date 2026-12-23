@@ -97,7 +97,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           ref_id: id,
         });
 
-        return redirect(`/app/workspace/core/tags/${id}`);
+        return redirect(`/app/workspace/core/tags`);
       }
 
       case "remove": {

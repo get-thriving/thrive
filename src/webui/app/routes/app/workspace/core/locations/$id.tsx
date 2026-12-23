@@ -134,7 +134,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           ref_id: id,
         });
 
-        return redirect(`/app/workspace/core/locations/${id}`);
+        return redirect(`/app/workspace/core/locations`);
       }
 
       case "remove": {

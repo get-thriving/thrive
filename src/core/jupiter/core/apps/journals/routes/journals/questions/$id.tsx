@@ -104,7 +104,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           ref_id: id,
         });
 
-        return redirect(`/app/workspace/apps/journals/questions/${id}`);
+        return redirect(`/app/workspace/apps/journals/questions`);
       }
 
       case "remove": {
