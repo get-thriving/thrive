@@ -274,7 +274,25 @@ export function EntitySummaryLink({
     case NamedEntityTag.PERSON:
       return (
         <EntityLink to={`/app/workspace/apps/prm/persons/${summary.ref_id}`}>
-          <SlimChip label={"Persons"} color={"primary"} />
+          <SlimChip label={"Person"} color={"primary"} />
+          {commonSequence}
+        </EntityLink>
+      );
+    case NamedEntityTag.OCCASION:
+      return (
+        <EntityLink
+          to={`/app/workspace/apps/prm/persons/${summary.parent_ref_id}/occasions/${summary.ref_id}`}
+        >
+          <SlimChip label={"Occasion"} color={"primary"} />
+          {commonSequence}
+        </EntityLink>
+      );
+    case NamedEntityTag.BIG_PLAN_MILESTONE:
+      return (
+        <EntityLink
+          to={`/app/workspace/apps/big-plans/${summary.parent_ref_id}/milestones/${summary.ref_id}`}
+        >
+          <SlimChip label={"Big Plan Milestone"} color={"primary"} />
           {commonSequence}
         </EntityLink>
       );
@@ -290,7 +308,7 @@ export function EntitySummaryLink({
         <EntityLink
           to={`/app/workspace/push-integrations/slack-tasks/${summary.ref_id}`}
         >
-          <SlimChip label={"Slack Tasks"} color={"primary"} />
+          <SlimChip label={"Slack Task"} color={"primary"} />
           {commonSequence}
         </EntityLink>
       );
@@ -299,10 +317,13 @@ export function EntitySummaryLink({
         <EntityLink
           to={`/app/workspace/push-integrations/email-tasks/${summary.ref_id}`}
         >
-          <SlimChip label={"Email Tasks"} color={"primary"} />
+          <SlimChip label={"Email Task"} color={"primary"} />
           {commonSequence}
         </EntityLink>
       );
+    default:
+      // Something with no page of its own is still listed, by name.
+      return <EntityFakeLink>{commonSequence}</EntityFakeLink>;
   }
 }
 
