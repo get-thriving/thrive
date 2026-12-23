@@ -33,7 +33,12 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
   }),
   z.object({
     intent: z.literal("change-feature-flags"),
-    featureFlags: z.array(z.nativeEnum(WorkspaceFeature)),
+    // A form posts a field once for one value and not at all for none.
+    featureFlags: z
+      .nativeEnum(WorkspaceFeature)
+      .optional()
+      .or(z.array(z.nativeEnum(WorkspaceFeature)))
+      .transform((v) => (v ? (Array.isArray(v) ? v : [v]) : [])),
   }),
 ]);
 

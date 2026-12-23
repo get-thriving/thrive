@@ -103,6 +103,20 @@ describe("the page that makes the first workspace", () => {
     );
   });
 
+  it.each([[[WorkspaceFeature.TODO_TASK]], [[]]])(
+    "makes a workspace with only the features %j",
+    async (flags) => {
+      await expectPost(action, {
+        path: PATH,
+        form: { ...FORM, workspaceFeatureFlags: flags },
+        calls: "application.initCreateWorkspace",
+        with: expect.objectContaining({ feature_flags: flags }),
+        returns: { recovery_token: null },
+        to: "/app/workspace",
+      });
+    },
+  );
+
   it("goes straight to the workspace for one who signed up without a password", async () => {
     await expectPost(action, {
       path: PATH,

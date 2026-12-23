@@ -61,7 +61,12 @@ const InitCreateWorkspaceFormSchema = z.object({
   workspaceName: z.string(),
   workspaceRootAspectName: z.string(),
   workspaceFirstScheduleStreamName: z.string(),
-  workspaceFeatureFlags: z.array(z.nativeEnum(WorkspaceFeature)),
+  // A form posts a field once for one value and not at all for none.
+  workspaceFeatureFlags: z
+    .nativeEnum(WorkspaceFeature)
+    .optional()
+    .or(z.array(z.nativeEnum(WorkspaceFeature)))
+    .transform((v) => (v ? (Array.isArray(v) ? v : [v]) : [])),
 });
 
 // @secureFn
