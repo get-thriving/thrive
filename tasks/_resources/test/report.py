@@ -312,7 +312,8 @@ _ONE_TO_ONE_SKIPPED = (
 )
 _TEST_SUFFIXES = (".test.py", ".test.ts", ".test.tsx", ".test.js", ".test.jsx")
 
-# A TypeScript file that declares only types compiles to nothing, so there is
+# A TypeScript file that declares only types compiles to nothing, and one that
+# only passes on what other files export runs nothing of its own, so there is
 # nothing for a test to run. It counts as a `.d.ts` does: not at all.
 _TS_COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 _TS_TYPE_ONLY_STARTS = (
@@ -321,11 +322,13 @@ _TS_TYPE_ONLY_STARTS = (
     "export interface ",
     "interface ",
     "type ",
+    "export {",
+    "export * from ",
 )
 
 
 def _is_type_only(path: str) -> bool:
-    """Whether a `.ts` file has no statement that survives compiling."""
+    """Whether a `.ts` file only declares types or passes on other exports."""
     if not path.endswith(".ts"):
         return False
     body = _TS_COMMENTS.sub("", (ROOT / path).read_text(encoding="utf-8"))

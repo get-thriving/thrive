@@ -22,12 +22,12 @@ export function resolveShareableEntityFromPath(
     ) => string | undefined;
   }> = [
     {
-      re: /^\/app\/workspace\/todos\/([^/]+)$/,
+      re: /^\/app\/workspace\/(?:apps\/)?todos\/([^/]+)$/,
       entityType: NamedEntityTag.TODO_TASK,
       refId: (_m, p) => p.id,
     },
     {
-      re: /^\/app\/workspace\/time-plans\/([^/]+)$/,
+      re: /^\/app\/workspace\/(?:apps\/)?time-plans\/([^/]+)$/,
       entityType: NamedEntityTag.TIME_PLAN,
       refId: (_m, p) => p.id,
     },
@@ -62,27 +62,32 @@ export function resolveShareableEntityFromPath(
       refId: (_m, p) => p.id,
     },
     {
-      re: /^\/app\/workspace\/chores\/([^/]+)$/,
+      re: /^\/app\/workspace\/(?:apps\/)?chores\/chores\/([^/]+)$/,
       entityType: NamedEntityTag.CHORE,
       refId: (_m, p) => p.id,
     },
     {
-      re: /^\/app\/workspace\/big-plans\/([^/]+)$/,
+      re: /^\/app\/workspace\/(?:apps\/)?big-plans\/([^/]+)$/,
       entityType: NamedEntityTag.BIG_PLAN,
       refId: (_m, p) => p.id,
     },
     {
-      re: /^\/app\/workspace\/docs\/([^/]+)\/doc\/([^/]+)$/,
+      re: /^\/app\/workspace\/(?:apps\/)?docs\/no-parent\/([^/]+)$/,
       entityType: NamedEntityTag.DOC,
       refId: (_m, p) => p.docId,
     },
     {
-      re: /^\/app\/workspace\/docs\/([^/]+)$/,
+      re: /^\/app\/workspace\/(?:apps\/)?docs\/([^/]+)\/doc\/([^/]+)$/,
+      entityType: NamedEntityTag.DOC,
+      refId: (_m, p) => p.docId,
+    },
+    {
+      re: /^\/app\/workspace\/(?:apps\/)?docs\/([^/]+)$/,
       entityType: NamedEntityTag.DIR,
       refId: (_m, p) => p.dirId,
     },
     {
-      re: /^\/app\/workspace\/journals\/([^/]+)$/,
+      re: /^\/app\/workspace\/(?:apps\/)?journals\/([^/]+)$/,
       entityType: NamedEntityTag.JOURNAL,
       refId: (_m, p) => p.id,
     },
@@ -97,22 +102,22 @@ export function resolveShareableEntityFromPath(
       refId: (_m, p) => p.id,
     },
     {
-      re: /^\/app\/workspace\/vacations\/([^/]+)$/,
+      re: /^\/app\/workspace\/(?:apps\/)?vacations\/([^/]+)$/,
       entityType: NamedEntityTag.VACATION,
       refId: (_m, p) => p.id,
     },
     {
-      re: /^\/app\/workspace\/smart-lists\/([^/]+)$/,
+      re: /^\/app\/workspace\/(?:apps\/)?smart-lists\/([^/]+)$/,
       entityType: NamedEntityTag.SMART_LIST,
       refId: (_m, p) => p.id,
     },
     {
-      re: /^\/app\/workspace\/metrics\/([^/]+)$/,
+      re: /^\/app\/workspace\/(?:apps\/)?metrics\/([^/]+)$/,
       entityType: NamedEntityTag.METRIC,
       refId: (_m, p) => p.id,
     },
     {
-      re: /^\/app\/workspace\/prm\/persons\/([^/]+)$/,
+      re: /^\/app\/workspace\/(?:apps\/)?prm\/persons\/([^/]+)$/,
       entityType: NamedEntityTag.PERSON,
       refId: (_m, p) => p.id,
     },
