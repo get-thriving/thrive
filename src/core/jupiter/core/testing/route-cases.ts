@@ -7,7 +7,11 @@
 //     expect(apiClient.publish[method]).toHaveBeenCalledWith(args);
 //     expect(locationOf(result)).toBe(PATH);
 //   });
+import type { ActionFunctionArgs } from "react-router";
+import { type Mock, expect } from "vitest";
+
 import { apiClient } from "#/core/testing/fake-api-client";
+import { actionArgs } from "#/core/testing/route-args";
 
 /** The intents that publish an entity, the form they post, and the call they make. */
 export const PUBLISH_INTENTS = [
@@ -46,4 +50,66 @@ export const ARCHIVE_AND_REMOVE_INTENTS = [
 export function noTagsOrContacts() {
   apiClient.tags.tagFind.mockResolvedValue({ tags: [] } as never);
   apiClient.contacts.contactFind.mockResolvedValue({ contacts: [] } as never);
+}
+
+export interface PostCase {
+  /** The page posted to. */
+  path: string;
+  /** The route's params. */
+  params?: Record<string, string>;
+  /** What the form posts. */
+  form: Record<string, string | string[]>;
+  /** The WebAPI method the action calls, as `service.method`. */
+  calls: string;
+  /** What it calls it with: compared with `toEqual`, so matchers work. */
+  with: unknown;
+  /** What the call gives back. Left out, an empty object. */
+  returns?: unknown;
+  /** Where the action sends the browser after, or `null` for nowhere. */
+  to: string | null;
+}
+
+/**
+ * Post a form to an action, check the WebAPI call it makes and where it goes
+ * after, and give back its result:
+ *
+ *   await expectPost(action, {
+ *     path: PATH, params: { id: "1" }, form: { intent: "archive" },
+ *     calls: "chores.choreArchive", with: { ref_id: "1" }, to: "/app/workspace/apps/chores",
+ *   });
+ */
+export async function expectPost(
+  action: (args: ActionFunctionArgs) => unknown,
+  post: PostCase,
+): Promise<unknown> {
+  const [service, method] = post.calls.split(".");
+  const fake = (apiClient as unknown as Record<string, Record<string, Mock>>)[
+    service
+  ][method];
+  fake.mockResolvedValue(post.returns ?? {});
+
+  const result = await action(actionArgs(post.path, post.form, post.params));
+
+  expect(fake).toHaveBeenCalledWith(post.with);
+  expect(locationOf(result)).toBe(post.to);
+  return result;
+}
+
+/** The posts that publish the entity of a page, each named by its intent, for `it.each`. */
+export function publishPosts(
+  path: string,
+  params: Record<string, string> = {},
+  to: string = path,
+): Array<[string, PostCase]> {
+  return PUBLISH_INTENTS.map(([intent, form, method, args]) => [
+    intent,
+    {
+      path,
+      params,
+      form: { intent, ...form },
+      calls: `publish.${method}`,
+      with: args,
+      to,
+    },
+  ]);
 }
