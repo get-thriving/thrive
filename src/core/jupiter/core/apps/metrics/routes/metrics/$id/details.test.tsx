@@ -59,8 +59,8 @@ describe("the metric details", () => {
         ref_id: "1",
         name: { should_change: true, value: "Weight" },
         is_key: { should_change: true, value: false },
-        collection_period: { should_change: true, value: undefined },
-        collection_due_at_day: { should_change: true, value: undefined },
+        collection_period: { should_change: true, value: null },
+        collection_due_at_day: { should_change: true, value: null },
       }),
       to: METRIC,
     });
@@ -85,7 +85,7 @@ describe("the metric details", () => {
           value: RecurringTaskPeriod.MONTHLY,
         },
         collection_due_at_day: { should_change: true, value: 5 },
-        collection_due_at_month: { should_change: true, value: undefined },
+        collection_due_at_month: { should_change: true, value: null },
       }),
       to: METRIC,
     });

@@ -20,6 +20,7 @@ import {
 } from "react-router";
 import { useContext, useState } from "react";
 import { z } from "zod";
+import { aDateSchema } from "@jupiter/core/common/adate-schema";
 import { parseForm, parseQuery } from "zodix";
 import { calendarLeafReturnLocation } from "@jupiter/core/apps/calendar/component/calendar-navigation";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
@@ -49,10 +50,7 @@ import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 const ParamsSchema = z.object({});
 
 const QuerySchema = z.object({
-  date: z
-    .string()
-    .regex(/[0-9][0-9][0-9][0-9][-][0-9][0-9][-][0-9][0-9]/)
-    .optional(),
+  date: aDateSchema.optional(),
 });
 
 const CreateFormSchema = z.object({

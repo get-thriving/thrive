@@ -15,6 +15,7 @@ import {
 } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
+import { gpsFromForm } from "@jupiter/core/common/sub/locations/gps-from-form";
 import { CheckboxAsString, parseForm, parseParams } from "zodix";
 import { IsKeySelect } from "@jupiter/core/common/component/is-key-select";
 import { EntityLocationMapSection } from "@jupiter/core/common/sub/locations/component/entity-location-map-section";
@@ -65,21 +66,6 @@ function emptyToNull(value: string | undefined): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
-function gpsFromForm(
-  latitude: string | undefined,
-  longitude: string | undefined,
-): { latitude: number; longitude: number } | null {
-  const lat = emptyToNull(latitude);
-  const lng = emptyToNull(longitude);
-  if (lat === null && lng === null) {
-    return null;
-  }
-  return {
-    latitude: lat === null ? Number.NaN : Number(lat),
-    longitude: lng === null ? Number.NaN : Number(lng),
-  };
-}
-
 export const handle = {
   displayType: DisplayType.LEAF,
   label: strataEntityLabel("Location"),
@@ -111,6 +97,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
   try {
     switch (form.intent) {
       case "update": {
+        const gps = gpsFromForm(form.latitude, form.longitude);
+        if (gps.kind === "error") {
+          return gps.error;
+        }
+
         await apiClient.locations.locationUpdate({
           ref_id: id,
           name: {
@@ -131,7 +122,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           },
           gps: {
             should_change: true,
-            value: gpsFromForm(form.latitude, form.longitude),
+            value: gps.gps,
           },
         });
 

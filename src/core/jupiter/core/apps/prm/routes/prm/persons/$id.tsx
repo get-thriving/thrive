@@ -198,61 +198,61 @@ export async function action({ request, params }: ActionFunctionArgs) {
             should_change: true,
             value:
               form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? undefined
-                : (form.catchUpPeriod as RecurringTaskPeriod),
+                ? null
+                : (form.catchUpPeriod ?? null),
           },
           catch_up_eisen: {
             should_change: true,
             value:
               form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? undefined
-                : (form.catchUpEisen as Eisen),
+                ? null
+                : (form.catchUpEisen ?? null),
           },
           catch_up_difficulty: {
             should_change: true,
             value:
               form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? undefined
-                : (form.catchUpDifficulty as Difficulty),
+                ? null
+                : (form.catchUpDifficulty ?? null),
           },
           catch_up_actionable_from_day: {
             should_change: true,
             value:
               form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? undefined
+                ? null
                 : form.catchUpActionableFromDay === undefined ||
                     form.catchUpActionableFromDay === ""
-                  ? undefined
+                  ? null
                   : parseInt(form.catchUpActionableFromDay),
           },
           catch_up_actionable_from_month: {
             should_change: true,
             value:
               form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? undefined
+                ? null
                 : form.catchUpActionableFromMonth === undefined ||
                     form.catchUpActionableFromMonth === ""
-                  ? undefined
+                  ? null
                   : parseInt(form.catchUpActionableFromMonth),
           },
           catch_up_due_at_day: {
             should_change: true,
             value:
               form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? undefined
+                ? null
                 : form.catchUpDueAtDay === undefined ||
                     form.catchUpDueAtDay === ""
-                  ? undefined
+                  ? null
                   : parseInt(form.catchUpDueAtDay),
           },
           catch_up_due_at_month: {
             should_change: true,
             value:
               form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? undefined
+                ? null
                 : form.catchUpDueAtMonth === undefined ||
                     form.catchUpDueAtMonth === ""
-                  ? undefined
+                  ? null
                   : parseInt(form.catchUpDueAtMonth),
           },
           // Without a catch up period nothing gets generated, so there's

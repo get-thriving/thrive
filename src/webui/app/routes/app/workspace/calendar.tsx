@@ -17,6 +17,7 @@ import {
 import { DateTime } from "luxon";
 import { useContext, useEffect, useState } from "react";
 import { z } from "zod";
+import { aDateSchema } from "@jupiter/core/common/adate-schema";
 import { parseQuery } from "zodix";
 import { periodName } from "@jupiter/core/common/recurring-task-period";
 import { statsSubperiodForPeriod } from "@jupiter/core/common/sub/time_events/time-event";
@@ -57,10 +58,7 @@ export const handle = {
 };
 
 const QuerySchema = z.object({
-  date: z
-    .string()
-    .regex(/[0-9][0-9][0-9][0-9][-][0-9][0-9][-][0-9][0-9]/)
-    .optional(),
+  date: aDateSchema.optional(),
   period: z.nativeEnum(RecurringTaskPeriod).optional(),
   view: z.nativeEnum(View).optional(),
 });

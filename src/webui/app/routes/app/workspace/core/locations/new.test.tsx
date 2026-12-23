@@ -44,6 +44,16 @@ describe("the new location page", () => {
     });
   });
 
+  it("asks for the longitude too, and sends no NaN", async () => {
+    const result = await action(actionArgs(PATH, { ...FORM, longitude: "" }));
+
+    expect(result).toMatchObject({
+      theType: "some-error-no-data",
+      fieldErrors: { "/gps/longitude": expect.any(String) },
+    });
+    expect(apiClient.locations.locationCreate).not.toHaveBeenCalled();
+  });
+
   it("opens the location it already had, and says so", async () => {
     await expectPost(action, {
       path: PATH,

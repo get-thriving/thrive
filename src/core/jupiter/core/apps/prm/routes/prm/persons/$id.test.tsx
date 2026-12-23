@@ -89,7 +89,7 @@ describe("the person page", () => {
           value: RecurringTaskPeriod.WEEKLY,
         },
         catch_up_due_at_day: { should_change: true, value: 3 },
-        catch_up_due_at_month: { should_change: true, value: undefined },
+        catch_up_due_at_month: { should_change: true, value: null },
       }),
       to: PERSONS,
     });
@@ -108,8 +108,8 @@ describe("the person page", () => {
       },
       calls: "prm.personUpdate",
       with: expect.objectContaining({
-        catch_up_period: { should_change: true, value: undefined },
-        catch_up_due_at_day: { should_change: true, value: undefined },
+        catch_up_period: { should_change: true, value: null },
+        catch_up_due_at_day: { should_change: true, value: null },
         schedulability: {
           should_change: true,
           value: Schedulability.NOT_SCHEDULABLE,

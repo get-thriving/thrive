@@ -167,7 +167,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           },
           icon: {
             should_change: true,
-            value: form.icon,
+            value: form.icon ?? null,
           },
           metric_direction: {
             should_change: true,
@@ -177,61 +177,61 @@ export async function action({ request, params }: ActionFunctionArgs) {
             should_change: true,
             value:
               form.collectionPeriod === "none"
-                ? undefined
-                : (form.collectionPeriod as RecurringTaskPeriod),
+                ? null
+                : (form.collectionPeriod ?? null),
           },
           collection_eisen: {
             should_change: true,
             value:
               form.collectionPeriod === "none"
-                ? undefined
-                : (form.collectionEisen as Eisen),
+                ? null
+                : (form.collectionEisen ?? null),
           },
           collection_difficulty: {
             should_change: true,
             value:
               form.collectionPeriod === "none"
-                ? undefined
-                : (form.collectionDifficulty as Difficulty),
+                ? null
+                : (form.collectionDifficulty ?? null),
           },
           collection_actionable_from_day: {
             should_change: true,
             value:
               form.collectionPeriod === "none"
-                ? undefined
+                ? null
                 : form.collectionActionableFromDay === undefined ||
                     form.collectionActionableFromDay === ""
-                  ? undefined
+                  ? null
                   : parseInt(form.collectionActionableFromDay),
           },
           collection_actionable_from_month: {
             should_change: true,
             value:
               form.collectionPeriod === "none"
-                ? undefined
+                ? null
                 : form.collectionActionableFromMonth === undefined ||
                     form.collectionActionableFromMonth === ""
-                  ? undefined
+                  ? null
                   : parseInt(form.collectionActionableFromMonth),
           },
           collection_due_at_day: {
             should_change: true,
             value:
               form.collectionPeriod === "none"
-                ? undefined
+                ? null
                 : form.collectionDueAtDay === undefined ||
                     form.collectionDueAtDay === ""
-                  ? undefined
+                  ? null
                   : parseInt(form.collectionDueAtDay),
           },
           collection_due_at_month: {
             should_change: true,
             value:
               form.collectionPeriod === "none"
-                ? undefined
+                ? null
                 : form.collectionDueAtMonth === undefined ||
                     form.collectionDueAtMonth === ""
-                  ? undefined
+                  ? null
                   : parseInt(form.collectionDueAtMonth),
           },
           ...schedulingParamsUpdateArgs(form),

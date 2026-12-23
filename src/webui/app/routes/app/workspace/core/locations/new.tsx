@@ -11,6 +11,7 @@ import {
 } from "react-router";
 import { useContext, useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { gpsFromForm } from "@jupiter/core/common/sub/locations/gps-from-form";
 import { CheckboxAsString, parseForm } from "zodix";
 import { IsKeySelect } from "@jupiter/core/common/component/is-key-select";
 import { LocationDedupedBanner } from "@jupiter/core/common/sub/locations/component/location-deduped-banner";
@@ -51,21 +52,6 @@ function emptyToNull(value: string | undefined): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
-function gpsFromForm(
-  latitude: string | undefined,
-  longitude: string | undefined,
-): { latitude: number; longitude: number } | null {
-  const lat = emptyToNull(latitude);
-  const lng = emptyToNull(longitude);
-  if (lat === null && lng === null) {
-    return null;
-  }
-  return {
-    latitude: lat === null ? Number.NaN : Number(lat),
-    longitude: lng === null ? Number.NaN : Number(lng),
-  };
-}
-
 export const handle = {
   displayType: DisplayType.LEAF,
   label: "New location",
@@ -75,13 +61,18 @@ export async function action({ request, url }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const form = await parseForm(request, CreateFormSchema);
 
+  const gps = gpsFromForm(form.latitude, form.longitude);
+  if (gps.kind === "error") {
+    return gps.error;
+  }
+
   try {
     const result = await apiClient.locations.locationCreate({
       name: emptyToNull(form.name),
       is_key: form.isKey,
       address_line: emptyToNull(form.addressLine),
       country: emptyToNull(form.country),
-      gps: gpsFromForm(form.latitude, form.longitude),
+      gps: gps.gps,
     });
 
     if (isCreateAndAnother(form.intent)) {

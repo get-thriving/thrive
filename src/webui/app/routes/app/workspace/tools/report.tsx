@@ -19,6 +19,7 @@ import { useNavigation } from "react-router";
 import { DateTime } from "luxon";
 import { useContext, useState } from "react";
 import { z } from "zod";
+import { aDateSchema } from "@jupiter/core/common/adate-schema";
 import { parseQuery } from "zodix";
 import { oneLessThanPeriod } from "@jupiter/core/common/recurring-task-period";
 import { makeToolErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
@@ -45,10 +46,7 @@ import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate"
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
 const QuerySchema = z.object({
-  today: z
-    .string()
-    .regex(/[0-9][0-9][0-9][0-9][-][0-9][0-9][-][0-9][0-9]/)
-    .optional(),
+  today: aDateSchema.optional(),
   period: z.nativeEnum(RecurringTaskPeriod).optional(),
   breakdownPeriod: z
     .union([z.nativeEnum(RecurringTaskPeriod), z.literal("none")])

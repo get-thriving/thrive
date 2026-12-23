@@ -14,6 +14,7 @@ import { redirect, Outlet, useSearchParams } from "react-router";
 import { DateTime } from "luxon";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { z } from "zod";
+import { aDateSchema } from "@jupiter/core/common/adate-schema";
 import { parseParams, parseQuery } from "zodix";
 import { periodName } from "@jupiter/core/common/recurring-task-period";
 import { PUBLISHED_ROUTE_PREFIX } from "@jupiter/core/common/sub/publish/published-share-url";
@@ -54,10 +55,7 @@ const ParamsSchema = z.object({
 });
 
 const QuerySchema = z.object({
-  date: z
-    .string()
-    .regex(/[0-9][0-9][0-9][0-9][-][0-9][0-9][-][0-9][0-9]/)
-    .optional(),
+  date: aDateSchema.optional(),
   period: z.nativeEnum(RecurringTaskPeriod).optional(),
   view: z.nativeEnum(View).optional(),
 });

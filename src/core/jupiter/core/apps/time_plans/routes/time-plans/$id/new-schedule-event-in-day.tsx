@@ -17,6 +17,7 @@ import { useContext, useEffect, useState } from "react";
 import { z } from "zod";
 import { parseForm, parseParams, parseQuery } from "zodix";
 
+import { aDateSchema } from "#/core/common/adate-schema";
 import {
   parseTimeEventBufferMins,
   timeEventInDayBlockParamsToUtc,
@@ -49,10 +50,7 @@ const ParamsSchema = z.object({
 });
 
 const QuerySchema = z.object({
-  date: z
-    .string()
-    .regex(/[0-9][0-9][0-9][0-9][-][0-9][0-9][-][0-9][0-9]/)
-    .optional(),
+  date: aDateSchema.optional(),
 });
 
 const CreateFormSchema = z.object({

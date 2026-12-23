@@ -14,6 +14,7 @@ import {
 import { DateTime } from "luxon";
 import { useContext, useEffect, useState } from "react";
 import { z } from "zod";
+import { aDateSchema } from "@jupiter/core/common/adate-schema";
 import { parseForm, parseQuery } from "zodix";
 import {
   parseTimeEventBufferMins,
@@ -50,14 +51,8 @@ import { DurationMinsSelect } from "@jupiter/core/common/component/duration-mins
 const ParamsSchema = z.object({});
 
 const QuerySchema = z.object({
-  date: z
-    .string()
-    .regex(/[0-9][0-9][0-9][0-9][-][0-9][0-9][-][0-9][0-9]/)
-    .optional(),
-  initialStartDate: z
-    .string()
-    .regex(/[0-9][0-9][0-9][0-9][-][0-9][0-9][-][0-9][0-9]/)
-    .optional(),
+  date: aDateSchema.optional(),
+  initialStartDate: aDateSchema.optional(),
   initialStartTimeInDay: z.string().optional(),
 });
 

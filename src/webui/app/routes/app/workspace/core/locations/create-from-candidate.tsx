@@ -1,5 +1,6 @@
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
+import { gpsFromForm } from "@jupiter/core/common/sub/locations/gps-from-form";
 import { parseForm } from "zodix";
 import { noErrorSomeData } from "@jupiter/core/infra/action-result";
 import { handleActionApiError } from "@jupiter/core/infra/errors.server";
@@ -23,20 +24,16 @@ export async function action({ request }: ActionFunctionArgs) {
   const form = await parseForm(request, CreateFromCandidateFormSchema);
 
   try {
-    const lat = emptyToNull(form.latitude);
-    const lng = emptyToNull(form.longitude);
+    const gps = gpsFromForm(form.latitude, form.longitude);
+    if (gps.kind === "error") {
+      return gps.error;
+    }
     const result = await apiClient.locations.locationCreate({
       name: emptyToNull(form.name),
       is_key: false,
       address_line: emptyToNull(form.addressLine),
       country: emptyToNull(form.country),
-      gps:
-        lat === null && lng === null
-          ? null
-          : {
-              latitude: lat === null ? Number.NaN : Number(lat),
-              longitude: lng === null ? Number.NaN : Number(lng),
-            },
+      gps: gps.gps,
     });
 
     return noErrorSomeData({ location: result.new_location });
