@@ -3,13 +3,14 @@ import { Box, useTheme } from "@mui/material";
 import { useFetcher } from "react-router";
 import { Buffer } from "buffer-polyfill";
 import type { ComponentType } from "react";
-import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useState } from "react";
 
 import type { OneOfNoteContentBlock } from "#/core/common/sub/notes/root";
 import { ClientOnly } from "#/core/infra/component/client-only";
 import type { SomeErrorNoData } from "#/core/infra/action-result";
 import type { BlockEditorProps } from "#/core/infra/component/block-editor";
 import { FieldError, GlobalError } from "#/core/infra/component/errors";
+import { useAutoSave } from "#/core/infra/component/use-auto-save";
 
 const BlockEditor = lazy(() =>
   import("#/core/infra/component/block-editor.js").then((module) => ({
@@ -30,21 +31,15 @@ export function EntityNoteEditor({
   const cardActionFetcher = useFetcher<SomeErrorNoData>();
   const theme = useTheme();
 
-  const [dataModified, setDataModified] = useState(false);
-  const [shouldAct, setShouldAct] = useState(false);
-  const [isActing, setIsActing] = useState(false);
-  const [hasActed, setHasActed] = useState(false);
   const [noteContent, setNoteContent] = useState<Array<OneOfNoteContentBlock>>(
     initialNote.content,
   );
 
-  const act = useCallback(() => {
-    setIsActing(true);
+  const autoSave = useAutoSave(cardActionFetcher.state, () => {
     const base64Content = Buffer.from(
       JSON.stringify(noteContent),
       "utf-8",
     ).toString("base64");
-    // We already created this thing, we just need to update!
     cardActionFetcher.submit(
       {
         id: initialNote.ref_id,
@@ -55,43 +50,13 @@ export function EntityNoteEditor({
         action: "/app/workspace/core/notes/update",
       },
     );
-    setDataModified(false);
-  }, [cardActionFetcher, initialNote.ref_id, noteContent]);
-
-  useEffect(() => {
-    if (dataModified) {
-      if (!isActing) {
-        act();
-      } else {
-        setShouldAct(true);
-      }
-    }
-  }, [act, dataModified, isActing, noteContent]);
-
-  useEffect(() => {
-    if (
-      isActing &&
-      cardActionFetcher.state === "idle" &&
-      cardActionFetcher.data !== null
-    ) {
-      setIsActing(false);
-      if (shouldAct) {
-        act();
-        setShouldAct(false);
-      } else {
-        setHasActed(true);
-        setTimeout(() => {
-          setHasActed(false);
-        }, 1000);
-      }
-    }
-  }, [act, isActing, cardActionFetcher, shouldAct]);
+  });
 
   return (
     <Box sx={{ position: "relative" }}>
       <GlobalError actionResult={cardActionFetcher.data} />
       <FieldError actionResult={cardActionFetcher.data} fieldName="/content" />
-      {isActing && (
+      {autoSave.saving && (
         <Box
           sx={{
             position: "absolute",
@@ -103,7 +68,7 @@ export function EntityNoteEditor({
           Saving...
         </Box>
       )}
-      {hasActed && (
+      {autoSave.saved && (
         <Box
           sx={{
             position: "absolute",
@@ -127,8 +92,8 @@ export function EntityNoteEditor({
                 initialContent={noteContent}
                 inputsEnabled={inputsEnabled && !initialNote.archived}
                 onChange={(c) => {
-                  setDataModified(true);
                   setNoteContent(c);
+                  autoSave.changed();
                 }}
               />
             </Box>
