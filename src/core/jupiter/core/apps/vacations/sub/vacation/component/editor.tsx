@@ -58,8 +58,11 @@ export function VacationEditor(props: VacationEditorProps) {
       >
         <Stack direction="row" spacing={1}>
           <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="name"
               name="name"
               readOnly={!props.inputsEnabled}
@@ -110,10 +113,11 @@ export function VacationEditor(props: VacationEditorProps) {
         </Stack>
 
         <FormControl fullWidth>
-          <InputLabel id="startDate" shrink>
+          <InputLabel htmlFor="startDate-input" id="startDate" shrink>
             Start Date
           </InputLabel>
           <OutlinedInput
+            id="startDate-input"
             type="date"
             notched
             label="startDate"
@@ -132,10 +136,11 @@ export function VacationEditor(props: VacationEditorProps) {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="endDate" shrink>
+          <InputLabel htmlFor="endDate-input" id="endDate" shrink>
             End Date
           </InputLabel>
           <OutlinedInput
+            id="endDate-input"
             type="date"
             notched
             label="endDate"

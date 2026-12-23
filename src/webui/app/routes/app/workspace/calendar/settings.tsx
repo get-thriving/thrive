@@ -206,7 +206,7 @@ export default function CalendarSettings() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="scheduleStreamRefId">Schedule Streams</InputLabel>
+          <InputLabel id="scheduleStreamRefIds">Schedule Streams</InputLabel>
           <ScheduleStreamMultiSelect
             labelId="scheduleStreamRefIds"
             label="Schedule Streams"

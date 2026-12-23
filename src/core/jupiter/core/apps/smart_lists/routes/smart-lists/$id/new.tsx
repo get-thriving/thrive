@@ -147,11 +147,15 @@ export default function NewSmartListItem() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
           <OutlinedInput
+            id="name-input"
             label="Name"
             name="name"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={""}
           />
 
@@ -173,8 +177,16 @@ export default function NewSmartListItem() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="url">Url [Optional]</InputLabel>
-          <OutlinedInput label="Url" name="url" readOnly={!inputsEnabled} />
+          <InputLabel htmlFor="url-input" id="url">
+            Url [Optional]
+          </InputLabel>
+          <OutlinedInput
+            id="url-input"
+            label="Url"
+            name="url"
+            readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
+          />
           <FieldError actionResult={actionData} fieldName="/url" />
         </FormControl>
       </SectionCard>

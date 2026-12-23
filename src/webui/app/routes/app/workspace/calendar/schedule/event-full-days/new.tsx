@@ -167,16 +167,30 @@ export default function ScheduleEventFullDaysNew() {
           />
         </FormControl>
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
-          <OutlinedInput label="name" name="name" readOnly={!inputsEnabled} />
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
+          <OutlinedInput
+            id="name-input"
+            label="name"
+            name="name"
+            readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
+          />
           <FieldError actionResult={actionData} fieldName="/name" />
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="startDate" shrink margin="dense">
+          <InputLabel
+            htmlFor="startDate-input"
+            id="startDate"
+            shrink
+            margin="dense"
+          >
             Start Date
           </InputLabel>
           <OutlinedInput
+            id="startDate-input"
             type="date"
             notched
             label="startDate"
@@ -215,14 +229,21 @@ export default function ScheduleEventFullDaysNew() {
           </ButtonGroup>
 
           <FormControl fullWidth>
-            <InputLabel id="durationDays" shrink margin="dense">
+            <InputLabel
+              htmlFor="durationDays-input"
+              id="durationDays"
+              shrink
+              margin="dense"
+            >
               Duration (Days)
             </InputLabel>
             <OutlinedInput
+              id="durationDays-input"
               type="number"
               label="Duration (Days)"
               name="durationDays"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               value={durationDays}
               onChange={(e) => setDurationDays(parseInt(e.target.value, 10))}
             />

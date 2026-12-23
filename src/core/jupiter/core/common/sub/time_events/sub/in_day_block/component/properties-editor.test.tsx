@@ -76,4 +76,21 @@ describe("TimeEventInDayBlockPropertiesEditor", () => {
     await user.click(screen.getAllByRole("button", { name: "15m" })[1]);
     expect(input("bufferBeforeMins").value).toBe("15");
   });
+
+  it("turns the fields off, the start time among them, when inputs are off", async () => {
+    renderWithProviders(
+      <TimeEventInDayBlockPropertiesEditor
+        title="Properties"
+        name="Stand-up"
+        inDayBlock={anInDayBlock()}
+        timezone={"UTC" as Timezone}
+        inputsEnabled={false}
+        topLevelInfo={makeTopLevelInfo()}
+      />,
+    );
+
+    await screen.findByText("Properties");
+    expect(screen.getByLabelText("Start Date")).toBeDisabled();
+    expect(screen.getByLabelText("Start Time")).toBeDisabled();
+  });
 });

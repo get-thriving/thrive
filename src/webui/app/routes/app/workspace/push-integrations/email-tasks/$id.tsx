@@ -271,69 +271,93 @@ export default function EmailTask() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="fromAddress">From Address</InputLabel>
+          <InputLabel htmlFor="fromAddress-input" id="fromAddress">
+            From Address
+          </InputLabel>
           <OutlinedInput
+            id="fromAddress-input"
             label="From Address"
             name="fromAddress"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={loaderData.emailTask.from_address}
           />
           <FieldError actionResult={actionData} fieldName="/from_address" />
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="fromName">From Name</InputLabel>
+          <InputLabel htmlFor="fromName-input" id="fromName">
+            From Name
+          </InputLabel>
           <OutlinedInput
+            id="fromName-input"
             label="From Name"
             name="fromName"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={loaderData.emailTask.from_name}
           />
           <FieldError actionResult={actionData} fieldName="/from_name" />
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="toAddress">To Address</InputLabel>
+          <InputLabel htmlFor="toAddress-input" id="toAddress">
+            To Address
+          </InputLabel>
           <OutlinedInput
+            id="toAddress-input"
             label="To Address"
             name="toAddress"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={loaderData.emailTask.to_address}
           />
           <FieldError actionResult={actionData} fieldName="/to_address" />
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="subject">Subject</InputLabel>
+          <InputLabel htmlFor="subject-input" id="subject">
+            Subject
+          </InputLabel>
           <OutlinedInput
+            id="subject-input"
             label="Subject"
             name="subject"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={loaderData.emailTask.subject}
           />
           <FieldError actionResult={actionData} fieldName="/subject" />
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="body">Body</InputLabel>
+          <InputLabel htmlFor="body-input" id="body">
+            Body
+          </InputLabel>
           <OutlinedInput
+            id="body-input"
             multiline
             minRows={2}
             maxRows={4}
             label="Body"
             name="body"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={loaderData.emailTask.body}
           />
           <FieldError actionResult={actionData} fieldName="/body" />
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="generationName">Generation Name</InputLabel>
+          <InputLabel htmlFor="generationName-input" id="generationName">
+            Generation Name
+          </InputLabel>
           <OutlinedInput
+            id="generationName-input"
             label="Generation Name"
             name="generationName"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={loaderData.emailTask.generation_extra_info?.name}
           />
           <FieldError actionResult={actionData} fieldName="/generation_name" />
@@ -345,6 +369,7 @@ export default function EmailTask() {
             labelId="generationStatus"
             name="generationStatus"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={
               loaderData.emailTask.generation_extra_info?.status ||
               InboxTaskStatus.NOT_STARTED
@@ -392,10 +417,15 @@ export default function EmailTask() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="generationActionableDate" shrink>
+          <InputLabel
+            htmlFor="generationActionableDate-input"
+            id="generationActionableDate"
+            shrink
+          >
             Generation Actionable From
           </InputLabel>
           <OutlinedInput
+            id="generationActionableDate-input"
             type="date"
             notched
             label="generationActionableDate"
@@ -418,10 +448,15 @@ export default function EmailTask() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="generationDueDate" shrink>
+          <InputLabel
+            htmlFor="generationDueDate-input"
+            id="generationDueDate"
+            shrink
+          >
             Generation Due At
           </InputLabel>
           <OutlinedInput
+            id="generationDueDate-input"
             type="date"
             notched
             label="generationDueDate"

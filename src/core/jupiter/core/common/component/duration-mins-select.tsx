@@ -65,6 +65,7 @@ export function DurationMinsSelect(props: DurationMinsSelectProps) {
           label={label}
           name={props.name}
           readOnly={!props.inputsEnabled}
+          disabled={!props.inputsEnabled}
           value={props.value ?? ""}
           onChange={(e) => {
             const parsed = parseInt(e.target.value, 10);

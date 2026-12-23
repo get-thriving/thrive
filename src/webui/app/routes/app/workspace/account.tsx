@@ -426,8 +426,11 @@ export default function Account() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="emailAddress">Your Email Address</InputLabel>
+          <InputLabel htmlFor="emailAddress-input" id="emailAddress">
+            Your Email Address
+          </InputLabel>
           <OutlinedInput
+            id="emailAddress-input"
             type="email"
             autoComplete="email"
             label="Your Email Address"

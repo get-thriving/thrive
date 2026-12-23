@@ -164,11 +164,15 @@ export default function BigPlanMilestoneView() {
       >
         <Stack direction="row" spacing={1.25}>
           <FormControl sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="Name"
               name="name"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               defaultValue={milestone.name}
             />
             <FieldError actionResult={actionData} fieldName="/name" />
@@ -177,7 +181,7 @@ export default function BigPlanMilestoneView() {
         </Stack>
 
         <FormControl fullWidth>
-          <InputLabel id="date" shrink margin="dense">
+          <InputLabel htmlFor="date-input" id="date" shrink margin="dense">
             Date
           </InputLabel>
           <DateInputWithSuggestions

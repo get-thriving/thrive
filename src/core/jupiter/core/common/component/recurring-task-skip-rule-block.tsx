@@ -209,19 +209,25 @@ export function RecurringTaskSkipRuleBlock(
       {editingInfo.theType === SkipRuleType.EVERY && (
         <Stack spacing={1.25} useFlexGap direction="row">
           <FormControl fullWidth>
-            <InputLabel>Every N</InputLabel>
+            <InputLabel htmlFor={`${props.name}-every-n`}>Every N</InputLabel>
             <OutlinedInput
+              id={`${props.name}-every-n`}
               label="Every N"
               readOnly={!props.inputsEnabled}
+              disabled={!props.inputsEnabled}
               value={editingInfo.n}
               onChange={(event) => handleChangeEveryNewN(event.target.value)}
             />
           </FormControl>
           <FormControl fullWidth>
-            <InputLabel>Shift by K</InputLabel>
+            <InputLabel htmlFor={`${props.name}-shift-by-k`}>
+              Shift by K
+            </InputLabel>
             <OutlinedInput
+              id={`${props.name}-shift-by-k`}
               label="Shift by K"
               readOnly={!props.inputsEnabled}
+              disabled={!props.inputsEnabled}
               value={editingInfo.k || ""}
               onChange={(event) => handleChangeEveryNewK(event.target.value)}
             />

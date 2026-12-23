@@ -225,8 +225,11 @@ export default function DirFolderSettings() {
             </Typography>
           )}
           <FormControl fullWidth>
-            <InputLabel id="docs-dir-settings-name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="docs-dir-settings-name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="Name"
               name="name"
               defaultValue={loaderData.dir.name}

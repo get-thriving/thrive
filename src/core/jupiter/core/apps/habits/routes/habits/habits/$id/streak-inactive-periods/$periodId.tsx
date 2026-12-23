@@ -179,6 +179,7 @@ export default function StreakInactivePeriodView() {
             label="Name"
             required
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={period.name}
           />
           <FieldError actionResult={actionData} fieldName="/name" />
@@ -196,6 +197,7 @@ export default function StreakInactivePeriodView() {
             notched
             required
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={period.start_date}
           />
           <FieldError actionResult={actionData} fieldName="/start_date" />
@@ -213,6 +215,7 @@ export default function StreakInactivePeriodView() {
             notched
             required
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={period.end_date}
           />
           <FieldError actionResult={actionData} fieldName="/end_date" />

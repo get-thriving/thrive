@@ -139,7 +139,9 @@ export default function AccountPassword() {
 
         {hasLocal && (
           <FormControl fullWidth>
-            <InputLabel id="currentPassword">Current Password</InputLabel>
+            <InputLabel htmlFor="currentPassword" id="currentPassword">
+              Current Password
+            </InputLabel>
             <Password
               label="Current Password"
               name="currentPassword"
@@ -154,7 +156,9 @@ export default function AccountPassword() {
         )}
 
         <FormControl fullWidth>
-          <InputLabel id="newPassword">New Password</InputLabel>
+          <InputLabel htmlFor="newPassword" id="newPassword">
+            New Password
+          </InputLabel>
           <Password
             label="newPassword"
             name="newPassword"
@@ -165,7 +169,9 @@ export default function AccountPassword() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="newPasswordRepeat">New Password Repeat</InputLabel>
+          <InputLabel htmlFor="newPasswordRepeat" id="newPasswordRepeat">
+            New Password Repeat
+          </InputLabel>
           <Password
             label="New Password Repeat"
             name="newPasswordRepeat"

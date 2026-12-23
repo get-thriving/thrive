@@ -165,7 +165,9 @@ export default function HomeTabDetails() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="icon">Icon</InputLabel>
+          <InputLabel htmlFor="icon-input" id="icon">
+            Icon
+          </InputLabel>
           <IconSelector
             readOnly={!inputsEnabled}
             defaultIcon={loaderData.tab.icon}

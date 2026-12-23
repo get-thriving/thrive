@@ -323,11 +323,15 @@ export default function BigPlanInboxTaskEdit() {
         <Stack spacing={1.25} useFlexGap>
           <Box sx={{ display: "flex", flexDirection: "row", gap: "0.25rem" }}>
             <FormControl sx={{ flexGrow: 3 }}>
-              <InputLabel id="name">Name</InputLabel>
+              <InputLabel htmlFor="name-input" id="name">
+                Name
+              </InputLabel>
               <OutlinedInput
+                id="name-input"
                 label="Name"
                 name="name"
                 readOnly={!inputsEnabled}
+                disabled={!inputsEnabled}
                 defaultValue={inboxTask.name}
               />
               <FieldError actionResult={actionData} fieldName="/name" />
@@ -350,10 +354,11 @@ export default function BigPlanInboxTaskEdit() {
             </FormControl>
 
             <FormControl fullWidth>
-              <InputLabel id="bigPlan" shrink>
+              <InputLabel id="bigPlan" htmlFor="bigPlan-input" shrink>
                 Big Plan
               </InputLabel>
               <OutlinedInput
+                id="bigPlan-input"
                 label="Big Plan"
                 readOnly
                 value={loaderData.info.big_plan?.name ?? "Unknown"}
@@ -382,7 +387,11 @@ export default function BigPlanInboxTaskEdit() {
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel id="actionableDate" shrink>
+            <InputLabel
+              htmlFor="actionableDate-input"
+              id="actionableDate"
+              shrink
+            >
               Actionable From [Optional]
             </InputLabel>
             <DateInputWithSuggestions
@@ -404,7 +413,12 @@ export default function BigPlanInboxTaskEdit() {
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel id="dueDate" shrink margin="dense">
+            <InputLabel
+              htmlFor="dueDate-input"
+              id="dueDate"
+              shrink
+              margin="dense"
+            >
               Due At [Optional]
             </InputLabel>
             <DateInputWithSuggestions

@@ -376,8 +376,11 @@ export default function MetricDetails() {
       >
         <Stack direction={isBigScreen ? "row" : "column"} spacing={1.25}>
           <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="Name"
               name="name"
               readOnly={!inputsEnabled}
@@ -414,7 +417,9 @@ export default function MetricDetails() {
         </Stack>
 
         <FormControl fullWidth>
-          <InputLabel id="icon">Icon</InputLabel>
+          <InputLabel htmlFor="icon-input" id="icon">
+            Icon
+          </InputLabel>
           <IconSelector
             readOnly={!inputsEnabled}
             defaultIcon={loaderData.metric.icon}

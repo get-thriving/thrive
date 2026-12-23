@@ -145,10 +145,22 @@ export function SchedulingParamsBlock(props: SchedulingParamsBlockProps) {
           />
 
           <FormControl sx={{ minWidth: "8rem" }}>
-            <InputLabel id="schedulingEventCount" shrink margin="dense">
+            <InputLabel
+              htmlFor={`${constructFieldName(
+                props.namePrefix,
+                "schedulingEventCount",
+              )}-input`}
+              id="schedulingEventCount"
+              shrink
+              margin="dense"
+            >
               Event Count
             </InputLabel>
             <OutlinedInput
+              id={`${constructFieldName(
+                props.namePrefix,
+                "schedulingEventCount",
+              )}-input`}
               label="Event Count"
               name={constructFieldName(
                 props.namePrefix,
@@ -160,6 +172,7 @@ export function SchedulingParamsBlock(props: SchedulingParamsBlockProps) {
                 max: MAX_SCHEDULING_EVENT_COUNT,
               }}
               readOnly={!props.inputsEnabled}
+              disabled={!props.inputsEnabled}
               value={eventCount ?? ""}
               onChange={(e) => {
                 const parsed = parseInt(e.target.value, 10);

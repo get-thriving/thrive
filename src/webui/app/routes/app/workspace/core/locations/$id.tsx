@@ -202,12 +202,16 @@ export default function LocationDetail() {
       >
         <Stack direction="row" spacing={1.25}>
           <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="Name"
               name="name"
               defaultValue={location.name}
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
             />
             <FieldError actionResult={actionData} fieldName="/name/value" />
             <FieldError actionResult={actionData} fieldName="/name" />
@@ -223,12 +227,16 @@ export default function LocationDetail() {
           </FormControl>
         </Stack>
         <FormControl fullWidth>
-          <InputLabel id="addressLine">Address</InputLabel>
+          <InputLabel htmlFor="addressLine-input" id="addressLine">
+            Address
+          </InputLabel>
           <OutlinedInput
+            id="addressLine-input"
             label="Address"
             name="addressLine"
             defaultValue={location.address_line ?? ""}
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
           />
           <FieldError
             actionResult={actionData}
@@ -236,37 +244,49 @@ export default function LocationDetail() {
           />
         </FormControl>
         <FormControl fullWidth>
-          <InputLabel id="country">Country</InputLabel>
+          <InputLabel htmlFor="country-input" id="country">
+            Country
+          </InputLabel>
           <OutlinedInput
+            id="country-input"
             label="Country"
             name="country"
             defaultValue={location.country ?? ""}
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             inputProps={{ maxLength: 2 }}
           />
           <FieldError actionResult={actionData} fieldName="/country/value" />
         </FormControl>
         <Stack direction="row" spacing={1.25}>
           <FormControl fullWidth>
-            <InputLabel id="latitude">Latitude</InputLabel>
+            <InputLabel htmlFor="latitude-input" id="latitude">
+              Latitude
+            </InputLabel>
             <OutlinedInput
+              id="latitude-input"
               label="Latitude"
               name="latitude"
               type="number"
               defaultValue={gps?.latitude ?? ""}
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               inputProps={{ step: "any" }}
             />
             <FieldError actionResult={actionData} fieldName="/gps/value" />
           </FormControl>
           <FormControl fullWidth>
-            <InputLabel id="longitude">Longitude</InputLabel>
+            <InputLabel htmlFor="longitude-input" id="longitude">
+              Longitude
+            </InputLabel>
             <OutlinedInput
+              id="longitude-input"
               label="Longitude"
               name="longitude"
               type="number"
               defaultValue={gps?.longitude ?? ""}
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               inputProps={{ step: "any" }}
             />
           </FormControl>

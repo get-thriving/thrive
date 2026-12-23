@@ -51,6 +51,7 @@ export function DateInputWithSuggestions(props: DateInputWithSuggestionsProps) {
       }}
     >
       <OutlinedInput
+        id={`${props.name}-input`}
         type="date"
         label={props.label}
         readOnly={!props.inputsEnabled}

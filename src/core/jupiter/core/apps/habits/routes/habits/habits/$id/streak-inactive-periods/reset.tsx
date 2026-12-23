@@ -116,6 +116,7 @@ export default function StreakInactivePeriodReset() {
             label="Name"
             required
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
           />
           <FieldError actionResult={actionData} fieldName="/name" />
         </FormControl>

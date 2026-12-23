@@ -125,8 +125,14 @@ export function PublishPanel(props: PublishPanelProps) {
           </Typography>
 
           <FormControl fullWidth>
-            <InputLabel id={`${sectionId}-public-url`}>Public URL</InputLabel>
+            <InputLabel
+              htmlFor="publicUrl-input"
+              id={`${sectionId}-public-url`}
+            >
+              Public URL
+            </InputLabel>
             <OutlinedInput
+              id="publicUrl-input"
               label="Public URL"
               name="publicUrl"
               readOnly

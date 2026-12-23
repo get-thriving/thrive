@@ -182,7 +182,9 @@ export default function CollaborationInvite() {
             }}
           >
             <FormControl sx={{ flexGrow: 1, minWidth: "8rem" }}>
-              <InputLabel id="entity-type">Entity Type</InputLabel>
+              <InputLabel htmlFor="entity-type" id="entity-type">
+                Entity Type
+              </InputLabel>
               <OutlinedInput
                 label="Entity Type"
                 id="entity-type"
@@ -193,7 +195,9 @@ export default function CollaborationInvite() {
             </FormControl>
 
             <FormControl fullWidth sx={{ flexGrow: 3 }}>
-              <InputLabel id="entity-name">Entity</InputLabel>
+              <InputLabel htmlFor="entity-name" id="entity-name">
+                Entity
+              </InputLabel>
               <OutlinedInput
                 label="Entity"
                 id="entity-name"
@@ -218,7 +222,9 @@ export default function CollaborationInvite() {
           </Stack>
 
           <FormControl fullWidth>
-            <InputLabel id="owner">Owner</InputLabel>
+            <InputLabel htmlFor="owner" id="owner">
+              Owner
+            </InputLabel>
             <OutlinedInput
               label="Owner"
               id="owner"

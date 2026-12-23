@@ -448,11 +448,13 @@ export default function JournalsSettings() {
                     return (
                       <FormControl fullWidth key={period}>
                         <InputLabel
+                          htmlFor={`${`generationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}-input`}
                           id={`generationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}
                         >
                           For {periodName(period)}
                         </InputLabel>
                         <OutlinedInput
+                          id={`${`generationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}-input`}
                           name={`generationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}
                           label={`For ${periodName(period)}`}
                           disabled={!inputsEnabled}

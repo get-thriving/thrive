@@ -94,10 +94,11 @@ export function MetricEntryEditor(props: MetricEntryEditorProps) {
       </Stack>
 
       <FormControl fullWidth>
-        <InputLabel id="collectionTime" shrink>
+        <InputLabel htmlFor="collectionTime-input" id="collectionTime" shrink>
           Collection Time
         </InputLabel>
         <OutlinedInput
+          id="collectionTime-input"
           type="date"
           notched
           label="collectionTime"
@@ -118,13 +119,17 @@ export function MetricEntryEditor(props: MetricEntryEditorProps) {
       </FormControl>
 
       <FormControl fullWidth>
-        <InputLabel id="value">Value</InputLabel>
+        <InputLabel htmlFor="value-input" id="value">
+          Value
+        </InputLabel>
         <OutlinedInput
+          id="value-input"
           type="number"
           inputProps={{ step: "any" }}
           label="Value"
           name="value"
           readOnly={!props.inputsEnabled}
+          disabled={!props.inputsEnabled}
           defaultValue={metricEntry.value}
         />
         <FieldError actionResult={props.actionResult} fieldName="/value" />

@@ -214,14 +214,18 @@ export default function EmailVerificationVerify() {
           )}
 
           <FormControl fullWidth>
-            <InputLabel id="code">Verification Code</InputLabel>
+            <InputLabel htmlFor="code-input" id="code">
+              Verification Code
+            </InputLabel>
             <OutlinedInput
+              id="code-input"
               label="Verification Code"
               name="code"
               type="text"
               inputMode="numeric"
               autoComplete="one-time-code"
               readOnly={!verifyInputsEnabled}
+              disabled={!verifyInputsEnabled}
               defaultValue={""}
             />
             <FieldError actionResult={actionData} fieldName="/code" />

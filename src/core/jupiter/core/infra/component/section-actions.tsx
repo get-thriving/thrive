@@ -1170,6 +1170,7 @@ function FilterFewOptionsCompactView<K>(props: FilterFewOptionsViewProps<K>) {
         }
         sx={dense ? BAR_INPUT_SX : undefined}
         readOnly={!props.inputsEnabled}
+        disabled={!props.inputsEnabled}
         value={selectedIndex}
         onChange={(e) => {
           props.action.onSelect(realOptions[e.target.value as number].value);

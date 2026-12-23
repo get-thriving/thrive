@@ -161,6 +161,7 @@ export default function ResetPassword() {
               type="email"
               autoComplete="email"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               defaultValue={""}
             />
             <FieldError actionResult={actionData} fieldName="/email_address" />
@@ -174,6 +175,7 @@ export default function ResetPassword() {
               type="text"
               autoComplete="off"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               defaultValue={""}
             />
             <FieldError actionResult={actionData} fieldName="/recovery_token" />

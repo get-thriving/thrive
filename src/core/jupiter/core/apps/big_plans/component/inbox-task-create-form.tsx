@@ -95,11 +95,15 @@ export function BigPlanInboxTaskCreateForm(
       >
         <Stack direction="row" spacing={1.25}>
           <FormControl fullWidth>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="Name"
               name="name"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               {...BetterFieldError({
                 actionResult: actionResult,
                 fieldName: "/name",
@@ -139,7 +143,7 @@ export function BigPlanInboxTaskCreateForm(
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="actionableDate" shrink>
+          <InputLabel htmlFor="actionableDate-input" id="actionableDate" shrink>
             Actionable From [Optional]
           </InputLabel>
           <DateInputWithSuggestions
@@ -165,7 +169,7 @@ export function BigPlanInboxTaskCreateForm(
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="dueDate" shrink>
+          <InputLabel htmlFor="dueDate-input" id="dueDate" shrink>
             Due At [Optional]
           </InputLabel>
           <DateInputWithSuggestions

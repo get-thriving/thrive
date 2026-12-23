@@ -150,8 +150,14 @@ export function ChoreStackPropertiesEditor(
           value={props.choreStack.ref_id}
         />
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
+          <InputLabel
+            htmlFor={`${constructFieldName(props.namePrefix, "name")}-input`}
+            id="name"
+          >
+            Name
+          </InputLabel>
           <OutlinedInput
+            id={`${constructFieldName(props.namePrefix, "name")}-input`}
             label="Name"
             name={constructFieldName(props.namePrefix, "name")}
             readOnly={!props.inputsEnabled}

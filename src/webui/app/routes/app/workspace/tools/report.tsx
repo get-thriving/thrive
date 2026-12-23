@@ -164,10 +164,11 @@ export default function Report() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="today" shrink>
+          <InputLabel htmlFor="today-input" id="today" shrink>
             Today
           </InputLabel>
           <OutlinedInput
+            id="today-input"
             type="date"
             notched
             label="Today"

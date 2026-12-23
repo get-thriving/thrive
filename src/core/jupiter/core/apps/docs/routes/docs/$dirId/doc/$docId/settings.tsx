@@ -241,12 +241,16 @@ export default function DocSettings() {
             </Typography>
           )}
           <FormControl fullWidth>
-            <InputLabel id="docs-doc-settings-name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="docs-doc-settings-name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="Name"
               name="name"
               defaultValue={loaderData.doc.name}
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               inputProps={{
                 "aria-labelledby": "docs-doc-settings-name",
               }}

@@ -235,11 +235,15 @@ export default function ScheduleExportViewOne() {
           useFlexGap
         >
           <FormControl fullWidth={!isBigScreen} sx={{ flexGrow: 1 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="name"
               name="name"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               defaultValue={loaderData.scheduleExport.name}
             />
             <FieldError actionResult={actionData} fieldName="/name" />
@@ -276,10 +280,14 @@ export default function ScheduleExportViewOne() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="externalCalendarUrl">
+          <InputLabel
+            htmlFor="externalCalendarUrl-input"
+            id="externalCalendarUrl"
+          >
             External Calendar URL
           </InputLabel>
           <OutlinedInput
+            id="externalCalendarUrl-input"
             label="External Calendar URL"
             name="externalCalendarUrl"
             readOnly

@@ -188,53 +188,69 @@ export default function NewLocation() {
           </FormControl>
         </Stack>
         <FormControl fullWidth>
-          <InputLabel id="addressLine">Address</InputLabel>
+          <InputLabel htmlFor="addressLine-input" id="addressLine">
+            Address
+          </InputLabel>
           <OutlinedInput
+            id="addressLine-input"
             label="Address"
             name="addressLine"
             value={addressLine}
             onChange={(event) => setAddressLine(event.target.value)}
             inputRef={addressLineRef}
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
           />
           <FieldError actionResult={actionData} fieldName="/address_line" />
         </FormControl>
         <FormControl fullWidth>
-          <InputLabel id="country">Country</InputLabel>
+          <InputLabel htmlFor="country-input" id="country">
+            Country
+          </InputLabel>
           <OutlinedInput
+            id="country-input"
             label="Country"
             name="country"
             value={country}
             onChange={(event) => setCountry(event.target.value)}
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             inputProps={{ maxLength: 2 }}
           />
           <FieldError actionResult={actionData} fieldName="/country" />
         </FormControl>
         <Stack direction="row" spacing={1.25}>
           <FormControl fullWidth>
-            <InputLabel id="latitude">Latitude</InputLabel>
+            <InputLabel htmlFor="latitude-input" id="latitude">
+              Latitude
+            </InputLabel>
             <OutlinedInput
+              id="latitude-input"
               label="Latitude"
               name="latitude"
               type="number"
               value={latitude}
               onChange={(event) => setLatitude(event.target.value)}
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               inputProps={{ step: "any" }}
             />
             <FieldError actionResult={actionData} fieldName="/gps/latitude" />
             <FieldError actionResult={actionData} fieldName="/gps" />
           </FormControl>
           <FormControl fullWidth>
-            <InputLabel id="longitude">Longitude</InputLabel>
+            <InputLabel htmlFor="longitude-input" id="longitude">
+              Longitude
+            </InputLabel>
             <OutlinedInput
+              id="longitude-input"
               label="Longitude"
               name="longitude"
               type="number"
               value={longitude}
               onChange={(event) => setLongitude(event.target.value)}
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               inputProps={{ step: "any" }}
             />
             <FieldError actionResult={actionData} fieldName="/gps/longitude" />

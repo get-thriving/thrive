@@ -193,7 +193,7 @@ export default function AdminInvite() {
             </Typography>
 
             <FormControl fullWidth sx={{ marginTop: "0.5rem" }}>
-              <InputLabel id="invite-link-label" shrink>
+              <InputLabel htmlFor="invite-link" id="invite-link-label" shrink>
                 Invite link
               </InputLabel>
               <OutlinedInput

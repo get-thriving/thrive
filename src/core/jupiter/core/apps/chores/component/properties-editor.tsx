@@ -186,8 +186,14 @@ export function ChorePropertiesEditor(props: ChorePropertiesEditorProps) {
           sx={{ flexWrap: "nowrap" }}
         >
           <FormControl sx={{ flex: "1 1 0", minWidth: 0 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel
+              htmlFor={`${constructFieldName(props.namePrefix, "name")}-input`}
+              id="name"
+            >
+              Name
+            </InputLabel>
             <OutlinedInput
+              id={`${constructFieldName(props.namePrefix, "name")}-input`}
               label="Name"
               name={constructFieldName(props.namePrefix, "name")}
               readOnly={!props.inputsEnabled}
@@ -389,10 +395,15 @@ export function ChorePropertiesEditor(props: ChorePropertiesEditorProps) {
 
         <Stack spacing={1.25} direction={isBigScreen ? "row" : "column"}>
           <FormControl fullWidth>
-            <InputLabel id="startAtDate" shrink>
+            <InputLabel
+              htmlFor={`${constructFieldName(props.namePrefix, "startAtDate")}-input`}
+              id="startAtDate"
+              shrink
+            >
               Start At Date [Optional]
             </InputLabel>
             <OutlinedInput
+              id={`${constructFieldName(props.namePrefix, "startAtDate")}-input`}
               type="date"
               notched
               label="startAtDate"
@@ -414,10 +425,15 @@ export function ChorePropertiesEditor(props: ChorePropertiesEditorProps) {
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel id="endAtDate" shrink>
+            <InputLabel
+              htmlFor={`${constructFieldName(props.namePrefix, "endAtDate")}-input`}
+              id="endAtDate"
+              shrink
+            >
               End At Date [Optional]
             </InputLabel>
             <OutlinedInput
+              id={`${constructFieldName(props.namePrefix, "endAtDate")}-input`}
               type="date"
               notched
               label="endAtDate"

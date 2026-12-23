@@ -286,8 +286,11 @@ export default function ScheduleStreamViewOne() {
         {loaderData.scheduleStream.source ===
           ScheduleStreamSource.EXTERNAL_ICAL && (
           <FormControl fullWidth>
-            <InputLabel id="sourceIcalUrl">Source iCal URL</InputLabel>
+            <InputLabel htmlFor="sourceIcalUrl-input" id="sourceIcalUrl">
+              Source iCal URL
+            </InputLabel>
             <OutlinedInput
+              id="sourceIcalUrl-input"
               label="sourceIcalUrl"
               name="sourceIcalUrl"
               defaultValue={loaderData.scheduleStream.source_ical_url!}
@@ -302,8 +305,11 @@ export default function ScheduleStreamViewOne() {
           useFlexGap
         >
           <FormControl fullWidth={!isBigScreen} sx={{ flexGrow: 1 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="name"
               name="name"
               readOnly={!inputsEnabled || !corePropertyEditable}

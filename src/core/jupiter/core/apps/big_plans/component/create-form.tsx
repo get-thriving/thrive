@@ -137,8 +137,16 @@ export function BigPlanCreateForm(props: BigPlanCreateFormProps) {
       >
         <Stack direction="row" useFlexGap spacing={1}>
           <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
-            <OutlinedInput label="Name" name="name" readOnly={!inputsEnabled} />
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
+            <OutlinedInput
+              id="name-input"
+              label="Name"
+              name="name"
+              readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
+            />
             <FieldError actionResult={actionResult} fieldName="/name" />
           </FormControl>
 
@@ -217,7 +225,12 @@ export function BigPlanCreateForm(props: BigPlanCreateFormProps) {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="actionableDate" shrink margin="dense">
+          <InputLabel
+            htmlFor="actionableDate-input"
+            id="actionableDate"
+            shrink
+            margin="dense"
+          >
             Actionable From [Optional]
           </InputLabel>
           <DateInputWithSuggestions
@@ -238,7 +251,12 @@ export function BigPlanCreateForm(props: BigPlanCreateFormProps) {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="dueDate" shrink margin="dense">
+          <InputLabel
+            htmlFor="dueDate-input"
+            id="dueDate"
+            shrink
+            margin="dense"
+          >
             Due Date [Optional]
           </InputLabel>
           <DateInputWithSuggestions

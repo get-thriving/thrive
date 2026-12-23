@@ -117,11 +117,15 @@ export function ChoreCreateForm(props: ChoreCreateFormProps) {
       >
         <Stack direction="row" useFlexGap spacing={1}>
           <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="Name"
               name="name"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               defaultValue={""}
             />
             <FieldError actionResult={actionResult} fieldName="/name" />
@@ -229,10 +233,11 @@ export function ChoreCreateForm(props: ChoreCreateFormProps) {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="startAtDate" shrink>
+          <InputLabel htmlFor="startAtDate-input" id="startAtDate" shrink>
             Start At date [Optional]
           </InputLabel>
           <OutlinedInput
+            id="startAtDate-input"
             type="date"
             notched
             label="startAtDate"
@@ -244,10 +249,11 @@ export function ChoreCreateForm(props: ChoreCreateFormProps) {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="endAtDate" shrink>
+          <InputLabel htmlFor="endAtDate-input" id="endAtDate" shrink>
             End At Date [Optional]
           </InputLabel>
           <OutlinedInput
+            id="endAtDate-input"
             type="date"
             notched
             label="endAtDate"
@@ -263,6 +269,7 @@ export function ChoreCreateForm(props: ChoreCreateFormProps) {
             <FormControl fullWidth>
               <InputLabel id="timePlanActivityKind">Activity Kind</InputLabel>
               <TimePlanActivitKindSelect
+                labelId="timePlanActivityKind"
                 name="timePlanActivityKind"
                 defaultValue={TimePlanActivityKind.FINISH}
                 inputsEnabled={inputsEnabled}
@@ -278,6 +285,7 @@ export function ChoreCreateForm(props: ChoreCreateFormProps) {
                 Activity Feasability
               </InputLabel>
               <TimePlanActivityFeasabilitySelect
+                labelId="timePlanActivityFeasability"
                 name="timePlanActivityFeasability"
                 defaultValue={TimePlanActivityFeasability.NICE_TO_HAVE}
                 inputsEnabled={inputsEnabled}

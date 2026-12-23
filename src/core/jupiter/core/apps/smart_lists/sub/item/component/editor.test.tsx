@@ -37,7 +37,7 @@ describe("SmartListItemEditor", () => {
     const { user } = show(true);
 
     expect(await screen.findByText("Not a link")).toBeTruthy();
-    expect(input("name").value).toBe("Read Middlemarch");
+    expect(screen.getByLabelText("Name")).toHaveValue("Read Middlemarch");
     expect(input("url").value).toBe("https://books.example/middlemarch");
     expect(input("generic_tags_names").value).toBe("Health");
     expect(input("contacts_names").value).toBe("Grace");
@@ -53,8 +53,9 @@ describe("SmartListItemEditor", () => {
 
     await screen.findByText("Properties");
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
-    expect(input("name").readOnly).toBe(true);
-    expect(input("url").readOnly).toBe(true);
+    // Disabled, so they don't look as if they could be typed in.
+    expect(screen.getByLabelText("Name")).toBeDisabled();
+    expect(screen.getByLabelText("Url [Optional]")).toBeDisabled();
     expect(screen.getByRole("switch", { name: "Is Done" })).toBeDisabled();
   });
 });

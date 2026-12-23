@@ -70,8 +70,11 @@ export function TravelWishEditor(props: TravelWishEditorProps) {
       >
         <Stack direction="row" spacing={1}>
           <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="name"
               name="name"
               readOnly={!props.inputsEnabled}

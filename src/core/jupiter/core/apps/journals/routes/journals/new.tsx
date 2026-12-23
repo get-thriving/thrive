@@ -187,10 +187,16 @@ export default function NewJournal() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="rightNow" shrink margin="dense">
+          <InputLabel
+            htmlFor="rightNow-input"
+            id="rightNow"
+            shrink
+            margin="dense"
+          >
             The Date
           </InputLabel>
           <OutlinedInput
+            id="rightNow-input"
             type="date"
             notched
             label="rightNow"

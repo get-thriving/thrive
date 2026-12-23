@@ -184,7 +184,9 @@ export default function CollaborationRequestToMe() {
         <Stack spacing={1.25} useFlexGap>
           <Stack direction="row" useFlexGap spacing={1}>
             <FormControl sx={{ flexGrow: 1, minWidth: "8rem" }}>
-              <InputLabel id="entity-type">Entity Type</InputLabel>
+              <InputLabel htmlFor="entity-type" id="entity-type">
+                Entity Type
+              </InputLabel>
               <OutlinedInput
                 label="Entity Type"
                 id="entity-type"
@@ -195,7 +197,9 @@ export default function CollaborationRequestToMe() {
             </FormControl>
 
             <FormControl fullWidth sx={{ flexGrow: 3 }}>
-              <InputLabel id="entity-name">Entity</InputLabel>
+              <InputLabel htmlFor="entity-name" id="entity-name">
+                Entity
+              </InputLabel>
               <OutlinedInput
                 label="Entity"
                 id="entity-name"
@@ -207,7 +211,9 @@ export default function CollaborationRequestToMe() {
           </Stack>
 
           <FormControl fullWidth>
-            <InputLabel id="requester">User</InputLabel>
+            <InputLabel htmlFor="requester" id="requester">
+              User
+            </InputLabel>
             <OutlinedInput
               label="User"
               id="requester"
@@ -228,7 +234,9 @@ export default function CollaborationRequestToMe() {
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel id="status">Status</InputLabel>
+            <InputLabel htmlFor="status" id="status">
+              Status
+            </InputLabel>
             <OutlinedInput
               label="Status"
               id="status"

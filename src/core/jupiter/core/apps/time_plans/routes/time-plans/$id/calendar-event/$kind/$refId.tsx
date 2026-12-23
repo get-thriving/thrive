@@ -484,8 +484,11 @@ function TimeEventInDayProperties({
     >
       <Box sx={{ display: "flex", flexDirection: "row", gap: "0.25rem" }}>
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
           <OutlinedInput
+            id="name-input"
             label="name"
             name="name"
             readOnly={true}
@@ -496,10 +499,16 @@ function TimeEventInDayProperties({
       </Box>
 
       <FormControl fullWidth>
-        <InputLabel id="startDate" shrink margin="dense">
+        <InputLabel
+          htmlFor="startDate-input"
+          id="startDate"
+          shrink
+          margin="dense"
+        >
           Start Date
         </InputLabel>
         <OutlinedInput
+          id="startDate-input"
           type="date"
           notched
           label="startDate"
@@ -511,10 +520,16 @@ function TimeEventInDayProperties({
       </FormControl>
 
       <FormControl fullWidth>
-        <InputLabel id="startTimeInDay" shrink margin="dense">
+        <InputLabel
+          htmlFor="startTimeInDay-input"
+          id="startTimeInDay"
+          shrink
+          margin="dense"
+        >
           Start Time
         </InputLabel>
         <OutlinedInput
+          id="startTimeInDay-input"
           type="time"
           label="startTimeInDay"
           name="startTimeInDay"
@@ -568,8 +583,11 @@ function TimeEventFullDaysProperties({
     >
       <Box sx={{ display: "flex", flexDirection: "row", gap: "0.25rem" }}>
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
           <OutlinedInput
+            id="name-input"
             label="name"
             name="name"
             readOnly={true}
@@ -583,10 +601,16 @@ function TimeEventFullDaysProperties({
       </Box>
 
       <FormControl fullWidth>
-        <InputLabel id="startDate" shrink margin="dense">
+        <InputLabel
+          htmlFor="startDate-input"
+          id="startDate"
+          shrink
+          margin="dense"
+        >
           Start Date
         </InputLabel>
         <OutlinedInput
+          id="startDate-input"
           type="date"
           notched
           label="startDate"
@@ -611,10 +635,16 @@ function TimeEventFullDaysProperties({
         </ButtonGroup>
 
         <FormControl fullWidth>
-          <InputLabel id="durationDays" shrink margin="dense">
+          <InputLabel
+            htmlFor="durationDays-input"
+            id="durationDays"
+            shrink
+            margin="dense"
+          >
             Duration (Days)
           </InputLabel>
           <OutlinedInput
+            id="durationDays-input"
             type="number"
             label="Duration (Days)"
             name="durationDays"

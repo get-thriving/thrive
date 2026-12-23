@@ -192,11 +192,15 @@ export default function OccasionView() {
       >
         <Stack direction={isBigScreen ? "row" : "column"} spacing={1}>
           <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="Name"
               name="name"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               defaultValue={occasion.name}
             />
             <FieldError actionResult={actionData} fieldName="/name" />

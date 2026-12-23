@@ -174,8 +174,14 @@ export function TodoTaskPropertiesEditor(props: TodoTaskPropertiesEditorProps) {
               value={props.todoTask.ref_id}
             />
             <FormControl fullWidth sx={{ flexGrow: 3 }}>
-              <InputLabel id="name">Name</InputLabel>
+              <InputLabel
+                htmlFor={`${constructFieldName(props.namePrefix, "name")}-input`}
+                id="name"
+              >
+                Name
+              </InputLabel>
               <OutlinedInput
+                id={`${constructFieldName(props.namePrefix, "name")}-input`}
                 label="name"
                 name={constructFieldName(props.namePrefix, "name")}
                 readOnly={!props.inputsEnabled}
@@ -328,7 +334,12 @@ export function TodoTaskPropertiesEditor(props: TodoTaskPropertiesEditorProps) {
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel id="actionableDate" shrink margin="dense">
+            <InputLabel
+              htmlFor={`${constructFieldName(props.namePrefix, "actionableDate")}-input`}
+              id="actionableDate"
+              shrink
+              margin="dense"
+            >
               Actionable From [Optional]
             </InputLabel>
             <DateInputWithSuggestions
@@ -347,7 +358,12 @@ export function TodoTaskPropertiesEditor(props: TodoTaskPropertiesEditorProps) {
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel id="dueDate" shrink margin="dense">
+            <InputLabel
+              htmlFor={`${constructFieldName(props.namePrefix, "dueDate")}-input`}
+              id="dueDate"
+              shrink
+              margin="dense"
+            >
               Due Date [Optional]
             </InputLabel>
             <DateInputWithSuggestions

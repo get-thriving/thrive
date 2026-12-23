@@ -107,10 +107,16 @@ export function TimePlanEditor(props: TimePlanEditorProps) {
         useFlexGap
       >
         <FormControl fullWidth={!isBigScreen}>
-          <InputLabel id="rightNow" shrink margin="dense">
+          <InputLabel
+            htmlFor="rightNow-input"
+            id="rightNow"
+            shrink
+            margin="dense"
+          >
             The Date
           </InputLabel>
           <OutlinedInput
+            id="rightNow-input"
             type="date"
             notched
             label="rightNow"

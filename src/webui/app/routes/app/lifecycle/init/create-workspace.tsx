@@ -188,11 +188,15 @@ export default function InitCreateWorkspace() {
           </Stack>
 
           <FormControl fullWidth>
-            <InputLabel id="workspaceName">Workspace Name</InputLabel>
+            <InputLabel htmlFor="workspaceName-input" id="workspaceName">
+              Workspace Name
+            </InputLabel>
             <OutlinedInput
+              id="workspaceName-input"
               label="Workspace Name"
               name="workspaceName"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               defaultValue={loaderData.defaultWorkspaceName}
             />
             <FieldError actionResult={actionData} fieldName="/name" />
@@ -206,13 +210,18 @@ export default function InitCreateWorkspace() {
             <AccordionDetails>
               <Stack spacing={1.25} useFlexGap>
                 <FormControl fullWidth>
-                  <InputLabel id="workspaceRootAspectName">
+                  <InputLabel
+                    htmlFor="workspaceRootAspectName-input"
+                    id="workspaceRootAspectName"
+                  >
                     Root Aspect Name
                   </InputLabel>
                   <OutlinedInput
+                    id="workspaceRootAspectName-input"
                     label="Root Aspect Name"
                     name="workspaceRootAspectName"
                     readOnly={!inputsEnabled}
+                    disabled={!inputsEnabled}
                     defaultValue={loaderData.defaultRootAspectName}
                   />
                   <FieldError
@@ -222,13 +231,18 @@ export default function InitCreateWorkspace() {
                 </FormControl>
 
                 <FormControl fullWidth>
-                  <InputLabel id="workspaceFirstScheduleStreamName">
+                  <InputLabel
+                    htmlFor="workspaceFirstScheduleStreamName-input"
+                    id="workspaceFirstScheduleStreamName"
+                  >
                     First Schedule Stream Name
                   </InputLabel>
                   <OutlinedInput
+                    id="workspaceFirstScheduleStreamName-input"
                     label="First Schedule Stream Name"
                     name="workspaceFirstScheduleStreamName"
                     readOnly={!inputsEnabled}
+                    disabled={!inputsEnabled}
                     defaultValue={loaderData.defaultFirstScheduleStreamName}
                   />
                   <FieldError

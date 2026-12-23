@@ -329,10 +329,11 @@ export default function TimePlanAddFromHabitInboxTasks() {
           direction={isBigScreen ? "row" : "column"}
         >
           <FormControl fullWidth>
-            <InputLabel id="rightNow" shrink>
+            <InputLabel htmlFor="rightNow-input" id="rightNow" shrink>
               Generation Date
             </InputLabel>
             <OutlinedInput
+              id="rightNow-input"
               type="date"
               notched
               label="Generation Date"

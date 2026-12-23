@@ -10,6 +10,8 @@ import { useEffect, useState } from "react";
 import { widgetDimensionName } from "#/core/home/sub/widget/root";
 
 interface WidgetDimensionSelectorProps {
+  /** The id of the label that names it. */
+  labelId?: string;
   name: string;
   value?: WidgetDimension;
   defaultValue?: WidgetDimension;
@@ -52,6 +54,7 @@ export function WidgetDimensionSelector(props: WidgetDimensionSelectorProps) {
   return (
     <>
       <Select
+        labelId={props.labelId}
         name={props.name}
         value={theDimension}
         disabled={!props.inputsEnabled}

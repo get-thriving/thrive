@@ -207,8 +207,11 @@ export default function MilestoneView() {
       >
         <Stack direction={isBigScreen ? "row" : "column"} spacing={1}>
           <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="name"
               name="name"
               readOnly={!inputsEnabled}
@@ -247,7 +250,7 @@ export default function MilestoneView() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="date" shrink margin="dense">
+          <InputLabel htmlFor="date-input" id="date" shrink margin="dense">
             Date
           </InputLabel>
           <DateInputWithSuggestions

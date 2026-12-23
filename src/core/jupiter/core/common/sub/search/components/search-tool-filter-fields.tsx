@@ -48,13 +48,17 @@ export function SearchToolFilterFields(props: SearchToolFilterFieldsProps) {
         spacing={1.25}
       >
         <FormControl fullWidth>
-          <InputLabel id="limit">Limit</InputLabel>
+          <InputLabel htmlFor="limit-input" id="limit">
+            Limit
+          </InputLabel>
           <OutlinedInput
+            id="limit-input"
             autoComplete="off"
             label="Limit"
             name="limit"
             type="number"
             readOnly={!props.inputsEnabled}
+            disabled={!props.inputsEnabled}
             value={props.searchLimit}
             onChange={(e) => props.setSearchLimit(e.target.value)}
           />
@@ -109,10 +113,15 @@ export function SearchToolFilterFields(props: SearchToolFilterFieldsProps) {
       >
         <Stack spacing={1.25} useFlexGap sx={{ flexGrow: 1 }}>
           <FormControl fullWidth>
-            <InputLabel id="filterCreatedTimeAfter" shrink>
+            <InputLabel
+              htmlFor="filterCreatedTimeAfter-input"
+              id="filterCreatedTimeAfter"
+              shrink
+            >
               Created After
             </InputLabel>
             <OutlinedInput
+              id="filterCreatedTimeAfter-input"
               autoComplete="off"
               type="date"
               notched
@@ -133,10 +142,15 @@ export function SearchToolFilterFields(props: SearchToolFilterFieldsProps) {
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel id="filterCreatedTimeBefore" shrink>
+            <InputLabel
+              htmlFor="filterCreatedTimeBefore-input"
+              id="filterCreatedTimeBefore"
+              shrink
+            >
               Created Before
             </InputLabel>
             <OutlinedInput
+              id="filterCreatedTimeBefore-input"
               autoComplete="off"
               type="date"
               notched
@@ -159,10 +173,15 @@ export function SearchToolFilterFields(props: SearchToolFilterFieldsProps) {
 
         <Stack spacing={1.25} useFlexGap sx={{ flexGrow: 1 }}>
           <FormControl fullWidth>
-            <InputLabel id="filterLastModifiedTimeAfter" shrink>
+            <InputLabel
+              htmlFor="filterLastModifiedTimeAfter-input"
+              id="filterLastModifiedTimeAfter"
+              shrink
+            >
               Last Modified After
             </InputLabel>
             <OutlinedInput
+              id="filterLastModifiedTimeAfter-input"
               autoComplete="off"
               type="date"
               notched
@@ -183,10 +202,15 @@ export function SearchToolFilterFields(props: SearchToolFilterFieldsProps) {
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel id="filterLastModifiedTimeBefore" shrink>
+            <InputLabel
+              htmlFor="filterLastModifiedTimeBefore-input"
+              id="filterLastModifiedTimeBefore"
+              shrink
+            >
               Last Modified Before
             </InputLabel>
             <OutlinedInput
+              id="filterLastModifiedTimeBefore-input"
               autoComplete="off"
               type="date"
               notched
@@ -209,10 +233,15 @@ export function SearchToolFilterFields(props: SearchToolFilterFieldsProps) {
 
         <Stack spacing={1.25} useFlexGap sx={{ flexGrow: 1 }}>
           <FormControl fullWidth>
-            <InputLabel id="filterArchivedTimeAfter" shrink>
+            <InputLabel
+              htmlFor="filterArchivedTimeAfter-input"
+              id="filterArchivedTimeAfter"
+              shrink
+            >
               Archived After
             </InputLabel>
             <OutlinedInput
+              id="filterArchivedTimeAfter-input"
               autoComplete="off"
               type="date"
               notched
@@ -233,10 +262,15 @@ export function SearchToolFilterFields(props: SearchToolFilterFieldsProps) {
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel id="filterArchivedTimeBefore" shrink>
+            <InputLabel
+              htmlFor="filterArchivedTimeBefore-input"
+              id="filterArchivedTimeBefore"
+              shrink
+            >
               Archived Before
             </InputLabel>
             <OutlinedInput
+              id="filterArchivedTimeBefore-input"
               autoComplete="off"
               type="date"
               notched

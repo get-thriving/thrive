@@ -176,7 +176,7 @@ screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
   gated by the license or open on purpose, Terraform sells what the code says and
   sets up the search index it uses, the Dockerfiles, CI and Sentry agree, every route
   has a label, every kind of entity that tags, notes and the like may hang off
-  declares that it owns them). A check like that goes
+  declares that it owns them, every form label is tied to the box it names). A check like that goes
   there, not next to a source file.
 
 ### Unit tests and coverage

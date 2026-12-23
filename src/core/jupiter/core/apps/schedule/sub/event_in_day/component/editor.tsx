@@ -146,8 +146,11 @@ export function ScheduleEventInDayEditor(props: ScheduleEventInDayEditorProps) {
         </FormControl>
 
         <FormControl fullWidth={!isBigScreen} sx={{ flexGrow: 1 }}>
-          <InputLabel id="name">Name</InputLabel>
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
           <OutlinedInput
+            id="name-input"
             label="name"
             name="name"
             readOnly={!editable}
@@ -217,10 +220,16 @@ export function ScheduleEventInDayEditor(props: ScheduleEventInDayEditorProps) {
           }}
         >
           <FormControl fullWidth>
-            <InputLabel id="startDate" shrink margin="dense">
+            <InputLabel
+              htmlFor="startDate-input"
+              id="startDate"
+              shrink
+              margin="dense"
+            >
               Start Date
             </InputLabel>
             <OutlinedInput
+              id="startDate-input"
               type="date"
               notched
               label="startDate"
@@ -238,10 +247,16 @@ export function ScheduleEventInDayEditor(props: ScheduleEventInDayEditorProps) {
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel id="startTimeInDay" shrink margin="dense">
+            <InputLabel
+              htmlFor="startTimeInDay-input"
+              id="startTimeInDay"
+              shrink
+              margin="dense"
+            >
               Start Time
             </InputLabel>
             <OutlinedInput
+              id="startTimeInDay-input"
               type="time"
               label="startTimeInDay"
               name="startTimeInDay"

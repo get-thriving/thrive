@@ -120,11 +120,15 @@ export function HabitCreateForm(props: HabitCreateFormProps) {
           sx={{ flexWrap: "nowrap" }}
         >
           <FormControl sx={{ flex: "1 1 0", minWidth: 0 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="Name"
               name="name"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               defaultValue={""}
             />
             <FieldError actionResult={actionResult} fieldName="/name" />
@@ -232,13 +236,18 @@ export function HabitCreateForm(props: HabitCreateFormProps) {
             </FormControl>
             {selectedRepeatsStrategy !== "none" && (
               <FormControl sx={{ flexGrow: 1 }}>
-                <InputLabel id="repeatsInPeriodCount">
+                <InputLabel
+                  htmlFor="repeatsInPeriodCount-input"
+                  id="repeatsInPeriodCount"
+                >
                   Repeats In Period [Optional]
                 </InputLabel>
                 <OutlinedInput
+                  id="repeatsInPeriodCount-input"
                   label="Repeats In Period"
                   name="repeatsInPeriodCount"
                   readOnly={!inputsEnabled}
+                  disabled={!inputsEnabled}
                   sx={{ height: "100%" }}
                 />
                 <FieldError
@@ -255,6 +264,7 @@ export function HabitCreateForm(props: HabitCreateFormProps) {
             <FormControl fullWidth>
               <InputLabel id="timePlanActivityKind">Activity Kind</InputLabel>
               <TimePlanActivitKindSelect
+                labelId="timePlanActivityKind"
                 name="timePlanActivityKind"
                 defaultValue={TimePlanActivityKind.FINISH}
                 inputsEnabled={inputsEnabled}
@@ -270,6 +280,7 @@ export function HabitCreateForm(props: HabitCreateFormProps) {
                 Activity Feasability
               </InputLabel>
               <TimePlanActivityFeasabilitySelect
+                labelId="timePlanActivityFeasability"
                 name="timePlanActivityFeasability"
                 defaultValue={TimePlanActivityFeasability.NICE_TO_HAVE}
                 inputsEnabled={inputsEnabled}

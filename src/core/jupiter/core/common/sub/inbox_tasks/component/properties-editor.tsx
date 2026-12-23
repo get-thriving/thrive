@@ -108,8 +108,14 @@ export function InboxTaskPropertiesEditor(
             value={props.inboxTask.ref_id}
           />
           <FormControl sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel
+              htmlFor={`${constructFieldName(props.namePrefix, "name")}-input`}
+              id="name"
+            >
+              Name
+            </InputLabel>
             <OutlinedInput
+              id={`${constructFieldName(props.namePrefix, "name")}-input`}
               label="Name"
               name={constructFieldName(props.namePrefix, "name")}
               readOnly={!props.inputsEnabled || !corePropertyEditable}
@@ -155,10 +161,11 @@ export function InboxTaskPropertiesEditor(
           ) &&
             ownerPln === BIG_PLAN && (
               <FormControl fullWidth>
-                <InputLabel id="bigPlan" shrink>
+                <InputLabel id="bigPlan" htmlFor="bigPlan-input" shrink>
                   Big Plan
                 </InputLabel>
                 <OutlinedInput
+                  id="bigPlan-input"
                   label="Big Plan"
                   readOnly
                   value={props.inboxTaskInfo.big_plan?.name ?? "Unknown"}
@@ -205,7 +212,11 @@ export function InboxTaskPropertiesEditor(
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="actionableDate" shrink>
+          <InputLabel
+            htmlFor={`${constructFieldName(props.namePrefix, "actionableDate")}-input`}
+            id="actionableDate"
+            shrink
+          >
             Actionable From {corePropertyEditable ? "[Optional]" : ""}
           </InputLabel>
           <DateInputWithSuggestions
@@ -230,7 +241,12 @@ export function InboxTaskPropertiesEditor(
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="dueDate" shrink margin="dense">
+          <InputLabel
+            htmlFor={`${constructFieldName(props.namePrefix, "dueDate")}-input`}
+            id="dueDate"
+            shrink
+            margin="dense"
+          >
             Due At {corePropertyEditable ? "[Optional]" : ""}
           </InputLabel>
           <DateInputWithSuggestions

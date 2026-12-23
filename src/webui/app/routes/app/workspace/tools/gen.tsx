@@ -215,10 +215,11 @@ export default function Gen() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="today" shrink>
+          <InputLabel htmlFor="today-input" id="today" shrink>
             Generation Date
           </InputLabel>
           <OutlinedInput
+            id="today-input"
             type="date"
             notched
             label="Generation Date"

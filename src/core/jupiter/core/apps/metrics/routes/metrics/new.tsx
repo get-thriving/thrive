@@ -203,8 +203,16 @@ export default function NewMetric() {
       >
         <Stack direction="row" spacing={1.25}>
           <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
-            <OutlinedInput label="Name" name="name" readOnly={!inputsEnabled} />
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
+            <OutlinedInput
+              id="name-input"
+              label="Name"
+              name="name"
+              readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
+            />
             <FieldError actionResult={actionData} fieldName="/name" />
           </FormControl>
 
@@ -219,7 +227,9 @@ export default function NewMetric() {
         </Stack>
 
         <FormControl fullWidth>
-          <InputLabel id="icon">Icon</InputLabel>
+          <InputLabel htmlFor="icon-input" id="icon">
+            Icon
+          </InputLabel>
           <IconSelector readOnly={!inputsEnabled} />
           <FieldError actionResult={actionData} fieldName="/icon" />
         </FormControl>
@@ -242,6 +252,7 @@ export default function NewMetric() {
             labelId="collectionPeriod"
             name="collectionPeriod"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             onChange={handleChangeCollectionPeriod}
             defaultValue={"none"}
             label="Collection Period"
@@ -289,14 +300,19 @@ export default function NewMetric() {
             </FormControl>
 
             <FormControl fullWidth>
-              <InputLabel id="collectionActionableFromDay">
+              <InputLabel
+                htmlFor="collectionActionableFromDay-input"
+                id="collectionActionableFromDay"
+              >
                 Actionable From Day [Optional]
               </InputLabel>
               <OutlinedInput
+                id="collectionActionableFromDay-input"
                 type="number"
                 label="Actionable From Day"
                 name="collectionActionableFromDay"
                 readOnly={!inputsEnabled}
+                disabled={!inputsEnabled}
                 defaultValue={""}
               />
               <FieldError
@@ -306,14 +322,19 @@ export default function NewMetric() {
             </FormControl>
 
             <FormControl fullWidth>
-              <InputLabel id="collectionActionableFromMonth">
+              <InputLabel
+                htmlFor="collectionActionableFromMonth-input"
+                id="collectionActionableFromMonth"
+              >
                 Actionable From Month [Optional]
               </InputLabel>
               <OutlinedInput
+                id="collectionActionableFromMonth-input"
                 type="number"
                 label="Actionable From Month"
                 name="collectionActionableFromMonth"
                 readOnly={!inputsEnabled}
+                disabled={!inputsEnabled}
                 defaultValue={""}
               />
               <FieldError
@@ -323,14 +344,19 @@ export default function NewMetric() {
             </FormControl>
 
             <FormControl fullWidth>
-              <InputLabel id="collectionDueAtDay">
+              <InputLabel
+                htmlFor="collectionDueAtDay-input"
+                id="collectionDueAtDay"
+              >
                 Due At Day [Optional]
               </InputLabel>
               <OutlinedInput
+                id="collectionDueAtDay-input"
                 type="number"
                 label="Due At Day"
                 name="collectionDueAtDay"
                 readOnly={!inputsEnabled}
+                disabled={!inputsEnabled}
                 defaultValue={""}
               />
               <FieldError
@@ -340,14 +366,19 @@ export default function NewMetric() {
             </FormControl>
 
             <FormControl fullWidth>
-              <InputLabel id="collectionDueAtMonth">
+              <InputLabel
+                htmlFor="collectionDueAtMonth-input"
+                id="collectionDueAtMonth"
+              >
                 Due At Month [Optional]
               </InputLabel>
               <OutlinedInput
+                id="collectionDueAtMonth-input"
                 type="number"
                 label="Due At Month"
                 name="collectionDueAtMonth"
                 readOnly={!inputsEnabled}
+                disabled={!inputsEnabled}
                 defaultValue={""}
               />
               <FieldError

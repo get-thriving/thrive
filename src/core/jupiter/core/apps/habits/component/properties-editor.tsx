@@ -191,8 +191,14 @@ export function HabitPropertiesEditor(props: HabitPropertiesEditorProps) {
           sx={{ flexWrap: "nowrap" }}
         >
           <FormControl sx={{ flex: "1 1 0", minWidth: 0 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel
+              htmlFor={`${constructFieldName(props.namePrefix, "name")}-input`}
+              id="name"
+            >
+              Name
+            </InputLabel>
             <OutlinedInput
+              id={`${constructFieldName(props.namePrefix, "name")}-input`}
               label="Name"
               name={constructFieldName(props.namePrefix, "name")}
               readOnly={!props.inputsEnabled}
@@ -382,10 +388,20 @@ export function HabitPropertiesEditor(props: HabitPropertiesEditorProps) {
 
             {selectedRepeatsStrategy !== "none" && (
               <FormControl sx={{ flexGrow: 1 }}>
-                <InputLabel id="repeatsInPeriodCount">
+                <InputLabel
+                  htmlFor={`${constructFieldName(
+                    props.namePrefix,
+                    "repeatsInPeriodCount",
+                  )}-input`}
+                  id="repeatsInPeriodCount"
+                >
                   Repeats In Period [Optional]
                 </InputLabel>
                 <OutlinedInput
+                  id={`${constructFieldName(
+                    props.namePrefix,
+                    "repeatsInPeriodCount",
+                  )}-input`}
                   label="Repeats In Period"
                   name={constructFieldName(
                     props.namePrefix,

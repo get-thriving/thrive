@@ -140,6 +140,7 @@ export function BirthdaySelect(props: BirthdaySelectProps) {
           <Select
             labelId={dayLabelId}
             readOnly={!props.inputsEnabled}
+            disabled={!props.inputsEnabled}
             value={birthdayDay}
             label="Birthday Day"
             onChange={handleDayChange}
@@ -162,6 +163,7 @@ export function BirthdaySelect(props: BirthdaySelectProps) {
           <Select
             labelId={monthLabelId}
             readOnly={!props.inputsEnabled}
+            disabled={!props.inputsEnabled}
             value={birthdayMonth}
             label="Birthday Month"
             onChange={handleMonthChange}

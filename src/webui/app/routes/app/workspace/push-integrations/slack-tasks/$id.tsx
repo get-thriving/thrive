@@ -261,44 +261,60 @@ export default function SlackTask() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="user">User</InputLabel>
+          <InputLabel htmlFor="user-input" id="user">
+            User
+          </InputLabel>
           <OutlinedInput
+            id="user-input"
             label="User"
             name="user"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={loaderData.slackTask.user}
           />
           <FieldError actionResult={actionData} fieldName="/user" />
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="channel">Channel</InputLabel>
+          <InputLabel htmlFor="channel-input" id="channel">
+            Channel
+          </InputLabel>
           <OutlinedInput
+            id="channel-input"
             label="Channel"
             name="channel"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={loaderData.slackTask.channel}
           />
           <FieldError actionResult={actionData} fieldName="/channel" />
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="message">Message</InputLabel>
+          <InputLabel htmlFor="message-input" id="message">
+            Message
+          </InputLabel>
           <OutlinedInput
+            id="message-input"
             label="Message"
             name="message"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={loaderData.slackTask.message}
           />
           <FieldError actionResult={actionData} fieldName="/message" />
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="generationName">Generation Name</InputLabel>
+          <InputLabel htmlFor="generationName-input" id="generationName">
+            Generation Name
+          </InputLabel>
           <OutlinedInput
+            id="generationName-input"
             label="Generation Name"
             name="generationName"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={loaderData.slackTask.generation_extra_info?.name}
           />
           <FieldError actionResult={actionData} fieldName="/generation_name" />
@@ -310,6 +326,7 @@ export default function SlackTask() {
             labelId="generationStatus"
             name="generationStatus"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={
               loaderData.slackTask.generation_extra_info?.status ||
               InboxTaskStatus.NOT_STARTED
@@ -364,6 +381,7 @@ export default function SlackTask() {
             labelId="generationDifficulty"
             name="generationDifficulty"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={
               loaderData.slackTask.generation_extra_info?.difficulty ||
               "default"
@@ -384,10 +402,15 @@ export default function SlackTask() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="generationActionableDate" shrink>
+          <InputLabel
+            htmlFor="generationActionableDate-input"
+            id="generationActionableDate"
+            shrink
+          >
             Generation Actionable From
           </InputLabel>
           <OutlinedInput
+            id="generationActionableDate-input"
             type="date"
             notched
             label="generationActionableDate"
@@ -410,10 +433,15 @@ export default function SlackTask() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="generationDueDate" shrink>
+          <InputLabel
+            htmlFor="generationDueDate-input"
+            id="generationDueDate"
+            shrink
+          >
             Generation Due At
           </InputLabel>
           <OutlinedInput
+            id="generationDueDate-input"
             type="date"
             notched
             label="generationDueDate"

@@ -14,6 +14,8 @@ import {
 } from "#/core/home/sub/widget/root";
 
 interface WidgetTypeSelectorProps {
+  /** The id of the label that names it. */
+  labelId?: string;
   user: User;
   workspace: Workspace;
   name: string;
@@ -47,6 +49,7 @@ export function WidgetTypeSelector(props: WidgetTypeSelectorProps) {
   return (
     <>
       <Select
+        labelId={props.labelId}
         name={props.name}
         value={theType}
         disabled={!props.inputsEnabled}

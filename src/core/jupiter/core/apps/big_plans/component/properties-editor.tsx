@@ -210,8 +210,14 @@ export function BigPlanPropertiesEditor(props: BigPlanPropertiesEditorProps) {
 
           <Stack direction="row" spacing={1}>
             <FormControl sx={{ flexGrow: 3 }}>
-              <InputLabel id="name">Name</InputLabel>
+              <InputLabel
+                htmlFor={`${constructFieldName(props.namePrefix, "name")}-input`}
+                id="name"
+              >
+                Name
+              </InputLabel>
               <OutlinedInput
+                id={`${constructFieldName(props.namePrefix, "name")}-input`}
                 label="Name"
                 name={constructFieldName(props.namePrefix, "name")}
                 readOnly={!props.inputsEnabled}
@@ -410,7 +416,11 @@ export function BigPlanPropertiesEditor(props: BigPlanPropertiesEditorProps) {
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel id="actionableDate" shrink>
+            <InputLabel
+              htmlFor={`${constructFieldName(props.namePrefix, "actionableDate")}-input`}
+              id="actionableDate"
+              shrink
+            >
               Actionable From [Optional]
             </InputLabel>
             <DateInputWithSuggestions
@@ -434,7 +444,11 @@ export function BigPlanPropertiesEditor(props: BigPlanPropertiesEditorProps) {
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel id="dueDate" shrink>
+            <InputLabel
+              htmlFor={`${constructFieldName(props.namePrefix, "dueDate")}-input`}
+              id="dueDate"
+              shrink
+            >
               Due At [Optional]
             </InputLabel>
             <DateInputWithSuggestions

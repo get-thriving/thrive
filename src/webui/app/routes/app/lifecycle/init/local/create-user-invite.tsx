@@ -234,7 +234,11 @@ export default function InitCreateUserInvite() {
               />
 
               <FormControl fullWidth>
-                <InputLabel id="userEmailAddressShown" shrink>
+                <InputLabel
+                  htmlFor="userEmailAddressShown"
+                  id="userEmailAddressShown"
+                  shrink
+                >
                   Your Email Address
                 </InputLabel>
                 <OutlinedInput
@@ -252,18 +256,24 @@ export default function InitCreateUserInvite() {
               </FormControl>
 
               <FormControl fullWidth>
-                <InputLabel id="userName">Your Name</InputLabel>
+                <InputLabel htmlFor="userName-input" id="userName">
+                  Your Name
+                </InputLabel>
                 <OutlinedInput
+                  id="userName-input"
                   label="Your Name"
                   name="userName"
                   readOnly={!inputsEnabled}
+                  disabled={!inputsEnabled}
                   defaultValue={""}
                 />
                 <FieldError actionResult={actionData} fieldName="/user_name" />
               </FormControl>
 
               <FormControl fullWidth>
-                <InputLabel id="authPassword">Password</InputLabel>
+                <InputLabel htmlFor="authPassword" id="authPassword">
+                  Password
+                </InputLabel>
                 <Password
                   label="Password"
                   name="authPassword"
@@ -277,7 +287,12 @@ export default function InitCreateUserInvite() {
               </FormControl>
 
               <FormControl fullWidth>
-                <InputLabel id="authPasswordRepeat">Password Repeat</InputLabel>
+                <InputLabel
+                  htmlFor="authPasswordRepeat"
+                  id="authPasswordRepeat"
+                >
+                  Password Repeat
+                </InputLabel>
                 <Password
                   label="Password Repeat"
                   name="authPasswordRepeat"

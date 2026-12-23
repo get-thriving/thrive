@@ -157,6 +157,7 @@ export default function NewWidget() {
         <FormControl fullWidth>
           <InputLabel id="type">Type</InputLabel>
           <WidgetTypeSelector
+            labelId="type"
             user={topLevelInfo.user}
             workspace={topLevelInfo.workspace}
             name="type"
@@ -184,6 +185,7 @@ export default function NewWidget() {
         <FormControl fullWidth>
           <InputLabel id="dimension">Dimension</InputLabel>
           <WidgetDimensionSelector
+            labelId="dimension"
             name="dimension"
             inputsEnabled={inputsEnabled}
             defaultValue={

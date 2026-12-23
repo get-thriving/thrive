@@ -441,11 +441,13 @@ export default function LifePlanSettings() {
                       return (
                         <FormControl fullWidth key={period}>
                           <InputLabel
+                            htmlFor={`${`evalTaskGenerationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}-input`}
                             id={`evalTaskGenerationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}
                           >
                             For {periodName(period)}
                           </InputLabel>
                           <OutlinedInput
+                            id={`${`evalTaskGenerationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}-input`}
                             name={`evalTaskGenerationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}
                             label={`For ${periodName(period)}`}
                             disabled={!inputsEnabled}

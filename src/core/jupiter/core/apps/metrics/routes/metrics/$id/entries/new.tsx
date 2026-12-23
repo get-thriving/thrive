@@ -138,10 +138,11 @@ export default function NewMetricEntry() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="collectionTime" shrink>
+          <InputLabel htmlFor="collectionTime-input" id="collectionTime" shrink>
             Collection Time
           </InputLabel>
           <OutlinedInput
+            id="collectionTime-input"
             type="date"
             notched
             label="collectionTime"
@@ -157,13 +158,17 @@ export default function NewMetricEntry() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="value">Value</InputLabel>
+          <InputLabel htmlFor="value-input" id="value">
+            Value
+          </InputLabel>
           <OutlinedInput
+            id="value-input"
             type="number"
             inputProps={{ step: "any" }}
             label="Value"
             name="value"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
           />
           <FieldError actionResult={actionData} fieldName="/value" />
         </FormControl>

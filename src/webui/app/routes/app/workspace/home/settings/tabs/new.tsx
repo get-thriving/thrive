@@ -113,11 +113,15 @@ export default function NewTab() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
           <OutlinedInput
+            id="name-input"
             label="Name"
             name="name"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={""}
           />
           <FieldError actionResult={actionData} fieldName="/name" />
@@ -132,7 +136,9 @@ export default function NewTab() {
           <FieldError actionResult={actionData} fieldName="/target" />
         </FormControl>
         <FormControl fullWidth>
-          <InputLabel id="icon">Icon</InputLabel>
+          <InputLabel htmlFor="icon-input" id="icon">
+            Icon
+          </InputLabel>
           <IconSelector readOnly={!inputsEnabled} />
           <FieldError actionResult={actionData} fieldName="/icon" />
         </FormControl>

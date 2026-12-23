@@ -61,6 +61,7 @@ function TimeEventBufferField(props: TimeEventBufferFieldProps) {
           label={props.label}
           name={props.name}
           readOnly={!props.inputsEnabled}
+          disabled={!props.inputsEnabled}
           value={props.bufferMins === null ? "" : props.bufferMins}
           onChange={(e) => {
             if (e.target.value === "") {
