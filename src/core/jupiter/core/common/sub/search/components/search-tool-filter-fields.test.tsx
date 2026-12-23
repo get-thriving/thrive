@@ -82,12 +82,13 @@ describe("SearchToolFilterFields", () => {
     }
   });
 
-  it("locks the dates when inputs are off", async () => {
+  it("locks the filters when inputs are off", async () => {
     renderWithProviders(
       <SearchToolFilterFields {...props({ inputsEnabled: false })} />,
     );
 
     expect(await screen.findByRole("spinbutton")).toHaveAttribute("readonly");
     expect(input("filterArchivedTimeBefore")).toBeDisabled();
+    expect(screen.getByRole("switch")).toBeDisabled();
   });
 });

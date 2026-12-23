@@ -207,8 +207,9 @@ export function ChorePropertiesEditor(props: ChorePropertiesEditorProps) {
               allStacks={(props.allStacks ?? []).filter(
                 (stack) => stack.period === selectedPeriod,
               )}
+              // The state starts at the chore's stack. A default as well
+              // would come back when the stack is cleared.
               value={selectedStackRefId}
-              defaultValue={props.chore.stack_ref_id}
               inputsEnabled={props.inputsEnabled}
               onChange={(value) => setSelectedStackRefId(value)}
             />

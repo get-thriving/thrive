@@ -160,7 +160,13 @@ export default function NewSmartListItem() {
 
         <FormControl fullWidth>
           <FormControlLabel
-            control={<Switch name="isDone" readOnly={!inputsEnabled} />}
+            control={
+              <Switch
+                name="isDone"
+                readOnly={!inputsEnabled}
+                disabled={!inputsEnabled}
+              />
+            }
             label="Is Done"
           />
           <FieldError actionResult={actionData} fieldName="/is_done" />

@@ -64,7 +64,6 @@ interface HabitStackPropertiesEditorProps {
   contacts: Array<Contact>;
   location?: Location | null;
   inputsEnabled: boolean;
-  periodEditable?: boolean;
   entityOwner?: UserLight;
   habitStack: HabitStack;
   actionData?: SomeErrorNoData;
@@ -80,8 +79,6 @@ export function HabitStackPropertiesEditor(
   const [selectedAspectRefId, setSelectedAspectRefId] = useState(
     props.habitStack.aspect_ref_id,
   );
-  const [selectedPeriod, setSelectedPeriod] = useState(props.habitStack.period);
-  const periodEditable = props.periodEditable ?? false;
 
   const lifePlanAssociationsInWorkspace = props.allAspects.some(
     (aspect) => aspect.ref_id === props.habitStack.aspect_ref_id,
@@ -165,18 +162,13 @@ export function HabitStackPropertiesEditor(
         </FormControl>
 
         <FormControl fullWidth>
+          {/* A stack keeps the period it was made with. */}
           <PeriodSelect
             labelId="period"
             label="Period"
             name="period"
-            inputsEnabled={props.inputsEnabled && periodEditable}
-            value={selectedPeriod}
-            onChange={(newPeriod) => {
-              if (newPeriod === "none" || Array.isArray(newPeriod)) {
-                return;
-              }
-              setSelectedPeriod(newPeriod);
-            }}
+            inputsEnabled={false}
+            value={props.habitStack.period}
           />
           <FieldError actionResult={props.actionData} fieldName="/period" />
         </FormControl>
@@ -187,7 +179,7 @@ export function HabitStackPropertiesEditor(
             label="Habits"
             allHabits={props.allHabits}
             defaultValue={props.habits.map((habit) => habit.ref_id)}
-            filterPeriod={selectedPeriod}
+            filterPeriod={props.habitStack.period}
             inputsEnabled={props.inputsEnabled}
           />
           <FieldError

@@ -67,6 +67,7 @@ export function SearchToolFilterFields(props: SearchToolFilterFieldsProps) {
               <Switch
                 name="includeArchived"
                 readOnly={!props.inputsEnabled}
+                disabled={!props.inputsEnabled}
                 checked={props.searchIncludeArchived}
                 onChange={(e) =>
                   props.setSearchIncludeArchived(e.target.checked)

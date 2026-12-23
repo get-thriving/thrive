@@ -212,8 +212,9 @@ export function HabitPropertiesEditor(props: HabitPropertiesEditorProps) {
               allStacks={(props.allStacks ?? []).filter(
                 (stack) => stack.period === selectedPeriod,
               )}
+              // The state starts at the habit's stack. A default as well
+              // would come back when the stack is cleared.
               value={selectedStackRefId}
-              defaultValue={props.habit.stack_ref_id}
               inputsEnabled={props.inputsEnabled}
               onChange={(value) => setSelectedStackRefId(value)}
             />

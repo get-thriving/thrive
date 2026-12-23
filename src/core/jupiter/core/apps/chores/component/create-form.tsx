@@ -216,7 +216,13 @@ export function ChoreCreateForm(props: ChoreCreateFormProps) {
 
         <FormControl fullWidth>
           <FormControlLabel
-            control={<Switch name="mustDo" readOnly={!inputsEnabled} />}
+            control={
+              <Switch
+                name="mustDo"
+                readOnly={!inputsEnabled}
+                disabled={!inputsEnabled}
+              />
+            }
             label="Must Do In Vacation"
           />
           <FieldError actionResult={actionResult} fieldName="/must_do" />

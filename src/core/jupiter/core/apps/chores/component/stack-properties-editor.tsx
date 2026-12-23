@@ -64,7 +64,6 @@ interface ChoreStackPropertiesEditorProps {
   contacts: Array<Contact>;
   location?: Location | null;
   inputsEnabled: boolean;
-  periodEditable?: boolean;
   entityOwner?: UserLight;
   choreStack: ChoreStack;
   actionData?: SomeErrorNoData;
@@ -80,8 +79,6 @@ export function ChoreStackPropertiesEditor(
   const [selectedAspectRefId, setSelectedAspectRefId] = useState(
     props.choreStack.aspect_ref_id,
   );
-  const [selectedPeriod, setSelectedPeriod] = useState(props.choreStack.period);
-  const periodEditable = props.periodEditable ?? false;
 
   const lifePlanAssociationsInWorkspace = props.allAspects.some(
     (aspect) => aspect.ref_id === props.choreStack.aspect_ref_id,
@@ -165,18 +162,13 @@ export function ChoreStackPropertiesEditor(
         </FormControl>
 
         <FormControl fullWidth>
+          {/* A stack keeps the period it was made with. */}
           <PeriodSelect
             labelId="period"
             label="Period"
             name="period"
-            inputsEnabled={props.inputsEnabled && periodEditable}
-            value={selectedPeriod}
-            onChange={(newPeriod) => {
-              if (newPeriod === "none" || Array.isArray(newPeriod)) {
-                return;
-              }
-              setSelectedPeriod(newPeriod);
-            }}
+            inputsEnabled={false}
+            value={props.choreStack.period}
           />
           <FieldError actionResult={props.actionData} fieldName="/period" />
         </FormControl>
@@ -187,7 +179,7 @@ export function ChoreStackPropertiesEditor(
             label="Chores"
             allChores={props.allChores}
             defaultValue={props.chores.map((chore) => chore.ref_id)}
-            filterPeriod={selectedPeriod}
+            filterPeriod={props.choreStack.period}
             inputsEnabled={props.inputsEnabled}
           />
           <FieldError
