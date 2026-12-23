@@ -762,6 +762,9 @@ function NavMultipleCompactView(props: NavMultipleViewProps) {
           id="section-action-nav-multiple-compact-button"
           sx={{ flexGrow: 1 }}
           size="small"
+          aria-label="More places"
+          aria-haspopup="menu"
+          aria-expanded={open}
           disabled={!props.inputsEnabled}
           onClick={() => setOpen((prevOpen) => !prevOpen)}
         >
@@ -961,6 +964,9 @@ function ActionMultipleCompactView(props: ActionMultipleViewProps) {
         </Button>
         <Button
           size="small"
+          aria-label="More actions"
+          aria-haspopup="menu"
+          aria-expanded={open}
           disabled={!props.inputsEnabled}
           onClick={() => setOpen((prevOpen) => !prevOpen)}
         >
@@ -1369,6 +1375,9 @@ function FilterManyOptionsView<K>(props: FilterManyOptionsViewProps<K>) {
           label={dense ? undefined : props.action.title}
           placeholder={props.action.title}
           title={dense ? props.action.title : undefined}
+          // The autocomplete's own props for the input are in `params`, and
+          // without them it has no input to work: they are added to, never
+          // dropped.
           slotProps={
             dense
               ? {
@@ -1378,7 +1387,7 @@ function FilterManyOptionsView<K>(props: FilterManyOptionsViewProps<K>) {
                     "aria-label": props.action.title,
                   },
                 }
-              : undefined
+              : params.slotProps
           }
         />
       )}
