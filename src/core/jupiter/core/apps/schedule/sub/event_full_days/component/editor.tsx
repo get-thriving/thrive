@@ -234,7 +234,7 @@ export function ScheduleEventFullDaysEditor(
               variant={durationDays === 1 ? "contained" : "outlined"}
               onClick={() => props.onDurationDaysChange?.(1)}
             >
-              1D
+              1d
             </Button>
             <Button
               disabled={!editable}

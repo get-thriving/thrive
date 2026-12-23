@@ -212,7 +212,7 @@ export default function TimeEventFullDaysBlockViewOne() {
               variant={durationDays === 1 ? "contained" : "outlined"}
               onClick={() => setDurationDays(1)}
             >
-              1D
+              1d
             </Button>
             <Button
               disabled={!inputsEnabled}

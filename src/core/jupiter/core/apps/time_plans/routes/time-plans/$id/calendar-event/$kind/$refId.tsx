@@ -618,7 +618,7 @@ function TimeEventFullDaysProperties({
       <Stack spacing={1.25} direction="row">
         <ButtonGroup variant="outlined" disabled>
           <Button variant={durationDays === 1 ? "contained" : "outlined"}>
-            1D
+            1d
           </Button>
           <Button variant={durationDays === 3 ? "contained" : "outlined"}>
             3d
