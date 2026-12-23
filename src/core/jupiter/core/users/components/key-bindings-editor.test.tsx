@@ -1,5 +1,5 @@
 import { KeyboardAction } from "@jupiter/webapi-client";
-import { act, screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { aGlobalError } from "#/core/infra/action-result";
@@ -97,7 +97,10 @@ describe("KeyBindingsEditor", () => {
         `key-binding-${KeyboardAction.COLUMN_PREVIOUS}-reset`,
       )!,
     );
-    await user.click(screen.getByRole("button", { name: "Reset to defaults" }));
+    // Each reset is sent, and the buttons wait for it, as a person would.
+    const resetAll = screen.getByRole("button", { name: "Reset to defaults" });
+    await waitFor(() => expect(resetAll).toBeEnabled());
+    await user.click(resetAll);
 
     await act(async () => {});
     expect(posted).toEqual([
