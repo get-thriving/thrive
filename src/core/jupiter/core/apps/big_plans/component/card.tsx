@@ -103,7 +103,9 @@ export function BigPlanCard(props: BigPlanCardProps) {
           props.topLevelInfo.workspace,
           WorkspaceFeature.LIFE_PLAN,
         ) &&
-        props.parent && <AspectTag aspect={props.parent.aspect as Aspect} />}
+        props.parent?.aspect && (
+          <AspectTag aspect={props.parent.aspect as Aspect} />
+        )}
       {props.showOptions.showLifePlan &&
         isWorkspaceFeatureAvailable(
           props.topLevelInfo.workspace,
