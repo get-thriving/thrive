@@ -49,10 +49,13 @@ export function handleLoaderApiError(error: unknown): never {
       throw accessDeniedResponse();
     }
 
-    // An unparseable id reads the same as a missing entity to the user.
+    // An unparseable id reads the same as a missing entity to the user, and so
+    // does a place that isn't there for them: the WebAPI answers 406 for what
+    // is off for this workspace, this instance or this user's role.
     if (
       error.status === StatusCodes.NOT_FOUND ||
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
+      error.status === StatusCodes.UNPROCESSABLE_ENTITY ||
+      error.status === StatusCodes.NOT_ACCEPTABLE
     ) {
       throw notFoundResponse();
     }

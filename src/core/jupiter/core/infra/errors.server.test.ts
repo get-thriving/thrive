@@ -66,6 +66,15 @@ describe("handleLoaderApiError", () => {
     }
   });
 
+  it("reads a place that is off for the user as not found", () => {
+    // What a member gets for an admin page, or anyone for an app that is off.
+    const thrown = thrownBy(() =>
+      handleLoaderApiError(apiError(406)),
+    ) as Response;
+
+    expect(thrown.status).toBe(404);
+  });
+
   it("makes any other failure of the WebAPI a server error", () => {
     const thrown = thrownBy(() =>
       handleLoaderApiError(apiError(500)),

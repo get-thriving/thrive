@@ -23,8 +23,9 @@ describe("the admin section", () => {
   it("is closed to one who is not an admin", async () => {
     apiClient.admin.adminFindInvites.mockRejectedValue(makeApiError(406));
 
+    // As a place that isn't there for them, not as a failure of the server.
     await expect(
       loader(loaderArgs("/app/workspace/admin")),
-    ).rejects.toBeInstanceOf(Response);
+    ).rejects.toMatchObject({ status: 404 });
   });
 });

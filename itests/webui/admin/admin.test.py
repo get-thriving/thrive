@@ -261,7 +261,8 @@ def test_webui_admin_is_not_there_for_a_member(
     page.goto(_USERS)
     wait_for_hydration(page)
 
-    expect(page.locator("#admin-invite-user")).to_have_count(0)
-    expect(page.locator("#branch-panel")).not_to_contain_text(
-        admin_and_member.admin.email
+    expect(page.locator("#trunk-panel")).to_contain_text(
+        "The admin pages are only for the admins of this instance!"
     )
+    expect(page.locator("#admin-invite-user")).to_have_count(0)
+    expect(page.locator("body")).not_to_contain_text(admin_and_member.admin.email)

@@ -211,4 +211,32 @@ describe("the panels' boundaries", () => {
 
     expect(await screen.findByText("Could not load the habits")).toBeTruthy();
   });
+
+  it("says a trunk that is not there for the user is not there", async () => {
+    show(
+      "/app/workspace/admin",
+      "/app/workspace/admin",
+      NOT_FOUND,
+      makeTrunkErrorBoundary("/app/workspace", {
+        notFound: () => "Only for admins",
+        error: () => "Could not load the admin pages",
+      }),
+    );
+
+    expect(await screen.findByText("Only for admins")).toBeTruthy();
+    expect(screen.queryByText("Could not load the admin pages")).toBeNull();
+  });
+
+  it("takes a missing trunk for a failure when it has no word for it", async () => {
+    show(
+      "/app/workspace/habits",
+      "/app/workspace/habits",
+      NOT_FOUND,
+      makeTrunkErrorBoundary("/app/workspace", {
+        error: () => "Could not load the habits",
+      }),
+    );
+
+    expect(await screen.findByText("Could not load the habits")).toBeTruthy();
+  });
 });
