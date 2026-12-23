@@ -35,7 +35,7 @@ import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import { Link, useOutlet } from "react-router";
+import { Form, Link, useOutlet } from "react-router";
 import { useAnimate } from "framer-motion";
 import { useContext, useEffect, useState } from "react";
 import {
@@ -504,9 +504,10 @@ export default function Workspace() {
               <Divider />
               <MenuItem
                 id="logout"
-                component={Link}
-                to="/app/lifecycle/logout"
-                reloadDocument
+                component="button"
+                type="submit"
+                form="logout-form"
+                sx={{ width: "100%" }}
                 onClick={handleAccountMenuClose}
               >
                 <ListItemIcon>
@@ -515,6 +516,16 @@ export default function Workspace() {
                 <ListItemText>Logout</ListItemText>
               </MenuItem>
             </Menu>
+            {/* Signing out changes things, so it is a post (and so another
+                site can't sign a person out with a link). The form is out of
+                the menu, whose items have to be its own children. */}
+            <Form
+              id="logout-form"
+              method="post"
+              action="/app/lifecycle/logout"
+              reloadDocument
+              hidden
+            />
           </SmartAppBar>
 
           {showRail && (

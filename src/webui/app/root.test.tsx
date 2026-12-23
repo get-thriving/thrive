@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import { refuseCrossSiteActions } from "@jupiter/core/infra/refuse-cross-site-actions";
 import { carrySectionFiltersThroughRedirects } from "@jupiter/core/infra/carry-section-filters-through-redirects";
 
 import { links, loader, meta, middleware, shouldRevalidate } from "~/root";
@@ -84,8 +85,11 @@ describe("the root of the WebUI", () => {
     expect(links()).toContainEqual({ rel: "manifest", href: "/pwa-manifest" });
   });
 
-  it("carries the section filters through redirects", () => {
-    expect(middleware).toEqual([carrySectionFiltersThroughRedirects]);
+  it("refuses other sites' posts, then carries the section filters through redirects", () => {
+    expect(middleware).toEqual([
+      refuseCrossSiteActions,
+      carrySectionFiltersThroughRedirects,
+    ]);
   });
 
   describe("is loaded again", () => {

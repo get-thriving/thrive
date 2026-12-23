@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import { actionArgs, loaderArgs } from "@jupiter/core/testing/route-args";
+import { actionArgs } from "@jupiter/core/testing/route-args";
 import { locationOf } from "@jupiter/core/testing/route-cases";
 
 import { action, loader } from "~/routes/app/lifecycle/logout";
@@ -18,10 +18,17 @@ vi.mock("~/logic/config.server", () => ({
 }));
 
 describe("the logout page", () => {
-  it.each([
-    ["opened", () => loader(loaderArgs("/app/lifecycle/logout"))],
-    ["posted to", () => action(actionArgs("/app/lifecycle/logout", {}))],
-  ])("logs out when %s", async (_how, logout) => {
-    expect(locationOf(await logout())).toBe("/app/lifecycle/login/local/login");
+  it("logs out when posted to", async () => {
+    const response = await action(actionArgs("/app/lifecycle/logout", {}));
+
+    expect(locationOf(response)).toBe("/app/lifecycle/login/local/login");
+    expect(response.headers.get("Set-Cookie")).toMatch(/Max-Age=0|Expires=/u);
+  });
+
+  it("logs no one out when only opened", async () => {
+    const response = await loader();
+
+    expect(locationOf(response)).toBe("/app/workspace");
+    expect(response.headers.get("Set-Cookie")).toBeNull();
   });
 });
