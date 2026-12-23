@@ -2,6 +2,9 @@
 // Library matchers (`toBeInTheDocument` and the like), a clean page and fresh
 // fakes after each test. Animations are skipped: the page has no layout to
 // move, and one still running when a test ends is canceled with an error.
+// framer-motion runs some on the element itself (the Web Animations API),
+// which skipping them does not reach: without `animate` on elements it runs
+// them all itself.
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup } from "@testing-library/react";
@@ -9,6 +12,9 @@ import { MotionGlobalConfig } from "framer-motion";
 import { afterEach, vi } from "vitest";
 
 MotionGlobalConfig.skipAnimations = true;
+if (typeof Element !== "undefined") {
+  delete (Element.prototype as Partial<Element>).animate;
+}
 
 afterEach(() => {
   cleanup();
