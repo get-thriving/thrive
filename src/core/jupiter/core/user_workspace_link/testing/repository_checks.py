@@ -42,3 +42,20 @@ async def a_user_with_no_workspace_has_no_link(world: World) -> None:
         for user_ref_id in (bob_ref_id, EntityId("999")):
             with pytest.raises(UserWorkspaceLinkNotFoundError):
                 await uow.get(UserWorkspaceLinkRepository).load_by_user(user_ref_id)
+
+
+async def a_link_is_loaded_by_its_workspace(world: World) -> None:
+    """And the workspace names its one user."""
+    grace_ref_id, grace_workspace_ref_id = await world.sign_up(
+        EmailAddress("grace@example.com"), name="Grace"
+    )
+
+    async with world.uow() as uow:
+        repository = uow.get(UserWorkspaceLinkRepository)
+        ada = await repository.load_by_workspace(world.workspace_ref_id)
+        grace = await repository.load_by_workspace(grace_workspace_ref_id)
+        with pytest.raises(UserWorkspaceLinkNotFoundError):
+            await repository.load_by_workspace(EntityId("999"))
+
+    assert ada.user_ref_id == world.user_ref_id
+    assert grace.user_ref_id == grace_ref_id

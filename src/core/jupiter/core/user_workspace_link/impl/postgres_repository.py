@@ -30,3 +30,15 @@ class PostgresUserWorkspaceLinkRepository(
                 f"User workspace link for user with id {user_id} does not exist"
             )
         return self._row_to_entity(result)
+
+    async def load_by_workspace(self, workspace_ref_id: EntityId) -> UserWorkspaceLink:
+        """Load the user workspace link for a particular workspace."""
+        query_stmt = select(self._table).where(
+            self._table.c.workspace_ref_id == workspace_ref_id.as_int(),
+        )
+        result = (await self._connection.execute(query_stmt)).first()
+        if result is None:
+            raise UserWorkspaceLinkNotFoundError(
+                f"User workspace link for workspace with id {workspace_ref_id} does not exist"
+            )
+        return self._row_to_entity(result)

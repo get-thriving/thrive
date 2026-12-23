@@ -98,6 +98,11 @@ export function inferEntityTagsForEnabledFeatures(
     ) {
       inferredEntityTags.push(entityTag);
     } else if (
+      entityTag === NamedEntityTag.BIG_PLAN_MILESTONE &&
+      isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.BIG_PLANS)
+    ) {
+      inferredEntityTags.push(entityTag);
+    } else if (
       entityTag === NamedEntityTag.JOURNAL &&
       isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.JOURNALS)
     ) {

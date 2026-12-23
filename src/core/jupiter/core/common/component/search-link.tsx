@@ -170,6 +170,15 @@ export function SearchMatchLink({
           {commonSequence}
         </EntityLink>
       );
+    case NamedEntityTag.BIG_PLAN_MILESTONE:
+      return (
+        <EntityLink
+          to={`/app/workspace/apps/big-plans/${summary.parent_ref_id}/milestones/${summary.ref_id}`}
+        >
+          <SlimChip label={"Big Plan Milestone"} color={"primary"} />
+          {commonSequence}
+        </EntityLink>
+      );
     case NamedEntityTag.JOURNAL:
       return (
         <EntityLink to={`/app/workspace/apps/journals/${summary.ref_id}`}>

@@ -45,7 +45,10 @@ const TAGS_OF: [WorkspaceFeature, NamedEntityTag[]][] = [
   ],
   [WorkspaceFeature.HABITS, [NamedEntityTag.HABIT, NamedEntityTag.HABIT_STACK]],
   [WorkspaceFeature.CHORES, [NamedEntityTag.CHORE, NamedEntityTag.CHORE_STACK]],
-  [WorkspaceFeature.BIG_PLANS, [NamedEntityTag.BIG_PLAN]],
+  [
+    WorkspaceFeature.BIG_PLANS,
+    [NamedEntityTag.BIG_PLAN, NamedEntityTag.BIG_PLAN_MILESTONE],
+  ],
   [WorkspaceFeature.JOURNALS, [NamedEntityTag.JOURNAL]],
   [WorkspaceFeature.DOCS, [NamedEntityTag.DOC]],
   [

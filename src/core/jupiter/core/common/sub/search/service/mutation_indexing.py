@@ -2,6 +2,7 @@
 
 from typing import Final
 
+from jupiter.core.apps.big_plans.sub.milestones.root import BigPlanMilestone
 from jupiter.core.common.sub.access.sub.grant.root import AccessGrant
 from jupiter.core.common.sub.access.sub.status.service.affected_entities_for_access_grant_event import (
     AffectedEntitiesForAccessGrantEventService,
@@ -145,6 +146,21 @@ class SearchIndexingForMutationService:
                     event.entity_ref_id,
                     event.data,
                 )
+                # A big plan's milestones are read by whoever reads it.
+                for big_plan_link in [
+                    link
+                    for link in affected_entities
+                    if link.the_type == NamedEntityTag.BIG_PLAN.value
+                ]:
+                    milestones = await uow.get_for(BigPlanMilestone).find_all(
+                        parent_ref_id=big_plan_link.ref_id, allow_archived=True
+                    )
+                    affected_entities |= {
+                        EntityLink.std(
+                            NamedEntityTag.BIG_PLAN_MILESTONE.value, milestone.ref_id
+                        )
+                        for milestone in milestones
+                    }
             for entity_link in affected_entities:
                 if entity_link.the_type not in NamedEntityTag:
                     continue

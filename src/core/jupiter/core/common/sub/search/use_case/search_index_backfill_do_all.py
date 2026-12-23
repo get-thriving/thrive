@@ -5,6 +5,7 @@ from typing import assert_never
 
 from jupiter.core.apps.big_plans.collection import BigPlanCollection
 from jupiter.core.apps.big_plans.root import BigPlan
+from jupiter.core.apps.big_plans.sub.milestones.root import BigPlanMilestone
 from jupiter.core.apps.chores.collection import ChoreCollection
 from jupiter.core.apps.chores.root import Chore
 from jupiter.core.apps.chores.sub.stack.root import ChoreStack
@@ -45,6 +46,8 @@ from jupiter.core.apps.todo.root import TodoTask
 from jupiter.core.apps.vacations.collection import VacationCollection
 from jupiter.core.apps.vacations.sub.travel_wish.root import TravelWish
 from jupiter.core.apps.vacations.sub.vacation.root import Vacation
+from jupiter.core.apps.working_mem.collection import WorkingMemCollection
+from jupiter.core.apps.working_mem.root import WorkingMem
 from jupiter.core.common.sub.access.sub.status.service.reader_user_ref_ids_for_entity import (
     ReaderUserRefIdsForEntityService,
 )
@@ -78,8 +81,6 @@ async def _load_workspace_summaries_for_entity_tag(
             NamedEntityTag.OTHER
             | NamedEntityTag.HOME_TAB
             | NamedEntityTag.HOME_WIDGET
-            | NamedEntityTag.WORKING_MEM
-            | NamedEntityTag.BIG_PLAN_MILESTONE
             | NamedEntityTag.SLACK_TASK
             | NamedEntityTag.EMAIL_TASK
         ):
@@ -188,6 +189,29 @@ async def _load_workspace_summaries_for_entity_tag(
             )
             return await uow.get_for(BigPlan).find_summary(
                 big_plan_collection.ref_id, allow_archived=True
+            )
+        case NamedEntityTag.BIG_PLAN_MILESTONE:
+            big_plan_collection = await uow.get_for(BigPlanCollection).load_by_parent(
+                workspace.ref_id
+            )
+            big_plans = await uow.get_for(BigPlan).find_all(
+                parent_ref_id=big_plan_collection.ref_id,
+                allow_archived=True,
+            )
+            milestone_summaries: list[EntityIndexingSummary] = []
+            for big_plan in big_plans:
+                milestone_summaries.extend(
+                    await uow.get_for(BigPlanMilestone).find_summary(
+                        big_plan.ref_id, allow_archived=True
+                    )
+                )
+            return milestone_summaries
+        case NamedEntityTag.WORKING_MEM:
+            working_mem_collection = await uow.get_for(
+                WorkingMemCollection
+            ).load_by_parent(workspace.ref_id)
+            return await uow.get_for(WorkingMem).find_summary(
+                working_mem_collection.ref_id, allow_archived=True
             )
         case NamedEntityTag.JOURNAL:
             journal_collection = await uow.get_for(JournalCollection).load_by_parent(

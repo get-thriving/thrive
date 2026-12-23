@@ -18,6 +18,8 @@ from jupiter.core.apps.smart_lists.testing.builders import (
     a_smart_list,
     a_smart_list_item,
 )
+from jupiter.core.apps.working_mem.collection import WorkingMemCollection
+from jupiter.core.apps.working_mem.root import WorkingMem
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.common.sub.search.entity_indexing_record import (
     SearchEntityIndexingRecord,
@@ -111,16 +113,30 @@ async def test_what_is_indexed_when_saved_is_kept(world: World) -> None:
     assert names_in(await search_for(world, "marathon")) == ["First marathon"]
 
 
-async def test_what_no_one_could_find_is_not_indexed(world: World) -> None:
-    """The milestones of a big plan, which are reached through the plan."""
+async def test_what_is_read_through_its_parent_is_indexed(world: World) -> None:
+    """A big plan's milestones, and the working memory, for who reads those."""
     big_plan = await a_big_plan(world, "Move house")
     big_plan_milestone = await a_big_plan_milestone(
         world, big_plan.ref_id, name="Boxes packed"
     )
+    grace_ref_id, _ = await world.sign_up(
+        EmailAddress("grace@example.com"), name="Grace"
+    )
 
     await _backfill(world)
 
-    assert await _record(world, "BigPlanMilestone", big_plan_milestone.ref_id) is None
+    assert await _record(world, "BigPlanMilestone", big_plan_milestone.ref_id)
+    assert names_in(await search_for(world, "Boxes")) == ["Boxes packed"]
+    assert names_in(await search_for(world, "Boxes", user_ref_id=grace_ref_id)) == []
+    async with world.uow() as uow:
+        collection = await uow.get_for(WorkingMemCollection).load_by_parent(
+            world.workspace_ref_id
+        )
+        working_mems = await uow.get_for(WorkingMem).find_summary(
+            collection.ref_id, allow_archived=True
+        )
+    [working_mem] = working_mems
+    assert await _record(world, "WorkingMem", working_mem.ref_id)
 
 
 async def test_what_is_indexed_and_unchanged_is_left_alone(world: World) -> None:

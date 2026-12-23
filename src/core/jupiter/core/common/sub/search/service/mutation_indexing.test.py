@@ -1,6 +1,10 @@
 """Tests for indexing for search what one mutation did."""
 
 import pytest
+from jupiter.core.apps.big_plans.testing.builders import a_big_plan
+from jupiter.core.apps.big_plans.testing.builders import (
+    a_milestone as a_big_plan_milestone,
+)
 from jupiter.core.apps.chores.use_case.remove import ChoreRemoveArgs, ChoreRemoveUseCase
 from jupiter.core.apps.prm.sub.person.use_case.create import (
     PersonCreateArgs,
@@ -249,3 +253,25 @@ async def test_who_sees_an_entity_changes_when_it_is_shared(world: World) -> Non
 
     page = await search_for(world, "milk", user_ref_id=bob)
     assert [match.summary.ref_id for match in page.matches] == [todo.ref_id]
+
+
+async def test_a_big_plans_milestones_are_found_by_who_it_is_shared_with(
+    world: World,
+) -> None:
+    """They are read through the plan, so who reads it finds them."""
+    bob = await another_user(world)
+    big_plan = await a_big_plan(world, "Move house")
+    await a_big_plan_milestone(world, big_plan.ref_id, name="Boxes packed")
+    await index_what_was_queued(world)
+
+    assert names_in(await search_for(world, "Boxes")) == ["Boxes packed"]
+    assert names_in(await search_for(world, "Boxes", user_ref_id=bob)) == []
+
+    await invite(
+        world, EntityLink.std(NamedEntityTag.BIG_PLAN.value, big_plan.ref_id), bob
+    )
+    await index_what_was_queued(world)
+
+    assert names_in(await search_for(world, "Boxes", user_ref_id=bob)) == [
+        "Boxes packed"
+    ]

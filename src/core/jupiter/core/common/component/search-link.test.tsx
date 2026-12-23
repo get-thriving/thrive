@@ -60,6 +60,11 @@ const WHERE: Array<[NamedEntityTag, string, string]> = [
     "/app/workspace/apps/chores/stacks/3",
   ],
   [NamedEntityTag.BIG_PLAN, "Big Plan", "/app/workspace/apps/big-plans/3"],
+  [
+    NamedEntityTag.BIG_PLAN_MILESTONE,
+    "Big Plan Milestone",
+    "/app/workspace/apps/big-plans/4/milestones/3",
+  ],
   [NamedEntityTag.JOURNAL, "Journal", "/app/workspace/apps/journals/3"],
   [NamedEntityTag.DIR, "Folder", "/app/workspace/apps/docs/3"],
   [NamedEntityTag.DOC, "Doc", "/app/workspace/apps/docs/no-parent/3"],

@@ -233,6 +233,11 @@ class Workspace(RootEntity):
                 WorkspaceFeature.BIG_PLANS
             ):
                 inferred_entity_tags.append(entity_tag)
+            elif (
+                entity_tag is NamedEntityTag.BIG_PLAN_MILESTONE
+                and self.is_feature_available(WorkspaceFeature.BIG_PLANS)
+            ):
+                inferred_entity_tags.append(entity_tag)
             elif entity_tag is NamedEntityTag.JOURNAL and self.is_feature_available(
                 WorkspaceFeature.JOURNALS
             ):

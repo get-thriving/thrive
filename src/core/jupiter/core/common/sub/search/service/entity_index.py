@@ -32,9 +32,9 @@ ENTITY_TYPES_SKIPPED_BY_SEARCH_INDEXER: Final[frozenset[str]] = frozenset(
         "HomeTab",
         "HomeWidget",
         # No one has access to these of their own, so no one would find them:
-        # they are reached through what they belong to.
-        "BigPlanMilestone",
-        "WorkingMem",
+        # they are reached through what they belong to. (Big plan milestones
+        # and working memory are read through theirs, which
+        # ``ReaderUserRefIdsForEntityService`` knows, so those are indexed.)
         "EmailVerificationAttempt",
         "OAuthGrant",
         "Image",
