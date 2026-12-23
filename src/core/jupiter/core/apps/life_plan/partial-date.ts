@@ -124,7 +124,7 @@ export function partialDateExtract(
       const month = parseInt(parts[2]);
       const day = parseInt(parts[3]);
 
-      if (year === undefined || month === undefined || day === undefined) {
+      if (Number.isNaN(year) || Number.isNaN(month) || Number.isNaN(day)) {
         throw new Error(`Invalid partial date: ${partialDate}`);
       }
 
@@ -142,7 +142,7 @@ export function partialDateExtract(
       const year = parseInt(parts[1]);
       const month = parseInt(parts[2]);
 
-      if (year === undefined || month === undefined) {
+      if (Number.isNaN(year) || Number.isNaN(month)) {
         throw new Error(`Invalid partial date: ${partialDate}`);
       }
 
@@ -159,7 +159,7 @@ export function partialDateExtract(
     case PartialDateType.ABSOLUTE_YEAR: {
       const year = parseInt(parts[1]);
 
-      if (year === undefined) {
+      if (Number.isNaN(year)) {
         throw new Error(`Invalid partial date: ${partialDate}`);
       }
 
@@ -176,7 +176,7 @@ export function partialDateExtract(
     case PartialDateType.RELATIVE_YEAR: {
       const year = parseInt(parts[1]);
 
-      if (year === undefined) {
+      if (Number.isNaN(year)) {
         throw new Error(`Invalid partial date: ${partialDate}`);
       }
 
@@ -194,7 +194,7 @@ export function partialDateExtract(
     case PartialDateType.RELATIVE_DECADE: {
       const year = parseInt(parts[1]);
 
-      if (year === undefined) {
+      if (Number.isNaN(year)) {
         throw new Error(`Invalid partial date: ${partialDate}`);
       }
 

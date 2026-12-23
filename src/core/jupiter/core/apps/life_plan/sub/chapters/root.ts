@@ -25,7 +25,10 @@ export function sortChaptersNaturally<T extends ChapterSummary>(
       (aspect) => aspect.ref_id === b.aspect_ref_id,
     );
     if (aspectA && aspectB) {
-      return aspectA.name.localeCompare(aspectB.name);
+      const byAspect = aspectA.name.localeCompare(aspectB.name);
+      if (byAspect !== 0) {
+        return byAspect;
+      }
     }
 
     return (

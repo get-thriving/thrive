@@ -4,6 +4,8 @@ import {
   type TopLevelInfo,
   EMPTY_CONTEXT,
 } from "#/core/infra/top-level-context";
+import { aUser } from "#/core/users/testing/user";
+import { aWorkspace } from "#/core/workspaces/testing/workspace";
 
 export function makeTopLevelInfo(
   overrides: Partial<TopLevelInfo> = {},
@@ -11,6 +13,8 @@ export function makeTopLevelInfo(
   return {
     ...EMPTY_CONTEXT,
     today: "2026-06-15",
+    user: aUser(),
+    workspace: aWorkspace(),
     ...overrides,
   };
 }
