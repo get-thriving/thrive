@@ -21,6 +21,7 @@ Only the standard library is used, so it runs with any Python.
 import argparse
 import json
 import os
+import re
 import subprocess  # nosec B404 - runs git, with fixed arguments
 import sys
 
@@ -29,9 +30,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Self
-from xml.etree import (
-    ElementTree,
-)
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -313,6 +312,32 @@ _ONE_TO_ONE_SKIPPED = (
 )
 _TEST_SUFFIXES = (".test.py", ".test.ts", ".test.tsx", ".test.js", ".test.jsx")
 
+# A TypeScript file that declares only types compiles to nothing, so there is
+# nothing for a test to run. It counts as a `.d.ts` does: not at all.
+_TS_COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
+_TS_TYPE_ONLY_STARTS = (
+    "import type ",
+    "export type ",
+    "export interface ",
+    "interface ",
+    "type ",
+)
+
+
+def _is_type_only(path: str) -> bool:
+    """Whether a `.ts` file has no statement that survives compiling."""
+    if not path.endswith(".ts"):
+        return False
+    body = _TS_COMMENTS.sub("", (ROOT / path).read_text(encoding="utf-8"))
+    statements = [
+        line
+        for line in body.splitlines()
+        if line.strip() and not line[0].isspace() and line[0] not in "})]|&>,;"
+    ]
+    return bool(statements) and all(
+        line.startswith(_TS_TYPE_ONLY_STARTS) for line in statements
+    )
+
 
 def _stem(path: str) -> str:
     """A path without its extension, and without `.test` for a test file."""
@@ -320,6 +345,15 @@ def _stem(path: str) -> str:
         if path.endswith(suffix):
             return path[: -len(suffix)]
     return path.rsplit(".", 1)[0]
+
+
+def _family(path: str) -> str:
+    """Python, or the JavaScript family: a test covers a source of its own kind."""
+    return "py" if path.endswith(".py") else "js"
+
+
+def _key(path: str) -> tuple[str, str]:
+    return _stem(path), _family(path)
 
 
 def _is_test(path: str) -> bool:
@@ -347,24 +381,25 @@ def read_one_to_one() -> tuple[dict[str, tuple[int, int]], list[str], list[str]]
     files = [f for f in listed if (ROOT / f).is_file()]
     # Every unit test, wherever it is, so the ones in a `tests/` folder show.
     tests = {f for f in files if _is_test(f) and f.startswith("src/")}
-    tested_stems = {_stem(f) for f in tests}
-    all_stems = {_stem(f) for f in files if not _is_test(f)}
+    tested_keys = {_key(f) for f in tests}
+    all_keys = {_key(f) for f in files if not _is_test(f)}
     sources = [
         f
         for f in files
         if not _is_test(f)
         and _matches(f, _ONE_TO_ONE_SOURCES)
         and not _matches(f, _ONE_TO_ONE_SKIPPED)
+        and not _is_type_only(f)
     ]
     counts: dict[str, tuple[int, int]] = {}
     untested = []
     for source in sources:
         total, tested = counts.get(package_of(source), (0, 0))
-        has_test = _stem(source) in tested_stems
+        has_test = _key(source) in tested_keys
         counts[package_of(source)] = (total + 1, tested + int(has_test))
         if not has_test:
             untested.append(source)
-    orphans = sorted(f for f in tests if _stem(f) not in all_stems)
+    orphans = sorted(f for f in tests if _key(f) not in all_keys)
     return counts, sorted(untested), orphans
 
 
