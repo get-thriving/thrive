@@ -7,6 +7,7 @@
 //     expect(apiClient.publish[method]).toHaveBeenCalledWith(args);
 //     expect(locationOf(result)).toBe(PATH);
 //   });
+import { apiClient } from "#/core/testing/fake-api-client";
 
 /** The intents that publish an entity, the form they post, and the call they make. */
 export const PUBLISH_INTENTS = [
@@ -33,4 +34,16 @@ export const PUBLISH_INTENTS = [
 /** Where a loader or action sends the browser, or `null` when it does not. */
 export function locationOf(result: unknown): string | null {
   return result instanceof Response ? result.headers.get("Location") : null;
+}
+
+/** The intents that archive or remove an entity, and the method each one calls. */
+export const ARCHIVE_AND_REMOVE_INTENTS = [
+  ["archive", "Archive"],
+  ["remove", "Remove"],
+] as const;
+
+/** Have the WebAPI find no tags and no contacts, as most entity pages ask for them. */
+export function noTagsOrContacts() {
+  apiClient.tags.tagFind.mockResolvedValue({ tags: [] } as never);
+  apiClient.contacts.contactFind.mockResolvedValue({ contacts: [] } as never);
 }
