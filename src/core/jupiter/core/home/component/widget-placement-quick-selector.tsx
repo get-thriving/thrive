@@ -137,6 +137,7 @@ function BigScreenWidgetPlacement(props: WidgetPlacementQuickSelectorProps) {
                       onClick={() =>
                         props.onRowAndColChange(rowIndex, colIndex)
                       }
+                      highlightGeometry={props.hightlightGeometry}
                     />
                   </Box>
                 );
@@ -184,6 +185,7 @@ function BigScreenWidgetPlacement(props: WidgetPlacementQuickSelectorProps) {
                     widget={widget!}
                     row={rowIndex}
                     col={colIndex}
+                    highlightGeometry={props.hightlightGeometry}
                   />
                 </Box>
               );

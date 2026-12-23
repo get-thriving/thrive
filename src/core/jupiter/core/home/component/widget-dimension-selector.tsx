@@ -21,25 +21,18 @@ interface WidgetDimensionSelectorProps {
 }
 
 export function WidgetDimensionSelector(props: WidgetDimensionSelectorProps) {
-  const [theDimension, setTheDimension] = useState(
-    props.value ||
-      props.defaultValue ||
-      props.widgetConstraints[props.widgetType].allowed_dimensions[0],
-  );
   const constraintForType = props.widgetConstraints[props.widgetType];
+  // The dimensions are by target, and the first one the target allows is
+  // the one a new widget gets.
+  const firstAllowedDimension =
+    constraintForType?.allowed_dimensions[props.target]?.[0];
+  const [theDimension, setTheDimension] = useState(
+    props.value || props.defaultValue || firstAllowedDimension,
+  );
 
   useEffect(() => {
-    setTheDimension(
-      props.value ||
-        props.defaultValue ||
-        props.widgetConstraints[props.widgetType].allowed_dimensions[0],
-    );
-  }, [
-    props.value,
-    props.defaultValue,
-    props.widgetConstraints,
-    props.widgetType,
-  ]);
+    setTheDimension(props.value || props.defaultValue || firstAllowedDimension);
+  }, [props.value, props.defaultValue, firstAllowedDimension]);
 
   if (!constraintForType) {
     return <Typography>No constraints for this widget type</Typography>;
