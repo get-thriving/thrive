@@ -66,7 +66,7 @@ describe("the life plan page's action", () => {
       action(
         actionArgs(PATH, { intent: makeIntent("reorder", { refId: "1" }) }),
       ),
-    ).rejects.toThrow("Missing required arguments!");
+    ).rejects.toMatchObject({ status: 400 });
     expect(apiClient.lifePlan.aspectReorderChildren).not.toHaveBeenCalled();
   });
 

@@ -56,6 +56,6 @@ describe("the time plan questions page", () => {
           intent: makeIntent("reorder", { period: RecurringTaskPeriod.WEEKLY }),
         }),
       ),
-    ).rejects.toThrow("Missing required arguments!");
+    ).rejects.toMatchObject({ status: 400 });
   });
 });

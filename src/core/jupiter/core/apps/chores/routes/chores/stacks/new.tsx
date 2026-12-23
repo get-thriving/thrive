@@ -229,27 +229,34 @@ export default function NewChoreStack() {
           <FieldError actionResult={actionData} fieldName="/chore_ref_ids" />
         </FormControl>
 
-        {isWorkspaceFeatureAvailable(
-          topLevelInfo.workspace,
-          WorkspaceFeature.LIFE_PLAN,
-        ) && (
-          <FormControl fullWidth>
-            <LifePlanAssociations
-              inputsEnabled={inputsEnabled}
-              allAspects={loaderData.allAspects ?? []}
-              aspectValue={selectedAspect}
-              onAspectChange={setSelectedAspect}
-              allChapters={loaderData.allChapters ?? []}
-              allGoals={loaderData.allGoals ?? []}
-              birthday={birthdayDate!}
-              today={aDateToDate(topLevelInfo.today)}
-              allMilestones={loaderData.allMilestones ?? []}
-            />
-            <FieldError actionResult={actionData} fieldName="/aspect_ref_id" />
-            <FieldError actionResult={actionData} fieldName="/chapter_ref_id" />
-            <FieldError actionResult={actionData} fieldName="/goal_ref_id" />
-          </FormControl>
-        )}
+        {birthdayDate !== null &&
+          isWorkspaceFeatureAvailable(
+            topLevelInfo.workspace,
+            WorkspaceFeature.LIFE_PLAN,
+          ) && (
+            <FormControl fullWidth>
+              <LifePlanAssociations
+                inputsEnabled={inputsEnabled}
+                allAspects={loaderData.allAspects ?? []}
+                aspectValue={selectedAspect}
+                onAspectChange={setSelectedAspect}
+                allChapters={loaderData.allChapters ?? []}
+                allGoals={loaderData.allGoals ?? []}
+                birthday={birthdayDate}
+                today={aDateToDate(topLevelInfo.today)}
+                allMilestones={loaderData.allMilestones ?? []}
+              />
+              <FieldError
+                actionResult={actionData}
+                fieldName="/aspect_ref_id"
+              />
+              <FieldError
+                actionResult={actionData}
+                fieldName="/chapter_ref_id"
+              />
+              <FieldError actionResult={actionData} fieldName="/goal_ref_id" />
+            </FormControl>
+          )}
       </SectionCard>
     </EntityPanel>
   );

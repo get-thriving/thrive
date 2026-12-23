@@ -160,34 +160,38 @@ export function BigPlanCreateForm(props: BigPlanCreateFormProps) {
           </FormControl>
         </Stack>
 
-        {isWorkspaceFeatureAvailable(
-          topLevelInfo.workspace,
-          WorkspaceFeature.LIFE_PLAN,
-        ) && (
-          <FormControl fullWidth>
-            <LifePlanAssociations
-              inputsEnabled={inputsEnabled}
-              allAspects={props.allAspects ?? []}
-              aspectValue={selectedAspectRefId}
-              onAspectChange={setSelectedAspectRefId}
-              aspectDefaultValue={props.rootAspect?.ref_id ?? ""}
-              allChapters={props.allChapters ?? []}
-              allGoals={props.allGoals ?? []}
-              birthday={birthdayDate!}
-              today={todayDate}
-              allMilestones={props.allMilestones ?? []}
-            />
-            <FieldError
-              actionResult={actionResult}
-              fieldName="/aspect_ref_id"
-            />
-            <FieldError
-              actionResult={actionResult}
-              fieldName="/chapter_ref_id"
-            />
-            <FieldError actionResult={actionResult} fieldName="/goal_ref_id" />
-          </FormControl>
-        )}
+        {birthdayDate !== null &&
+          isWorkspaceFeatureAvailable(
+            topLevelInfo.workspace,
+            WorkspaceFeature.LIFE_PLAN,
+          ) && (
+            <FormControl fullWidth>
+              <LifePlanAssociations
+                inputsEnabled={inputsEnabled}
+                allAspects={props.allAspects ?? []}
+                aspectValue={selectedAspectRefId}
+                onAspectChange={setSelectedAspectRefId}
+                aspectDefaultValue={props.rootAspect?.ref_id ?? ""}
+                allChapters={props.allChapters ?? []}
+                allGoals={props.allGoals ?? []}
+                birthday={birthdayDate}
+                today={todayDate}
+                allMilestones={props.allMilestones ?? []}
+              />
+              <FieldError
+                actionResult={actionResult}
+                fieldName="/aspect_ref_id"
+              />
+              <FieldError
+                actionResult={actionResult}
+                fieldName="/chapter_ref_id"
+              />
+              <FieldError
+                actionResult={actionResult}
+                fieldName="/goal_ref_id"
+              />
+            </FormControl>
+          )}
 
         <FormControl fullWidth>
           <BigPlanMultiSelect

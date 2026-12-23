@@ -84,7 +84,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   ]);
 
   return {
-    scheduleStreams: summaryResponse.schedule_streams!,
+    scheduleStreams: summaryResponse.schedule_streams ?? [],
     entries: response.entries,
     additionalTimezones: settingsResponse.additional_timezones,
   };

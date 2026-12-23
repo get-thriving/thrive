@@ -254,44 +254,45 @@ export function ChoreStackPropertiesEditor(
           </FormControl>
         </Stack>
 
-        {isWorkspaceFeatureAvailable(
-          props.topLevelInfo.workspace,
-          WorkspaceFeature.LIFE_PLAN,
-        ) && (
-          <FormControl fullWidth>
-            <LifePlanAssociations
-              inputsEnabled={
-                props.inputsEnabled && lifePlanAssociationsInWorkspace
-              }
-              aspectName={constructFieldName(props.namePrefix, "aspect")}
-              chapterName={constructFieldName(props.namePrefix, "chapter")}
-              goalName={constructFieldName(props.namePrefix, "goal")}
-              allAspects={allAspects}
-              aspectValue={selectedAspectRefId}
-              onAspectChange={setSelectedAspectRefId}
-              aspectDefaultValue={props.choreStack.aspect_ref_id}
-              allChapters={allChapters}
-              chapterDefaultValue={props.choreStack.chapter_ref_id}
-              allGoals={allGoals}
-              goalDefaultValue={props.choreStack.goal_ref_id}
-              birthday={birthdayDate!}
-              today={aDateToDate(props.topLevelInfo.today)}
-              allMilestones={props.allMilestones}
-            />
-            <FieldError
-              actionResult={props.actionData}
-              fieldName="/aspect_ref_id"
-            />
-            <FieldError
-              actionResult={props.actionData}
-              fieldName="/chapter_ref_id"
-            />
-            <FieldError
-              actionResult={props.actionData}
-              fieldName="/goal_ref_id"
-            />
-          </FormControl>
-        )}
+        {birthdayDate !== null &&
+          isWorkspaceFeatureAvailable(
+            props.topLevelInfo.workspace,
+            WorkspaceFeature.LIFE_PLAN,
+          ) && (
+            <FormControl fullWidth>
+              <LifePlanAssociations
+                inputsEnabled={
+                  props.inputsEnabled && lifePlanAssociationsInWorkspace
+                }
+                aspectName={constructFieldName(props.namePrefix, "aspect")}
+                chapterName={constructFieldName(props.namePrefix, "chapter")}
+                goalName={constructFieldName(props.namePrefix, "goal")}
+                allAspects={allAspects}
+                aspectValue={selectedAspectRefId}
+                onAspectChange={setSelectedAspectRefId}
+                aspectDefaultValue={props.choreStack.aspect_ref_id}
+                allChapters={allChapters}
+                chapterDefaultValue={props.choreStack.chapter_ref_id}
+                allGoals={allGoals}
+                goalDefaultValue={props.choreStack.goal_ref_id}
+                birthday={birthdayDate}
+                today={aDateToDate(props.topLevelInfo.today)}
+                allMilestones={props.allMilestones}
+              />
+              <FieldError
+                actionResult={props.actionData}
+                fieldName="/aspect_ref_id"
+              />
+              <FieldError
+                actionResult={props.actionData}
+                fieldName="/chapter_ref_id"
+              />
+              <FieldError
+                actionResult={props.actionData}
+                fieldName="/goal_ref_id"
+              />
+            </FormControl>
+          )}
       </StrataSection>
       <EntityLocationMapSection location={props.location} />
     </>

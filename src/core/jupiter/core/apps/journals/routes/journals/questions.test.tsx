@@ -49,12 +49,12 @@ describe("the journal questions page", () => {
   it("refuses to reorder without the order", async () => {
     await expect(
       action(actionArgs(PATH, { intent: "reorder" })),
-    ).rejects.toThrow("Missing required arguments!");
+    ).rejects.toMatchObject({ status: 400 });
   });
 
   it("refuses an intent it does not know", async () => {
     await expect(
       action(actionArgs(PATH, { intent: "shuffle" })),
-    ).rejects.toMatchObject({ status: 500 });
+    ).rejects.toMatchObject({ status: 400 });
   });
 });

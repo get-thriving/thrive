@@ -54,4 +54,24 @@ describe("ViewAsCalendarYearly", () => {
       "/app/workspace/calendar?date=2026-12-01&period=monthly&view=calendar",
     );
   });
+
+  it("shows no events for a month the stats leave out", async () => {
+    renderWithProviders(
+      <ViewAsCalendarYearly
+        rightNow={DateTime.fromISO("2026-06-15T09:00:00Z")}
+        today={"2026-06-15" as ADate}
+        timezone={"UTC" as Timezone}
+        period={RecurringTaskPeriod.YEARLY}
+        periodStartDate={"2026-01-01" as ADate}
+        periodEndDate={"2026-12-31" as ADate}
+        stats={{ subperiod: RecurringTaskPeriod.MONTHLY, per_subperiod: [] }}
+        calendarLocation=""
+        isAdding={false}
+      />,
+    );
+
+    const march = (await screen.findByRole("heading", { name: "Mar" }))
+      .parentElement!;
+    expect(march.textContent).toContain("🌴 0");
+  });
 });

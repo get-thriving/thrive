@@ -158,33 +158,37 @@ export function ChoreCreateForm(props: ChoreCreateFormProps) {
           </FormControl>
         </Stack>
 
-        {isWorkspaceFeatureAvailable(
-          topLevelInfo.workspace,
-          WorkspaceFeature.LIFE_PLAN,
-        ) && (
-          <FormControl fullWidth>
-            <LifePlanAssociations
-              inputsEnabled={inputsEnabled}
-              allAspects={props.allAspects ?? []}
-              aspectValue={selectedAspect}
-              onAspectChange={setSelectedAspect}
-              allChapters={props.allChapters ?? []}
-              allGoals={props.allGoals ?? []}
-              birthday={birthdayDate!}
-              today={aDateToDate(topLevelInfo.today)}
-              allMilestones={props.allMilestones ?? []}
-            />
-            <FieldError
-              actionResult={actionResult}
-              fieldName="/aspect_ref_id"
-            />
-            <FieldError
-              actionResult={actionResult}
-              fieldName="/chapter_ref_id"
-            />
-            <FieldError actionResult={actionResult} fieldName="/goal_ref_id" />
-          </FormControl>
-        )}
+        {birthdayDate !== null &&
+          isWorkspaceFeatureAvailable(
+            topLevelInfo.workspace,
+            WorkspaceFeature.LIFE_PLAN,
+          ) && (
+            <FormControl fullWidth>
+              <LifePlanAssociations
+                inputsEnabled={inputsEnabled}
+                allAspects={props.allAspects ?? []}
+                aspectValue={selectedAspect}
+                onAspectChange={setSelectedAspect}
+                allChapters={props.allChapters ?? []}
+                allGoals={props.allGoals ?? []}
+                birthday={birthdayDate}
+                today={aDateToDate(topLevelInfo.today)}
+                allMilestones={props.allMilestones ?? []}
+              />
+              <FieldError
+                actionResult={actionResult}
+                fieldName="/aspect_ref_id"
+              />
+              <FieldError
+                actionResult={actionResult}
+                fieldName="/chapter_ref_id"
+              />
+              <FieldError
+                actionResult={actionResult}
+                fieldName="/goal_ref_id"
+              />
+            </FormControl>
+          )}
 
         <RecurringTaskGenParamsBlock
           inputsEnabled={inputsEnabled}

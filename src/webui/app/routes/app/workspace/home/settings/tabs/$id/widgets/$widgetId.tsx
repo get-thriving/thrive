@@ -215,7 +215,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         return redirect(`/app/workspace/home/settings/tabs/${id}`);
 
       default:
-        throw new Response("Bad Intent", { status: 500 });
+        throw new Response("Bad Intent", { status: 400 });
     }
   } catch (error) {
     return handleActionApiError(error);

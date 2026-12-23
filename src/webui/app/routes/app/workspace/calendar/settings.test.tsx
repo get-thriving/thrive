@@ -34,6 +34,20 @@ describe("the calendar settings", () => {
     });
   });
 
+  it("loads no streams when the summaries leave them out", async () => {
+    withSummaries([], {});
+    apiClient.schedule.scheduleExternalSyncLoadRuns.mockResolvedValue({
+      entries: [],
+    } as never);
+    apiClient.calendar.calendarLoadSettings.mockResolvedValue({
+      additional_timezones: [],
+    } as never);
+
+    expect(await loader(loaderArgs(PATH))).toMatchObject({
+      scheduleStreams: [],
+    });
+  });
+
   it("syncs the streams picked, and stays", async () => {
     expect(
       await expectPost(action, {

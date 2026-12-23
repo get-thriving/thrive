@@ -248,7 +248,11 @@ export function PartialDateSelect(props: PartialDateSelectProps) {
                 value={yearAbsolute}
                 inputsEnabled={!locked}
                 allowNoneBirthYear={false}
-                onChange={(year) => setYearAbsolute(year)}
+                onChange={(year) => {
+                  if (year !== null) {
+                    setYearAbsolute(year);
+                  }
+                }}
               />
             </FormControl>
           </Stack>

@@ -286,44 +286,45 @@ export function ChorePropertiesEditor(props: ChorePropertiesEditorProps) {
           </FormControl>
         </Stack>
 
-        {isWorkspaceFeatureAvailable(
-          props.topLevelInfo.workspace,
-          WorkspaceFeature.LIFE_PLAN,
-        ) && (
-          <FormControl fullWidth>
-            <LifePlanAssociations
-              inputsEnabled={
-                props.inputsEnabled && lifePlanAssociationsInWorkspace
-              }
-              aspectName={constructFieldName(props.namePrefix, "aspect")}
-              chapterName={constructFieldName(props.namePrefix, "chapter")}
-              goalName={constructFieldName(props.namePrefix, "goal")}
-              allAspects={allAspects}
-              aspectValue={selectedAspectRefId}
-              onAspectChange={setSelectedAspectRefId}
-              aspectDefaultValue={props.chore.aspect_ref_id}
-              allChapters={allChapters}
-              chapterDefaultValue={props.chore.chapter_ref_id}
-              allGoals={allGoals}
-              goalDefaultValue={props.chore.goal_ref_id}
-              birthday={birthdayDate!}
-              today={aDateToDate(props.topLevelInfo.today)}
-              allMilestones={props.allMilestones}
-            />
-            <FieldError
-              actionResult={props.actionData}
-              fieldName="/aspect_ref_id"
-            />
-            <FieldError
-              actionResult={props.actionData}
-              fieldName="/chapter_ref_id"
-            />
-            <FieldError
-              actionResult={props.actionData}
-              fieldName="/goal_ref_id"
-            />
-          </FormControl>
-        )}
+        {birthdayDate !== null &&
+          isWorkspaceFeatureAvailable(
+            props.topLevelInfo.workspace,
+            WorkspaceFeature.LIFE_PLAN,
+          ) && (
+            <FormControl fullWidth>
+              <LifePlanAssociations
+                inputsEnabled={
+                  props.inputsEnabled && lifePlanAssociationsInWorkspace
+                }
+                aspectName={constructFieldName(props.namePrefix, "aspect")}
+                chapterName={constructFieldName(props.namePrefix, "chapter")}
+                goalName={constructFieldName(props.namePrefix, "goal")}
+                allAspects={allAspects}
+                aspectValue={selectedAspectRefId}
+                onAspectChange={setSelectedAspectRefId}
+                aspectDefaultValue={props.chore.aspect_ref_id}
+                allChapters={allChapters}
+                chapterDefaultValue={props.chore.chapter_ref_id}
+                allGoals={allGoals}
+                goalDefaultValue={props.chore.goal_ref_id}
+                birthday={birthdayDate}
+                today={aDateToDate(props.topLevelInfo.today)}
+                allMilestones={props.allMilestones}
+              />
+              <FieldError
+                actionResult={props.actionData}
+                fieldName="/aspect_ref_id"
+              />
+              <FieldError
+                actionResult={props.actionData}
+                fieldName="/chapter_ref_id"
+              />
+              <FieldError
+                actionResult={props.actionData}
+                fieldName="/goal_ref_id"
+              />
+            </FormControl>
+          )}
 
         <RecurringTaskGenParamsBlock
           inputsEnabled={props.inputsEnabled}

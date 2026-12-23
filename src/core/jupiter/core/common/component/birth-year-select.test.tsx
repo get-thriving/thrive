@@ -88,4 +88,22 @@ describe("BirthYearSelect", () => {
     expect(onChange).toHaveBeenCalledWith(2002);
     expect(sent()).toBeNull();
   });
+
+  it("tells no year, not a made-up one, when N/A is picked", async () => {
+    const onChange = vi.fn();
+    const { user } = renderWithProviders(
+      <BirthYearSelect
+        name="birthYear"
+        label="Born"
+        value={1985 as BirthYear}
+        allowNoneBirthYear
+        onChange={onChange}
+        inputsEnabled
+      />,
+    );
+
+    await user.click(await screen.findByRole("combobox", { name: "Born" }));
+    await user.click(screen.getByRole("option", { name: "N/A" }));
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
 });

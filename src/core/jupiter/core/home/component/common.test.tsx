@@ -104,6 +104,14 @@ describe("getDeterministicRandomElement", () => {
     ).not.toBe(getDeterministicRandomElement(items, day));
   });
 
+  it("picks apart days written with the same digits", () => {
+    const items = Array.from({ length: 100 }, (_, i) => i);
+
+    expect(
+      getDeterministicRandomElement(items, "2026-06-15" as ADate),
+    ).not.toBe(getDeterministicRandomElement(items, "2026-05-16" as ADate));
+  });
+
   it("refuses an empty list", () => {
     expect(() =>
       getDeterministicRandomElement([], "2026-06-15" as ADate),

@@ -300,12 +300,13 @@ export function getDeterministicRandomElement<T>(array: T[], date: ADate): T {
     throw new Error("Cannot select random element from empty array");
   }
 
-  // Create a deterministic seed based on the date
-  const seed = date
-    .split("")
-    .reduce((acc, char) => acc + char.charCodeAt(0), 0);
+  // A 32-bit FNV-1a hash of the day. A sum of its characters gave the same
+  // pick to days that are the same digits in another order (06-15, 05-16).
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < date.length; i++) {
+    hash ^= date.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
 
-  // Use the seed to select an element
-  const index = Math.abs(seed) % array.length;
-  return array[index];
+  return array[(hash >>> 0) % array.length];
 }

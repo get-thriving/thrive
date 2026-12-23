@@ -81,7 +81,7 @@ export async function action({ request }: ActionFunctionArgs) {
     switch (intent) {
       case "reorder": {
         if (!args?.period || !args?.newOrderOfQuestions) {
-          throw new Error("Missing required arguments!");
+          throw new Response("Missing required arguments", { status: 400 });
         }
 
         await apiClient.timePlans.timePlanQuestionReorder({
@@ -93,7 +93,7 @@ export async function action({ request }: ActionFunctionArgs) {
       }
 
       default:
-        throw new Response("Bad Intent", { status: 500 });
+        throw new Response("Bad Intent", { status: 400 });
     }
   } catch (error) {
     return handleActionApiError(error);
