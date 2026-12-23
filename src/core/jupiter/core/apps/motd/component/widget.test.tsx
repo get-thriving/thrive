@@ -1,4 +1,4 @@
-import type { MOTD } from "@jupiter/webapi-client";
+import type { MOTD, WidgetGeometry } from "@jupiter/webapi-client";
 import { screen } from "@testing-library/react";
 import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
@@ -14,6 +14,7 @@ describe("MOTDWidget", () => {
         rightNow={DateTime.fromISO("2026-06-15T09:00:00Z")}
         timezone={"UTC" as never}
         topLevelInfo={makeTopLevelInfo()}
+        geometry={{} as WidgetGeometry}
         motd={
           {
             quote: "Well begun is half done.",
