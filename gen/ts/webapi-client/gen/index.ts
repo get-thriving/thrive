@@ -94,8 +94,12 @@ export type { AspectReorderChildrenArgs } from './models/AspectReorderChildrenAr
 export type { AspectSummary } from './models/AspectSummary';
 export type { AspectUpdateArgs } from './models/AspectUpdateArgs';
 export type { AspectUpdateResult } from './models/AspectUpdateResult';
+export type { AuthAppleCheckRedirectStateArgs } from './models/AuthAppleCheckRedirectStateArgs';
+export type { AuthAppleCheckRedirectStateResult } from './models/AuthAppleCheckRedirectStateResult';
 export type { AuthAppleGetAuthorisationUrlArgs } from './models/AuthAppleGetAuthorisationUrlArgs';
 export type { AuthAppleGetAuthorisationUrlResult } from './models/AuthAppleGetAuthorisationUrlResult';
+export type { AuthGoogleCheckRedirectStateArgs } from './models/AuthGoogleCheckRedirectStateArgs';
+export type { AuthGoogleCheckRedirectStateResult } from './models/AuthGoogleCheckRedirectStateResult';
 export type { AuthGoogleGetAuthorisationUrlArgs } from './models/AuthGoogleGetAuthorisationUrlArgs';
 export type { AuthGoogleGetAuthorisationUrlResult } from './models/AuthGoogleGetAuthorisationUrlResult';
 export type { AuthTokenExt } from './models/AuthTokenExt';

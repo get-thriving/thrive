@@ -10,6 +10,10 @@ from authlib.integrations.base_client.errors import OAuthError
 from authlib.integrations.httpx_client import AsyncOAuth2Client
 from cryptography.hazmat.primitives.asymmetric.ec import EllipticCurvePrivateKey
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
+from jupiter.core.auth.oauth_redirect_state_signature import (
+    sign_oauth_redirect_state,
+    verified_oauth_redirect_state,
+)
 from jupiter.core.auth.sub.apple.apple_oauth_redirect_state import (
     AppleOauthRedirectState,
 )
@@ -123,7 +127,7 @@ class AppleOauthClient:
         callback_failure_url: SystemUrl,
     ) -> tuple[URL, str]:
         """Get the authorisation url and OAuth state."""
-        state = cast(
+        payload = cast(
             str,
             self._realm_codec_registry.get_encoder(
                 AppleOauthRedirectState, WebRealm
@@ -134,6 +138,7 @@ class AppleOauthClient:
                 )
             ),
         )
+        state = sign_oauth_redirect_state(payload, self._redirect_state_secret())
         authorisation_url, _ = self._clients[
             self._services_id
         ].create_authorization_url(
@@ -144,6 +149,27 @@ class AppleOauthClient:
             state=state,
         )
         return URL(authorisation_url), state
+
+    def check_redirect_state(self, state: str) -> AppleOauthRedirectState:
+        """The redirect state, if this deployment's Apple client signed it.
+
+        The ready route follows the callbacks in it, so a state someone wrote
+        themselves would send the user's code wherever they wanted. ADR 0028.
+        """
+        payload = verified_oauth_redirect_state(state, self._redirect_state_secret())
+        if payload is None:
+            raise InputValidationError("The Apple sign in state is not ours")
+        try:
+            return self._realm_codec_registry.get_decoder(
+                AppleOauthRedirectState, WebRealm
+            ).decode(payload)
+        except RealmDecodingError as err:
+            raise InputValidationError("The Apple sign in state is invalid") from err
+
+    def _redirect_state_secret(self) -> str:
+        # Every deployment that sends sign ins through the hosted ready route
+        # shares this Apple client, so they share its secret too.
+        return _normalize_pem(self._private_key_pem)
 
     async def get_user_info(
         self,

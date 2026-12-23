@@ -95,8 +95,12 @@ from .aspect_update_args import AspectUpdateArgs
 from .aspect_update_args_name import AspectUpdateArgsName
 from .aspect_update_args_parent_aspect_ref_id import AspectUpdateArgsParentAspectRefId
 from .aspect_update_result import AspectUpdateResult
+from .auth_apple_check_redirect_state_args import AuthAppleCheckRedirectStateArgs
+from .auth_apple_check_redirect_state_result import AuthAppleCheckRedirectStateResult
 from .auth_apple_get_authorisation_url_args import AuthAppleGetAuthorisationUrlArgs
 from .auth_apple_get_authorisation_url_result import AuthAppleGetAuthorisationUrlResult
+from .auth_google_check_redirect_state_args import AuthGoogleCheckRedirectStateArgs
+from .auth_google_check_redirect_state_result import AuthGoogleCheckRedirectStateResult
 from .auth_google_get_authorisation_url_args import AuthGoogleGetAuthorisationUrlArgs
 from .auth_google_get_authorisation_url_result import AuthGoogleGetAuthorisationUrlResult
 from .big_plan import BigPlan
@@ -1609,8 +1613,12 @@ __all__ = (
     "AspectUpdateArgsName",
     "AspectUpdateArgsParentAspectRefId",
     "AspectUpdateResult",
+    "AuthAppleCheckRedirectStateArgs",
+    "AuthAppleCheckRedirectStateResult",
     "AuthAppleGetAuthorisationUrlArgs",
     "AuthAppleGetAuthorisationUrlResult",
+    "AuthGoogleCheckRedirectStateArgs",
+    "AuthGoogleCheckRedirectStateResult",
     "AuthGoogleGetAuthorisationUrlArgs",
     "AuthGoogleGetAuthorisationUrlResult",
     "BigPlan",

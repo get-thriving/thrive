@@ -8,6 +8,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from jupiter.core.auth.sub.apple.oauth_client import AppleOauthClient
+from jupiter.core.common.system_url import SystemUrl
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.realm.standard import ModuleExplorerRealmCodecRegistry
 
@@ -92,3 +93,51 @@ def test_native_code_is_refused_without_a_native_client_id(
 
     with pytest.raises(InputValidationError):
         asyncio.run(client.get_user_info_from_native_code("some-code", None))
+
+
+def _plain_client(
+    realm_codec_registry: ModuleExplorerRealmCodecRegistry, private_key_pem: str
+) -> AppleOauthClient:
+    return AppleOauthClient(
+        team_id=_TEAM_ID,
+        key_id=_KEY_ID,
+        services_id=_SERVICES_ID,
+        private_key_pem=private_key_pem,
+        refresh_token_encryption_key="unused",  # nosec B106
+        realm_codec_registry=realm_codec_registry,
+    )
+
+
+def test_a_state_it_signed_checks_out(
+    realm_codec_registry: ModuleExplorerRealmCodecRegistry,
+) -> None:
+    """The ready route gets back the callbacks the sign in started with.
+
+    The key is the same however the environment mangled the PEM.
+    """
+    success = SystemUrl("https://app.example.com/app/init/success")
+    failure = SystemUrl("https://app.example.com/app/login")
+    pem = "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----"
+    _, state = _plain_client(realm_codec_registry, pem).get_authorisation_url(
+        SystemUrl("https://app.example.com/ready"), success, failure
+    )
+
+    checked = _plain_client(
+        realm_codec_registry, pem.replace("\\n", " ")
+    ).check_redirect_state(state)
+
+    assert checked.callback_success_url == success
+    assert checked.callback_failure_url == failure
+
+
+def test_a_state_another_key_signed_is_refused(
+    realm_codec_registry: ModuleExplorerRealmCodecRegistry,
+) -> None:
+    """Only a state signed with this deployment's key is followed."""
+    url = SystemUrl("https://evil.onrender.com/steal")
+    _, state = _plain_client(realm_codec_registry, "AAAA").get_authorisation_url(
+        url, url, url
+    )
+
+    with pytest.raises(InputValidationError, match="not ours"):
+        _plain_client(realm_codec_registry, "BBBB").check_redirect_state(state)

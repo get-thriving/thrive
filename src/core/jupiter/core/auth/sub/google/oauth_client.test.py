@@ -11,6 +11,7 @@ import pytest
 from authlib.integrations.base_client.errors import OAuthError
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives.asymmetric import rsa
+from jupiter.core.auth.oauth_redirect_state_signature import sign_oauth_redirect_state
 from jupiter.core.auth.sub.google.google_oauth_redirect_state import (
     GoogleOauthRedirectState,
 )
@@ -94,9 +95,44 @@ def test_the_authorisation_url_carries_the_redirect_state() -> None:
     assert query["scope"] == ["openid email profile"]
     assert query["access_type"] == ["offline"]
     assert query["state"] == [state]
-    decoded = decoded_in(GoogleOauthRedirectState, state, WebRealm)
+    payload, _, signature = state.rpartition(".")
+    assert signature != ""
+    decoded = decoded_in(GoogleOauthRedirectState, payload, WebRealm)
     assert decoded.callback_success_url == _SUCCESS
     assert decoded.callback_failure_url == _FAILURE
+
+
+def test_a_state_it_signed_checks_out() -> None:
+    """The ready route gets back the callbacks the sign in started with."""
+    _, state = _client().get_authorisation_url(_READY, _SUCCESS, _FAILURE)
+
+    checked = _client().check_redirect_state(state)
+
+    assert checked.callback_success_url == _SUCCESS
+    assert checked.callback_failure_url == _FAILURE
+
+
+def test_a_state_it_did_not_sign_is_refused() -> None:
+    """Without the signature, or with the payload changed, it is not ours."""
+    _, state = _client().get_authorisation_url(_READY, _SUCCESS, _FAILURE)
+    payload, _, signature = state.rpartition(".")
+    _, other = _client().get_authorisation_url(_READY, _FAILURE, _FAILURE)
+
+    for forged in [payload, f"{other.rpartition('.')[0]}.{signature}"]:
+        with pytest.raises(InputValidationError, match="not ours"):
+            _client().check_redirect_state(forged)
+
+
+def test_a_signed_state_that_is_not_a_state_is_refused() -> None:
+    """Signed junk is still junk."""
+    junk = sign_oauth_redirect_state("bm90LWpzb24", "the-secret")
+    with pytest.raises(InputValidationError, match="invalid"):
+        GoogleOauthClient(
+            client_id=_CLIENT_ID,
+            client_secret="the-secret",  # nosec B106 - made up for the test
+            refresh_token_encryption_key=_KEY,
+            realm_codec_registry=realm_codec_registry(),
+        ).check_redirect_state(junk)
 
 
 def test_a_code_is_exchanged_for_the_user_info(

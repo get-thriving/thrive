@@ -86,6 +86,7 @@ Current topics include (non-exhaustive; browse the directory):
 | 0025 | The code is under the Elastic License 2.0; nothing shipped may be GPL or AGPL |
 | 0026 | Error tracking and structured logging (what must reach Sentry) |
 | 0027 | Unit tests (one test file per source file, a `World` on real SQLite or Postgres, TS harness) |
+| 0028 | The OAuth redirect state is signed, and the hosted ready route checks it |
 
 ## Code layout
 
