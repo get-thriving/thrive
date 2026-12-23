@@ -38,6 +38,16 @@ window.onerror = (event: Event | string) => {
     (event.indexOf("Hydration failed") !== -1 ||
       event.indexOf("Minified React error") !== -1)
   ) {
+    // The page that mends a page is a page too, and sending it to itself
+    // would only nest its way back one level deeper on every load.
+    if (
+      window.location.pathname.startsWith(
+        `${PUBLISHED_ROUTE_PREFIX}/render-fix`,
+      )
+    ) {
+      return true;
+    }
+
     // `search` carries its own "?" already.
     const destUrl = encodeRenderFixReturnTo(
       `${window.location.pathname}${window.location.search}`,
