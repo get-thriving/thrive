@@ -159,10 +159,8 @@ def test_an_update_that_changes_nothing_keeps_the_version() -> None:
     assert same is book
     assert same.version == FIRST_VERSION
     assert same.last_modified_time == _CREATED
-    # The call is still recorded, as an update at the same version, on the very
-    # entity it was made on.
-    assert [e.kind for e in book.events] == [EventKind.CREATE, EventKind.UPDATE]
-    assert book.events[1].entity_version == FIRST_VERSION
+    # Nor is there anything to record.
+    assert [e.kind for e in book.events] == [EventKind.CREATE]
 
 
 def test_assign_ref_id_gives_the_saved_id() -> None:

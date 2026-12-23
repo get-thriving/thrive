@@ -19,10 +19,12 @@ from typing import (
 )
 
 import attr
+import httpx
 from jupiter.framework.base.trace_id import TraceId
 from jupiter.framework.global_properties import GlobalProperties
 from jupiter.framework.ports import Ports
 from jupiter.framework.service.mcp.service import McpItem
+from jupiter.framework.service.mcp.webapi_error import describe_webapi_error
 from jupiter.framework.service.rest.api_gateway_method import (
     WebApiClientCallable,
     WebApiClientErrorResponse,
@@ -33,6 +35,7 @@ from jupiter.framework.service.rest.api_gateway_method import (
 )
 from jupiter.framework.service_properties import ServiceProperties
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ResourceError
 
 _PortsT = TypeVar("_PortsT", bound=Ports)
 _GlobalPropertiesT = TypeVar("_GlobalPropertiesT", bound=GlobalProperties)
@@ -205,21 +208,35 @@ class McpApiGatewayResource(
         async def resource_fn(**kwargs: Any) -> str:  # type: ignore[explicit-any]
             token = auth_token_var.get()
             if token is None:
-                return json.dumps({"error": "Not authenticated"})
+                raise ResourceError(
+                    "Not authenticated: the MCP key is missing or invalid."
+                )
 
             trace_id = TraceId.new()  # TODO: Extract trace id from the request
             client = get_client_fn(ports, trace_id, token)
 
             body: Any  # type: ignore[explicit-any]
             if args_type is not None:
-                body = args_type.from_dict(kwargs)
+                try:
+                    body = args_type.from_dict(kwargs)
+                except (KeyError, ValueError, TypeError) as err:
+                    raise ResourceError(f"Invalid arguments: {err}") from err
             else:
                 body = unset_marker_fn()
 
-            response: Any = await api_call(client=client, body=body)  # type: ignore[explicit-any]
+            try:
+                response: Any = await api_call(client=client, body=body)  # type: ignore[explicit-any]
+            except httpx.TransportError as err:
+                raise ResourceError(
+                    "Could not reach the Web API. Try again later."
+                ) from err
 
             if not response.status_code.is_success:
-                return json.dumps({"error": str(response.parsed)})
+                raise ResourceError(
+                    describe_webapi_error(
+                        int(response.status_code), response.parsed, response.content
+                    )
+                )
 
             parsed = response.parsed
             if hasattr(parsed, "to_dict"):

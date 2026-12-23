@@ -5,6 +5,7 @@ from contextvars import ContextVar
 from http import HTTPStatus
 from typing import Any, Optional, Union
 
+import httpx
 import pytest
 from jupiter.framework.base.trace_id import TraceId
 from jupiter.framework.service.mcp.resource import (
@@ -32,6 +33,7 @@ from jupiter.framework.testing.sample_web_api_client import (
 )
 from mcp.server.lowlevel.helper_types import ReadResourceContents
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ResourceError
 from mcp.types import InputRequiredResult
 
 
@@ -150,18 +152,17 @@ async def test_a_resource_with_no_arguments_sends_the_unset_marker() -> None:
 
 
 async def test_a_resource_needs_a_token() -> None:
-    """With none, it says so, and calls nothing."""
+    """With none, it fails as a resource does, and calls nothing."""
     api = ScriptedApi()
     server = _server(api, None, _COUNTS)
 
-    assert await _read(server, "sample://shelf-counts") == {
-        "error": "Not authenticated"
-    }
+    with pytest.raises(ResourceError, match="Not authenticated"):
+        await _read(server, "sample://shelf-counts")
     assert api.calls == []
 
 
 async def test_a_resource_whose_call_fails_says_what_the_api_said() -> None:
-    """As an error."""
+    """Its status, reason and detail, as a tool does."""
     api = ScriptedApi(
         answers={
             "count": Response(
@@ -172,9 +173,25 @@ async def test_a_resource_whose_call_fails_says_what_the_api_said() -> None:
     )
     server = _server(api, "token-1", _COUNTS)
 
-    answer = await _read(server, "sample://shelf-counts")
+    with pytest.raises(ResourceError, match="403: no-access: Not yours"):
+        await _read(server, "sample://shelf-counts")
 
-    assert answer == {"error": "ErrorResponse(reason='no-access', detail='Not yours')"}
+
+async def test_a_resource_with_arguments_that_make_no_sense_fails() -> None:
+    """And says why."""
+    server = _server(ScriptedApi(), "token-1", _BOOKS)
+
+    with pytest.raises(ResourceError, match="Invalid arguments"):
+        await _read(server, "sample://shelves/7/books/poetry")
+
+
+async def test_a_resource_that_cannot_reach_the_api_says_so() -> None:
+    """A transport error is a failure to try again later."""
+    api = ScriptedApi(answers={"count": httpx.ConnectError("down")})
+    server = _server(api, "token-1", _COUNTS)
+
+    with pytest.raises(ResourceError, match="Could not reach the Web API"):
+        await _read(server, "sample://shelf-counts")
 
 
 def test_a_resource_knows_its_unset_marker_and_error_response() -> None:

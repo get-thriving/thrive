@@ -25,6 +25,7 @@ from jupiter.framework.service.mcp.resource import (
     _to_primitive_type,
 )
 from jupiter.framework.service.mcp.service import McpItem
+from jupiter.framework.service.mcp.webapi_error import describe_webapi_error
 from jupiter.framework.service.rest.api_gateway_method import (
     WebApiClientCallable,
     WebApiClientErrorResponse,
@@ -83,30 +84,6 @@ def _update_action_value_hint(  # type: ignore[explicit-any]
     if names != {"should_change", "value"}:
         return None
     return _resolve_attrs_hints(tp).get("value")
-
-
-def _describe_webapi_error(status_code: int, parsed: object, content: bytes) -> str:
-    """The Web API error, as the text a ``ToolError`` carries.
-
-    Every unsuccessful Web API response is this one case. The status, reason,
-    and detail are what the model gets; there is no per-exception translation.
-    """
-    reason = getattr(parsed, "reason", None)
-    if reason is not None and not isinstance(reason, str):
-        reason = str(reason)
-    raw_detail = getattr(parsed, "detail", None)
-    if raw_detail is None:
-        detail = content.decode("utf-8", errors="replace")[:500]
-    elif isinstance(raw_detail, str):
-        detail = raw_detail
-    else:
-        detail = "; ".join(
-            f"{'.'.join(str(part) for part in item.loc)}: {item.msg}"
-            for item in raw_detail
-        )
-    if reason:
-        return f"{status_code}: {reason}: {detail}"
-    return f"{status_code}: {detail}"
 
 
 class McpTool(McpItem, ABC):
@@ -275,12 +252,12 @@ class McpApiGatewayTool(
                 response: Any = await api_call(client=client, body=body)  # type: ignore[explicit-any]
             except httpx.TransportError as err:
                 raise ToolError(
-                    "Could not reach the Thrive server. Try again later."
+                    "Could not reach the Web API. Try again later."
                 ) from err
 
             if not response.status_code.is_success:
                 raise ToolError(
-                    _describe_webapi_error(
+                    describe_webapi_error(
                         int(response.status_code), response.parsed, response.content
                     )
                 )

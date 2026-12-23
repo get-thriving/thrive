@@ -212,7 +212,7 @@ def test_unreachable_server() -> None:
     def respond(_body: dict[str, Any]) -> Any:  # type: ignore[explicit-any]
         raise httpx.ConnectError("refused")
 
-    with pytest.raises(ToolError, match="Could not reach the Thrive server"):
+    with pytest.raises(ToolError, match="Could not reach the Web API"):
         _call(_server(respond))
 
 

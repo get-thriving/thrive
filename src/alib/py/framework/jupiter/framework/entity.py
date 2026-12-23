@@ -465,6 +465,10 @@ def update_entity_action(f: _UpdateEventT) -> _UpdateEventT:  # type: ignore
     def wrapper(self: Entity, ctx: DomainContext, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> Entity:  # type: ignore
         """The wrapper."""
         new_entity = f(self, ctx, *args, **kwargs)
+        if new_entity is self:
+            # Nothing changed, so there is no new version, and nothing happened
+            # to the entity to record.
+            return new_entity
         new_entity.events.append(
             _make_event_from_frame_args(
                 f,

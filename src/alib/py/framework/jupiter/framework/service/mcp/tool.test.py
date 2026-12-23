@@ -3,7 +3,6 @@
 import json
 from contextvars import ContextVar
 from http import HTTPStatus
-from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -11,7 +10,6 @@ import pytest
 from jupiter.framework.base.trace_id import TraceId
 from jupiter.framework.service.mcp.tool import (
     McpApiGatewayTool,
-    _describe_webapi_error,
     _NotProvided,
     _update_action_value_hint,
 )
@@ -104,28 +102,6 @@ def test_an_update_action_is_known_by_its_two_fields() -> None:
     assert _update_action_value_hint(BookIsbnUpdate, Unset) == str | None | Unset
     assert _update_action_value_hint(RenameBookArgs, Unset) is None
     assert _update_action_value_hint(str, Unset) is None
-
-
-def test_a_web_api_error_says_its_status_reason_and_detail() -> None:
-    """Whichever of them there are."""
-    assert (
-        _describe_webapi_error(404, ErrorResponse("no-book", "No book 7"), b"")
-        == "404: no-book: No book 7"
-    )
-    assert _describe_webapi_error(500, None, b"It broke") == "500: It broke"
-    assert _describe_webapi_error(500, None, b"x" * 600) == "500: " + "x" * 500
-    assert (
-        _describe_webapi_error(400, SimpleNamespace(reason=7, detail="Seven"), b"")
-        == "400: 7: Seven"
-    )
-    validation = [
-        SimpleNamespace(loc=["body", "name"], msg="too short"),
-        SimpleNamespace(loc=["body", 0], msg="missing"),
-    ]
-    assert (
-        _describe_webapi_error(422, SimpleNamespace(detail=validation), b"")
-        == "422: body.name: too short; body.0: missing"
-    )
 
 
 def test_the_sentinel_for_what_was_left_out_names_itself() -> None:
@@ -234,7 +210,7 @@ async def test_a_tool_that_cannot_reach_the_api_says_so() -> None:
     api = ScriptedApi(answers={"find_books": httpx.ConnectError("down")})
     server = _server(api, "token-1", _FIND)
 
-    with pytest.raises(ToolError, match="Could not reach"):
+    with pytest.raises(ToolError, match="Could not reach the Web API"):
         await server.call_tool("find-books", {"ref_id": "7", "genre": "fiction"})
 
 
