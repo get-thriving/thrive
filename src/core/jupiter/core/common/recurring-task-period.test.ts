@@ -24,7 +24,7 @@ describe("recurring task periods", () => {
       "Weekly",
       "Monthly",
       "Quarterly",
-      "Year",
+      "Yearly",
     ]);
     expect(ALL.map((period) => periodName(period, false))).toEqual([
       "Day",

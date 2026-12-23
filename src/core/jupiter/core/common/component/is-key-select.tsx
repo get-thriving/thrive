@@ -22,6 +22,8 @@ export function IsKeySelect(props: IsKeySelectProps) {
     <>
       <ToggleButton
         value={props.name}
+        aria-label="Key"
+        title="Key"
         selected={value}
         disabled={!props.inputsEnabled}
         onChange={() => setValue((prevSelected) => !prevSelected)}

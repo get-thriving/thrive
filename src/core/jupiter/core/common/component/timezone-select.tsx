@@ -17,9 +17,14 @@ export function TimezoneSelect(props: TimezoneSelectProps) {
   const [realValue, setRealValue] = useState(
     props.initialValue || "Europe/London",
   );
+  // The browser's time zone is a guess for someone who has none yet: a time
+  // zone already chosen stays, or saving the form would move it to wherever
+  // the browser happens to be.
   useEffect(() => {
-    setRealValue(Intl.DateTimeFormat().resolvedOptions().timeZone);
-  }, []);
+    if (!props.initialValue) {
+      setRealValue(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    }
+  }, [props.initialValue]);
 
   return (
     <Autocomplete
