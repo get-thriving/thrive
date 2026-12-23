@@ -54,6 +54,8 @@ export function SearchForUserWidget({
   useEffect(() => {
     const trimmed = inputValue.trim();
     if (trimmed.length < MIN_QUERY_LENGTH) {
+      // A search already on its way is for a query that is gone now.
+      searchRequestIdRef.current += 1;
       setOptions([]);
       setLoading(false);
       return;
