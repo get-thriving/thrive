@@ -108,7 +108,7 @@ async def test_a_bare_time_plan_loads_with_its_note(world: World) -> None:
     assert result.big_plan_stats is None
     assert result.activity_doneness is None
     assert result.completed_nontarget_inbox_tasks is None
-    assert result.completed_nottarget_big_plans is None
+    assert result.completed_nontarget_big_plans is None
     assert result.sub_period_time_plans is None
     assert result.higher_time_plan is None
     assert result.previous_time_plan is None
@@ -304,7 +304,7 @@ async def test_what_was_done_in_the_period_outside_the_plan_comes_along(
     assert [it.ref_id for it in result.completed_nontarget_inbox_tasks or []] == [
         outside.new_inbox_task.ref_id
     ]
-    assert result.completed_nottarget_big_plans == []
+    assert result.completed_nontarget_big_plans == []
     assert not_done.new_inbox_task.ref_id not in {
         it.ref_id for it in result.completed_nontarget_inbox_tasks or []
     }

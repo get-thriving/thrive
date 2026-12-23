@@ -46,7 +46,7 @@ describe("the page that makes the first workspace", () => {
     topLevel({
       user: { ref_id: "ada", verified: true },
       workspace: null,
-      deafult_workspace_name: "Work",
+      default_workspace_name: "Work",
       default_root_aspect_name: "Life",
       default_first_schedule_stream_name: "Main",
       workspace_feature_flag_controls: { controls: {} },

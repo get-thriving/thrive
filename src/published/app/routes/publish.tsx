@@ -187,7 +187,7 @@ function resolvePublishedTopLevelEntities(response: LoadTopLevelInfoResult): {
     },
     workspace: {
       ...EMPTY_CONTEXT.workspace,
-      name: response.deafult_workspace_name,
+      name: response.default_workspace_name,
       feature_flags: response.default_workspace_feature_flags,
     },
   };

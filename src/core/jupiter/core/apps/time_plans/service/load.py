@@ -84,7 +84,7 @@ class TimePlanLoadResult(UseCaseResultBase):
     target_chore_stacks: list[ChoreStack] | None
     activity_doneness: dict[EntityId, TimePlanActivityDoneness] | None
     completed_nontarget_inbox_tasks: list[InboxTask] | None
-    completed_nottarget_big_plans: list[BigPlan] | None
+    completed_nontarget_big_plans: list[BigPlan] | None
     sub_period_time_plans: list[TimePlan] | None
     higher_time_plan: TimePlan | None
     previous_time_plan: TimePlan | None
@@ -662,7 +662,7 @@ class TimePlanLoadService:
             target_chore_stacks=target_chore_stacks,
             activity_doneness=activity_doneness,
             completed_nontarget_inbox_tasks=completed_nontarget_inbox_tasks,
-            completed_nottarget_big_plans=completed_nontarget_big_plans,
+            completed_nontarget_big_plans=completed_nontarget_big_plans,
             sub_period_time_plans=sub_period_time_plans,
             higher_time_plan=higher_time_plan,
             previous_time_plan=previous_time_plan,

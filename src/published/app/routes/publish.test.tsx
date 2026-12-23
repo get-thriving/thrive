@@ -28,7 +28,7 @@ const TOP_LEVEL = {
   workspace_feature_flag_controls: { k: "workspace controls" },
   default_user_feature_flags: { k: "default user flags" },
   default_workspace_feature_flags: { k: "default workspace flags" },
-  deafult_workspace_name: "Shared things",
+  default_workspace_name: "Shared things",
 };
 
 function load() {

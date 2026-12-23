@@ -35,7 +35,7 @@ async def test_a_guest_gets_the_instance_and_its_defaults(world: World) -> None:
     assert result.env == Env.LOCAL
     assert result.hosting == Hosting.LOCAL
     assert not result.needs_first_user
-    assert result.deafult_workspace_name == WorkspaceName("Work")
+    assert result.default_workspace_name == WorkspaceName("Work")
     assert result.user is None
     assert result.workspace is None
     assert result.access is None

@@ -134,13 +134,13 @@ class TimePlanLoad(
                 completed_nontarget_tree.add(inbox_task_text)
 
         if (
-            result.completed_nottarget_big_plans
-            and len(result.completed_nottarget_big_plans) > 0
+            result.completed_nontarget_big_plans
+            and len(result.completed_nontarget_big_plans) > 0
         ):
             completed_nontarget_tree = rich_tree.add("Completed Non-targets Big Plans")
 
             sorted_big_plans = sorted(
-                result.completed_nottarget_big_plans,
+                result.completed_nontarget_big_plans,
                 key=lambda bpe: (
                     bpe.archived,
                     bpe.status,

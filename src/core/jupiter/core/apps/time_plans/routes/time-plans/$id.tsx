@@ -438,7 +438,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       >,
       completedNontargetInboxTasks:
         result.completed_nontarget_inbox_tasks as Array<InboxTask>,
-      completedNontargetBigPlans: result.completed_nottarget_big_plans,
+      completedNontargetBigPlans: result.completed_nontarget_big_plans,
       subPeriodTimePlans: result.sub_period_time_plans as Array<TimePlan>,
       higherTimePlan: result.higher_time_plan as TimePlan,
       previousTimePlan: result.previous_time_plan as TimePlan,

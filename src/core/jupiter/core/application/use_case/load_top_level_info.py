@@ -75,7 +75,7 @@ class LoadTopLevelInfoResult(UseCaseResultBase):
     needs_first_user: bool
     user_feature_flag_controls: UserFeatureFlagsControls
     default_user_feature_flags: UserFeatureFlags
-    deafult_workspace_name: WorkspaceName
+    default_workspace_name: WorkspaceName
     default_first_schedule_stream_name: ScheduleStreamName
     default_root_aspect_name: AspectName
     workspace_feature_flag_controls: WorkspaceFeatureFlagsControls
@@ -169,7 +169,7 @@ class LoadTopLevelInfoUseCase(
             needs_first_user=needs_first_user,
             user_feature_flag_controls=user_feature_flags_controls,
             default_user_feature_flags=BASIC_USER_FEATURE_FLAGS,
-            deafult_workspace_name=WorkspaceName("Work"),
+            default_workspace_name=WorkspaceName("Work"),
             default_first_schedule_stream_name=ScheduleStreamName("Events"),
             default_root_aspect_name=AspectName("Life"),
             workspace_feature_flag_controls=workspace_feature_flags_controls,

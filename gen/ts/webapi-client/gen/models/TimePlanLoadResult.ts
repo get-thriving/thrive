@@ -44,7 +44,7 @@ export type TimePlanLoadResult = {
     target_chore_stacks?: (Array<ChoreStack> | null);
     activity_doneness?: (Record<string, TimePlanActivityDoneness> | null);
     completed_nontarget_inbox_tasks?: (Array<InboxTask> | null);
-    completed_nottarget_big_plans?: (Array<BigPlan> | null);
+    completed_nontarget_big_plans?: (Array<BigPlan> | null);
     sub_period_time_plans?: (Array<TimePlan> | null);
     higher_time_plan?: (TimePlan | null);
     previous_time_plan?: (TimePlan | null);

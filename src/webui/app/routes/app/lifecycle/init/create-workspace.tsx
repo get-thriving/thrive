@@ -78,7 +78,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 
   return {
-    defaultWorkspaceName: result.deafult_workspace_name,
+    defaultWorkspaceName: result.default_workspace_name,
     defaultRootAspectName: result.default_root_aspect_name,
     defaultFirstScheduleStreamName: result.default_first_schedule_stream_name,
     workspaceFeatureFlagControls: result.workspace_feature_flag_controls,
