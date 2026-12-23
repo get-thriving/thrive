@@ -25,6 +25,8 @@ export default defineConfig({
       "src/published",
       "src/landing",
       "src/shell",
+      "src/desktop",
+      "src/mobile",
     ],
     reporters: ["verbose", "junit"],
     outputFile: {

@@ -38,18 +38,36 @@ const telemetry = startTelemetry({
   distribution: DISTRIBUTION,
 });
 
+// What a page outside the app may open itself: the web, and mail. Anything else
+// would hand a URL of the picked server's choosing to whatever app the system
+// has for its scheme, `file:` included.
+const EXTERNAL_PROTOCOLS = new Set(["https:", "http:", "mailto:"]);
+
 app.whenReady().then(() => {
   const win = createWindow();
-  ipcMain.handle("exit", handleLifecycleQuit);
+  // The window also shows the picked server's WebUI, which has the same
+  // preload. All it may ask for is the picker; the rest is for the app's own
+  // pages, or a server could point the app at another one, or have it probe
+  // the network it is on.
+  ipcMain.handle("exit", fromShellPage(handleLifecycleQuit));
   ipcMain.handle("report", handleReport);
-  ipcMain.handle("getWebUiUrl", (event, options) => handleGetWebUiUrl(options));
-  ipcMain.handle("getServerInfo", handleGetServerInfo);
-  ipcMain.handle("openPicker", () => handleOpenPicker(win));
-  ipcMain.handle("checkServer", (event, serverUrlString) =>
-    handleCheckServer(serverUrlString),
+  ipcMain.handle(
+    "getWebUiUrl",
+    fromShellPage((event, options) => handleGetWebUiUrl(options)),
   );
-  ipcMain.handle("pickServer", (event, serverUrlString) =>
-    handlePickServer(win, serverUrlString),
+  ipcMain.handle("getServerInfo", fromShellPage(handleGetServerInfo));
+  ipcMain.handle("openPicker", () => handleOpenPicker(win));
+  ipcMain.handle(
+    "checkServer",
+    fromShellPage((event, serverUrlString) =>
+      handleCheckServer(serverUrlString),
+    ),
+  );
+  ipcMain.handle(
+    "pickServer",
+    fromShellPage((event, serverUrlString) =>
+      handlePickServer(win, serverUrlString),
+    ),
   );
 
   app.on("activate", () => {
@@ -116,7 +134,9 @@ function createWindow() {
     });
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (opensExternally(url)) {
+      shell.openExternal(url);
+    }
     return { action: "deny" };
   });
 
@@ -193,11 +213,33 @@ function isHostedGlobal(url) {
   return new URL(url).origin === new URL(HOSTED_GLOBAL_WEBUI_URL).origin;
 }
 
-// Takes reports from the shell's own pages only. The window also shows the
-// picked server's WebUI, which has the same preload and must not be able to
-// send events to our project.
+function opensExternally(url) {
+  try {
+    return EXTERNAL_PROTOCOLS.has(new URL(url).protocol);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether what asks is one of the app's own pages, not a server's. */
+function isShellPage(event) {
+  return event.senderFrame?.url?.startsWith("file:") ?? false;
+}
+
+/** A handler that answers the app's own pages only. */
+function fromShellPage(handler) {
+  return (event, ...args) => {
+    if (!isShellPage(event)) {
+      throw new Error("Only the app's own pages may ask for that");
+    }
+    return handler(event, ...args);
+  };
+}
+
+// Takes reports from the shell's own pages only. The picked server's WebUI
+// must not be able to send events to our project.
 function handleReport(event, payload) {
-  if (!event.senderFrame?.url?.startsWith("file:")) {
+  if (!isShellPage(event)) {
     return false;
   }
   return telemetry.report(payload);

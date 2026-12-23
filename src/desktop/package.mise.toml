@@ -56,6 +56,16 @@ description = "Check src/desktop module"
 depends = ["package:src:desktop:lint:*"]
 run = "true"
 
+["package:src:desktop:test:vitest"]
+hide = true
+sources = ["src/desktop/**/*.js"]
+run = "cd src/desktop && npx vitest run"
+
+["package:src:desktop:test"]
+description = "Run tests"
+depends = ["package:src:desktop:test:*"]
+run = "true"
+
 ["package:src:desktop:audit:pnpm-audit"]
 hide = true
 run = "cd src/desktop && pnpm audit"
