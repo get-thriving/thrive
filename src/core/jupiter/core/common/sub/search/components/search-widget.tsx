@@ -412,7 +412,7 @@ export function SearchWidget({
                 }}
               />
               <IconButton
-                id="instant-search-clear-query"
+                id="instant-search-clear-query-small"
                 aria-label="Clear search query"
                 disabled={searchQuery === ""}
                 onClick={handleClearQuery}
@@ -420,7 +420,7 @@ export function SearchWidget({
                 <BackspaceIcon />
               </IconButton>
               <IconButton
-                id="instant-search-close"
+                id="instant-search-close-small"
                 aria-label="Close search"
                 onClick={handleClose}
               >
@@ -477,7 +477,7 @@ export function SearchWidget({
                 />
               </Box>
               <IconButton
-                id="instant-search-filters"
+                id="instant-search-filters-small"
                 aria-label="Search filters"
                 color={filtersOpen ? "primary" : "default"}
                 onClick={() => setFiltersOpen((s) => !s)}
