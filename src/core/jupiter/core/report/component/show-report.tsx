@@ -93,44 +93,39 @@ export function ShowReport({
   const isBigScreen = useBigScreen();
   const [showTab, changeShowTab] = useState(0);
 
-  const tabIndicesMap = {
-    global: 0,
-    "by-periods": 1,
-    "by-aspects": 2,
-    "by-goals": 3,
-    "by-habits": 4,
-    "by-chores": 5,
-    "by-big-plans": 6,
-  };
-
-  if (
-    !isWorkspaceFeatureAvailable(
+  // The tabs in the order they are drawn, those of the features that are off
+  // left out, so that each panel goes with the tab it is under.
+  const shownTabs = [
+    "global",
+    "by-periods",
+    ...(isWorkspaceFeatureAvailable(
       topLevelInfo.workspace,
       WorkspaceFeature.LIFE_PLAN,
     )
-  ) {
-    tabIndicesMap["by-goals"] -= 1;
-    tabIndicesMap["by-habits"] -= 1;
-    tabIndicesMap["by-chores"] -= 1;
-    tabIndicesMap["by-big-plans"] -= 1;
-  }
-  if (
-    !isWorkspaceFeatureAvailable(
+      ? ["by-aspects", "by-goals"]
+      : []),
+    ...(isWorkspaceFeatureAvailable(
       topLevelInfo.workspace,
       WorkspaceFeature.HABITS,
     )
-  ) {
-    tabIndicesMap["by-chores"] -= 1;
-    tabIndicesMap["by-big-plans"] -= 1;
-  }
-  if (
-    !isWorkspaceFeatureAvailable(
+      ? ["by-habits"]
+      : []),
+    ...(isWorkspaceFeatureAvailable(
       topLevelInfo.workspace,
       WorkspaceFeature.CHORES,
     )
-  ) {
-    tabIndicesMap["by-big-plans"] -= 1;
-  }
+      ? ["by-chores"]
+      : []),
+    ...(isWorkspaceFeatureAvailable(
+      topLevelInfo.workspace,
+      WorkspaceFeature.BIG_PLANS,
+    )
+      ? ["by-big-plans"]
+      : []),
+  ];
+  const tabIndicesMap: Record<string, number> = Object.fromEntries(
+    shownTabs.map((tab, index) => [tab, index]),
+  );
 
   const allAspectsSorted = sortAspectsByTreeOrder(allAspects);
   const allAspectsByRefId = new Map<string, AspectSummary>(
