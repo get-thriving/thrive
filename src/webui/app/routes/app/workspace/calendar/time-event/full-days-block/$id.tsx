@@ -254,6 +254,7 @@ export default function TimeEventFullDaysBlockViewOne() {
               label="Duration (Days)"
               name="durationDays"
               readOnly={!inputsEnabled || !corePropertyEditable}
+              disabled={!inputsEnabled || !corePropertyEditable}
               value={durationDays}
               onChange={(e) => setDurationDays(parseInt(e.target.value, 10))}
             />

@@ -276,6 +276,7 @@ export function ScheduleEventFullDaysEditor(
               label="Duration (Days)"
               name="durationDays"
               readOnly={!editable}
+              disabled={!editable}
               value={durationDays}
               onChange={(e) =>
                 props.onDurationDaysChange?.(parseInt(e.target.value, 10))

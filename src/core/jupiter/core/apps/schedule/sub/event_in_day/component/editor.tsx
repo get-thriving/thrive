@@ -261,6 +261,7 @@ export function ScheduleEventInDayEditor(props: ScheduleEventInDayEditorProps) {
               label="startTimeInDay"
               name="startTimeInDay"
               readOnly={!editable}
+              disabled={!editable}
               value={startTimeInDay}
               onChange={(e) => props.onStartTimeInDayChange?.(e.target.value)}
             />

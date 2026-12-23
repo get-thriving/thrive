@@ -1160,6 +1160,7 @@ export default function TimeEventInDayBlockViewOne() {
             label="startTimeInDay"
             name="startTimeInDay"
             readOnly={!(inputsEnabled && corePropertyEditable)}
+            disabled={!(inputsEnabled && corePropertyEditable)}
             value={startTimeInDay}
             onChange={(e) => setStartTimeInDay(e.target.value)}
           />

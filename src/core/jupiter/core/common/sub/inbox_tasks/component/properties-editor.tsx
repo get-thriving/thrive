@@ -119,8 +119,17 @@ export function InboxTaskPropertiesEditor(
               label="Name"
               name={constructFieldName(props.namePrefix, "name")}
               readOnly={!props.inputsEnabled || !corePropertyEditable}
+              disabled={!props.inputsEnabled || !corePropertyEditable}
               defaultValue={props.inboxTask.name}
             />
+            {(!props.inputsEnabled || !corePropertyEditable) && (
+              // A disabled box is not sent, and the save needs the name.
+              <input
+                type="hidden"
+                name={constructFieldName(props.namePrefix, "name")}
+                value={props.inboxTask.name}
+              />
+            )}
             <FieldError
               actionResult={props.actionData}
               fieldName={constructFieldErrorName(props.fieldsPrefix, "name")}

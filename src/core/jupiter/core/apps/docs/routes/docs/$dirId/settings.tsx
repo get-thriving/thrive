@@ -234,10 +234,15 @@ export default function DirFolderSettings() {
               name="name"
               defaultValue={loaderData.dir.name}
               readOnly={!inputsEnabled || isRoot}
+              disabled={!inputsEnabled || isRoot}
               inputProps={{
                 "aria-labelledby": "docs-dir-settings-name",
               }}
             />
+            {(!inputsEnabled || isRoot) && (
+              // A disabled box is not sent, and the save needs the name.
+              <input type="hidden" name="name" value={loaderData.dir.name} />
+            )}
             <FieldError actionResult={actionData} fieldName="/name" />
           </FormControl>
 

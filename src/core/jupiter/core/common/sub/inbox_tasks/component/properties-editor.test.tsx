@@ -25,6 +25,13 @@ function input(name: string): HTMLInputElement {
   return document.querySelector<HTMLInputElement>(`input[name='${name}']`)!;
 }
 
+// What the form sends for a field the user may not change.
+function sentInstead(name: string): string | undefined {
+  return document.querySelector<HTMLInputElement>(
+    `input[type='hidden'][name='${name}']`,
+  )?.value;
+}
+
 function intents(): string[] {
   return Array.from(
     document.querySelectorAll<HTMLButtonElement>("button[name='intent']"),
@@ -126,6 +133,8 @@ describe("InboxTaskPropertiesEditor", () => {
 
     await screen.findByText("Properties");
     expect(input("name").readOnly).toBe(true);
+    expect(input("name").disabled).toBe(true);
+    expect(sentInstead("name")).toBe("Task 1");
     expect(screen.getByRole("button", { name: "Urgent" })).toBeDisabled();
     expect(screen.queryByText(/\[Optional\]/u)).toBeNull();
     expect(screen.queryByRole("button", { name: "Delay by 1 Day" })).toBeNull();
@@ -186,5 +195,14 @@ describe("InboxTaskPropertiesEditor", () => {
     await screen.findByText("Properties");
     expect(screen.getByRole("button", { name: "Mark Done" })).toBeDisabled();
     expect(input("name").readOnly).toBe(true);
+    expect(input("name").disabled).toBe(true);
+  });
+
+  it("sends the name the user types when it is theirs to change", async () => {
+    show(anInboxTask("1"));
+
+    await screen.findByText("Properties");
+    expect(input("name").disabled).toBe(false);
+    expect(sentInstead("name")).toBeUndefined();
   });
 });
