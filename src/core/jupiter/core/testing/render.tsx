@@ -10,7 +10,7 @@ import { ThemeProvider } from "@mui/material";
 import { type RenderResult, render } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { createRoutesStub } from "react-router";
+import { createRoutesStub, Outlet } from "react-router";
 
 import { buildStrataTheme } from "#/core/infra/component/strata-theme";
 import {
@@ -28,6 +28,9 @@ export interface RenderOptions {
   path?: string;
   // Other routes the page can link, post or navigate to.
   routes?: StubRoute[];
+  // What the app's root route loaded (`useRouteLoaderData("root")`): the
+  // user's settings, such as their keys. Left out, there is no root route.
+  rootData?: unknown;
 }
 
 export interface RenderWithProvidersResult extends RenderResult {
@@ -54,7 +57,7 @@ export function renderWithProviders(
   options: RenderOptions = {},
 ): RenderWithProvidersResult {
   const path = options.path ?? "/";
-  const Stub = createRoutesStub([
+  const pages: StubRoute[] = [
     {
       path,
       Component: () => (
@@ -62,7 +65,19 @@ export function renderWithProviders(
       ),
     },
     ...(options.routes ?? []),
-  ]);
+  ];
+  const Stub = createRoutesStub(
+    options.rootData === undefined
+      ? pages
+      : [
+          {
+            id: "root",
+            loader: () => options.rootData,
+            Component: Outlet,
+            children: pages,
+          },
+        ],
+  );
   const user = userEvent.setup();
   return { user, ...render(<Stub initialEntries={[path]} />) };
 }
