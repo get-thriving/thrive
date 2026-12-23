@@ -110,7 +110,12 @@ export function EntityEventRow({ entry, user }: EntityEventRowProps) {
           {formattedTimestamp} &middot; v{entry.entity_version} &middot;{" "}
           {entry.source}
         </Typography>
-        <IconButton size="small" onClick={() => setShowData((s) => !s)}>
+        <IconButton
+          size="small"
+          aria-label={showData ? "Hide the data" : "Show the data"}
+          aria-expanded={showData}
+          onClick={() => setShowData((s) => !s)}
+        >
           <ExpandMoreIcon
             fontSize="small"
             sx={{

@@ -1,7 +1,7 @@
 // Rendering a component the way the app does, for a test (ADR 0027).
 //
 // The component gets the Strata theme, the top level info of a standard user,
-// and a data router, so that links, `useFetcher` and `useNavigation` work. The
+// the links of the other services (at `*.example`), and a data router, so that links, `useFetcher` and `useNavigation` work. The
 // returned `user` drives it the way a person would:
 //
 //   const { user } = renderWithProviders(<ChoreCard chore={chore} />);
@@ -13,6 +13,10 @@ import type { ReactNode } from "react";
 import { createRoutesStub, Outlet } from "react-router";
 
 import { buildStrataTheme } from "#/core/infra/component/strata-theme";
+import {
+  type ServiceLinks,
+  ServiceLinksContext,
+} from "#/core/infra/service-links-context";
 import {
   type TopLevelInfo,
   TopLevelInfoContext,
@@ -37,17 +41,25 @@ export interface RenderWithProvidersResult extends RenderResult {
   user: UserEvent;
 }
 
+export const TEST_SERVICE_LINKS: ServiceLinks = {
+  webApiProgressReporterUrl: "wss://webapi.example/progress-reporter",
+  publishedUrl: "https://published.example/",
+  docsUrl: "https://docs.example/",
+};
+
 export function Providers(props: {
   topLevelInfo?: Partial<TopLevelInfo>;
   children: ReactNode;
 }) {
   return (
     <ThemeProvider theme={buildStrataTheme()}>
-      <TopLevelInfoContext.Provider
-        value={makeTopLevelInfo(props.topLevelInfo)}
-      >
-        {props.children}
-      </TopLevelInfoContext.Provider>
+      <ServiceLinksContext.Provider value={TEST_SERVICE_LINKS}>
+        <TopLevelInfoContext.Provider
+          value={makeTopLevelInfo(props.topLevelInfo)}
+        >
+          {props.children}
+        </TopLevelInfoContext.Provider>
+      </ServiceLinksContext.Provider>
     </ThemeProvider>
   );
 }
