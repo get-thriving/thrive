@@ -56,7 +56,7 @@ export function UserFeatureFlagsEditor(props: UserFeatureFlagsEditorProps) {
           <FormControl key={feature} fullWidth>
             <FormControlLabel
               control={
-                <Tooltip title={extraLabel}>
+                <Tooltip title={extraLabel} describeChild>
                   <span>
                     <Switch
                       name={props.name}
@@ -78,7 +78,7 @@ export function UserFeatureFlagsEditor(props: UserFeatureFlagsEditorProps) {
                 </Tooltip>
               }
               label={
-                <Tooltip title={extraLabel}>
+                <Tooltip title={extraLabel} describeChild>
                   <span>
                     {userFeatureName(feature as UserFeature)}{" "}
                     <DocsHelp
@@ -136,7 +136,7 @@ export function WorkspaceFeatureFlagsEditor(
           <FormControl key={feature} fullWidth>
             <FormControlLabel
               control={
-                <Tooltip title={extraLabel}>
+                <Tooltip title={extraLabel} describeChild>
                   <span>
                     <Switch
                       name={props.name}
@@ -158,7 +158,7 @@ export function WorkspaceFeatureFlagsEditor(
                 </Tooltip>
               }
               label={
-                <Tooltip title={extraLabel}>
+                <Tooltip title={extraLabel} describeChild>
                   <span>
                     {workspaceFeatureName(feature as WorkspaceFeature)}{" "}
                     <DocsHelp
