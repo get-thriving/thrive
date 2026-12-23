@@ -1,0 +1,99 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from "vitest";
+import {
+  Difficulty,
+  Eisen,
+  MetricDirection,
+  RecurringTaskPeriod,
+  Schedulability,
+} from "@jupiter/webapi-client";
+
+import { apiClient } from "#/core/testing/fake-api-client";
+import { actionArgs } from "#/core/testing/route-args";
+import { expectPost, locationOf } from "#/core/testing/route-cases";
+import { CREATE_AND_ANOTHER_INTENT } from "#/core/infra/create-and-another";
+import { action } from "#/core/apps/metrics/routes/metrics/new";
+
+vi.mock(
+  "#/core/infra/api-clients.server",
+  () => import("#/core/testing/fake-api-clients-server"),
+);
+
+const PATH = "/app/workspace/apps/metrics/new";
+
+describe("the new metric page", () => {
+  it("makes a metric collected every week", async () => {
+    await expectPost(action, {
+      path: PATH,
+      form: {
+        name: "Weight",
+        isKey: "on",
+        icon: "⚖️",
+        metricDirection: MetricDirection.DOWN_IS_GOOD,
+        collectionPeriod: RecurringTaskPeriod.WEEKLY,
+        collectionEisen: Eisen.IMPORTANT,
+        collectionDifficulty: Difficulty.EASY,
+        collectionActionableFromDay: "2",
+        collectionActionableFromMonth: "",
+        collectionDueAtDay: "5",
+        schedulability: Schedulability.NOT_SCHEDULABLE,
+      },
+      calls: "metrics.metricCreate",
+      with: {
+        name: "Weight",
+        is_key: true,
+        icon: "⚖️",
+        metric_direction: MetricDirection.DOWN_IS_GOOD,
+        collection_period: RecurringTaskPeriod.WEEKLY,
+        collection_eisen: Eisen.IMPORTANT,
+        collection_difficulty: Difficulty.EASY,
+        collection_actionable_from_day: 2,
+        collection_actionable_from_month: undefined,
+        collection_due_at_day: 5,
+        collection_due_at_month: undefined,
+        schedulability: Schedulability.NOT_SCHEDULABLE,
+      },
+      returns: { new_metric: { ref_id: "1" } },
+      to: "/app/workspace/apps/metrics/1",
+    });
+  });
+
+  it("makes a metric that is not collected, dropping the collection's fields", async () => {
+    await expectPost(action, {
+      path: PATH,
+      form: {
+        name: "Weight",
+        metricDirection: MetricDirection.DOWN_IS_GOOD,
+        collectionPeriod: "none",
+        collectionEisen: Eisen.IMPORTANT,
+        collectionDueAtDay: "5",
+        schedulability: Schedulability.NOT_SCHEDULABLE,
+      },
+      calls: "metrics.metricCreate",
+      with: expect.objectContaining({
+        collection_period: undefined,
+        collection_eisen: undefined,
+        collection_due_at_day: undefined,
+      }),
+      returns: { new_metric: { ref_id: "1" } },
+      to: "/app/workspace/apps/metrics/1",
+    });
+  });
+
+  it("comes back to make another", async () => {
+    apiClient.metrics.metricCreate.mockResolvedValue({
+      new_metric: { ref_id: "1" },
+    } as never);
+
+    const result = await action(
+      actionArgs(PATH, {
+        intent: CREATE_AND_ANOTHER_INTENT,
+        name: "Weight",
+        metricDirection: MetricDirection.UP_IS_GOOD,
+        collectionPeriod: "none",
+      }),
+    );
+
+    expect(locationOf(result)).toMatch(/metrics\/new\?/u);
+  });
+});

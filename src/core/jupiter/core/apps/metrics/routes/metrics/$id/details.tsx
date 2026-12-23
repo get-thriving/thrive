@@ -270,7 +270,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           content: [],
         });
 
-        return redirect(`/app/workspace/apps/metrics/${id}/archive`);
+        return redirect(`/app/workspace/apps/metrics/${id}/details`);
       }
 
       default:
