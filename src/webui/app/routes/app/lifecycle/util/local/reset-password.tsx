@@ -35,8 +35,13 @@ import {
 import { EMPTY_CONTEXT } from "@jupiter/core/infra/top-level-context";
 import { handleActionApiError } from "@jupiter/core/infra/errors.server";
 import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
+import {
+  SHOW_RECOVERY_TOKEN_PATH,
+  saveRecoveryToken,
+} from "@jupiter/core/auth/recovery-token.server";
 
 import { commitSession, getSession } from "~/sessions";
+import { SERVICE_PROPERTIES } from "~/logic/config.server";
 
 const RecoverAccountFormSchema = z.object({
   emailAddress: z.string(),
@@ -66,14 +71,16 @@ export async function action({ request }: LoaderFunctionArgs) {
 
     session.set(AUTH_TOKEN_NAME, loginResult.auth_token_ext);
 
-    return redirect(
-      `/app/lifecycle/util/local/show-recovery-token?recoveryToken=${resetPasswordResult.new_recovery_token}`,
-      {
-        headers: {
-          "Set-Cookie": await commitSession(session),
-        },
-      },
+    const headers = new Headers();
+    headers.append("Set-Cookie", await commitSession(session));
+    headers.append(
+      "Set-Cookie",
+      await saveRecoveryToken(
+        resetPasswordResult.new_recovery_token,
+        SERVICE_PROPERTIES.sessionCookieSecure,
+      ),
     );
+    return redirect(SHOW_RECOVERY_TOKEN_PATH, { headers });
   } catch (error) {
     return handleActionApiError(error);
   }

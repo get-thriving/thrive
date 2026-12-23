@@ -46,8 +46,13 @@ import { BirthdaySelect } from "#/core/common/component/birthday-select";
 import { TimezoneSelect } from "#/core/common/component/timezone-select";
 import { handleActionApiError } from "@jupiter/core/infra/errors.server";
 import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
+import {
+  SHOW_RECOVERY_TOKEN_PATH,
+  saveRecoveryToken,
+} from "@jupiter/core/auth/recovery-token.server";
 
 import { redirectForLifecycleState } from "~/routes/app/lifecycle/lifecycle-redirects.server";
+import { SERVICE_PROPERTIES } from "~/logic/config.server";
 
 const InitCreateWorkspaceFormSchema = z.object({
   userTimezone: z.string(),
@@ -96,9 +101,14 @@ export async function action({ request }: ActionFunctionArgs) {
       return redirectDocument("/app/workspace");
     }
 
-    return redirect(
-      `/app/lifecycle/util/local/show-recovery-token?recoveryToken=${result.recovery_token}`,
-    );
+    return redirect(SHOW_RECOVERY_TOKEN_PATH, {
+      headers: {
+        "Set-Cookie": await saveRecoveryToken(
+          result.recovery_token,
+          SERVICE_PROPERTIES.sessionCookieSecure,
+        ),
+      },
+    });
   } catch (error) {
     return handleActionApiError(error);
   }

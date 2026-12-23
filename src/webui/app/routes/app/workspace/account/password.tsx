@@ -22,6 +22,12 @@ import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import { handleActionApiError } from "@jupiter/core/infra/errors.server";
 import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import {
+  SHOW_RECOVERY_TOKEN_PATH,
+  saveRecoveryToken,
+} from "@jupiter/core/auth/recovery-token.server";
+
+import { SERVICE_PROPERTIES } from "~/logic/config.server";
 
 const ParamsSchema = z.object({});
 
@@ -66,9 +72,14 @@ export async function action({ request }: ActionFunctionArgs) {
           new_password_repeat: form.newPasswordRepeat,
         });
 
-        return redirect(
-          `/app/lifecycle/util/local/show-recovery-token?recoveryToken=${result.new_recovery_token}`,
-        );
+        return redirect(SHOW_RECOVERY_TOKEN_PATH, {
+          headers: {
+            "Set-Cookie": await saveRecoveryToken(
+              result.new_recovery_token,
+              SERVICE_PROPERTIES.sessionCookieSecure,
+            ),
+          },
+        });
       }
 
       default:
