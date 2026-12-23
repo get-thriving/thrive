@@ -1,0 +1,118 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from "vitest";
+import {
+  makeApiError,
+  validationErrorBody,
+} from "@jupiter/core/testing/api-error";
+import { apiClient } from "@jupiter/core/testing/fake-api-client";
+import { actionArgs, loaderArgs } from "@jupiter/core/testing/route-args";
+import { expectPost, locationOf } from "@jupiter/core/testing/route-cases";
+
+import {
+  action,
+  loader,
+} from "~/routes/app/lifecycle/email-verification/verify";
+
+vi.mock(
+  "@jupiter/core/infra/api-clients.server",
+  () => import("@jupiter/core/testing/fake-api-clients-server"),
+);
+
+const PATH = "/app/lifecycle/email-verification/verify";
+
+describe("verifying the email", () => {
+  it("shows the address the code was sent to", async () => {
+    apiClient.application.loadTopLevelInfo.mockResolvedValue({
+      user: { verified: false, email_address: "ada@example.com" },
+    } as never);
+
+    expect(await loader(loaderArgs(PATH))).toEqual({
+      emailAddress: "ada@example.com",
+    });
+  });
+
+  it("sends one already verified on", async () => {
+    apiClient.application.loadTopLevelInfo.mockResolvedValue({
+      user: { verified: true },
+      workspace: { ref_id: "w" },
+    } as never);
+
+    expect(locationOf(await loader(loaderArgs(PATH)))).toBe("/app/workspace");
+  });
+
+  it("sends a new code", async () => {
+    apiClient.auth.createEmailVerificationAttempt.mockResolvedValue(
+      {} as never,
+    );
+
+    expect(await action(actionArgs(PATH, { intent: "resend" }))).toEqual({
+      theType: "no-error-some-data",
+      data: { codeResent: true },
+    });
+  });
+
+  it("verifies the email and goes to make a workspace", async () => {
+    await expectPost(action, {
+      path: PATH,
+      form: { intent: "verify", code: "123456" },
+      calls: "auth.verifyEmailVerificationAttempt",
+      with: { code: "123456" },
+      returns: { verified: true, can_retry: false },
+      to: "/app/lifecycle/init/create-workspace",
+    });
+  });
+
+  it("says the code was wrong", async () => {
+    apiClient.auth.verifyEmailVerificationAttempt.mockResolvedValue({
+      verified: false,
+      can_retry: false,
+    } as never);
+
+    expect(
+      await action(actionArgs(PATH, { intent: "verify", code: "1" })),
+    ).toEqual({
+      theType: "some-error-no-data",
+      globalError: "The verification code was incorrect.",
+      fieldErrors: {},
+    });
+  });
+
+  it("asks for a new code once the tries have run out", async () => {
+    apiClient.auth.verifyEmailVerificationAttempt.mockResolvedValue({
+      verified: false,
+      can_retry: true,
+    } as never);
+
+    expect(
+      await action(actionArgs(PATH, { intent: "verify", code: "1" })),
+    ).toMatchObject({
+      globalError: expect.stringContaining("Please request a new code"),
+      exhaustedCodeRetries: true,
+    });
+  });
+
+  it("says when codes are asked for too often", async () => {
+    apiClient.auth.createEmailVerificationAttempt.mockRejectedValue(
+      makeApiError(429, validationErrorBody(null, "Wait a minute")),
+    );
+
+    expect(await action(actionArgs(PATH, { intent: "resend" }))).toMatchObject({
+      theType: "some-error-no-data",
+      resendRateLimited: true,
+    });
+  });
+
+  it.each([
+    [502, "The email could not be sent"],
+    [422, "No code is waiting"],
+  ])("shows what the WebAPI said with a %s", async (status, msg) => {
+    apiClient.auth.createEmailVerificationAttempt.mockRejectedValue(
+      makeApiError(status, validationErrorBody(null, msg)),
+    );
+
+    expect(await action(actionArgs(PATH, { intent: "resend" }))).toMatchObject({
+      theType: "some-error-no-data",
+      globalError: expect.stringContaining(msg),
+    });
+  });
+});

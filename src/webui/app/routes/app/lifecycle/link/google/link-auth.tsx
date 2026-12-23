@@ -9,6 +9,7 @@ import {
 } from "@jupiter/core/auth/sub/google/oauth-state.server";
 import { oauthErrorMessage } from "@jupiter/core/auth/oauth-error-message";
 import { GLOBAL_PROPERTIES } from "@jupiter/core/config-server";
+import { isLocal } from "@jupiter/core/env";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
 import { SERVICE_PROPERTIES } from "~/logic/config.server";
@@ -16,11 +17,14 @@ import { SERVICE_PROPERTIES } from "~/logic/config.server";
 const SECURITY_PATH = "/app/workspace/account";
 const GOOGLE_READY_PATH = "/app/lifecycle/init/google/ready";
 
+// The same ready page the prepare step asked Google to send the user back to:
+// Google exchanges the code only for the URI it was issued to.
 function tokenExchangeCallbackUri() {
-  return new URL(
-    GOOGLE_READY_PATH,
-    GLOBAL_PROPERTIES.hostedGlobalWebUiUrl,
-  ).toString();
+  const readyRoot = isLocal(GLOBAL_PROPERTIES.env)
+    ? SERVICE_PROPERTIES.webUiUrl
+    : GLOBAL_PROPERTIES.hostedGlobalWebUiUrl;
+
+  return new URL(GOOGLE_READY_PATH, readyRoot).toString();
 }
 
 const QuerySchema = z.object({
