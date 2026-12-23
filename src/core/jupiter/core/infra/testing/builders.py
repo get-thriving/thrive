@@ -14,8 +14,10 @@ from jupiter.framework.base.entity_id import EntityId
 
 
 async def a_todo_renamed(world: World, *, as_user: EntityId | None = None) -> TodoTask:
-    """A todo made, then renamed: two mutations of it."""
+    """A todo made, then renamed a minute later: two mutations of it."""
     todo = (await a_todo(world, "Buy milk", as_user=as_user)).new_todo_task
+    # Time stands still in a test: the rename is later, so the two come in order.
+    world.time.advance(minutes=1)
     await world.execute(
         TodoTaskUpdateUseCase,
         todo_update_args(todo.ref_id, name=InboxTaskName("Buy bread")),

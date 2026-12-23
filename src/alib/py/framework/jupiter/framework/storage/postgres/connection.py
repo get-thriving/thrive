@@ -51,7 +51,10 @@ class PostgresConnection(Connection):
         last_exc: BaseException | None = None
         for attempt in range(1, _MAX_PREPARE_ATTEMPTS + 1):
             try:
-                async with self._sql_engine.begin() as connection:
+                # A connection with no transaction of its own: Alembic opens the
+                # one the migrations run in, and so can step out of it for what
+                # cannot run in one, as building an index CONCURRENTLY.
+                async with self._sql_engine.connect() as connection:
 
                     def do_alembic_upgrade(sync_conn: SyncConnection) -> None:
                         alembic_cfg = Config(str(self._config.alembic_ini_path))

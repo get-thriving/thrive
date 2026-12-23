@@ -47,6 +47,22 @@ def downgrade() -> None:
     op.drop_table("shelf")
 """
 
+_CONCURRENT_INDEX_MIGRATION = """
+from alembic import op
+
+revision = "0002"
+down_revision = "0001"
+
+
+def upgrade() -> None:
+    with op.get_context().autocommit_block():
+        op.execute("CREATE INDEX CONCURRENTLY ix_shelf_ref_id ON shelf (ref_id)")
+
+
+def downgrade() -> None:
+    op.execute("DROP INDEX ix_shelf_ref_id")
+"""
+
 _SHELF = Table("shelf", MetaData(), Column("ref_id", Integer, primary_key=True))
 
 
@@ -89,6 +105,25 @@ async def test_prepare_migrates_to_the_head(tmp_path: Path, db_url: str) -> None
     tables = await _tables(connection)
     await connection.dispose()
     assert tables == {"alembic_version", "shelf"}
+
+
+async def test_a_migration_can_step_out_of_the_transaction(
+    tmp_path: Path, db_url: str
+) -> None:
+    """For what cannot run in one, as building an index CONCURRENTLY."""
+    connection = _connection(tmp_path, db_url)
+    (tmp_path / "migrations" / "versions" / "0002_index.py").write_text(
+        _CONCURRENT_INDEX_MIGRATION
+    )
+
+    await connection.prepare()
+
+    async with connection.sql_engine.connect() as conn:
+        indexes = await conn.run_sync(
+            lambda c: {index["name"] for index in inspect(c).get_indexes("shelf")}
+        )
+    await connection.dispose()
+    assert indexes == {"ix_shelf_ref_id"}
 
 
 async def test_prepare_twice_migrates_once(tmp_path: Path, db_url: str) -> None:
