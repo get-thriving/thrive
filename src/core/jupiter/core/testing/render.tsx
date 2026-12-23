@@ -30,6 +30,9 @@ export interface RenderOptions {
   topLevelInfo?: Partial<TopLevelInfo>;
   // The address the component is shown at.
   path?: string;
+  // What a post to the page itself does - a form or fetcher with no action
+  // of its own posts there.
+  action?: StubRoute["action"];
   // Other routes the page can link, post or navigate to.
   routes?: StubRoute[];
   // What the app's root route loaded (`useRouteLoaderData("root")`): the
@@ -72,6 +75,7 @@ export function renderWithProviders(
   const pages: StubRoute[] = [
     {
       path,
+      action: options.action,
       Component: () => (
         <Providers topLevelInfo={options.topLevelInfo}>{ui}</Providers>
       ),
