@@ -5,6 +5,8 @@ from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
     BIG_PLAN,
     CHORE,
+    EMAIL_TASK,
+    SLACK_TASK,
     TODO_TASK,
 )
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
@@ -25,6 +27,12 @@ from jupiter.core.common.sub.inbox_tasks.use_case.find import (
     InboxTaskFindUseCase,
 )
 from jupiter.core.features import WorkspaceFeature
+from jupiter.core.push_integrations.testing.builders import (
+    a_slack_task,
+    an_email_task,
+    inbox_tasks_of,
+    with_push_integrations,
+)
 from jupiter.core.testing.world import World
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
@@ -170,3 +178,38 @@ async def test_another_user_does_not_find_my_tasks(world: World) -> None:
 
     assert theirs.ref_id in found
     assert mine.ref_id not in found
+
+
+async def test_the_tasks_of_email_and_slack_tasks_come_with_them(
+    world: World,
+) -> None:
+    """And are found by their kind."""
+    await with_push_integrations(world)
+    email = await an_email_task(world)
+    slack = await a_slack_task(world)
+    [email_task] = await inbox_tasks_of(world, email)
+    [slack_task] = await inbox_tasks_of(world, slack)
+
+    result = await _find(world, namespaces=[EMAIL_TASK, SLACK_TASK])
+
+    assert _ids(result) == {email_task.ref_id, slack_task.ref_id}
+    entries = {entry.inbox_task.ref_id: entry for entry in result.entries}
+    assert entries[email_task.ref_id].email_task is not None
+    assert entries[email_task.ref_id].email_task.ref_id == email.ref_id  # type: ignore[union-attr]
+    assert entries[email_task.ref_id].slack_task is None
+    assert entries[slack_task.ref_id].slack_task is not None
+    assert entries[slack_task.ref_id].slack_task.ref_id == slack.ref_id  # type: ignore[union-attr]
+    assert entries[slack_task.ref_id].email_task is None
+    # Generated, yet the user may edit them as their own, so they are found
+    # with the user's tasks too.
+    both = {email_task.ref_id, slack_task.ref_id}
+    assert both <= _ids(await _find(world, just_generated=True))
+    assert both <= _ids(await _find(world, just_user=True))
+
+
+async def test_the_tasks_of_email_and_slack_tasks_need_them_on(world: World) -> None:
+    """Which they are not, out of the box."""
+    with pytest.raises(UnavailableForContextError, match=EMAIL_TASK):
+        await _find(world, namespaces=[EMAIL_TASK])
+    with pytest.raises(UnavailableForContextError, match=SLACK_TASK):
+        await _find(world, namespaces=[SLACK_TASK])

@@ -16,7 +16,9 @@ from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
     BIG_PLAN,
     CHORE,
+    EMAIL_TASK,
     HABIT,
+    SLACK_TASK,
     TODO_TASK,
 )
 from jupiter.core.common.sub.inbox_tasks.status import InboxTaskStatus
@@ -26,6 +28,12 @@ from jupiter.core.common.sub.inbox_tasks.testing.builders import (
     put_task_in_status,
 )
 from jupiter.core.features import UserFeature, WorkspaceFeature
+from jupiter.core.push_integrations.testing.builders import (
+    a_slack_task,
+    an_email_task,
+    inbox_tasks_of,
+    with_push_integrations,
+)
 from jupiter.core.report.breakdown import ReportBreakdown
 from jupiter.core.report.period_result import NestedResult, ReportPeriodResult
 from jupiter.core.report.service.report import ReportService
@@ -314,3 +322,40 @@ async def test_the_scores_come_with_gamification_on(world: World) -> None:
     overview = (await _report(world)).user_score_overview
     assert overview is not None
     assert overview.lifetime_score.total_score == 0
+
+
+async def test_email_and_slack_filters_are_refused_while_they_are_off(
+    world: World,
+) -> None:
+    """Which they are, out of the box."""
+    with pytest.raises(UnavailableForContextError, match="email-tasks"):
+        await _report(world, filter_email_task_ref_ids=[])
+    with pytest.raises(UnavailableForContextError, match="slack-tasks"):
+        await _report(world, filter_slack_task_ref_ids=[])
+    report = await _report(world)
+    assert EMAIL_TASK not in report.sources
+    assert SLACK_TASK not in report.sources
+
+
+async def test_the_tasks_of_email_and_slack_tasks_are_counted(world: World) -> None:
+    """Under their own sources, and only those asked for when filtered."""
+    await with_push_integrations(world)
+    email = await an_email_task(world)
+    await an_email_task(world, "Another")
+    slack = await a_slack_task(world)
+    [email_task] = await inbox_tasks_of(world, email)
+    await put_task_in_status(world, email_task, InboxTaskStatus.DONE)
+
+    summary = (await _report(world)).global_inbox_tasks_summary
+    assert _per_source(summary.created) == {EMAIL_TASK: 2, SLACK_TASK: 1}
+    assert _per_source(summary.done) == {EMAIL_TASK: 1}
+    assert _per_source(summary.not_started) == {EMAIL_TASK: 1, SLACK_TASK: 1}
+
+    filtered = (
+        await _report(
+            world,
+            filter_email_task_ref_ids=[email.ref_id],
+            filter_slack_task_ref_ids=[slack.ref_id],
+        )
+    ).global_inbox_tasks_summary
+    assert _per_source(filtered.created) == {EMAIL_TASK: 1, SLACK_TASK: 1}
