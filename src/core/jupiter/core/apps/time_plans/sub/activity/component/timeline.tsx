@@ -235,9 +235,10 @@ export function TimePlanTimelineActivityBars(
 
   const monthMarkers: Array<{ label: string; left: number }> = [];
   if (showMonthMarkers) {
-    let cursor = planStart.endOf("month").plus({ days: 1 });
-    const endLimit = planEnd.startOf("month").minus({ days: 1 });
-    while (cursor <= endLimit) {
+    // The first of every month that starts inside the plan, the last one
+    // included.
+    let cursor = planStart.startOf("month").plus({ months: 1 });
+    while (cursor <= planEnd) {
       const left = Math.max(
         0,
         Math.min(1, cursor.diff(planStart, "days").days / durationDays),
