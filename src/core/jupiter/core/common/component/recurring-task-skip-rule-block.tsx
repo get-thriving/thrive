@@ -240,6 +240,7 @@ export function RecurringTaskSkipRuleBlock(
           sx={{ justifyContent: "space-around" }}
         >
           <FormControlLabel
+            disabled={!props.inputsEnabled}
             sx={{ marginRight: isBigScreen ? "8px" : "2px" }}
             control={<Checkbox size="small" />}
             checked={editingInfo.daysRelWeek.includes(1)}
@@ -249,6 +250,7 @@ export function RecurringTaskSkipRuleBlock(
             label={isBigScreen ? "Mon" : "M"}
           />
           <FormControlLabel
+            disabled={!props.inputsEnabled}
             sx={{ marginRight: isBigScreen ? "8px" : "2px" }}
             control={<Checkbox size="small" />}
             checked={editingInfo.daysRelWeek.includes(2)}
@@ -258,6 +260,7 @@ export function RecurringTaskSkipRuleBlock(
             label={isBigScreen ? "Tue" : "T"}
           />
           <FormControlLabel
+            disabled={!props.inputsEnabled}
             sx={{ marginRight: isBigScreen ? "8px" : "2px" }}
             control={<Checkbox size="small" />}
             checked={editingInfo.daysRelWeek.includes(3)}
@@ -267,6 +270,7 @@ export function RecurringTaskSkipRuleBlock(
             label={isBigScreen ? "Wed" : "W"}
           />
           <FormControlLabel
+            disabled={!props.inputsEnabled}
             sx={{ marginRight: isBigScreen ? "8px" : "2px" }}
             control={<Checkbox size="small" />}
             checked={editingInfo.daysRelWeek.includes(4)}
@@ -276,6 +280,7 @@ export function RecurringTaskSkipRuleBlock(
             label={isBigScreen ? "Thu" : "T"}
           />
           <FormControlLabel
+            disabled={!props.inputsEnabled}
             sx={{ marginRight: isBigScreen ? "8px" : "2px" }}
             control={<Checkbox size="small" />}
             checked={editingInfo.daysRelWeek.includes(5)}
@@ -285,6 +290,7 @@ export function RecurringTaskSkipRuleBlock(
             label={isBigScreen ? "Fri" : "F"}
           />
           <FormControlLabel
+            disabled={!props.inputsEnabled}
             sx={{ marginRight: isBigScreen ? "8px" : "2px" }}
             control={<Checkbox size="small" />}
             checked={editingInfo.daysRelWeek.includes(6)}
@@ -294,6 +300,7 @@ export function RecurringTaskSkipRuleBlock(
             label={isBigScreen ? "Sat" : "S"}
           />
           <FormControlLabel
+            disabled={!props.inputsEnabled}
             sx={{ marginRight: isBigScreen ? "8px" : "2px" }}
             control={<Checkbox size="small" />}
             checked={editingInfo.daysRelWeek.includes(7)}
@@ -319,6 +326,7 @@ export function RecurringTaskSkipRuleBlock(
         >
           {[...Array(31).keys()].map((day) => (
             <FormControlLabel
+              disabled={!props.inputsEnabled}
               key={day}
               control={<Checkbox size="small" />}
               checked={editingInfo.daysRelMonth.includes(day + 1)}
@@ -345,6 +353,7 @@ export function RecurringTaskSkipRuleBlock(
         >
           {[...Array(52).keys()].map((week) => (
             <FormControlLabel
+              disabled={!props.inputsEnabled}
               key={week}
               control={<Checkbox size="small" />}
               checked={editingInfo.weeks.includes(week + 1)}
@@ -371,6 +380,7 @@ export function RecurringTaskSkipRuleBlock(
         >
           {[...Array(12).keys()].map((month) => (
             <FormControlLabel
+              disabled={!props.inputsEnabled}
               key={month}
               control={<Checkbox size="small" />}
               checked={editingInfo.months.includes(month + 1)}
@@ -399,6 +409,7 @@ export function RecurringTaskSkipRuleBlock(
         >
           {[...Array(4).keys()].map((quarter) => (
             <FormControlLabel
+              disabled={!props.inputsEnabled}
               key={quarter}
               control={<Checkbox size="small" />}
               checked={editingInfo.quarters.includes(quarter + 1)}

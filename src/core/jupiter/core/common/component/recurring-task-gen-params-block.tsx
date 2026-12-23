@@ -109,7 +109,7 @@ export function RecurringTaskGenParamsBlock(
         />
         <FieldError
           actionResult={props.actionData}
-          fieldName={constructFieldErrorName(props.fieldsPrefix, "status")}
+          fieldName={constructFieldErrorName(props.fieldsPrefix, "period")}
         />
       </FormControl>
 
