@@ -16,9 +16,14 @@ from jupiter.core.apps.schedule.testing.builders import (
     stream_link,
 )
 from jupiter.core.common.sub.publish.sub.entity.external_id import PublishExternalId
-from jupiter.core.common.sub.publish.testing.builders import publish_entity
+from jupiter.core.common.sub.publish.testing.builders import (
+    publish_entity,
+    published_from_another_workspace,
+)
 from jupiter.core.testing.hanging_off import dress_up
 from jupiter.core.testing.world import AS_GUEST, World
+from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import EntityNotFoundError
 
@@ -79,4 +84,18 @@ async def test_an_archived_stream_is_not_loaded(world: World) -> None:
     )
 
     with pytest.raises((EntityNotFoundError, InputValidationError)):
+        await _load(world, published.external_id)
+
+
+async def test_one_published_from_another_workspace_is_not_loaded(
+    world: World,
+) -> None:
+    """Whatever the publishing says, only the workspace's own is shown."""
+
+    async def theirs(u: EntityId) -> EntityLink:
+        return stream_link(await a_stream(world, as_user=u))
+
+    published = await published_from_another_workspace(world, theirs)
+
+    with pytest.raises(InputValidationError, match="does not refer to a workspace"):
         await _load(world, published.external_id)

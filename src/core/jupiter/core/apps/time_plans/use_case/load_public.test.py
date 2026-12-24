@@ -17,8 +17,13 @@ from jupiter.core.apps.time_plans.use_case.load_public import (
 from jupiter.core.apps.todo.testing.builders import a_todo
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.publish.sub.entity.external_id import PublishExternalId
-from jupiter.core.common.sub.publish.testing.builders import publish_entity
+from jupiter.core.common.sub.publish.testing.builders import (
+    publish_entity,
+    published_from_another_workspace,
+)
 from jupiter.core.testing.world import AS_GUEST, World
+from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import EntityNotFoundError
 from jupiter.framework.use_case_io import UseCaseResultBase
@@ -82,4 +87,18 @@ async def test_an_archived_time_plan_is_not_loaded(world: World) -> None:
     await world.execute(TimePlanArchiveUseCase, TimePlanArchiveArgs(ref_id=plan.ref_id))
 
     with pytest.raises((EntityNotFoundError, InputValidationError)):
+        await _load(world, published.external_id)
+
+
+async def test_one_published_from_another_workspace_is_not_loaded(
+    world: World,
+) -> None:
+    """Whatever the publishing says, only the workspace's own is shown."""
+
+    async def theirs(u: EntityId) -> EntityLink:
+        return time_plan_link(await a_time_plan(world, as_user=u))
+
+    published = await published_from_another_workspace(world, theirs)
+
+    with pytest.raises(InputValidationError, match="does not refer to a workspace"):
         await _load(world, published.external_id)

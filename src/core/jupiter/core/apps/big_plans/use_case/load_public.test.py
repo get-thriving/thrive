@@ -22,8 +22,13 @@ from jupiter.core.common.sub.access.testing.builders import another_user, invite
 from jupiter.core.common.sub.inbox_tasks.testing.builders import a_big_plan_task
 from jupiter.core.common.sub.publish.sub.entity.external_id import PublishExternalId
 from jupiter.core.common.sub.publish.sub.entity.root import PublishEntity
-from jupiter.core.common.sub.publish.testing.builders import publish_entity
+from jupiter.core.common.sub.publish.testing.builders import (
+    publish_entity,
+    published_from_another_workspace,
+)
 from jupiter.core.testing.world import AS_GUEST, World
+from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import EntityNotFoundError
 
@@ -125,3 +130,17 @@ async def test_only_the_owner_publishes_a_big_plan(world: World) -> None:
 
     with pytest.raises(UserNotAllowedAccessToEntityError):
         await publish_entity(world, big_plan_link(big_plan), activate=True, as_user=bob)
+
+
+async def test_one_published_from_another_workspace_is_not_loaded(
+    world: World,
+) -> None:
+    """Whatever the publishing says, only the workspace's own is shown."""
+
+    async def theirs(u: EntityId) -> EntityLink:
+        return big_plan_link(await a_big_plan(world, as_user=u))
+
+    published = await published_from_another_workspace(world, theirs)
+
+    with pytest.raises(InputValidationError, match="does not refer to a workspace"):
+        await _load(world, published.external_id)

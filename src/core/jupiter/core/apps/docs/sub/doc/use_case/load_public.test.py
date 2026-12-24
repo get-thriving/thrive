@@ -9,9 +9,21 @@ from jupiter.core.apps.docs.sub.doc.use_case.load_public import (
     DocLoadPublicArgs,
     DocLoadPublicUseCase,
 )
-from jupiter.core.apps.docs.testing.builders import a_tree, dir_link, doc_link
-from jupiter.core.common.sub.publish.testing.builders import publish_entity
+from jupiter.core.apps.docs.testing.builders import (
+    a_doc,
+    a_tree,
+    dir_link,
+    doc_link,
+    the_root_dir,
+)
+from jupiter.core.common.sub.access.testing.builders import workspace_of
+from jupiter.core.common.sub.publish.testing.builders import (
+    publish_entity,
+    published_from_another_workspace,
+)
 from jupiter.core.testing.world import AS_GUEST, World
+from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import EntityNotFoundError
 
@@ -62,6 +74,25 @@ async def test_an_archived_doc_is_not_loaded(world: World) -> None:
     await world.execute(DocArchiveUseCase, DocArchiveArgs(ref_id=pancakes.ref_id))
 
     with pytest.raises((EntityNotFoundError, InputValidationError)):
+        await world.execute(
+            DocLoadPublicUseCase,
+            DocLoadPublicArgs(external_id=published.external_id),
+            as_user=AS_GUEST,
+        )
+
+
+async def test_one_published_from_another_workspace_is_not_loaded(
+    world: World,
+) -> None:
+    """Whatever the publishing says, only the workspace's own is shown."""
+
+    async def theirs(u: EntityId) -> EntityLink:
+        root = await the_root_dir(world, await workspace_of(world, u))
+        return doc_link(await a_doc(world, root.ref_id, as_user=u))
+
+    published = await published_from_another_workspace(world, theirs)
+
+    with pytest.raises(InputValidationError, match="does not refer to a workspace"):
         await world.execute(
             DocLoadPublicUseCase,
             DocLoadPublicArgs(external_id=published.external_id),

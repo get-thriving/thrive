@@ -16,8 +16,13 @@ from jupiter.core.apps.prm.testing.builders import (
     regen,
 )
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.common.sub.publish.testing.builders import publish_entity
+from jupiter.core.common.sub.publish.testing.builders import (
+    publish_entity,
+    published_from_another_workspace,
+)
 from jupiter.core.testing.world import AS_GUEST, World
+from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import EntityNotFoundError
 
@@ -64,6 +69,36 @@ async def test_an_archived_person_is_not_loaded(world: World) -> None:
     await world.execute(PersonArchiveUseCase, PersonArchiveArgs(ref_id=grace.ref_id))
 
     with pytest.raises((EntityNotFoundError, InputValidationError)):
+        await world.execute(
+            PersonLoadPublicUseCase,
+            PersonLoadPublicArgs(external_id=published.external_id),
+            as_user=AS_GUEST,
+        )
+
+
+async def test_one_published_from_another_workspace_is_not_loaded(
+    world: World,
+) -> None:
+    """Whatever the publishing says, only the workspace's own is shown."""
+
+    async def theirs(u: EntityId) -> EntityLink:
+        return person_link(await a_person(world, as_user=u))
+
+    published = await published_from_another_workspace(world, theirs)
+
+    with pytest.raises(InputValidationError, match="does not refer to a workspace"):
+        await world.execute(
+            PersonLoadPublicUseCase,
+            PersonLoadPublicArgs(external_id=published.external_id),
+            as_user=AS_GUEST,
+        )
+
+
+async def test_something_else_published_is_not_loaded(world: World) -> None:
+    """A published chore is not a person."""
+    published = await publish_entity(world, activate=True)
+
+    with pytest.raises(InputValidationError, match="does not refer to a person"):
         await world.execute(
             PersonLoadPublicUseCase,
             PersonLoadPublicArgs(external_id=published.external_id),

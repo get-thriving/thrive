@@ -16,9 +16,13 @@ from jupiter.core.apps.smart_lists.testing.builders import (
     smart_list_link,
 )
 from jupiter.core.common.sub.publish.sub.entity.root import PublishEntity
-from jupiter.core.common.sub.publish.testing.builders import publish_entity
+from jupiter.core.common.sub.publish.testing.builders import (
+    publish_entity,
+    published_from_another_workspace,
+)
 from jupiter.core.testing.world import AS_GUEST, World
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import EntityNotFoundError
 
@@ -95,3 +99,17 @@ async def test_an_archived_item_is_not_loaded(world: World) -> None:
 
     with pytest.raises(EntityNotFoundError):
         await _load(world, published, item.ref_id)
+
+
+async def test_one_published_from_another_workspace_is_not_loaded(
+    world: World,
+) -> None:
+    """Whatever the publishing says, only the workspace's own is shown."""
+
+    async def theirs(u: EntityId) -> EntityLink:
+        return smart_list_link(await a_smart_list(world, as_user=u))
+
+    published = await published_from_another_workspace(world, theirs)
+
+    with pytest.raises(InputValidationError, match="does not refer to a workspace"):
+        await _load(world, published, EntityId("1"))
