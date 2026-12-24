@@ -8,6 +8,7 @@ form on the sample app, writing to a console a test reads.
 
 import io
 import sys
+import types
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Generic, TypeVar
@@ -194,11 +195,14 @@ class SampleCli:
 
 
 def sample_cli_app(
-    directory: Path, global_properties: SampleGlobalProperties | None = None
+    directory: Path,
+    global_properties: SampleGlobalProperties | None = None,
+    config_root: types.ModuleType | None = None,
 ) -> SampleCli:
     """Build the sample app's CLI, keeping its session in a directory.
 
-    The global properties allow everything, unless others are given.
+    The global properties allow everything, and this module holds the commands,
+    unless others are given.
     """
     ledger = SampleLedger()
     recorder = KeptMutationInvocationRecorder()
@@ -218,7 +222,7 @@ def sample_cli_app(
         stamper,
         Console(file=output, width=120),
         session_storage,
-        sys.modules[__name__],
+        config_root or sys.modules[__name__],
         sample_app,
     )
     return SampleCli(app, ledger, recorder, stamper, session_storage, output)

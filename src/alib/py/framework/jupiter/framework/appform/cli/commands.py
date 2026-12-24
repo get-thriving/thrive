@@ -179,10 +179,7 @@ class UseCaseCommand(
 
     @staticmethod
     def _infer_args_class(use_case: _UseCaseT) -> type[UseCaseArgsBase]:
-        use_case_type = use_case.__class__
-        if not hasattr(use_case_type, "__orig_bases__"):
-            raise Exception("No args class found")
-        for base in use_case_type.__orig_bases__:  # type: ignore
+        for base in getattr(use_case.__class__, "__orig_bases__", ()):
             args = get_args(base)
             if len(args) > 0:
                 return cast(type[UseCaseArgsBase], args[0])

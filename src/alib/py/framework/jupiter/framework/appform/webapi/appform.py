@@ -103,6 +103,7 @@ from jupiter.framework.use_case import (
     UseCase,
 )
 from jupiter.framework.use_case_io import UseCaseArgsBase, UseCaseResultBase
+from jupiter.framework.utils.classes_defined_in import classes_defined_in
 from jupiter.framework.utils.utils import (
     find_all_modules,
     is_primitive_type,
@@ -125,6 +126,169 @@ _ServicePropertiesT = TypeVar("_ServicePropertiesT", bound=ServiceProperties)
 _ComponentPropertiesT = TypeVar("_ComponentPropertiesT", bound=ComponentProperties)
 _ExceptionT = TypeVar("_ExceptionT", bound=Exception)
 _WebApiAppFormT = TypeVar("_WebApiAppFormT", bound="WebApiAppForm[Any, Any, Any, Any]")
+
+
+_JSON_TYPE_OF_PRIMITIVE: Final[dict[type[Primitive], str]] = {
+    type(None): "null",
+    bool: "boolean",
+    int: "integer",
+    float: "number",
+    str: "string",
+    date: "string",
+    datetime: "string",
+    Date: "string",
+    DateTime: "string",
+}
+
+
+def _build_field_name(
+    field: dataclasses.Field[DomainThing],
+    field_type: type[DomainThing] | ForwardRef | str | type[ParentLink],
+) -> str:
+    if field_type is ParentLink:
+        return f"{field.name}_ref_id"
+    else:
+        return field.name
+
+
+def _build_primitive_type(primitive_type: type[Primitive]) -> str:
+    """The JSON schema type of a primitive: dates and times are strings."""
+    return _JSON_TYPE_OF_PRIMITIVE[primitive_type]
+
+
+def _build_composite_field(
+    field: dataclasses.Field[DomainThing],
+    field_type: type[DomainThing] | ForwardRef | str | type[ParentLink],
+) -> dict[str, Any]:
+    if isinstance(field_type, typing._GenericAlias) and field_type.__name__ == "Literal":  # type: ignore
+        return {
+            "title": field.name.capitalize(),
+            "enum": field_type.__args__,
+            "type": "string",
+        }
+    elif isinstance(field_type, ForwardRef):
+        return {"$ref": f"#/components/schemas/{field_type.__forward_arg__}"}
+    elif isinstance(field_type, str):
+        return {"$ref": f"#/components/schemas/{field_type}"}
+    elif field_type is ParentLink:
+        return {"title": f"{field.name.capitalize()} RefId", "type": "string"}
+    elif is_primitive_type(field_type):
+        return {
+            "title": field.name.capitalize(),
+            "type": _build_primitive_type(field_type),
+        }
+    elif is_thing_ish_type(field_type):
+        return {"$ref": f"#/components/schemas/{field_type.__name__}"}
+    elif (field_type_origin := get_origin(field_type)) is not None:
+        if field_type_origin is typing.Union or (
+            isinstance(field_type_origin, type)
+            and issubclass(field_type_origin, types.UnionType)
+        ):
+            # field_type_no, is_optional = normalize_optional(field_type)
+            # if is_optional:
+            #     return _build_composite_field(field, field_type_no)
+
+            field_args = cast(
+                list[type[DomainThing] | ForwardRef | str], get_args(field_type)
+            )
+            return {"anyOf": [_build_composite_field(field, fa) for fa in field_args]}
+        elif field_type_origin is UpdateAction:
+            update_action_type = cast(
+                type[DomainThing] | ForwardRef | str, get_args(field_type)[0]
+            )
+            return {
+                "title": field.name.capitalize(),
+                "type": "object",
+                "required": ["should_change"],
+                "properties": {
+                    "should_change": {
+                        "title": "Should Change",
+                        "type": "boolean",
+                    },
+                    "value": _build_composite_field(field, update_action_type),
+                },
+            }
+        elif field_type_origin is list:
+            list_item_type = cast(
+                type[DomainThing] | ForwardRef | str, get_args(field_type)[0]
+            )
+            return {
+                "type": "array",
+                "items": _build_composite_field(field, list_item_type),
+            }
+        elif field_type_origin is set:
+            list_item_type = cast(
+                type[DomainThing] | ForwardRef | str, get_args(field_type)[0]
+            )
+            return {
+                "type": "array",
+                "items": _build_composite_field(field, list_item_type),
+            }
+        elif field_type_origin is dict:
+            dict_value_type = cast(
+                type[DomainThing] | ForwardRef | str, get_args(field_type)[1]
+            )
+            return {
+                "type": "object",
+                "additionalProperties": _build_composite_field(field, dict_value_type),
+            }
+        else:
+            raise Exception(f"Invalid field {field.name} of type {field_type}")
+    else:
+        raise Exception(f"Invalid field {field.name} of type {field_type}")
+
+
+def _build_enum_value_schema(enum_value_type: type[EnumValue]) -> dict[str, Any]:
+    return {
+        "title": enum_value_type.__name__,
+        "description": enum_value_type.__doc__,
+        "enum": enum_value_type.get_all_values(),
+    }
+
+
+def _build_atomic_value_schema(
+    atomic_value_type: type[AtomicValue[Primitive]],
+) -> dict[str, Any]:
+    return {
+        "title": atomic_value_type.__name__,
+        "description": atomic_value_type.__doc__,
+        "type": _build_primitive_type(atomic_value_type.base_type_hack()),
+    }
+
+
+def _build_composite_schema(
+    composite_value_type: type[
+        CompositeValue | Entity | Record | UseCaseArgsBase | UseCaseResultBase
+    ],
+) -> dict[str, Any]:
+    required = [
+        _build_field_name(f, f.type)
+        for f in dataclasses.fields(composite_value_type)
+        if f.name != "events" and not normalize_optional(cast(type[object], f.type))[1]
+    ]
+    result: dict[str, None | str | list[str] | dict[str, Any]] = {
+        "title": composite_value_type.__name__,
+        "description": composite_value_type.__doc__,
+        "type": "object",
+        "properties": {
+            _build_field_name(f, f.type): _build_composite_field(f, f.type)
+            for f in dataclasses.fields(composite_value_type)
+            if f.name != "events"
+        },
+    }
+    if len(required) > 0:
+        result["required"] = required
+    return result
+
+
+def _build_secret_value_schema(
+    secret_value_type: type[SecretValue],
+) -> dict[str, Any]:
+    return {
+        "title": secret_value_type.__name__,
+        "description": secret_value_type.__doc__,
+        "type": "string",
+    }
 
 
 class WebApiAppForm(
@@ -159,7 +323,7 @@ class WebApiAppForm(
                     UseCaseResultBase | None,
                 ]
             ],
-            Command,
+            UseCaseCommand[GlobalProperties, ServiceProperties, Any],
         ]
     ]
     _exception_handlers: Final[
@@ -229,24 +393,7 @@ class WebApiAppForm(
         """Build the app from the module root."""
 
         def extract_specific_command(the_module: types.ModuleType, clazz: type) -> type:  # type: ignore[type-arg]
-            for _name, obj in the_module.__dict__.items():
-                origin_obj = get_origin(obj)
-                if not (isinstance(obj, type) and issubclass(origin_obj or obj, clazz)):
-                    continue
-
-                if obj.__module__ != the_module.__name__:
-                    # This is an import, and not a definition!
-                    continue
-
-                if not hasattr(obj, "__parameters__") or not hasattr(
-                    obj.__parameters__, "__len__"
-                ):
-                    continue
-
-                if len(obj.__parameters__) == 0:  # type: ignore
-                    # This should still be a generic type
-                    continue
-
+            for obj in classes_defined_in(the_module, clazz, generic=True):
                 return obj
 
             raise Exception(f"Could not find {clazz.__name__} in {the_module.__name__}")
@@ -266,27 +413,7 @@ class WebApiAppForm(
                 ]
             ]
         ]:
-            for _name, obj in the_module.__dict__.items():
-                origin_obj = get_origin(obj)
-                if not (
-                    isinstance(obj, type) and issubclass(origin_obj or obj, UseCase)
-                ):
-                    continue
-
-                if obj.__module__ != the_module.__name__:
-                    # This is an import, and not a definition!
-                    continue
-
-                if not hasattr(obj, "__parameters__") or not hasattr(
-                    obj.__parameters__, "__len__"
-                ):
-                    continue
-
-                if len(obj.__parameters__) > 0:  # type: ignore
-                    # This is not a concret type and we can move on
-                    continue
-
-                yield obj
+            yield from classes_defined_in(the_module, UseCase)
 
         def extract_exception_handler(
             the_module: types.ModuleType,
@@ -300,31 +427,8 @@ class WebApiAppForm(
                 ],
             ]
         ]:
-            for _name, obj in the_module.__dict__.items():
-                origin_obj = get_origin(obj)
-                if not (
-                    isinstance(obj, type)
-                    and issubclass(origin_obj or obj, WebApiExceptionHandler)
-                    and obj is not WebApiExceptionHandler
-                ):
-                    continue
-
-                if obj.__module__ != the_module.__name__:
-                    # This is an import, and not a definition!
-                    continue
-
-                if not hasattr(obj, "__parameters__") or not hasattr(
-                    obj.__parameters__, "__len__"
-                ):
-                    continue
-
-                if len(obj.__parameters__) > 0:  # type: ignore
-                    # This is not a concret type and we can move on
-                    continue
-
-                exception_type = handled_exception_type(obj)
-
-                yield exception_type, obj
+            for obj in classes_defined_in(the_module, WebApiExceptionHandler):
+                yield handled_exception_type(obj), obj
 
         app = cls(
             ports=ports,
@@ -367,15 +471,10 @@ class WebApiAppForm(
         for mr in module_root:
             for m in find_all_modules(mr):
                 for use_case_type in extract_use_case(m):
-                    if use_case_type in app._use_case_commands:
-                        continue
                     app._add_use_case_type(use_case_type, mr)
 
-        for _, command in app._use_case_commands.items():
-            if isinstance(command, UseCaseCommand):
-                command.attach_route(app._fast_app)
-            else:
-                raise Exception(f"Unknown command type {command}")
+        for command in app._use_case_commands.values():
+            command.attach_route(app._fast_app)
 
         app._add_exception_handler(
             UnavailableGloballyError, UnavailableGloballyHandler
@@ -653,8 +752,6 @@ class WebApiAppForm(
         elif issubclass(use_case_type, BackgroundMutationUseCase):
             # Handled by dedicated WebAPI cron processes (see src/webapi/*-do-all).
             return
-        else:
-            pass
             # raise Exception(f"Unsupported use case type {use_case_type}")
 
     def _add_exception_handler(
@@ -673,174 +770,6 @@ class WebApiAppForm(
         return handler
 
     def _custom_openapi(self) -> dict[str, Any]:  # type: ignore
-        def build_field_name(
-            field: dataclasses.Field[DomainThing],
-            field_type: type[DomainThing] | ForwardRef | str | type[ParentLink],
-        ) -> str:
-            if field_type is ParentLink:
-                return f"{field.name}_ref_id"
-            else:
-                return field.name
-
-        def build_primitive_type(primitive_type: type[Primitive]) -> str:
-            if primitive_type is type(None):
-                return "null"
-            elif primitive_type is bool:
-                return "boolean"
-            elif primitive_type is int:
-                return "integer"
-            elif primitive_type is float:
-                return "number"
-            elif primitive_type is str:
-                return "string"
-            elif primitive_type is date:
-                return "string"
-            elif primitive_type is datetime:
-                return "string"
-            elif primitive_type is Date:
-                return "string"
-            elif primitive_type is DateTime:
-                return "string"
-            else:
-                raise Exception(f"Invalid primitive type {primitive_type}")
-
-        def build_composite_field(
-            field: dataclasses.Field[DomainThing],
-            field_type: type[DomainThing] | ForwardRef | str | type[ParentLink],
-        ) -> dict[str, Any]:
-            if isinstance(field_type, typing._GenericAlias) and field_type.__name__ == "Literal":  # type: ignore
-                return {
-                    "title": field.name.capitalize(),
-                    "enum": field_type.__args__,
-                    "type": "string",
-                }
-            elif isinstance(field_type, ForwardRef):
-                raise Exception(
-                    f"Invalid forward ref field {field.name} of type {field_type}"
-                )
-            elif isinstance(field_type, str):
-                return {"$ref": f"#/components/schemas/{field_type}"}
-            elif field_type is ParentLink:
-                return {"title": f"{field.name.capitalize()} RefId", "type": "string"}
-            elif is_primitive_type(field_type):
-                return {
-                    "title": field.name.capitalize(),
-                    "type": build_primitive_type(field_type),
-                }
-            elif is_thing_ish_type(field_type):
-                return {"$ref": f"#/components/schemas/{field_type.__name__}"}
-            elif (field_type_origin := get_origin(field_type)) is not None:
-                if field_type_origin is typing.Union or (
-                    isinstance(field_type_origin, type)
-                    and issubclass(field_type_origin, types.UnionType)
-                ):
-                    # field_type_no, is_optional = normalize_optional(field_type)
-                    # if is_optional:
-                    #     return build_composite_field(field, field_type_no)
-
-                    field_args = cast(
-                        list[type[DomainThing] | ForwardRef | str], get_args(field_type)
-                    )
-                    return {
-                        "anyOf": [build_composite_field(field, fa) for fa in field_args]
-                    }
-                elif field_type_origin is UpdateAction:
-                    update_action_type = cast(
-                        type[DomainThing] | ForwardRef | str, get_args(field_type)[0]
-                    )
-                    return {
-                        "title": field.name.capitalize(),
-                        "type": "object",
-                        "required": ["should_change"],
-                        "properties": {
-                            "should_change": {
-                                "title": "Should Change",
-                                "type": "boolean",
-                            },
-                            "value": build_composite_field(field, update_action_type),
-                        },
-                    }
-                elif field_type_origin is list:
-                    list_item_type = cast(
-                        type[DomainThing] | ForwardRef | str, get_args(field_type)[0]
-                    )
-                    return {
-                        "type": "array",
-                        "items": build_composite_field(field, list_item_type),
-                    }
-                elif field_type_origin is set:
-                    list_item_type = cast(
-                        type[DomainThing] | ForwardRef | str, get_args(field_type)[0]
-                    )
-                    return {
-                        "type": "array",
-                        "items": build_composite_field(field, list_item_type),
-                    }
-                elif field_type_origin is dict:
-                    dict_value_type = cast(
-                        type[DomainThing] | ForwardRef | str, get_args(field_type)[1]
-                    )
-                    return {
-                        "type": "object",
-                        "additionalProperties": build_composite_field(
-                            field, dict_value_type
-                        ),
-                    }
-                else:
-                    raise Exception(f"Invalid field {field.name} of type {field_type}")
-            else:
-                raise Exception(f"Invalid field {field.name} of type {field_type}")
-
-        def build_enum_value_schema(enum_value_type: type[EnumValue]) -> dict[str, Any]:
-            return {
-                "title": enum_value_type.__name__,
-                "description": enum_value_type.__doc__,
-                "enum": enum_value_type.get_all_values(),
-            }
-
-        def build_atomic_value_schema(
-            atomic_value_type: type[AtomicValue[Primitive]],
-        ) -> dict[str, Any]:
-            return {
-                "title": atomic_value_type.__name__,
-                "description": atomic_value_type.__doc__,
-                "type": build_primitive_type(atomic_value_type.base_type_hack()),
-            }
-
-        def build_composite_schema(
-            composite_value_type: type[
-                CompositeValue | Entity | Record | UseCaseArgsBase | UseCaseResultBase
-            ],
-        ) -> dict[str, Any]:
-            required = [
-                build_field_name(f, f.type)
-                for f in dataclasses.fields(composite_value_type)
-                if f.name != "events"
-                and not normalize_optional(cast(type[object], f.type))[1]
-            ]
-            result: dict[str, None | str | list[str] | dict[str, Any]] = {
-                "title": composite_value_type.__name__,
-                "description": composite_value_type.__doc__,
-                "type": "object",
-                "properties": {
-                    build_field_name(f, f.type): build_composite_field(f, f.type)
-                    for f in dataclasses.fields(composite_value_type)
-                    if f.name != "events"
-                },
-            }
-            if len(required) > 0:
-                result["required"] = required
-            return result
-
-        def build_secret_value_schema(
-            secret_value_type: type[SecretValue],
-        ) -> dict[str, Any]:
-            return {
-                "title": secret_value_type.__name__,
-                "description": secret_value_type.__doc__,
-                "type": "string",
-            }
-
         if self._fast_app.openapi_schema:
             return self._fast_app.openapi_schema
 
@@ -874,48 +803,50 @@ class WebApiAppForm(
         for enum_value_type in self._realm_codec_registry.get_all_registered_types(
             EnumValue, WebRealm
         ):
-            schemas[enum_value_type.__name__] = build_enum_value_schema(enum_value_type)
+            schemas[enum_value_type.__name__] = _build_enum_value_schema(
+                enum_value_type
+            )
 
         for atomic_value_type in self._realm_codec_registry.get_all_registered_types(AtomicValue, WebRealm):  # type: ignore[type-abstract]
-            schemas[atomic_value_type.__name__] = build_atomic_value_schema(
+            schemas[atomic_value_type.__name__] = _build_atomic_value_schema(
                 atomic_value_type
             )
 
         for composite_value_type in self._realm_codec_registry.get_all_registered_types(
             CompositeValue, WebRealm
         ):
-            schemas[composite_value_type.__name__] = build_composite_schema(
+            schemas[composite_value_type.__name__] = _build_composite_schema(
                 composite_value_type
             )
 
         for secret_value_type in self._realm_codec_registry.get_all_registered_types(
             SecretValue, WebRealm
         ):
-            schemas[secret_value_type.__name__] = build_secret_value_schema(
+            schemas[secret_value_type.__name__] = _build_secret_value_schema(
                 secret_value_type
             )
 
         for entity_type in self._realm_codec_registry.get_all_registered_types(
             Entity, WebRealm
         ):
-            schemas[entity_type.__name__] = build_composite_schema(entity_type)
+            schemas[entity_type.__name__] = _build_composite_schema(entity_type)
 
         for record_type in self._realm_codec_registry.get_all_registered_types(
             Record, WebRealm
         ):
-            schemas[record_type.__name__] = build_composite_schema(record_type)
+            schemas[record_type.__name__] = _build_composite_schema(record_type)
 
         for use_case_args_type in self._realm_codec_registry.get_all_registered_types(
             UseCaseArgsBase, WebRealm
         ):
-            schemas[use_case_args_type.__name__] = build_composite_schema(
+            schemas[use_case_args_type.__name__] = _build_composite_schema(
                 use_case_args_type
             )
 
         for use_case_result_type in self._realm_codec_registry.get_all_registered_types(
             UseCaseResultBase, WebRealm
         ):
-            schemas[use_case_result_type.__name__] = build_composite_schema(
+            schemas[use_case_result_type.__name__] = _build_composite_schema(
                 use_case_result_type
             )
 
@@ -923,24 +854,18 @@ class WebApiAppForm(
 
         # Link api with components
 
-        for _use_case, command in self._use_case_commands.items():
-            if not isinstance(command, UseCaseCommand):
-                continue
-
+        for command in self._use_case_commands.values():
             paths_object: dict[str, Any] = {}
 
             paths_object["summary"] = command._build_description()
             paths_object["operationId"] = command._build_operation_id()
             paths_object["tags"] = [command._build_tag]
 
-            if isinstance(command, (GuestMutationCommand, GuestReadonlyCommand)):
-                paths_object["security"] = []
-            elif isinstance(
-                command, (LoggedInMutationCommand, LoggedInReadonlyCommand)
-            ):
-                paths_object["security"] = [{"OAuth2PasswordBearer": []}]
-            else:
-                raise Exception(f"Unsupported command type {type(command)}")
+            paths_object["security"] = (
+                []
+                if isinstance(command, (GuestMutationCommand, GuestReadonlyCommand))
+                else [{"OAuth2PasswordBearer": []}]
+            )
 
             paths_object["requestBody"] = {
                 "description": "The input data",

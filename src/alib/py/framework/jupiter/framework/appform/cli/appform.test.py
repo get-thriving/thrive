@@ -1,5 +1,6 @@
 """Tests for the CLI app form, on the sample app."""
 
+import types
 from pathlib import Path
 
 import pytest
@@ -14,15 +15,39 @@ from jupiter.framework.testing.sample.book_name import BookName
 from jupiter.framework.testing.sample.genre import Genre
 from jupiter.framework.testing.sample.rename_book import RenameBookArgs
 from jupiter.framework.testing.sample.shelve_book import ShelveBookArgs
+from jupiter.framework.testing.sample_app.dust_shelves import DustShelvesUseCase
+from jupiter.framework.testing.sample_app.greet_guest import GreetGuestUseCase
 from jupiter.framework.testing.sample_app.guestbook.sign_guestbook import (
     SignGuestbookArgs,
+    SignGuestbookUseCase,
+)
+from jupiter.framework.testing.sample_app.shelf_jammed_cli_handler import (
+    ShelfJammedCliHandler,
 )
 from jupiter.framework.testing.sample_app.shelf_jammed_error import ShelfJammedError
-from jupiter.framework.testing.sample_app.shelving.count_shelf import CountShelfArgs
-from jupiter.framework.testing.sample_app_support import SampleCall
-from jupiter.framework.testing.sample_cli_app import SampleCli, sample_cli_app
+from jupiter.framework.testing.sample_app.shelving.count_shelf import (
+    CountShelfArgs,
+    CountShelfResult,
+    CountShelfUseCase,
+)
+from jupiter.framework.testing.sample_app.shelving.rename_book import RenameBookUseCase
+from jupiter.framework.testing.sample_app.show_session import ShowSessionCommand
+from jupiter.framework.testing.sample_app_support import (
+    SampleCall,
+    SampleLoggedInMutationContext,
+    SampleLoggedInReadonlyContext,
+)
+from jupiter.framework.testing.sample_cli_app import (
+    SampleCli,
+    SampleCliGuestMutationCommand,
+    SampleCliLoggedInMutationCommand,
+    SampleCliLoggedInReadonlyCommand,
+    sample_cli_app,
+)
 from jupiter.framework.testing.sample_properties import SampleGlobalProperties
+from jupiter.framework.use_case import GuestMutationContext
 from jupiter.framework.value import EnumValue
+from rich.console import Console
 
 _SHELVE_DUNE = [
     "shelve-book",
@@ -294,3 +319,118 @@ async def test_guest_commands_the_global_properties_refuse_are_refused_on_runnin
     assert stopped.value.code == 1
     assert capsys.readouterr().out == "This action is not available\n"
     assert cli.ledger.calls == []
+
+
+class _SignCommand(SampleCliGuestMutationCommand[SignGuestbookUseCase, None]):
+    """Sign the guestbook, and say so."""
+
+    def _render_result(
+        self, console: Console, context: GuestMutationContext, result: None
+    ) -> None:
+        console.print("Signed")
+
+
+class _RenameCommand(SampleCliLoggedInMutationCommand[RenameBookUseCase, None]):
+    """Rename a book, and say so."""
+
+    def _render_result(
+        self, console: Console, context: SampleLoggedInMutationContext, result: None
+    ) -> None:
+        console.print(f"Renamed for {context.as_str()}")
+
+
+class _CountCommand(
+    SampleCliLoggedInReadonlyCommand[CountShelfUseCase, CountShelfResult]
+):
+    """Count a shelf, kept out of the help."""
+
+    def _render_result(
+        self,
+        console: Console,
+        context: SampleLoggedInReadonlyContext,
+        result: CountShelfResult,
+    ) -> None:
+        console.print(f"{result.count} books")
+
+    @property
+    def should_appear_in_global_help(self) -> bool:
+        return False
+
+
+def _with_own_command(cli: SampleCli, command: type, use_case: type) -> None:  # type: ignore[type-arg]
+    """Have the app run a use case with a command of its own, in place of the generic one."""
+    del cli.app._use_case_commands[use_case]
+    cli.app._add_use_case_command(command, use_case)
+
+
+async def test_an_apps_own_commands_of_every_kind_render_their_results(
+    signed_in_cli: SampleCli,
+) -> None:
+    _with_own_command(signed_in_cli, _SignCommand, SignGuestbookUseCase)
+    _with_own_command(signed_in_cli, _RenameCommand, RenameBookUseCase)
+    _with_own_command(signed_in_cli, _CountCommand, CountShelfUseCase)
+
+    await _run(signed_in_cli, "sign-guestbook", "--message", "Lovely")
+    await _run(signed_in_cli, "rename-book", "--ref-id", "1", "--clear-isbn")
+    await _run(signed_in_cli, "count-shelf", "--genres", "fiction")
+
+    assert signed_in_cli.printed() == "Signed\nRenamed for reader:7\n3 books\n"
+
+
+async def test_a_command_kept_out_of_the_help_still_runs(
+    signed_in_cli: SampleCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _with_own_command(signed_in_cli, _CountCommand, CountShelfUseCase)
+
+    with pytest.raises(SystemExit):
+        await _run(signed_in_cli, "--help")
+    await _run(signed_in_cli, "count-shelf", "--genres", "fiction")
+
+    assert "count-shelf" not in capsys.readouterr().out.split("Sub-command help")[-1]
+    assert signed_in_cli.printed() == "3 books\n"
+
+
+def test_a_use_case_has_one_command(cli: SampleCli) -> None:
+    """Of its own or generic, added once."""
+    with pytest.raises(Exception, match="already added"):
+        cli.app._add_use_case_command(_CountCommand, CountShelfUseCase)  # type: ignore[arg-type]
+    with pytest.raises(Exception, match="already added"):
+        cli.app._add_use_case_type(CountShelfUseCase)  # type: ignore[arg-type]
+
+
+def test_a_command_of_no_use_case_is_added_once(cli: SampleCli) -> None:
+    with pytest.raises(Exception, match="already added"):
+        cli.app._add_command(ShowSessionCommand)
+
+
+def test_an_error_has_one_handler(cli: SampleCli) -> None:
+    with pytest.raises(Exception, match="already has an exception handler"):
+        cli.app._add_exception_handler(ShelfJammedError, ShelfJammedCliHandler)
+
+
+def test_a_command_of_a_job_is_refused(cli: SampleCli) -> None:
+    """Jobs run on a schedule, not from the command line."""
+    with pytest.raises(Exception, match="no use case a command runs"):
+        cli.app._add_use_case_command(_CountCommand, DustShelvesUseCase)  # type: ignore[arg-type]
+
+
+def test_the_config_root_must_say_how_to_run_each_kind_of_use_case(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(
+        Exception, match="Could not find GuestMutationCommand in _empty"
+    ):
+        sample_cli_app(tmp_path, config_root=types.ModuleType("_empty"))
+
+
+async def test_a_guest_read_runs_without_a_command_of_its_own(
+    cli: SampleCli,
+) -> None:
+    """The generic command runs it, and shows nothing of what it gave back."""
+    del cli.app._use_case_commands[GreetGuestUseCase]  # type: ignore[arg-type]
+    cli.app._add_use_case_type(GreetGuestUseCase)  # type: ignore[arg-type]
+
+    await _run(cli, "greet-guest")
+
+    assert cli.printed() == ""
+    assert [call.context for call in cli.ledger.calls] == ["guest"]

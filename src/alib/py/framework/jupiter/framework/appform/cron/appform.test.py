@@ -4,6 +4,7 @@ import asyncio
 import logging
 import os
 import signal
+import types
 from dataclasses import dataclass, field
 
 import pytest
@@ -80,6 +81,7 @@ def check_ins(monkeypatch: pytest.MonkeyPatch) -> _CheckIns:
 def _cron(
     mode: CronExecutionMode = CronExecutionMode.START_RUN_STOP,
     use_case_type: type[DustShelvesUseCase] = DustShelvesUseCase,
+    extra_roots: list[types.ModuleType] | None = None,
 ) -> _SampleCron:
     ledger = SampleLedger()
     recorder = KeptMutationInvocationRecorder()
@@ -95,6 +97,7 @@ def _cron(
         CronExceptionHandler,
         mode,
         sample_app,
+        *(extra_roots or []),
     )
     return _SampleCron(cron, ledger, recorder)
 
@@ -212,3 +215,31 @@ async def test_run_forever_runs_the_job_at_once_on_sigusr1(
     assert sample_cron.ledger.calls == [
         SampleCall("DustShelvesUseCase", "job", DustShelvesArgs())
     ]
+
+
+class _OwnNotFoundCronHandler(
+    CronExceptionHandler[
+        SampleGlobalProperties, SampleServiceProperties, EntityNotFoundError
+    ]
+):
+    """An app's own handler of what the cron already handles."""
+
+
+def test_the_crons_own_handlers_are_kept_over_an_apps() -> None:
+    """For what the cron already handles, the app's handler is passed over."""
+    own_handlers = types.ModuleType("_own_handlers")
+    _OwnNotFoundCronHandler.__module__ = own_handlers.__name__
+    own_handlers._OwnNotFoundCronHandler = _OwnNotFoundCronHandler  # type: ignore[attr-defined]
+
+    cron = _cron(extra_roots=[own_handlers]).cron
+
+    assert not isinstance(
+        cron._exception_handlers[EntityNotFoundError], _OwnNotFoundCronHandler
+    )
+
+
+def test_an_error_has_one_handler() -> None:
+    with pytest.raises(Exception, match="already added"):
+        _cron().cron._add_exception_handler(
+            EntityNotFoundError, _OwnNotFoundCronHandler  # type: ignore[arg-type]
+        )

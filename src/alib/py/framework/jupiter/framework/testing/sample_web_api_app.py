@@ -7,6 +7,7 @@ the sample app, with an in-memory recorder and a ledger the tests read.
 """
 
 import sys
+import types
 from dataclasses import dataclass
 from typing import Any, Final, Generic, TypeVar
 
@@ -220,8 +221,14 @@ class SampleWebApi:
 
 def sample_web_api_app(
     global_properties: SampleGlobalProperties | None = None,
+    config_root: types.ModuleType | None = None,
+    *more_roots: types.ModuleType,
 ) -> SampleWebApi:
-    """Build the sample app's Web API, under global properties that allow all by default."""
+    """Build the sample app's Web API, under global properties that allow all by default.
+
+    This module holds its commands unless another config root is given, and its
+    use cases and handlers are the sample app's and those of any more roots.
+    """
     ledger = SampleLedger()
     recorder = KeptMutationInvocationRecorder()
     stamper = AuthTokenStamper(SAMPLE_AUTH_TOKEN_SECRET, TimeProvider())
@@ -236,7 +243,8 @@ def sample_web_api_app(
         recorder,
         WebsocketProgressReporterFactory(),
         stamper,
-        sys.modules[__name__],
+        config_root or sys.modules[__name__],
         sample_app,
+        *more_roots,
     )
     return SampleWebApi(app, ledger, recorder, stamper)

@@ -17,7 +17,10 @@ from jupiter.framework.errors import InputValidationError
 from jupiter.framework.realm.realm import RealmDecodingError
 from pendulum.date import Date
 
-_dates = st.dates(min_value=datetime.date(1900, 1, 1))
+# Far enough from the end of the calendar that the tests can add years and days.
+_dates = st.dates(
+    min_value=datetime.date(1900, 1, 1), max_value=datetime.date(9000, 12, 31)
+)
 
 
 def test_from_components_builds_the_date() -> None:

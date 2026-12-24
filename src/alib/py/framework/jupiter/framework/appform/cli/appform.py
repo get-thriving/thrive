@@ -5,7 +5,7 @@ import argparse
 import itertools
 import types
 from collections.abc import Iterator
-from typing import Any, Final, Generic, TypeVar, get_args, get_origin
+from typing import Any, Final, Generic, TypeVar, get_args
 
 from jupiter.framework.appform.appform import (
     AppForm,
@@ -18,7 +18,6 @@ from jupiter.framework.appform.cli.commands import (
     GuestReadonlyCommand,
     LoggedInMutationCommand,
     LoggedInReadonlyCommand,
-    TestHelperCommand,
     UseCaseCommand,
 )
 from jupiter.framework.appform.cli.exception import CliExceptionHandler
@@ -80,6 +79,7 @@ from jupiter.framework.use_case import (
     UseCase,
 )
 from jupiter.framework.use_case_io import UseCaseArgsBase, UseCaseResultBase
+from jupiter.framework.utils.classes_defined_in import classes_defined_in
 from jupiter.framework.utils.utils import find_all_modules
 from rich.console import Console
 from rich.panel import Panel
@@ -186,24 +186,7 @@ class CliAppForm(
         """Build a CLI app from the module root."""
 
         def extract_specific_command(the_module: types.ModuleType, clazz: type) -> type:  # type: ignore[type-arg]
-            for _name, obj in the_module.__dict__.items():
-                origin_obj = get_origin(obj)
-                if not (isinstance(obj, type) and issubclass(origin_obj or obj, clazz)):
-                    continue
-
-                if obj.__module__ != the_module.__name__:
-                    # This is an import, and not a definition!
-                    continue
-
-                if not hasattr(obj, "__parameters__") or not hasattr(
-                    obj.__parameters__, "__len__"
-                ):
-                    continue
-
-                if len(obj.__parameters__) == 0:  # type: ignore
-                    # This should still be a generic type
-                    continue
-
+            for obj in classes_defined_in(the_module, clazz, generic=True):
                 return obj
 
             raise Exception(f"Could not find {clazz.__name__} in {the_module.__name__}")
@@ -240,49 +223,14 @@ class CliAppForm(
                 ],
             ]
         ]:
-            for _name, obj in the_module.__dict__.items():
-                origin_obj = get_origin(obj)
-                if not (
-                    isinstance(obj, type)
-                    and issubclass(origin_obj or obj, UseCaseCommand)
-                ):
-                    continue
-
-                if obj.__module__ != the_module.__name__:
-                    # This is an import, and not a definition!
-                    continue
-
-                if not hasattr(obj, "__parameters__") or not hasattr(
-                    obj.__parameters__, "__len__"
-                ):
-                    continue
-
-                if len(obj.__parameters__) > 0:  # type: ignore
-                    # This is not a concret type and we can move on
-                    continue
-
+            for obj in classes_defined_in(the_module, UseCaseCommand):
                 use_case_type = get_args(obj.__orig_bases__[0])[0]  # type: ignore
-
                 yield obj, use_case_type
 
         def extract_command(the_module: types.ModuleType) -> Iterator[type[Command]]:
-            for _name, obj in the_module.__dict__.items():
-                origin_obj = get_origin(obj)
-                if not (
-                    isinstance(obj, type)
-                    and issubclass(origin_obj or obj, Command)
-                    and not issubclass(origin_obj or obj, UseCaseCommand)
-                ):
-                    continue
-
-                if obj is Command or obj is TestHelperCommand:
-                    continue
-
-                if obj.__module__ != the_module.__name__:
-                    # This is an import, and not a definition!
-                    continue
-
-                yield obj
+            for obj in classes_defined_in(the_module, Command):
+                if not issubclass(obj, UseCaseCommand):
+                    yield obj
 
         def extract_use_case(
             the_module: types.ModuleType,
@@ -299,27 +247,7 @@ class CliAppForm(
                 ]
             ]
         ]:
-            for _name, obj in the_module.__dict__.items():
-                origin_obj = get_origin(obj)
-                if not (
-                    isinstance(obj, type) and issubclass(origin_obj or obj, UseCase)
-                ):
-                    continue
-
-                if obj.__module__ != the_module.__name__:
-                    # This is an import, and not a definition!
-                    continue
-
-                if not hasattr(obj, "__parameters__") or not hasattr(
-                    obj.__parameters__, "__len__"
-                ):
-                    continue
-
-                if len(obj.__parameters__) > 0:  # type: ignore
-                    # This is not a concret type and we can move on
-                    continue
-
-                yield obj
+            yield from classes_defined_in(the_module, UseCase)
 
         def extract_exception_handler(
             the_module: types.ModuleType,
@@ -331,31 +259,11 @@ class CliAppForm(
                 ],
             ]
         ]:
-            for _name, obj in the_module.__dict__.items():
-                origin_obj = get_origin(obj)
-                if not (
-                    isinstance(obj, type)
-                    and issubclass(origin_obj or obj, CliExceptionHandler)
-                    and obj is not CliExceptionHandler
-                ):
-                    continue
-
-                if obj.__module__ != the_module.__name__:
-                    # This is an import, and not a definition!
-                    continue
-
-                if not hasattr(obj, "__parameters__") or not hasattr(
-                    obj.__parameters__, "__len__"
-                ):
-                    continue
-
-                if len(obj.__parameters__) > 0:  # type: ignore
-                    # This is not a concret type and we can move on
-                    continue
-
-                exception_type = handled_exception_type(obj)
-
-                yield exception_type, obj
+            obj: type[
+                CliExceptionHandler[GlobalProperties, ServiceProperties, Exception]
+            ]
+            for obj in classes_defined_in(the_module, CliExceptionHandler):
+                yield handled_exception_type(obj), obj
 
         cli_app = cls(
             ports=ports,
@@ -518,7 +426,9 @@ class CliAppForm(
                 ),
             )
         else:
-            pass
+            raise Exception(
+                f"Use case command type {use_case_command_type} is for {use_case_type}, which is no use case a command runs"
+            )
 
     def _add_command(self, command_type: type[Command]) -> None:
         command = command_type(

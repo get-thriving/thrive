@@ -87,3 +87,9 @@ async def test_a_subclass_of_a_use_case_runs_with_its_parents_arguments() -> Non
     ).execute()
 
     assert ledger.calls == [SampleCall("_DustHarder", "job", DustShelvesArgs())]
+
+
+def test_a_use_case_must_say_its_arguments() -> None:
+    """In the type arguments of its base."""
+    with pytest.raises(Exception, match="No args class found"):
+        CronMutationCommand._infer_args_class(object())  # type: ignore[type-var]

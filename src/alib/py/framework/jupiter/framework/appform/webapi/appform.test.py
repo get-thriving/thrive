@@ -1,14 +1,25 @@
 """Tests for the Web API app form, mostly on the sample app."""
 
 import asyncio
+import dataclasses
 import json
 import logging
-from typing import Any, Final
+import types
+from datetime import date
+from typing import Any, Final, ForwardRef
 
 import pytest
+import uvicorn
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
-from jupiter.framework.appform.webapi.appform import WebApiAppForm
+from jupiter.framework.appform.webapi.appform import (
+    WebApiAppForm,
+    _build_composite_field,
+)
+from jupiter.framework.appform.webapi.exception import (
+    WebApiError,
+    WebApiExceptionHandler,
+)
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.trace_id import TRACE_ID_HEADER, TraceId
 from jupiter.framework.mutation_inovcation.invocation_record import (
@@ -16,6 +27,7 @@ from jupiter.framework.mutation_inovcation.invocation_record import (
 )
 from jupiter.framework.storage.repository import EntityNotFoundError
 from jupiter.framework.telemetry.log_context import current_log_context
+from jupiter.framework.testing import sample_app
 from jupiter.framework.testing.sample.book_name import BookName
 from jupiter.framework.testing.sample.genre import Genre
 from jupiter.framework.testing.sample.rename_book import RenameBookArgs
@@ -24,14 +36,18 @@ from jupiter.framework.testing.sample_app.guestbook.sign_guestbook import (
     SignGuestbookArgs,
 )
 from jupiter.framework.testing.sample_app.shelf_jammed_error import ShelfJammedError
+from jupiter.framework.testing.sample_app.shelving.shelve_book import ShelveBookUseCase
 from jupiter.framework.testing.sample_app_support import SampleCall
-from jupiter.framework.testing.sample_properties import SampleGlobalProperties
+from jupiter.framework.testing.sample_properties import (
+    SampleGlobalProperties,
+    SampleServiceProperties,
+)
 from jupiter.framework.testing.sample_web_api_app import (
     SAMPLE_VERSION_HEADER,
     SampleWebApi,
     sample_web_api_app,
 )
-from jupiter.framework.value import EnumValue
+from jupiter.framework.value import EnumValue, SecretValue, secret_value
 from starlette.requests import Request
 from starlette.responses import Response
 
@@ -512,3 +528,136 @@ def test_the_openapi_has_a_schema_for_every_kind_of_thing(client: TestClient) ->
 def test_the_openapi_is_built_once(web_api: SampleWebApi) -> None:
     """The second ask gets what the first built."""
     assert web_api.app._custom_openapi() is web_api.app._custom_openapi()
+
+
+def test_the_config_root_must_say_how_to_run_each_kind_of_use_case() -> None:
+    with pytest.raises(
+        Exception, match="Could not find GuestMutationCommand in _empty"
+    ):
+        sample_web_api_app(config_root=types.ModuleType("_empty"))
+
+
+class _OwnNotFoundHandler(
+    WebApiExceptionHandler[
+        SampleGlobalProperties, SampleServiceProperties, EntityNotFoundError
+    ]
+):
+    """An app's own handler of what the app form already handles."""
+
+    @staticmethod
+    def get_status_code() -> int:
+        return 418
+
+    def get_detail(self, exception: EntityNotFoundError) -> WebApiError:
+        return WebApiError.simple("Not here", str(exception))
+
+
+def test_the_app_forms_own_handlers_are_kept_over_an_apps() -> None:
+    """For what the app form already handles, the app's handler is passed over."""
+    own_handlers = types.ModuleType("_own_handlers")
+    _OwnNotFoundHandler.__module__ = own_handlers.__name__
+    own_handlers._OwnNotFoundHandler = _OwnNotFoundHandler  # type: ignore[attr-defined]
+
+    app = sample_web_api_app(None, None, own_handlers).app
+
+    assert not isinstance(
+        app._exception_handlers[EntityNotFoundError], _OwnNotFoundHandler
+    )
+
+
+def test_a_use_case_and_an_error_are_added_once(web_api: SampleWebApi) -> None:
+    with pytest.raises(Exception, match="already added"):
+        web_api.app._add_use_case_type(ShelveBookUseCase, sample_app)  # type: ignore[arg-type]
+    with pytest.raises(Exception, match="already added"):
+        web_api.app._add_exception_handler(EntityNotFoundError, _OwnNotFoundHandler)  # type: ignore[arg-type]
+
+
+async def test_running_serves_the_app_on_the_host_and_port(
+    web_api: SampleWebApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With the app form's own logging, not uvicorn's."""
+    served: list[uvicorn.Config] = []
+
+    async def _serve(server: uvicorn.Server) -> None:
+        served.append(server.config)
+
+    monkeypatch.setattr(uvicorn.Server, "serve", _serve)
+
+    await web_api.app.run([])
+
+    (config,) = served
+    assert (config.host, config.port) == (web_api.app.host, web_api.app.port)
+    assert config.log_config is None
+
+
+@dataclasses.dataclass
+class _Shapes:
+    """Fields of the shapes the schema builder knows, and some it does not."""
+
+    weight: float
+    due: date
+    later: list["Genre"]
+    pair: tuple[int, int]
+    odd: _ShelfNotFoundError
+
+
+def _field(name: str) -> "dataclasses.Field[Any]":  # type: ignore[explicit-any]
+    return next(f for f in dataclasses.fields(_Shapes) if f.name == name)
+
+
+def test_the_schema_of_a_primitive_is_its_json_type() -> None:
+    assert _build_composite_field(_field("weight"), float) == {
+        "title": "Weight",
+        "type": "number",
+    }
+    assert _build_composite_field(_field("due"), date) == {
+        "title": "Due",
+        "type": "string",
+    }
+
+
+def test_a_type_named_ahead_of_its_definition_is_a_reference() -> None:
+    assert _build_composite_field(_field("later"), list[ForwardRef("Genre")]) == {  # type: ignore[arg-type,misc]
+        "type": "array",
+        "items": {"$ref": "#/components/schemas/Genre"},
+    }
+
+
+@pytest.mark.parametrize(
+    ("name", "field_type"), [("pair", tuple[int, int]), ("odd", _ShelfNotFoundError)]
+)
+def test_a_field_the_schema_cannot_say_is_refused(  # type: ignore[explicit-any]
+    name: str, field_type: Any
+) -> None:
+    with pytest.raises(Exception, match=f"Invalid field {name}"):
+        _build_composite_field(_field(name), field_type)
+
+
+@secret_value
+class _LoanPin(SecretValue):
+    """The pin a reader borrows with."""
+
+    the_pin: str
+
+
+def test_the_openapi_has_a_schema_for_each_secret_value(
+    web_api: SampleWebApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A string, which says nothing of what it holds."""
+    registry = web_api.app._realm_codec_registry
+    all_registered = registry.get_all_registered_types
+
+    def _with_a_pin(base: type, realm: type) -> object:
+        if base is SecretValue:
+            return [_LoanPin]
+        return all_registered(base, realm)
+
+    monkeypatch.setattr(registry, "get_all_registered_types", _with_a_pin)
+
+    schemas = _openapi(TestClient(web_api.app.asgi_app()))["components"]["schemas"]
+
+    assert schemas["_LoanPin"] == {
+        "title": "_LoanPin",
+        "description": "The pin a reader borrows with.",
+        "type": "string",
+    }

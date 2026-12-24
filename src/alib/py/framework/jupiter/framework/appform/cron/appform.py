@@ -8,7 +8,7 @@ import time
 import types
 from collections.abc import Iterator
 from json import JSONDecodeError
-from typing import Any, Final, Generic, TypeVar, get_origin
+from typing import Any, Final, Generic, TypeVar
 
 import sentry_sdk.crons
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -64,6 +64,7 @@ from jupiter.framework.use_case import (
     BackgroundMutationUseCase,
     UnavailableForContextError,
 )
+from jupiter.framework.utils.classes_defined_in import classes_defined_in
 from jupiter.framework.utils.utils import find_all_modules
 
 LOGGER = logging.getLogger(__name__)
@@ -173,28 +174,8 @@ class Cron(
                 ],
             ]
         ]:
-            for _name, obj in the_module.__dict__.items():
-                origin_obj = get_origin(obj)
-                if not (
-                    isinstance(obj, type)
-                    and issubclass(origin_obj or obj, exception_handler_base)
-                    and obj is not exception_handler_base
-                ):
-                    continue
-
-                if obj.__module__ != the_module.__name__:
-                    continue
-
-                if not hasattr(obj, "__parameters__") or not hasattr(
-                    obj.__parameters__, "__len__"
-                ):
-                    continue
-
-                if len(obj.__parameters__) > 0:  # type: ignore[attr-defined]
-                    continue
-
-                exception_type = handled_exception_type(obj)
-                yield exception_type, obj
+            for obj in classes_defined_in(the_module, exception_handler_base):
+                yield handled_exception_type(obj), obj
 
         cron_app = cls(
             ports,
@@ -334,14 +315,9 @@ class Cron(
                         "Received SIGUSR1; running scheduled job %s immediately",
                         job_id,
                     )
-                    job = scheduler.get_job(job_id)
-                    if job is None:
-                        return
-                    result = job.func()
-                    if asyncio.iscoroutine(result):
-                        task = loop.create_task(result)
-                        background_tasks.add(task)
-                        task.add_done_callback(background_tasks.discard)
+                    task = loop.create_task(self._execute_command())
+                    background_tasks.add(task)
+                    task.add_done_callback(background_tasks.discard)
 
                 loop.add_signal_handler(signal.SIGUSR1, _run_job_on_sigusr1)
                 try:

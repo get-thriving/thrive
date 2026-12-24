@@ -39,6 +39,17 @@ class _Lent(AtomicValue[bool]):
     the_lent: bool
 
 
+@hashable_value
+class _Blob(AtomicValue[bytes]):  # type: ignore[type-var]
+    """Some bytes, which the command line has no way to say."""
+
+    the_blob: bytes
+
+
+class _Shapeless:
+    """A class that is no kind of value."""
+
+
 @secret_value
 class _Pin(SecretValue):
     """A secret number."""
@@ -264,6 +275,13 @@ def _args_with(**fields: type) -> type[UseCaseArgsBase]:
         (UpdateAction[dict[str, int]], "Unsupported field type"),
         (UpdateAction[list[Dimensions]], "Unsupported field type"),
         (UpdateAction[Dimensions], "Unsupported field type"),
+        (_Blob, "Unsupported field type"),
+        (UpdateAction[_Blob], "Unsupported field type"),
+        (UpdateAction[list[_Blob]], "Unsupported field type"),
+        (UpdateAction[tuple[int, int]], "Unsupported field type"),
+        (list[_Blob], "Unsupported field type"),
+        (tuple[int, int], "Unsupported field type"),
+        (_Shapeless, "Unsupported field type"),
     ],
 )
 def test_args_the_command_line_cannot_say_are_refused(
@@ -342,3 +360,18 @@ def test_test_helper_commands_are_hidden_and_quiet() -> None:
 
     assert not helper.should_appear_in_global_help.fget(None)  # type: ignore[attr-defined]
     assert not helper.should_have_streaming_progress_report.fget(None)  # type: ignore[attr-defined]
+
+
+def test_an_optional_value_can_name_none_first() -> None:
+    """`None | int` is as optional as `int | None`."""
+    assert _parse(_args_with(pages=None | int), [])["pages"] is None  # type: ignore[arg-type]
+
+
+class _NotGeneric:
+    """A use case that does not say its arguments."""
+
+
+def test_a_use_case_must_say_its_arguments() -> None:
+    """In the type arguments of its base."""
+    with pytest.raises(Exception, match="No args class found"):
+        UseCaseCommand._infer_args_class(_NotGeneric())  # type: ignore[type-var]
