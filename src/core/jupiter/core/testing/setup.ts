@@ -10,11 +10,18 @@
 // `form` attribute names another one, and a click submits the wrong form. A
 // browser goes by the attribute. The actions a card lends its column's header
 // are such buttons: they sit in the panel's form and submit the card's.
+//
+// A whole page can take more than the second Testing Library waits by default
+// to show, the first time a test file renders it and with the other files
+// running at the same time; `findBy...` and `waitFor` wait up to three, short
+// of the five a test may take.
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { MotionGlobalConfig } from "framer-motion";
 import { afterEach, vi } from "vitest";
+
+configure({ asyncUtilTimeout: 3000 });
 
 MotionGlobalConfig.skipAnimations = true;
 if (typeof Element !== "undefined") {
