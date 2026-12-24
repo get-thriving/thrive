@@ -56,6 +56,21 @@ async def test_a_life_can_start_earlier(world: World) -> None:
     assert (await the_life_plan(world)).birthday_date == ADate.from_str("1988-03-01")
 
 
+async def test_the_same_birthday_moves_no_milestone(world: World) -> None:
+    """Nor does any other change."""
+    before = await _milestone_dates(world)
+    birthday_date = (await the_life_plan(world)).birthday_date
+
+    result = await _update(
+        world,
+        birthday=Birthday.build(birthday_date.day, birthday_date.month),
+        birth_year=birthday_date.year,
+    )
+
+    assert result.updated_life_plan.birthday_date == birthday_date
+    assert await _milestone_dates(world) == before
+
+
 async def _milestone_dates(world: World) -> dict[str, str]:
     life_plan = await the_life_plan(world)
     async with world.uow() as uow:

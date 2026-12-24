@@ -36,6 +36,7 @@ async def test_a_chain_has_no_cycle(world: World) -> None:
     top = await a_big_plan(world, "Top")
 
     await _check(world, _depending_on(top, left, right))
+    await _check(world, _depending_on(top, left, bottom))
 
 
 async def test_a_dependency_that_leads_back_is_a_cycle(world: World) -> None:

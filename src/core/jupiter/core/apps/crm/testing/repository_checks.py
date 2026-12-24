@@ -2,6 +2,12 @@
 
 import pytest
 from jupiter.core.apps.crm.entity_indexing_record import CRM_USER_ENTITY_TYPE
+from jupiter.core.apps.crm.impl.postgres.indexing_storage_engine import (
+    PostgresCRMIndexingStorageEngine,
+)
+from jupiter.core.apps.crm.impl.sqlite.indexing_storage_engine import (
+    SqliteCRMIndexingStorageEngine,
+)
 from jupiter.core.apps.crm.root import (
     THE_CRM_DOMAIN_REF_ID,
     CRMDomain,
@@ -54,6 +60,18 @@ async def storage_hands_out(
     assert isinstance(storage, engine)
     async with storage.get_unit_of_work() as iuow:
         assert isinstance(iuow.crm_entity_indexing_record_repository, record_repository)
+
+
+async def the_engine_works_after_reading_the_schema(world: World) -> None:
+    """Which it does when the program starts."""
+    engine = world.ports.crm_indexing_storage_engine
+    assert isinstance(
+        engine, SqliteCRMIndexingStorageEngine | PostgresCRMIndexingStorageEngine
+    )
+    await engine.initialize()
+    await store_record(world, a_record(EntityId("1"), at=world.time.get_current_time()))
+
+    assert list(await records_of(world)) == [EntityId("1")]
 
 
 async def what_a_unit_of_work_does_is_kept(world: World) -> None:

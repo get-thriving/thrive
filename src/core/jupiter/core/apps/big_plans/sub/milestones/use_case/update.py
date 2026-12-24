@@ -22,7 +22,6 @@ from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import (
     DomainUnitOfWork,
-    EntityNotFoundError,
 )
 from jupiter.framework.update_action import UpdateAction
 from jupiter.framework.use_case import (
@@ -77,11 +76,8 @@ class BigPlanMilestoneUpdateUseCase(
             allow_archived=False,
             owner=EntityLink.std(NamedEntityTag.BIG_PLAN_MILESTONE.value, args.ref_id),
         )
-        if not time_event_blocks:
-            raise EntityNotFoundError(
-                f"Could not find time event block for big plan milestone {args.ref_id}"
-            )
-        time_event_block = time_event_blocks[0]
+        # A milestone is made with its block, and they are archived together.
+        (time_event_block,) = time_event_blocks
 
         if args.date.should_change:
             new_date = args.date.just_the_value

@@ -24,6 +24,10 @@ from jupiter.core.common.sub.access.testing.builders import (
 )
 from jupiter.core.common.sub.contacts.sub.link.root import ContactLink
 from jupiter.core.common.sub.locations.sub.link.root import LocationLink
+from jupiter.core.common.sub.locations.sub.link.use_case.upsert import (
+    LocationLinkUpsertArgs,
+    LocationLinkUpsertUseCase,
+)
 from jupiter.core.common.sub.tags.sub.link.root import TagLink
 from jupiter.core.testing.hanging_off import dress_up
 from jupiter.core.testing.world import World
@@ -89,6 +93,25 @@ async def test_the_vacation_takes_what_hung_off_the_wish(world: World) -> None:
     assert len(tag_link.ref_ids) == 1
     assert len(contact_link.contacts_ref_ids) == 1
     assert location_link.locations_ref_ids == wish_location[0].locations_ref_ids
+
+
+async def test_a_wish_whose_places_were_cleared_makes_a_vacation_to_nowhere(
+    world: World,
+) -> None:
+    """Nothing to take."""
+    wish = await a_travel_wish(world, "Kyoto")
+    await world.execute(
+        LocationLinkUpsertUseCase,
+        LocationLinkUpsertArgs(owner=travel_wish_link(wish), locations_ref_ids=[]),
+    )
+
+    result = await _go(world, wish)
+
+    async with world.uow() as uow:
+        locations = await uow.get_for(LocationLink).find_all_generic(
+            owner=vacation_link(result.new_vacation)
+        )
+    assert locations == []
 
 
 async def test_the_maker_owns_the_vacation(world: World) -> None:

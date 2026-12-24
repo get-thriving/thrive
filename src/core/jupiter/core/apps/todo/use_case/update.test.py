@@ -145,6 +145,23 @@ async def test_a_todo_task_moves_in_the_life_plan(world: World) -> None:
     assert result.updated_todo_task.goal_ref_id == goal.ref_id
 
 
+async def test_a_todo_task_moves_to_an_aspect_alone(world: World) -> None:
+    """With neither a chapter nor a goal."""
+    created = await a_todo(world)
+    aspect = await an_aspect(world)
+
+    result = await _update(
+        world,
+        created.new_todo_task.ref_id,
+        aspect_ref_id=aspect.ref_id,
+        chapter_ref_id=None,
+        goal_ref_id=None,
+    )
+
+    assert result.updated_todo_task.aspect_ref_id == aspect.ref_id
+    assert result.updated_todo_task.goal_ref_id is None
+
+
 @pytest.mark.parametrize("what", ["chapter", "goal"])
 async def test_a_chapter_or_goal_of_another_aspect_is_refused(
     world: World, what: str

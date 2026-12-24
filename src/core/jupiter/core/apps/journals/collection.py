@@ -1,5 +1,7 @@
 """A journal attached to a workspace."""
 
+from typing import assert_never
+
 from jupiter.core.apps.journals.generation_approach import JournalGenerationApproach
 from jupiter.core.apps.journals.root import Journal
 from jupiter.core.apps.journals.sub.question.root import JournalQuestion
@@ -111,6 +113,8 @@ class JournalCollection(TrunkEntity):
                 due_at_month=None,
                 skip_rule=None,
             )
+        else:
+            assert_never(generation_approach)
         JournalCollection._validate_generation_in_advance_days(
             final_generation_in_advance_days
         )
@@ -212,6 +216,8 @@ class JournalCollection(TrunkEntity):
                 due_at_month=None,
                 skip_rule=None,
             )
+        else:
+            assert_never(final_generation_approach)
         JournalCollection._validate_generation_in_advance_days(
             final_generation_in_advance_days
         )

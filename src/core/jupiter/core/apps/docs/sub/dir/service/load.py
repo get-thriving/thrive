@@ -30,7 +30,6 @@ from jupiter.core.users.user_light import UserLight
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.entity import NoFilter
-from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
@@ -170,11 +169,8 @@ class DirLoadService:
 
         entries: list[DirLoadResultEntry] = []
         for doc, doc_link in zip(docs, doc_owner_links, strict=True):
-            note = notes_by_doc_ref_id.get(doc.ref_id)
-            if note is None:
-                raise InputValidationError(
-                    f"Doc {doc.ref_id} has no associated note.",
-                )
+            # A doc is made with its note, which holds what it says.
+            note = notes_by_doc_ref_id[doc.ref_id]
             entries.append(
                 DirLoadResultEntry(
                     doc=doc,

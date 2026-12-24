@@ -52,6 +52,18 @@ async def test_what_was_shared_directly_is_found_not_what_it_holds(
     assert pancakes.ref_id not in [entry.doc.ref_id for entry in result.docs]
 
 
+async def test_a_directory_shared_alone_comes_with_no_docs(world: World) -> None:
+    """None of its own."""
+    bob = await another_user(world)
+    recipes, _, _, _ = await a_tree(world)
+    await invite(world, dir_link(recipes), bob)
+
+    result = await _find_shared(world, as_user=bob)
+
+    assert [entry.dir.ref_id for entry in result.dirs] == [recipes.ref_id]
+    assert result.docs == []
+
+
 async def test_ones_own_docs_are_not_shared_with_them(world: World) -> None:
     """Nor anything when nothing was shared."""
     await a_tree(world)

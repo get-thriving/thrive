@@ -97,8 +97,8 @@ class JournalLoadForDateAndPeriodUseCase(
                 journal.ref_id
             )
 
-            if journal_stats is None:
-                raise Exception(f"Journal stats not found for journal {journal.ref_id}")
+            # A journal is made with its stats.
+            assert journal_stats is not None
         else:
             journal_stats = None
 

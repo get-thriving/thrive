@@ -133,25 +133,25 @@ class TimePlanAssociateTodoTaskWithPlanUseCase(
             owner=EntityLink.std(NamedEntityTag.TODO_TASK.value, todo_task.ref_id),
         )
 
-        if len(inbox_tasks) > 0:
-            inbox_task = inbox_tasks[0]
-            if inbox_task.allow_user_changes and inbox_task.due_date is None:
-                # Planning a todo one only reads leaves its dates to its writers.
-                try:
-                    await CheckForAclService().do_it(
-                        uow,
-                        TodoTask,
-                        todo_task.ref_id,
-                        context.user.ref_id,
-                        AccessLevel.WRITER,
-                    )
-                except UserNotAllowedAccessToEntityError:
-                    pass
-                else:
-                    inbox_task = inbox_task.change_due_date_via_time_plan(
-                        context.domain_context, due_date=latest_time_plan.end_date
-                    )
-                    await uow.get_for(InboxTask).save(inbox_task)
+        # A live todo has its inbox task, which is not archived on its own.
+        inbox_task = inbox_tasks[0]
+        if inbox_task.allow_user_changes and inbox_task.due_date is None:
+            # Planning a todo one only reads leaves its dates to its writers.
+            try:
+                await CheckForAclService().do_it(
+                    uow,
+                    TodoTask,
+                    todo_task.ref_id,
+                    context.user.ref_id,
+                    AccessLevel.WRITER,
+                )
+            except UserNotAllowedAccessToEntityError:
+                pass
+            else:
+                inbox_task = inbox_task.change_due_date_via_time_plan(
+                    context.domain_context, due_date=latest_time_plan.end_date
+                )
+                await uow.get_for(InboxTask).save(inbox_task)
 
         return TimePlanAssociateTodoTaskWithPlanResult(
             new_time_plan_activities=new_time_plan_activities

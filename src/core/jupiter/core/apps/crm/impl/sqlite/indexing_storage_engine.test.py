@@ -22,3 +22,8 @@ async def test_is_what_the_sqlite_world_uses(sqlite_world: World) -> None:
 async def test_what_a_unit_of_work_does_is_kept(sqlite_world: World) -> None:
     """Once it ends well, and not when it fails."""
     await repository_checks.what_a_unit_of_work_does_is_kept(sqlite_world)
+
+
+async def test_it_works_after_reading_the_schema(sqlite_world: World) -> None:
+    """Which it does when the program starts."""
+    await repository_checks.the_engine_works_after_reading_the_schema(sqlite_world)

@@ -73,6 +73,7 @@ async def test_docs_are_filtered_and_archived_ones_found_when_asked(
     assert _names(
         await _find(world, allow_archived=True, filter_ref_ids=[sponge.ref_id])
     ) == {"Sponge"}
+    assert (await _find(world, filter_ref_ids=[EntityId("999")])).entries == []
 
 
 async def test_the_docs_shared_with_one_are_found_by_them(world: World) -> None:

@@ -10,6 +10,10 @@ from jupiter.core.apps.big_plans.testing.builders import (
 )
 from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.common.sub.inbox_tasks.testing.builders import a_big_plan_task
+from jupiter.core.common.sub.inbox_tasks.use_case.archive import (
+    InboxTaskArchiveArgs,
+    InboxTaskArchiveUseCase,
+)
 from jupiter.core.testing.hanging_off import what_hangs_off
 from jupiter.core.testing.world import World
 from jupiter.framework.progress_reporter.reporters.noop import NoOpProgressReporter
@@ -61,6 +65,17 @@ async def test_a_big_plan_is_archived_with_all_it_owns(world: World) -> None:
         "time_plan_activities": [],
         "stats": [False],
     }
+
+
+async def test_a_task_archived_already_is_left_as_it_is(world: World) -> None:
+    """And is not counted again."""
+    big_plan = await a_big_plan(world)
+    task = await a_big_plan_task(world, big_plan)
+    await world.execute(
+        InboxTaskArchiveUseCase, InboxTaskArchiveArgs(ref_id=task.ref_id)
+    )
+
+    assert await _archive(world, big_plan) == []
 
 
 async def test_the_archival_reason_is_passed_down(world: World) -> None:

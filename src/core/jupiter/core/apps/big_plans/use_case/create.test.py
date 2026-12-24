@@ -102,6 +102,16 @@ async def test_without_a_life_plan_there_is_nowhere_to_put_it(
         await a_big_plan(world, **link)
 
 
+async def test_without_a_life_plan_a_big_plan_is_still_made(world: World) -> None:
+    """Outside of it."""
+    await world.set_workspace_feature(WorkspaceFeature.LIFE_PLAN, False)
+
+    big_plan = await a_big_plan(world, "Move house")
+
+    assert str(big_plan.name) == "Move house"
+    assert big_plan.goal_ref_id is None
+
+
 async def test_a_big_plan_can_go_straight_into_a_time_plan(world: World) -> None:
     """As an activity of it, of a kind and feasability."""
     time_plan_ref_id = await a_weekly_time_plan(world)

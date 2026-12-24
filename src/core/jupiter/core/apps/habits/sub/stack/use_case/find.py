@@ -197,8 +197,8 @@ class HabitStackFindUseCase(
                 stack_ref_id=[stack.ref_id for stack in habit_stacks],
             )
             for habit in habits:
-                if habit.stack_ref_id is None:
-                    continue
+                # Found by their stacks, so they have one.
+                assert habit.stack_ref_id is not None
                 habits_by_stack_ref_id.setdefault(habit.stack_ref_id, []).append(habit)
 
         notes_by_stack_ref_id: dict[EntityId, Note] = {}

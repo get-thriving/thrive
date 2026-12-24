@@ -132,3 +132,14 @@ async def test_without_a_life_plan_no_place_in_it_is_taken(
 
     with pytest.raises(UnavailableForContextError):
         await world.execute(HabitStackCreateUseCase, habit_stack_create_args(**place))
+
+
+async def test_without_a_life_plan_a_stack_is_still_made(world: World) -> None:
+    """Outside of it."""
+    await world.set_workspace_feature(WorkspaceFeature.LIFE_PLAN, False)
+
+    result = await world.execute(
+        HabitStackCreateUseCase, habit_stack_create_args("Evening routine")
+    )
+
+    assert str(result.new_habit_stack.name) == "Evening routine"

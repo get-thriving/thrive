@@ -197,8 +197,8 @@ class ChoreStackFindUseCase(
                 stack_ref_id=[stack.ref_id for stack in chore_stacks],
             )
             for chore in chores:
-                if chore.stack_ref_id is None:
-                    continue
+                # Found by their stacks, so they have one.
+                assert chore.stack_ref_id is not None
                 chores_by_stack_ref_id.setdefault(chore.stack_ref_id, []).append(chore)
 
         notes_by_stack_ref_id: dict[EntityId, Note] = {}

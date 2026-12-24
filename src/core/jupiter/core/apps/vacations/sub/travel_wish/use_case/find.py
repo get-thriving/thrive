@@ -132,12 +132,10 @@ class TravelWishFindUseCase(
         all_travel_wish_location_ref_ids = []
         for location_ref_ids in travel_wish_locations_ref_ids.values():
             all_travel_wish_location_ref_ids.extend(location_ref_ids)
-        locations = []
-        if all_travel_wish_location_ref_ids:
-            locations = await uow.get_for(Location).find_all_generic(
-                allow_archived=False,
-                ref_id=list(set(all_travel_wish_location_ref_ids)),
-            )
+        locations = await uow.get_for(Location).find_all_generic(
+            allow_archived=False,
+            ref_id=list(set(all_travel_wish_location_ref_ids)),
+        )
         locations_by_ref_id = {loc.ref_id: loc for loc in locations}
 
         owner_ref_ids_by_travel_wish_ref_id = (

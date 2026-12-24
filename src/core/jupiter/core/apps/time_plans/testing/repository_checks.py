@@ -308,14 +308,29 @@ async def the_life_plan_links_are_kept_and_let_go(world: World) -> None:
         assert await goals.find_all(first.ref_id) == []
         assert len(await chapters.find_all(second.ref_id)) == 1
 
+        await chapters.remove((second.ref_id, chapter.ref_id))
+        await aspects.remove((second.ref_id, health.ref_id))
+        await goals.remove((second.ref_id, goal.ref_id))
+        assert (
+            await chapters.load_by_key_optional((second.ref_id, chapter.ref_id)) is None
+        )
+        assert (
+            await aspects.load_by_key_optional((second.ref_id, health.ref_id)) is None
+        )
+        assert await goals.load_by_key_optional((second.ref_id, goal.ref_id)) is None
+
+        await chapters.create(
+            TimePlanChapterLink.new_link(ctx, second.ref_id, chapter.ref_id)
+        )
+        await aspects.create(
+            TimePlanAspectLink.new_link(ctx, second.ref_id, health.ref_id)
+        )
+        await goals.create(TimePlanGoalLink.new_link(ctx, second.ref_id, goal.ref_id))
         await chapters.remove_all_for_chapter(chapter.ref_id)
         await aspects.remove_all_for_aspect(health.ref_id)
-        await goals.remove((second.ref_id, goal.ref_id))
+        await goals.remove_all_for_goal(goal.ref_id)
         assert await chapters.find_all(second.ref_id) == []
         assert await aspects.find_all(second.ref_id) == []
-        assert await goals.load_by_key_optional((second.ref_id, goal.ref_id)) is None
-        await goals.create(TimePlanGoalLink.new_link(ctx, second.ref_id, goal.ref_id))
-        await goals.remove_all_for_goal(goal.ref_id)
         assert await goals.find_all(second.ref_id) == []
 
 

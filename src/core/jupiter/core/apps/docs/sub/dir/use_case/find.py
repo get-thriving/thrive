@@ -78,9 +78,8 @@ class DirFindUseCase(JupiterFindCrownEntityUseCase[DirFindArgs, DirFindResult]):
             Dir,
             allow_archived=allow_archived,
         )
+        # One's root directory is always among them.
         dirs_sorted = sorted(dirs, key=lambda d: str(d.name))
-        if not dirs_sorted:
-            return DirFindResult(entries=[])
 
         dir_owner_links = [
             EntityLink.std(NamedEntityTag.DIR.value, d.ref_id) for d in dirs_sorted
