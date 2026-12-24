@@ -126,7 +126,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     ]);
   return {
     lifePlan: summaryResponse.life_plan ?? undefined,
-    // Asked for above, so they are there.
+    // Asked for above, so they are there with the life plan on, the only
+    // time the page shows them.
     allAspects: summaryResponse.aspects as Array<AspectSummary>,
     allChapters: summaryResponse.chapters as Array<ChapterSummary>,
     allGoals: summaryResponse.goals as Array<GoalSummary>,

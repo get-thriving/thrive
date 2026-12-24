@@ -60,6 +60,11 @@ export interface RenderOptions {
   // What the app's root route loaded (`useRouteLoaderData("root")`): the
   // user's settings, such as their keys. Left out, there is no root route.
   rootData?: unknown;
+  // What a route above the page loaded (`useRouteLoaderData(id)`), as a
+  // panel reads the page it opens from. The wrapper is then that route's,
+  // around the page and the routes next to it, so what it holds outlives
+  // going from one to the other.
+  parentData?: { id: string; loaderData: unknown };
 }
 
 export interface RenderWithProvidersResult extends RenderResult {
@@ -141,7 +146,10 @@ function renderPage(
   },
 ): RenderWithProvidersResult {
   const path = options.path ?? "/";
-  const Wrapper = options.wrapper ?? Fragment;
+  const parentData = options.parentData;
+  const ParentWrapper = options.wrapper ?? Fragment;
+  const Wrapper =
+    parentData === undefined ? (options.wrapper ?? Fragment) : Fragment;
   function Frame(props: { children: ReactNode }) {
     const wrapped = <Wrapper>{props.children}</Wrapper>;
     const inColumns =
@@ -179,15 +187,30 @@ function renderPage(
     },
     ...(options.routes ?? []),
   ];
+  const underParent: StubRoute[] =
+    parentData === undefined
+      ? pages
+      : [
+          {
+            id: parentData.id,
+            loader: () => parentData.loaderData,
+            Component: () => (
+              <ParentWrapper>
+                <Outlet />
+              </ParentWrapper>
+            ),
+            children: pages,
+          },
+        ];
   const Stub = createRoutesStub(
     options.rootData === undefined
-      ? pages
+      ? underParent
       : [
           {
             id: "root",
             loader: () => options.rootData,
             Component: Outlet,
-            children: pages,
+            children: underParent,
           },
         ],
   );
