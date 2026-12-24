@@ -698,7 +698,6 @@ class SqliteFastInfoRepository(SqliteRepository, FastInfoRepository):
         self,
         user_ref_id: EntityId,
         filter_entity_types: Collection[str],
-        allow_archived: bool = False,
     ) -> list[AccessInvite]:
         """Find unacknowledged invites for non-owner grants held by the user."""
         if not filter_entity_types:
@@ -722,13 +721,10 @@ class SqliteFastInfoRepository(SqliteRepository, FastInfoRepository):
                         for etype in filter_entity_types
                     ]
                 ),
-            )
-        )
-        if not allow_archived:
-            query_stmt = query_stmt.where(
                 grant_table.c.archived.is_(False),
                 invite_table.c.archived.is_(False),
             )
+        )
         results = await self._connection.execute(query_stmt)
         decoder = self._realm_codec_registry.get_decoder(AccessInvite, DatabaseRealm)
         return [
@@ -740,7 +736,6 @@ class SqliteFastInfoRepository(SqliteRepository, FastInfoRepository):
         self,
         user_ref_id: EntityId,
         filter_entity_types: Collection[str],
-        allow_archived: bool = False,
     ) -> list[AccessRequest]:
         """Find open access requests on entities the user owns."""
         if not filter_entity_types:
@@ -766,13 +761,10 @@ class SqliteFastInfoRepository(SqliteRepository, FastInfoRepository):
                         for etype in filter_entity_types
                     ]
                 ),
-            )
-        )
-        if not allow_archived:
-            query_stmt = query_stmt.where(
                 grant_table.c.archived.is_(False),
                 request_table.c.archived.is_(False),
             )
+        )
         results = await self._connection.execute(query_stmt)
         decoder = self._realm_codec_registry.get_decoder(AccessRequest, DatabaseRealm)
         return [

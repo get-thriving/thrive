@@ -2,6 +2,18 @@
 
 from typing import Any
 
+from jupiter.core.apps.chores.testing.builders import (
+    a_chore,
+    a_chore_stack,
+    plan_chore_stacks,
+    plan_chores,
+)
+from jupiter.core.apps.habits.testing.builders import (
+    a_habit,
+    a_habit_stack,
+    plan_habit_stacks,
+    plan_habits,
+)
 from jupiter.core.apps.time_plans.domain import TimePlanDomain
 from jupiter.core.apps.time_plans.life_plan_links import (
     TimePlanAspectLink,
@@ -41,9 +53,11 @@ from jupiter.core.apps.time_plans.use_case.update_settings import (
     TimePlanUpdateSettingsArgs,
     TimePlanUpdateSettingsUseCase,
 )
+from jupiter.core.apps.todo.testing.builders import a_todo, plan_todos
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask, InboxTaskRepository
 from jupiter.core.common.sub.notes.root import Note, NoteRepository
+from jupiter.core.features import WorkspaceFeature
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.testing.world import World
 from jupiter.core.user_workspace_link.user_workspace_link import (
@@ -325,3 +339,47 @@ async def planning_tasks_of(world: World, time_plan: TimePlan) -> list[InboxTask
         return await uow.get(InboxTaskRepository).find_all_for_owner_created_desc(
             owner=time_plan_link(time_plan), allow_archived=True
         )
+
+
+TARGET_KINDS_AND_FEATURES: list[tuple[str, WorkspaceFeature]] = [
+    (NamedEntityTag.TODO_TASK.value, WorkspaceFeature.TODO_TASK),
+    (NamedEntityTag.HABIT.value, WorkspaceFeature.HABITS),
+    (NamedEntityTag.HABIT_STACK.value, WorkspaceFeature.HABITS),
+    (NamedEntityTag.CHORE.value, WorkspaceFeature.CHORES),
+    (NamedEntityTag.CHORE_STACK.value, WorkspaceFeature.CHORES),
+]
+"""The kinds of target planned one at a time, with the feature each needs."""
+
+
+async def plan_a_target_of_kind(
+    world: World, plan: TimePlan, kind: str
+) -> TimePlanActivity:
+    """Plan something of a kind in TARGET_KINDS_AND_FEATURES; its activity.
+
+    A stack has one daily member.
+    """
+    daily = RecurringTaskPeriod.DAILY
+    if kind == NamedEntityTag.TODO_TASK.value:
+        await plan_todos(world, plan.ref_id, (await a_todo(world)).new_todo_task)
+    elif kind == NamedEntityTag.HABIT.value:
+        await plan_habits(
+            world, plan.ref_id, await a_habit(world, "Read", period=daily)
+        )
+    elif kind == NamedEntityTag.HABIT_STACK.value:
+        habit = await a_habit(world, "Read", period=daily)
+        await plan_habit_stacks(
+            world,
+            plan.ref_id,
+            await a_habit_stack(world, "Morning routine", habit, period=daily),
+        )
+    elif kind == NamedEntityTag.CHORE.value:
+        await plan_chores(world, plan.ref_id, await a_chore(world))
+    else:
+        chore = await a_chore(world)
+        await plan_chore_stacks(
+            world, plan.ref_id, await a_chore_stack(world, "Cleaning", chore)
+        )
+    [activity] = [
+        a for a in await activities_of(world, plan) if a.target.the_type == kind
+    ]
+    return activity

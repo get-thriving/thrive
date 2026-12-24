@@ -24,6 +24,11 @@ from jupiter.core.apps.schedule.testing.builders import (
     event_in_day_link,
     the_first_stream,
 )
+from jupiter.core.common.sub.locations.sub.link.root import LocationLink
+from jupiter.core.common.sub.locations.sub.location.use_case.archive import (
+    LocationArchiveArgs,
+    LocationArchiveUseCase,
+)
 from jupiter.core.testing.hanging_off import dress_up
 from jupiter.core.testing.world import AS_GUEST, World
 from jupiter.framework.storage.repository import EntityNotFoundError
@@ -129,3 +134,25 @@ async def test_an_archived_or_unknown_export_is_not_found(world: World) -> None:
         await _load(world, export)
     with pytest.raises(EntityNotFoundError):
         await _load(world, "not-an-export")
+
+
+async def test_an_event_whose_location_was_archived_has_none(world: World) -> None:
+    """Its link is left empty."""
+    work = await a_stream(world)
+    stand_up = (await an_event_in_day(world, work)).new_schedule_event_in_day
+    await dress_up(world, event_in_day_link(stand_up), contact=False, note=False)
+    async with world.uow() as uow:
+        [link] = await uow.get_for(LocationLink).find_all_generic(
+            allow_archived=False, owner=[event_in_day_link(stand_up)]
+        )
+    await world.execute(
+        LocationArchiveUseCase,
+        LocationArchiveArgs(ref_id=link.locations_ref_ids[0]),
+    )
+    export = await an_export(world, work)
+
+    (entry,) = (await _load(world, export)).entries
+
+    (in_day,) = entry.schedule_event_in_day_entries
+    assert in_day.location is None
+    assert [str(tag.name) for tag in in_day.tags] == ["home"]

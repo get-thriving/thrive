@@ -23,9 +23,11 @@ from jupiter.core.apps.time_plans.sub.activity.use_case.load import (
     TimePlanActivityLoadUseCase,
 )
 from jupiter.core.apps.time_plans.testing.builders import (
+    TARGET_KINDS_AND_FEATURES,
     a_time_plan,
     activities_of,
     activity_link,
+    plan_a_target_of_kind,
     plan_big_plans,
     plan_inbox_tasks,
     time_plan_link,
@@ -209,3 +211,34 @@ async def test_time_plans_must_be_on(world: World) -> None:
 
     with pytest.raises(UnavailableForContextError):
         await _load(world, activity)
+
+
+@pytest.mark.parametrize(("kind", "feature"), TARGET_KINDS_AND_FEATURES)
+async def test_each_kind_of_target_is_loaded_while_its_feature_is_on(
+    world: World, kind: str, feature: WorkspaceFeature
+) -> None:
+    """With its info; while the feature is off, neither."""
+    activity = await plan_a_target_of_kind(world, await a_time_plan(world), kind)
+
+    def _targets(result: TimePlanActivityLoadResult) -> list[object]:
+        return [
+            target
+            for target in (
+                result.target_todo_task,
+                result.target_todo_task_info,
+                result.target_habit,
+                result.target_habit_info,
+                result.target_habit_stack,
+                result.target_habit_stack_info,
+                result.target_chore,
+                result.target_chore_info,
+                result.target_chore_stack,
+                result.target_chore_stack_info,
+            )
+            if target is not None
+        ]
+
+    assert len(_targets(await _load(world, activity))) == 2
+
+    await world.set_workspace_feature(feature, False)
+    assert _targets(await _load(world, activity)) == []

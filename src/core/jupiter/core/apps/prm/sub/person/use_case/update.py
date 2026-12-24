@@ -12,7 +12,9 @@ from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_due_at_day import RecurringTaskDueAtDay
 from jupiter.core.common.recurring_task_due_at_month import RecurringTaskDueAtMonth
-from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
+from jupiter.core.common.recurring_task_gen_params import (
+    build_gen_params_update,
+)
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.scheduling_params import (
     Schedulability,
@@ -159,50 +161,16 @@ class PersonUpdateUseCase(
                     await uow.get_for_record(PersonCircleLink).create(link)
 
         # Change the person.
-        catch_up_params: UpdateAction[RecurringTaskGenParams | None]
-        if (
-            args.catch_up_period.should_change
-            or args.catch_up_eisen.should_change
-            or args.catch_up_difficulty.should_change
-            or args.catch_up_actionable_from_day.should_change
-            or args.catch_up_actionable_from_month.should_change
-            or args.catch_up_due_at_day.should_change
-            or args.catch_up_due_at_month.should_change
-        ):
-            # What is not changed is kept, and what has no value takes the default.
-            old = person.catch_up_params
-            new_catch_up_period = args.catch_up_period.or_else(
-                old.period if old else None
-            )
-            if new_catch_up_period is not None:
-                catch_up_params = UpdateAction.change_to(
-                    RecurringTaskGenParams(
-                        period=new_catch_up_period,
-                        eisen=args.catch_up_eisen.or_else(old.eisen if old else None)
-                        or Eisen.REGULAR,
-                        difficulty=args.catch_up_difficulty.or_else(
-                            old.difficulty if old else None
-                        )
-                        or Difficulty.EASY,
-                        actionable_from_day=args.catch_up_actionable_from_day.or_else(
-                            old.actionable_from_day if old else None
-                        ),
-                        actionable_from_month=args.catch_up_actionable_from_month.or_else(
-                            old.actionable_from_month if old else None
-                        ),
-                        due_at_day=args.catch_up_due_at_day.or_else(
-                            old.due_at_day if old else None
-                        ),
-                        due_at_month=args.catch_up_due_at_month.or_else(
-                            old.due_at_month if old else None
-                        ),
-                        skip_rule=None,
-                    ),
-                )
-            else:
-                catch_up_params = UpdateAction.change_to(None)
-        else:
-            catch_up_params = UpdateAction.do_nothing()
+        catch_up_params = build_gen_params_update(
+            person.catch_up_params,
+            args.catch_up_period,
+            args.catch_up_eisen,
+            args.catch_up_difficulty,
+            args.catch_up_actionable_from_day,
+            args.catch_up_actionable_from_month,
+            args.catch_up_due_at_day,
+            args.catch_up_due_at_month,
+        )
 
         person_catch_up_tasks = await uow.get(
             InboxTaskRepository

@@ -229,7 +229,8 @@ class TimePlanActivityLoadUseCase(
                         user_ref_id=context.user.ref_id,
                         allow_archived=allow_archived,
                     )
-            elif time_plan_activity.is_target_chore_stack:
+            else:
+                # A chore stack, the last kind of target.
                 if workspace.is_feature_available(WorkspaceFeature.CHORES):
                     target_chore_stack = await uow.get_for(ChoreStack).load_by_id(
                         time_plan_activity.target.ref_id,

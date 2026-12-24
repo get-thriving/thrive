@@ -12,7 +12,9 @@ from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.entity_icon import EntityIcon
 from jupiter.core.common.recurring_task_due_at_day import RecurringTaskDueAtDay
 from jupiter.core.common.recurring_task_due_at_month import RecurringTaskDueAtMonth
-from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
+from jupiter.core.common.recurring_task_gen_params import (
+    build_gen_params_update,
+)
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.scheduling_params import (
     Schedulability,
@@ -95,91 +97,16 @@ class MetricUpdateUseCase(
         metric = await self.load_entity(uow, context.user.ref_id, Metric, args.ref_id)
 
         # Change the metrics
-        collection_params: UpdateAction[RecurringTaskGenParams | None]
-        if (
-            args.collection_period.should_change
-            or args.collection_eisen.should_change
-            or args.collection_difficulty.should_change
-            or args.collection_actionable_from_day.should_change
-            or args.collection_actionable_from_month.should_change
-            or args.collection_due_at_day.should_change
-            or args.collection_due_at_month.should_change
-        ):
-            new_collection_period = None
-            if args.collection_period.should_change:
-                new_collection_period = args.collection_period.just_the_value
-            elif metric.collection_params is not None:
-                new_collection_period = metric.collection_params.period
-
-            if new_collection_period is not None:
-                new_collection_eisen = Eisen.REGULAR
-                if args.collection_eisen.should_change:
-                    new_collection_eisen = (
-                        args.collection_eisen.just_the_value or Eisen.REGULAR
-                    )
-                elif metric.collection_params is not None:
-                    new_collection_eisen = metric.collection_params.eisen
-
-                new_collection_difficulty = Difficulty.EASY
-                if args.collection_difficulty.should_change:
-                    new_collection_difficulty = (
-                        args.collection_difficulty.just_the_value or Difficulty.EASY
-                    )
-                elif metric.collection_params is not None:
-                    new_collection_difficulty = metric.collection_params.difficulty
-
-                new_collection_actionable_from_day = None
-                if args.collection_actionable_from_day.should_change:
-                    new_collection_actionable_from_day = (
-                        args.collection_actionable_from_day.just_the_value
-                    )
-                elif metric.collection_params is not None:
-                    new_collection_actionable_from_day = (
-                        metric.collection_params.actionable_from_day
-                    )
-
-                new_collection_actionable_from_month = None
-                if args.collection_actionable_from_month.should_change:
-                    new_collection_actionable_from_month = (
-                        args.collection_actionable_from_month.just_the_value
-                    )
-                elif metric.collection_params is not None:
-                    new_collection_actionable_from_month = (
-                        metric.collection_params.actionable_from_month
-                    )
-
-                new_collection_due_at_day = None
-                if args.collection_due_at_day.should_change:
-                    new_collection_due_at_day = (
-                        args.collection_due_at_day.just_the_value
-                    )
-                elif metric.collection_params is not None:
-                    new_collection_due_at_day = metric.collection_params.due_at_day
-
-                new_collection_due_at_month = None
-                if args.collection_due_at_month.should_change:
-                    new_collection_due_at_month = (
-                        args.collection_due_at_month.just_the_value
-                    )
-                elif metric.collection_params is not None:
-                    new_collection_due_at_month = metric.collection_params.due_at_month
-
-                collection_params = UpdateAction.change_to(
-                    RecurringTaskGenParams(
-                        period=new_collection_period,
-                        eisen=new_collection_eisen,
-                        difficulty=new_collection_difficulty,
-                        actionable_from_day=new_collection_actionable_from_day,
-                        actionable_from_month=new_collection_actionable_from_month,
-                        due_at_day=new_collection_due_at_day,
-                        due_at_month=new_collection_due_at_month,
-                        skip_rule=None,
-                    ),
-                )
-            else:
-                collection_params = UpdateAction.change_to(None)
-        else:
-            collection_params = UpdateAction.do_nothing()
+        collection_params = build_gen_params_update(
+            metric.collection_params,
+            args.collection_period,
+            args.collection_eisen,
+            args.collection_difficulty,
+            args.collection_actionable_from_day,
+            args.collection_actionable_from_month,
+            args.collection_due_at_day,
+            args.collection_due_at_month,
+        )
 
         await uow.get_for(InboxTaskCollection).load_by_parent(
             workspace.ref_id,

@@ -7,8 +7,10 @@ from jupiter.core.common.sub.time_events.sub.in_day_block.root import (
     TimeEventInDayBlock,
 )
 from jupiter.core.common.time_in_day import TimeInDay
+from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.base.mutation_id import MutationId
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.base.trace_id import TraceId
@@ -137,4 +139,28 @@ def test_a_block_lasts_from_a_minute_to_two_days(duration_mins: int) -> None:
             duration_mins=UpdateAction.change_to(duration_mins),
             buffer_before_mins=UpdateAction.do_nothing(),
             buffer_after_mins=UpdateAction.do_nothing(),
+        )
+
+
+@pytest.mark.parametrize(
+    "owner",
+    [
+        EntityLink.std(NamedEntityTag.VACATION.value, EntityId("2")),
+        EntityLink(
+            the_type=NamedEntityTag.BIG_PLAN.value, ref_id=EntityId("2"), purpose="x"
+        ),
+    ],
+)
+def test_a_block_is_owned_by_a_kind_that_takes_one(owner: EntityLink) -> None:
+    """With its standard link."""
+    with pytest.raises(InputValidationError, match="owner"):
+        TimeEventInDayBlock._new_with_owner(
+            _ctx(),
+            EntityId("1"),
+            owner,
+            ADate.from_str("2026-01-01"),
+            TimeInDay.from_parts(10, 0),
+            60,
+            None,
+            None,
         )

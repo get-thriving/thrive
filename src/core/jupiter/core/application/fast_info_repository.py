@@ -312,7 +312,6 @@ class FastInfoRepository(Repository, abc.ABC):
         self,
         user_ref_id: EntityId,
         filter_entity_types: Collection[str],
-        allow_archived: bool = False,
     ) -> list[AccessInvite]:
         """Find unacknowledged invites for non-owner grants held by the user."""
 
@@ -321,6 +320,5 @@ class FastInfoRepository(Repository, abc.ABC):
         self,
         user_ref_id: EntityId,
         filter_entity_types: Collection[str],
-        allow_archived: bool = False,
     ) -> list[AccessRequest]:
         """Find open access requests on entities the user owns."""

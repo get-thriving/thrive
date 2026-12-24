@@ -1,12 +1,17 @@
 """Tests for the Postgres based fast info repository."""
 
+from typing import cast
+
 import pytest
 from jupiter.core.application.impl.postgres_repository import (
     PostgresFastInfoRepository,
     _db_json_list,
 )
 from jupiter.core.application.testing import repository_checks
-from jupiter.core.testing.world import World
+from jupiter.core.apps.vacations.sub.vacation.root import Vacation
+from jupiter.core.testing.world import World, realm_codec_registry
+from sqlalchemy import MetaData
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 
 async def test_is_what_postgres_storage_uses(postgres_world: World) -> None:
@@ -74,3 +79,16 @@ def test_a_json_list_column_of_anything_else_is_refused() -> None:
     """Such as a number."""
     with pytest.raises(TypeError, match="got int"):
         _db_json_list(3)
+
+
+def test_a_table_is_built_the_first_time_it_is_needed() -> None:
+    """Nothing reflects the tables, so a summary can come before any entity's own."""
+    metadata = MetaData()
+    repository = PostgresFastInfoRepository(
+        realm_codec_registry(), cast(AsyncConnection, None), metadata
+    )
+
+    table = repository._entity_table(Vacation)
+
+    assert table is metadata.tables["vacation"]
+    assert repository._entity_table(Vacation) is table

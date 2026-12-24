@@ -1,18 +1,23 @@
 """Tests for recurring task gen params."""
 
 import dataclasses
+from typing import Any
 
 import pytest
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_due_at_day import RecurringTaskDueAtDay
 from jupiter.core.common.recurring_task_due_at_month import RecurringTaskDueAtMonth
-from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
+from jupiter.core.common.recurring_task_gen_params import (
+    RecurringTaskGenParams,
+    build_gen_params_update,
+)
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.recurring_task_skip_rule import RecurringTaskSkipRule
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_name import EntityName
 from jupiter.framework.errors import InputValidationError
+from jupiter.framework.update_action import UpdateAction
 
 NAME = EntityName("A task")
 # Week 51 of 2023, an odd week: Monday 2023-12-18 through Sunday 2023-12-24.
@@ -172,3 +177,60 @@ def test_a_skip_rule_must_suit_the_period() -> None:
             RecurringTaskPeriod.MONTHLY,
             RecurringTaskSkipRule.do_custom_daily_rel_weekly([1]),
         )
+
+
+def _update(
+    current: RecurringTaskGenParams | None, **changes: object
+) -> UpdateAction[RecurringTaskGenParams | None]:
+    fields = (
+        "period",
+        "eisen",
+        "difficulty",
+        "actionable_from_day",
+        "actionable_from_month",
+        "due_at_day",
+        "due_at_month",
+    )
+    actions: dict[str, Any] = {
+        field: (
+            UpdateAction.change_to(changes[field])
+            if field in changes
+            else UpdateAction.do_nothing()
+        )
+        for field in fields
+    }
+    return build_gen_params_update(current, **actions)
+
+
+def test_an_update_that_changes_nothing_does_nothing() -> None:
+    """Whether or not there are params."""
+    assert not _update(_params(RecurringTaskPeriod.DAILY)).should_change
+    assert not _update(None).should_change
+
+
+def test_an_update_keeps_what_it_does_not_change() -> None:
+    """And takes what it does."""
+    current = dataclasses.replace(
+        _params(RecurringTaskPeriod.MONTHLY),
+        eisen=Eisen.IMPORTANT,
+        due_at_day=RecurringTaskDueAtDay.build(RecurringTaskPeriod.MONTHLY, 10),
+    )
+
+    updated = _update(current, difficulty=Difficulty.HARD).just_the_value
+
+    assert updated == dataclasses.replace(current, difficulty=Difficulty.HARD)
+
+
+def test_an_update_without_a_period_drops_the_params() -> None:
+    """There is nothing to generate."""
+    current = _params(RecurringTaskPeriod.DAILY)
+
+    assert _update(current, period=None).just_the_value is None
+    assert _update(None, eisen=Eisen.IMPORTANT).just_the_value is None
+
+
+def test_new_params_take_the_defaults_for_what_is_not_said() -> None:
+    """A regular, easy task with no days set."""
+    updated = _update(None, period=RecurringTaskPeriod.WEEKLY).just_the_value
+
+    assert updated == _params(RecurringTaskPeriod.WEEKLY)

@@ -364,12 +364,10 @@ class GetSummariesUseCase(
         access_invites = await fast_info.find_all_access_invites_for_user(
             user_ref_id=user_ref_id,
             filter_entity_types=_COLLABORATION_ENTITY_TYPES,
-            allow_archived=False,
         )
         access_requests = await fast_info.find_all_incoming_access_requests(
             user_ref_id=user_ref_id,
             filter_entity_types=_COLLABORATION_ENTITY_TYPES,
-            allow_archived=False,
         )
 
         return GetSummariesResult(
