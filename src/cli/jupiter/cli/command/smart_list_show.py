@@ -82,7 +82,7 @@ class SmartListShow(
                     smart_list_item_text.append(" #")
                     smart_list_item_text.append(str(tag.name))
 
-                if smart_list_item.url and str(smart_list_item.url) != "None":
+                if smart_list_item.url:
                     smart_list_item_text.append(" ")
                     smart_list_item_text.append(str(smart_list_item.url))
 

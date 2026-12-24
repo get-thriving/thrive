@@ -4,6 +4,10 @@ from pathlib import Path
 
 from jupiter.cli.command.habit_stack_show import HabitStackShow
 from jupiter.cli.testing.commands import run_command
+from jupiter.core.apps.habits.sub.stack.use_case.archive import (
+    HabitStackArchiveArgs,
+    HabitStackArchiveUseCase,
+)
 from jupiter.core.apps.habits.testing.builders import a_habit, a_habit_stack
 from jupiter.core.testing.world import World
 
@@ -32,3 +36,16 @@ async def test_shows_the_habits_of_a_stack_when_asked(
 
     assert "Stretch" not in without
     assert "    ┗━━ #1 Stretch" in with_habits
+
+
+async def test_shows_an_archived_stack_when_asked(world: World, tmp_path: Path) -> None:
+    """With --allow-archived an archived stack is listed too."""
+    stack = await a_habit_stack(world, "Morning routine")
+    await world.execute(
+        HabitStackArchiveUseCase, HabitStackArchiveArgs(ref_id=stack.ref_id)
+    )
+
+    assert "Morning routine" not in await run_command(world, tmp_path, HabitStackShow)
+    assert "Morning routine" in await run_command(
+        world, tmp_path, HabitStackShow, "--allow-archived"
+    )

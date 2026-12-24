@@ -8,6 +8,8 @@ from jupiter.cli.command.rendering import (
     boolean_to_rich_text,
     email_task_subject_to_rich_text,
     entity_summary_snippet_to_rich_text,
+    gen_params_to_rich_text,
+    generation_extra_info_to_rich_text,
     inbox_task_status_to_rich_text,
     inbox_task_summary_to_rich_text,
     occasion_date_to_rich_text,
@@ -18,12 +20,22 @@ from jupiter.cli.command.rendering import (
 from jupiter.core.apps.big_plans.status import BigPlanStatus
 from jupiter.core.apps.prm.sub.person.sub.occasion.kind import OccasionKind
 from jupiter.core.common.birthday import Birthday
+from jupiter.core.common.difficulty import Difficulty
+from jupiter.core.common.eisen import Eisen
+from jupiter.core.common.recurring_task_due_at_day import RecurringTaskDueAtDay
+from jupiter.core.common.recurring_task_due_at_month import RecurringTaskDueAtMonth
+from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
+from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
+from jupiter.core.common.recurring_task_skip_rule import RecurringTaskSkipRule
+from jupiter.core.common.sub.inbox_tasks.name import InboxTaskName
 from jupiter.core.common.sub.inbox_tasks.status import InboxTaskStatus
 from jupiter.core.common.sub.inbox_tasks.testing.builders import a_todo_task
+from jupiter.core.common.timezone import UTC
 from jupiter.core.gamification.user_score_overview import (
     UserScore,
     UserScoreOverview,
 )
+from jupiter.core.push_integrations.extra_info import PushGenerationExtraInfo
 from jupiter.core.testing.world import World
 from jupiter.framework.base.adate import ADate
 from rich.console import Console
@@ -76,6 +88,9 @@ async def test_an_inbox_task_is_summed_up_with_its_dates(world: World) -> None:
         inbox_task_summary_to_rich_text(dated).plain
         == "🔧 #1 Buy milk From 2026-06-16 Due at 2026-06-20"
     )
+    archived = inbox_task_summary_to_rich_text(dataclasses.replace(task, archived=True))
+    assert archived.plain == "🔲 #1 Buy milk"
+    assert archived.spans[-1].style == "grey62"
 
 
 def test_a_message_is_put_on_one_line_and_cut_when_long() -> None:
@@ -148,4 +163,57 @@ def test_an_occasion_says_its_kind_and_day() -> None:
             OccasionKind.BIRTHDAY, Birthday(day=9, month=12)
         ).plain
         == f"Birthday on {Birthday(day=9, month=12)}"
+    )
+
+
+def test_gen_params_say_how_often_of_what_kind_and_when() -> None:
+    """The period, kind and difficulty always, the rules and days when set."""
+    yearly = RecurringTaskPeriod.YEARLY
+    bare = RecurringTaskGenParams(
+        period=yearly,
+        eisen=Eisen.REGULAR,
+        difficulty=Difficulty.EASY,
+        actionable_from_day=None,
+        actionable_from_month=None,
+        due_at_day=None,
+        due_at_month=None,
+        skip_rule=None,
+    )
+    full = dataclasses.replace(
+        bare,
+        skip_rule=RecurringTaskSkipRule.do_even(),
+        actionable_from_day=RecurringTaskDueAtDay.build(yearly, 3),
+        actionable_from_month=RecurringTaskDueAtMonth.build(yearly, 2),
+        due_at_day=RecurringTaskDueAtDay.build(yearly, 10),
+        due_at_month=RecurringTaskDueAtMonth.build(yearly, 4),
+    )
+
+    assert gen_params_to_rich_text(bare).plain == "Yearly Regular Easy"
+    assert gen_params_to_rich_text(full).plain == (
+        "Yearly Regular Easy Skip even From day 3 From month 2"
+        " Due at day 10 Due at month 4"
+    )
+
+
+def test_generation_extras_say_what_a_pushed_task_asks_for() -> None:
+    """Its kind and difficulty, and the name and days when it sets them."""
+    bare = PushGenerationExtraInfo(
+        timezone=UTC,
+        name=None,
+        status=None,
+        eisen=Eisen.REGULAR,
+        difficulty=Difficulty.EASY,
+        actionable_date=None,
+        due_date=None,
+    )
+    full = dataclasses.replace(
+        bare,
+        name=InboxTaskName("Review the plan"),
+        actionable_date=ADate.from_str("2026-06-16"),
+        due_date=ADate.from_str("2026-06-19"),
+    )
+
+    assert generation_extra_info_to_rich_text(bare).plain == "Regular Easy"
+    assert generation_extra_info_to_rich_text(full).plain == (
+        "name=Review the plan Regular Easy From 2026-06-16 Due at 2026-06-19"
     )

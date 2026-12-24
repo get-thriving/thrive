@@ -24,4 +24,5 @@ def test_is_called_logout_and_reports_no_progress(tmp_path: Path) -> None:
     command = Logout(SessionStorage(tmp_path / "session.json", realm_codec_registry()))
 
     assert command.name() == "logout"
+    assert command.description() == "Logout of the application"
     assert command.should_have_streaming_progress_report is False

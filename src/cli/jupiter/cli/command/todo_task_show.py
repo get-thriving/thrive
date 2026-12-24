@@ -71,44 +71,25 @@ class TodoTaskShow(
                 todo_task_text.append(" 🔑")
             todo_task_text.append(f" {todo_task.name}")
 
-            todo_task_info_text = Text("")
+            info_parts: list[Text] = []
             if inbox_task:
-                todo_task_info_text.append(eisen_to_rich_text(inbox_task.eisen))
-
-                if inbox_task.difficulty:
-                    todo_task_info_text.append(" ")
-                    todo_task_info_text.append(
-                        difficulty_to_rich_text(inbox_task.difficulty),
-                    )
-
+                info_parts.append(eisen_to_rich_text(inbox_task.eisen))
+                info_parts.append(difficulty_to_rich_text(inbox_task.difficulty))
                 if inbox_task.actionable_date:
-                    todo_task_info_text.append(" ")
-                    todo_task_info_text.append(
-                        actionable_date_to_rich_text(inbox_task.actionable_date),
+                    info_parts.append(
+                        actionable_date_to_rich_text(inbox_task.actionable_date)
                     )
-
                 if inbox_task.due_date:
-                    todo_task_info_text.append(" ")
-                    todo_task_info_text.append(
-                        due_date_to_rich_text(inbox_task.due_date),
-                    )
-
+                    info_parts.append(due_date_to_rich_text(inbox_task.due_date))
             if aspect is not None and context.workspace.is_feature_available(
                 WorkspaceFeature.LIFE_PLAN
             ):
-                if len(todo_task_info_text.plain) > 0:
-                    todo_task_info_text.append(" ")
-                todo_task_info_text.append(aspect_to_rich_text(aspect.name))
-
-            for tag in tags:
-                if len(todo_task_info_text.plain) > 0:
-                    todo_task_info_text.append(" ")
-                todo_task_info_text.append(tag_to_rich_text(str(tag.name)))
-
-            for contact in contacts:
-                if len(todo_task_info_text.plain) > 0:
-                    todo_task_info_text.append(" ")
-                todo_task_info_text.append(contact_to_rich_text(str(contact.name)))
+                info_parts.append(aspect_to_rich_text(aspect.name))
+            info_parts.extend(tag_to_rich_text(str(tag.name)) for tag in tags)
+            info_parts.extend(
+                contact_to_rich_text(str(contact.name)) for contact in contacts
+            )
+            todo_task_info_text = Text(" ").join(info_parts)
 
             if todo_task.archived:
                 todo_task_text.stylize("gray62")
@@ -118,7 +99,7 @@ class TodoTaskShow(
                 todo_task_text,
                 guide_style="gray62" if todo_task.archived else "blue",
             )
-            if len(todo_task_info_text.plain) > 0:
+            if info_parts:
                 todo_tree.add(todo_task_info_text)
 
         console.print(rich_tree)

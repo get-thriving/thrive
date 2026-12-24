@@ -76,6 +76,7 @@ class _PlainArgs(UseCaseArgsBase):
     isbns: list[Isbn]
     genres: list[Genre]
     tags: list[str] | None
+    finished: bool | None
     shown: bool = True
 
 
@@ -145,6 +146,7 @@ def test_plain_args_become_flags_with_their_values() -> None:
         "isbns": ["9780441013593"],
         "genres": ["history"],
         "tags": None,
+        "finished": None,
         "shown": True,
     }
 
@@ -154,6 +156,13 @@ def test_a_bool_has_a_flag_for_each_way_and_its_default() -> None:
     parsed = _parse(_PlainArgs, [*_REQUIRED, "--signed", "--no-shown"])
 
     assert (parsed["signed"], parsed["shown"]) == (True, False)
+
+
+def test_an_optional_bool_left_out_is_not_asked_about() -> None:
+    """None, so that a filter on it filters nothing, until a flag says which way."""
+    assert _parse(_PlainArgs, _REQUIRED)["finished"] is None
+    assert _parse(_PlainArgs, [*_REQUIRED, "--finished"])["finished"] is True
+    assert _parse(_PlainArgs, [*_REQUIRED, "--no-finished"])["finished"] is False
 
 
 def test_an_optional_value_can_be_given_or_cleared() -> None:

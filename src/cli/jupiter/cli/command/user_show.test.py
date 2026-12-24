@@ -4,7 +4,12 @@ from pathlib import Path
 
 from jupiter.cli.command.user_show import UserShow
 from jupiter.cli.testing.commands import run_command
+from jupiter.core.features import UserFeature
 from jupiter.core.testing.world import World
+from jupiter.core.users.use_case.change_feature_flags import (
+    UserChangeFeatureFlagsArgs,
+    UserChangeFeatureFlagsUseCase,
+)
 
 
 async def test_shows_the_user_and_their_feature_flags(
@@ -18,4 +23,23 @@ async def test_shows_the_user_and_their_feature_flags(
         "┣━━ Ada ada@example.com Europe/London",
         "┗━━ Feature Flags:",
         "    └── ☑️ gamification",
+    ]
+
+
+async def test_shows_the_scores_of_a_user_who_plays(
+    world: World, tmp_path: Path
+) -> None:
+    """With gamification on, its flag is ticked and the scores come after it."""
+    await world.execute(
+        UserChangeFeatureFlagsUseCase,
+        UserChangeFeatureFlagsArgs(feature_flags={UserFeature.GAMIFICATION}),
+    )
+
+    shown = await run_command(world, tmp_path, UserShow)
+
+    assert [line.rstrip() for line in shown.splitlines()[2:6]] == [
+        "┣━━ Feature Flags:",
+        "┃   └── ✅ gamification",
+        "┗━━ 🎮 Gamification:",
+        "    └── 💪 Scores:",
     ]

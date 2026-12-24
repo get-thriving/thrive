@@ -79,3 +79,10 @@ async def test_shows_archived_habits_only_when_asked(
     assert "Read a book" in await run_command(
         world, tmp_path, HabitShow, "--allow-archived"
     )
+
+
+async def test_marks_a_key_habit(world: World, tmp_path: Path) -> None:
+    """With a key before its name."""
+    await a_habit(world, "Read a book", is_key=True)
+
+    assert "#1 🔑 Read a book" in await run_command(world, tmp_path, HabitShow)

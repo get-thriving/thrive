@@ -3,17 +3,10 @@
 from typing import cast
 
 from jupiter.cli.command.rendering import (
-    actionable_from_day_to_rich_text,
-    actionable_from_month_to_rich_text,
     aspect_to_rich_text,
-    difficulty_to_rich_text,
-    due_at_day_to_rich_text,
-    due_at_month_to_rich_text,
-    eisen_to_rich_text,
     entity_id_to_rich_text,
+    gen_params_to_rich_text,
     inbox_task_summary_to_rich_text,
-    period_to_rich_text,
-    skip_rule_to_rich_text,
 )
 from jupiter.cli.config import JupiterLoggedInReadonlyCommand
 from jupiter.core.apps.habits.sub.habit.use_case.find import (
@@ -62,50 +55,7 @@ class HabitShow(JupiterLoggedInReadonlyCommand[HabitFindUseCase, HabitFindResult
                 habit_text.append(" 🔑")
             habit_text.append(f" {habit.name}")
 
-            habit_info_text = Text("")
-            habit_info_text.append(period_to_rich_text(habit.gen_params.period))
-            habit_info_text.append(" ")
-            habit_info_text.append(eisen_to_rich_text(habit.gen_params.eisen))
-
-            if habit.gen_params.difficulty:
-                habit_info_text.append(" ")
-                habit_info_text.append(
-                    difficulty_to_rich_text(habit.gen_params.difficulty),
-                )
-
-            if habit.gen_params.skip_rule:
-                habit_info_text.append(" ")
-                habit_info_text.append(
-                    skip_rule_to_rich_text(habit.gen_params.skip_rule)
-                )
-
-            if habit.gen_params.actionable_from_day:
-                habit_info_text.append(" ")
-                habit_info_text.append(
-                    actionable_from_day_to_rich_text(
-                        habit.gen_params.actionable_from_day,
-                    ),
-                )
-
-            if habit.gen_params.actionable_from_month:
-                habit_info_text.append(" ")
-                habit_info_text.append(
-                    actionable_from_month_to_rich_text(
-                        habit.gen_params.actionable_from_month,
-                    ),
-                )
-
-            if habit.gen_params.due_at_day:
-                habit_info_text.append(" ")
-                habit_info_text.append(
-                    due_at_day_to_rich_text(habit.gen_params.due_at_day),
-                )
-
-            if habit.gen_params.due_at_month:
-                habit_info_text.append(" ")
-                habit_info_text.append(
-                    due_at_month_to_rich_text(habit.gen_params.due_at_month),
-                )
+            habit_info_text = gen_params_to_rich_text(habit.gen_params)
 
             if aspect is not None and context.workspace.is_feature_available(
                 WorkspaceFeature.LIFE_PLAN

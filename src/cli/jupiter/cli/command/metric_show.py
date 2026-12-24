@@ -3,16 +3,10 @@
 from typing import cast
 
 from jupiter.cli.command.rendering import (
-    actionable_from_day_to_rich_text,
-    actionable_from_month_to_rich_text,
-    difficulty_to_rich_text,
-    due_at_day_to_rich_text,
-    due_at_month_to_rich_text,
-    eisen_to_rich_text,
     entity_id_to_rich_text,
+    gen_params_to_rich_text,
     inbox_task_summary_to_rich_text,
     metric_unit_to_rich_text,
-    period_to_rich_text,
 )
 from jupiter.cli.config import JupiterLoggedInReadonlyCommand
 from jupiter.core.apps.metrics.use_case.find import (
@@ -58,7 +52,6 @@ class MetricShow(JupiterLoggedInReadonlyCommand[MetricFindUseCase, MetricFindRes
             if metric.icon:
                 metric_text.append(" ")
                 metric_text.append(str(metric.icon))
-                metric_text.append(" ")
             metric_text.append(" ")
             metric_text.append(str(metric.name))
 
@@ -70,50 +63,7 @@ class MetricShow(JupiterLoggedInReadonlyCommand[MetricFindUseCase, MetricFindRes
             metric_info_text = Text("")
 
             if metric.collection_params:
-                metric_info_text.append(
-                    period_to_rich_text(metric.collection_params.period),
-                )
-                if metric.collection_params.eisen:
-                    metric_info_text.append(" ")
-                    metric_info_text.append(
-                        eisen_to_rich_text(metric.collection_params.eisen),
-                    )
-
-                if metric.collection_params.difficulty:
-                    metric_info_text.append(" ")
-                    metric_info_text.append(
-                        difficulty_to_rich_text(metric.collection_params.difficulty),
-                    )
-
-                if metric.collection_params.actionable_from_day:
-                    metric_info_text.append(" ")
-                    metric_info_text.append(
-                        actionable_from_day_to_rich_text(
-                            metric.collection_params.actionable_from_day,
-                        ),
-                    )
-
-                if metric.collection_params.actionable_from_month:
-                    metric_info_text.append(" ")
-                    metric_info_text.append(
-                        actionable_from_month_to_rich_text(
-                            metric.collection_params.actionable_from_month,
-                        ),
-                    )
-
-                if metric.collection_params.due_at_day:
-                    metric_info_text.append(" ")
-                    metric_info_text.append(
-                        due_at_day_to_rich_text(metric.collection_params.due_at_day),
-                    )
-
-                if metric.collection_params.due_at_month:
-                    metric_info_text.append(" ")
-                    metric_info_text.append(
-                        due_at_month_to_rich_text(
-                            metric.collection_params.due_at_month,
-                        ),
-                    )
+                metric_info_text = gen_params_to_rich_text(metric.collection_params)
 
             if metric.archived:
                 metric_text.stylize("gray62")

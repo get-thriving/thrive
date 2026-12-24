@@ -51,3 +51,10 @@ async def test_signs_up_logs_in_and_shows_the_recovery_token(
     async with world.uow() as uow:
         names = {str(u.name) for u in await uow.get_for(User).find_all()}
     assert "Grace" in names
+
+
+def test_streams_no_progress(world: World, tmp_path: Path) -> None:
+    """Unlike other guest commands: it prints the recovery token at its end, which a progress stream would bury."""
+    command = a_command(world, Initialize, tmp_path / "session.json")
+
+    assert command.should_have_streaming_progress_report is False

@@ -6,6 +6,7 @@ from jupiter.cli.command.search import Search
 from jupiter.cli.testing.commands import run_command
 from jupiter.core.common.sub.search.testing.builders import (
     a_chore_named,
+    a_note_on,
     archived,
     index,
 )
@@ -57,3 +58,16 @@ async def test_shows_no_match_for_what_is_not_there(
     )
 
     assert shown.splitlines() == ["🚀 Showing 0 matches on this page of 0 total:"]
+
+
+async def test_shows_what_was_found_in_the_note(world: World, tmp_path: Path) -> None:
+    """When the note matches too, its snippet follows the name."""
+    chore = await a_chore_named(world, "Return the books")
+    await index(world, chore, note=a_note_on(chore, "The books are due on Friday"))
+
+    shown = await run_command(
+        world, tmp_path, Search, "--query", "books", "--limit", "10"
+    )
+
+    assert " — " in shown.splitlines()[1]
+    assert "due on Friday" in shown.splitlines()[1]

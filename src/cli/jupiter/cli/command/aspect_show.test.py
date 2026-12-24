@@ -4,6 +4,10 @@ from pathlib import Path
 
 from jupiter.cli.command.aspect_show import AspectShow
 from jupiter.cli.testing.commands import run_command
+from jupiter.core.apps.life_plan.sub.aspects.use_case.archive import (
+    AspectArchiveArgs,
+    AspectArchiveUseCase,
+)
 from jupiter.core.apps.life_plan.testing.builders import an_aspect
 from jupiter.core.testing.world import World
 
@@ -34,3 +38,16 @@ async def test_shows_the_aspects_nested_under_their_parents(
         "    ┃   ┗━━ #3 Sleep",
         "    ┗━━ #4 Work",
     ]
+
+
+async def test_shows_an_archived_aspect_when_asked(
+    world: World, tmp_path: Path
+) -> None:
+    """With --allow-archived an archived aspect is listed too."""
+    aspect = await an_aspect(world, "Health")
+    await world.execute(AspectArchiveUseCase, AspectArchiveArgs(ref_id=aspect.ref_id))
+
+    assert "Health" not in await run_command(world, tmp_path, AspectShow)
+    assert "Health" in await run_command(
+        world, tmp_path, AspectShow, "--allow-archived"
+    )

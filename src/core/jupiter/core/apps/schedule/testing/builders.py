@@ -261,6 +261,8 @@ async def an_event_in_day(
     name: str = "Stand-up",
     start_date: str = "2026-06-15",
     *,
+    buffer_before_mins: int | None = None,
+    buffer_after_mins: int | None = None,
     as_user: EntityId | None = None,
 ) -> ScheduleEventInDayCreateResult:
     """An event of an hour at nine in a stream, with its block."""
@@ -272,8 +274,8 @@ async def an_event_in_day(
             start_date=ADate.from_str(start_date),
             start_time_in_day=TimeInDay.from_parts(9, 0),
             duration_mins=60,
-            buffer_before_mins=None,
-            buffer_after_mins=None,
+            buffer_before_mins=buffer_before_mins,
+            buffer_after_mins=buffer_after_mins,
         ),
         as_user=as_user,
     )

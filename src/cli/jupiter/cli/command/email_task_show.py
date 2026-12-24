@@ -1,15 +1,11 @@
 """UseCase for showing the email tasks."""
 
 from jupiter.cli.command.rendering import (
-    actionable_date_to_rich_text,
-    difficulty_to_rich_text,
-    due_date_to_rich_text,
-    eisen_to_rich_text,
     email_address_to_rich_text,
     email_task_subject_to_rich_text,
     email_user_name_to_rich_text,
     entity_id_to_rich_text,
-    entity_name_to_rich_text,
+    generation_extra_info_to_rich_text,
     inbox_task_summary_to_rich_text,
 )
 from jupiter.cli.config import JupiterLoggedInReadonlyCommand
@@ -44,7 +40,6 @@ class EmailTaskShow(
         for email_task_entry in sorted_email_tasks:
             email_task = email_task_entry.email_task
             inbox_task = email_task_entry.inbox_task
-            generation_extra_info = email_task.generation_extra_info
 
             email_task_text = Text("")
             email_task_text.append(entity_id_to_rich_text(email_task.ref_id))
@@ -57,46 +52,15 @@ class EmailTaskShow(
             email_task_text.append(" ")
             email_task_text.append(email_task_subject_to_rich_text(email_task.subject))
 
-            email_task_info_text = Text("")
-            should_add_info_text = False
-
-            if generation_extra_info.name:
-                should_add_info_text = True
-                email_task_info_text.append("name=")
-                email_task_info_text.append(
-                    entity_name_to_rich_text(generation_extra_info.name),
-                )
-            if generation_extra_info.eisen:
-                should_add_info_text = True
-                email_task_info_text.append(" ")
-                email_task_info_text.append(
-                    eisen_to_rich_text(generation_extra_info.eisen),
-                )
-            if generation_extra_info.difficulty:
-                should_add_info_text = True
-                email_task_info_text.append(" ")
-                email_task_info_text.append(
-                    difficulty_to_rich_text(generation_extra_info.difficulty),
-                )
-            if generation_extra_info.actionable_date:
-                should_add_info_text = True
-                email_task_info_text.append(" ")
-                email_task_info_text.append(
-                    actionable_date_to_rich_text(generation_extra_info.actionable_date),
-                )
-            if generation_extra_info.due_date:
-                should_add_info_text = True
-                email_task_info_text.append(" ")
-                email_task_info_text.append(
-                    due_date_to_rich_text(generation_extra_info.due_date),
-                )
+            email_task_info_text = generation_extra_info_to_rich_text(
+                email_task.generation_extra_info
+            )
 
             email_task_tree = rich_tree.add(
                 email_task_text,
                 guide_style="gray62" if email_task.archived else "blue",
             )
-            if should_add_info_text:
-                email_task_tree.add(email_task_info_text)
+            email_task_tree.add(email_task_info_text)
 
             if email_task.archived:
                 email_task_text.stylize("gray62")

@@ -42,3 +42,10 @@ async def test_gives_a_new_recovery_token_and_the_new_password_works(
         "--password",
         _NEW_PASSWORD,
     )
+
+
+def test_streams_no_progress(world: World, tmp_path: Path) -> None:
+    """Unlike other guest commands: it prints the new recovery token at its end, which a progress stream would bury."""
+    command = a_command(world, ResetPassword, tmp_path / "session.json")
+
+    assert command.should_have_streaming_progress_report is False

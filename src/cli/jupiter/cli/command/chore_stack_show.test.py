@@ -4,6 +4,10 @@ from pathlib import Path
 
 from jupiter.cli.command.chore_stack_show import ChoreStackShow
 from jupiter.cli.testing.commands import run_command
+from jupiter.core.apps.chores.sub.stack.use_case.archive import (
+    ChoreStackArchiveArgs,
+    ChoreStackArchiveUseCase,
+)
 from jupiter.core.apps.chores.testing.builders import a_chore, a_chore_stack
 from jupiter.core.testing.world import World
 
@@ -32,3 +36,16 @@ async def test_shows_the_chores_of_a_stack_when_asked(
 
     assert "Vacuum" not in without
     assert "    ┗━━ #1 Vacuum" in with_chores
+
+
+async def test_shows_an_archived_stack_when_asked(world: World, tmp_path: Path) -> None:
+    """With --allow-archived an archived stack is listed too."""
+    stack = await a_chore_stack(world, "Saturday cleaning")
+    await world.execute(
+        ChoreStackArchiveUseCase, ChoreStackArchiveArgs(ref_id=stack.ref_id)
+    )
+
+    assert "Saturday cleaning" not in await run_command(world, tmp_path, ChoreStackShow)
+    assert "Saturday cleaning" in await run_command(
+        world, tmp_path, ChoreStackShow, "--allow-archived"
+    )

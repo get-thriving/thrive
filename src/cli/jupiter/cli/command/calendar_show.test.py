@@ -53,3 +53,26 @@ async def test_shows_the_stats_of_the_subperiods_when_asked(
     stats = shown.split("Stats")[1]
     assert stats.count("From 2026-06-") == 7
     assert "0 scheduled in day events" in stats
+
+
+async def test_says_the_buffers_kept_around_an_event(
+    world: World, tmp_path: Path
+) -> None:
+    """The minutes kept before or after an event, or both, follow it."""
+    stream = await the_first_stream(world)
+    await an_event_in_day(world, stream, "Stand-up", buffer_before_mins=10)
+    await an_event_in_day(world, stream, "Lunch", buffer_after_mins=15)
+    await an_event_in_day(
+        world, stream, "Review", buffer_before_mins=5, buffer_after_mins=20
+    )
+
+    shown = await run_command(
+        world, tmp_path, CalendarShow, "--right-now", "2026-06-15", "--period", "weekly"
+    )
+
+    assert "60 minutes with a buffer of 10 minutes before for stream" in shown
+    assert "60 minutes with a buffer of 15 minutes after for stream" in shown
+    assert (
+        "60 minutes with a buffer of 5 minutes before and 20 minutes after for stream"
+        in shown
+    )

@@ -5,6 +5,10 @@ from pathlib import Path
 from jupiter.cli.command.big_plan_show import BigPlanShow
 from jupiter.cli.testing.commands import run_command
 from jupiter.core.apps.big_plans.testing.builders import a_big_plan
+from jupiter.core.apps.big_plans.use_case.archive import (
+    BigPlanArchiveArgs,
+    BigPlanArchiveUseCase,
+)
 from jupiter.core.apps.life_plan.testing.builders import an_aspect
 from jupiter.core.common.sub.inbox_tasks.testing.builders import a_big_plan_task
 from jupiter.core.features import WorkspaceFeature
@@ -80,3 +84,18 @@ async def test_shows_only_the_big_plans_asked_for(world: World, tmp_path: Path) 
 
     assert "Learn Dutch" in shown
     assert "Move house" not in shown
+
+
+async def test_shows_an_archived_big_plan_when_asked(
+    world: World, tmp_path: Path
+) -> None:
+    """With --allow-archived an archived big plan is listed too."""
+    big_plan = await a_big_plan(world, "Move house")
+    await world.execute(
+        BigPlanArchiveUseCase, BigPlanArchiveArgs(ref_id=big_plan.ref_id)
+    )
+
+    assert "Move house" not in await run_command(world, tmp_path, BigPlanShow)
+    assert "Move house" in await run_command(
+        world, tmp_path, BigPlanShow, "--allow-archived"
+    )

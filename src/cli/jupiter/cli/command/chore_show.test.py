@@ -17,6 +17,7 @@ from jupiter.core.apps.life_plan.testing.builders import an_aspect
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.testing.world import World
+from jupiter.framework.base.adate import ADate
 
 
 async def test_shows_each_chore_with_how_it_recurs(
@@ -79,3 +80,20 @@ async def test_shows_archived_chores_only_when_asked(
     assert "Water the plants" in await run_command(
         world, tmp_path, ChoreShow, "--allow-archived"
     )
+
+
+async def test_shows_a_key_chore_and_when_it_runs(world: World, tmp_path: Path) -> None:
+    """A key chore is marked, and says the days it starts and ends at."""
+    await a_chore(
+        world,
+        "Water the plants",
+        is_key=True,
+        start_at_date=ADate.from_str("2026-06-01"),
+        end_at_date=ADate.from_str("2026-12-31"),
+    )
+
+    shown = await run_command(world, tmp_path, ChoreShow)
+
+    assert "#1 🔑 Water the plants" in shown
+    assert "Start at 2026-06-01" in shown
+    assert "End at 2026-12-31" in shown

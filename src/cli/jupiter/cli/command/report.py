@@ -1,5 +1,7 @@
 """UseCase for generating reports of progress."""
 
+from collections.abc import Iterable
+
 import inflection
 from jupiter.cli.command.rendering import (
     entity_id_to_rich_text,
@@ -15,7 +17,11 @@ from jupiter.core.config import JupiterLoggedInReadonlyContext
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.report.breakdown import ReportBreakdown
 from jupiter.core.report.period_result import (
+    BigPlanWorkSummary,
     InboxTasksSummary,
+    NestedResult,
+    RecurringTaskWorkSummary,
+    WorkableBigPlan,
     WorkableSummary,
 )
 from jupiter.core.report.use_case.report import (
@@ -23,6 +29,8 @@ from jupiter.core.report.use_case.report import (
     ReportUseCase,
 )
 from jupiter.framework.base.adate import ADate
+from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.entity_name import EntityName
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
@@ -38,497 +46,228 @@ class Report(JupiterLoggedInReadonlyCommand[ReportUseCase, ReportResult]):
         context: JupiterLoggedInReadonlyContext,
         result: ReportResult,
     ) -> None:
-        sources_to_present = result.period_result.sources
-
-        today_str = str(result.period_result.today)
-
-        rich_text = Text("🚀 ")
-        rich_text.append(period_to_rich_text(result.period_result.period))
-        rich_text.append(f" as of {today_str}:")
-
-        rich_tree = Tree(
-            rich_text,
-            guide_style="bold bright_blue",
+        period_result = result.period_result
+        breakdowns = period_result.breakdowns
+        sources = period_result.sources
+        has_big_plans = context.workspace.is_feature_available(
+            WorkspaceFeature.BIG_PLANS
+        )
+        has_life_plan = context.workspace.is_feature_available(
+            WorkspaceFeature.LIFE_PLAN
         )
 
-        if result.period_result.user_score_overview is not None:
+        rich_text = Text("🚀 ")
+        rich_text.append(period_to_rich_text(period_result.period))
+        rich_text.append(f" as of {period_result.today}:")
+        rich_tree = Tree(rich_text, guide_style="bold bright_blue")
+
+        if period_result.user_score_overview is not None:
             rich_tree.add(
-                user_score_overview_to_rich(result.period_result.user_score_overview)
+                user_score_overview_to_rich(period_result.user_score_overview)
             )
 
-        if ReportBreakdown.GLOBAL in result.period_result.breakdowns:
-            global_text = Text("🌍 Global:")
-
-            global_tree = rich_tree.add(global_text)
-
-            inbox_task_table = self._build_inbox_tasks_summary_table(
-                result.period_result.global_inbox_tasks_summary,
-                sources_to_present,
+        if ReportBreakdown.GLOBAL in breakdowns:
+            global_tree = rich_tree.add(Text("🌍 Global:"))
+            global_tree.add(
+                _inbox_tasks_table(period_result.global_inbox_tasks_summary, sources)
             )
-            global_tree.add(inbox_task_table)
+            if has_big_plans:
+                global_tree.add(_big_plans_tree(period_result.global_big_plans_summary))
 
-            if context.workspace.is_feature_available(WorkspaceFeature.BIG_PLANS):
-                big_plan_tree = self._build_big_plans_summary_tree(
-                    result.period_result.global_big_plans_summary,
-                )
-                global_tree.add(big_plan_tree)
-
-        if (
-            context.workspace.is_feature_available(WorkspaceFeature.LIFE_PLAN)
-            and ReportBreakdown.ASPECTS in result.period_result.breakdowns
+        for breakdown, title, items in (
+            (
+                ReportBreakdown.ASPECTS,
+                "💡 By Aspects:",
+                period_result.per_aspect_breakdown,
+            ),
+            (ReportBreakdown.GOALS, "🎯 By Goals:", period_result.per_goal_breakdown),
         ):
-            global_text = Text("💡 By Aspects:")
+            if not has_life_plan or breakdown not in breakdowns:
+                continue
+            by_tree = rich_tree.add(Text(title))
+            for item in items:
+                item_tree = by_tree.add(_id_and_name(item.ref_id, item.name))
+                if has_big_plans:
+                    item_tree.add(_big_plans_tree(item.big_plans_summary))
 
-            global_tree = rich_tree.add(global_text)
-
-            for aspect_item in result.period_result.per_aspect_breakdown:
-                if context.workspace.is_feature_available(WorkspaceFeature.BIG_PLANS):
-                    big_plan_tree = self._build_big_plans_summary_tree(
-                        aspect_item.big_plans_summary,
-                    )
-                    global_tree.add(big_plan_tree)
-
-        if ReportBreakdown.PERIODS in result.period_result.breakdowns:
-            global_text = Text("⌛ By Periods:")
-
-            global_tree = rich_tree.add(global_text)
-
-            if not result.period_result.per_period_breakdown:
-                raise Exception(
-                    "Did not find any per period breakdown even if it's asked for",
+        if ReportBreakdown.PERIODS in breakdowns:
+            periods_tree = rich_tree.add(Text("⌛ By Periods:"))
+            for period_item in period_result.per_period_breakdown:
+                period_tree = periods_tree.add(
+                    entity_name_to_rich_text(period_item.name)
                 )
-
-            for period_item in result.period_result.per_period_breakdown:
-                period_text = entity_name_to_rich_text(period_item.name)
-
-                period_tree = global_tree.add(period_text)
-
-                inbox_task_table = self._build_inbox_tasks_summary_table(
-                    period_item.inbox_tasks_summary,
-                    sources_to_present,
+                period_tree.add(
+                    _inbox_tasks_table(period_item.inbox_tasks_summary, sources)
                 )
-                period_tree.add(inbox_task_table)
+                if has_big_plans:
+                    period_tree.add(_big_plans_tree(period_item.big_plans_summary))
 
-                if context.workspace.is_feature_available(WorkspaceFeature.BIG_PLANS):
-                    big_plan_tree = self._build_big_plans_summary_tree(
-                        period_item.big_plans_summary,
-                    )
-                    global_tree.add(big_plan_tree)
-
-        if (
-            context.workspace.is_feature_available(WorkspaceFeature.HABITS)
-            and ReportBreakdown.HABITS in result.period_result.breakdowns
+        for feature, breakdown, title, recurring_items in (
+            (
+                WorkspaceFeature.HABITS,
+                ReportBreakdown.HABITS,
+                "💪 By Habits:",
+                period_result.per_habit_breakdown,
+            ),
+            (
+                WorkspaceFeature.CHORES,
+                ReportBreakdown.CHORES,
+                "♻️ By Chores:",
+                period_result.per_chore_breakdown,
+            ),
         ):
-            global_text = Text("💪 By Habits:")
-
-            global_tree = rich_tree.add(global_text)
-
+            if (
+                not context.workspace.is_feature_available(feature)
+                or breakdown not in breakdowns
+            ):
+                continue
+            by_tree = rich_tree.add(Text(title))
             for print_period in RecurringTaskPeriod:
-                period_text = Text("").append(period_to_rich_text(print_period))
-                period_table = Table(
-                    title=period_text,
-                    title_justify="left",
-                    title_style="",
+                by_tree.add(
+                    _work_table(
+                        Text("").append(period_to_rich_text(print_period)),
+                        [
+                            (item.ref_id, item.name, item.summary)
+                            for item in recurring_items
+                            if not item.archived and item.period == print_period
+                        ],
+                    )
                 )
 
-                period_table.add_column("Id")
-                period_table.add_column("Name", width=64, no_wrap=True)
-                habit_created_text = Text("🧭 Created")
-                period_table.add_column(habit_created_text, width=12, justify="right")
-
-                habit_not_started_text = inbox_task_status_to_rich_text(
-                    InboxTaskStatus.NOT_STARTED,
-                ).append(Text(" Not Started"))
-                period_table.add_column(
-                    habit_not_started_text, width=12, justify="right"
+        if has_big_plans and ReportBreakdown.BIG_PLANS in breakdowns:
+            rich_tree.add(
+                _work_table(
+                    Text("🌍 By Big Plan:"),
+                    [
+                        (item.ref_id, item.name, item.summary)
+                        for item in sorted(
+                            period_result.per_big_plan_breakdown,
+                            key=lambda bp: _actionable_order(bp.actionable_date),
+                        )
+                    ],
                 )
-
-                habit_working_text = inbox_task_status_to_rich_text(
-                    InboxTaskStatus.IN_PROGRESS,
-                ).append(Text(" Working"))
-                period_table.add_column(habit_working_text, width=12, justify="right")
-
-                habit_not_done_text = inbox_task_status_to_rich_text(
-                    InboxTaskStatus.NOT_DONE,
-                ).append(Text(" Not Done"))
-                period_table.add_column(habit_not_done_text, width=12, justify="right")
-
-                habit_done_text = inbox_task_status_to_rich_text(
-                    InboxTaskStatus.DONE,
-                ).append(Text(" Done"))
-                period_table.add_column(habit_done_text, width=12, justify="right")
-
-                for habit_item in result.period_result.per_habit_breakdown:
-                    if habit_item.archived:
-                        continue
-                    if habit_item.period != print_period:
-                        continue
-
-                    habit_id_text = Text("").append(
-                        entity_id_to_rich_text(habit_item.ref_id),
-                    )
-                    habit_name_text = Text("").append(
-                        entity_name_to_rich_text(habit_item.name),
-                    )
-
-                    created_cnt_text = Text(f"{habit_item.summary.created_cnt}")
-                    if habit_item.summary.created_cnt == 0:
-                        created_cnt_text.stylize("dim")
-                    not_started_cnt_text = Text(f"{habit_item.summary.not_started_cnt}")
-                    if habit_item.summary.not_started_cnt == 0:
-                        not_started_cnt_text.stylize("dim")
-                    working_cnt_text = Text(f"{habit_item.summary.working_cnt}")
-                    if habit_item.summary.working_cnt == 0:
-                        working_cnt_text.stylize("dim")
-                    not_done_cnt_text = Text(
-                        f"{habit_item.summary.not_done_cnt} ({habit_item.summary.not_done_ratio * 100:.0f}%)",
-                    )
-                    if habit_item.summary.not_done_cnt == 0:
-                        not_done_cnt_text.stylize("dim")
-                    done_cnt_text = Text(
-                        f"{habit_item.summary.done_cnt} ({habit_item.summary.done_ratio * 100:.0f}%)",
-                    )
-                    if habit_item.summary.done_cnt == 0:
-                        done_cnt_text.stylize("dim")
-
-                    period_table.add_row(
-                        habit_id_text,
-                        habit_name_text,
-                        created_cnt_text,
-                        not_started_cnt_text,
-                        working_cnt_text,
-                        not_done_cnt_text,
-                        done_cnt_text,
-                    )
-
-                global_tree.add(period_table)
-
-        if (
-            context.workspace.is_feature_available(WorkspaceFeature.CHORES)
-            and ReportBreakdown.CHORES in result.period_result.breakdowns
-        ):
-            global_text = Text("♻️ By Chores:")
-
-            global_tree = rich_tree.add(global_text)
-
-            for print_period in RecurringTaskPeriod:
-                period_text = Text("").append(period_to_rich_text(print_period))
-                period_table = Table(
-                    title=period_text,
-                    title_justify="left",
-                    title_style="",
-                )
-
-                period_table.add_column("Id")
-                period_table.add_column("Name", width=64, no_wrap=True)
-                chore_created_text = Text("🧭 Created")
-                period_table.add_column(chore_created_text, width=12, justify="right")
-
-                chore_not_started_text = inbox_task_status_to_rich_text(
-                    InboxTaskStatus.NOT_STARTED,
-                ).append(Text(" Not Started"))
-                period_table.add_column(
-                    chore_not_started_text, width=12, justify="right"
-                )
-
-                chore_working_text = inbox_task_status_to_rich_text(
-                    InboxTaskStatus.IN_PROGRESS,
-                ).append(Text(" Working"))
-                period_table.add_column(chore_working_text, width=12, justify="right")
-
-                chore_not_done_text = inbox_task_status_to_rich_text(
-                    InboxTaskStatus.NOT_DONE,
-                ).append(Text(" Not Done"))
-                period_table.add_column(chore_not_done_text, width=12, justify="right")
-
-                chore_done_text = inbox_task_status_to_rich_text(
-                    InboxTaskStatus.DONE,
-                ).append(Text(" Done"))
-                period_table.add_column(chore_done_text, width=12, justify="right")
-
-                for chore_item in result.period_result.per_chore_breakdown:
-                    if chore_item.archived:
-                        continue
-                    if chore_item.period != print_period:
-                        continue
-
-                    chore_id_text = Text("").append(
-                        entity_id_to_rich_text(chore_item.ref_id),
-                    )
-                    chore_name_text = Text("").append(
-                        entity_name_to_rich_text(chore_item.name),
-                    )
-
-                    created_cnt_text = Text(f"{chore_item.summary.created_cnt}")
-                    if chore_item.summary.created_cnt == 0:
-                        created_cnt_text.stylize("dim")
-                    not_started_cnt_text = Text(f"{chore_item.summary.not_started_cnt}")
-                    if chore_item.summary.not_started_cnt == 0:
-                        not_started_cnt_text.stylize("dim")
-                    working_cnt_text = Text(f"{chore_item.summary.working_cnt}")
-                    if chore_item.summary.working_cnt == 0:
-                        working_cnt_text.stylize("dim")
-                    not_done_cnt_text = Text(
-                        f"{chore_item.summary.not_done_cnt} ({chore_item.summary.not_done_ratio * 100:.0f}%)",
-                    )
-                    if chore_item.summary.not_done_cnt == 0:
-                        not_done_cnt_text.stylize("dim")
-                    done_cnt_text = Text(
-                        f"{chore_item.summary.done_cnt} ({chore_item.summary.done_ratio * 100:.0f}%)",
-                    )
-                    if chore_item.summary.done_cnt == 0:
-                        done_cnt_text.stylize("dim")
-
-                    period_table.add_row(
-                        chore_id_text,
-                        chore_name_text,
-                        created_cnt_text,
-                        not_started_cnt_text,
-                        working_cnt_text,
-                        not_done_cnt_text,
-                        done_cnt_text,
-                    )
-
-                global_tree.add(period_table)
-
-        if (
-            context.workspace.is_feature_available(WorkspaceFeature.BIG_PLANS)
-            and ReportBreakdown.BIG_PLANS in result.period_result.breakdowns
-        ):
-            global_table = Table(
-                title="🌍 By Big Plan:",
-                title_justify="left",
-                title_style="",
             )
-
-            global_table.add_column("Id")
-            global_table.add_column("Name", width=64, no_wrap=True)
-            big_plan_created_text = Text("🧭 Created")
-            global_table.add_column(big_plan_created_text, width=12, justify="right")
-
-            big_plan_not_started_text = inbox_task_status_to_rich_text(
-                InboxTaskStatus.NOT_STARTED,
-            ).append(Text(" Not Started"))
-            global_table.add_column(
-                big_plan_not_started_text, width=12, justify="right"
-            )
-
-            big_plan_working_text = inbox_task_status_to_rich_text(
-                InboxTaskStatus.IN_PROGRESS,
-            ).append(Text(" Working"))
-            global_table.add_column(big_plan_working_text, width=12, justify="right")
-
-            big_plan_not_done_text = inbox_task_status_to_rich_text(
-                InboxTaskStatus.NOT_DONE,
-            ).append(Text(" Not Done"))
-            global_table.add_column(big_plan_not_done_text, width=12, justify="right")
-
-            big_plan_done_text = inbox_task_status_to_rich_text(
-                InboxTaskStatus.DONE,
-            ).append(Text(" Done"))
-            global_table.add_column(big_plan_done_text, width=12, justify="right")
-
-            sorted_big_plans = sorted(
-                result.period_result.per_big_plan_breakdown,
-                key=lambda bpe: (
-                    (
-                        bpe.actionable_date
-                        if bpe.actionable_date
-                        else ADate.from_str("2100-01-01")
-                    ),
-                ),
-            )
-
-            for big_plan_item in sorted_big_plans:
-                big_plan_id_text = Text("").append(
-                    entity_id_to_rich_text(big_plan_item.ref_id),
-                )
-                big_plan_name_text = Text("").append(
-                    entity_name_to_rich_text(big_plan_item.name),
-                )
-
-                created_cnt_text = Text(f"{big_plan_item.summary.created_cnt}")
-                if big_plan_item.summary.created_cnt == 0:
-                    created_cnt_text.stylize("dim")
-                not_started_cnt_text = Text(f"{big_plan_item.summary.not_started_cnt}")
-                if big_plan_item.summary.not_started_cnt == 0:
-                    not_started_cnt_text.stylize("dim")
-                working_cnt_text = Text(f"{big_plan_item.summary.working_cnt}")
-                if big_plan_item.summary.working_cnt == 0:
-                    working_cnt_text.stylize("dim")
-                not_done_cnt_text = Text(
-                    f"{big_plan_item.summary.not_done_cnt} ({big_plan_item.summary.not_done_ratio * 100:.0f}%)",
-                )
-                if big_plan_item.summary.not_done_cnt == 0:
-                    not_done_cnt_text.stylize("dim")
-                done_cnt_text = Text(
-                    f"{big_plan_item.summary.done_cnt} ({big_plan_item.summary.done_ratio * 100:.0f}%)",
-                )
-                if big_plan_item.summary.done_cnt == 0:
-                    done_cnt_text.stylize("dim")
-
-                global_table.add_row(
-                    big_plan_id_text,
-                    big_plan_name_text,
-                    created_cnt_text,
-                    not_started_cnt_text,
-                    working_cnt_text,
-                    not_done_cnt_text,
-                    done_cnt_text,
-                )
-
-            rich_tree.add(global_table)
 
         console.print(rich_tree)
 
-    @staticmethod
-    def _build_inbox_tasks_summary_table(
-        summary: InboxTasksSummary,
-        sources_to_present: list[str],
-    ) -> Table:
-        inbox_tasks_table = Table(
-            title="📥 Inbox Tasks:",
-            title_justify="left",
-            title_style="",
+
+def _status_label(status: InboxTaskStatus, label: str) -> Text:
+    """The mark of a status, and what it is called."""
+    return inbox_task_status_to_rich_text(status).append(Text(label))
+
+
+def _id_and_name(ref_id: EntityId, name: EntityName) -> Text:
+    """An entity as a line: its id, then its name."""
+    return (
+        Text("")
+        .append(entity_id_to_rich_text(ref_id))
+        .append(" ")
+        .append(entity_name_to_rich_text(name))
+    )
+
+
+def _actionable_order(actionable_date: ADate | None) -> ADate:
+    """What to sort by: the date to start, with the plans that have none last."""
+    return actionable_date if actionable_date else ADate.from_str("2100-01-01")
+
+
+def _count(count: int, ratio: float | None = None) -> Text:
+    """A count, with its share when it has one, dim when it is none."""
+    text = Text(f"{count}" if ratio is None else f"{count} ({ratio * 100:.0f}%)")
+    if count == 0:
+        text.stylize("dim")
+    return text
+
+
+def _work_table(
+    title: Text,
+    rows: Iterable[
+        tuple[EntityId, EntityName, RecurringTaskWorkSummary | BigPlanWorkSummary]
+    ],
+) -> Table:
+    """How many tasks of each habit, chore or big plan were in each state."""
+    table = Table(title=title, title_justify="left", title_style="")
+    table.add_column("Id")
+    table.add_column("Name", width=64, no_wrap=True)
+    table.add_column(Text("🧭 Created"), width=12, justify="right")
+    for status, label in (
+        (InboxTaskStatus.NOT_STARTED, " Not Started"),
+        (InboxTaskStatus.IN_PROGRESS, " Working"),
+        (InboxTaskStatus.NOT_DONE, " Not Done"),
+        (InboxTaskStatus.DONE, " Done"),
+    ):
+        table.add_column(_status_label(status, label), width=12, justify="right")
+
+    for ref_id, name, summary in rows:
+        table.add_row(
+            Text("").append(entity_id_to_rich_text(ref_id)),
+            Text("").append(entity_name_to_rich_text(name)),
+            _count(summary.created_cnt),
+            _count(summary.not_started_cnt),
+            _count(summary.working_cnt),
+            _count(summary.not_done_cnt, summary.not_done_ratio),
+            _count(summary.done_cnt, summary.done_ratio),
         )
+    return table
 
-        inbox_tasks_table.add_column("State", width=16)
-        inbox_tasks_table.add_column("Total", width=8, justify="right")
-        for source in sources_to_present:
-            inbox_tasks_table.add_column(
-                _source_label(source), width=10, justify="right"
-            )
 
-        created_renderables = [
-            Text("📥 Created"),
-            Text(f"{summary.created.total_cnt}"),
-        ]
-        for source in sources_to_present:
-            created_renderables.append(
-                Text(
-                    f"{next((i.count for i in summary.created.per_source_cnt if i.source == source), 0)}",
-                ),
-            )
-        inbox_tasks_table.add_row(*created_renderables)
+def _inbox_tasks_table(summary: InboxTasksSummary, sources: list[str]) -> Table:
+    """How many inbox tasks were in each state, in all and for each source."""
+    table = Table(title="📥 Inbox Tasks:", title_justify="left", title_style="")
+    table.add_column("State", width=16)
+    table.add_column("Total", width=8, justify="right")
+    for source in sources:
+        table.add_column(_source_label(source), width=10, justify="right")
 
-        not_started_renderables = [
-            inbox_task_status_to_rich_text(InboxTaskStatus.NOT_STARTED).append(
-                Text(" Not Started"),
-            ),
-            Text(f"{summary.not_started.total_cnt}"),
-        ]
-        for source in sources_to_present:
-            not_started_renderables.append(
-                Text(
-                    f"{next((i.count for i in summary.not_started.per_source_cnt if i.source == source), 0)}",
-                ),
-            )
-        inbox_tasks_table.add_row(*not_started_renderables)
-
-        working_renderables = [
-            inbox_task_status_to_rich_text(InboxTaskStatus.IN_PROGRESS).append(
-                Text(" Working"),
-            ),
-            Text(f"{summary.working.total_cnt}"),
-        ]
-        for source in sources_to_present:
-            working_renderables.append(
-                Text(
-                    f"{next((i.count for i in summary.working.per_source_cnt if i.source == source), 0)}",
-                ),
-            )
-        inbox_tasks_table.add_row(*working_renderables)
-
-        not_done_renderables = [
-            inbox_task_status_to_rich_text(InboxTaskStatus.NOT_DONE).append(
-                Text(" Not Done"),
-            ),
-            Text(f"{summary.not_done.total_cnt}"),
-        ]
-        for source in sources_to_present:
-            not_done_renderables.append(
-                Text(
-                    f"{next((i.count for i in summary.not_done.per_source_cnt if i.source == source), 0)}",
-                ),
-            )
-        inbox_tasks_table.add_row(*not_done_renderables)
-
-        done_renderables = [
-            inbox_task_status_to_rich_text(InboxTaskStatus.DONE).append(Text(" Done")),
-            Text(f"{summary.done.total_cnt}"),
-        ]
-        for source in sources_to_present:
-            done_renderables.append(
-                Text(
-                    f"{next((i.count for i in summary.done.per_source_cnt if i.source == source), 0)}",
-                ),
-            )
-        inbox_tasks_table.add_row(*done_renderables)
-
-        return inbox_tasks_table
-
-    @staticmethod
-    def _build_big_plans_summary_tree(summary: WorkableSummary) -> Tree:
-        big_plan_text = Text("🌍 Big Plans:")
-        big_plan_tree = Tree(big_plan_text)
-
-        created_text = Text(f"🧭 Created: {summary.created_cnt}")
-        big_plan_tree.add(created_text)
-
-        not_started_text = inbox_task_status_to_rich_text(
-            InboxTaskStatus.NOT_STARTED
-        ).append(
-            Text(f" Not Started: {summary.not_started_cnt}"),
+    states: list[tuple[Text, NestedResult]] = [
+        (Text("📥 Created"), summary.created),
+        (
+            _status_label(InboxTaskStatus.NOT_STARTED, " Not Started"),
+            summary.not_started,
+        ),
+        (_status_label(InboxTaskStatus.IN_PROGRESS, " Working"), summary.working),
+        (_status_label(InboxTaskStatus.NOT_DONE, " Not Done"), summary.not_done),
+        (_status_label(InboxTaskStatus.DONE, " Done"), summary.done),
+    ]
+    for label, nested in states:
+        per_source = {i.source: i.count for i in nested.per_source_cnt}
+        table.add_row(
+            label,
+            Text(f"{nested.total_cnt}"),
+            *(Text(f"{per_source.get(source, 0)}") for source in sources),
         )
-        big_plan_tree.add(not_started_text)
+    return table
 
-        working_text = inbox_task_status_to_rich_text(
-            InboxTaskStatus.IN_PROGRESS,
-        ).append(Text(f" Working: {summary.working_cnt}"))
-        big_plan_tree.add(working_text)
 
-        not_done_text = inbox_task_status_to_rich_text(InboxTaskStatus.NOT_DONE).append(
-            Text(f" Not Done: {summary.not_done_cnt}"),
+def _big_plans_tree(summary: WorkableSummary) -> Tree:
+    """How many big plans were in each state, and which were done or not done."""
+    tree = Tree(Text("🌍 Big Plans:"))
+    tree.add(Text(f"🧭 Created: {summary.created_cnt}"))
+    tree.add(
+        _status_label(
+            InboxTaskStatus.NOT_STARTED, f" Not Started: {summary.not_started_cnt}"
         )
-        not_done_tree = big_plan_tree.add(not_done_text)
-
-        sorted_not_done_big_plans = sorted(
+    )
+    tree.add(
+        _status_label(InboxTaskStatus.IN_PROGRESS, f" Working: {summary.working_cnt}")
+    )
+    for status, label, big_plans in (
+        (
+            InboxTaskStatus.NOT_DONE,
+            f" Not Done: {summary.not_done_cnt}",
             summary.not_done_big_plans,
-            key=lambda bp: (
-                bp.actionable_date
-                if bp.actionable_date
-                else ADate.from_str("2100-01-01")
-            ),
-        )
+        ),
+        (InboxTaskStatus.DONE, f" Done: {summary.done_cnt}", summary.done_big_plans),
+    ):
+        status_tree = tree.add(_status_label(status, label))
+        for big_plan in _by_actionable_date(big_plans):
+            status_tree.add(_id_and_name(big_plan.ref_id, big_plan.name))
+    return tree
 
-        for big_plan in sorted_not_done_big_plans:
-            not_done_big_plan_text = Text("")
-            not_done_big_plan_text.append(entity_id_to_rich_text(big_plan.ref_id))
-            not_done_big_plan_text.append(" ")
-            not_done_big_plan_text.append(entity_name_to_rich_text(big_plan.name))
-            not_done_tree.add(not_done_big_plan_text)
-        done_text = inbox_task_status_to_rich_text(InboxTaskStatus.DONE).append(
-            Text(f" Done: {summary.done_cnt}"),
-        )
 
-        sorted_done_big_plans = sorted(
-            summary.done_big_plans,
-            key=lambda bp: (
-                bp.actionable_date
-                if bp.actionable_date
-                else ADate.from_str("2100-01-01")
-            ),
-        )
-
-        done_tree = big_plan_tree.add(done_text)
-        for big_plan in sorted_done_big_plans:
-            done_big_plan_text = Text("")
-            done_big_plan_text.append(entity_id_to_rich_text(big_plan.ref_id))
-            done_big_plan_text.append(" ")
-            done_big_plan_text.append(entity_name_to_rich_text(big_plan.name))
-            done_tree.add(done_big_plan_text)
-
-        return big_plan_tree
+def _by_actionable_date(big_plans: list[WorkableBigPlan]) -> list[WorkableBigPlan]:
+    """The big plans, the first to start first."""
+    return sorted(big_plans, key=lambda bp: _actionable_order(bp.actionable_date))
 
 
 def _source_label(source: str) -> str:

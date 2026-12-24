@@ -5,6 +5,10 @@ from pathlib import Path
 import pytest
 from jupiter.cli.command.email_task_show import EmailTaskShow
 from jupiter.cli.testing.commands import run_command
+from jupiter.core.push_integrations.sub.email.use_case.archive import (
+    EmailTaskArchiveArgs,
+    EmailTaskArchiveUseCase,
+)
 from jupiter.core.push_integrations.testing.builders import (
     an_email_task,
     with_push_integrations,
@@ -39,3 +43,21 @@ async def test_is_refused_while_email_tasks_are_off(
     """Email tasks are off for every workspace until they are turned on."""
     with pytest.raises(UnavailableForContextError):
         await run_command(world, tmp_path, EmailTaskShow)
+
+
+async def test_an_archived_email_task_comes_when_asked(
+    world: World, tmp_path: Path
+) -> None:
+    """With --allow-archived, and with no inbox task when none was made."""
+    await with_push_integrations(world)
+    archived = await an_email_task(world, "Lunch on Friday?", generated=False)
+    await world.execute(EmailTaskArchiveUseCase, EmailTaskArchiveArgs(archived.ref_id))
+
+    assert "Lunch on Friday?" not in await run_command(world, tmp_path, EmailTaskShow)
+    shown = await run_command(
+        world, tmp_path, EmailTaskShow, "--include-inbox-task", "--allow-archived"
+    )
+
+    assert [line.rstrip() for line in shown.splitlines()[2:]] == [
+        "    ┗━━ Regular Easy"
+    ]

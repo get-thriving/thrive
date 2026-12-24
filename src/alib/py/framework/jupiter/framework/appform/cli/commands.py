@@ -219,23 +219,26 @@ class UseCaseCommand(
 
         def add_bool_field(
             field: dataclasses.Field[Thing],
+            field_optional: bool,
         ) -> None:
+            # An optional flag that is not given is not asked about: None, not off.
+            default = (
+                field.default
+                if field.default is not dataclasses.MISSING
+                else None if field_optional else False
+            )
             bool_field = parser.add_mutually_exclusive_group()
             bool_field.add_argument(
                 f"--{field_name_to_arg_name(field.name)}",
                 dest=field.name,
-                default=(
-                    field.default if field.default is not dataclasses.MISSING else False
-                ),
+                default=default,
                 action="store_true",
                 help=field.metadata.get("help", ""),
             )
             bool_field.add_argument(
                 f"--no-{field_name_to_arg_name(field.name)}",
                 dest=field.name,
-                default=(
-                    field.default if field.default is not dataclasses.MISSING else False
-                ),
+                default=default,
                 action="store_false",
                 help=field.metadata.get("help", ""),
             )
@@ -448,7 +451,7 @@ class UseCaseCommand(
                 )
 
                 if field_type is bool:
-                    add_bool_field(field)
+                    add_bool_field(field, field_optional)
                 elif isinstance(field_type, type) and issubclass(
                     field_type, (int, float, str, date, datetime, Date, DateTime)
                 ):
@@ -460,7 +463,7 @@ class UseCaseCommand(
                 ):
                     basic_field_type = field_type.base_type_hack()
                     if basic_field_type is bool:
-                        add_bool_field(field)
+                        add_bool_field(field, field_optional)
                     elif issubclass(
                         basic_field_type,
                         (int, float, str, date, datetime, Date, DateTime),

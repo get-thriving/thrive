@@ -4,6 +4,10 @@ from pathlib import Path
 
 from jupiter.cli.command.person_show import PersonShow
 from jupiter.cli.testing.commands import run_command
+from jupiter.core.apps.prm.sub.person.use_case.archive import (
+    PersonArchiveArgs,
+    PersonArchiveUseCase,
+)
 from jupiter.core.apps.prm.testing.builders import a_person, an_occasion
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.features import WorkspaceFeature
@@ -39,3 +43,17 @@ async def test_shows_the_occasions_of_each_person_when_asked(
 
     assert "Birthday" not in without
     assert "#1 Birthday Birthday" in with_occasions
+
+
+async def test_shows_an_archived_person_when_asked(
+    world: World, tmp_path: Path
+) -> None:
+    """With --allow-archived an archived person is listed too."""
+    await world.set_workspace_feature(WorkspaceFeature.PRM, True)
+    person = await a_person(world, "Grace Hopper")
+    await world.execute(PersonArchiveUseCase, PersonArchiveArgs(ref_id=person.ref_id))
+
+    assert "Grace Hopper" not in await run_command(world, tmp_path, PersonShow)
+    assert "Grace Hopper" in await run_command(
+        world, tmp_path, PersonShow, "--allow-archived"
+    )
