@@ -60,3 +60,10 @@ async def test_only_ones_own_circles_are_found(world: World) -> None:
     assert "Bob's" not in _names(await _find(world))
     assert "Friends" not in _names(await _find(world, as_user=bob))
     assert "Bob's" in _names(await _find(world, as_user=bob))
+
+
+async def test_circles_asked_for_that_are_not_there_are_not_found(
+    world: World,
+) -> None:
+    """Nothing is."""
+    assert (await _find(world, filter_ref_ids=[EntityId("999")])).circles == []

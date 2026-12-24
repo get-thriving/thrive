@@ -2,6 +2,7 @@
 
 import pytest
 from jupiter.core.apps.big_plans.root import BigPlan
+from jupiter.core.apps.big_plans.testing.builders import big_plan_link
 from jupiter.core.apps.time_plans.sub.activity.feasability import (
     TimePlanActivityFeasability,
 )
@@ -156,6 +157,23 @@ async def test_a_task_one_only_reads_is_planned_but_keeps_its_date(
         await plan_inbox_tasks(world, plan, private.new_inbox_task.ref_id, as_user=bob)
 
     assert (await _task(world, shared.new_inbox_task.ref_id)).due_date is None
+
+
+async def test_a_big_plan_one_only_reads_keeps_no_dates(world: World) -> None:
+    """Its task and it go in the plan, neither of them dated."""
+    bob = await another_user(world)
+    plan = await a_time_plan(world, as_user=bob)
+    big_plan = await a_big_plan(world)
+    task = await a_big_plan_task(world, big_plan)
+    await invite(world, big_plan_link(big_plan), bob)
+
+    await plan_inbox_tasks(world, plan, task.ref_id, as_user=bob)
+
+    async with world.uow() as uow:
+        stored = await uow.get_for(BigPlan).load_by_id(big_plan.ref_id)
+    assert (stored.actionable_date, stored.due_date) == (None, None)
+    assert (await _task(world, task.ref_id)).due_date is None
+    assert len(await activities_of(world, plan)) == 2
 
 
 async def test_only_a_writer_of_the_plan_puts_tasks_in_it(world: World) -> None:

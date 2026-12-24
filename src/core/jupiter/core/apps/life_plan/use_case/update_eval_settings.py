@@ -117,9 +117,8 @@ class LifePlanUpdateEvalSettingsUseCase(
             )
 
             for eval_task in eval_tasks_for_period:
-                if eval_task.recurring_timeline is None:
-                    continue
-
+                # An eval task is made with the timeline of its period.
+                assert eval_task.recurring_timeline is not None
                 if (
                     infer_period_from_timeline(eval_task.recurring_timeline)
                     not in life_plan.eval_periods

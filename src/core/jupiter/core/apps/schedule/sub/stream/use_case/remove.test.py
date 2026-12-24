@@ -85,10 +85,14 @@ async def test_its_exports_let_go_of_it(world: World) -> None:
     first = await the_first_stream(world)
     stream = await a_stream(world)
     both = await an_export(world, first, stream)
+    only_first = await an_export(world, first, name="Only the first")
 
     await _remove(world, stream)
 
     assert (await load_export(world, both)).schedule_stream_ref_ids == [first.ref_id]
+    assert (await load_export(world, only_first)).schedule_stream_ref_ids == [
+        first.ref_id
+    ]
 
 
 async def test_the_last_stream_made_by_hand_stays(world: World) -> None:

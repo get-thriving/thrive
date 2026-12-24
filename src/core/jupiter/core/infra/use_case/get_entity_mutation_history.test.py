@@ -1,6 +1,7 @@
 """Tests for the history of the mutations of an entity."""
 
 import pytest
+from jupiter.core.apps.big_plans.testing.builders import a_big_plan, a_milestone
 from jupiter.core.apps.todo.testing.builders import todo_link
 from jupiter.core.apps.working_mem.testing.builders import the_working_mem
 from jupiter.core.common.sub.access.sub.status.root import (
@@ -98,3 +99,31 @@ async def test_a_kind_that_is_not_an_entity_has_no_history(world: World) -> None
     history = await _history_of(world, NamedEntityTag.OTHER, todo.ref_id)
 
     assert history.entries == []
+
+
+async def test_an_entity_that_is_not_there_has_no_history(world: World) -> None:
+    """Nothing is told of it."""
+    history = await _history_of(world, NamedEntityTag.TODO_TASK, EntityId("999"))
+
+    assert (history.entries, history.users) == ([], [])
+
+
+async def test_a_milestone_shows_its_history_to_who_sees_its_big_plan(
+    world: World,
+) -> None:
+    """It has no access of its own."""
+    big_plan = await a_big_plan(world)
+    milestone = await a_milestone(world, big_plan.ref_id)
+    bob = await another_user(world, "Bob")
+
+    mine = await _history_of(world, NamedEntityTag.BIG_PLAN_MILESTONE, milestone.ref_id)
+    with pytest.raises(UserNotAllowedAccessToEntityError):
+        await _history_of(
+            world, NamedEntityTag.BIG_PLAN_MILESTONE, milestone.ref_id, as_user=bob
+        )
+    missing = await _history_of(
+        world, NamedEntityTag.BIG_PLAN_MILESTONE, EntityId("999")
+    )
+
+    assert "BigPlanMilestoneCreateUseCase" in {e.mutation_name for e in mine.entries}
+    assert missing.entries == []

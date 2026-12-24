@@ -1,5 +1,7 @@
 """The time plan trunk domain object."""
 
+from typing import assert_never
+
 from jupiter.core.apps.time_plans.generation_approach import TimePlanGenerationApproach
 from jupiter.core.apps.time_plans.root import TimePlan
 from jupiter.core.apps.time_plans.sub.question.root import TimePlanQuestion
@@ -111,6 +113,8 @@ class TimePlanDomain(TrunkEntity):
                 due_at_month=None,
                 skip_rule=None,
             )
+        else:
+            assert_never(generation_approach)
         TimePlanDomain._validate_generation_in_advance_days(
             final_generation_in_advance_days
         )
@@ -210,6 +214,8 @@ class TimePlanDomain(TrunkEntity):
                 due_at_month=None,
                 skip_rule=None,
             )
+        else:
+            assert_never(final_generation_approach)
         TimePlanDomain._validate_generation_in_advance_days(
             final_generation_in_advance_days
         )

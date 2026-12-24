@@ -125,16 +125,26 @@ async def search_limits_what_it_finds(world: World) -> None:
 
 
 async def a_gps_box_holds_the_locations_inside_it(world: World) -> None:
-    """And none outside it, nor any with no coordinates."""
+    """And none outside it, nor any with no coordinates, nor archived unless asked."""
     await _store(world, "Big Ben", gps=BIG_BEN)
+    await _store(world, "Old Big Ben", gps=BIG_BEN, archived=True)
     await _store(world, "Tower Bridge", gps=TOWER_BRIDGE)
     await _store(world, "Nowhere")
 
     async with world.uow() as uow:
-        found = await uow.get(LocationRepository).find_in_gps_box(
-            await location_domain_ref_id(world), 51.50, 51.51, -0.13, -0.12
+        repository = uow.get(LocationRepository)
+        domain_ref_id = await location_domain_ref_id(world)
+        found = await repository.find_in_gps_box(
+            domain_ref_id, 51.50, 51.51, -0.13, -0.12
+        )
+        with_archived = await repository.find_in_gps_box(
+            domain_ref_id, 51.50, 51.51, -0.13, -0.12, allow_archived=True
         )
     assert [str(location.name) for location in found] == ["Big Ben"]
+    assert sorted(str(location.name) for location in with_archived) == [
+        "Big Ben",
+        "Old Big Ben",
+    ]
 
 
 async def a_location_link_is_keyed_by_its_owner(world: World) -> None:
@@ -190,9 +200,20 @@ async def links_are_found_by_a_location_they_hold(world: World) -> None:
         holding_1 = await repository.find_all_containing_location(
             domain_ref_id, EntityId("1")
         )
+        wish_link = await repository.load_optional_for_owner(wish)
+        assert wish_link is not None
+        await repository.save(wish_link.mark_archived(ctx, JupiterArchivalReason.USER))
+        live_holding_11 = await repository.find_all_containing_location(
+            domain_ref_id, EntityId("11")
+        )
+        every_holding_11 = await repository.find_all_containing_location(
+            domain_ref_id, EntityId("11"), allow_archived=True
+        )
 
     assert sorted(link.owner.the_type for link in holding_11) == [
         "TravelWish",
         "Vacation",
     ]
     assert holding_1 == []
+    assert [link.owner.the_type for link in live_holding_11] == ["Vacation"]
+    assert len(every_holding_11) == 2

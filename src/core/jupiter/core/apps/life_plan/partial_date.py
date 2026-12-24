@@ -1,7 +1,7 @@
 """A date in the life plan."""
 
 import calendar
-from typing import Final, cast
+from typing import Final, assert_never, cast
 
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
@@ -209,6 +209,8 @@ class PartialDate(AtomicValue[str]):
                 return birthday
             case PartialDateType.END:
                 return birthday.add_years(MAX_AGE)
+            case _ as unreachable:
+                assert_never(unreachable)
 
     def latest_relative_to(
         self,
@@ -240,6 +242,8 @@ class PartialDate(AtomicValue[str]):
                 return birthday
             case PartialDateType.END:
                 return birthday.add_years(MAX_AGE)
+            case _ as unreachable:
+                assert_never(unreachable)
 
     def _milestone_date(
         self, milestone_dates_by_ref_id: dict[EntityId, ADate]

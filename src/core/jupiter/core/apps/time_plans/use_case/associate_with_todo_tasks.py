@@ -124,9 +124,7 @@ class TimePlanAssociateWithTodoTasksUseCase(
                 allow_archived=False,
                 owner=EntityLink.std(NamedEntityTag.TODO_TASK.value, todo_task.ref_id),
             )
-            if len(inbox_tasks) == 0:
-                continue
-
+            # A live todo has its inbox task, which is not archived on its own.
             inbox_task = inbox_tasks[0]
             if not inbox_task.allow_user_changes or not (
                 inbox_task.due_date is None or args.override_existing_dates

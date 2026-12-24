@@ -13,11 +13,14 @@ from jupiter.core.apps.chores.testing.builders import chore_create_args
 from jupiter.core.apps.chores.use_case.create import ChoreCreateUseCase
 from jupiter.core.apps.chores.use_case.update import ChoreUpdateArgs, ChoreUpdateUseCase
 from jupiter.core.apps.life_plan.testing.builders import a_milestone, an_aspect
+from jupiter.core.apps.metrics.testing.builders import a_metric, an_entry
 from jupiter.core.apps.prm.testing.builders import a_person, an_occasion
 from jupiter.core.apps.smart_lists.testing.builders import (
     a_smart_list,
     a_smart_list_item,
 )
+from jupiter.core.apps.time_plans.testing.builders import a_time_plan, plan_inbox_tasks
+from jupiter.core.apps.todo.testing.builders import a_todo
 from jupiter.core.apps.working_mem.collection import WorkingMemCollection
 from jupiter.core.apps.working_mem.root import WorkingMem
 from jupiter.core.common.email_address import EmailAddress
@@ -137,6 +140,22 @@ async def test_what_is_read_through_its_parent_is_indexed(world: World) -> None:
         )
     [working_mem] = working_mems
     assert await _record(world, "WorkingMem", working_mem.ref_id)
+
+
+async def test_what_is_read_through_its_plan_or_metric_is_indexed(
+    world: World,
+) -> None:
+    """The activities of each time plan, and the entries of each metric."""
+    plan = await a_time_plan(world)
+    todo = await a_todo(world)
+    (activity,) = await plan_inbox_tasks(world, plan, todo.new_inbox_task.ref_id)
+    metric = await a_metric(world)
+    entry = await an_entry(world, metric.ref_id)
+
+    await _backfill(world)
+
+    assert await _record(world, "TimePlanActivity", activity.ref_id)
+    assert await _record(world, "MetricEntry", entry.ref_id)
 
 
 async def test_what_is_indexed_and_unchanged_is_left_alone(world: World) -> None:

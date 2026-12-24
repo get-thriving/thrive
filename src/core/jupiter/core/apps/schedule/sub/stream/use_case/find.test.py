@@ -80,6 +80,7 @@ async def test_streams_are_found_by_id(world: World) -> None:
     await a_stream(world, "Work")
 
     assert _names(await _find(world, filter_ref_ids=[home.ref_id])) == ["Home"]
+    assert (await _find(world, filter_ref_ids=[EntityId("999")])).entries == []
 
 
 async def test_notes_and_tags_come_when_asked_for(world: World) -> None:

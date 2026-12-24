@@ -81,6 +81,18 @@ async def test_a_stack_goes_in_each_plan_with_its_habits_and_tasks(
     assert again.new_time_plan_activities == []
 
 
+
+async def test_a_stack_without_habits_goes_in_alone(world: World) -> None:
+    """There is nothing to make tasks of."""
+    plan = await a_time_plan(world)
+    stack = await a_habit_stack(world, "Empty")
+
+    await _associate(world, stack.ref_id, plan.ref_id)
+
+    assert [a.target for a in await activities_of(world, plan)] == [
+        habit_stack_link(stack)
+    ]
+
 async def test_what_cannot_be_planned_is_refused(world: World) -> None:
     """No plans, or a plan too long for stacks."""
     monthly = await a_time_plan(world, RecurringTaskPeriod.MONTHLY)
