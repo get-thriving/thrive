@@ -607,33 +607,25 @@ class GenService:
                     contact_domain = await uow.get_for(ContactDomain).load_by_parent(
                         workspace.ref_id
                     )
+                    # A person has its one contact, made with it and kept with it.
                     all_person_contact_links = await uow.get(
                         ContactLinkRepository
                     ).find_all_generic(
                         parent_ref_id=contact_domain.ref_id,
                         allow_archived=True,
-                        owner=(
-                            [
-                                EntityLink.std(NamedEntityTag.PERSON.value, p.ref_id)
-                                for p in all_persons
-                            ]
-                            if all_persons
-                            else []
-                        ),
+                        owner=[
+                            EntityLink.std(NamedEntityTag.PERSON.value, p.ref_id)
+                            for p in all_persons
+                        ],
                     )
                     person_contact_ref_id_by_person_ref_id = {
                         link.owner.ref_id: link.contacts_ref_ids[0]
                         for link in all_person_contact_links
-                        if len(link.contacts_ref_ids) > 0
                     }
                     all_person_contacts = await uow.get_for(Contact).find_all_generic(
                         parent_ref_id=contact_domain.ref_id,
                         allow_archived=True,
-                        ref_id=(
-                            list(person_contact_ref_id_by_person_ref_id.values())
-                            if person_contact_ref_id_by_person_ref_id
-                            else NoFilter()
-                        ),
+                        ref_id=list(person_contact_ref_id_by_person_ref_id.values()),
                     )
                     all_person_contacts_by_ref_id = {
                         contact.ref_id: contact for contact in all_person_contacts
@@ -643,7 +635,6 @@ class GenService:
                             contact_ref_id
                         ].name
                         for person_ref_id, contact_ref_id in person_contact_ref_id_by_person_ref_id.items()
-                        if contact_ref_id in all_person_contacts_by_ref_id
                     }
 
                     all_catch_up_inbox_tasks = await uow.get_for(
@@ -662,7 +653,8 @@ class GenService:
                     )
                     all_occasions = await crown_entity_reader.find_all_entities(
                         Occasion,
-                        person_ref_id=[p.ref_id for p in all_persons] or NoFilter(),
+                        # Only those of the persons found, none for none.
+                        person_ref_id=[p.ref_id for p in all_persons],
                         allow_archived=False,
                     )
                     all_occasion_inbox_tasks = await uow.get_for(
@@ -706,13 +698,9 @@ class GenService:
                 for person in all_persons:
                     if person.catch_up_params is None:
                         continue
-                    person_contact_name = person_contact_name_by_person_ref_id.get(
+                    person_contact_name = person_contact_name_by_person_ref_id[
                         person.ref_id
-                    )
-                    if person_contact_name is None:
-                        continue
-
-                    # MyPy not smart enough to infer that if (not A and not B) then (A or B)
+                    ]
 
                     gen_log_entry = await self._generate_catch_up_inbox_tasks_for_person(
                         ctx,
@@ -745,11 +733,9 @@ class GenService:
 
             for occasion in all_occasions:
                 person = all_persons_by_ref_id[occasion.person.ref_id]
-                person_contact_name = person_contact_name_by_person_ref_id.get(
+                person_contact_name = person_contact_name_by_person_ref_id[
                     person.ref_id
-                )
-                if person_contact_name is None:
-                    continue
+                ]
 
                 for idx in range(5):
                     gen_log_entry = await self._generate_time_event_block_for_occasion(

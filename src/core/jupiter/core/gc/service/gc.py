@@ -213,40 +213,26 @@ class GCService:
     ) -> GCLogEntry:
         inbox_task_archive_service = InboxTaskArchiveService()
         todo_task_archive_service = TodoTaskArchiveService()
-        archived_todo_task_ref_ids: set[str] = set()
 
         for inbox_task in inbox_tasks:
             if not inbox_task.status.is_completed:
                 continue
             async with self._domain_storage_engine.get_unit_of_work() as uow:
                 if inbox_task.owner.the_type == NamedEntityTag.TODO_TASK.value:
+                    # A todo has its one task, archived only with it: the todo
+                    # is live, and goes first.
                     reader = AclCrownEntityReader(uow, user.ref_id)
-                    todo_ref_id = inbox_task.owner.ref_id
-                    todo_ref_id_as_str = str(todo_ref_id)
                     todo_task = await reader.load_entity(
-                        TodoTask,
-                        todo_ref_id,
-                        allow_archived=True,
+                        TodoTask, inbox_task.owner.ref_id
                     )
-
-                    # Always make sure the parent todo is archived first.
-                    if (
-                        not todo_task.archived
-                        and todo_ref_id_as_str not in archived_todo_task_ref_ids
-                    ):
-                        todo_task = await todo_task_archive_service.do_it(
-                            ctx,
-                            uow,
-                            progress_reporter,
-                            todo_task,
-                            JupiterArchivalReason.GC,
-                        )
-                        gc_log_entry = gc_log_entry.add_entity(
-                            ctx,
-                            todo_task,
-                        )
-
-                    archived_todo_task_ref_ids.add(todo_ref_id_as_str)
+                    todo_task = await todo_task_archive_service.do_it(
+                        ctx,
+                        uow,
+                        progress_reporter,
+                        todo_task,
+                        JupiterArchivalReason.GC,
+                    )
+                    gc_log_entry = gc_log_entry.add_entity(ctx, todo_task)
                 else:
                     await inbox_task_archive_service.do_it(
                         ctx,

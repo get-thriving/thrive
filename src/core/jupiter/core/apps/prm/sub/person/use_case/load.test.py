@@ -22,6 +22,11 @@ from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,
 )
 from jupiter.core.common.sub.access.testing.builders import another_user, invite
+from jupiter.core.common.sub.contacts.sub.contact.use_case.archive import (
+    ContactArchiveArgs,
+    ContactArchiveUseCase,
+)
+from jupiter.core.common.sub.contacts.sub.link.root import ContactLinkRepository
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.testing.world import World
 from jupiter.framework.base.entity_id import EntityId
@@ -92,6 +97,28 @@ async def test_an_archived_person_is_loaded_when_asked_with_their_occasions(
 
     assert result.person.archived
     assert [o.archived for o in result.occasions] == [True]
+
+
+async def test_an_archived_person_whose_contact_was_archived_after_loads(
+    world: World,
+) -> None:
+    """The contact is shown, archived."""
+    grace = await a_person(world)
+    await world.execute(PersonArchiveUseCase, PersonArchiveArgs(ref_id=grace.ref_id))
+    async with world.uow() as uow:
+        link = await uow.get(ContactLinkRepository).load_optional_for_owner(
+            person_link(grace)
+        )
+    assert link is not None
+    await world.execute(
+        ContactArchiveUseCase, ContactArchiveArgs(ref_id=link.contacts_ref_ids[0])
+    )
+
+    result = await world.execute(
+        PersonLoadUseCase, _args(grace.ref_id, allow_archived=True)
+    )
+
+    assert result.contact.archived
 
 
 async def test_a_reader_loads_a_shared_person_a_stranger_cannot(world: World) -> None:

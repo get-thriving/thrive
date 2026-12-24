@@ -1,6 +1,7 @@
 """Tests for putting contacts on an entity."""
 
 import pytest
+from jupiter.core.apps.prm.testing.builders import a_person, person_link
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,
@@ -94,4 +95,15 @@ async def test_another_user_cannot_contact_the_users_entities(world: World) -> N
             ContactLinkUpsertUseCase,
             ContactLinkUpsertArgs(owner=chore, contact_names={ContactName("mine")}),
             as_user=other_user,
+        )
+
+
+async def test_a_persons_contact_is_not_changed_here(world: World) -> None:
+    """It changes with the person."""
+    grace = await a_person(world)
+
+    with pytest.raises(InputValidationError, match="changes with the person"):
+        await world.execute(
+            ContactLinkUpsertUseCase,
+            ContactLinkUpsertArgs(owner=person_link(grace), contact_names=set()),
         )

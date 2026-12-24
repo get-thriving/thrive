@@ -19,6 +19,10 @@ from jupiter.core.apps.life_plan.testing.builders import (
     eval_tasks_of,
 )
 from jupiter.core.apps.metrics.testing.builders import a_metric
+from jupiter.core.apps.prm.sub.person.use_case.archive import (
+    PersonArchiveArgs,
+    PersonArchiveUseCase,
+)
 from jupiter.core.apps.prm.testing.builders import (
     a_person,
     an_occasion,
@@ -31,10 +35,6 @@ from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.recurring_task_skip_rule import RecurringTaskSkipRule
-from jupiter.core.common.sub.contacts.sub.link.use_case.upsert import (
-    ContactLinkUpsertArgs,
-    ContactLinkUpsertUseCase,
-)
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.inbox_tasks.service.remove import InboxTaskRemoveService
 from jupiter.core.common.sub.inbox_tasks.testing.builders import a_todo_task
@@ -499,21 +499,23 @@ async def test_a_person_and_their_occasion_are_redone_only_when_asked(
     assert len(redone.entity_updated_records) > 2
 
 
-async def test_a_person_without_a_contact_gets_nothing(world: World) -> None:
-    """Neither a catch up nor the tasks of their occasions."""
-    person = await a_person(world, catch_up_period=RecurringTaskPeriod.WEEKLY)
-    await an_occasion(world, person, day=20, month=6)
-    await world.execute(
-        ContactLinkUpsertUseCase,
-        ContactLinkUpsertArgs(owner=person_link(person), contact_names=set()),
-    )
-    for task in await person_tasks_of(world, person_link(person)):
+async def test_a_filter_of_persons_who_are_gone_gets_nothing(world: World) -> None:
+    """Not even for the other persons' occasions."""
+    gone = await a_person(world, "Ada Lovelace")
+    await world.execute(PersonArchiveUseCase, PersonArchiveArgs(ref_id=gone.ref_id))
+    grace = await a_person(world)
+    await an_occasion(world, grace, day=20, month=6)
+    for task in await person_tasks_of(world, person_link(grace)):
         await _drop(world, task)
 
-    entry = await _gen(world, SyncTarget.PERSONS, gen_even_if_not_modified=True)
+    entry = await _gen(
+        world,
+        SyncTarget.PERSONS,
+        gen_even_if_not_modified=True,
+        filter_person_ref_ids=[gone.ref_id],
+    )
 
-    assert await person_tasks_of(world, person_link(person)) == []
-    assert entry.entity_created_records == []
+    assert entry.entity_created_records == entry.entity_updated_records == []
 
 
 async def test_a_plan_made_by_hand_is_left_to_its_maker(world: World) -> None:

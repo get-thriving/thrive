@@ -8,8 +8,6 @@ from jupiter.core.apps.chores.root import Chore
 from jupiter.core.apps.chores.sub.stack.root import ChoreStack
 from jupiter.core.apps.habits.sub.habit.root import Habit
 from jupiter.core.apps.habits.sub.stack.root import HabitStack
-from jupiter.core.apps.prm.root import PRM
-from jupiter.core.apps.prm.sub.person.root import Person
 from jupiter.core.apps.prm.sub.person.sub.occasion.root import Occasion
 from jupiter.core.apps.schedule.domain import ScheduleDomain
 from jupiter.core.apps.schedule.sub.event_full_days.root import ScheduleEventFullDays
@@ -24,7 +22,6 @@ from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.access.sub.status.service.owner_user_ref_ids_for_entities import (
     OwnerUserRefIdsForEntitiesService,
 )
-from jupiter.core.common.sub.contacts.root import ContactDomain
 from jupiter.core.common.sub.contacts.sub.contact.root import Contact
 from jupiter.core.common.sub.contacts.sub.link.root import ContactLink
 from jupiter.core.common.sub.inbox_tasks.root import (
@@ -893,77 +890,43 @@ class CalendarLoadForDateAndPeriodService:
             for te in time_events_full_days
             if te.owner.the_type == NamedEntityTag.OCCASION.value
         }
-        persons = []
-        persons_by_ref_id: dict[EntityId, Person] = {}
-        occasions = []
-        contact_domain = None
-        contact_links_by_person: dict[EntityId, ContactLink] = {}
-        if len(time_events_full_days_for_occasions) > 0:
-            prm = await uow.get_for(PRM).load_by_parent(
-                workspace.ref_id,
-            )
-            persons = await uow.get_for(Person).find_all(
-                parent_ref_id=prm.ref_id,
-                allow_archived=True,
-            )
+        # The blocks are live, so their occasions and persons are: archiving
+        # either archives its blocks. A live person has its one live contact.
+        occasions = await uow.get_for(Occasion).find_all_generic(
+            parent_ref_id=None,
+            allow_archived=False,
+            ref_id=list(time_events_full_days_for_occasions.keys()),
+        )
+        contact_links = await uow.get_for(ContactLink).find_all_generic(
+            parent_ref_id=None,
+            allow_archived=False,
+            owner=[
+                EntityLink.std(NamedEntityTag.PERSON.value, o.person.ref_id)
+                for o in occasions
+            ],
+        )
+        contact_ref_id_by_person_ref_id = {
+            link.owner.ref_id: link.contacts_ref_ids[0] for link in contact_links
+        }
+        occasion_contacts = await uow.get_for(Contact).find_all_generic(
+            parent_ref_id=None,
+            allow_archived=False,
+            ref_id=list(set(contact_ref_id_by_person_ref_id.values())),
+        )
+        contacts_by_ref_id = {c.ref_id: c for c in occasion_contacts}
 
-            persons_by_ref_id = {p.ref_id: p for p in persons}
-            occasions = await uow.get_for(Occasion).find_all_generic(
-                parent_ref_id=None,
-                allow_archived=True,
-                ref_id=list(time_events_full_days_for_occasions.keys()),
-            )
-
-            # Load contact domain and links for persons
-            contact_domain = await uow.get_for(ContactDomain).load_by_parent(
-                workspace.ref_id,
-            )
-            contact_links = await uow.get_for(ContactLink).find_all_generic(
-                parent_ref_id=contact_domain.ref_id,
-                allow_archived=False,
-                owner=[
-                    EntityLink.std(NamedEntityTag.PERSON.value, p.ref_id)
-                    for p in persons
+        person_occasion_entries = [
+            PersonOccasionEntry(
+                contact=contacts_by_ref_id[
+                    contact_ref_id_by_person_ref_id[occasion.person.ref_id]
+                ],
+                occasion=occasion,
+                occasion_time_event=time_events_full_days_for_occasions[
+                    occasion.ref_id
                 ],
             )
-            for link in contact_links:
-                contact_links_by_person[link.owner.ref_id] = link
-
-        occasion_contact_ref_ids: list[EntityId] = []
-        for occasion in occasions:
-            person = persons_by_ref_id[occasion.person.ref_id]
-            contact_link = contact_links_by_person.get(person.ref_id)
-            if contact_link and contact_link.contacts_ref_ids:
-                # Use the first contact associated with this person
-                # In a real scenario, you might want a more sophisticated selection
-                occasion_contact_ref_ids.append(contact_link.contacts_ref_ids[0])
-        contacts_by_ref_id: dict[EntityId, Contact] = {}
-        if occasion_contact_ref_ids:
-            occasion_contacts = await uow.get_for(Contact).find_all_generic(
-                parent_ref_id=None,
-                allow_archived=False,
-                ref_id=list(set(occasion_contact_ref_ids)),
-            )
-            contacts_by_ref_id = {c.ref_id: c for c in occasion_contacts}
-
-        person_occasion_entries = []
-        for occasion in occasions:
-            person = persons_by_ref_id[occasion.person.ref_id]
-            contact_link = contact_links_by_person.get(person.ref_id)
-            if contact_link and contact_link.contacts_ref_ids:
-                contact_ref_id = contact_link.contacts_ref_ids[0]
-                # A live link is to a live contact: one tied to a person can't be
-                # archived, and archiving the person archives both.
-                contact = contacts_by_ref_id[contact_ref_id]
-                person_occasion_entries.append(
-                    PersonOccasionEntry(
-                        contact=contact,
-                        occasion=occasion,
-                        occasion_time_event=time_events_full_days_for_occasions[
-                            occasion.ref_id
-                        ],
-                    )
-                )
+            for occasion in occasions
+        ]
 
         time_event_full_days_for_vacations: dict[EntityId, TimeEventFullDaysBlock] = {
             te.owner.ref_id: te

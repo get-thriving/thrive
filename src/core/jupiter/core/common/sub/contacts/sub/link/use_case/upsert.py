@@ -16,7 +16,9 @@ from jupiter.core.leaf_support_entity_support import (
     JupiterUpsertLeafSupportEntityArgs,
     JupiterUpsertLeafSupportEntityUseCase,
 )
+from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.entity_link import EntityLink
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.use_case import mutation_use_case
@@ -58,6 +60,11 @@ class ContactLinkUpsertUseCase(
         args: ContactLinkUpsertArgs,
     ) -> ContactLinkUpsertResult:
         """Execute the command's action."""
+        if args.owner.the_type == NamedEntityTag.PERSON.value:
+            # A person is shown by its one contact, made with it.
+            raise InputValidationError(
+                "A person's contact changes with the person, not here"
+            )
         # Contacts are a per-workspace namespace: only the entity owner may
         # assign them, and only to entities in this workspace.
         await self.check_owner_and_find_workspace(

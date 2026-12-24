@@ -26,6 +26,7 @@ from jupiter.core.apps.time_plans.use_case.create import (
     TimePlanCreateArgs,
     TimePlanCreateUseCase,
 )
+from jupiter.core.common.recurring_task_due_at_day import RecurringTaskDueAtDay
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.testing.builders import another_user, invite
@@ -200,3 +201,51 @@ async def test_only_daily_or_weekly_plans_take_habits(world: World) -> None:
             HabitCreateUseCase,
             habit_create_args(time_plan_ref_id=monthly.new_time_plan.ref_id),
         )
+
+
+@pytest.mark.parametrize("field", ["chapter_ref_id", "goal_ref_id"])
+async def test_a_chapter_or_goal_needs_the_life_plan_feature(
+    world: World, field: str
+) -> None:
+    """Like an aspect."""
+    await world.set_workspace_feature(WorkspaceFeature.LIFE_PLAN, False)
+
+    with pytest.raises(UnavailableForContextError):
+        await world.execute(
+            HabitCreateUseCase, habit_create_args(**{field: EntityId("1")})
+        )
+
+
+async def test_a_task_outside_the_plan_is_left_out_of_it(world: World) -> None:
+    """A day's plan on Monday has none of a week's task for the weekend."""
+    monday = await world.execute(
+        TimePlanCreateUseCase,
+        TimePlanCreateArgs(
+            right_now=world.time.get_current_date(), period=RecurringTaskPeriod.DAILY
+        ),
+    )
+    weekly = RecurringTaskPeriod.WEEKLY
+
+    result = await world.execute(
+        HabitCreateUseCase,
+        habit_create_args(
+            time_plan_ref_id=monday.new_time_plan.ref_id,
+            time_plan_activity_kind=TimePlanActivityKind.FINISH,
+            time_plan_activity_feasability=TimePlanActivityFeasability.MUST_DO,
+            actionable_from_day=RecurringTaskDueAtDay.build(weekly, 6),
+            due_at_day=RecurringTaskDueAtDay.build(weekly, 7),
+        ),
+    )
+
+    async with world.uow() as uow:
+        activities = await uow.get_for(TimePlanActivity).find_all(
+            monday.new_time_plan.ref_id
+        )
+        [task] = await uow.get_for(InboxTask).find_all_generic(
+            parent_ref_id=None,
+            allow_archived=False,
+            owner=EntityLink.std(NamedEntityTag.HABIT.value, result.new_habit.ref_id),
+        )
+    assert task.actionable_date is not None
+    assert task.actionable_date.day == 20
+    assert [it.target.the_type for it in activities] == [NamedEntityTag.HABIT.value]

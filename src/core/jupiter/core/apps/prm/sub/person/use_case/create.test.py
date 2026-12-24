@@ -1,6 +1,10 @@
 """Tests for creating a person."""
 
 import pytest
+from jupiter.core.apps.prm.sub.circle.use_case.archive import (
+    CircleArchiveArgs,
+    CircleArchiveUseCase,
+)
 from jupiter.core.apps.prm.testing.builders import (
     a_circle,
     a_person,
@@ -81,3 +85,14 @@ async def test_the_prm_must_be_on(world: World) -> None:
 
     with pytest.raises(UnavailableForContextError):
         await a_person(world)
+
+
+async def test_a_person_cannot_go_in_an_archived_circle(world: World) -> None:
+    """Only in a live one."""
+    old_friends = await a_circle(world, "Old friends")
+    await world.execute(
+        CircleArchiveUseCase, CircleArchiveArgs(ref_id=old_friends.ref_id)
+    )
+
+    with pytest.raises(InputValidationError, match="circles do not exist"):
+        await a_person(world, circles=[old_friends])

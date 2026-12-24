@@ -36,7 +36,6 @@ from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.base.timestamp import Timestamp
-from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.update_action import UpdateAction
@@ -111,11 +110,10 @@ class OccasionUpdateUseCase(
         contact_link = await uow.get(ContactLinkRepository).load_optional_for_owner(
             EntityLink.std(NamedEntityTag.PERSON.value, person.ref_id),
         )
-        if contact_link is None or len(contact_link.contacts_ref_ids) == 0:
-            raise InputValidationError("Person does not have a linked contact")
-        contact = await uow.get_for(Contact).load_by_id(
-            contact_link.contacts_ref_ids[0]
-        )
+        # A person has its one contact, made with it and kept with it.
+        assert contact_link is not None
+        [contact_ref_id] = contact_link.contacts_ref_ids
+        contact = await uow.get_for(Contact).load_by_id(contact_ref_id)
 
         person_occasion_tasks = await uow.get(
             InboxTaskRepository

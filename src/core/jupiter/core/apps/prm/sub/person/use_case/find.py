@@ -37,7 +37,6 @@ from jupiter.core.users.root import UserRepository
 from jupiter.core.users.user_light import UserLight
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
-from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.use_case import (
     readonly_use_case,
@@ -135,18 +134,9 @@ class PersonFindUseCase(
         contact_link_by_person_ref_id = {
             link.owner.ref_id: link for link in contact_links
         }
-        contact_ref_ids = [
-            link.contacts_ref_ids[0]
-            for link in contact_links
-            if len(link.contacts_ref_ids) > 0
-        ]
-        contacts = (
-            await uow.get_for(Contact).find_all_generic(
-                allow_archived=True,
-                ref_id=contact_ref_ids,
-            )
-            if contact_ref_ids
-            else []
+        contacts = await uow.get_for(Contact).find_all_generic(
+            allow_archived=True,
+            ref_id=[rid for link in contact_links for rid in link.contacts_ref_ids],
         )
         contacts_by_ref_id = {contact.ref_id: contact for contact in contacts}
 
@@ -268,18 +258,8 @@ class PersonFindUseCase(
 
         entries: list[PersonFindResultEntry] = []
         for p in persons:
-            if p.ref_id not in contact_link_by_person_ref_id:
-                raise InputValidationError(
-                    f"Person #{p.ref_id} does not have a linked contact"
-                )
-            contact_link = contact_link_by_person_ref_id[p.ref_id]
-            if len(contact_link.contacts_ref_ids) == 0:
-                raise InputValidationError(f"Person #{p.ref_id} contact link is empty")
-            contact_ref_id = contact_link.contacts_ref_ids[0]
-            if contact_ref_id not in contacts_by_ref_id:
-                raise InputValidationError(
-                    f"Person #{p.ref_id} linked contact could not be loaded"
-                )
+            # A person has its one contact, made with it and kept with it.
+            [contact_ref_id] = contact_link_by_person_ref_id[p.ref_id].contacts_ref_ids
 
             entries.append(
                 PersonFindResultEntry(

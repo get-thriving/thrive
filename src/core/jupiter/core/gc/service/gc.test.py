@@ -7,6 +7,7 @@ from jupiter.core.apps.todo.root import TodoTask
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.inbox_tasks.status import InboxTaskStatus
 from jupiter.core.common.sub.inbox_tasks.testing.builders import (
+    a_big_plan_task,
     a_todo_task,
     inbox_task_collection_ref_id,
     put_task_in_status,
@@ -100,8 +101,22 @@ async def test_push_tasks_go_once_their_inbox_tasks_are_finished(world: World) -
     finished = await a_slack_task(world, "Can you review the plan?")
     waiting = await a_slack_task(world, "Can you review the budget?")
     email = await an_email_task(world)
+    waiting_email = await an_email_task(world, "Dinner on Saturday?")
     [first] = await inbox_tasks_of(world, finished)
     async with world.uow() as uow:
+        second_email = await uow.get_for(InboxTask).create(
+            InboxTask.new_inbox_task_for_email_task(
+                world.domain_context(),
+                inbox_task_collection_ref_id=await inbox_task_collection_ref_id(world),
+                email_task_ref_id=email.ref_id,
+                from_address=email.from_address,
+                from_name=email.from_name,
+                to_address=email.to_address,
+                subject=email.subject,
+                body=email.body,
+                generation_extra_info=email.generation_extra_info,
+            )
+        )
         second = await uow.get_for(InboxTask).create(
             InboxTask.new_inbox_task_for_slack_task(
                 world.domain_context(),
@@ -113,7 +128,7 @@ async def test_push_tasks_go_once_their_inbox_tasks_are_finished(world: World) -
                 generation_extra_info=finished.generation_extra_info,
             )
         )
-    for task in (first, second, *await inbox_tasks_of(world, email)):
+    for task in (first, second, second_email, *await inbox_tasks_of(world, email)):
         await put_task_in_status(world, task, InboxTaskStatus.DONE)
 
     entry = await _gc(world, SyncTarget.SLACK_TASKS, SyncTarget.EMAIL_TASKS)
@@ -121,11 +136,38 @@ async def test_push_tasks_go_once_their_inbox_tasks_are_finished(world: World) -
     assert await _archived(world, SlackTask, finished.ref_id)
     assert not await _archived(world, SlackTask, waiting.ref_id)
     assert await _archived(world, EmailTask, email.ref_id)
+    assert not await _archived(world, EmailTask, waiting_email.ref_id)
     assert all(t.archived for t in await inbox_tasks_of(world, finished))
     # Ids are only unique for a type of entity.
     records = [(r.entity_tag, r.ref_id) for r in entry.entity_records]
     other = NamedEntityTag.from_inbox_task()
     assert records.count((NamedEntityTag.SLACK_TASK, finished.ref_id)) == 1
     assert records.count((NamedEntityTag.EMAIL_TASK, email.ref_id)) == 1
+    assert (NamedEntityTag.EMAIL_TASK, waiting_email.ref_id) not in records
     assert records.count((other, first.ref_id)) == 1
     assert records.count((other, second.ref_id)) == 1
+
+
+async def test_a_done_task_of_anything_else_is_archived_alone(world: World) -> None:
+    """A big plan's task goes, the big plan stays."""
+    big_plan = await a_big_plan(world)
+    task = await a_big_plan_task(world, big_plan)
+    await put_task_in_status(world, task, InboxTaskStatus.DONE)
+
+    entry = await _gc(world, SyncTarget.TODO_TASKS)
+
+    assert await _archived(world, InboxTask, task.ref_id)
+    assert not await _archived(world, BigPlan, big_plan.ref_id)
+    assert [r.ref_id for r in entry.entity_records] == [task.ref_id]
+
+
+async def test_a_done_big_plan_goes_with_its_tasks(world: World) -> None:
+    """Each logged."""
+    big_plan = await a_big_plan(world)
+    task = await a_big_plan_task(world, big_plan)
+    await put_in_status(world, big_plan, BigPlanStatus.DONE)
+
+    entry = await _gc(world, SyncTarget.BIG_PLANS)
+
+    assert await _archived(world, InboxTask, task.ref_id)
+    assert {r.ref_id for r in entry.entity_records} == {big_plan.ref_id, task.ref_id}

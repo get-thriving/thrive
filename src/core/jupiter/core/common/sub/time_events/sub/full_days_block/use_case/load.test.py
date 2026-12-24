@@ -8,17 +8,12 @@ from jupiter.core.apps.prm.testing.builders import (
     a_person,
     an_occasion,
     occasion_link,
-    person_link,
     regen,
 )
 from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,
-)
-from jupiter.core.common.sub.contacts.sub.link.use_case.upsert import (
-    ContactLinkUpsertArgs,
-    ContactLinkUpsertUseCase,
 )
 from jupiter.core.common.sub.locations.testing.builders import a_vacation
 from jupiter.core.common.sub.time_events.sub.full_days_block.root import (
@@ -118,26 +113,16 @@ async def _load_block_of(world: World, owner: EntityLink) -> Any:
 async def test_an_occasion_comes_with_its_person_and_their_contact(
     world: World,
 ) -> None:
-    """Or with no contact, for a person who has none."""
+    """The person it is of, and the contact the person is shown by."""
     grace = await a_person(world)
     birthday = await an_occasion(world, grace)
-    ada = await a_person(world, "Ada Lovelace")
-    ada_birthday = await an_occasion(world, ada)
     await regen(world, grace)
-    await regen(world, ada)
-    await world.execute(
-        ContactLinkUpsertUseCase,
-        ContactLinkUpsertArgs(owner=person_link(ada), contact_names=set()),
-    )
 
-    for_grace = await _load_block_of(world, occasion_link(birthday))
-    for_ada = await _load_block_of(world, occasion_link(ada_birthday))
+    result = await _load_block_of(world, occasion_link(birthday))
 
-    assert for_grace.occasion.ref_id == birthday.ref_id
-    assert for_grace.person.ref_id == grace.ref_id
-    assert str(for_grace.contact.name) == "Grace Hopper"
-    assert for_ada.person.ref_id == ada.ref_id
-    assert for_ada.contact is None
+    assert result.occasion.ref_id == birthday.ref_id
+    assert result.person.ref_id == grace.ref_id
+    assert str(result.contact.name) == "Grace Hopper"
 
 
 async def test_a_milestone_comes_with_its_big_plan(world: World) -> None:

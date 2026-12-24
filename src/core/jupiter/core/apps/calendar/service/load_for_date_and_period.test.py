@@ -24,7 +24,6 @@ from jupiter.core.apps.habits.testing.builders import (
     plan_habits,
     tasks_of,
 )
-from jupiter.core.apps.prm.sub.person.sub.occasion.root import Occasion
 from jupiter.core.apps.schedule.domain import ScheduleDomain
 from jupiter.core.apps.schedule.sub.stream.root import ScheduleStream
 from jupiter.core.apps.time_plans.testing.builders import (
@@ -35,10 +34,6 @@ from jupiter.core.apps.time_plans.testing.builders import (
 )
 from jupiter.core.common import schedules
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.common.sub.contacts.sub.link.use_case.upsert import (
-    ContactLinkUpsertArgs,
-    ContactLinkUpsertUseCase,
-)
 from jupiter.core.common.sub.inbox_tasks.testing.builders import a_big_plan
 from jupiter.core.common.sub.locations.sub.link.use_case.upsert import (
     LocationLinkUpsertArgs,
@@ -403,24 +398,3 @@ async def test_the_stats_of_a_stream_with_no_events_are_nothing(world: World) ->
         day.schedule_event_full_days_cnt == day.schedule_event_in_day_cnt == 0
         for day in stats.per_subperiod
     )
-
-
-async def test_the_occasion_of_a_person_without_a_contact_is_not_shown(
-    world: World,
-) -> None:
-    """There's no one to name it after."""
-    week = await a_full_week(world)
-    async with world.uow() as uow:
-        occasion = await uow.get_for(Occasion).load_by_id(week.occasion_ref_id)
-    await world.execute(
-        ContactLinkUpsertUseCase,
-        ContactLinkUpsertArgs(
-            owner=EntityLink.std(NamedEntityTag.PERSON.value, occasion.person.ref_id),
-            contact_names=set(),
-        ),
-    )
-
-    result = await _load(world, week)
-
-    assert result.entries is not None
-    assert result.entries.person_occasion_entries == []

@@ -109,13 +109,15 @@ class TimeEventFullDaysBlockLoadUseCase(
                 occasion.person.ref_id,
                 allow_archived=allow_archived,
             )
+            # A person has its one contact, made with it and kept with it.
             contact_link = await uow.get(ContactLinkRepository).load_optional_for_owner(
                 EntityLink.std(NamedEntityTag.PERSON.value, person.ref_id),
             )
-            if contact_link is not None and len(contact_link.contacts_ref_ids) > 0:
-                contact = await uow.get_for(Contact).load_by_id(
-                    contact_link.contacts_ref_ids[0]
-                )
+            assert contact_link is not None
+            [contact_ref_id] = contact_link.contacts_ref_ids
+            contact = await uow.get_for(Contact).load_by_id(
+                contact_ref_id, allow_archived=True
+            )
 
         vacation = None
         if full_days_block.owner.the_type == NamedEntityTag.VACATION.value:

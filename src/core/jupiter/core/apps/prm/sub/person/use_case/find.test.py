@@ -17,13 +17,13 @@ from jupiter.core.apps.prm.testing.builders import (
     regen,
 )
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
+from jupiter.core.common.sub.access.access_level import AccessLevel
+from jupiter.core.common.sub.access.testing.builders import another_user, invite
 from jupiter.core.common.sub.contacts.sub.contact.use_case.archive import (
     ContactArchiveArgs,
     ContactArchiveUseCase,
 )
 from jupiter.core.common.sub.contacts.sub.link.root import ContactLink
-from jupiter.core.common.sub.access.access_level import AccessLevel
-from jupiter.core.common.sub.access.testing.builders import another_user, invite
 from jupiter.core.testing.hanging_off import dress_up
 from jupiter.core.testing.world import World
 from jupiter.framework.base.entity_id import EntityId
@@ -146,3 +146,26 @@ async def test_an_archived_person_whose_contact_was_archived_after_is_found(
 
     (entry,) = result.entries
     assert entry.contact.archived
+
+
+async def test_no_persons_are_found_in_an_empty_prm(world: World) -> None:
+    """Nothing else is looked for."""
+    assert (await _find(world, everything=True)).entries == []
+
+
+async def test_a_person_comes_with_their_note_and_only_their_circles(
+    world: World,
+) -> None:
+    """Not those of the persons left out by the filter."""
+    friends = await a_circle(world)
+    family = await a_circle(world, "Family")
+    grace = await a_person(world, circles=[friends])
+    await a_person(world, "Alan Turing", circles=[friends, family])
+    await dress_up(world, person_link(grace), contact=False, location=False)
+
+    [entry] = (
+        await _find(world, everything=True, filter_person_ref_ids=[grace.ref_id])
+    ).entries
+
+    assert entry.circle_ref_ids == [friends.ref_id]
+    assert entry.note is not None

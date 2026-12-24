@@ -31,10 +31,6 @@ from jupiter.core.common.sub.access.sub.status.root import (
 from jupiter.core.common.sub.access.testing.builders import another_user, invite
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
 from jupiter.core.common.sub.contacts.sub.contact.root import ContactAlreadyExistsError
-from jupiter.core.common.sub.contacts.sub.link.use_case.upsert import (
-    ContactLinkUpsertArgs,
-    ContactLinkUpsertUseCase,
-)
 from jupiter.core.common.sub.contacts.testing.builders import create_contact
 from jupiter.core.common.sub.inbox_tasks.testing.builders import (
     inbox_task_collection_ref_id,
@@ -240,18 +236,6 @@ async def test_a_yearly_catch_up_takes_a_month(world: World) -> None:
     assert params.difficulty == Difficulty.EASY
     assert params.actionable_from_month == RecurringTaskDueAtMonth(2)
     assert params.due_at_month == RecurringTaskDueAtMonth(3)
-
-
-async def test_a_person_without_a_contact_cannot_be_updated(world: World) -> None:
-    """There is no name to change."""
-    grace = await a_person(world)
-    await world.execute(
-        ContactLinkUpsertUseCase,
-        ContactLinkUpsertArgs(owner=person_link(grace), contact_names=set()),
-    )
-
-    with pytest.raises(InputValidationError, match="does not have a linked contact"):
-        await _update(world, grace.ref_id, name=ContactName("Grace Murray"))
 
 
 async def test_circles_are_left_or_all_dropped(world: World) -> None:
