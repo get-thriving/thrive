@@ -4,6 +4,7 @@ import hashlib
 from types import SimpleNamespace
 from typing import Any, cast
 
+import pytest
 from algoliasearch.search.client import SearchClient
 from algoliasearch.search.models.hit import Hit
 from jupiter.core.common.sub.locations.sub.location.gps import GpsCoordinates
@@ -389,3 +390,17 @@ async def test_the_index_of_a_workspace_is_dropped_for_the_instance() -> None:
 def test_a_filter_value_is_quoted() -> None:
     """With its quotes and backslashes escaped."""
     assert AlgoliaSearchRepository._quote_filter_value('a"b\\c') == '"a\\"b\\\\c"'
+
+
+@pytest.mark.parametrize(
+    "hit",
+    [
+        {},
+        {"_snippetResult": "name"},
+        {"_snippetResult": {"name": ["a", "b"]}},
+        {"_snippetResult": {"name": {"value": 3}}},
+    ],
+)
+def test_a_snippet_of_another_shape_is_blank(hit: dict[str, Any]) -> None:
+    """Algolia gives a list for a list, and nothing for what it did not snip."""
+    assert _repository(_FakeAlgolia())._snippet_text(hit, "name") == ""

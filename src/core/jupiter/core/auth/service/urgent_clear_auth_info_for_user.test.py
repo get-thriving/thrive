@@ -1,86 +1,100 @@
 """Tests for revoking the Apple token of a user whose account closes."""
 
-import asyncio
-from types import SimpleNamespace
-from typing import Any
+import logging
 
+import pytest
 from jupiter.core.auth.service.urgent_clear_auth_info_for_user import (
     UrgentClearAuthInfoForUser,
 )
-from jupiter.core.testing.domain_context import make_domain_context
-from jupiter.core.users.testing.builders import local_user
-from jupiter.framework.base.entity_id import EntityId
+from jupiter.core.auth.sub.apple.root import AuthApple
+from jupiter.core.auth.testing.builders import (
+    apple_refresh_token_plain,
+    link_apple,
+    link_google,
+)
+from jupiter.core.auth.testing.fake_apple_oauth_client import FakeAppleOauthClient
+from jupiter.core.testing.world import World
 
-# What the Apple doubles hold before the revoke, and what stands in for it after.
-_STORED = "stored-by-the-test"
-_CLEARED = "cleared-by-the-test"
-
-
-class _Apple:
-    def __init__(self, fails: bool) -> None:
-        self.fails = fails
-        self.revoked: list[str] = []
-
-    async def revoke_refresh_token(self, token: str) -> None:
-        if self.fails:
-            raise RuntimeError("apple is down")
-        self.revoked.append(token)
-
-    def cleared_refresh_token(self) -> str:
-        return _CLEARED
+_STORED = "t-stored"
 
 
-class _AuthApple:
-    def __init__(self) -> None:
-        self.refresh_token = _STORED
-        self.refresh_token_expired = False
-
-    def revoke_refresh_token(self, ctx: Any, cleared: str) -> "_AuthApple":
-        revoked = _AuthApple()
-        revoked.refresh_token = cleared
-        revoked.refresh_token_expired = True
-        return revoked
-
-
-class _AuthAppleRepo:
-    def __init__(self, auth_apple: _AuthApple) -> None:
-        self.auth_apple = auth_apple
-
-    async def load_by_parent(self, parent_ref_id: EntityId) -> _AuthApple:
-        return self.auth_apple
-
-    async def save(self, auth_apple: _AuthApple) -> None:
-        self.auth_apple = auth_apple
-
-
-def _revoke(apple: _Apple) -> _AuthApple:
-    repo = _AuthAppleRepo(_AuthApple())
-    uow = SimpleNamespace(get_for=lambda _entity: repo)
-    asyncio.run(
-        UrgentClearAuthInfoForUser(apple).revoke_apple_refresh_token(  # type: ignore[arg-type]
-            uow,  # type: ignore[arg-type]
-            make_domain_context(),
-            local_user("1"),
+async def _clear(world: World, client: FakeAppleOauthClient | None) -> None:
+    async with world.uow() as uow:
+        await UrgentClearAuthInfoForUser(client).do_it(
+            uow, world.domain_context(), await world.user()
         )
-    )
-    return repo.auth_apple
+
+
+async def _auth(world: World) -> AuthApple:
+    async with world.uow() as uow:
+        return await uow.get_for(AuthApple).load_by_parent(world.user_ref_id)
 
 
 # The Apple token is only dropped once Apple has revoked it.
-def test_accepted_revoke_clears_the_token() -> None:
+async def test_accepted_revoke_clears_the_token(world: World) -> None:
     """Apple took it, so ours goes."""
-    apple = _Apple(fails=False)
+    client = FakeAppleOauthClient()
+    await link_apple(world, refresh_token=_STORED)
 
-    auth_apple = _revoke(apple)
+    await _clear(world, client)
 
-    assert apple.revoked == [_STORED]
-    assert auth_apple.refresh_token == _CLEARED
-    assert auth_apple.refresh_token_expired
+    auth = await _auth(world)
+    assert client.revoked_at_apple == [_STORED]
+    assert apple_refresh_token_plain(auth.refresh_token) == apple_refresh_token_plain(
+        client.cleared_refresh_token()
+    )
+    assert auth.refresh_token_expired
 
 
-def test_failed_revoke_keeps_the_token_to_try_again() -> None:
+async def test_failed_revoke_keeps_the_token_to_try_again(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
     """Apple didn't, so the cron has something to retry with."""
-    auth_apple = _revoke(_Apple(fails=True))
+    client = FakeAppleOauthClient()
+    client.broken.add(_STORED)
+    await link_apple(world, refresh_token=_STORED)
 
-    assert auth_apple.refresh_token == _STORED
-    assert not auth_apple.refresh_token_expired
+    with caplog.at_level(logging.ERROR):
+        await _clear(world, client)
+
+    auth = await _auth(world)
+    assert apple_refresh_token_plain(auth.refresh_token) == _STORED
+    assert not auth.refresh_token_expired
+    assert "Apple token revoke failed" in caplog.text
+
+
+async def test_an_expired_token_is_not_sent_to_apple(world: World) -> None:
+    """Apple no longer knows it."""
+    client = FakeAppleOauthClient()
+    linked = await link_apple(world, refresh_token=_STORED)
+    async with world.uow() as uow:
+        await uow.get_for(AuthApple).save(
+            linked.expire_refresh_token(world.domain_context())
+        )
+
+    await _clear(world, client)
+
+    assert client.revoked_at_apple == []
+
+
+async def test_without_apple_set_up_the_token_is_kept_and_logged(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    """When Apple was turned off after people linked it: one to look into."""
+    await link_apple(world, refresh_token=_STORED)
+
+    with caplog.at_level(logging.ERROR):
+        await _clear(world, None)
+
+    assert not (await _auth(world)).refresh_token_expired
+    assert "Apple OAuth client is not configured" in caplog.text
+
+
+async def test_nothing_is_sent_for_a_user_without_apple(world: World) -> None:
+    """Google and local accounts have nothing to revoke."""
+    client = FakeAppleOauthClient()
+    await link_google(world)
+
+    await _clear(world, client)
+
+    assert client.revoked_at_apple == []

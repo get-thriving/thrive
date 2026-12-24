@@ -1,7 +1,7 @@
 """Module for working with schedules."""
 
 import abc
-from typing import cast
+from typing import assert_never, cast
 
 from jupiter.core.common.recurring_task_due_at_day import RecurringTaskDueAtDay
 from jupiter.core.common.recurring_task_due_at_month import (
@@ -45,26 +45,6 @@ class Schedule(abc.ABC):
     def year_big(date: Timestamp) -> str:
         """Get the last two digits (decade and year) from a date."""
         return date.value.format("YYYY")
-
-    @staticmethod
-    def month_to_quarter_num(date: Date) -> int:
-        """Map a date to one of the four quarters from the year."""
-        month_to_quarter_num = {
-            1: 1,
-            2: 1,
-            3: 1,
-            4: 2,
-            5: 2,
-            6: 2,
-            7: 3,
-            8: 3,
-            9: 3,
-            10: 4,
-            11: 4,
-            12: 4,
-        }
-
-        return month_to_quarter_num[date.month]
 
     @staticmethod
     def month_to_quarter(date: Timestamp) -> str:
@@ -483,24 +463,7 @@ class QuarterlySchedule(Schedule):
     def end_day(self) -> ADate:
         """The end day of the interval represented by the scedule block."""
         real_month = self.month_to_quarter_end(self._date)
-        final_end_day = self._correct_end_day(self._date, real_month)
-        return ADate.from_date(
-            Date(
-                self._date.year,
-                real_month,
-                final_end_day,
-            ).end_of("month"),
-        )
-
-    def _correct_end_day(self, date: Date, month: int) -> int:
-        if month == 3:
-            return min(date.day, 31)
-        elif month == 6:
-            return min(date.day, 30)
-        elif month == 9:
-            return min(date.day, 30)
-        else:
-            return date.day
+        return ADate.from_date(Date(self._date.year, real_month, 1).end_of("month"))
 
 
 class YearlySchedule(Schedule):
@@ -641,4 +604,4 @@ def get_schedule(
             due_at_month,
         )
     else:
-        raise Exception(f"Invalid period {period}")
+        assert_never(period)
