@@ -72,11 +72,8 @@ class InboxTaskShow(
             inbox_task_info_text.append(" ")
             inbox_task_info_text.append(eisen_to_rich_text(inbox_task.eisen))
 
-            if inbox_task.difficulty:
-                inbox_task_info_text.append(" ")
-                inbox_task_info_text.append(
-                    difficulty_to_rich_text(inbox_task.difficulty),
-                )
+            inbox_task_info_text.append(" ")
+            inbox_task_info_text.append(difficulty_to_rich_text(inbox_task.difficulty))
 
             # A person is named by its contact; its own name is a placeholder.
             person_name = (

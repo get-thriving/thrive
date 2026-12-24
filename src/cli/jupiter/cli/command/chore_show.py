@@ -56,9 +56,8 @@ class ChoreShow(JupiterLoggedInReadonlyCommand[ChoreFindUseCase, ChoreFindResult
 
             chore_info_text = gen_params_to_rich_text(chore.gen_params)
 
-            if chore.start_at_date:
-                chore_info_text.append(" ")
-                chore_info_text.append(start_date_to_rich_text(chore.start_at_date))
+            chore_info_text.append(" ")
+            chore_info_text.append(start_date_to_rich_text(chore.start_at_date))
 
             if chore.end_at_date:
                 chore_info_text.append(" ")

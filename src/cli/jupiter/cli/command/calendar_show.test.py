@@ -76,3 +76,23 @@ async def test_says_the_buffers_kept_around_an_event(
         "60 minutes with a buffer of 5 minutes before and 20 minutes after for stream"
         in shown
     )
+
+
+async def test_a_month_has_its_stats_but_no_events(
+    world: World, tmp_path: Path
+) -> None:
+    """Only a day or a week lists the events; longer periods are counted."""
+    shown = await run_command(
+        world,
+        tmp_path,
+        CalendarShow,
+        "--right-now",
+        "2026-06-15",
+        "--period",
+        "monthly",
+        "--stats-subperiod",
+        "weekly",
+    )
+
+    assert "Full Days Events" not in shown
+    assert "Stats" in shown

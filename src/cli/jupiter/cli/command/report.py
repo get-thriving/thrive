@@ -85,10 +85,10 @@ class Report(JupiterLoggedInReadonlyCommand[ReportUseCase, ReportResult]):
             if not has_life_plan or breakdown not in breakdowns:
                 continue
             by_tree = rich_tree.add(Text(title))
+            # An aspect or a goal is in the report for its big plans alone.
             for item in items:
                 item_tree = by_tree.add(_id_and_name(item.ref_id, item.name))
-                if has_big_plans:
-                    item_tree.add(_big_plans_tree(item.big_plans_summary))
+                item_tree.add(_big_plans_tree(item.big_plans_summary))
 
         if ReportBreakdown.PERIODS in breakdowns:
             periods_tree = rich_tree.add(Text("⌛ By Periods:"))
