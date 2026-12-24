@@ -31,7 +31,7 @@ async def _turn_off(world: World) -> None:
 async def test_turning_generation_off_archives_what_it_made(world: World) -> None:
     """The generated journals and their writing tasks, not the ones written by hand."""
     [generated] = await generated_journals(world)
-    written = await a_journal(world, "2026-06-01")
+    written = await a_journal(world, "2026-06-22")
 
     await _turn_off(world)
 

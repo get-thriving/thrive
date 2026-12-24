@@ -141,6 +141,8 @@ async def test_a_shared_time_plan_is_found_by_who_it_is_shared_with(
     """With its owner, and without the owner's life plan, which they cannot see."""
     bob = await another_user(world)
     aspect = await an_aspect(world, "Health")
+    chapter = await a_chapter(world, aspect)
+    goal = await a_goal(world, aspect)
     shared = await a_time_plan(world)
     await a_time_plan(world, RecurringTaskPeriod.WEEKLY, "2026-06-22")
     await world.execute(
@@ -149,9 +151,9 @@ async def test_a_shared_time_plan_is_found_by_who_it_is_shared_with(
             ref_id=shared.ref_id,
             right_now=UpdateAction.do_nothing(),
             period=UpdateAction.do_nothing(),
-            chapter_ref_ids=UpdateAction.do_nothing(),
+            chapter_ref_ids=UpdateAction.change_to([chapter.ref_id]),
             aspect_ref_ids=UpdateAction.change_to([aspect.ref_id]),
-            goal_ref_ids=UpdateAction.do_nothing(),
+            goal_ref_ids=UpdateAction.change_to([goal.ref_id]),
         ),
     )
     await invite(world, time_plan_link(shared), bob)
@@ -164,6 +166,8 @@ async def test_a_shared_time_plan_is_found_by_who_it_is_shared_with(
     assert entry.access_status.access_level == AccessLevel.READER
     assert entry.note is not None
     assert entry.aspect_ref_ids == []
+    assert entry.chapter_ref_ids == []
+    assert entry.goal_ref_ids == []
 
 
 async def test_nothing_is_found_when_there_are_no_time_plans(world: World) -> None:

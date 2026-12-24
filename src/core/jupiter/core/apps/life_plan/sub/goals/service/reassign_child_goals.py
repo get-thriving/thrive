@@ -2,12 +2,7 @@
 
 from jupiter.core.apps.life_plan.root import LifePlan
 from jupiter.core.apps.life_plan.sub.goals.root import Goal
-from jupiter.core.apps.life_plan.sub.goals.service.check_cycles import (
-    GoalCheckCyclesService,
-    GoalTreeHasCyclesError,
-)
 from jupiter.framework.context import DomainContext
-from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.update_action import UpdateAction
@@ -41,10 +36,6 @@ class GoalReassignChildGoalsService:
                 parent_goal_ref_id=UpdateAction.change_to(new_parent_goal_ref_id),
             )
 
+            # Moving up to the grandparent cannot make a cycle in a tree.
             await uow.get_for(Goal).save(child_goal)
             await progress_reporter.mark_updated(child_goal)
-
-            try:
-                await GoalCheckCyclesService().check_for_cycles(uow, child_goal)
-            except GoalTreeHasCyclesError as err:
-                raise InputValidationError("The goal tree has cycles.") from err

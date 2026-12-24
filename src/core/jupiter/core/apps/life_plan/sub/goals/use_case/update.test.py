@@ -155,3 +155,16 @@ async def test_life_plans_must_be_on(world: World) -> None:
 
     with pytest.raises(UnavailableForContextError):
         await _update(world, marathon, name="Run a half marathon")
+
+
+async def test_a_goal_under_another_is_renamed_where_it_is(world: World) -> None:
+    """Its parent stays."""
+    health = await an_aspect(world, "Health")
+    marathon = await a_goal(world, health, "Run a marathon")
+    ten_k = await a_goal(world, health, "Run 10k", parent=marathon)
+
+    await _update(world, ten_k, name="Run 12k")
+
+    stored = await _stored(world, ten_k)
+    assert str(stored.name) == "Run 12k"
+    assert stored.parent_goal_ref_id == marathon.ref_id

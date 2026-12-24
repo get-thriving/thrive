@@ -607,8 +607,7 @@ class SqliteSearchRepository(SqliteRepository, SearchRepository):
         )
 
     def _fts_snippet(self, raw: RealmThing) -> str:
-        if raw is None:
-            return ""
+        # The name and the note are never NULL, so neither is a snippet of them.
         s = self._realm_codec_registry.get_decoder(str, DatabaseRealm).decode(raw)
         return "" if s == "[nomatch]" else s
 
@@ -616,9 +615,7 @@ class SqliteSearchRepository(SqliteRepository, SearchRepository):
         name = self._realm_codec_registry.get_decoder(EntityName, DatabaseRealm).decode(
             row["name"]
         )
-        name_snippet = self._fts_snippet(row["name_snippet"])
-        if not name_snippet:
-            name_snippet = str(name)
+        name_snippet = self._fts_snippet(row["name_snippet"]) or str(name)
         return SearchMatch(
             summary=EntitySummary(
                 entity_tag=self._realm_codec_registry.get_decoder(

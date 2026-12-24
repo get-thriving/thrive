@@ -95,9 +95,11 @@ async def test_moves_that_break_the_tree_are_refused(world: World) -> None:
         await _update(world, health, parent=sleep.ref_id)
     with pytest.raises(InputValidationError, match="deeper"):
         await _update(world, sleep, parent=deep.ref_id)
-    with pytest.raises(InputValidationError):
+    with pytest.raises(InputValidationError, match="root"):
         await _update(world, root, parent=health.ref_id)
-    with pytest.raises(InputValidationError):
+    with pytest.raises(InputValidationError, match="root"):
+        await _update(world, root, parent=None)
+    with pytest.raises(InputValidationError, match="must have a parent"):
         await _update(world, health, parent=None)
 
     assert (await load_aspect(world, health)).parent_aspect_ref_id == root.ref_id
@@ -139,3 +141,18 @@ async def test_life_plans_must_be_on(world: World) -> None:
 
     with pytest.raises(UnavailableForContextError):
         await _update(world, health, name="Body")
+
+
+async def test_keeping_the_parent_of_an_aspect_is_no_move(world: World) -> None:
+    """The orders stay as they are."""
+    work = await an_aspect(world, "Work")
+    health = await an_aspect(world, "Health")
+    root = await the_root_aspect(world)
+
+    await _update(world, health, parent=root.ref_id)
+
+    assert (await the_root_aspect(world)).order_of_child_aspects == [
+        work.ref_id,
+        health.ref_id,
+    ]
+    assert (await load_aspect(world, health)).parent_aspect_ref_id == root.ref_id

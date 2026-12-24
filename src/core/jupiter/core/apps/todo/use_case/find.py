@@ -355,13 +355,10 @@ class TodoTaskFindUseCase(
             all_contact_ref_ids: list[EntityId] = []
             for contact_ref_ids in todo_contacts_by_ref_id.values():
                 all_contact_ref_ids.extend(contact_ref_ids)
-            if all_contact_ref_ids:
-                contacts = await uow.get_for(Contact).find_all_generic(
-                    allow_archived=False,
-                    ref_id=list(set(all_contact_ref_ids)),
-                )
-            else:
-                contacts = []
+            contacts = await uow.get_for(Contact).find_all_generic(
+                allow_archived=False,
+                ref_id=list(set(all_contact_ref_ids)),
+            )
             contacts_by_ref_id = {it.ref_id: it for it in contacts}
         else:
             todo_contacts_by_ref_id = {}
@@ -377,13 +374,10 @@ class TodoTaskFindUseCase(
                 for link in location_links
                 if link.locations_ref_ids
             }
-            if todo_location_ref_id:
-                locations = await uow.get_for(Location).find_all_generic(
-                    allow_archived=False,
-                    ref_id=list(set(todo_location_ref_id.values())),
-                )
-            else:
-                locations = []
+            locations = await uow.get_for(Location).find_all_generic(
+                allow_archived=False,
+                ref_id=list(set(todo_location_ref_id.values())),
+            )
             locations_by_ref_id = {it.ref_id: it for it in locations}
         else:
             todo_location_ref_id = {}

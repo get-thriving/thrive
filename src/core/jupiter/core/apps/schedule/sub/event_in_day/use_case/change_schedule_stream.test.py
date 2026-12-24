@@ -1,9 +1,16 @@
 """Tests for moving an event to another schedule stream."""
 
+import pytest
 from jupiter.core.apps.schedule.sub.event_in_day.root import ScheduleEventInDay
 from jupiter.core.apps.schedule.sub.event_in_day.use_case.change_schedule_stream import (
     ScheduleEventInDayChangeScheduleStreamArgs,
     ScheduleEventInDayChangeScheduleStreamUseCase,
+)
+from jupiter.core.apps.schedule.testing.builders import (
+    a_synced_stream,
+    an_external_stream,
+    an_ical_in_day_event,
+    events_in_day_of,
 )
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.status.reason import AccessStatusReason
@@ -21,6 +28,7 @@ from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.testing.world import World
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
+from jupiter.framework.errors import InputValidationError
 
 
 async def _move(
@@ -80,3 +88,42 @@ async def test_an_event_moved_to_a_shared_stream_is_its_owners(world: World) -> 
         AccessLevel.WRITER,
         AccessStatusReason.INHERITED,
     )
+
+
+async def test_an_event_of_a_calendar_stays_in_it(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The calendar has it."""
+    calendar = await a_synced_stream(
+        world, monkeypatch, an_ical_in_day_event("e-1", "Standup")
+    )
+    [event] = await events_in_day_of(world, calendar)
+    mine = await a_schedule_stream(world)
+
+    with pytest.raises(InputValidationError, match="non-user schedule event"):
+        await _move(world, event.ref_id, mine, world.user_ref_id)
+
+
+async def test_an_event_cannot_go_into_a_calendar(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the calendar puts events there."""
+    calendar = await an_external_stream(world, monkeypatch)
+    event = (
+        await an_event_in_day(world, await a_schedule_stream(world))
+    ).new_schedule_event_in_day
+
+    with pytest.raises(InputValidationError, match="non-user schedule stream"):
+        await _move(world, event.ref_id, calendar.ref_id, world.user_ref_id)
+
+
+async def test_an_event_moved_to_its_own_stream_is_left_as_it_is(
+    world: World,
+) -> None:
+    """Nothing is saved."""
+    stream = await a_schedule_stream(world)
+    event = (await an_event_in_day(world, stream)).new_schedule_event_in_day
+
+    moved = await _move(world, event.ref_id, stream, world.user_ref_id)
+
+    assert moved == event

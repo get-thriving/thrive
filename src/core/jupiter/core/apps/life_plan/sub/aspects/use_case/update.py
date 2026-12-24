@@ -78,47 +78,44 @@ class AspectUpdateUseCase(
             aspect.parent_aspect_ref_id
         )
         if args.parent_aspect_ref_id.should_change:
-            if aspect.is_root and new_parent_aspect_ref_id is not None:
-                raise InputValidationError("Root aspects cannot have a parent aspect.")
-            if not aspect.is_root and new_parent_aspect_ref_id is None:
+            if aspect.is_root:
+                raise InputValidationError("Cannot change the parent of a root aspect.")
+            if new_parent_aspect_ref_id is None:
                 raise InputValidationError(
                     "A non-root aspect must have a parent aspect."
                 )
 
-            if not aspect.is_root and new_parent_aspect_ref_id is not None:
-                current_parent = await uow.get_for(Aspect).load_by_id(
-                    cast(EntityId, aspect.parent_aspect_ref_id)  # Null on root aspects
+            current_parent = await uow.get_for(Aspect).load_by_id(
+                cast(EntityId, aspect.parent_aspect_ref_id)  # Null on root aspects
+            )
+            new_parent = await self.load_entity(
+                uow,
+                context.user.ref_id,
+                Aspect,
+                new_parent_aspect_ref_id,
+            )
+
+            if current_parent.ref_id != new_parent.ref_id:
+                new_parent_depth = await AspectComputeDepthFromRootService().do_it(
+                    uow, new_parent
                 )
-                new_parent = await self.load_entity(
-                    uow,
-                    context.user.ref_id,
-                    Aspect,
-                    new_parent_aspect_ref_id,
+                height = await AspectComputeSubtreeHeightService().do_it(uow, aspect)
+                if new_parent_depth + 1 + height >= MAX_ASPECT_DEPTH_FROM_ROOT:
+                    raise InputValidationError(
+                        f"Cannot move an aspect, with the aspects under it, deeper than {MAX_ASPECT_DEPTH_FROM_ROOT} levels from the root."
+                    )
+
+                current_parent = current_parent.remove_child_aspect(
+                    context.domain_context, aspect.ref_id
                 )
+                current_parent = await uow.get_for(Aspect).save(current_parent)
+                await progress_reporter.mark_updated(current_parent)
 
-                if current_parent.ref_id != new_parent.ref_id:
-                    new_parent_depth = await AspectComputeDepthFromRootService().do_it(
-                        uow, new_parent
-                    )
-                    height = await AspectComputeSubtreeHeightService().do_it(
-                        uow, aspect
-                    )
-                    if new_parent_depth + 1 + height >= MAX_ASPECT_DEPTH_FROM_ROOT:
-                        raise InputValidationError(
-                            f"Cannot move an aspect, with the aspects under it, deeper than {MAX_ASPECT_DEPTH_FROM_ROOT} levels from the root."
-                        )
-
-                    current_parent = current_parent.remove_child_aspect(
-                        context.domain_context, aspect.ref_id
-                    )
-                    current_parent = await uow.get_for(Aspect).save(current_parent)
-                    await progress_reporter.mark_updated(current_parent)
-
-                    new_parent = new_parent.add_child_aspect(
-                        context.domain_context, aspect.ref_id
-                    )
-                    new_parent = await uow.get_for(Aspect).save(new_parent)
-                    await progress_reporter.mark_updated(new_parent)
+                new_parent = new_parent.add_child_aspect(
+                    context.domain_context, aspect.ref_id
+                )
+                new_parent = await uow.get_for(Aspect).save(new_parent)
+                await progress_reporter.mark_updated(new_parent)
 
         parent_changed = (
             args.parent_aspect_ref_id.should_change

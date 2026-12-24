@@ -153,13 +153,10 @@ class JournalUpdateSettingsUseCase(
                         ),
                     )
 
-                    writing_task: InboxTask | None
-                    if len(writing_tasks) == 0:
-                        writing_task = None
-                    elif len(writing_tasks) == 1:
-                        writing_task = writing_tasks[0]
-                    else:
-                        raise Exception("Found multiple writing tasks for journal")
+                    assert (
+                        len(writing_tasks) <= 1
+                    ), "Found multiple writing tasks for journal"
+                    writing_task = writing_tasks[0] if writing_tasks else None
 
                     if (
                         period not in journal_collection.periods

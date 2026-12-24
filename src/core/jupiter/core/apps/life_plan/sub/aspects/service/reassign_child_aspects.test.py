@@ -1,6 +1,7 @@
 """Tests for giving the children of an aspect to its parent."""
 
 import pytest
+from jupiter.core.apps.life_plan.sub.aspects.root import Aspect
 from jupiter.core.apps.life_plan.sub.aspects.service.reassign_child_aspects import (
     AspectReassignChildAspectsService,
 )
@@ -74,3 +75,30 @@ async def test_the_root_has_no_parent_to_give_them_to(world: World) -> None:
                 await the_life_plan(world),
                 root,
             )
+
+
+async def test_children_of_an_aspect_missing_from_the_order_go_last(
+    world: World,
+) -> None:
+    """As in an order from before orders were kept."""
+    work = await an_aspect(world, "Work")
+    health = await an_aspect(world, "Health")
+    sleep = await an_aspect(world, "Sleep", parent=health)
+    root = await the_root_aspect(world)
+    async with world.uow() as uow:
+        await uow.get_for(Aspect).save(
+            root.reorder_child_aspects(world.domain_context(), [work.ref_id])
+        )
+    health = await load_aspect(world, health)
+
+    async with world.uow() as uow:
+        await AspectReassignChildAspectsService().reassign_child_aspects(
+            world.domain_context(),
+            uow,
+            NoOpProgressReporter(),
+            await the_life_plan(world),
+            health,
+        )
+
+    root = await the_root_aspect(world)
+    assert root.order_of_child_aspects == [work.ref_id, sleep.ref_id]

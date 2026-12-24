@@ -141,42 +141,36 @@ class TimePlanFindUseCase(
             all_aspect_ref_ids = list({link.aspect_ref_id for link in aspect_links})
             all_goal_ref_ids = list({link.goal_ref_id for link in goal_links})
 
-            accessible_chapter_ref_ids: set[EntityId] = set()
-            if all_chapter_ref_ids:
-                accessible_chapter_ref_ids = {
-                    chapter.ref_id
-                    for chapter in await self.find_all_entities(
-                        uow,
-                        context.user.ref_id,
-                        Chapter,
-                        allow_archived=True,
-                        filter_ref_ids=all_chapter_ref_ids,
-                    )
-                }
-            accessible_aspect_ref_ids: set[EntityId] = set()
-            if all_aspect_ref_ids:
-                accessible_aspect_ref_ids = {
-                    aspect.ref_id
-                    for aspect in await self.find_all_entities(
-                        uow,
-                        context.user.ref_id,
-                        Aspect,
-                        allow_archived=True,
-                        filter_ref_ids=all_aspect_ref_ids,
-                    )
-                }
-            accessible_goal_ref_ids: set[EntityId] = set()
-            if all_goal_ref_ids:
-                accessible_goal_ref_ids = {
-                    goal.ref_id
-                    for goal in await self.find_all_entities(
-                        uow,
-                        context.user.ref_id,
-                        Goal,
-                        allow_archived=True,
-                        filter_ref_ids=all_goal_ref_ids,
-                    )
-                }
+            accessible_chapter_ref_ids = {
+                chapter.ref_id
+                for chapter in await self.find_all_entities(
+                    uow,
+                    context.user.ref_id,
+                    Chapter,
+                    allow_archived=True,
+                    filter_ref_ids=all_chapter_ref_ids,
+                )
+            }
+            accessible_aspect_ref_ids = {
+                aspect.ref_id
+                for aspect in await self.find_all_entities(
+                    uow,
+                    context.user.ref_id,
+                    Aspect,
+                    allow_archived=True,
+                    filter_ref_ids=all_aspect_ref_ids,
+                )
+            }
+            accessible_goal_ref_ids = {
+                goal.ref_id
+                for goal in await self.find_all_entities(
+                    uow,
+                    context.user.ref_id,
+                    Goal,
+                    allow_archived=True,
+                    filter_ref_ids=all_goal_ref_ids,
+                )
+            }
 
             for chapter_link in chapter_links:
                 if chapter_link.chapter_ref_id not in accessible_chapter_ref_ids:

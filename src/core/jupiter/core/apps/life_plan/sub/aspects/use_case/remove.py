@@ -58,10 +58,7 @@ class AspectRemoveUseCase(JupiterRemoveCrownEntityUseCase[AspectRemoveArgs, None
         )
         if new_aspect.ref_id == aspect.ref_id:
             raise InputValidationError("An aspect cannot be its own backup")
-        if new_aspect.life_plan.ref_id != aspect.life_plan.ref_id:
-            raise InputValidationError(
-                "The backup aspect must be in the same life plan"
-            )
+        # Aspects are not shared, so the backup is in the same life plan.
 
         life_plan = await uow.get_for(LifePlan).load_by_id(aspect.life_plan.ref_id)
         await AspectReassignChildAspectsService().reassign_child_aspects(

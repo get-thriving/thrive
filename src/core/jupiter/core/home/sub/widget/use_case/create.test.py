@@ -65,6 +65,14 @@ async def test_the_features_of_the_widget_must_be_on(world: World) -> None:
         await a_widget(world, tab, WidgetType.KEY_HABITS_STREAKS)
 
 
+async def test_the_user_features_of_the_widget_must_be_on(world: World) -> None:
+    """A gamification widget needs gamification, which is off at first."""
+    tab = await a_tab(world)
+
+    with pytest.raises(UnavailableForContextError, match="gamification"):
+        await a_widget(world, tab, WidgetType.GAMIFICATION_OVERVIEW)
+
+
 async def test_a_widget_shows_only_what_its_user_can_read(world: World) -> None:
     """Not the habits of another user."""
     tab = await a_tab(world)

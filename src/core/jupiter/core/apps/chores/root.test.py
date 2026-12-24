@@ -10,6 +10,7 @@ from jupiter.core.apps.chores.testing.builders import (
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.testing.domain_context import make_domain_context
 from jupiter.framework.base.adate import ADate
+from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
 
 # The tests' time is 2026-06-15.
@@ -111,3 +112,57 @@ def test_a_suspended_chore_generates_nothing() -> None:
     assert not chore.would_generate_in_time_plan(
         TODAY, ADate.from_components(2026, 6, 21)
     )
+
+
+def test_an_update_may_drop_the_end_of_a_chore() -> None:
+    """With no end, it goes on."""
+    chore = new_chore(end_at_date=ADate.from_components(2026, 7, 1))
+
+    assert update_chore(chore, end_at_date=None).end_at_date is None
+
+
+def test_changing_the_stack_to_the_same_one_is_no_change() -> None:
+    """Another one, or none, is."""
+    chore = new_chore(stack_ref_id=EntityId("5"))
+
+    assert chore.change_stack(make_domain_context(), EntityId("5")) is chore
+    assert chore.change_stack(make_domain_context(), None).stack_ref_id is None
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "expected"),
+    [
+        # The chore runs from 2026-06-15 to 2026-06-30.
+        ((2026, 6, 1), (2026, 6, 14), False),
+        ((2026, 6, 1), (2026, 6, 15), True),
+        ((2026, 6, 30), (2026, 7, 7), True),
+        ((2026, 7, 1), (2026, 7, 7), False),
+    ],
+)
+def test_is_in_active_interval_with_an_end(
+    start: tuple[int, int, int], end: tuple[int, int, int], expected: bool
+) -> None:
+    """An interval overlaps the chore if it starts or ends in it."""
+    chore = new_chore(end_at_date=ADate.from_components(2026, 6, 30))
+
+    assert (
+        chore.is_in_active_interval(
+            ADate.from_components(*start), ADate.from_components(*end)
+        )
+        is expected
+    )
+
+
+def test_the_same_period_may_be_given_again() -> None:
+    """With other parameters."""
+    chore = new_chore()
+    params = chore_gen_params(RecurringTaskPeriod.WEEKLY)
+
+    assert update_chore(chore, gen_params=params).gen_params == params
+
+
+def test_a_chore_that_runs_generates_in_a_plan_of_its_period() -> None:
+    """A weekly chore, in a week plan."""
+    chore = new_chore()
+
+    assert chore.would_generate_in_time_plan(TODAY, ADate.from_components(2026, 6, 21))
