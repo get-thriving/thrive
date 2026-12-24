@@ -1,6 +1,6 @@
 """Service for granting access rights over a resource (and its children) to a user."""
 
-from typing import Final
+from typing import Final, cast
 
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.root import AccessDomainRepository
@@ -113,12 +113,14 @@ class GrantRightsToUserService:
             # events; OwnsLink covers other owned crown children.
             if not isinstance(field, (ContainsLink, OwnsLink)):
                 continue
-            if not issubclass(field.the_type, CrownEntity):
-                continue
+            # What a crown entity contains or owns is a crown entity too, and
+            # support entities have no access of their own.
             if issubclass(field.the_type, LeafSupportEntity):
                 continue
 
-            children = await uow.get_for(field.the_type).find_all_generic(
+            children = await uow.get_for(
+                cast(type[CrownEntity], field.the_type)
+            ).find_all_generic(
                 parent_ref_id=None,
                 allow_archived=False,
                 **field.get_for_entity(parent_entity),

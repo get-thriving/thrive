@@ -337,6 +337,9 @@ async def test_events_gone_from_the_calendar_are_archived_within_the_window(
             an_ical_full_days_event("old@x", "Old offsite", "20250301", "20250302"),
             an_ical_full_days_event("new@x", "Offsite"),
             an_ical_in_day_event("a@x", "Stand-up"),
+            an_ical_in_day_event(
+                "old-a@x", "Old stand-up", "20250301T090000Z", "20250301T100000Z"
+            ),
         ),
     )
     await _sync(world)
@@ -345,12 +348,16 @@ async def test_events_gone_from_the_calendar_are_archived_within_the_window(
     await _sync(world, "2027-06-15")
 
     new, old = await events_full_days_of(world, stream)
-    (stand_up,) = await events_in_day_of(world, stream)
+    old_stand_up, stand_up = sorted(
+        await events_in_day_of(world, stream), key=lambda e: str(e.name)
+    )
     assert str(old.name) == "Old offsite"
     assert not old.archived
     assert new.archived
     assert new.get_archival_reason(JupiterArchivalReason) == JupiterArchivalReason.SYNC
     assert stand_up.archived
+    assert str(old_stand_up.name) == "Old stand-up"
+    assert not old_stand_up.archived
 
 
 async def test_only_events_in_the_window_come_in(
@@ -600,3 +607,101 @@ async def test_an_event_without_a_title_is_skipped(
     assert entry.per_stream_results[0].success
     assert _names(await events_in_day_of(world, stream)) == ["Retro"]
     assert await events_full_days_of(world, stream) == []
+
+
+async def test_a_description_added_or_changed_later_is_the_note(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Made when it first comes, changed after; whole days and times alike."""
+    stream = await an_external_stream(world, monkeypatch)
+
+    def _serve(description: str | None) -> None:
+        serve_ical(
+            monkeypatch,
+            an_ical(
+                "Team",
+                an_ical_in_day_event("a@x", "Stand-up", description=description),
+                an_ical_full_days_event("b@x", "Offsite", description=description),
+            ),
+        )
+
+    _serve(None)
+    await _sync(world)
+    _serve(None)
+    await _sync(world)
+    (stand_up,) = await events_in_day_of(world, stream)
+    (offsite,) = await events_full_days_of(world, stream)
+    assert await _note_text(world, event_in_day_link(stand_up)) is None
+    assert await _note_text(world, event_full_days_link(offsite)) is None
+
+    _serve("Bring coffee")
+    await _sync(world)
+    assert await _note_text(world, event_in_day_link(stand_up)) == "Bring coffee"
+    assert await _note_text(world, event_full_days_link(offsite)) == "Bring coffee"
+
+    _serve("Bring tea")
+    await _sync(world)
+    assert await _note_text(world, event_in_day_link(stand_up)) == "Bring tea"
+    assert await _note_text(world, event_full_days_link(offsite)) == "Bring tea"
+
+
+async def test_whole_days_last_modified_before_the_last_sync_are_left_alone(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As events in a day are."""
+    stream = await an_external_stream(world, monkeypatch)
+
+    def _serve(name: str) -> None:
+        serve_ical(
+            monkeypatch,
+            an_ical(
+                "Team",
+                an_ical_full_days_event("b@x", name, last_modified="20260101T000000Z"),
+            ),
+        )
+
+    _serve("Offsite")
+    await _sync(world)
+    _serve("Offsite in Lisbon")
+    await _sync(world)
+
+    assert _names(await events_full_days_of(world, stream)) == ["Offsite"]
+
+
+async def test_whole_days_kept_under_their_old_key_are_taken_over(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Their old key held the first day, and the start of the occurrence."""
+    stream = await an_external_stream(world, monkeypatch)
+    serve_ical(monkeypatch, an_ical("Team", an_ical_full_days_event("b@x", "Offsite")))
+    await _sync(world)
+    (event,) = await events_full_days_of(world, stream)
+    async with world.uow() as uow:
+        await uow.get_for(ScheduleEventFullDays).save(
+            event.rekey_external_uid(
+                world.domain_context(),
+                ScheduleExternalUid.from_string("b@x:2026-06-15:2026-06-15 00:00:00"),
+            )
+        )
+
+    await _sync(world)
+
+    (kept,) = await events_full_days_of(world, stream)
+    assert kept.ref_id == event.ref_id
+    assert not kept.archived
+    assert kept.external_uid == ScheduleExternalUid.from_string("b@x")
+
+
+async def test_an_event_without_a_uid_is_skipped(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """There is nothing to know it by."""
+    stream = await an_external_stream(world, monkeypatch)
+    uidless = an_ical_in_day_event("a@x", "Stand-up").replace("UID:a@x\r\n", "")
+    serve_ical(
+        monkeypatch, an_ical("Team", uidless, an_ical_in_day_event("b@x", "Retro"))
+    )
+
+    await _sync(world)
+
+    assert _names(await events_in_day_of(world, stream)) == ["Retro"]

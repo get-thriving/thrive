@@ -101,3 +101,25 @@ async def test_only_what_can_be_shared_has_access_to_see(world: World) -> None:
         await _get(
             world, EntityLink.std(NamedEntityTag.EMAIL_TASK.value, EntityId("1"))
         )
+
+
+async def test_access_from_one_place_names_it_for_each_user(world: World) -> None:
+    """The stream is looked up once, for all who have access through it."""
+    bob = await another_user(world)
+    cat = await another_user(world, "Cat", "cat@example.com")
+    stream_ref_id = await a_schedule_stream(world)
+    event = (await an_event_in_day(world, stream_ref_id)).new_schedule_event_in_day
+    stream = EntityLink.std(NamedEntityTag.SCHEDULE_STREAM.value, stream_ref_id)
+    await invite(world, stream, bob)
+    await invite(world, stream, cat)
+
+    result = await _get(
+        world,
+        EntityLink.std(NamedEntityTag.SCHEDULE_EVENT_IN_DAY.value, event.ref_id),
+    )
+
+    assert {
+        entry.access_status.user_ref_id: entry.source_entity_name
+        for entry in result.entries
+        if entry.access_status.user_ref_id in (bob, cat)
+    } == {bob: "Work", cat: "Work"}

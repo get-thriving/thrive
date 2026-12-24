@@ -43,12 +43,11 @@ class AccessRemovalHook(RemovalHook):
         grants = await uow.get(AccessGrantRepository).find_all_for_entity(
             link, allow_archived=True
         )
-        if grants:
-            invites = await uow.get(AccessInviteRepository).find_all_for_grants(
-                [grant.ref_id for grant in grants], allow_archived=True
-            )
-            for invite in invites:
-                await uow.get_for(AccessInvite).remove(ctx, invite.ref_id)
+        invites = await uow.get(AccessInviteRepository).find_all_for_grants(
+            [grant.ref_id for grant in grants], allow_archived=True
+        )
+        for invite in invites:
+            await uow.get_for(AccessInvite).remove(ctx, invite.ref_id)
         for grant in grants:
             await uow.get_for(AccessGrant).remove(ctx, grant.ref_id)
 

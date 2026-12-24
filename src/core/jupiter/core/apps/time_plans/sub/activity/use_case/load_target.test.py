@@ -1,12 +1,22 @@
 """Tests for loading a time plan activity and what it targets."""
 
+from collections.abc import Awaitable, Callable
+
 import pytest
 from jupiter.core.apps.big_plans.testing.builders import a_big_plan
+from jupiter.core.apps.chores.testing.builders import (
+    a_chore,
+    a_chore_stack,
+    plan_chore_stacks,
+    plan_chores,
+)
 from jupiter.core.apps.habits.testing.builders import (
     a_habit,
     a_habit_stack,
     plan_habit_stacks,
+    plan_habits,
 )
+from jupiter.core.apps.time_plans.root import TimePlan
 from jupiter.core.apps.time_plans.sub.activity.root import TimePlanActivity
 from jupiter.core.apps.time_plans.sub.activity.use_case.archive import (
     TimePlanActivityArchiveArgs,
@@ -24,6 +34,7 @@ from jupiter.core.apps.time_plans.testing.builders import (
     plan_inbox_tasks,
     time_plan_link,
 )
+from jupiter.core.apps.todo.testing.builders import a_todo, plan_todos
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.status.root import (
@@ -173,3 +184,64 @@ async def test_time_plans_must_be_on(world: World) -> None:
 
     with pytest.raises(UnavailableForContextError):
         await _load(world, activity)
+
+
+async def _plan_a_todo(world: World, plan: TimePlan) -> None:
+    await plan_todos(world, plan.ref_id, (await a_todo(world)).new_todo_task)
+
+
+async def _plan_a_habit(world: World, plan: TimePlan) -> None:
+    await plan_habits(world, plan.ref_id, await a_habit(world, "Read", period=_DAILY))
+
+
+async def _plan_a_chore(world: World, plan: TimePlan) -> None:
+    await plan_chores(world, plan.ref_id, await a_chore(world))
+
+
+async def _plan_a_chore_stack(world: World, plan: TimePlan) -> None:
+    chore = await a_chore(world)
+    await plan_chore_stacks(
+        world, plan.ref_id, await a_chore_stack(world, "Cleaning", chore)
+    )
+
+
+async def _plan_a_habit_stack(world: World, plan: TimePlan) -> None:
+    habit = await a_habit(world, "Read", period=_DAILY)
+    await plan_habit_stacks(
+        world,
+        plan.ref_id,
+        await a_habit_stack(world, "Morning routine", habit, period=_DAILY),
+    )
+
+
+@pytest.mark.parametrize(
+    ("kind", "plan_it", "feature"),
+    [
+        ("TodoTask", _plan_a_todo, WorkspaceFeature.TODO_TASK),
+        ("Habit", _plan_a_habit, WorkspaceFeature.HABITS),
+        ("HabitStack", _plan_a_habit_stack, WorkspaceFeature.HABITS),
+        ("Chore", _plan_a_chore, WorkspaceFeature.CHORES),
+        ("ChoreStack", _plan_a_chore_stack, WorkspaceFeature.CHORES),
+    ],
+)
+async def test_each_kind_of_target_is_loaded_while_its_feature_is_on(
+    world: World,
+    kind: str,
+    plan_it: Callable[[World, TimePlan], Awaitable[None]],
+    feature: WorkspaceFeature,
+) -> None:
+    """And left out while it is off; a chore stack comes with its members."""
+    plan = await a_time_plan(world)
+    await plan_it(world, plan)
+    [activity] = [
+        a for a in await activities_of(world, plan) if a.target.the_type == kind
+    ]
+
+    result = await _load(world, activity)
+    [target] = _targets(result)
+    assert target.ref_id == activity.target.ref_id  # type: ignore[attr-defined]
+    if kind == "ChoreStack":
+        assert len(result.chore_stack_members) == 1
+
+    await world.set_workspace_feature(feature, False)
+    assert _targets(await _load(world, activity)) == []

@@ -1,12 +1,29 @@
 """Tests for carrying activities over from another time plan."""
 
+import dataclasses
+
 import pytest
 from jupiter.core.apps.big_plans.root import BigPlan
+from jupiter.core.apps.chores.testing.builders import (
+    a_chore,
+    a_chore_stack,
+    plan_chore_stacks,
+    plan_chores,
+)
+from jupiter.core.apps.chores.use_case.suspend import (
+    ChoreSuspendArgs,
+    ChoreSuspendUseCase,
+)
 from jupiter.core.apps.habits.sub.habit.use_case.suspend import (
     HabitSuspendArgs,
     HabitSuspendUseCase,
 )
-from jupiter.core.apps.habits.testing.builders import a_habit, plan_habits
+from jupiter.core.apps.habits.testing.builders import (
+    a_habit,
+    a_habit_stack,
+    plan_habit_stacks,
+    plan_habits,
+)
 from jupiter.core.apps.time_plans.root import TimePlan
 from jupiter.core.apps.time_plans.sub.activity.feasability import (
     TimePlanActivityFeasability,
@@ -228,3 +245,90 @@ async def test_a_task_one_cannot_change_is_not_carried_over(world: World) -> Non
         ADate.from_str("2026-06-21")
     )
     assert await activities_of(world, bobs_plan) == []
+
+
+async def test_stacks_and_chores_are_carried_over(world: World) -> None:
+    """A suspended chore stays behind."""
+    this_week = await a_time_plan(world)
+    next_week = await a_time_plan(world, RecurringTaskPeriod.WEEKLY, "2026-06-22")
+    habit = await a_habit(world)
+    chore = await a_chore(world)
+    resting = await a_chore(world, "Wash the car")
+    await plan_habit_stacks(
+        world, this_week.ref_id, await a_habit_stack(world, "Morning", habit)
+    )
+    await plan_chores(world, this_week.ref_id, chore, resting)
+    await plan_chore_stacks(
+        world, this_week.ref_id, await a_chore_stack(world, "Cleaning", chore)
+    )
+    old = [
+        a for a in await activities_of(world, this_week) if not a.is_target_inbox_task
+    ]
+    await world.execute(ChoreSuspendUseCase, ChoreSuspendArgs(ref_id=resting.ref_id))
+
+    result = await _carry_over(world, next_week, this_week, *old)
+
+    assert sorted(
+        (a.target.the_type, a.target.ref_id) for a in result.new_time_plan_activities
+    ) == sorted(
+        (a.target.the_type, a.target.ref_id)
+        for a in old
+        if a.target.ref_id != resting.ref_id or not a.is_target_chore
+    )
+
+
+async def test_the_task_of_a_todo_moves_to_the_new_plan_when_asked(
+    world: World,
+) -> None:
+    """Its due date is the new plan's end."""
+    this_week = await a_time_plan(world)
+    next_week = await a_time_plan(world, RecurringTaskPeriod.WEEKLY, "2026-06-22")
+    todo = await a_todo(world)
+    await world.execute(
+        TimePlanAssociateWithTodoTasksUseCase,
+        TimePlanAssociateWithTodoTasksArgs(
+            ref_id=this_week.ref_id,
+            todo_task_ref_ids=[todo.new_todo_task.ref_id],
+            override_existing_dates=False,
+            kind=TimePlanActivityKind.FINISH,
+            feasability=TimePlanActivityFeasability.MUST_DO,
+        ),
+    )
+    old = [a for a in await activities_of(world, this_week) if a.is_target_todo_task]
+
+    await _carry_over(world, next_week, this_week, *old, override_existing_dates=True)
+
+    assert (await _task(world, todo.new_inbox_task.ref_id)).due_date == _NEXT_SUNDAY
+
+
+@pytest.mark.parametrize("had_dates", [True, False])
+async def test_a_task_alone_brings_its_big_plan_into_the_new_plan(
+    world: World, had_dates: bool
+) -> None:
+    """With the new plan's dates, if it has none."""
+    this_week = await a_time_plan(world)
+    next_week = await a_time_plan(world, RecurringTaskPeriod.WEEKLY, "2026-06-22")
+    big_plan = await a_big_plan(world)
+    task = await a_big_plan_task(world, big_plan)
+    old = [
+        a
+        for a in await plan_inbox_tasks(world, this_week, task.ref_id)
+        if a.is_target_inbox_task
+    ]
+    if not had_dates:
+        async with world.uow() as uow:
+            dated = await uow.get_for(BigPlan).load_by_id(big_plan.ref_id)
+            await uow.get_for(BigPlan).save(
+                dataclasses.replace(dated, actionable_date=None, due_date=None)
+            )
+
+    result = await _carry_over(world, next_week, this_week, *old)
+
+    assert sorted(a.target.the_type for a in result.new_time_plan_activities) == [
+        "BigPlan",
+        "InboxTask",
+    ]
+    moved = await _big_plan(world, big_plan.ref_id)
+    assert moved.actionable_date == ADate.from_str(
+        "2026-06-15" if had_dates else "2026-06-22"
+    )

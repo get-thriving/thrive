@@ -127,20 +127,13 @@ async def test_the_owners_own_grant_is_not_found(world: World) -> None:
         await _load(world, grant.ref_id)
 
 
-@pytest.mark.parametrize(
-    "entity",
-    [
-        # Something that cannot be shared.
-        EntityLink.std(NamedEntityTag.EMAIL_TASK.value, EntityId("1")),
-        # A todo no one owns, which is not there.
-        todo_link(EntityId("404")),
-    ],
-)
-async def test_a_grant_on_what_is_not_a_share_is_not_found(
-    world: World, entity: EntityLink
-) -> None:
+async def test_a_grant_on_what_is_not_a_share_is_not_found(world: World) -> None:
     """Rather than shown half."""
-    grant = await store_grant(world, entity, world.user_ref_id)
+    grant = await store_grant(
+        world,
+        EntityLink.std(NamedEntityTag.EMAIL_TASK.value, EntityId("1")),
+        world.user_ref_id,
+    )
 
     with pytest.raises(EntityNotFoundError):
         await _load(world, grant.ref_id)

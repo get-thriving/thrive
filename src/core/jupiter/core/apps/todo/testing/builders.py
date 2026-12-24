@@ -2,6 +2,14 @@
 
 from typing import Any
 
+from jupiter.core.apps.time_plans.sub.activity.feasability import (
+    TimePlanActivityFeasability,
+)
+from jupiter.core.apps.time_plans.sub.activity.kind import TimePlanActivityKind
+from jupiter.core.apps.time_plans.use_case.associate_with_todo_tasks import (
+    TimePlanAssociateWithTodoTasksArgs,
+    TimePlanAssociateWithTodoTasksUseCase,
+)
 from jupiter.core.apps.todo.root import TodoTask
 from jupiter.core.apps.todo.use_case.create import (
     TodoTaskCreateArgs,
@@ -93,3 +101,23 @@ async def inbox_tasks_of(world: World, todo_task: TodoTask) -> list[InboxTask]:
         return await uow.get_for(InboxTask).find_all_generic(
             allow_archived=True, owner=todo_link(todo_task)
         )
+
+
+async def plan_todos(
+    world: World,
+    time_plan_ref_id: EntityId,
+    *todo_tasks: TodoTask,
+    as_user: EntityId | None = None,
+) -> None:
+    """Put todo tasks in a time plan, as things to finish."""
+    await world.execute(
+        TimePlanAssociateWithTodoTasksUseCase,
+        TimePlanAssociateWithTodoTasksArgs(
+            ref_id=time_plan_ref_id,
+            todo_task_ref_ids=[t.ref_id for t in todo_tasks],
+            override_existing_dates=False,
+            kind=TimePlanActivityKind.FINISH,
+            feasability=TimePlanActivityFeasability.MUST_DO,
+        ),
+        as_user=as_user,
+    )

@@ -12,6 +12,7 @@ from jupiter.core.common.sub.access.testing.builders import (
     status_of,
     the_grant_of,
 )
+from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.time_events.testing.builders import (
     a_schedule_stream,
     an_event_in_day,
@@ -99,3 +100,25 @@ async def test_only_a_crown_entity_is_granted_access_to(world: World) -> None:
 
     with pytest.raises(ValueError, match="not a crown entity"):
         await _grant(world, workspace, bob, AccessLevel.READER)
+
+
+async def test_what_is_held_but_not_shared_gets_no_status(world: World) -> None:
+    """A todo's inbox task, which is seen through the todo."""
+    bob = await another_user(world)
+    todo = await a_todo(world)
+    async with world.uow() as uow:
+        (inbox_task,) = await uow.get_for(InboxTask).find_all_generic(
+            parent_ref_id=None, allow_archived=False, owner=[todo]
+        )
+
+    await _grant(world, todo, bob, AccessLevel.READER)
+
+    assert await status_of(world, todo, bob) is not None
+    assert (
+        await status_of(
+            world,
+            EntityLink.std(InboxTask.__name__, inbox_task.ref_id),
+            bob,
+        )
+        is None
+    )

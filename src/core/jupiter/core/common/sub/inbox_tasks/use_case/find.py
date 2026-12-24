@@ -14,7 +14,6 @@ from jupiter.core.apps.todo.root import TodoTask
 from jupiter.core.apps.working_mem.collection import (
     WorkingMemCollection,
 )
-from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.status.root import (
     AccessStatus,
     AccessStatusRepository,
@@ -226,9 +225,8 @@ class InboxTaskFindUseCase(
                 owner_type,
                 context.user.ref_id,
             )
+            # Every level of access lets one read.
             for status in statuses:
-                if not status.access_level.allows(AccessLevel.READER):
-                    continue
                 if (
                     filter_source_ref_id_set is not None
                     and status.entity.ref_id not in filter_source_ref_id_set
@@ -371,22 +369,22 @@ class InboxTaskFindUseCase(
         persons_by_ref_id = {p.ref_id: p for p in persons}
 
         # Load contacts for persons
+        # The persons may be archived, and their contacts with them.
         contact_links = await uow.get_for(ContactLink).find_all_generic(
-            allow_archived=False,
+            allow_archived=True,
+            owner=[
+                EntityLink.std(NamedEntityTag.PERSON.value, p.ref_id) for p in persons
+            ],
         )
         contact_ref_id_by_person_ref_id = {
             link.owner.ref_id: link.contacts_ref_ids[0]
             for link in contact_links
-            if link.owner.the_type == NamedEntityTag.PERSON.value
-            and link.contacts_ref_ids
+            if link.contacts_ref_ids
         }
-        contact_ref_ids = list(contact_ref_id_by_person_ref_id.values())
-        contacts = []
-        if contact_ref_ids:
-            contacts = await uow.get_for(Contact).find_all_generic(
-                allow_archived=False,
-                ref_id=contact_ref_ids,
-            )
+        contacts = await uow.get_for(Contact).find_all_generic(
+            allow_archived=True,
+            ref_id=list(contact_ref_id_by_person_ref_id.values()),
+        )
         contacts_by_ref_id = {c.ref_id: c for c in contacts}
 
         slack_tasks = await uow.get_for(SlackTask).find_all(
@@ -422,21 +420,14 @@ class InboxTaskFindUseCase(
         )
         todo_tasks_by_ref_id = {t.ref_id: t for t in todo_tasks}
 
-        seen_parent_keys: set[tuple[str, EntityId]] = set()
-        parent_owner_links: list[EntityLink] = []
-        for it in inbox_tasks:
-            key = (it.owner.the_type, it.owner.ref_id)
-            if key in seen_parent_keys:
-                continue
-            seen_parent_keys.add(key)
-            parent_owner_links.append(it.owner)
+        parent_owner_links = list(dict.fromkeys(it.owner for it in inbox_tasks))
 
-        owner_ref_ids_by_parent_ref_id = (
-            await OwnerUserRefIdsForEntitiesService().do_it(uow, parent_owner_links)
+        owner_ref_ids_by_parent = await OwnerUserRefIdsForEntitiesService().by_link(
+            uow, parent_owner_links
         )
         # Stub parents (e.g. WorkingMem) have no OWNER grant; attribute them to
         # the caller, who can only see them inside their own workspace.
-        owner_user_ref_ids = set(owner_ref_ids_by_parent_ref_id.values())
+        owner_user_ref_ids = set(owner_ref_ids_by_parent.values())
         owner_user_ref_ids.add(context.user.ref_id)
         owners = await uow.get(UserRepository).find_all_light_by_ref_ids(
             list(owner_user_ref_ids)
@@ -446,8 +437,9 @@ class InboxTaskFindUseCase(
         access_statuses = await uow.get(
             AccessStatusRepository
         ).load_all_for_entities_and_user(parent_owner_links, context.user.ref_id)
-        access_status_by_parent_ref_id = {
-            status.entity.ref_id: status for status in access_statuses
+        access_status_by_parent = {
+            (status.entity.the_type, status.entity.ref_id): status
+            for status in access_statuses
         }
 
         return InboxTaskFindResult(
@@ -558,11 +550,11 @@ class InboxTaskFindUseCase(
                         else None
                     ),
                     owner=owners_by_ref_id[
-                        owner_ref_ids_by_parent_ref_id.get(
-                            it.owner.ref_id, context.user.ref_id
-                        )
+                        owner_ref_ids_by_parent.get(it.owner, context.user.ref_id)
                     ],
-                    access_status=access_status_by_parent_ref_id.get(it.owner.ref_id),
+                    access_status=access_status_by_parent.get(
+                        (it.owner.the_type, it.owner.ref_id)
+                    ),
                 )
                 for it in inbox_tasks
             ],

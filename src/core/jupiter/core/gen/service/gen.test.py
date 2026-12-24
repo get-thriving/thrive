@@ -1,15 +1,40 @@
 """Tests for generating the tasks of a workspace."""
 
+from typing import Any
+
 import pytest
 from jupiter.core.apps.chores.testing.builders import a_chore
 from jupiter.core.apps.chores.testing.builders import tasks_of as chore_tasks_of
-from jupiter.core.apps.habits.testing.builders import a_habit, tasks_of
+from jupiter.core.apps.habits.repeats_strategy import HabitRepeatsStrategy
+from jupiter.core.apps.habits.sub.habit.root import Habit
+from jupiter.core.apps.habits.testing.builders import a_habit, tasks_of, update_habit
+from jupiter.core.apps.life_plan.eval_approach import LifePlanEvalApproach
 from jupiter.core.apps.life_plan.sub.aspects.use_case.archive import (
     AspectArchiveArgs,
     AspectArchiveUseCase,
 )
-from jupiter.core.apps.life_plan.testing.builders import an_aspect
+from jupiter.core.apps.life_plan.testing.builders import (
+    an_aspect,
+    change_eval_settings,
+    eval_tasks_of,
+)
+from jupiter.core.apps.metrics.testing.builders import a_metric
+from jupiter.core.apps.prm.testing.builders import (
+    a_person,
+    an_occasion,
+    person_link,
+)
+from jupiter.core.apps.prm.testing.builders import tasks_of as person_tasks_of
+from jupiter.core.apps.time_plans.testing.builders import a_time_plan
+from jupiter.core.apps.vacations.testing.builders import a_vacation
+from jupiter.core.common.difficulty import Difficulty
+from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
+from jupiter.core.common.recurring_task_skip_rule import RecurringTaskSkipRule
+from jupiter.core.common.sub.contacts.sub.link.use_case.upsert import (
+    ContactLinkUpsertArgs,
+    ContactLinkUpsertUseCase,
+)
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.inbox_tasks.service.remove import InboxTaskRemoveService
 from jupiter.core.common.sub.inbox_tasks.testing.builders import a_todo_task
@@ -27,6 +52,7 @@ from jupiter.core.push_integrations.testing.builders import (
 )
 from jupiter.core.sync_target import SyncTarget
 from jupiter.core.testing.world import World, concept_registry
+from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.progress_reporter.reporters.noop import NoOpProgressReporter
 from jupiter.framework.update_action import UpdateAction
@@ -42,6 +68,9 @@ async def _gen(
     filter_habit_ref_ids: list[EntityId] | None = None,
     filter_slack_task_ref_ids: list[EntityId] | None = None,
     filter_email_task_ref_ids: list[EntityId] | None = None,
+    filter_chore_ref_ids: list[EntityId] | None = None,
+    filter_metric_ref_ids: list[EntityId] | None = None,
+    filter_person_ref_ids: list[EntityId] | None = None,
 ) -> GenLogEntry:
     await GenService(world.ports.domain_storage_engine, concept_registry()).do_it(
         world.domain_context(),
@@ -56,6 +85,9 @@ async def _gen(
         filter_habit_ref_ids=filter_habit_ref_ids,
         filter_slack_task_ref_ids=filter_slack_task_ref_ids,
         filter_email_task_ref_ids=filter_email_task_ref_ids,
+        filter_chore_ref_ids=filter_chore_ref_ids,
+        filter_metric_ref_ids=filter_metric_ref_ids,
+        filter_person_ref_ids=filter_person_ref_ids,
     )
     async with world.uow() as uow:
         log = await uow.get_for(GenLog).load_by_parent(world.workspace_ref_id)
@@ -344,3 +376,230 @@ async def test_a_task_not_made_by_the_generator_has_no_timeline(world: World) ->
 
     with pytest.raises(Exception, match="has a recurring timeline"):
         _timeline_of(task)
+
+
+@pytest.mark.parametrize(
+    ("feature", "the_filter"),
+    [
+        (WorkspaceFeature.LIFE_PLAN, "filter_aspect_ref_ids"),
+        (WorkspaceFeature.CHORES, "filter_chore_ref_ids"),
+        (WorkspaceFeature.METRICS, "filter_metric_ref_ids"),
+        (WorkspaceFeature.PRM, "filter_person_ref_ids"),
+    ],
+)
+async def test_each_filter_needs_its_feature(
+    world: World, feature: WorkspaceFeature, the_filter: str
+) -> None:
+    """A workspace without it can't be asked to filter by it."""
+    await world.set_workspace_feature(feature, False)
+
+    filters: dict[str, Any] = {the_filter: []}
+    with pytest.raises(UnavailableForContextError):
+        await _gen(world, SyncTarget.HABITS, **filters)
+
+
+async def test_the_working_mem_cleanup_is_redone_only_when_asked(
+    world: World,
+) -> None:
+    """Made once, then left alone."""
+    made = await _gen(world, SyncTarget.WORKING_MEM)
+    untouched = await _gen(world, SyncTarget.WORKING_MEM)
+    redone = await _gen(world, SyncTarget.WORKING_MEM, gen_even_if_not_modified=True)
+
+    assert len(made.entity_created_records) == 1
+    assert untouched.entity_created_records == untouched.entity_updated_records == []
+    assert [r.ref_id for r in redone.entity_updated_records] == [
+        r.ref_id for r in made.entity_created_records
+    ]
+
+
+@pytest.mark.parametrize("target", [SyncTarget.TIME_PLANS, SyncTarget.JOURNALS])
+async def test_plans_and_journals_are_redone_only_when_asked(
+    world: World, target: SyncTarget
+) -> None:
+    """With their tasks; left alone otherwise."""
+    made = await _gen(world, target)
+    untouched = await _gen(world, target)
+    redone = await _gen(world, target, gen_even_if_not_modified=True)
+
+    assert made.entity_created_records != []
+    assert untouched.entity_created_records == untouched.entity_updated_records == []
+    assert {r.ref_id for r in redone.entity_updated_records} == {
+        r.ref_id for r in made.entity_created_records
+    }
+
+
+async def test_the_life_plan_evals_are_redone_only_when_asked(world: World) -> None:
+    """Once a period, for the periods asked for."""
+    await change_eval_settings(
+        world,
+        eval_approach=LifePlanEvalApproach.TASK,
+        eval_periods=[RecurringTaskPeriod.MONTHLY],
+        eval_task_eisen=Eisen.IMPORTANT,
+        eval_task_difficulty=Difficulty.HARD,
+        eval_task_generation_in_advance_days={RecurringTaskPeriod.MONTHLY: 7},
+    )
+    [task] = await eval_tasks_of(world)
+
+    elsewhere = await _gen(
+        world, SyncTarget.LIFE_PLAN_EVAL, period=[RecurringTaskPeriod.YEARLY]
+    )
+    untouched = await _gen(world, SyncTarget.LIFE_PLAN_EVAL)
+    redone = await _gen(world, SyncTarget.LIFE_PLAN_EVAL, gen_even_if_not_modified=True)
+
+    assert elsewhere.entity_updated_records == []
+    assert untouched.entity_updated_records == []
+    assert [r.ref_id for r in redone.entity_updated_records] == [task.ref_id]
+
+
+async def test_a_metric_collection_is_redone_only_when_asked(world: World) -> None:
+    """For its own period."""
+    await a_metric(
+        world,
+        collection_period=RecurringTaskPeriod.WEEKLY,
+        collection_eisen=Eisen.REGULAR,
+        collection_difficulty=Difficulty.EASY,
+    )
+
+    made = await _gen(world, SyncTarget.METRICS)
+    elsewhere = await _gen(
+        world,
+        SyncTarget.METRICS,
+        period=[RecurringTaskPeriod.DAILY],
+        gen_even_if_not_modified=True,
+    )
+    untouched = await _gen(world, SyncTarget.METRICS)
+    redone = await _gen(world, SyncTarget.METRICS, gen_even_if_not_modified=True)
+
+    assert made.entity_created_records == made.entity_updated_records == []
+    assert elsewhere.entity_updated_records == []
+    assert untouched.entity_updated_records == []
+    assert len(redone.entity_updated_records) == 1
+
+
+async def test_a_person_and_their_occasion_are_redone_only_when_asked(
+    world: World,
+) -> None:
+    """The catch up, the occasion's task and its blocks."""
+    person = await a_person(world, catch_up_period=RecurringTaskPeriod.WEEKLY)
+    await an_occasion(world, person, day=20, month=6)
+    await _gen(world, SyncTarget.PERSONS)
+
+    elsewhere = await _gen(
+        world,
+        SyncTarget.PERSONS,
+        period=[RecurringTaskPeriod.DAILY],
+        filter_person_ref_ids=[person.ref_id],
+    )
+    untouched = await _gen(world, SyncTarget.PERSONS)
+    redone = await _gen(world, SyncTarget.PERSONS, gen_even_if_not_modified=True)
+
+    assert elsewhere.entity_created_records == elsewhere.entity_updated_records == []
+    assert untouched.entity_created_records == untouched.entity_updated_records == []
+    assert len(redone.entity_updated_records) > 2
+
+
+async def test_a_person_without_a_contact_gets_nothing(world: World) -> None:
+    """Neither a catch up nor the tasks of their occasions."""
+    person = await a_person(world, catch_up_period=RecurringTaskPeriod.WEEKLY)
+    await an_occasion(world, person, day=20, month=6)
+    await world.execute(
+        ContactLinkUpsertUseCase,
+        ContactLinkUpsertArgs(owner=person_link(person), contact_names=set()),
+    )
+    for task in await person_tasks_of(world, person_link(person)):
+        await _drop(world, task)
+
+    entry = await _gen(world, SyncTarget.PERSONS, gen_even_if_not_modified=True)
+
+    assert await person_tasks_of(world, person_link(person)) == []
+    assert entry.entity_created_records == []
+
+
+async def test_a_plan_made_by_hand_is_left_to_its_maker(world: World) -> None:
+    """No plan nor planning task is made for its period."""
+    await a_time_plan(world)
+
+    entry = await _gen(
+        world, SyncTarget.TIME_PLANS, period=[RecurringTaskPeriod.WEEKLY]
+    )
+
+    assert entry.entity_created_records == entry.entity_updated_records == []
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"start_at_date": ADate.from_str("2026-09-01")},
+        {"skip_rule": RecurringTaskSkipRule.do_custom_weekly_rel_yearly([1])},
+    ],
+)
+async def test_a_chore_out_of_its_time_gets_no_task(
+    world: World, overrides: dict[str, Any]
+) -> None:
+    """Not yet started, or skipping this week."""
+    chore = await a_chore(world, **overrides)
+
+    await _gen(world, SyncTarget.CHORES, gen_even_if_not_modified=True)
+
+    assert await chore_tasks_of(world, chore) == []
+
+
+async def test_a_chore_waits_out_a_vacation_unless_it_must_be_done(
+    world: World,
+) -> None:
+    """It is done on vacation too then."""
+    await a_vacation(world, start_date="2026-06-14", end_date="2026-06-28")
+    optional = await a_chore(world, "Water the plants")
+    must = await a_chore(world, "Feed the cat", must_do=True)
+
+    await _gen(world, SyncTarget.CHORES)
+    elsewhere = await _gen(
+        world,
+        SyncTarget.CHORES,
+        period=[RecurringTaskPeriod.DAILY],
+        filter_chore_ref_ids=[must.ref_id],
+    )
+
+    assert await chore_tasks_of(world, optional) == []
+    assert len(await chore_tasks_of(world, must)) == 1
+    assert elsewhere.entity_created_records == []
+
+
+async def test_a_habit_skipping_this_week_gets_no_task(world: World) -> None:
+    """By its skip rule."""
+    habit = await a_habit(
+        world, skip_rule=RecurringTaskSkipRule.do_custom_weekly_rel_yearly([1])
+    )
+
+    await _gen(world, SyncTarget.HABITS, gen_even_if_not_modified=True)
+
+    assert await tasks_of(world, habit) == []
+
+
+async def test_a_habit_repeating_less_loses_its_extra_tasks(world: World) -> None:
+    """The ones past the new count."""
+    habit = await a_habit(
+        world,
+        repeats_strategy=HabitRepeatsStrategy.ALL_SAME,
+        repeats_in_period_count=3,
+    )
+    assert len(await tasks_of(world, habit)) == 3
+    world.time.advance(minutes=1)
+    async with world.uow() as uow:
+        await uow.get_for(Habit).save(
+            update_habit(
+                habit,
+                repeats_strategy=HabitRepeatsStrategy.ALL_SAME,
+                repeats_in_period_count=2,
+            )
+        )
+
+    entry = await _gen(world, SyncTarget.HABITS)
+
+    assert len(entry.entity_removed_records) == 1
+    assert sorted(
+        t.recurring_repeat_index or 0
+        for t in await tasks_of(world, habit)
+        if not t.archived
+    ) == [0, 1]

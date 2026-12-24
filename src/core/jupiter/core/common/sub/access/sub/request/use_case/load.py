@@ -82,14 +82,10 @@ class AccessRequestLoadUseCase(
                 f"access request {access_request.ref_id}"
             )
 
-        requesters = await uow.get(UserRepository).find_all_light_by_ref_ids(
+        # Users are archived, never removed.
+        (requester,) = await uow.get(UserRepository).find_all_light_by_ref_ids(
             [access_request.user_ref_id]
         )
-        if len(requesters) == 0:
-            raise UserNotAllowedAccessToEntityError(
-                f"Requester {access_request.user_ref_id} for access request "
-                f"{access_request.ref_id} does not exist"
-            )
 
         entity_cls = shareable_entity_class(
             self._concept_registry, access_request.entity.the_type
@@ -108,7 +104,7 @@ class AccessRequestLoadUseCase(
         return AccessRequestLoadResult(
             access_request=access_request,
             entity=EntitySummary.from_entity(entity),
-            requester=requesters[0],
+            requester=requester,
             owner=owner,
             can_accept=is_owner and pending,
             can_reject=is_owner and pending,

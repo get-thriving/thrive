@@ -7,6 +7,7 @@ from typing import Final, Sequence, cast
 from jupiter.core.apps.chores.collection import ChoreCollection
 from jupiter.core.apps.chores.root import Chore
 from jupiter.core.apps.habits.collection import HabitCollection
+from jupiter.core.apps.habits.repeats_strategy import HabitRepeatsStrategy
 from jupiter.core.apps.habits.sub.habit.root import Habit
 from jupiter.core.apps.habits.sub.habit.service.streak_recorder import (
     HabitStreakRecorderService,
@@ -963,9 +964,6 @@ class GenService:
                 real_today.to_timestamp_at_end_of_day(),
             )
 
-            if not schedule.should_keep:
-                continue
-
             found_time_plan = all_time_plans_by_timeline.get(schedule.timeline, None)
             found_planning_task = all_inbox_tasks_by_timeline.get(
                 schedule.timeline, None
@@ -977,70 +975,71 @@ class GenService:
             ):
                 continue
 
-            if time_plan_domain.generation_approach.should_generate_a_time_plan:
-                if found_time_plan:
-                    if (
-                        not gen_even_if_not_modified
-                        and found_time_plan.last_modified_time
-                        >= time_plan_domain.last_modified_time
-                    ):
-                        continue
+            # Anything but no generation makes the plan.
+            if found_time_plan:
+                if (
+                    not gen_even_if_not_modified
+                    and found_time_plan.last_modified_time
+                    >= time_plan_domain.last_modified_time
+                ):
+                    continue
 
-                    found_time_plan = found_time_plan.update_link_to_time_plan_domain(
-                        ctx,
-                        right_now=real_today,
-                    )
+                found_time_plan = found_time_plan.update_link_to_time_plan_domain(
+                    ctx,
+                    right_now=real_today,
+                )
 
-                    async with self._domain_storage_engine.get_unit_of_work() as uow:
-                        await uow.get_for(TimePlan).save(found_time_plan)
-                        await progress_reporter.mark_updated(found_time_plan)
-                    gen_log_entry = gen_log_entry.add_entity_updated(
-                        ctx,
-                        found_time_plan,
-                    )
-                else:
-                    time_plan = TimePlan.new_time_plan_generated(
-                        ctx,
-                        time_plan_domain_ref_id=time_plan_domain.ref_id,
-                        right_now=real_today,
-                        period=period,
-                        timeline=schedule.timeline,
-                        start_date=schedule.first_day,
-                        end_date=schedule.end_day,
-                    )
+                async with self._domain_storage_engine.get_unit_of_work() as uow:
+                    await uow.get_for(TimePlan).save(found_time_plan)
+                    await progress_reporter.mark_updated(found_time_plan)
+                gen_log_entry = gen_log_entry.add_entity_updated(
+                    ctx,
+                    found_time_plan,
+                )
+            else:
+                time_plan = TimePlan.new_time_plan_generated(
+                    ctx,
+                    time_plan_domain_ref_id=time_plan_domain.ref_id,
+                    right_now=real_today,
+                    period=period,
+                    timeline=schedule.timeline,
+                    start_date=schedule.first_day,
+                    end_date=schedule.end_day,
+                )
 
-                    async with self._domain_storage_engine.get_unit_of_work() as uow:
-                        time_plan = await AclCrownEntityWriter(
-                            self._concept_registry
-                        ).create_entity(
-                            ctx,
-                            uow,
-                            progress_reporter,
-                            user.ref_id,
-                            time_plan,
-                        )
-                    gen_log_entry = gen_log_entry.add_entity_created(
+                async with self._domain_storage_engine.get_unit_of_work() as uow:
+                    time_plan = await AclCrownEntityWriter(
+                        self._concept_registry
+                    ).create_entity(
                         ctx,
+                        uow,
+                        progress_reporter,
+                        user.ref_id,
                         time_plan,
                     )
+                gen_log_entry = gen_log_entry.add_entity_created(
+                    ctx,
+                    time_plan,
+                )
 
-                    async with self._domain_storage_engine.get_unit_of_work() as uow:
-                        new_note = await BuildTimePlanNoteService().do_it(
-                            ctx,
-                            uow,
-                            workspace=workspace,
-                            time_plan_domain=time_plan_domain,
-                            note_collection_ref_id=note_collection.ref_id,
-                            time_plan=time_plan,
-                        )
-                        new_note = await uow.get_for(Note).create(new_note)
+                async with self._domain_storage_engine.get_unit_of_work() as uow:
+                    new_note = await BuildTimePlanNoteService().do_it(
+                        ctx,
+                        uow,
+                        workspace=workspace,
+                        time_plan_domain=time_plan_domain,
+                        note_collection_ref_id=note_collection.ref_id,
+                        time_plan=time_plan,
+                    )
+                    new_note = await uow.get_for(Note).create(new_note)
 
-                    found_time_plan = time_plan
+                found_time_plan = time_plan
 
             if time_plan_domain.generation_approach.should_generate_a_planning_task:
-                if time_plan_domain.planning_task_gen_params is None:
-                    raise Exception("Planning task gen params is not set")
-                gen_params = time_plan_domain.planning_task_gen_params
+                # A domain that makes planning tasks has their parameters.
+                gen_params = cast(
+                    RecurringTaskGenParams, time_plan_domain.planning_task_gen_params
+                )
 
                 if found_planning_task:
                     if (
@@ -1133,9 +1132,10 @@ class GenService:
 
         task_ranges: Sequence[tuple[ADate | None, ADate]]
         if habit.repeats_in_period_count is not None:
-            if habit.repeats_strategy is None:
-                raise ValueError("Repeats strategy is not set")
-            task_ranges = habit.repeats_strategy.spread_tasks(
+            # A habit that repeats in its period says how.
+            task_ranges = cast(
+                HabitRepeatsStrategy, habit.repeats_strategy
+            ).spread_tasks(
                 start_date=schedule.first_day,
                 end_date=schedule.end_day,
                 repeats_in_period=habit.repeats_in_period_count,
@@ -1207,8 +1207,6 @@ class GenService:
         async with self._domain_storage_engine.get_unit_of_work() as uow:
             inbox_task_remove_service = InboxTaskRemoveService()
             for task in all_found_tasks_by_repeat_index.values():
-                if task.recurring_repeat_index is None:
-                    continue
                 if task.recurring_repeat_index in repeat_idx_to_keep:
                     continue
                 await inbox_task_remove_service.do_it(ctx, uow, progress_reporter, task)
@@ -1364,9 +1362,6 @@ class GenService:
                 real_today.to_timestamp_at_end_of_day(),
             )
 
-            if not schedule.should_keep:
-                continue
-
             found_journal = all_journals_by_timeline.get(schedule.timeline, None)
             found_writing_task = all_writing_tasks_by_timeline.get(
                 schedule.timeline, None
@@ -1375,84 +1370,85 @@ class GenService:
             if found_journal and found_journal.source is not JournalSource.GENERATED:
                 continue
 
-            if journal_collection.generation_approach.should_generate_a_journal:
-                if found_journal:
-                    if (
-                        not gen_even_if_not_modified
-                        and found_journal.last_modified_time
-                        >= journal_collection.last_modified_time
-                    ):
-                        continue
+            # Anything but no generation makes the journal.
+            if found_journal:
+                if (
+                    not gen_even_if_not_modified
+                    and found_journal.last_modified_time
+                    >= journal_collection.last_modified_time
+                ):
+                    continue
 
-                    found_journal = found_journal.update_link_to_journal_collection(
+                found_journal = found_journal.update_link_to_journal_collection(
+                    ctx,
+                    right_now=real_today,
+                )
+
+                async with self._domain_storage_engine.get_unit_of_work() as uow:
+                    await uow.get_for(Journal).save(found_journal)
+                    await progress_reporter.mark_updated(found_journal)
+                gen_log_entry = gen_log_entry.add_entity_updated(
+                    ctx,
+                    found_journal,
+                )
+            else:
+                journal = Journal.new_journal_generated(
+                    ctx,
+                    journal_collection_ref_id=journal_collection.ref_id,
+                    right_now=real_today,
+                    period=period,
+                    timeline=schedule.timeline,
+                )
+
+                # The journal, its note, and its stats record are created
+                # in a single unit of work. Splitting them would let a
+                # failure in between leave behind a journal without stats,
+                # which then breaks loading it and computing stats for it.
+                async with self._domain_storage_engine.get_unit_of_work() as uow:
+                    journal = await AclCrownEntityWriter(
+                        self._concept_registry
+                    ).create_entity(
                         ctx,
-                        right_now=real_today,
-                    )
-
-                    async with self._domain_storage_engine.get_unit_of_work() as uow:
-                        await uow.get_for(Journal).save(found_journal)
-                        await progress_reporter.mark_updated(found_journal)
-                    gen_log_entry = gen_log_entry.add_entity_updated(
-                        ctx,
-                        found_journal,
-                    )
-                else:
-                    journal = Journal.new_journal_generated(
-                        ctx,
-                        journal_collection_ref_id=journal_collection.ref_id,
-                        right_now=real_today,
-                        period=period,
-                        timeline=schedule.timeline,
-                    )
-
-                    # The journal, its note, and its stats record are created
-                    # in a single unit of work. Splitting them would let a
-                    # failure in between leave behind a journal without stats,
-                    # which then breaks loading it and computing stats for it.
-                    async with self._domain_storage_engine.get_unit_of_work() as uow:
-                        journal = await AclCrownEntityWriter(
-                            self._concept_registry
-                        ).create_entity(
-                            ctx,
-                            uow,
-                            progress_reporter,
-                            user.ref_id,
-                            journal,
-                        )
-                        await progress_reporter.mark_created(journal)
-
-                        new_note = await BuildJournalNoteService().do_it(
-                            ctx,
-                            uow,
-                            workspace=workspace,
-                            journal_collection=journal_collection,
-                            note_collection_ref_id=note_collection.ref_id,
-                            journal=journal,
-                        )
-                        new_note = await uow.get_for(Note).create(new_note)
-
-                        new_journal_stats = JournalStats.new_stats(
-                            ctx,
-                            journal_ref_id=journal.ref_id,
-                            today=real_today,
-                            period=period,
-                            sources=workspace.infer_sources_for_enabled_features(None),
-                        )
-                        new_journal_stats = await uow.get(
-                            JournalStatsRepository
-                        ).create(new_journal_stats)
-
-                    gen_log_entry = gen_log_entry.add_entity_created(
-                        ctx,
+                        uow,
+                        progress_reporter,
+                        user.ref_id,
                         journal,
                     )
+                    await progress_reporter.mark_created(journal)
 
-                    found_journal = journal
+                    new_note = await BuildJournalNoteService().do_it(
+                        ctx,
+                        uow,
+                        workspace=workspace,
+                        journal_collection=journal_collection,
+                        note_collection_ref_id=note_collection.ref_id,
+                        journal=journal,
+                    )
+                    new_note = await uow.get_for(Note).create(new_note)
+
+                    new_journal_stats = JournalStats.new_stats(
+                        ctx,
+                        journal_ref_id=journal.ref_id,
+                        today=real_today,
+                        period=period,
+                        sources=workspace.infer_sources_for_enabled_features(None),
+                    )
+                    new_journal_stats = await uow.get(JournalStatsRepository).create(
+                        new_journal_stats
+                    )
+
+                gen_log_entry = gen_log_entry.add_entity_created(
+                    ctx,
+                    journal,
+                )
+
+                found_journal = journal
 
             if journal_collection.generation_approach.should_generate_a_writing_task:
-                if journal_collection.writing_task_gen_params is None:
-                    raise Exception("Writing task gen params is not set")
-                gen_params = journal_collection.writing_task_gen_params
+                # A collection that makes writing tasks has their parameters.
+                gen_params = cast(
+                    RecurringTaskGenParams, journal_collection.writing_task_gen_params
+                )
 
                 if found_writing_task:
                     if (
@@ -1947,8 +1943,8 @@ class GenService:
         if life_plan.eval_approach.should_do_nothing:
             return gen_log_entry
 
-        if life_plan.eval_task_gen_params is None:
-            return gen_log_entry
+        # An eval approach other than none makes tasks, with their parameters.
+        gen_params = cast(RecurringTaskGenParams, life_plan.eval_task_gen_params)
 
         for period in life_plan.eval_periods:
             if period_filter is not None and period not in period_filter:
@@ -1964,61 +1960,51 @@ class GenService:
                 real_today.to_timestamp_at_end_of_day(),
             )
 
-            if not schedule.should_keep:
-                continue
-
             found_eval_task = all_eval_tasks_by_timeline.get(schedule.timeline, None)
 
-            if life_plan.eval_approach.should_generate_an_eval_task:
-                if life_plan.eval_task_gen_params is None:
-                    raise Exception("Eval task gen params is not set")
-                gen_params = life_plan.eval_task_gen_params
+            if found_eval_task:
+                if (
+                    not gen_even_if_not_modified
+                    and found_eval_task.last_modified_time
+                    >= life_plan.last_modified_time
+                ):
+                    continue
 
-                if found_eval_task:
-                    if (
-                        not gen_even_if_not_modified
-                        and found_eval_task.last_modified_time
-                        >= life_plan.last_modified_time
-                    ):
-                        continue
+                found_eval_task = found_eval_task.update_link_to_life_plan_eval(
+                    ctx,
+                    eisen=gen_params.eisen,
+                    difficulty=gen_params.difficulty,
+                    due_date=schedule.due_date,
+                )
 
-                    found_eval_task = found_eval_task.update_link_to_life_plan_eval(
-                        ctx,
-                        eisen=gen_params.eisen,
-                        difficulty=gen_params.difficulty,
-                        due_date=schedule.due_date,
-                    )
+                async with self._domain_storage_engine.get_unit_of_work() as uow:
+                    await uow.get_for(InboxTask).save(found_eval_task)
+                gen_log_entry = gen_log_entry.add_entity_updated(
+                    ctx,
+                    found_eval_task,
+                )
+            else:
+                inbox_task = InboxTask.new_inbox_task_for_life_plan_eval(
+                    ctx,
+                    inbox_task_collection_ref_id=inbox_task_collection.ref_id,
+                    name=schedule.full_name,
+                    eisen=gen_params.eisen,
+                    difficulty=gen_params.difficulty,
+                    actionable_date=schedule.due_date.add_days(
+                        -life_plan.eval_task_generation_in_advance_days.get(period, 0)
+                    ),
+                    due_date=schedule.due_date,
+                    life_plan_ref_id=life_plan.ref_id,
+                    recurring_task_timeline=schedule.timeline,
+                    recurring_task_gen_right_now=real_today.to_timestamp_at_end_of_day(),
+                )
 
-                    async with self._domain_storage_engine.get_unit_of_work() as uow:
-                        await uow.get_for(InboxTask).save(found_eval_task)
-                    gen_log_entry = gen_log_entry.add_entity_updated(
-                        ctx,
-                        found_eval_task,
-                    )
-                else:
-                    inbox_task = InboxTask.new_inbox_task_for_life_plan_eval(
-                        ctx,
-                        inbox_task_collection_ref_id=inbox_task_collection.ref_id,
-                        name=schedule.full_name,
-                        eisen=gen_params.eisen,
-                        difficulty=gen_params.difficulty,
-                        actionable_date=schedule.due_date.add_days(
-                            -life_plan.eval_task_generation_in_advance_days.get(
-                                period, 0
-                            )
-                        ),
-                        due_date=schedule.due_date,
-                        life_plan_ref_id=life_plan.ref_id,
-                        recurring_task_timeline=schedule.timeline,
-                        recurring_task_gen_right_now=real_today.to_timestamp_at_end_of_day(),
-                    )
-
-                    async with self._domain_storage_engine.get_unit_of_work() as uow:
-                        inbox_task = await uow.get_for(InboxTask).create(inbox_task)
-                    gen_log_entry = gen_log_entry.add_entity_created(
-                        ctx,
-                        inbox_task,
-                    )
+                async with self._domain_storage_engine.get_unit_of_work() as uow:
+                    inbox_task = await uow.get_for(InboxTask).create(inbox_task)
+                gen_log_entry = gen_log_entry.add_entity_created(
+                    ctx,
+                    inbox_task,
+                )
 
         return gen_log_entry
 

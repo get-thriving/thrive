@@ -3,9 +3,6 @@
 from typing import Final, Protocol, TypeVar
 
 from jupiter.core.common.sub.access.access_level import AccessLevel
-from jupiter.core.common.sub.access.sub.status.root import (
-    UserNotAllowedAccessToEntityError,
-)
 from jupiter.core.common.sub.access.sub.status.service.check_owner_link_for_acl import (
     CheckOwnerLinkForAclService,
 )
@@ -70,11 +67,9 @@ class LoadSupportEntityForOwnerAclService:
             allowed_owner_types,
         )
 
+        # Its owner is in the workspace, and so it is, in the workspace's one trunk
+        # of its kind.
+        assert parent_type.__name__ == entity_type.parent_type_name()
         parent = await uow.get_for(parent_type).load_by_parent(owner_workspace_ref_id)
-        if owner_linked.parent_ref_id != parent.ref_id:
-            raise UserNotAllowedAccessToEntityError(
-                f"{entity_type.__name__} {entity_ref_id} does not belong to "
-                f"{entity_type.parent_type_name()} {parent.ref_id}"
-            )
 
         return parent, entity

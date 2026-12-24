@@ -11,6 +11,7 @@ from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.root import (
     THE_ACCESS_DOMAIN_REF_ID,
+    AccessDomainNotFoundError,
     AccessDomainRepository,
 )
 from jupiter.core.common.sub.access.sub.grant.root import AccessGrantRepository
@@ -80,6 +81,19 @@ async def the_access_domain_is_loaded(world: World) -> None:
         domain = await uow.get(AccessDomainRepository).load_the_access_domain()
 
     assert domain.ref_id == THE_ACCESS_DOMAIN_REF_ID
+
+
+async def an_archived_access_domain_is_not_loaded(world: World) -> None:
+    """It is the one there is, so its being gone is a fault."""
+    async with world.uow() as uow:
+        domain = await uow.get(AccessDomainRepository).load_the_access_domain()
+        await uow.get(AccessDomainRepository).save(
+            domain.mark_archived(world.domain_context(), JupiterArchivalReason.USER)
+        )
+
+    async with world.uow() as uow:
+        with pytest.raises(AccessDomainNotFoundError):
+            await uow.get(AccessDomainRepository).load_the_access_domain()
 
 
 async def grants_are_found_by_entity_and_by_user(world: World) -> None:

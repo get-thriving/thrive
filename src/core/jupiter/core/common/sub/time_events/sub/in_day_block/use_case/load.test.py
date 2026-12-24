@@ -1,6 +1,14 @@
 """Tests for loading a block of time in a day."""
 
+from collections.abc import Awaitable, Callable
+
 import pytest
+from jupiter.core.apps.big_plans.testing.builders import a_big_plan
+from jupiter.core.apps.calendar.testing.builders import a_block
+from jupiter.core.apps.chores.testing.builders import a_chore
+from jupiter.core.apps.habits.testing.builders import a_habit
+from jupiter.core.apps.time_plans.testing.builders import a_time_plan, plan_big_plans
+from jupiter.core.apps.todo.testing.builders import a_todo
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,
@@ -19,6 +27,7 @@ from jupiter.core.common.sub.time_events.testing.builders import (
     an_event_in_day,
 )
 from jupiter.core.testing.world import World
+from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.storage.repository import EntityNotFoundError
 
 
@@ -78,3 +87,61 @@ async def test_another_user_cannot_load_my_block(world: World) -> None:
             TimeEventInDayBlockLoadArgs(ref_id=block_ref_id, allow_archived=None),
             as_user=bob,
         )
+
+
+async def _todo(world: World) -> EntityId:
+    return (await a_todo(world)).new_todo_task.ref_id
+
+
+async def _habit(world: World) -> EntityId:
+    return (await a_habit(world)).ref_id
+
+
+async def _chore(world: World) -> EntityId:
+    return (await a_chore(world)).ref_id
+
+
+async def _activity(world: World) -> EntityId:
+    plan = await a_time_plan(world)
+    [activity] = await plan_big_plans(world, plan, (await a_big_plan(world)).ref_id)
+    return activity.ref_id
+
+
+@pytest.mark.parametrize(
+    ("owner_field", "make_owner", "result_field"),
+    [
+        ("todo_task_ref_id", _todo, "todo_task"),
+        ("habit_ref_id", _habit, "habit"),
+        ("chore_ref_id", _chore, "chore"),
+        ("time_plan_activity_ref_id", _activity, "time_plan_activity"),
+    ],
+)
+async def test_a_block_of_each_kind_comes_with_its_owner(
+    world: World,
+    owner_field: str,
+    make_owner: Callable[[World], Awaitable[EntityId]],
+    result_field: str,
+) -> None:
+    """And with nothing else."""
+    owner_ref_id = await make_owner(world)
+    block = await a_block(world, owner_field, owner_ref_id, "2026-06-15")
+
+    result = await world.execute(
+        TimeEventInDayBlockLoadUseCase,
+        TimeEventInDayBlockLoadArgs(ref_id=block.ref_id, allow_archived=None),
+    )
+
+    owners = {
+        field: getattr(result, field)
+        for field in (
+            "schedule_event",
+            "big_plan",
+            "todo_task",
+            "habit",
+            "chore",
+            "time_plan_activity",
+        )
+        if getattr(result, field) is not None
+    }
+    assert list(owners) == [result_field]
+    assert owners[result_field].ref_id == owner_ref_id

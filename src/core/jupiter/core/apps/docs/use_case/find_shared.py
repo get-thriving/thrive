@@ -160,11 +160,11 @@ class DocsFindSharedUseCase(
         ]
         all_owner_links = dir_owner_links + doc_owner_links
 
-        owner_ref_ids_by_entity_ref_id = (
-            await OwnerUserRefIdsForEntitiesService().do_it(uow, all_owner_links)
+        owner_ref_ids_by_link = await OwnerUserRefIdsForEntitiesService().by_link(
+            uow, all_owner_links
         )
         owners = await uow.get(UserRepository).find_all_light_by_ref_ids(
-            list(set(owner_ref_ids_by_entity_ref_id.values()))
+            list(set(owner_ref_ids_by_link.values()))
         )
         owners_by_ref_id = {owner.ref_id: owner for owner in owners}
 
@@ -201,19 +201,19 @@ class DocsFindSharedUseCase(
                 DocsFindSharedDirEntry(
                     dir=d,
                     tags=tags_for(dir_tag_links_by_ref_id, d.ref_id),
-                    owner=owners_by_ref_id[owner_ref_ids_by_entity_ref_id[d.ref_id]],
+                    owner=owners_by_ref_id[owner_ref_ids_by_link[link]],
                     access_status=shared_dir_status_by_ref_id[d.ref_id],
                 )
-                for d in dirs_sorted
+                for d, link in zip(dirs_sorted, dir_owner_links, strict=True)
             ],
             docs=[
                 DocsFindSharedDocEntry(
                     doc=d,
                     note=notes_by_doc_ref_id.get(d.ref_id),
                     tags=tags_for(doc_tag_links_by_ref_id, d.ref_id),
-                    owner=owners_by_ref_id[owner_ref_ids_by_entity_ref_id[d.ref_id]],
+                    owner=owners_by_ref_id[owner_ref_ids_by_link[link]],
                     access_status=shared_doc_status_by_ref_id[d.ref_id],
                 )
-                for d in docs_sorted
+                for d, link in zip(docs_sorted, doc_owner_links, strict=True)
             ],
         )

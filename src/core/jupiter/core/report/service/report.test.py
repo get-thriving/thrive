@@ -73,6 +73,7 @@ def _per_source(result: NestedResult) -> dict[str, int]:
         (WorkspaceFeature.CHORES, "filter_chore_ref_ids"),
         (WorkspaceFeature.METRICS, "filter_metric_ref_ids"),
         (WorkspaceFeature.PRM, "filter_person_ref_ids"),
+        (WorkspaceFeature.LIFE_PLAN, "filter_aspect_ref_ids"),
     ],
 )
 async def test_a_filter_for_a_feature_that_is_off_is_refused(
@@ -359,3 +360,97 @@ async def test_the_tasks_of_email_and_slack_tasks_are_counted(world: World) -> N
         )
     ).global_inbox_tasks_summary
     assert _per_source(filtered.created) == {EMAIL_TASK: 1, SLACK_TASK: 1}
+
+
+async def test_a_breakdown_period_asked_for_is_the_one_used(world: World) -> None:
+    """Any smaller than the period will do."""
+    report = await _report(
+        world,
+        RecurringTaskPeriod.MONTHLY,
+        breakdowns=[ReportBreakdown.PERIODS],
+        breakdown_period=RecurringTaskPeriod.WEEKLY,
+    )
+
+    assert report.breakdown_period == RecurringTaskPeriod.WEEKLY
+
+
+@pytest.mark.parametrize(
+    "features_off",
+    [
+        [WorkspaceFeature.BIG_PLANS],
+        [
+            WorkspaceFeature.BIG_PLANS,
+            WorkspaceFeature.LIFE_PLAN,
+            WorkspaceFeature.CHORES,
+            WorkspaceFeature.METRICS,
+            WorkspaceFeature.PRM,
+        ],
+    ],
+)
+async def test_what_is_of_a_feature_that_is_off_is_left_out(
+    world: World, features_off: list[WorkspaceFeature]
+) -> None:
+    """Its breakdowns are empty."""
+    await a_big_plan(world)
+    for feature in features_off:
+        await world.set_workspace_feature(feature, False)
+
+    report = await _report(world, breakdowns=list(ReportBreakdown))
+
+    assert report.per_big_plan_breakdown == []
+    assert report.global_big_plans_summary.created_cnt == 0
+    assert all(
+        aspect.big_plans_summary.created_cnt == 0
+        for aspect in report.per_aspect_breakdown
+    )
+    if WorkspaceFeature.LIFE_PLAN in features_off:
+        assert report.per_aspect_breakdown == []
+        assert report.per_goal_breakdown == []
+        assert report.per_chore_breakdown == []
+
+
+async def test_tasks_at_work_or_given_up_are_counted_apart(world: World) -> None:
+    """For a big plan, and for a habit."""
+    big_plan = await a_big_plan(world)
+    await put_task_in_status(
+        world, await a_big_plan_task(world, big_plan), InboxTaskStatus.IN_PROGRESS
+    )
+    await put_task_in_status(
+        world, await a_big_plan_task(world, big_plan), InboxTaskStatus.NOT_DONE
+    )
+    habit = await a_habit(world, "Read")
+    [habit_task] = await habit_tasks_of(world, habit)
+    await put_task_in_status(world, habit_task, InboxTaskStatus.IN_PROGRESS)
+
+    report = await _report(world)
+
+    [per_big_plan] = report.per_big_plan_breakdown
+    assert (per_big_plan.summary.working_cnt, per_big_plan.summary.not_done_cnt) == (
+        1,
+        1,
+    )
+    [per_habit] = report.per_habit_breakdown
+    assert per_habit.summary.working_cnt == 1
+
+
+async def test_what_was_made_before_the_period_is_not_counted_as_made(
+    world: World,
+) -> None:
+    """Only as finished in it."""
+    big_plan = await a_big_plan(world)
+    big_plan_task = await a_big_plan_task(world, big_plan)
+    habit = await a_habit(world, "Read")
+    [habit_task] = await habit_tasks_of(world, habit)
+    world.time.advance(days=7)
+    await put_task_in_status(world, big_plan_task, InboxTaskStatus.DONE)
+    await put_task_in_status(world, habit_task, InboxTaskStatus.DONE)
+    await put_in_status(world, big_plan, BigPlanStatus.DONE)
+
+    report = await _report(world)
+
+    [per_big_plan] = report.per_big_plan_breakdown
+    assert (per_big_plan.summary.created_cnt, per_big_plan.summary.done_cnt) == (0, 1)
+    [per_habit] = report.per_habit_breakdown
+    assert (per_habit.summary.created_cnt, per_habit.summary.done_cnt) == (0, 1)
+    assert report.global_big_plans_summary.created_cnt == 0
+    assert report.global_big_plans_summary.done_cnt == 1

@@ -82,3 +82,8 @@ async def test_statuses_are_found_every_which_way(sqlite_world: World) -> None:
 async def test_a_status_is_upserted_by_entity_and_user(sqlite_world: World) -> None:
     """Its level, reason and grant follow the last one."""
     await repository_checks.a_status_is_upserted_by_entity_and_user(sqlite_world)
+
+
+async def test_an_archived_access_domain_is_not_loaded(sqlite_world: World) -> None:
+    """It is the one there is."""
+    await repository_checks.an_archived_access_domain_is_not_loaded(sqlite_world)

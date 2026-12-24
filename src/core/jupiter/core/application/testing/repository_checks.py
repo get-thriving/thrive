@@ -114,7 +114,7 @@ async def archived_entities_come_only_when_asked_for(world: World) -> None:
     assert [h.ref_id for h in everything] == [habit.ref_id]
 
 
-async def every_kind_is_summarized(world: World) -> None:
+async def every_kind_is_summarized(world: World, allow_archived: bool) -> None:
     """From its own collection, with what the app needs of it."""
     root = await the_root_aspect(world)
     aspect = await an_aspect(world, "Health")
@@ -134,34 +134,52 @@ async def every_kind_is_summarized(world: World) -> None:
         life_plan = await uow.get_for(LifePlan).load_by_parent(ws)
         f = uow.get(FastInfoRepository)
         vacations = await f.find_all_vacation_summaries(
-            (await uow.get_for(VacationCollection).load_by_parent(ws)).ref_id, me, False
+            (await uow.get_for(VacationCollection).load_by_parent(ws)).ref_id,
+            me,
+            allow_archived,
         )
         streams = await f.find_all_schedule_stream_summaries(
-            (await uow.get_for(ScheduleDomain).load_by_parent(ws)).ref_id, me, False
+            (await uow.get_for(ScheduleDomain).load_by_parent(ws)).ref_id,
+            me,
+            allow_archived,
         )
-        aspects = await f.find_all_aspect_summaries(life_plan.ref_id, me, False)
-        chapters = await f.find_all_chapter_summaries(life_plan.ref_id, me, False)
-        milestones = await f.find_all_milestone_summaries(life_plan.ref_id, me, False)
-        goals = await f.find_all_goal_summaries(life_plan.ref_id, me, False)
+        aspects = await f.find_all_aspect_summaries(
+            life_plan.ref_id, me, allow_archived
+        )
+        chapters = await f.find_all_chapter_summaries(
+            life_plan.ref_id, me, allow_archived
+        )
+        milestones = await f.find_all_milestone_summaries(
+            life_plan.ref_id, me, allow_archived
+        )
+        goals = await f.find_all_goal_summaries(life_plan.ref_id, me, allow_archived)
         todos = await f.find_all_todo_task_summaries(
-            (await uow.get_for(TodoDomain).load_by_parent(ws)).ref_id, me, False
+            (await uow.get_for(TodoDomain).load_by_parent(ws)).ref_id,
+            me,
+            allow_archived,
         )
         chores = await f.find_all_chore_summaries(
-            (await uow.get_for(ChoreCollection).load_by_parent(ws)).ref_id, me, False
+            (await uow.get_for(ChoreCollection).load_by_parent(ws)).ref_id,
+            me,
+            allow_archived,
         )
         big_plans = await f.find_all_big_plan_summaries(
-            (await uow.get_for(BigPlanCollection).load_by_parent(ws)).ref_id, me, False
+            (await uow.get_for(BigPlanCollection).load_by_parent(ws)).ref_id,
+            me,
+            allow_archived,
         )
         smart_lists = await f.find_all_smart_list_summaries(
             (await uow.get_for(SmartListCollection).load_by_parent(ws)).ref_id,
             me,
-            False,
+            allow_archived,
         )
         metrics = await f.find_all_metric_summaries(
-            (await uow.get_for(MetricCollection).load_by_parent(ws)).ref_id, me, False
+            (await uow.get_for(MetricCollection).load_by_parent(ws)).ref_id,
+            me,
+            allow_archived,
         )
         persons = await f.find_all_person_summaries(
-            (await uow.get_for(PRM).load_by_parent(ws)).ref_id, me, False
+            (await uow.get_for(PRM).load_by_parent(ws)).ref_id, me, allow_archived
         )
 
     assert [v.ref_id for v in vacations] == [vacation.ref_id]
@@ -187,7 +205,9 @@ async def every_kind_is_summarized(world: World) -> None:
     assert [p.ref_id for p in persons] == [person.ref_id]
 
 
-async def journals_are_found_in_a_date_range(world: World) -> None:
+async def journals_are_found_in_a_date_range(
+    world: World, allow_archived: bool
+) -> None:
     """Of the days they are for, both ends included."""
     week = await a_journal(world, "2026-06-15")
     await a_journal(world, "2026-03-02")
@@ -198,7 +218,7 @@ async def journals_are_found_in_a_date_range(world: World) -> None:
         found = await uow.get(FastInfoRepository).find_all_journal_summaries(
             collection.ref_id,
             world.user_ref_id,
-            allow_archived=False,
+            allow_archived=allow_archived,
             filter_start_date=ADate.from_str("2026-06-01"),
             filter_end_date=ADate.from_str("2026-06-15"),
         )

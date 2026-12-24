@@ -5,6 +5,7 @@ from jupiter.core.common.entity_summary import EntitySummary
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.shareable import (
     ALLOWED_SHARED_ACCESS_OWNER_TYPES,
+    shareable_entity_class,
 )
 from jupiter.core.common.sub.access.sub.grant.root import (
     AccessGrant,
@@ -20,8 +21,6 @@ from jupiter.core.users.root import UserRepository
 from jupiter.core.users.user_light import UserLight
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
-from jupiter.framework.concepts.registry import ConceptNotFoundError
-from jupiter.framework.entity import CrownEntity, LeafSupportEntity
 from jupiter.framework.storage.repository import DomainUnitOfWork, EntityNotFoundError
 from jupiter.framework.use_case import readonly_use_case
 from jupiter.framework.use_case_io import (
@@ -82,13 +81,10 @@ class LoadAccessGrantUseCase(
         if grant.entity.the_type not in ALLOWED_SHARED_ACCESS_OWNER_TYPES:
             raise EntityNotFoundError(f"Access grant {args.ref_id} does not exist")
 
-        owner_ref_ids = await OwnerUserRefIdsForEntitiesService().do_it(
-            uow,
-            [grant.entity],
-        )
-        owner_ref_id = owner_ref_ids.get(grant.entity.ref_id)
-        if owner_ref_id is None:
-            raise EntityNotFoundError(f"Access grant {args.ref_id} does not exist")
+        # Every entity has an owner.
+        owner_ref_id = (
+            await OwnerUserRefIdsForEntitiesService().do_it(uow, [grant.entity])
+        )[grant.entity.ref_id]
 
         is_grantee = grant.user_ref_id == user_ref_id
         is_owner = owner_ref_id == user_ref_id
@@ -106,11 +102,10 @@ class LoadAccessGrantUseCase(
         users = await uow.get(UserRepository).find_all_light_by_ref_ids(
             [owner_ref_id, grant.user_ref_id]
         )
+        # Users are archived, never removed.
         users_by_ref_id = {user.ref_id: user for user in users}
-        owner = users_by_ref_id.get(owner_ref_id)
-        grantee = users_by_ref_id.get(grant.user_ref_id)
-        if owner is None or grantee is None:
-            raise EntityNotFoundError(f"Access grant {args.ref_id} does not exist")
+        owner = users_by_ref_id[owner_ref_id]
+        grantee = users_by_ref_id[grant.user_ref_id]
 
         return LoadAccessGrantResult(
             access_grant=grant,
@@ -129,17 +124,9 @@ class LoadAccessGrantUseCase(
         allow_archived: bool,
     ) -> EntitySummary | None:
         """Load a crown entity summary for the grant's entity."""
-        try:
-            entity_cls = self._concept_registry.get_entity_by_name(
-                entity_link.the_type,
-            )
-        except ConceptNotFoundError:
-            return None
-        if not issubclass(entity_cls, CrownEntity) or issubclass(
-            entity_cls, LeafSupportEntity
-        ):
-            return None
-
+        entity_cls = shareable_entity_class(
+            self._concept_registry, entity_link.the_type
+        )
         try:
             entity = await uow.get_for(entity_cls).load_by_id(
                 entity_link.ref_id,

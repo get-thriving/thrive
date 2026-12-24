@@ -257,10 +257,9 @@ class StatsService:
         # Group inbox tasks by habit ref id
         inbox_tasks_by_habit_ref_id: dict[EntityId, list[InboxTask]] = {}
         for inbox_task in all_inbox_tasks:
-            rid = inbox_task.owner.ref_id
-            if rid not in inbox_tasks_by_habit_ref_id:
-                inbox_tasks_by_habit_ref_id[rid] = []
-            inbox_tasks_by_habit_ref_id[rid].append(inbox_task)
+            inbox_tasks_by_habit_ref_id.setdefault(inbox_task.owner.ref_id, []).append(
+                inbox_task
+            )
 
         # Compute stats for each habit
         streak_recorder_service = HabitStreakRecorderService()

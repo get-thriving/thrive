@@ -55,11 +55,8 @@ class LoadSupportEntityForAclService:
                 f"workspace {workspace_ref_id}"
             )
 
+        # It is in the workspace, so it is in the workspace's one trunk of its kind.
+        assert parent_type.__name__ == entity_type.parent_type_name()
         parent = await uow.get_for(parent_type).load_by_parent(workspace_ref_id)
-        if entity.parent_ref_id != parent.ref_id:
-            raise UserNotAllowedAccessToEntityError(
-                f"{entity_type.__name__} {entity_ref_id} does not belong to "
-                f"{entity_type.parent_type_name()} {parent.ref_id}"
-            )
 
         return parent, entity

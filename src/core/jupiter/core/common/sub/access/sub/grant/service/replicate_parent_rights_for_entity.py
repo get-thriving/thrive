@@ -8,6 +8,7 @@ from jupiter.core.common.sub.access.shareable import (
     ALLOWED_SHARED_ACCESS_OWNER_TYPES,
 )
 from jupiter.core.common.sub.access.sub.grant.root import (
+    AccessGrant,
     AccessGrantRepository,
 )
 from jupiter.core.common.sub.access.sub.grant.service.find_shareable_owns_parents import (
@@ -55,70 +56,40 @@ class ReplicateParentRightsForEntityService:
         access_domain = await uow.get(AccessDomainRepository).load_the_access_domain()
         child_link = EntityLink.std(child_type, entity.ref_id)
 
-        # A child only ever has one effective status per user, so the closest
-        # ancestor that grants a user access wins.
-        seen_users: set[EntityId] = set()
+        # The shareable ancestors, closest first, then the shareable entities that
+        # own this one through a link other than its parent.
+        sources: list[EntityLink] = []
         current: CrownEntity = entity
-
-        while True:
-            parent_type_name = current.__class__.parent_type_name()
-            if parent_type_name not in ALLOWED_SHARED_ACCESS_OWNER_TYPES:
-                # Reached an ancestor that isn't shared like this; stop.
-                break
-
-            parent_ref_id = current.parent_ref_id
-            parent_link = EntityLink.std(parent_type_name, parent_ref_id)
-
-            await self._inherit_grants_from(
-                ctx,
-                uow,
-                access_domain.ref_id,
-                child_link,
-                parent_link,
-                seen_users,
+        while (
+            parent_type_name := current.__class__.parent_type_name()
+        ) in ALLOWED_SHARED_ACCESS_OWNER_TYPES:
+            sources.append(EntityLink.std(parent_type_name, current.parent_ref_id))
+            # Every shareable type is a crown entity, which shareable.test.py checks.
+            parent_type = cast(
+                type[CrownEntity],
+                self._concept_registry.get_entity_by_name(parent_type_name),
             )
-
-            parent_type = self._concept_registry.get_entity_by_name(parent_type_name)
-            if not issubclass(parent_type, CrownEntity):
-                break
-            crown_parent_type = cast(type[CrownEntity], parent_type)
-            current = await uow.get_for(crown_parent_type).load_by_id(parent_ref_id)
-
-        # Also inherit from shareable OwnsLink/ContainsLink parents that are not
-        # the framework ParentLink (e.g. schedule stream → events).
-        for owns_parent in FindShareableOwnsParentsService(
-            self._concept_registry
-        ).find_for_entity(entity):
-            await self._inherit_grants_from(
-                ctx,
-                uow,
-                access_domain.ref_id,
-                child_link,
-                owns_parent,
-                seen_users,
+            current = await uow.get_for(parent_type).load_by_id(current.parent_ref_id)
+        sources.extend(
+            FindShareableOwnsParentsService(self._concept_registry).find_for_entity(
+                entity
             )
+        )
 
-    async def _inherit_grants_from(
-        self,
-        ctx: DomainContext,
-        uow: DomainUnitOfWork,
-        access_domain_ref_id: EntityId,
-        child_link: EntityLink,
-        source_link: EntityLink,
-        seen_users: set[EntityId],
-    ) -> None:
-        grants = await uow.get(AccessGrantRepository).find_all_for_entity(source_link)
-        for grant in grants:
-            if grant.access_level == AccessLevel.OWNER:
-                # Ownership is not inherited downward.
-                continue
-            if grant.user_ref_id in seen_users:
-                continue
-            seen_users.add(grant.user_ref_id)
+        # A child only ever has one effective status per user, so the first
+        # source that grants a user access wins. Ownership is not inherited.
+        grants_by_user: dict[EntityId, AccessGrant] = {}
+        grant_repository = uow.get(AccessGrantRepository)
+        for source in sources:
+            for grant in await grant_repository.find_all_for_entity(source):
+                if grant.access_level != AccessLevel.OWNER:
+                    grants_by_user.setdefault(grant.user_ref_id, grant)
+
+        for grant in grants_by_user.values():
             await uow.get(AccessStatusRepository).upsert(
                 AccessStatus.new_access_status(
                     ctx,
-                    access_domain_ref_id,
+                    access_domain.ref_id,
                     entity=child_link,
                     user_ref_id=grant.user_ref_id,
                     access_level=grant.access_level,

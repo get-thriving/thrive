@@ -1,13 +1,32 @@
 """Tests for loading an inbox task with the entities around it."""
 
 import pytest
+from jupiter.core.apps.chores.testing.builders import a_chore, a_chore_stack
+from jupiter.core.apps.habits.testing.builders import a_habit, a_habit_stack
+from jupiter.core.apps.journals.testing.builders import a_journal
+from jupiter.core.apps.metrics.testing.builders import a_metric
+from jupiter.core.apps.prm.sub.person.sub.occasion.kind import OccasionKind
+from jupiter.core.apps.prm.testing.builders import a_person, an_occasion
+from jupiter.core.apps.time_plans.testing.builders import a_time_plan
+from jupiter.core.apps.working_mem.testing.builders import the_collection
+from jupiter.core.common.difficulty import Difficulty
+from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.sub.access.sub.status.root import AccessStatusRepository
-from jupiter.core.common.sub.inbox_tasks.service.load import InboxTaskLoadService
+from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
+from jupiter.core.common.sub.inbox_tasks.name import InboxTaskName
+from jupiter.core.common.sub.inbox_tasks.root import InboxTask
+from jupiter.core.common.sub.inbox_tasks.service.load import (
+    InboxTaskLoadResult,
+    InboxTaskLoadService,
+)
 from jupiter.core.common.sub.inbox_tasks.testing.builders import (
     a_big_plan,
     a_big_plan_task,
     a_chore_task,
     a_todo_task,
+    inbox_task_collection_ref_id,
+    store_chore_task,
+    store_habit_task,
 )
 from jupiter.core.push_integrations.testing.builders import (
     a_slack_task,
@@ -15,7 +34,10 @@ from jupiter.core.push_integrations.testing.builders import (
     inbox_tasks_of,
     with_push_integrations,
 )
+from jupiter.core.testing.domain_context import make_domain_context
 from jupiter.core.testing.world import World
+from jupiter.framework.base.adate import ADate
+from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.storage.repository import EntityNotFoundError
 
 
@@ -93,3 +115,200 @@ async def test_the_task_of_an_email_or_slack_task_comes_with_it(
     assert for_slack.slack_task is not None
     assert for_slack.slack_task.ref_id == slack.ref_id
     assert for_slack.email_task is None
+
+
+_AT = Timestamp.from_components(2026, 6, 15, 9, 0)
+
+
+async def _stored(world: World, task: InboxTask) -> InboxTask:
+    async with world.uow() as uow:
+        return await uow.get_for(InboxTask).create(task)
+
+
+async def _load(world: World, task: InboxTask) -> InboxTaskLoadResult:
+    async with world.uow() as uow:
+        return await InboxTaskLoadService().do_it(
+            uow, task, user_ref_id=world.user_ref_id
+        )
+
+
+async def test_a_working_memory_task_is_the_users_own(world: World) -> None:
+    """Working memory has no owner of its own, so it is the user's."""
+    collection = await the_collection(world)
+    task = await _stored(
+        world,
+        InboxTask.new_inbox_task_for_working_mem_cleanup(
+            make_domain_context(_AT),
+            inbox_task_collection_ref_id=await inbox_task_collection_ref_id(world),
+            name=InboxTaskName("Clean up"),
+            due_date=None,
+            working_mem_collection_ref_id=collection.ref_id,
+            recurring_task_timeline="2026:W25",
+            recurring_task_gen_right_now=_AT,
+        ),
+    )
+
+    result = await _load(world, task)
+
+    assert result.working_mem_collection is not None
+    assert result.working_mem_collection.ref_id == collection.ref_id
+    assert result.owner.ref_id == world.user_ref_id
+
+
+async def test_a_planning_task_comes_with_its_time_plan(world: World) -> None:
+    """And with no journal."""
+    time_plan = await a_time_plan(world)
+    task = await _stored(
+        world,
+        InboxTask.new_inbox_task_for_time_plan(
+            make_domain_context(_AT),
+            inbox_task_collection_ref_id=await inbox_task_collection_ref_id(world),
+            name=InboxTaskName("Plan the week"),
+            eisen=Eisen.REGULAR,
+            difficulty=Difficulty.EASY,
+            actionable_date=None,
+            due_date=None,
+            time_plan_ref_id=time_plan.ref_id,
+            recurring_task_timeline="2026:W25",
+            recurring_task_gen_right_now=_AT,
+        ),
+    )
+
+    result = await _load(world, task)
+
+    assert result.time_plan is not None
+    assert result.time_plan.ref_id == time_plan.ref_id
+    assert result.journal is None
+
+
+async def test_a_habit_task_comes_with_its_habit_and_stack(world: World) -> None:
+    """The stack the habit is in."""
+    habit = await a_habit(world)
+    stack = await a_habit_stack(world, "Morning routine", habit)
+    task = await store_habit_task(world, habit.ref_id, at=_AT)
+
+    result = await _load(world, task)
+
+    assert result.habit is not None
+    assert result.habit.ref_id == habit.ref_id
+    assert result.habit_stack is not None
+    assert result.habit_stack.ref_id == stack.ref_id
+
+
+async def test_a_chore_task_comes_with_its_chores_stack(world: World) -> None:
+    """When the chore is in one."""
+    chore = await a_chore(world)
+    stack = await a_chore_stack(world, "Saturday cleaning", chore)
+    task = await store_chore_task(world, chore.ref_id, at=_AT)
+
+    result = await _load(world, task)
+
+    assert result.chore_stack is not None
+    assert result.chore_stack.ref_id == stack.ref_id
+
+
+async def test_a_writing_task_comes_with_its_journal(world: World) -> None:
+    """And with no time plan."""
+    journal = await a_journal(world)
+    task = await _stored(
+        world,
+        InboxTask.new_inbox_task_for_journal(
+            make_domain_context(_AT),
+            inbox_task_collection_ref_id=await inbox_task_collection_ref_id(world),
+            name=InboxTaskName("Write"),
+            eisen=Eisen.REGULAR,
+            difficulty=Difficulty.EASY,
+            actionable_date=None,
+            due_date=None,
+            journal_ref_id=journal.ref_id,
+            recurring_task_timeline="2026:W25",
+            recurring_task_gen_right_now=_AT,
+        ),
+    )
+
+    result = await _load(world, task)
+
+    assert result.journal is not None
+    assert result.journal.ref_id == journal.ref_id
+    assert result.time_plan is None
+
+
+async def test_a_collection_task_comes_with_its_metric(world: World) -> None:
+    """The metric to collect a value for."""
+    metric = await a_metric(world)
+    task = await _stored(
+        world,
+        InboxTask.new_inbox_task_for_metric_collection(
+            make_domain_context(_AT),
+            inbox_task_collection_ref_id=await inbox_task_collection_ref_id(world),
+            name=InboxTaskName("Weight"),
+            eisen=Eisen.REGULAR,
+            difficulty=Difficulty.EASY,
+            actionable_date=None,
+            due_date=None,
+            metric_ref_id=metric.ref_id,
+            recurring_task_timeline="2026:W25",
+            recurring_task_gen_right_now=_AT,
+        ),
+    )
+
+    result = await _load(world, task)
+
+    assert result.metric is not None
+    assert result.metric.ref_id == metric.ref_id
+
+
+async def test_an_occasion_task_comes_with_the_occasion_and_its_person(
+    world: World,
+) -> None:
+    """The person whose occasion it is."""
+    person = await a_person(world)
+    occasion = await an_occasion(world, person)
+    task = await _stored(
+        world,
+        InboxTask.new_inbox_task_for_person_occasion(
+            make_domain_context(_AT),
+            inbox_task_collection_ref_id=await inbox_task_collection_ref_id(world),
+            name=InboxTaskName("Birthday"),
+            due_date=ADate.from_str("2026-12-09"),
+            occasion_kind=OccasionKind.BIRTHDAY,
+            occasion_person_name=ContactName("Grace Hopper"),
+            occasion_ref_id=occasion.ref_id,
+            recurring_task_timeline="2026",
+            recurring_task_gen_right_now=_AT,
+            preparation_days_cnt=3,
+        ),
+    )
+
+    result = await _load(world, task)
+
+    assert result.occasion is not None
+    assert result.occasion.ref_id == occasion.ref_id
+    assert result.person is not None
+    assert result.person.ref_id == person.ref_id
+
+
+async def test_a_catch_up_task_comes_with_its_person(world: World) -> None:
+    """And with no occasion."""
+    person = await a_person(world)
+    task = await _stored(
+        world,
+        InboxTask.new_inbox_task_for_person_catch_up(
+            make_domain_context(_AT),
+            inbox_task_collection_ref_id=await inbox_task_collection_ref_id(world),
+            name=InboxTaskName("Grace Hopper"),
+            eisen=Eisen.REGULAR,
+            difficulty=Difficulty.EASY,
+            recurring_task_gen_right_now=_AT,
+            actionable_date=None,
+            due_date=None,
+            person_ref_id=person.ref_id,
+            recurring_task_timeline="2026:W25",
+        ),
+    )
+
+    result = await _load(world, task)
+
+    assert result.person is not None
+    assert result.person.ref_id == person.ref_id
+    assert result.occasion is None

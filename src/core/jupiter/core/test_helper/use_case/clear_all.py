@@ -31,7 +31,7 @@ from jupiter.core.common.sub.access.sub.grant.service.remove_access_for_workspac
     RemoveAccessForWorkspaceAndUserService,
 )
 from jupiter.core.common.sub.notes.collection import NoteCollection
-from jupiter.core.common.sub.notes.root import Note, NoteRepository
+from jupiter.core.common.sub.notes.root import Note
 from jupiter.core.common.sub.search.domain import SearchDomain
 from jupiter.core.common.timezone import Timezone
 from jupiter.core.config import (
@@ -47,11 +47,6 @@ from jupiter.core.licensing.service.set_up_user_licensing import (
     SetUpUserLicensingService,
 )
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.user_workspace_link.user_workspace_link import (
-    UserWorkspaceLink,
-    UserWorkspaceLinkNotFoundError,
-    UserWorkspaceLinkRepository,
-)
 from jupiter.core.users.name import UserName
 from jupiter.core.users.root import User
 from jupiter.core.utils.feature_flag_controls import infer_feature_flag_controls
@@ -316,29 +311,8 @@ class ClearAllUseCase(JupiterLoggedInMutationUseCase[ClearAllArgs, None]):
                     AccessLevel.OWNER,
                 )
 
-                try:
-                    user_workspace_link = await uow.get(
-                        UserWorkspaceLinkRepository
-                    ).load_by_user(user.ref_id)
-                except UserWorkspaceLinkNotFoundError:
-                    user_workspace_link = None
-
-                if (
-                    user_workspace_link is None
-                    or user_workspace_link.archived
-                    or user_workspace_link.workspace_ref_id != workspace.ref_id
-                ):
-                    if user_workspace_link is not None:
-                        await uow.get_for(UserWorkspaceLink).remove(
-                            context.domain_context,
-                            user_workspace_link.ref_id,
-                        )
-                    user_workspace_link = UserWorkspaceLink.new_user_workspace_link(
-                        ctx=context.domain_context,
-                        user_ref_id=user.ref_id,
-                        workspace_ref_id=workspace.ref_id,
-                    )
-                    await uow.get_for(UserWorkspaceLink).create(user_workspace_link)
+                # The user's link to the workspace stays: both do, and clearing
+                # what is in them leaves it be.
 
                 working_mem_collection = await uow.get_for(
                     WorkingMemCollection
@@ -356,17 +330,14 @@ class ClearAllUseCase(JupiterLoggedInMutationUseCase[ClearAllArgs, None]):
                 working_mem_owner = EntityLink.std(
                     NamedEntityTag.WORKING_MEM.value, working_mem.ref_id
                 )
-                working_mem_note = await uow.get(
-                    NoteRepository
-                ).load_optional_for_owner(working_mem_owner, allow_archived=True)
-                if working_mem_note is None:
-                    working_mem_note = Note.new_note(
-                        context.domain_context,
-                        note_collection_ref_id=note_collection.ref_id,
-                        owner=working_mem_owner,
-                        content=[],
-                    )
-                    await uow.get_for(Note).create(working_mem_note)
+                # Its note went with the rest of the workspace's.
+                working_mem_note = Note.new_note(
+                    context.domain_context,
+                    note_collection_ref_id=note_collection.ref_id,
+                    owner=working_mem_owner,
+                    content=[],
+                )
+                await uow.get_for(Note).create(working_mem_note)
 
             async with (
                 self._ports.crm_indexing_storage_engine.get_unit_of_work() as iuow

@@ -1,7 +1,18 @@
 """Tests for finding the inbox tasks of a workspace."""
 
 import pytest
+from jupiter.core.apps.prm.sub.person.use_case.archive import (
+    PersonArchiveArgs,
+    PersonArchiveUseCase,
+)
+from jupiter.core.apps.prm.testing.builders import (
+    a_person,
+    person_link,
+    regen,
+    tasks_of,
+)
 from jupiter.core.common.email_address import EmailAddress
+from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
     BIG_PLAN,
     CHORE,
@@ -213,3 +224,20 @@ async def test_the_tasks_of_email_and_slack_tasks_need_them_on(world: World) -> 
         await _find(world, namespaces=[EMAIL_TASK])
     with pytest.raises(UnavailableForContextError, match=SLACK_TASK):
         await _find(world, namespaces=[SLACK_TASK])
+
+
+async def test_the_task_of_an_archived_person_comes_with_their_contact(
+    world: World,
+) -> None:
+    """When archived tasks are asked for."""
+    person = await a_person(world, catch_up_period=RecurringTaskPeriod.WEEKLY)
+    await regen(world, person)
+    [task] = await tasks_of(world, person_link(person))
+    await world.execute(PersonArchiveUseCase, PersonArchiveArgs(ref_id=person.ref_id))
+
+    result = await _find(world, allow_archived=True, ref_ids=[task.ref_id])
+
+    [entry] = result.entries
+    assert entry.person is not None
+    assert entry.person.ref_id == person.ref_id
+    assert entry.contact is not None

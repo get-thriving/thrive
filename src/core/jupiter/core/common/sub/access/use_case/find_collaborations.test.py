@@ -1,5 +1,7 @@
 """Tests for listing what a user shares, and what is shared with them."""
 
+from jupiter.core.apps.todo.root import TodoTask
+from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.common.sub.access.testing.builders import (
     a_todo,
     another_user,
@@ -116,3 +118,27 @@ async def test_a_user_with_no_shares_sees_none(world: World) -> None:
         outgoing_requests=[],
         users=[],
     )
+
+
+async def test_what_was_archived_is_not_listed(world: World) -> None:
+    """Not unless archived things are asked for."""
+    bob = await another_user(world)
+    anns = await a_todo(world, "Ann's")
+    anns_other = await a_todo(world, "Ann's other")
+    await invite(world, anns, bob)
+    await request_access(world, anns_other, as_user=bob)
+    async with world.uow() as uow:
+        for link in (anns, anns_other):
+            todo = await uow.get_for(TodoTask).load_by_id(link.ref_id)
+            await uow.get_for(TodoTask).save(
+                todo.mark_archived(world.domain_context(), JupiterArchivalReason.USER)
+            )
+
+    for_ann = await _find(world)
+    for_bob = await _find(world, as_user=bob)
+
+    assert for_ann.shared_by_me == []
+    assert for_ann.incoming_requests == []
+    assert for_bob.shared_with_me == []
+    assert for_bob.invites == []
+    assert for_bob.outgoing_requests == []

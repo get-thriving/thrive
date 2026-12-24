@@ -148,27 +148,28 @@ class DirLoadService:
         ]
         child_owner_links = doc_owner_links + subdir_owner_links
 
-        owner_ref_ids_by_entity_ref_id: dict[EntityId, EntityId] = {}
+        owner_ref_ids_by_link: dict[EntityLink, EntityId] = {}
         owners_by_ref_id: dict[EntityId, UserLight] = {}
-        access_status_by_entity_ref_id: dict[EntityId, AccessStatus] = {}
+        access_status_by_link: dict[EntityLink, AccessStatus] = {}
         if child_owner_links:
-            owner_ref_ids_by_entity_ref_id = (
-                await OwnerUserRefIdsForEntitiesService().do_it(uow, child_owner_links)
+            owner_ref_ids_by_link = await OwnerUserRefIdsForEntitiesService().by_link(
+                uow, child_owner_links
             )
             owners = await uow.get(UserRepository).find_all_light_by_ref_ids(
-                list(set(owner_ref_ids_by_entity_ref_id.values()))
+                list(set(owner_ref_ids_by_link.values()))
             )
             owners_by_ref_id = {owner.ref_id: owner for owner in owners}
             if user_ref_id is not None:
                 access_statuses = await uow.get(
                     AccessStatusRepository
                 ).load_all_for_entities_and_user(child_owner_links, user_ref_id)
-                access_status_by_entity_ref_id = {
-                    status.entity.ref_id: status for status in access_statuses
+                access_status_by_link = {
+                    EntityLink.std(status.entity.the_type, status.entity.ref_id): status
+                    for status in access_statuses
                 }
 
         entries: list[DirLoadResultEntry] = []
-        for doc in docs:
+        for doc, doc_link in zip(docs, doc_owner_links, strict=True):
             note = notes_by_doc_ref_id.get(doc.ref_id)
             if note is None:
                 raise InputValidationError(
@@ -187,8 +188,8 @@ class DirLoadService:
                         else []
                     ),
                     note=note,
-                    owner=owners_by_ref_id[owner_ref_ids_by_entity_ref_id[doc.ref_id]],
-                    access_status=access_status_by_entity_ref_id.get(doc.ref_id),
+                    owner=owners_by_ref_id[owner_ref_ids_by_link[doc_link]],
+                    access_status=access_status_by_link.get(doc_link),
                 )
             )
 
@@ -204,10 +205,10 @@ class DirLoadService:
                     if sd.ref_id in dir_tag_links_by_dir_ref_id
                     else []
                 ),
-                owner=owners_by_ref_id[owner_ref_ids_by_entity_ref_id[sd.ref_id]],
-                access_status=access_status_by_entity_ref_id.get(sd.ref_id),
+                owner=owners_by_ref_id[owner_ref_ids_by_link[sd_link]],
+                access_status=access_status_by_link.get(sd_link),
             )
-            for sd in subdirs_sorted
+            for sd, sd_link in zip(subdirs_sorted, subdir_owner_links, strict=True)
         ]
 
         publish_entity = None

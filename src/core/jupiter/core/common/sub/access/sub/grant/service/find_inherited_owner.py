@@ -1,12 +1,13 @@
 """Service for finding who owns a new entity because they own what it is made in."""
 
-from typing import Final, cast
+from typing import Final
 
-from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.shareable import ALLOWED_SHARED_ACCESS_OWNER_TYPES
-from jupiter.core.common.sub.access.sub.grant.root import AccessGrantRepository
 from jupiter.core.common.sub.access.sub.grant.service.find_shareable_owns_parents import (
     FindShareableOwnsParentsService,
+)
+from jupiter.core.common.sub.access.sub.status.service.owner_user_ref_ids_for_entities import (
+    OwnerUserRefIdsForEntitiesService,
 )
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
@@ -38,38 +39,22 @@ class FindInheritedOwnerService:
         then the shareable entities that own the entity through a link other than
         its parent.
         """
-        current: CrownEntity = entity
-        while True:
-            parent_type_name = current.__class__.parent_type_name()
-            if parent_type_name not in ALLOWED_SHARED_ACCESS_OWNER_TYPES:
-                break
-            parent_ref_id = current.parent_ref_id
-            owner = await self._owner_of(
-                uow, EntityLink.std(parent_type_name, parent_ref_id)
+        # Every shareable entity is given an owner when it is made, so the closest
+        # shareable parent, or owner by another link, is the one.
+        parent_type_name = entity.__class__.parent_type_name()
+        if parent_type_name in ALLOWED_SHARED_ACCESS_OWNER_TYPES:
+            return await self._owner_of(
+                uow, EntityLink.std(parent_type_name, entity.parent_ref_id)
             )
-            if owner is not None:
-                return owner
-            # Every shareable type is a crown entity, which shareable.test.py checks.
-            parent_type = cast(
-                type[CrownEntity],
-                self._concept_registry.get_entity_by_name(parent_type_name),
-            )
-            current = await uow.get_for(parent_type).load_by_id(parent_ref_id)
 
-        for owns_parent in FindShareableOwnsParentsService(
+        owns_parents = FindShareableOwnsParentsService(
             self._concept_registry
-        ).find_for_entity(entity):
-            owner = await self._owner_of(uow, owns_parent)
-            if owner is not None:
-                return owner
+        ).find_for_entity(entity)
+        if owns_parents:
+            return await self._owner_of(uow, owns_parents[0])
 
         return None
 
-    async def _owner_of(
-        self, uow: DomainUnitOfWork, entity: EntityLink
-    ) -> EntityId | None:
-        grants = await uow.get(AccessGrantRepository).find_all_for_entity(entity)
-        for grant in grants:
-            if grant.access_level == AccessLevel.OWNER:
-                return grant.user_ref_id
-        return None
+    async def _owner_of(self, uow: DomainUnitOfWork, entity: EntityLink) -> EntityId:
+        owners = await OwnerUserRefIdsForEntitiesService().do_it(uow, [entity])
+        return owners[entity.ref_id]

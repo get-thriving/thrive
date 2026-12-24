@@ -1,5 +1,6 @@
 """Tests for the Sqlite based fast info repository."""
 
+import pytest
 from jupiter.core.application.impl.sqlite_repository import SqliteFastInfoRepository
 from jupiter.core.application.testing import repository_checks
 from jupiter.core.testing.world import World
@@ -20,14 +21,22 @@ async def test_archived_entities_come_only_when_asked_for(sqlite_world: World) -
     await repository_checks.archived_entities_come_only_when_asked_for(sqlite_world)
 
 
-async def test_every_kind_is_summarized(sqlite_world: World) -> None:
+@pytest.mark.parametrize("allow_archived", [False, True])
+async def test_every_kind_is_summarized(
+    sqlite_world: World, allow_archived: bool
+) -> None:
     """From its own collection."""
-    await repository_checks.every_kind_is_summarized(sqlite_world)
+    await repository_checks.every_kind_is_summarized(sqlite_world, allow_archived)
 
 
-async def test_journals_are_found_in_a_date_range(sqlite_world: World) -> None:
+@pytest.mark.parametrize("allow_archived", [False, True])
+async def test_journals_are_found_in_a_date_range(
+    sqlite_world: World, allow_archived: bool
+) -> None:
     """Both ends included."""
-    await repository_checks.journals_are_found_in_a_date_range(sqlite_world)
+    await repository_checks.journals_are_found_in_a_date_range(
+        sqlite_world, allow_archived
+    )
 
 
 async def test_invites_are_for_the_one_invited(sqlite_world: World) -> None:

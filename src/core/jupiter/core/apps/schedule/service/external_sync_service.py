@@ -199,7 +199,7 @@ class ScheduleExternalSyncService:
                     NamedEntityTag.SCHEDULE_EVENT_FULL_DAYS_BLOCK.value,
                 ],
             )
-            all_notes_for_dull_days_by_source_entity_ref_id = {
+            all_notes_for_full_days_by_source_entity_ref_id = {
                 note.owner.ref_id: note for note in all_notes_for_dull_days
             }
 
@@ -227,7 +227,7 @@ class ScheduleExternalSyncService:
                 note_collection,
                 all_time_event_full_days_blocks_by_source_entity_ref_id,
                 all_time_event_in_day_blocks_by_source_entity_ref_id,
-                all_notes_for_dull_days_by_source_entity_ref_id,
+                all_notes_for_full_days_by_source_entity_ref_id,
                 all_notes_for_in_day_by_source_entity_ref_id,
                 schedule_stream,
                 sync_log_entry,
@@ -257,7 +257,7 @@ class ScheduleExternalSyncService:
         all_time_event_in_day_blocks_by_source_entity_ref_id: dict[
             EntityId, TimeEventInDayBlock
         ],
-        all_notes_for_dull_days_by_source_entity_ref_id: dict[EntityId, Note],
+        all_notes_for_full_days_by_source_entity_ref_id: dict[EntityId, Note],
         all_notes_for_in_day_by_source_entity_ref_id: dict[EntityId, Note],
         schedule_stream: ScheduleStream,
         sync_log_entry: ScheduleExternalSyncLogEntry,
@@ -290,9 +290,6 @@ class ScheduleExternalSyncService:
                     await progress_reporter.mark_updated(schedule_stream)
 
                 sync_log_entry = sync_log_entry.add_entity(ctx, schedule_stream)
-
-            newly_created_schedule_full_days: set[EntityId] = set()
-            newly_created_schedule_in_day: set[EntityId] = set()
 
             # Step 3: Process the events
             async with progress_reporter.section("Adding and updating events"):
@@ -409,9 +406,6 @@ class ScheduleExternalSyncService:
                                 await progress_reporter.mark_created(
                                     schedule_event_full_days
                                 )
-                                newly_created_schedule_full_days.add(
-                                    schedule_event_full_days.ref_id
-                                )
 
                                 time_event_full_days_block = TimeEventFullDaysBlock.new_time_event_for_schedule_event(
                                     ctx,
@@ -424,29 +418,17 @@ class ScheduleExternalSyncService:
                                     TimeEventFullDaysBlock
                                 ).create(time_event_full_days_block)
 
-                                if description is not None:
-                                    note_content: list[OneOfNoteContentBlock] = [
-                                        ParagraphBlock(
-                                            kind="paragraph",
-                                            correlation_id=CorrelationId("0"),
-                                            text=description,
-                                        )
-                                    ]
-                                    note: Note | None = Note.new_note(
-                                        ctx,
-                                        note_collection_ref_id=note_collection.ref_id,
-                                        owner=EntityLink.std(
-                                            NamedEntityTag.SCHEDULE_EVENT_FULL_DAYS_BLOCK.value,
-                                            schedule_event_full_days.ref_id,
-                                        ),
-                                        content=note_content,
-                                    )
-                                    note = await uow.get_for(Note).create(
-                                        cast(Note, note)
-                                    )
-                                    all_notes_for_dull_days_by_source_entity_ref_id[
-                                        schedule_event_full_days.ref_id
-                                    ] = note
+                                await self._sync_note(
+                                    ctx,
+                                    uow,
+                                    note_collection,
+                                    all_notes_for_full_days_by_source_entity_ref_id,
+                                    EntityLink.std(
+                                        NamedEntityTag.SCHEDULE_EVENT_FULL_DAYS_BLOCK.value,
+                                        schedule_event_full_days.ref_id,
+                                    ),
+                                    description,
+                                )
 
                                 all_full_days_events.append(schedule_event_full_days)
                                 all_full_days_events_by_external_uid[uid] = (
@@ -502,75 +484,20 @@ class ScheduleExternalSyncService:
                                     time_event_full_days_block
                                 )
 
-                                if description is not None:
-                                    note = all_notes_for_dull_days_by_source_entity_ref_id.get(
-                                        schedule_event_full_days.ref_id, None
-                                    )
-                                    if note is None:
-                                        note_content = [
-                                            ParagraphBlock(
-                                                kind="paragraph",
-                                                correlation_id=CorrelationId("0"),
-                                                text=description,
-                                            )
-                                        ]
-                                        note = Note.new_note(
-                                            ctx,
-                                            note_collection_ref_id=note_collection.ref_id,
-                                            owner=EntityLink.std(
-                                                NamedEntityTag.SCHEDULE_EVENT_FULL_DAYS_BLOCK.value,
-                                                schedule_event_full_days.ref_id,
-                                            ),
-                                            content=note_content,
-                                        )
-                                        note = await uow.get_for(Note).create(note)
-                                        all_notes_for_dull_days_by_source_entity_ref_id[
-                                            schedule_event_full_days.ref_id
-                                        ] = note
-                                    else:
-                                        note_content = [
-                                            ParagraphBlock(
-                                                kind="paragraph",
-                                                correlation_id=CorrelationId("0"),
-                                                text=description,
-                                            )
-                                        ]
-                                        note = note.update(
-                                            ctx,
-                                            content=UpdateAction.change_to(
-                                                note_content
-                                            ),
-                                        )
-                                        await uow.get_for(Note).save(note)
-                                else:
-                                    note = all_notes_for_dull_days_by_source_entity_ref_id.get(
-                                        schedule_event_full_days.ref_id, None
-                                    )
-                                    if note is not None:
-                                        # We don't archive right now, but just blank the content. We don't have a
-                                        # good story on archival and de-archival right now.
-                                        note_content = [
-                                            ParagraphBlock(
-                                                kind="paragraph",
-                                                correlation_id=CorrelationId("0"),
-                                                text="",
-                                            )
-                                        ]
-                                        note = note.update(
-                                            ctx,
-                                            content=UpdateAction.change_to(
-                                                note_content
-                                            ),
-                                        )
-                                        await uow.get_for(Note).save(note)
-
-                                if (
-                                    schedule_event_full_days.ref_id
-                                    not in newly_created_schedule_full_days
-                                ):
-                                    sync_log_entry = sync_log_entry.add_entity(
-                                        ctx, schedule_event_full_days
-                                    )
+                                await self._sync_note(
+                                    ctx,
+                                    uow,
+                                    note_collection,
+                                    all_notes_for_full_days_by_source_entity_ref_id,
+                                    EntityLink.std(
+                                        NamedEntityTag.SCHEDULE_EVENT_FULL_DAYS_BLOCK.value,
+                                        schedule_event_full_days.ref_id,
+                                    ),
+                                    description,
+                                )
+                                sync_log_entry = sync_log_entry.add_entity(
+                                    ctx, schedule_event_full_days
+                                )
 
                         processed_events_external_uids.add(uid)
                     else:
@@ -635,9 +562,6 @@ class ScheduleExternalSyncService:
                                 await progress_reporter.mark_created(
                                     schedule_event_in_day
                                 )
-                                newly_created_schedule_in_day.add(
-                                    schedule_event_in_day.ref_id
-                                )
 
                                 time_event_in_day_block = TimeEventInDayBlock.new_time_event_for_schedule_event(
                                     ctx,
@@ -655,24 +579,17 @@ class ScheduleExternalSyncService:
                                     TimeEventInDayBlock
                                 ).create(time_event_in_day_block)
 
-                                if description is not None:
-                                    note_content = [
-                                        ParagraphBlock(
-                                            kind="paragraph",
-                                            correlation_id=CorrelationId("0"),
-                                            text=description,
-                                        )
-                                    ]
-                                    note = Note.new_note(
-                                        ctx,
-                                        note_collection_ref_id=note_collection.ref_id,
-                                        owner=EntityLink.std(
-                                            NamedEntityTag.SCHEDULE_EVENT_IN_DAY.value,
-                                            schedule_event_in_day.ref_id,
-                                        ),
-                                        content=note_content,
-                                    )
-                                    note = await uow.get_for(Note).create(note)
+                                await self._sync_note(
+                                    ctx,
+                                    uow,
+                                    note_collection,
+                                    all_notes_for_in_day_by_source_entity_ref_id,
+                                    EntityLink.std(
+                                        NamedEntityTag.SCHEDULE_EVENT_IN_DAY.value,
+                                        schedule_event_in_day.ref_id,
+                                    ),
+                                    description,
+                                )
 
                                 all_in_day_events.append(schedule_event_in_day)
                                 all_in_day_events_by_external_uid[uid] = (
@@ -738,75 +655,20 @@ class ScheduleExternalSyncService:
                                     time_event_in_day_block
                                 )
 
-                                if description is not None:
-                                    note = all_notes_for_in_day_by_source_entity_ref_id.get(
-                                        schedule_event_in_day.ref_id, None
-                                    )
-                                    if note is None:
-                                        note_content = [
-                                            ParagraphBlock(
-                                                kind="paragraph",
-                                                correlation_id=CorrelationId("0"),
-                                                text=description,
-                                            )
-                                        ]
-                                        note = Note.new_note(
-                                            ctx,
-                                            note_collection_ref_id=note_collection.ref_id,
-                                            owner=EntityLink.std(
-                                                NamedEntityTag.SCHEDULE_EVENT_IN_DAY.value,
-                                                schedule_event_in_day.ref_id,
-                                            ),
-                                            content=note_content,
-                                        )
-                                        note = await uow.get_for(Note).create(note)
-                                        all_notes_for_in_day_by_source_entity_ref_id[
-                                            schedule_event_in_day.ref_id
-                                        ] = note
-                                    else:
-                                        note_content = [
-                                            ParagraphBlock(
-                                                kind="paragraph",
-                                                correlation_id=CorrelationId("0"),
-                                                text=description,
-                                            )
-                                        ]
-                                        note = note.update(
-                                            ctx,
-                                            content=UpdateAction.change_to(
-                                                note_content
-                                            ),
-                                        )
-                                        await uow.get_for(Note).save(note)
-                                else:
-                                    note = all_notes_for_in_day_by_source_entity_ref_id.get(
-                                        schedule_event_in_day.ref_id, None
-                                    )
-                                    if note is not None:
-                                        # We don't archive right now, but just blank the content. We don't have a
-                                        # good story on archival and de-archival right now.
-                                        note_content = [
-                                            ParagraphBlock(
-                                                kind="paragraph",
-                                                correlation_id=CorrelationId("0"),
-                                                text="",
-                                            )
-                                        ]
-                                        note = note.update(
-                                            ctx,
-                                            content=UpdateAction.change_to(
-                                                note_content
-                                            ),
-                                        )
-                                        await uow.get_for(Note).save(note)
-
-                                if (
-                                    schedule_event_in_day.ref_id
-                                    not in newly_created_schedule_in_day
-                                ):
-                                    sync_log_entry = sync_log_entry.add_entity(
-                                        ctx, schedule_event_in_day
-                                    )
+                                await self._sync_note(
+                                    ctx,
+                                    uow,
+                                    note_collection,
+                                    all_notes_for_in_day_by_source_entity_ref_id,
+                                    EntityLink.std(
+                                        NamedEntityTag.SCHEDULE_EVENT_IN_DAY.value,
+                                        schedule_event_in_day.ref_id,
+                                    ),
+                                    description,
+                                )
+                                sync_log_entry = sync_log_entry.add_entity(
+                                    ctx, schedule_event_in_day
+                                )
 
                         processed_events_external_uids.add(uid)
 
@@ -882,6 +744,38 @@ class ScheduleExternalSyncService:
                 error_msg=f"{err}",
             )
 
+    async def _sync_note(
+        self,
+        ctx: DomainContext,
+        uow: DomainUnitOfWork,
+        note_collection: NoteCollection,
+        notes_by_owner_ref_id: dict[EntityId, Note],
+        owner: EntityLink,
+        description: str | None,
+    ) -> None:
+        """The note of an event is its description.
+
+        A description that goes away blanks the note rather than archive it: there
+        is no good story yet for archiving and bringing back a note.
+        """
+        note = notes_by_owner_ref_id.get(owner.ref_id)
+        if note is None:
+            if description is None:
+                return
+            notes_by_owner_ref_id[owner.ref_id] = await uow.get_for(Note).create(
+                Note.new_note(
+                    ctx,
+                    note_collection_ref_id=note_collection.ref_id,
+                    owner=owner,
+                    content=_paragraph(description),
+                )
+            )
+            return
+        note = note.update(
+            ctx, content=UpdateAction.change_to(_paragraph(description or ""))
+        )
+        await uow.get_for(Note).save(note)
+
     def _scan_calendar(self, calendar: Component) -> tuple[set[str], set[str]]:
         """The uids of the events that start on a date, and of those that recur."""
         date_start_uids: set[str] = set()
@@ -912,15 +806,15 @@ class ScheduleExternalSyncService:
         event moves. The keys used to hold the start too, so that a moved event
         came in as a new one, and the events stored then still have those.
         """
+        # The expansion gives every event a RECURRENCE-ID, its start if it
+        # does not recur.
+        recurrence_id = self._realm_codec_registry.db_decode(
+            Timestamp, event["RECURRENCE-ID"].dt
+        )
         key = uid_base.the_uid
-        legacy_key = f"{uid_base.the_uid}:{start}"
-        if "RECURRENCE-ID" in event:
-            recurrence_id = self._realm_codec_registry.db_decode(
-                Timestamp, event["RECURRENCE-ID"].dt
-            )
-            legacy_key = f"{legacy_key}:{recurrence_id}"
-            if uid_base.the_uid in recurring_uids:
-                key = f"{key}:{recurrence_id}"
+        if uid_base.the_uid in recurring_uids:
+            key = f"{key}:{recurrence_id}"
+        legacy_key = f"{uid_base.the_uid}:{start}:{recurrence_id}"
         return (
             ScheduleExternalUid.from_string(key),
             ScheduleExternalUid.from_string(legacy_key),
@@ -998,3 +892,9 @@ class ScheduleExternalSyncService:
         start_of_window = today_date.start_of("year").add(years=-1)
         end_of_window = today_date.add(days=30).end_of("year")
         return (ADate.from_date(start_of_window), ADate.from_date(end_of_window))
+
+
+def _paragraph(text: str) -> list[OneOfNoteContentBlock]:
+    return [
+        ParagraphBlock(kind="paragraph", correlation_id=CorrelationId("0"), text=text)
+    ]

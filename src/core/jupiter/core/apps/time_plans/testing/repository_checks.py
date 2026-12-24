@@ -353,3 +353,7 @@ async def a_missing_life_plan_link_is_not_found(world: World) -> None:
             await aspects.load_by_key_optional((time_plan.ref_id, health.ref_id))
             is None
         )
+        assert (
+            await chapters.load_by_key_optional((time_plan.ref_id, chapter.ref_id))
+            is None
+        )

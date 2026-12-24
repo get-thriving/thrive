@@ -1,6 +1,6 @@
 """Service for giving a moved entity the rights of the shared entity it moved into."""
 
-from typing import Final
+from typing import Final, cast
 
 from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.common.sub.access.access_level import AccessLevel
@@ -57,27 +57,31 @@ class RefreshParentRightsForEntityService:
         new_owner = await FindInheritedOwnerService(self._concept_registry).do_it(
             uow, entity
         )
-        if new_owner is not None:
-            grants = await grant_repository.find_all_for_entity(entity_link)
-            old_owner_grants = [
-                grant
-                for grant in grants
-                if grant.access_level == AccessLevel.OWNER
-                and grant.user_ref_id != new_owner
-            ]
-            if old_owner_grants:
-                await GrantRightsToUserService(self._concept_registry).do_it(
-                    ctx, uow, entity_link, new_owner, AccessLevel.OWNER
+        # It has moved into something shared, which has an owner.
+        assert new_owner is not None
+        grants = await grant_repository.find_all_for_entity(entity_link)
+        old_owner_grants = [
+            grant
+            for grant in grants
+            if grant.access_level == AccessLevel.OWNER
+            and grant.user_ref_id != new_owner
+        ]
+        if old_owner_grants:
+            await GrantRightsToUserService(self._concept_registry).do_it(
+                ctx, uow, entity_link, new_owner, AccessLevel.OWNER
+            )
+            for grant in old_owner_grants:
+                await uow.get_for(AccessGrant).save(
+                    grant.mark_archived(ctx, JupiterArchivalReason.USER)
                 )
-                for grant in old_owner_grants:
-                    await uow.get_for(AccessGrant).save(
-                        grant.mark_archived(ctx, JupiterArchivalReason.USER)
-                    )
-                    status = await status_repository.load_optional_for_entity_and_user(
+                # An owner's grant comes with their status.
+                status = cast(
+                    AccessStatus,
+                    await status_repository.load_optional_for_entity_and_user(
                         entity_link, grant.user_ref_id
-                    )
-                    if status is not None:
-                        await status_repository.remove(status.raw_key)
+                    ),
+                )
+                await status_repository.remove(status.raw_key)
 
         for status in await status_repository.find_all_for_entity(entity_link):
             if status.reason == AccessStatusReason.INHERITED:

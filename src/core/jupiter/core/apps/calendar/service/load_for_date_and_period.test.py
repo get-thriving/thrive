@@ -6,11 +6,40 @@ from jupiter.core.apps.calendar.service.load_for_date_and_period import (
     CalendarLoadForDateAndPeriodResult,
     CalendarLoadForDateAndPeriodService,
 )
-from jupiter.core.apps.calendar.testing.builders import AFullWeek, a_full_week
+from jupiter.core.apps.calendar.testing.builders import (
+    AFullWeek,
+    a_block,
+    a_full_week,
+)
+from jupiter.core.apps.chores.testing.builders import (
+    a_chore,
+    a_chore_stack,
+    plan_chore_stacks,
+    plan_chores,
+)
+from jupiter.core.apps.habits.testing.builders import (
+    a_habit,
+    a_habit_stack,
+    plan_habit_stacks,
+    plan_habits,
+    tasks_of,
+)
+from jupiter.core.apps.prm.sub.person.sub.occasion.root import Occasion
 from jupiter.core.apps.schedule.domain import ScheduleDomain
 from jupiter.core.apps.schedule.sub.stream.root import ScheduleStream
+from jupiter.core.apps.time_plans.testing.builders import (
+    activities_of,
+    plan_big_plans,
+    plan_inbox_tasks,
+    time_plans_of,
+)
 from jupiter.core.common import schedules
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
+from jupiter.core.common.sub.contacts.sub.link.use_case.upsert import (
+    ContactLinkUpsertArgs,
+    ContactLinkUpsertUseCase,
+)
+from jupiter.core.common.sub.inbox_tasks.testing.builders import a_big_plan
 from jupiter.core.common.sub.locations.sub.link.use_case.upsert import (
     LocationLinkUpsertArgs,
     LocationLinkUpsertUseCase,
@@ -22,6 +51,7 @@ from jupiter.core.common.sub.tags.sub.link.use_case.upsert import (
 )
 from jupiter.core.common.sub.tags.sub.tag.name import TagName
 from jupiter.core.common.sub.time_events.domain import TimeEventDomain
+from jupiter.core.common.sub.time_events.testing.builders import a_schedule_stream
 from jupiter.core.crown_entity_reader import (
     AclCrownEntityReader,
     UnrestrictedCrownEntityReader,
@@ -312,3 +342,85 @@ async def test_stats_of_a_stream_count_each_day_an_event_covers(world: World) ->
         0,
         0,
     ]
+
+
+async def test_activities_come_with_what_they_are_for(world: World) -> None:
+    """Whatever kind of thing that is, and nothing of another kind with its id."""
+    week = await a_full_week(world)
+    [time_plan] = await time_plans_of(world)
+    habit = await a_habit(world, "Run")
+    chore = await a_chore(world, "Sweep")
+    [habit_task] = await tasks_of(world, habit)
+    await plan_inbox_tasks(world, time_plan, habit_task.ref_id)
+    await plan_big_plans(world, time_plan, (await a_big_plan(world)).ref_id)
+    await plan_habits(world, time_plan.ref_id, habit)
+    await plan_habit_stacks(
+        world, time_plan.ref_id, await a_habit_stack(world, "Morning", habit)
+    )
+    await plan_chores(world, time_plan.ref_id, chore)
+    await plan_chore_stacks(
+        world, time_plan.ref_id, await a_chore_stack(world, "Cleaning", chore)
+    )
+    for activity in await activities_of(world, time_plan):
+        if activity.ref_id != week.time_plan_activity_ref_id:
+            await a_block(
+                world, "time_plan_activity_ref_id", activity.ref_id, "2026-06-18"
+            )
+
+    result = await _load(world, week)
+
+    assert result.entries is not None
+    targets = {
+        entry.time_plan_activity.target: [
+            target.ref_id
+            for target in (
+                entry.target_inbox_task,
+                entry.target_big_plan,
+                entry.target_todo_task,
+                entry.target_habit,
+                entry.target_habit_stack,
+                entry.target_chore,
+                entry.target_chore_stack,
+            )
+            if target is not None
+        ]
+        for entry in result.entries.time_plan_activity_entries
+        if entry.time_plan_activity.target.the_type != "TodoTask"
+    }
+    assert len(targets) == 7
+    assert all(
+        ref_ids == [target.ref_id] for target, ref_ids in targets.items()
+    ), targets
+
+
+async def test_the_stats_of_a_stream_with_no_events_are_nothing(world: World) -> None:
+    """On every day, in a workspace with no events at all."""
+    empty = await a_schedule_stream(world)
+
+    stats = await _stats(world, prefetched=False, stream_ref_id=empty)
+
+    assert all(
+        day.schedule_event_full_days_cnt == day.schedule_event_in_day_cnt == 0
+        for day in stats.per_subperiod
+    )
+
+
+async def test_the_occasion_of_a_person_without_a_contact_is_not_shown(
+    world: World,
+) -> None:
+    """There's no one to name it after."""
+    week = await a_full_week(world)
+    async with world.uow() as uow:
+        occasion = await uow.get_for(Occasion).load_by_id(week.occasion_ref_id)
+    await world.execute(
+        ContactLinkUpsertUseCase,
+        ContactLinkUpsertArgs(
+            owner=EntityLink.std(NamedEntityTag.PERSON.value, occasion.person.ref_id),
+            contact_names=set(),
+        ),
+    )
+
+    result = await _load(world, week)
+
+    assert result.entries is not None
+    assert result.entries.person_occasion_entries == []

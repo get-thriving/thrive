@@ -1,6 +1,10 @@
 """Tests for indexing for search what one mutation did."""
 
 import pytest
+from jupiter.core.apps.big_plans.sub.milestones.use_case.remove import (
+    BigPlanMilestoneRemoveArgs,
+    BigPlanMilestoneRemoveUseCase,
+)
 from jupiter.core.apps.big_plans.testing.builders import a_big_plan
 from jupiter.core.apps.big_plans.testing.builders import (
     a_milestone as a_big_plan_milestone,
@@ -40,7 +44,7 @@ from jupiter.core.common.sub.search.testing.builders import (
     search_for,
 )
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.testing.world import World, concept_registry
+from jupiter.core.testing.world import World
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.base.mutation_id import MutationId
@@ -87,7 +91,7 @@ def _event(
 )
 def test_some_events_are_work_for_search(event: MutationEntityEvent) -> None:
     """Changes to what is indexed, to what is indexed with it, and who sees it."""
-    assert mutation_produces_search_indexing_work([event], concept_registry())
+    assert mutation_produces_search_indexing_work([event])
 
 
 @pytest.mark.parametrize(
@@ -97,11 +101,12 @@ def test_some_events_are_work_for_search(event: MutationEntityEvent) -> None:
         _event("EmailTask"),
         _event("TagLink", EventKind.REMOVED),
         _event("Workspace", EventKind.REMOVED),
+        _event("HomeTab"),
     ],
 )
 def test_other_events_are_not(event: MutationEntityEvent) -> None:
     """What is not indexed, never is, or is not for search to take out."""
-    assert not mutation_produces_search_indexing_work([event], concept_registry())
+    assert not mutation_produces_search_indexing_work([event])
 
 
 def test_a_mutation_is_for_the_workspace_in_its_context() -> None:
@@ -275,3 +280,20 @@ async def test_a_big_plans_milestones_are_found_by_who_it_is_shared_with(
     assert names_in(await search_for(world, "Boxes", user_ref_id=bob)) == [
         "Boxes packed"
     ]
+
+
+async def test_a_big_plan_milestone_removed_is_taken_out_of_the_index(
+    world: World,
+) -> None:
+    """Though it is not a crown entity, it is indexed, so it must go too."""
+    big_plan = await a_big_plan(world, "Move house")
+    milestone = await a_big_plan_milestone(world, big_plan.ref_id, name="Boxes packed")
+    await index_what_was_queued(world)
+
+    await world.execute(
+        BigPlanMilestoneRemoveUseCase,
+        BigPlanMilestoneRemoveArgs(ref_id=milestone.ref_id),
+    )
+    await index_what_was_queued(world)
+
+    assert names_in(await search_for(world, "Boxes")) == []

@@ -1,12 +1,12 @@
 """Tests for finding the shared entities that own an entity by a link of theirs."""
 
 from jupiter.core.apps.metrics.sub.entry.root import MetricEntry
-from jupiter.core.apps.schedule.sub.event_in_day.root import ScheduleEventInDay
 from jupiter.core.apps.todo.root import TodoTask
 from jupiter.core.common.sub.access.sub.grant.service.find_shareable_owns_parents import (
     FindShareableOwnsParentsService,
 )
 from jupiter.core.common.sub.access.testing.builders import a_todo
+from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.time_events.testing.builders import (
     a_schedule_stream,
     an_event_in_day,
@@ -17,8 +17,6 @@ from jupiter.core.testing.world import World, concept_registry
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
-from jupiter.framework.concepts.registry import ConceptNotFoundError
-from jupiter.framework.entity import Entity
 
 
 async def test_an_event_is_owned_by_its_stream(world: World) -> None:
@@ -56,18 +54,15 @@ async def test_a_todo_has_no_such_owner(world: World) -> None:
     )
 
 
-class _KnowsNothing:
-    def get_entity_by_name(self, name: str) -> type[Entity]:
-        raise ConceptNotFoundError(name)
+async def test_what_a_share_owns_by_a_link_is_not_found(world: World) -> None:
+    """A todo's inbox task, which it names by a link to itself."""
+    todo = await a_todo(world)
+    async with world.uow() as uow:
+        (inbox_task,) = await uow.get_for(InboxTask).find_all_generic(
+            parent_ref_id=None, allow_archived=False, owner=[todo]
+        )
 
-
-async def test_types_that_are_not_known_are_skipped(world: World) -> None:
-    """As if they owned nothing."""
-    stream_ref_id = await a_schedule_stream(world)
-    event: ScheduleEventInDay = (
-        await an_event_in_day(world, stream_ref_id)
-    ).new_schedule_event_in_day
-
-    service = FindShareableOwnsParentsService(_KnowsNothing())  # type: ignore[arg-type]
-
-    assert service.find_for_entity(event) == []
+    assert (
+        FindShareableOwnsParentsService(concept_registry()).find_for_entity(inbox_task)
+        == []
+    )

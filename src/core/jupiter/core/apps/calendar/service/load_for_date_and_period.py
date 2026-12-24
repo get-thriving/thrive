@@ -27,7 +27,6 @@ from jupiter.core.common.sub.access.sub.status.service.owner_user_ref_ids_for_en
 from jupiter.core.common.sub.contacts.root import ContactDomain
 from jupiter.core.common.sub.contacts.sub.contact.root import Contact
 from jupiter.core.common.sub.contacts.sub.link.root import ContactLink
-from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
 from jupiter.core.common.sub.inbox_tasks.root import (
     InboxTask,
     InboxTaskRepository,
@@ -332,6 +331,8 @@ class CalendarLoadForDateAndPeriodService:
 
         entries: CalendarEventsEntries | None = None
         if needs_entries:
+            assert time_events_full_days is not None  # Fetched for the entries.
+            assert time_events_in_day is not None
             entries = await self.build_entries(
                 uow,
                 workspace,
@@ -413,14 +414,10 @@ class CalendarLoadForDateAndPeriodService:
         crown_entity_reader: CrownEntityReader,
         schedule_stream_ref_id: EntityId | None = None,
         user_ref_id: EntityId | None = None,
-        time_events_full_days: list[TimeEventFullDaysBlock] | None = None,
-        time_events_in_day: list[TimeEventInDayBlock] | None = None,
+        time_events_full_days: list[TimeEventFullDaysBlock],
+        time_events_in_day: list[TimeEventInDayBlock],
     ) -> CalendarEventsEntries:
-        """Build calendar entries for the schedule period."""
-        if time_events_full_days is None or time_events_in_day is None:
-            time_events_full_days, time_events_in_day = (
-                await self._fetch_raw_time_events(uow, time_event_domain, schedule)
-            )
+        """Build calendar entries for the schedule period, from its blocks."""
 
         time_events_full_days_for_schedule_events_full_days: dict[
             EntityId, TimeEventFullDaysBlock
@@ -647,16 +644,12 @@ class CalendarLoadForDateAndPeriodService:
         )
         todo_tasks: list[TodoTask] = []
         todo_task_inbox_tasks: dict[EntityId, InboxTask] = {}
-        inbox_task_collection: InboxTaskCollection | None = None
         if len(time_events_in_day_for_todo_tasks) > 0:
             todo_tasks = await crown_entity_reader.load_all_entities(
                 TodoTask,
                 list(time_events_in_day_for_todo_tasks.keys()),
                 allow_archived=JupiterArchivalReason.GC,
             )
-            inbox_task_collection = await uow.get_for(
-                InboxTaskCollection
-            ).load_by_parent(workspace.ref_id)
             linked_inbox_tasks = await uow.get(
                 InboxTaskRepository
             ).find_all_for_owner_created_desc(
@@ -666,9 +659,9 @@ class CalendarLoadForDateAndPeriodService:
                 ],
                 allow_archived=JupiterArchivalReason.GC,
             )
+            # A todo task has the one inbox task.
             for it in linked_inbox_tasks:
-                if it.owner.ref_id not in todo_task_inbox_tasks:
-                    todo_task_inbox_tasks[it.owner.ref_id] = it
+                todo_task_inbox_tasks[it.owner.ref_id] = it
         todo_task_entries = [
             TodoTaskEntry(
                 todo_task=todo_task,
@@ -734,14 +727,10 @@ class CalendarLoadForDateAndPeriodService:
         ]
         activity_target_inbox_tasks_by_id: dict[EntityId, InboxTask] = {}
         if activity_target_inbox_task_ref_ids:
-            if inbox_task_collection is None:
-                inbox_task_collection = await uow.get_for(
-                    InboxTaskCollection
-                ).load_by_parent(workspace.ref_id)
-            activity_target_inbox_tasks = await uow.get_for(InboxTask).find_all(
-                parent_ref_id=inbox_task_collection.ref_id,
+            activity_target_inbox_tasks = await uow.get_for(InboxTask).find_all_generic(
+                parent_ref_id=None,
                 allow_archived=True,
-                filter_ref_ids=activity_target_inbox_task_ref_ids,
+                ref_id=activity_target_inbox_task_ref_ids,
             )
             activity_target_inbox_tasks_by_id = {
                 it.ref_id: it for it in activity_target_inbox_tasks
@@ -788,9 +777,9 @@ class CalendarLoadForDateAndPeriodService:
                 ],
                 allow_archived=True,
             )
+            # A todo task has the one inbox task.
             for it in activity_target_todo_task_inbox_tasks:
-                if it.owner.ref_id not in activity_target_todo_task_inbox_tasks_by_id:
-                    activity_target_todo_task_inbox_tasks_by_id[it.owner.ref_id] = it
+                activity_target_todo_task_inbox_tasks_by_id[it.owner.ref_id] = it
 
         activity_target_habit_ref_ids = [
             a.target.ref_id for a in time_plan_activities if a.is_target_habit
@@ -848,6 +837,8 @@ class CalendarLoadForDateAndPeriodService:
                 stack.ref_id: stack for stack in activity_target_chore_stacks
             }
 
+        # Each activity is for one kind of thing, and ids are only unique within
+        # a kind, so an activity gets the target of its own kind only.
         time_plan_activity_entries = [
             TimePlanActivityEntry(
                 time_plan_activity=activity,
@@ -856,21 +847,41 @@ class CalendarLoadForDateAndPeriodService:
                         activity.target.ref_id
                     )
                     if activity.is_target_todo_task
-                    else activity_target_inbox_tasks_by_id.get(activity.target.ref_id)
+                    else (
+                        activity_target_inbox_tasks_by_id.get(activity.target.ref_id)
+                        if activity.is_target_inbox_task
+                        else None
+                    )
                 ),
-                target_big_plan=activity_target_big_plans_by_id.get(
-                    activity.target.ref_id
+                target_big_plan=(
+                    activity_target_big_plans_by_id.get(activity.target.ref_id)
+                    if activity.is_target_big_plan
+                    else None
                 ),
-                target_todo_task=activity_target_todo_tasks_by_id.get(
-                    activity.target.ref_id
+                target_todo_task=(
+                    activity_target_todo_tasks_by_id.get(activity.target.ref_id)
+                    if activity.is_target_todo_task
+                    else None
                 ),
-                target_habit=activity_target_habits_by_id.get(activity.target.ref_id),
-                target_habit_stack=activity_target_habit_stacks_by_id.get(
-                    activity.target.ref_id
+                target_habit=(
+                    activity_target_habits_by_id.get(activity.target.ref_id)
+                    if activity.is_target_habit
+                    else None
                 ),
-                target_chore=activity_target_chores_by_id.get(activity.target.ref_id),
-                target_chore_stack=activity_target_chore_stacks_by_id.get(
-                    activity.target.ref_id
+                target_habit_stack=(
+                    activity_target_habit_stacks_by_id.get(activity.target.ref_id)
+                    if activity.is_target_habit_stack
+                    else None
+                ),
+                target_chore=(
+                    activity_target_chores_by_id.get(activity.target.ref_id)
+                    if activity.is_target_chore
+                    else None
+                ),
+                target_chore_stack=(
+                    activity_target_chore_stacks_by_id.get(activity.target.ref_id)
+                    if activity.is_target_chore_stack
+                    else None
                 ),
                 time_events=time_events_in_day_for_activities[activity.ref_id],
             )
@@ -941,9 +952,9 @@ class CalendarLoadForDateAndPeriodService:
             contact_link = contact_links_by_person.get(person.ref_id)
             if contact_link and contact_link.contacts_ref_ids:
                 contact_ref_id = contact_link.contacts_ref_ids[0]
-                contact = contacts_by_ref_id.get(contact_ref_id)
-                if contact is None:
-                    continue
+                # A live link is to a live contact: one tied to a person can't be
+                # archived, and archiving the person archives both.
+                contact = contacts_by_ref_id[contact_ref_id]
                 person_occasion_entries.append(
                     PersonOccasionEntry(
                         contact=contact,
@@ -999,11 +1010,11 @@ class CalendarLoadForDateAndPeriodService:
                 bp.ref_id: bp for bp in milestone_big_plans
             }
             for milestone in milestones:
-                big_plan_for_milestone = milestone_big_plans_by_ref_id.get(
+                # The blocks are of this workspace's milestones, whose plans
+                # are its user's own.
+                big_plan_for_milestone = milestone_big_plans_by_ref_id[
                     milestone.big_plan.ref_id
-                )
-                if big_plan_for_milestone is None:
-                    continue
+                ]
                 big_plan_milestone_entries.append(
                     BigPlanMilestoneEntry(
                         big_plan_milestone=milestone,
@@ -1058,14 +1069,12 @@ class CalendarLoadForDateAndPeriodService:
             stream_ref_ids,
             user_ref_id,
         ):
-            # Defensive: the visibility query must already restrict to schedule
-            # event owners, but never key a non-schedule block by ref_id alone
-            # (ref_ids collide across entity types).
-            if (
+            # The visibility query only matches the blocks of schedule events,
+            # which is what makes keying them by ref id alone safe.
+            assert (
                 full_days_block.owner.the_type
-                != NamedEntityTag.SCHEDULE_EVENT_FULL_DAYS_BLOCK.value
-            ):
-                continue
+                == NamedEntityTag.SCHEDULE_EVENT_FULL_DAYS_BLOCK.value
+            )
             time_events_full_days_by_event.setdefault(
                 full_days_block.owner.ref_id, full_days_block
             )
@@ -1078,11 +1087,10 @@ class CalendarLoadForDateAndPeriodService:
             stream_ref_ids,
             user_ref_id,
         ):
-            if (
+            assert (
                 in_day_block.owner.the_type
-                != NamedEntityTag.SCHEDULE_EVENT_IN_DAY.value
-            ):
-                continue
+                == NamedEntityTag.SCHEDULE_EVENT_IN_DAY.value
+            )
             time_events_in_day_by_event.setdefault(
                 in_day_block.owner.ref_id, in_day_block
             )
@@ -1295,10 +1303,8 @@ class CalendarLoadForDateAndPeriodService:
                         person_birthday_cnt += full_days_stats.cnt
                     elif full_days_stats.entity_tag == NamedEntityTag.VACATION.value:
                         vacation_cnt += full_days_stats.cnt
-                    elif (
-                        full_days_stats.entity_tag
-                        == NamedEntityTag.BIG_PLAN_MILESTONE.value
-                    ):
+                    else:
+                        # The last kind of thing a block of days is for.
                         big_plan_milestone_cnt += full_days_stats.cnt
             for in_day_stats in in_day_raw_stats.per_groups:
                 if (
@@ -1318,10 +1324,8 @@ class CalendarLoadForDateAndPeriodService:
                         habit_cnt += in_day_stats.cnt
                     elif in_day_stats.entity_tag == NamedEntityTag.CHORE.value:
                         chore_cnt += in_day_stats.cnt
-                    elif (
-                        in_day_stats.entity_tag
-                        == NamedEntityTag.TIME_PLAN_ACTIVITY.value
-                    ):
+                    else:
+                        # The last kind of thing a block in a day is for.
                         time_plan_activity_cnt += in_day_stats.cnt
 
             per_subperiod.append(

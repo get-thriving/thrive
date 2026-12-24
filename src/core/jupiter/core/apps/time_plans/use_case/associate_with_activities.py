@@ -176,17 +176,14 @@ class TimePlanAssociateWithActivitiesUseCase(
             )
             new_time_plan_actitivies.append(new_time_plan_activity)
 
-            inbox_tasks = await uow.get_for(InboxTask).find_all_generic(
+            # A todo task has its one inbox task, archived only with it.
+            [inbox_task] = await uow.get_for(InboxTask).find_all_generic(
                 parent_ref_id=None,
                 allow_archived=False,
                 owner=EntityLink.std(
                     NamedEntityTag.TODO_TASK.value, activity.target.ref_id
                 ),
             )
-            if len(inbox_tasks) == 0:
-                continue
-
-            inbox_task = inbox_tasks[0]
             if inbox_task.allow_user_changes and (
                 inbox_task.due_date is None or args.override_existing_dates
             ):

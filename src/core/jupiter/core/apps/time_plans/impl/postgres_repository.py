@@ -28,6 +28,7 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.base.entity_name import EntityName
 from jupiter.framework.realm.realm import RealmCodecRegistry, RealmThing
+from jupiter.framework.storage.archived_filter import archived_filter
 from jupiter.framework.storage.postgres.repository import (
     PostgresLeafEntityRepository,
     PostgresRecordRepository,
@@ -88,23 +89,7 @@ class PostgresTimePlanRepository(
             self._table.c.time_plan_domain_ref_id == parent_ref_id.as_int(),
         )
 
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, JupiterArchivalReason):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
 
         query_stmt = query_stmt.where(
             self._table.c.period.in_([p.value for p in filter_periods])
@@ -132,23 +117,7 @@ class PostgresTimePlanRepository(
                 self._table.c.time_plan_domain_ref_id == parent_ref_id.as_int(),
             )
 
-            if isinstance(allow_archived, bool):
-                if not allow_archived:
-                    query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-            elif isinstance(allow_archived, JupiterArchivalReason):
-                query_stmt = query_stmt.where(
-                    (self._table.c.archived.is_(False))
-                    | (self._table.c.archival_reason == str(allow_archived.value))
-                )
-            elif isinstance(allow_archived, list):
-                query_stmt = query_stmt.where(
-                    (self._table.c.archived.is_(False))
-                    | (
-                        self._table.c.archival_reason.in_(
-                            [str(reason.value) for reason in allow_archived]
-                        )
-                    )
-                )
+            query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
 
             higher_schedule = schedules.get_schedule(
                 higher_period,
@@ -183,23 +152,7 @@ class PostgresTimePlanRepository(
             self._table.c.time_plan_domain_ref_id == parent_ref_id.as_int(),
         )
 
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, JupiterArchivalReason):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
 
         query_stmt = (
             query_stmt.where(self._table.c.period == period.value)
@@ -246,23 +199,7 @@ class PostgresTimePlanActivityRepository(
             self._table.c.target == str(target),
         )
 
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, JupiterArchivalReason):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
 
         results = await self._connection.execute(query_stmt)
 

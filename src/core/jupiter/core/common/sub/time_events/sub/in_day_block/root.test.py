@@ -3,6 +3,7 @@
 import pytest
 from jupiter.core.common.sub.time_events.sub.in_day_block.root import (
     MAX_BUFFER_MINS,
+    MAX_DURATION_MINS,
     TimeEventInDayBlock,
 )
 from jupiter.core.common.time_in_day import TimeInDay
@@ -110,5 +111,30 @@ def test_update_rejects_a_buffer_outside_the_allowed_range() -> None:
             start_time_in_day=UpdateAction.do_nothing(),
             duration_mins=UpdateAction.do_nothing(),
             buffer_before_mins=UpdateAction.change_to(MAX_BUFFER_MINS + 1),
+            buffer_after_mins=UpdateAction.do_nothing(),
+        )
+
+
+@pytest.mark.parametrize("duration_mins", [0, MAX_DURATION_MINS + 1])
+def test_a_block_lasts_from_a_minute_to_two_days(duration_mins: int) -> None:
+    """When it is made, and when it is changed."""
+    with pytest.raises(InputValidationError, match="Duration must be"):
+        TimeEventInDayBlock.new_time_event_for_big_plan(
+            _ctx(),
+            time_event_domain_ref_id=EntityId("1"),
+            big_plan_ref_id=EntityId("2"),
+            start_date=ADate.from_str("2026-01-01"),
+            start_time_in_day=TimeInDay.from_parts(10, 0),
+            duration_mins=duration_mins,
+            buffer_before_mins=None,
+            buffer_after_mins=None,
+        )
+    with pytest.raises(InputValidationError, match="Duration must be"):
+        _new_block().update(
+            _ctx(),
+            start_date=UpdateAction.do_nothing(),
+            start_time_in_day=UpdateAction.do_nothing(),
+            duration_mins=UpdateAction.change_to(duration_mins),
+            buffer_before_mins=UpdateAction.do_nothing(),
             buffer_after_mins=UpdateAction.do_nothing(),
         )

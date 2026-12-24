@@ -169,72 +169,33 @@ class PersonUpdateUseCase(
             or args.catch_up_due_at_day.should_change
             or args.catch_up_due_at_month.should_change
         ):
-            new_catch_up_period = None
-            if args.catch_up_period.should_change:
-                new_catch_up_period = args.catch_up_period.just_the_value
-            elif person.catch_up_params is not None:
-                new_catch_up_period = person.catch_up_params.period
-
+            # What is not changed is kept, and what has no value takes the default.
+            old = person.catch_up_params
+            new_catch_up_period = args.catch_up_period.or_else(
+                old.period if old else None
+            )
             if new_catch_up_period is not None:
-                new_catch_up_eisen = Eisen.REGULAR
-                if args.catch_up_eisen.should_change:
-                    new_catch_up_eisen = (
-                        args.catch_up_eisen.just_the_value or Eisen.REGULAR
-                    )
-                elif person.catch_up_params is not None:
-                    new_catch_up_eisen = person.catch_up_params.eisen
-
-                new_catch_up_difficulty = Difficulty.EASY
-                if args.catch_up_difficulty.should_change:
-                    new_catch_up_difficulty = (
-                        args.catch_up_difficulty.just_the_value or Difficulty.EASY
-                    )
-                elif person.catch_up_params is not None:
-                    new_catch_up_difficulty = person.catch_up_params.difficulty
-
-                new_catch_up_actionable_from_day = None
-                if args.catch_up_actionable_from_day.should_change:
-                    new_catch_up_actionable_from_day = (
-                        args.catch_up_actionable_from_day.just_the_value
-                    )
-                elif person.catch_up_params is not None:
-                    new_catch_up_actionable_from_day = (
-                        person.catch_up_params.actionable_from_day
-                    )
-
-                new_catch_up_actionable_from_month = None
-                if args.catch_up_actionable_from_month.should_change:
-                    new_catch_up_actionable_from_month = (
-                        args.catch_up_actionable_from_month.just_the_value
-                    )
-                elif person.catch_up_params is not None:
-                    new_catch_up_actionable_from_month = (
-                        person.catch_up_params.actionable_from_month
-                    )
-
-                new_catch_up_due_at_day = None
-                if args.catch_up_due_at_day.should_change:
-                    new_catch_up_due_at_day = args.catch_up_due_at_day.just_the_value
-                elif person.catch_up_params is not None:
-                    new_catch_up_due_at_day = person.catch_up_params.due_at_day
-
-                new_catch_up_due_at_month = None
-                if args.catch_up_due_at_month.should_change:
-                    new_catch_up_due_at_month = (
-                        args.catch_up_due_at_month.just_the_value
-                    )
-                elif person.catch_up_params is not None:
-                    new_catch_up_due_at_month = person.catch_up_params.due_at_month
-
                 catch_up_params = UpdateAction.change_to(
                     RecurringTaskGenParams(
                         period=new_catch_up_period,
-                        eisen=new_catch_up_eisen,
-                        difficulty=new_catch_up_difficulty,
-                        actionable_from_day=new_catch_up_actionable_from_day,
-                        actionable_from_month=new_catch_up_actionable_from_month,
-                        due_at_day=new_catch_up_due_at_day,
-                        due_at_month=new_catch_up_due_at_month,
+                        eisen=args.catch_up_eisen.or_else(old.eisen if old else None)
+                        or Eisen.REGULAR,
+                        difficulty=args.catch_up_difficulty.or_else(
+                            old.difficulty if old else None
+                        )
+                        or Difficulty.EASY,
+                        actionable_from_day=args.catch_up_actionable_from_day.or_else(
+                            old.actionable_from_day if old else None
+                        ),
+                        actionable_from_month=args.catch_up_actionable_from_month.or_else(
+                            old.actionable_from_month if old else None
+                        ),
+                        due_at_day=args.catch_up_due_at_day.or_else(
+                            old.due_at_day if old else None
+                        ),
+                        due_at_month=args.catch_up_due_at_month.or_else(
+                            old.due_at_month if old else None
+                        ),
                         skip_rule=None,
                     ),
                 )

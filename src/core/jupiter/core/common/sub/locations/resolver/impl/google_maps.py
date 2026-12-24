@@ -151,10 +151,8 @@ def _text_of(value: object) -> str | None:
 def _optional_address(raw: object) -> AddressLine | None:
     if not isinstance(raw, str) or not raw.strip():
         return None
-    try:
-        return AddressLine.from_raw(raw)
-    except InputValidationError:
-        return None
+    # Any address with something in it will do.
+    return AddressLine.from_raw(raw)
 
 
 def _as_object_dict(value: object) -> dict[str, object]:

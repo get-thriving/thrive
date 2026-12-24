@@ -7,7 +7,6 @@ from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.status.root import AccessStatusRepository
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.user_workspace_link.user_workspace_link import (
-    UserWorkspaceLinkNotFoundError,
     UserWorkspaceLinkRepository,
 )
 from jupiter.framework.base.entity_id import EntityId
@@ -43,12 +42,10 @@ class ReaderUserRefIdsForEntityService:
             collection = await uow.get_for(WorkingMemCollection).load_by_id(
                 working_mem.working_mem_collection.ref_id, allow_archived=True
             )
-            try:
-                link = await uow.get(UserWorkspaceLinkRepository).load_by_workspace(
-                    collection.workspace.ref_id
-                )
-            except UserWorkspaceLinkNotFoundError:
-                return []
+            # A workspace's link to its user is archived with it, never removed.
+            link = await uow.get(UserWorkspaceLinkRepository).load_by_workspace(
+                collection.workspace.ref_id
+            )
             return [link.user_ref_id]
 
         statuses = await uow.get(AccessStatusRepository).find_all_for_entity(
