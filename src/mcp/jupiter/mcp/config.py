@@ -7,7 +7,6 @@ from typing import (
     Any,
     Generic,
     TypeVar,
-    Union,
     cast,
 )
 from urllib.parse import urlsplit
@@ -27,6 +26,7 @@ from jupiter.framework.service.rest.api_gateway_method import (
     _extract_types_from_api_call,
 )
 from jupiter.framework.service_properties import ServiceProperties
+from jupiter.framework.utils.find_up_the_dir_tree import find_up_the_dir_tree
 from jupiter.mcp.headers import (
     FRONTDOOR_HEADER,
     TRACE_ID_HEADER,
@@ -104,19 +104,7 @@ def required_url_from_env(name: str) -> str:
 def build_mcp_properties() -> JupiterMcpProperties:
     """Build the MCP properties from the environment."""
 
-    def find_up_the_dir_tree(partial_path: Union[str, Path]) -> Path:
-        last_here = None
-        right_here = Path(os.path.relpath(__file__)).parent
-        while True:
-            if last_here == right_here:
-                raise Exception(f"Critical error - missing config file {partial_path}")
-            config_file = right_here / partial_path
-            if config_file.exists():
-                return config_file
-            last_here = right_here
-            right_here = right_here.parent
-
-    project_config_path = find_up_the_dir_tree("Config.project")
+    project_config_path = find_up_the_dir_tree(Path(__file__).parent, "Config.project")
     dotenv.load_dotenv(dotenv_path=project_config_path, verbose=True)
 
     host = cast(str, os.getenv("HOST"))

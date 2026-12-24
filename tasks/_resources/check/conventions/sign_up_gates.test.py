@@ -1,6 +1,5 @@
 """Invites and the first user are for instances, the open ways of signing up for hosted (ADR 0023)."""
 
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -29,18 +28,13 @@ from jupiter.core.application.use_case.init_create_user_or_login_google_native i
 from jupiter.core.application.use_case.init_load_user_invite import (
     InitLoadUserInviteUseCase,
 )
-from jupiter.core.config import JupiterGlobalProperties
 from jupiter.core.hosting import Hosting
 from jupiter.core.testing.bare_use_case import bare_use_case
-
-
-def _global_props(hosting: Hosting) -> Any:
-    return SimpleNamespace(hosting=hosting)
+from jupiter.core.testing.global_properties import make_global_properties
 
 
 def _allowed(use_case: Any, hosting: Hosting) -> bool:
-    return JupiterGlobalProperties.allows(
-        _global_props(hosting),  # type: ignore[arg-type]
+    return make_global_properties(hosting=hosting).allows(
         use_case.get_only_for_globally(),
         use_case.get_excluded_globally(),
     )
@@ -84,13 +78,7 @@ def test_a_use_case_that_is_not_allowed_says_so() -> None:
     """The WebAPI doesn't offer the ones it reports as not allowed."""
     use_case = bare_use_case(
         InitCreateUserLocalUseCase,
-        _global_properties=SimpleNamespace(
-            allows=lambda only, excluded: JupiterGlobalProperties.allows(
-                _global_props(Hosting.SELF_HOSTED),  # type: ignore[arg-type]
-                only,
-                excluded,
-            )
-        ),
+        _global_properties=make_global_properties(hosting=Hosting.SELF_HOSTED),
     )
 
     assert not use_case.is_allowed_globally

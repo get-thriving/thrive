@@ -2,13 +2,36 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any
 
+import dotenv
 import pytest
-from jupiter.core.backend_blend import JupiterAuthProvider, JupiterCommerceBackend
+from jupiter.core import config
+from jupiter.core.app import (
+    AppComponent,
+    AppCore,
+    AppDistribution,
+    AppPlatform,
+    AppShell,
+    AppVersion,
+)
+from jupiter.core.backend_blend import (
+    JupiterAuthProvider,
+    JupiterCommerceBackend,
+    JupiterCrmBackend,
+    JupiterEmailVerificationStrategy,
+    JupiterLocationResolver,
+    JupiterTelemetry,
+)
+from jupiter.core.common.url_path import UrlPath
 from jupiter.core.config import (
+    JupiterBackgroundMutationContext,
+    JupiterComponentProperties,
     JupiterGlobalProperties,
+    JupiterGuestMutationContext,
+    JupiterGuestReadonlyContext,
     JupiterLoggedInMutationContext,
     JupiterLoggedInMutationUseCase,
     JupiterLoggedInReadonlyContext,
@@ -17,9 +40,13 @@ from jupiter.core.config import (
     checked_license_signing_key,
     effective_auth_provider,
     effective_hosting,
+    is_real_user_ref_id,
+    load_config_project_env,
+    user_ref_id_from_mutation_context_str,
 )
 from jupiter.core.env import Env
 from jupiter.core.hosting import Hosting
+from jupiter.core.instance import Instance
 from jupiter.core.licensing.invalid_license_token_error import InvalidLicenseTokenError
 from jupiter.core.licensing.kid import LicenseKid
 from jupiter.core.licensing.license_required_error import LicenseRequiredError
@@ -38,8 +65,19 @@ from jupiter.core.licensing.testing.sqlite_world import (
     run_in_licensing_world,
 )
 from jupiter.core.licensing.verified_license import VerifiedLicense
+from jupiter.core.test_helper.use_case.create_test_clock_customer import (
+    CreateTestClockCustomerUseCase,
+)
+from jupiter.core.test_helper.use_case.nuke_all import NukeAllUseCase
+from jupiter.core.testing.domain_context import make_domain_context
+from jupiter.core.testing.global_properties import make_global_properties
+from jupiter.core.testing.world import World
 from jupiter.core.universe import Universe
 from jupiter.core.users.role import UserRole
+from jupiter.core.users.root import User
+from jupiter.core.workspaces.root import Workspace
+from jupiter.framework.base.entity_id import BAD_REF_ID, EntityId
+from jupiter.framework.telemetry.log_context import LogIdentity
 from jupiter.framework.use_case import mutation_use_case, readonly_use_case
 
 
@@ -126,8 +164,19 @@ def _context(kind: Any, role: UserRole) -> Any:
     return kind(**fields)
 
 
-def _global_properties(hosting: Hosting) -> Any:
-    return cast(Any, SimpleNamespace(hosting=hosting))
+def _users_context(kind: Any, user: User, workspace: Workspace) -> Any:
+    fields: dict[str, Any] = {
+        "auth_token": SimpleNamespace(),
+        "user": user,
+        "workspace": workspace,
+    }
+    if kind is JupiterLoggedInMutationContext:
+        fields["domain_context"] = make_domain_context()
+    return kind(**fields)
+
+
+def _global_properties(hosting: Hosting) -> JupiterGlobalProperties:
+    return make_global_properties(hosting=hosting)
 
 
 # Both logged-in contexts refuse by role.
@@ -235,14 +284,11 @@ def test_a_dev_key_license_is_refused_by_a_production_build() -> None:
         verify_license(token, Env.PRODUCTION)
 
 
-def _properties(commerce_backend: JupiterCommerceBackend) -> Any:
-    return cast(
-        Any,
-        SimpleNamespace(
-            commerce_backend=commerce_backend,
-            hosting=Hosting.HOSTED_GLOBAL,
-            env=Env.PRODUCTION,
-        ),
+def _properties(commerce_backend: JupiterCommerceBackend) -> JupiterGlobalProperties:
+    return make_global_properties(
+        commerce_backend=commerce_backend,
+        hosting=Hosting.HOSTED_GLOBAL,
+        env=Env.PRODUCTION,
     )
 
 
@@ -402,3 +448,280 @@ def test_a_gated_use_case_is_refused_before_anything_runs() -> None:
 
     with pytest.raises(LicenseRequiredError):
         run_in_licensing_world(scenario)
+
+
+def test_a_use_case_left_out_of_production_is_not_there_even_when_selling() -> None:
+    """Both filters hold: only with Stripe, and never in production."""
+    create_test_clock_customer = CreateTestClockCustomerUseCase
+    only_for = create_test_clock_customer.get_only_for_globally()
+    excluded = create_test_clock_customer.get_excluded_globally()
+
+    assert not _properties(JupiterCommerceBackend.STRIPE).allows(only_for, excluded)
+    assert make_global_properties(
+        commerce_backend=JupiterCommerceBackend.STRIPE, env=Env.STAGING
+    ).allows(only_for, excluded)
+    assert not make_global_properties(env=Env.STAGING).allows(only_for, excluded)
+
+
+@pytest.mark.parametrize(
+    ("env", "allowed"),
+    [(Env.LOCAL, True), (Env.STAGING, False), (Env.PRODUCTION, False)],
+)
+def test_every_environment_excluded_is_left_out(env: Env, allowed: bool) -> None:
+    """Nuking everything is not in staging, though production is named first."""
+    assert (
+        make_global_properties(env=env).allows(
+            NukeAllUseCase.get_only_for_globally(),
+            NukeAllUseCase.get_excluded_globally(),
+        )
+        is allowed
+    )
+
+
+@pytest.mark.parametrize(
+    ("hosting", "allowed"),
+    [
+        (Hosting.LOCAL, True),
+        (Hosting.SELF_HOSTED, True),
+        (Hosting.HOSTED_GLOBAL, False),
+    ],
+)
+def test_any_of_the_values_listed_for_a_kind_will_do(
+    hosting: Hosting, allowed: bool
+) -> None:
+    assert (
+        make_global_properties(hosting=hosting).allows(
+            [Hosting.LOCAL, Hosting.SELF_HOSTED], None
+        )
+        is allowed
+    )
+
+
+def test_a_filter_of_another_kind_is_an_error() -> None:
+    with pytest.raises(Exception, match="Invalid filter type"):
+        make_global_properties().allows([AppCore.CLI], None)
+
+
+def _app(core: AppCore) -> JupiterComponentProperties:
+    return JupiterComponentProperties.for_app(
+        core=core,
+        the_shell=AppShell.BROWSER,
+        platform=AppPlatform.DESKTOP_MACOS,
+        distribution=AppDistribution.WEB,
+        version=AppVersion("1.0.0"),
+    )
+
+
+@pytest.mark.parametrize(
+    ("core", "allowed"),
+    [(AppCore.WEBUI, True), (AppCore.API, True), (AppCore.CLI, False)],
+)
+def test_a_use_case_for_some_apps_is_there_in_any_of_them(
+    core: AppCore, allowed: bool
+) -> None:
+    assert _app(core).allows([AppCore.WEBUI, AppCore.API], None) is allowed
+    assert _app(core).allows(None, [AppCore.CLI]) is allowed
+
+
+def test_the_apps_filters_name_each_thing_an_app_has() -> None:
+    """Which shell, platform and distribution it is."""
+    app = _app(AppCore.WEBUI)
+
+    assert app.allows(
+        [
+            AppShell.BROWSER,
+            AppPlatform.DESKTOP_MACOS,
+            AppDistribution.WEB,
+        ],
+        [AppShell.CLI, AppPlatform.MOBILE_IOS, AppDistribution.APP_STORE],
+    )
+    assert not app.allows(None, [AppDistribution.WEB])
+
+
+def test_a_cron_has_no_app_core_to_refuse() -> None:
+    cron = JupiterComponentProperties.for_cron(
+        AppComponent.from_use_case_class_name("GCDoAllUseCase"), AppVersion("1.0.0")
+    )
+
+    assert cron.allows(None, [AppCore.CLI])
+    assert not cron.allows([AppCore.WEBUI], None)
+
+
+def test_an_apps_filter_of_another_kind_is_an_error() -> None:
+    with pytest.raises(Exception, match="Invalid filter type"):
+        _app(AppCore.WEBUI).allows(None, [Env.LOCAL])
+
+
+def test_a_configs_secrets_are_loaded_over_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """From the Config.project.secret next to it, when there is one."""
+    loaded: list[tuple[Path, bool]] = []
+
+    def _load_dotenv(dotenv_path: Path, verbose: bool, override: bool = False) -> bool:
+        loaded.append((dotenv_path, override))
+        return True
+
+    monkeypatch.setattr(dotenv, "load_dotenv", _load_dotenv)
+    project = tmp_path / "Config.project"
+
+    load_config_project_env(project)
+    (tmp_path / "Config.project.secret").write_text("")
+    load_config_project_env(project)
+
+    assert loaded == [
+        (project, False),
+        (project, False),
+        (tmp_path / "Config.project.secret", True),
+    ]
+
+
+_GLOBAL_ENV = {
+    "PUBLIC_NAME": "Thrive",
+    "DESCRIPTION": "Thrive, configured",
+    "UNIVERSE": "dev",
+    "ENV": "local",
+    "INSTANCE": "a-laptop",
+    "VERSION": "2.4.0",
+    "WEBUI_INVITE_PATH": "/app/invite",
+}
+
+
+@pytest.fixture()
+def global_env(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """The settings an instance needs, and the config files it was loaded after."""
+    loaded: list[Path] = []
+
+    def _load_dotenv(dotenv_path: Path, verbose: bool) -> bool:
+        loaded.append(dotenv_path)
+        return True
+
+    monkeypatch.setattr(dotenv, "load_dotenv", _load_dotenv)
+    for name, value in _GLOBAL_ENV.items():
+        monkeypatch.setenv(name, value)
+    for name in (
+        "RENDER",
+        "RENDER_GIT_BRANCH",
+        "HOSTING",
+        "AUTH_PROVIDER",
+        "EMAIL_VERIFICATION_STRATEGY",
+        "TELEMETRY",
+        "CRM",
+        "COMMERCE",
+        "LOCATION_RESOLVER",
+        "LICENSE_SIGNING_KID",
+        "LICENSE_SIGNING_PRIVATE_KEY",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    return loaded
+
+
+def test_the_global_properties_come_from_the_environment(
+    global_env: list[Path],
+) -> None:
+    """After the code base's Config.global, with the defaults for the rest."""
+    properties = config.build_global_properties()
+
+    assert global_env == [Path("src/Config.global")]
+    assert properties == JupiterGlobalProperties(
+        public_name="Thrive",
+        description="Thrive, configured",
+        universe=Universe("dev"),
+        hosting=Hosting.LOCAL,
+        env=Env.LOCAL,
+        instance=Instance("a-laptop"),
+        version=AppVersion("2.4.0"),
+        auth_provider=JupiterAuthProvider.LOCAL,
+        email_verification_strategy=JupiterEmailVerificationStrategy.NONE,
+        telemetry=JupiterTelemetry.LOCAL,
+        crm_backend=JupiterCrmBackend.NOOP,
+        commerce_backend=JupiterCommerceBackend.NOOP,
+        location_resolver=JupiterLocationResolver.NOOP,
+        webui_invite_path=UrlPath("/app/invite"),
+        license_signing_key=None,
+        trusted_public_keys=properties.trusted_public_keys,
+    )
+
+
+def test_an_instance_on_render_is_named_after_its_branch_when_left_to_fill(
+    global_env: list[Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setenv("INSTANCE", "TO-FILL")
+    monkeypatch.setenv("RENDER_GIT_BRANCH", "feature/sharing")
+
+    assert config.build_global_properties().instance == Instance("feature--sharing")
+
+
+def test_a_cron_is_not_the_app() -> None:
+    with pytest.raises(Exception, match="App component cannot be used for cron"):
+        JupiterComponentProperties.for_cron(AppComponent.app(), AppVersion("1.0.0"))
+
+
+def test_an_event_says_which_app_or_cron_it_came_from() -> None:
+    """All of what the app is, or only which cron."""
+    cron = JupiterComponentProperties.for_cron(
+        AppComponent.from_use_case_class_name("GCDoAllUseCase"), AppVersion("1.0.0")
+    )
+
+    assert _app(AppCore.WEBUI).as_event_source() == (
+        "App:webui:browser:desktop-macos:web@1.0.0"
+    )
+    assert cron.as_event_source() == "GCDoAll@1.0.0"
+
+
+def test_the_acting_user_is_read_back_from_a_mutations_context() -> None:
+    """The system and a guest have ids of their own, which are no real user."""
+    system = user_ref_id_from_mutation_context_str("system")
+    guest = user_ref_id_from_mutation_context_str("guest")
+    user = user_ref_id_from_mutation_context_str("user:12+workspace:3")
+
+    assert user == EntityId("12")
+    assert [is_real_user_ref_id(ref_id) for ref_id in (system, guest, user)] == [
+        False,
+        False,
+        True,
+    ]
+    assert not is_real_user_ref_id(BAD_REF_ID)
+
+
+def test_a_context_string_that_is_not_a_users_is_an_error() -> None:
+    with pytest.raises(Exception, match="Could not unwrap context str"):
+        JupiterLoggedInMutationContext.unwrap_str("user:12")
+
+
+def test_contexts_say_who_they_run_for() -> None:
+    domain_context = make_domain_context(context_str="system")
+
+    assert (
+        JupiterGuestMutationContext(
+            auth_token=None, domain_context=domain_context
+        ).as_str()
+        == "guest"
+    )
+    assert JupiterGuestReadonlyContext(None).as_str() == "guest"
+    background = JupiterBackgroundMutationContext(domain_context)
+    assert background.as_str() == "system"
+    assert background.allows([UserRole.ADMIN]) is None
+
+
+@pytest.mark.parametrize(
+    "kind", [JupiterLoggedInMutationContext, JupiterLoggedInReadonlyContext]
+)
+async def test_a_users_context_is_their_identity_in_the_logs(
+    world: World, kind: Any
+) -> None:
+    """By ids alone; and what the use case needs comes in groups too."""
+    user = await world.user()
+    workspace = await world.workspace()
+    context = _users_context(kind, user, workspace)
+
+    assert context.as_str() == f"user:{user.ref_id}+workspace:{workspace.ref_id}"
+    assert kind.unwrap_str(context.as_str()) == (user.ref_id, workspace.ref_id)
+    assert context.log_identity() == LogIdentity(
+        user_id=str(user.ref_id), tags={"workspace_id": str(workspace.ref_id)}
+    )
+    other_role = UserRole.ADMIN if user.role != UserRole.ADMIN else UserRole.STANDARD
+    assert context.allows([[user.role, other_role]]) == other_role
+    with pytest.raises(Exception, match="Invalid filter type"):
+        context.allows([[Env.LOCAL]])

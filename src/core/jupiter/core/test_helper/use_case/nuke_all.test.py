@@ -4,11 +4,13 @@ import pytest
 from jupiter.core.common.sub.access.testing.builders import another_user
 from jupiter.core.env import Env
 from jupiter.core.test_helper.use_case.nuke_all import NukeAllArgs, NukeAllUseCase
+from jupiter.core.testing.bare_use_case import bare_use_case
 from jupiter.core.testing.global_properties import make_global_properties
 from jupiter.core.testing.world import AS_GUEST, MakeWorld, World
 from jupiter.core.user_workspace_link.user_workspace_link import UserWorkspaceLink
 from jupiter.core.users.root import User
 from jupiter.core.workspaces.root import Workspace
+from jupiter.framework.global_properties import UnavailableGloballyError
 
 
 async def test_everyone_and_every_workspace_is_gone(world: World) -> None:
@@ -43,5 +45,16 @@ async def test_refuses_on_a_staging_instance(make_world: MakeWorld) -> None:
     async with make_world(
         global_properties=make_global_properties(env=Env.STAGING)
     ) as world:
-        with pytest.raises(Exception, match="only allowed on a local instance"):
+        with pytest.raises(UnavailableGloballyError):
             await world.execute(NukeAllUseCase, NukeAllArgs(), as_user=AS_GUEST)
+
+
+async def test_checks_for_a_local_instance_itself_too() -> None:
+    """Should what it is offered in ever change, it still removes nothing."""
+    use_case = bare_use_case(
+        NukeAllUseCase,
+        _global_properties=make_global_properties(env=Env.STAGING),
+    )
+
+    with pytest.raises(Exception, match="only allowed on a local instance"):
+        await use_case._execute(None, None, NukeAllArgs())

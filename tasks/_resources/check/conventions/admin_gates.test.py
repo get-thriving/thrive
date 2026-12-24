@@ -1,7 +1,6 @@
 """Every admin use case is for admins on instances, and for nobody on hosted (ADR 0023)."""
 
 import inspect
-from types import SimpleNamespace
 from typing import Any
 
 import jupiter.core.admin.use_case as use_case_package
@@ -18,6 +17,7 @@ from jupiter.core.admin.use_case.remove_user import AdminRemoveUserUseCase
 from jupiter.core.admin.use_case.revoke_invite import AdminRevokeInviteUseCase
 from jupiter.core.config import JupiterGlobalProperties
 from jupiter.core.hosting import Hosting
+from jupiter.core.testing.global_properties import make_global_properties
 from jupiter.core.testing.logged_in_context import (
     make_mutation_context,
     make_readonly_context,
@@ -39,8 +39,8 @@ ADMIN_USE_CASES = [
 ]
 
 
-def _global_properties(hosting: Hosting) -> Any:
-    return SimpleNamespace(hosting=hosting)
+def _global_properties(hosting: Hosting) -> JupiterGlobalProperties:
+    return make_global_properties(hosting=hosting)
 
 
 def test_every_admin_use_case_is_in_the_list() -> None:
@@ -87,13 +87,11 @@ def test_admin_is_allowed(use_case: Any) -> None:
 @pytest.mark.parametrize("use_case", ADMIN_USE_CASES)
 def test_absent_on_hosted(use_case: Any) -> None:
     """Hosted refuses it, whoever asks."""
-    assert not JupiterGlobalProperties.allows(
-        _global_properties(Hosting.HOSTED_GLOBAL),
+    assert not _global_properties(Hosting.HOSTED_GLOBAL).allows(
         use_case.get_only_for_globally(),
         use_case.get_excluded_globally(),
     )
-    assert JupiterGlobalProperties.allows(
-        _global_properties(Hosting.SELF_HOSTED),
+    assert _global_properties(Hosting.SELF_HOSTED).allows(
         use_case.get_only_for_globally(),
         use_case.get_excluded_globally(),
     )

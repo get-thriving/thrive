@@ -74,6 +74,7 @@ from jupiter.framework.realm.standard import (
 from jupiter.framework.service_properties import ServiceProperties
 from jupiter.framework.sqlalchemy_async_url import normalized_async_sqlalchemy_db_url
 from jupiter.framework.use_case_io import UseCaseResultBase
+from jupiter.framework.utils.find_up_the_dir_tree import find_up_the_dir_tree
 from starlette.status import HTTP_401_UNAUTHORIZED
 
 UNIVERSE_HEADER: Final[str] = "X-Jupiter-Universe"
@@ -166,19 +167,7 @@ def build_web_api_properties(
     out is something the ports can be built from without checking it again.
     """
 
-    def find_up_the_dir_tree(partial_path: Union[str, Path]) -> Path:
-        last_here = None
-        right_here = Path(os.path.relpath(__file__)).parent
-        while True:
-            if last_here == right_here:
-                raise Exception(f"Critical error - missing config file {partial_path}")
-            config_file = right_here / partial_path
-            if config_file.exists():
-                return config_file
-            last_here = right_here
-            right_here = right_here.parent
-
-    service_config_path = find_up_the_dir_tree("Config.project")
+    service_config_path = find_up_the_dir_tree(Path(__file__).parent, "Config.project")
     load_config_project_env(service_config_path)
 
     host = cast(str, os.getenv("HOST"))
@@ -259,9 +248,11 @@ def build_web_api_properties(
             )
 
     if not alembic_ini_path.is_absolute():
-        alembic_ini_path = find_up_the_dir_tree(alembic_ini_path)
+        alembic_ini_path = find_up_the_dir_tree(Path(__file__).parent, alembic_ini_path)
     if not alembic_migrations_path.is_absolute():
-        alembic_migrations_path = find_up_the_dir_tree(alembic_migrations_path)
+        alembic_migrations_path = find_up_the_dir_tree(
+            Path(__file__).parent, alembic_migrations_path
+        )
 
     return JupiterWebApiProperties(
         host=host,
@@ -316,16 +307,7 @@ class JupiterGuestMutationCommand(
 
     def _build_session(self, request: Request) -> JupiterGuestSession:
         """Build the session."""
-        # extract auth token from the "Authorization" header,
-        auth_token_ext_str = _extract_auth_token_ext(request)
-        trace_id = _extract_trace_id(request)
-        app_component = _extract_component_from_frontdoor(request)
-
-        return JupiterGuestSession(
-            app_component,
-            trace_id,
-            auth_token_ext_str,
-        )
+        return _guest_session(request)
 
 
 class JupiterGuestReadonlyCommand(
@@ -343,16 +325,7 @@ class JupiterGuestReadonlyCommand(
 
     def _build_session(self, request: Request) -> JupiterGuestSession:
         """Build the session."""
-        # extract auth token from the "Authorization" header,
-        auth_token_ext_str = _extract_auth_token_ext(request)
-        trace_id = _extract_trace_id(request)
-        app_component = _extract_component_from_frontdoor(request)
-
-        return JupiterGuestSession(
-            app_component,
-            trace_id,
-            auth_token_ext_str,
-        )
+        return _guest_session(request)
 
 
 class JupiterLoggedInMutationCommand(
@@ -370,22 +343,7 @@ class JupiterLoggedInMutationCommand(
 
     def _build_session(self, request: Request) -> JupiterLoggedInSession:
         """Build the session."""
-        # extract auth token from the "Authorization" header,
-        auth_token_ext_str = _extract_auth_token_ext(request)
-        trace_id = _extract_trace_id(request)
-        if auth_token_ext_str is None:
-            raise HTTPException(
-                status_code=HTTP_401_UNAUTHORIZED,
-                detail="Not authenticated",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-        app_component = _extract_component_from_frontdoor(request)
-
-        return JupiterLoggedInSession(
-            app_component,
-            trace_id,
-            auth_token_ext_str,
-        )
+        return _logged_in_session(request)
 
 
 class JupiterLoggedInReadonlyCommand(
@@ -403,22 +361,7 @@ class JupiterLoggedInReadonlyCommand(
 
     def _build_session(self, request: Request) -> JupiterLoggedInSession:
         """Build the session."""
-        # extract auth token from the "Authorization" header,
-        auth_token_ext_str = _extract_auth_token_ext(request)
-        trace_id = _extract_trace_id(request)
-        if auth_token_ext_str is None:
-            raise HTTPException(
-                status_code=HTTP_401_UNAUTHORIZED,
-                detail="Not authenticated",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-        app_component = _extract_component_from_frontdoor(request)
-
-        return JupiterLoggedInSession(
-            app_component,
-            trace_id,
-            auth_token_ext_str,
-        )
+        return _logged_in_session(request)
 
 
 class JupiterExceptionHandler(
@@ -545,6 +488,31 @@ class JupiterWebApiAppForm(
             "access_token": result[1].auth_token_ext.auth_token_str,
             "token_type": "bearer",  # nosec B105
         }
+
+
+def _guest_session(request: Request) -> JupiterGuestSession:
+    """The session of a request anyone may make, with the caller's token if it has one."""
+    return JupiterGuestSession(
+        _extract_component_from_frontdoor(request),
+        _extract_trace_id(request),
+        _extract_auth_token_ext(request),
+    )
+
+
+def _logged_in_session(request: Request) -> JupiterLoggedInSession:
+    """The session of a request only a signed in caller may make."""
+    auth_token_ext = _extract_auth_token_ext(request)
+    if auth_token_ext is None:
+        raise HTTPException(
+            status_code=HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return JupiterLoggedInSession(
+        _extract_component_from_frontdoor(request),
+        _extract_trace_id(request),
+        auth_token_ext,
+    )
 
 
 def _extract_auth_token_ext(request: Request) -> AuthTokenExt | None:

@@ -161,6 +161,10 @@ def _prepared(
     """Run ``SentryTelemetry.prepare`` against an in-memory transport."""
     memory = _MemoryTransport()
     real_init = sentry_sdk.init
+    # What other tests in this process left on the scopes, such as the user a use
+    # case ran for, is not this service's.
+    for scope in (sentry_sdk.get_isolation_scope(), sentry_sdk.get_current_scope()):
+        scope.clear()
 
     def init_with_memory_transport(**kwargs: Any) -> Any:  # type: ignore[explicit-any]
         return real_init(**kwargs, transport=memory)

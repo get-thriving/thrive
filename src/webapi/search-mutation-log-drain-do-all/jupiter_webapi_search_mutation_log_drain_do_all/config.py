@@ -4,7 +4,7 @@ import abc
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Generic, TypeVar, Union, cast
+from typing import Generic, TypeVar, cast
 
 from jupiter.core.backend_blend import (
     JupiterCrmBackend,
@@ -26,6 +26,7 @@ from jupiter.framework.appform.cron.exception import CronExceptionHandler
 from jupiter.framework.appform.cron.execution_mode import CronExecutionMode
 from jupiter.framework.service_properties import ServiceProperties
 from jupiter.framework.sqlalchemy_async_url import normalized_async_sqlalchemy_db_url
+from jupiter.framework.utils.find_up_the_dir_tree import find_up_the_dir_tree
 
 _ExceptionT = TypeVar("_ExceptionT", bound=Exception)
 
@@ -59,19 +60,7 @@ class JupiterWebApiProperties(ServiceProperties):
 def build_web_api_properties() -> JupiterWebApiProperties:
     """Build cron service properties from the environment."""
 
-    def find_up_the_dir_tree(partial_path: Union[str, Path]) -> Path:
-        last_here = None
-        right_here = Path(os.path.relpath(__file__)).parent
-        while True:
-            if last_here == right_here:
-                raise Exception(f"Critical error - missing config file {partial_path}")
-            config_file = right_here / partial_path
-            if config_file.exists():
-                return config_file
-            last_here = right_here
-            right_here = right_here.parent
-
-    service_config_path = find_up_the_dir_tree("Config.project")
+    service_config_path = find_up_the_dir_tree(Path(__file__).parent, "Config.project")
     load_config_project_env(service_config_path)
 
     sqlite_db_url = normalized_async_sqlalchemy_db_url(
@@ -106,9 +95,11 @@ def build_web_api_properties() -> JupiterWebApiProperties:
     )
 
     if not alembic_ini_path.is_absolute():
-        alembic_ini_path = find_up_the_dir_tree(alembic_ini_path)
+        alembic_ini_path = find_up_the_dir_tree(Path(__file__).parent, alembic_ini_path)
     if not alembic_migrations_path.is_absolute():
-        alembic_migrations_path = find_up_the_dir_tree(alembic_migrations_path)
+        alembic_migrations_path = find_up_the_dir_tree(
+            Path(__file__).parent, alembic_migrations_path
+        )
 
     return JupiterWebApiProperties(
         storage_engine=storage_engine,

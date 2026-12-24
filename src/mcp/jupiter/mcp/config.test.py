@@ -2,19 +2,42 @@
 
 import asyncio
 from http import HTTPStatus
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable
 
+import dotenv
 import httpx
+import httpx2
 import pytest
+from jupiter.core.testing.global_properties import make_global_properties
+from jupiter.framework.base.trace_id import TraceId
+from jupiter.framework.service.mcp.oauth_token_error import OAuthTokenError
 from jupiter.framework.service.mcp.oauth_tokens import OAuthTokens
 from jupiter.framework.service.mcp.service import McpService
 from jupiter.framework.service.rest.api_gateway_method import (
     _extract_types_from_api_call,
 )
-from jupiter.mcp.config import JupiterMcpTool, required_url_from_env
+from jupiter.mcp.config import (
+    JupiterMcpPorts,
+    JupiterMcpProperties,
+    JupiterMcpResource,
+    JupiterMcpService,
+    JupiterMcpTool,
+    build_mcp_properties,
+    required_url_from_env,
+)
+from jupiter.mcp.headers import FRONTDOOR_HEADER, TRACE_ID_HEADER
+from jupiter.mcp.webapi_client import WebApiClient
+from jupiter_webapi_client import Client
+from jupiter_webapi_client.api.todo.todo_task_load import (
+    asyncio_detailed as todo_task_load,
+)
 from jupiter_webapi_client.api.todo.todo_task_update import (
     asyncio_detailed as todo_task_update,
+)
+from jupiter_webapi_client.api.working_mem.working_mem_load_current import (
+    asyncio_detailed as working_mem_load_current,
 )
 from jupiter_webapi_client.models.error_detail_item import ErrorDetailItem
 from jupiter_webapi_client.models.error_response import ErrorResponse
@@ -22,6 +45,16 @@ from jupiter_webapi_client.types import Unset
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
+
+
+def _record_loads(loaded: list[Path]) -> Callable[[Path, bool], bool]:
+    """A `load_dotenv` that says which file it was given, and loads nothing."""
+
+    def _load_dotenv(dotenv_path: Path, verbose: bool) -> bool:
+        loaded.append(dotenv_path)
+        return True
+
+    return _load_dotenv
 
 
 def test_a_set_url_is_returned_without_a_trailing_slash(
@@ -227,3 +260,174 @@ def test_unexpected_exception_stays_a_crash() -> None:
 
     with pytest.raises(UnexpectedToolError):
         _call(_server(respond))
+
+
+def test_the_properties_come_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """After the service's Config.project, the nearest one up from its code."""
+    loaded: list[Path] = []
+    monkeypatch.setattr(dotenv, "load_dotenv", _record_loads(loaded))
+    for name, value in {
+        "HOST": "127.0.0.1",
+        "PORT": "8040",
+        "SENTRY_DSN": "https://sentry.test/3",
+        "SENTRY_TRACES_SAMPLE_RATE": "0.1",
+        "WEBAPI_SERVER_HOST": "webapi.test",
+        "WEBAPI_SERVER_PORT": "8010",
+        "PUBLIC_URL": "https://mcp.test/",
+        "WEBUI_URL": "https://app.test",
+    }.items():
+        monkeypatch.setenv(name, value)
+
+    assert build_mcp_properties() == JupiterMcpProperties(
+        host="127.0.0.1",
+        port=8040,
+        sentry_dsn="https://sentry.test/3",
+        sentry_traces_sample_rate=0.1,
+        webapi_url="http://webapi.test:8010",
+        public_url="https://mcp.test",
+        webui_url="https://app.test",
+    )
+    assert loaded == [Path("src/mcp/Config.project")]
+
+
+_PROPERTIES = JupiterMcpProperties(
+    host="127.0.0.1",
+    port=8040,
+    sentry_dsn="",
+    sentry_traces_sample_rate=0.0,
+    webapi_url="http://webapi.test",
+    public_url="https://mcp.test",
+    webui_url="https://app.test",
+)
+
+
+def _ports(
+    answer: Callable[[httpx2.Request], httpx2.Response] | None = None,
+) -> JupiterMcpPorts:
+    webapi_client = WebApiClient(make_global_properties(), "http://webapi.test")
+    if answer is not None:
+        webapi_client.client = Client(
+            base_url="http://webapi.test",
+            httpx_args={"transport": httpx2.MockTransport(answer)},
+        )
+    return JupiterMcpPorts(webapi_client=webapi_client)
+
+
+def _jupiter_service(
+    answer: Callable[[httpx2.Request], httpx2.Response] | None = None,
+) -> JupiterMcpService:
+    return JupiterMcpService.build(
+        _ports(answer), make_global_properties(), _PROPERTIES
+    )
+
+
+def test_the_service_describes_itself_from_the_config() -> None:
+    service = _jupiter_service()
+    global_properties = make_global_properties()
+
+    assert service.description == global_properties.description
+    assert service.version == str(global_properties.version)
+    assert (service.host, service.port) == ("127.0.0.1", 8040)
+    assert service.public_url == "https://mcp.test"
+    assert service.consent_url == "https://app.test/app/oauth/authorize"
+
+
+def test_resources_and_tools_call_the_webapi_as_the_caller_from_the_mcp() -> None:
+    """With the caller's token, the MCP's front door and the request's trace."""
+    ports = _ports()
+    global_properties = make_global_properties()
+    resource = JupiterMcpResource.resource(
+        "jupiter://working-mem", working_mem_load_current
+    )(ports, global_properties, _PROPERTIES)
+    tool = JupiterMcpTool.tool("load-todo", "Load a todo", todo_task_load)(
+        ports, global_properties, _PROPERTIES
+    )
+    trace_id = TraceId.new()
+
+    for item in (resource, tool):
+        client = item.get_authenticated_client(ports, trace_id, "the-token")
+        assert client.token == "the-token"
+        assert client._base_url == "http://webapi.test"
+        assert client._headers[FRONTDOOR_HEADER].endswith(":mcp:mcp:mcp")
+        assert client._headers[TRACE_ID_HEADER] == trace_id.the_trace_id
+
+
+async def test_an_mcp_key_is_exchanged_for_a_token() -> None:
+    def _answer(request: httpx2.Request) -> httpx2.Response:
+        assert request.url.path == "/mcp-key-exchange"
+        return httpx2.Response(200, json={"auth_token_ext": "a-token"})
+
+    assert await _jupiter_service(_answer)._do_key_exchange("k") == "a-token"
+
+
+async def test_a_key_the_webapi_refuses_gives_no_token() -> None:
+    def _answer(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(401, json={"reason": "No key", "detail": "No key"})
+
+    assert await _jupiter_service(_answer)._do_key_exchange("k") is None
+
+
+_TOKENS = {"auth_token_ext": "access", "refresh_token": "or_1.s", "expires_in_secs": 60}
+
+
+async def test_a_code_is_exchanged_for_tokens() -> None:
+    def _answer(request: httpx2.Request) -> httpx2.Response:
+        assert request.url.path == "/o-auth-token-exchange"
+        return httpx2.Response(200, json=_TOKENS)
+
+    tokens = await _jupiter_service(_answer)._do_code_exchange(
+        "code", "verifier", "client", "https://client.test/cb", "https://mcp.test"
+    )
+
+    assert tokens == OAuthTokens(
+        access_token="access", refresh_token="or_1.s", expires_in=60
+    )
+
+
+async def test_a_refresh_token_is_exchanged_for_tokens() -> None:
+    def _answer(request: httpx2.Request) -> httpx2.Response:
+        assert request.url.path == "/o-auth-token-refresh"
+        return httpx2.Response(200, json=_TOKENS)
+
+    tokens = await _jupiter_service(_answer)._do_refresh("or_1.s", "client")
+
+    assert tokens.access_token == "access"
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "error", "description"),
+    [
+        (
+            400,
+            {"reason": "invalid_grant", "detail": "The code was used"},
+            "invalid_grant",
+            "The code was used",
+        ),
+        (
+            422,
+            {
+                "reason": "Bad input",
+                "detail": [{"loc": ["code"], "msg": "Missing", "type": "missing"}],
+            },
+            "invalid_request",
+            "Invalid request",
+        ),
+        (502, {"reason": "Down", "detail": "Down"}, "server_error", None),
+    ],
+)
+async def test_a_failed_exchange_is_the_oauth_error_it_carries(  # type: ignore[explicit-any]
+    status: int, body: dict[str, Any], error: str, description: str | None
+) -> None:
+    """The web API's own OAuth errors pass on; anything else is a bad request or a failure."""
+
+    def _answer(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(status, json=body)
+
+    with pytest.raises(OAuthTokenError) as raised:
+        await _jupiter_service(_answer)._do_refresh("or_1.s", "client")
+
+    assert raised.value.error == error
+    if description is not None:
+        assert raised.value.description == description
