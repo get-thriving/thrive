@@ -1,5 +1,6 @@
 """Tests for generating the tasks of a workspace."""
 
+import dataclasses
 from typing import Any
 
 import pytest
@@ -8,6 +9,7 @@ from jupiter.core.apps.chores.testing.builders import tasks_of as chore_tasks_of
 from jupiter.core.apps.habits.repeats_strategy import HabitRepeatsStrategy
 from jupiter.core.apps.habits.sub.habit.root import Habit
 from jupiter.core.apps.habits.testing.builders import a_habit, tasks_of, update_habit
+from jupiter.core.apps.journals.collection import JournalCollection
 from jupiter.core.apps.life_plan.eval_approach import LifePlanEvalApproach
 from jupiter.core.apps.life_plan.sub.aspects.use_case.archive import (
     AspectArchiveArgs,
@@ -29,6 +31,7 @@ from jupiter.core.apps.prm.testing.builders import (
     person_link,
 )
 from jupiter.core.apps.prm.testing.builders import tasks_of as person_tasks_of
+from jupiter.core.apps.time_plans.domain import TimePlanDomain
 from jupiter.core.apps.time_plans.testing.builders import a_time_plan
 from jupiter.core.apps.vacations.testing.builders import a_vacation
 from jupiter.core.common.difficulty import Difficulty
@@ -429,6 +432,42 @@ async def test_plans_and_journals_are_redone_only_when_asked(
     }
 
 
+@pytest.mark.parametrize("target", [SyncTarget.TIME_PLANS, SyncTarget.JOURNALS])
+async def test_a_task_changed_since_the_settings_is_left_alone(
+    world: World, target: SyncTarget
+) -> None:
+    """The plan or journal follows the new settings; its task was changed later."""
+    await _gen(world, target)
+    now = world.time.get_current_time()
+    async with world.uow() as uow:
+        domain: TimePlanDomain | JournalCollection = (
+            await uow.get_for(TimePlanDomain).load_by_parent(world.workspace_ref_id)
+            if target == SyncTarget.TIME_PLANS
+            else await uow.get_for(JournalCollection).load_by_parent(
+                world.workspace_ref_id
+            )
+        )
+        await uow.get_for(type(domain)).save(
+            dataclasses.replace(domain, last_modified_time=now.add_minutes(1))
+        )
+        # The planning or writing tasks are all the tasks there are.
+        tasks = await uow.get_for(InboxTask).find_all_generic(
+            parent_ref_id=None, allow_archived=False
+        )
+        for task in tasks:
+            await uow.get_for(InboxTask).save(
+                dataclasses.replace(task, last_modified_time=now.add_minutes(2))
+            )
+        task_ref_ids = {task.ref_id for task in tasks}
+
+    again = await _gen(world, target)
+
+    assert task_ref_ids != set()
+    assert {str(r.entity_tag) for r in again.entity_updated_records} == {
+        "TimePlan" if target == SyncTarget.TIME_PLANS else "Journal"
+    }
+
+
 async def test_the_life_plan_evals_are_redone_only_when_asked(world: World) -> None:
     """Once a period, for the periods asked for."""
     await change_eval_settings(
@@ -566,6 +605,19 @@ async def test_a_chore_waits_out_a_vacation_unless_it_must_be_done(
     assert await chore_tasks_of(world, optional) == []
     assert len(await chore_tasks_of(world, must)) == 1
     assert elsewhere.entity_created_records == []
+
+
+async def test_without_vacations_a_chore_gets_its_task_while_away(
+    world: World,
+) -> None:
+    """There is nothing to wait out."""
+    await a_vacation(world, start_date="2026-06-14", end_date="2026-06-28")
+    chore = await a_chore(world, "Water the plants")
+    await world.set_workspace_feature(WorkspaceFeature.VACATIONS, False)
+
+    await _gen(world, SyncTarget.CHORES)
+
+    assert len(await chore_tasks_of(world, chore)) == 1
 
 
 async def test_a_habit_skipping_this_week_gets_no_task(world: World) -> None:
