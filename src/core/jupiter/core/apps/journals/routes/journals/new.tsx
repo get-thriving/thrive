@@ -62,7 +62,7 @@ import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 const ParamsSchema = z.object({});
 
 const QuerySchema = z.object({
-  initialToday: z.string().optional(),
+  initialRightNow: z.string().optional(),
   initialPeriod: z.nativeEnum(RecurringTaskPeriod).optional(),
 });
 
@@ -137,7 +137,7 @@ export default function NewJournal() {
   const inputsEnabled = navigation.state === "idle";
 
   const query = parseQuery(queryRaw, QuerySchema);
-  const initialToday = query.initialToday || topLevelInfo.today;
+  const initialRightNow = query.initialRightNow || topLevelInfo.today;
   const initialPeriod = query.initialPeriod || RecurringTaskPeriod.WEEKLY;
   const [period, setPeriod] = useState<RecurringTaskPeriod>(initialPeriod);
 
@@ -157,7 +157,7 @@ export default function NewJournal() {
     <EntityPanel
       kind="leaf"
       key="journals/new"
-      fakeKey={`journals-${initialToday}-${initialPeriod}/new`}
+      fakeKey={`journals-${initialRightNow}-${initialPeriod}/new`}
       returnLocation="/app/workspace/apps/journals"
       inputsEnabled={inputsEnabled}
     >
@@ -203,7 +203,7 @@ export default function NewJournal() {
             name="rightNow"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
-            defaultValue={initialToday}
+            defaultValue={initialRightNow}
           />
 
           <FieldError actionResult={actionData} fieldName="/right_now" />

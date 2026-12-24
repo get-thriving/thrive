@@ -1,14 +1,12 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { makeApiError } from "#/core/testing/api-error";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
-import { loaderArgs } from "#/core/testing/route-args";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { expectPost } from "#/core/testing/route-cases";
-import {
-  action,
-  loader,
-} from "#/core/apps/time_plans/routes/time-plans/questions/$id";
+import * as page from "#/core/apps/time_plans/routes/time-plans/questions/$id";
+import { renderRoute } from "#/core/testing/render";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -24,7 +22,7 @@ describe("the time plan question page", () => {
       time_plan_question: { ref_id: "q" },
     } as never);
 
-    expect(await loader(loaderArgs(PATH, PARAMS))).toEqual({
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toEqual({
       timePlanQuestion: { ref_id: "q" },
     });
   });
@@ -34,13 +32,13 @@ describe("the time plan question page", () => {
       makeApiError(404),
     );
 
-    await expect(loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
+    await expect(page.loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
   });
 
   it("renames the question", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "update", name: "What went badly?" },
@@ -53,8 +51,20 @@ describe("the time plan question page", () => {
     });
   });
 
+  it("shows what the WebAPI refused", async () => {
+    apiClient.timePlans.timePlanQuestionUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("name", "Name is too long")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "update", name: "x" }, PARAMS),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
+  });
+
   it("archives the question and goes back to the list", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "archive" },
@@ -65,7 +75,7 @@ describe("the time plan question page", () => {
   });
 
   it("removes the question and goes back to the list", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "remove" },
@@ -73,5 +83,70 @@ describe("the time plan question page", () => {
       with: { ref_id: "q" },
       to: "/app/workspace/apps/time-plans/questions",
     });
+  });
+});
+
+const QUESTION = {
+  ref_id: "q",
+  version: 1,
+  archived: false,
+  created_time: "2026-06-01T09:00:00Z",
+  last_modified_time: "2026-06-01T09:00:00Z",
+  name: "What went well?",
+  time_plan_domain_ref_id: "1",
+  period: "weekly",
+};
+
+function show(question: object = {}) {
+  return renderRoute(page, {
+    path: PATH,
+    pattern: "/app/workspace/apps/time-plans/questions/:id",
+    loaderData: { timePlanQuestion: { ...QUESTION, ...question } },
+  });
+}
+
+describe("the page", () => {
+  it("shows the question, to rename it", async () => {
+    show();
+
+    expect(await screen.findByRole("textbox", { name: "Name" })).toHaveValue(
+      "What went well?",
+    );
+    expect(screen.getByText("Weekly")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Update" })).toBeEnabled();
+    expect(screen.getByRole("link", { name: "Close" })).toHaveAttribute(
+      "href",
+      "/app/workspace/apps/time-plans/questions",
+    );
+  });
+
+  it("says so when the question is not there", async () => {
+    renderRoute(page, {
+      path: PATH,
+      pattern: "/app/workspace/apps/time-plans/questions/:id",
+      loader: () => {
+        throw new Response("", { status: 404 });
+      },
+    });
+
+    expect(
+      await screen.findByText("Could not find time plan question #q!"),
+    ).toBeTruthy();
+  });
+
+  it("says so when the question fails to load", async () => {
+    renderRoute(page, {
+      path: PATH,
+      pattern: "/app/workspace/apps/time-plans/questions/:id",
+      loader: () => {
+        throw new Response("", { status: 500 });
+      },
+    });
+
+    expect(
+      await screen.findByText(
+        "There was an error loading time plan question #q! Please try again!",
+      ),
+    ).toBeTruthy();
   });
 });

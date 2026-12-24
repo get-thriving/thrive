@@ -15,7 +15,6 @@ import {
   useActionData,
   useLoaderData,
   useNavigation,
-  useParams,
 } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
@@ -128,7 +127,6 @@ export default function TimePlanQuestionDetail() {
   const loaderData = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
-  const { id } = useParams();
   const inputsEnabled = navigation.state === "idle";
 
   const timePlanQuestion = loaderData.timePlanQuestion;
@@ -185,8 +183,6 @@ export default function TimePlanQuestionDetail() {
           <FormLabel id="period">Period</FormLabel>
           {periodName(timePlanQuestion.period)}
         </FormControl>
-
-        <input name="id" type="hidden" value={id ?? timePlanQuestion.ref_id} />
       </StrataSection>
     </EntityPanel>
   );

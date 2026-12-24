@@ -410,18 +410,15 @@ export default function TimePlansSettings() {
                     if (!periods.includes(period)) {
                       return null;
                     }
-
+                    const name = `generationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`;
                     return (
                       <FormControl fullWidth key={period}>
-                        <InputLabel
-                          htmlFor={`${`generationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}-input`}
-                          id={`generationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}
-                        >
+                        <InputLabel htmlFor={`${name}-input`} id={name}>
                           For {periodName(period)}
                         </InputLabel>
                         <OutlinedInput
-                          id={`${`generationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}-input`}
-                          name={`generationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}
+                          id={`${name}-input`}
+                          name={name}
                           label={`For ${periodName(period)}`}
                           disabled={!inputsEnabled}
                           defaultValue={
