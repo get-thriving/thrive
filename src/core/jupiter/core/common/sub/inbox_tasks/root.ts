@@ -228,8 +228,12 @@ export function filterInboxTasksForDisplay(
       }
     }
 
-    if (options.allowPeriodsForRecurringTasks) {
-      const inferredPeriod = inferPeriodForRecurringTask(inboxTask);
+    // A task that does not recur, such as an email or Slack task's, is of
+    // no period, and is not left out for one.
+    if (options.allowPeriodsForRecurringTasks && inboxTask.recurring_timeline) {
+      const inferredPeriod = inferPeriodForRecurringTask(
+        inboxTask.recurring_timeline,
+      );
       if (!options.allowPeriodsForRecurringTasks.includes(inferredPeriod)) {
         return false;
       }
@@ -372,10 +376,7 @@ export function doesInboxTaskAllowChangingBigPlan(source: string): boolean {
   return source === TODO_TASK || source === BIG_PLAN;
 }
 
-function inferPeriodForRecurringTask(
-  inboxTask: InboxTask,
-): RecurringTaskPeriod {
-  const timeline = inboxTask.recurring_timeline!;
+function inferPeriodForRecurringTask(timeline: string): RecurringTaskPeriod {
   const parts = timeline.split(",");
   if (parts.length === 5) {
     return RecurringTaskPeriod.DAILY;

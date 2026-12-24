@@ -76,6 +76,7 @@ import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
+import { toggled } from "#/core/infra/toggled";
 
 const ParamsSchema = z.object({
   id: z.string(),
@@ -392,9 +393,7 @@ export default function TimePlanAddFromChoreInboxTasks() {
           targetInboxTaskRefIds={targetInboxTaskRefIds}
           inboxTasksByRefId={entriesByRefId}
           onSelected={(it) =>
-            setTargetInboxTaskRefIds((itri) =>
-              toggleInboxTaskRefIds(itri, it.ref_id),
-            )
+            setTargetInboxTaskRefIds((itri) => toggled(itri, it.ref_id))
           }
         />
 
@@ -454,27 +453,4 @@ function InboxTaskList(props: InboxTaskListProps) {
       ))}
     </Stack>
   );
-}
-
-function toggleInboxTaskRefIds(
-  inboxTaskRefIds: Set<string>,
-  newRefId: string,
-): Set<string> {
-  if (inboxTaskRefIds.has(newRefId)) {
-    const newInboxTaskRefIds = new Set<string>();
-    for (const ri of inboxTaskRefIds.values()) {
-      if (ri === newRefId) {
-        continue;
-      }
-      newInboxTaskRefIds.add(ri);
-    }
-    return newInboxTaskRefIds;
-  } else {
-    const newInboxTaskRefIds = new Set<string>();
-    for (const ri of inboxTaskRefIds.values()) {
-      newInboxTaskRefIds.add(ri);
-    }
-    newInboxTaskRefIds.add(newRefId);
-    return newInboxTaskRefIds;
-  }
 }

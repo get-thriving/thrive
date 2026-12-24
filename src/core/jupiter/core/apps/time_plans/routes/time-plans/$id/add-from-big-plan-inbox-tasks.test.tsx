@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import {
   RecurringTaskPeriod,
@@ -10,10 +9,12 @@ import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { expectPost } from "#/core/testing/route-cases";
+import { aBigPlan } from "#/core/apps/big_plans/testing/big-plan";
 import {
-  action,
-  loader,
-} from "#/core/apps/time_plans/routes/time-plans/$id/add-from-big-plan-inbox-tasks";
+  type TaskPickerPage,
+  describeTaskPickerPage,
+} from "#/core/apps/time_plans/testing/task-picker-page";
+import * as page from "#/core/apps/time_plans/routes/time-plans/$id/add-from-big-plan-inbox-tasks";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -47,7 +48,7 @@ describe("adding the tasks of a big plan to a time plan", () => {
       entries: [{ inbox_task: { ref_id: "i" } }],
     } as never);
 
-    expect(await loader(loaderArgs(PATH, PARAMS))).toEqual({
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toEqual({
       timePlan: { ref_id: "tp", period: RecurringTaskPeriod.WEEKLY },
       activities: [{ ref_id: "a" }],
       bigPlan: { ref_id: "e" },
@@ -70,7 +71,7 @@ describe("adding the tasks of a big plan to a time plan", () => {
       entries: [],
     } as never);
 
-    await expect(loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
+    await expect(page.loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
   });
@@ -79,7 +80,7 @@ describe("adding the tasks of a big plan to a time plan", () => {
     ["add", false],
     ["add-and-override", true],
   ])("does %s, overriding the dates: %s", async (intent, override) => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent, targetInboxTaskRefIds: "x,y", ...PICK },
@@ -94,13 +95,24 @@ describe("adding the tasks of a big plan to a time plan", () => {
     });
   });
 
+  it("adds none when none are picked", async () => {
+    await expectPost(page.action, {
+      path: PATH,
+      params: PARAMS,
+      form: { intent: "add", targetInboxTaskRefIds: "", ...PICK },
+      calls: "timePlans.timePlanAssociateWithInboxTasks",
+      with: expect.objectContaining({ inbox_task_ref_ids: [] }),
+      to: "/app/workspace/apps/time-plans/tp/a?time-plan%5Bview%5D=calendar",
+    });
+  });
+
   it("shows what the WebAPI refused", async () => {
     apiClient.timePlans.timePlanAssociateWithInboxTasks.mockRejectedValue(
       makeApiError(422, validationErrorBody("ref_id", "Not allowed")),
     );
 
     expect(
-      await action(
+      await page.action(
         actionArgs(
           PATH,
           { intent: "add", targetInboxTaskRefIds: "x", ...PICK },
@@ -112,3 +124,28 @@ describe("adding the tasks of a big plan to a time plan", () => {
     });
   });
 });
+
+const MOVE = aBigPlan("e", "Move house");
+
+const ABOUT: TaskPickerPage = {
+  page,
+  path: PATH,
+  pattern: "/app/workspace/apps/time-plans/:id/add-from-big-plan-inbox-tasks",
+  panelId: "time-plan-add-from-big-plan-inbox-tasks",
+  target: "BigPlan:std:e",
+  loaderData: ({ timePlan, activities, tasks, activityRefId }) => ({
+    timePlan,
+    activities,
+    bigPlan: MOVE,
+    inboxTasks: tasks.map((inbox_task) => ({ inbox_task, big_plan: MOVE })),
+    bigPlanRefId: "e",
+    timePlanActivityRefId: activityRefId,
+  }),
+  defaultFeasability: TimePlanActivityFeasability.NICE_TO_HAVE,
+  buttons: ["Add", "Add And Override Dates"],
+  closeTo: "/app/workspace/apps/time-plans/tp/a?time-plan%5Bview%5D=calendar",
+  errorCloseTo:
+    "/app/workspace/apps/time-plans/tp?time-plan%5Bview%5D=calendar",
+};
+
+describeTaskPickerPage(ABOUT);

@@ -1,4 +1,4 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   RecurringTaskPeriod,
@@ -10,10 +10,14 @@ import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { expectPost } from "#/core/testing/route-cases";
+import { aChore } from "#/core/apps/chores/testing/chore";
+import { anInboxTask } from "#/core/common/sub/inbox_tasks/testing/inbox-task";
 import {
-  action,
-  loader,
-} from "#/core/apps/time_plans/routes/time-plans/$id/add-from-included-chore-tasks";
+  type TaskPickerPage,
+  describeTaskPickerPage,
+  showTaskPicker,
+} from "#/core/apps/time_plans/testing/task-picker-page";
+import * as page from "#/core/apps/time_plans/routes/time-plans/$id/add-from-included-chore-tasks";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -46,7 +50,7 @@ describe("adding the tasks of the chores in a time plan", () => {
       entries: [{ inbox_task: { ref_id: "i" } }],
     } as never);
 
-    expect(await loader(loaderArgs(PATH, PARAMS))).toMatchObject({
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toMatchObject({
       chores: [{ ref_id: "e" }],
       inboxTasks: [{ inbox_task: { ref_id: "i" } }],
     });
@@ -61,7 +65,7 @@ describe("adding the tasks of the chores in a time plan", () => {
   it("looks for no tasks when there are no chores in the plan", async () => {
     withTimePlan();
 
-    expect(await loader(loaderArgs(PATH, PARAMS))).toMatchObject({
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toMatchObject({
       chores: [],
       inboxTasks: [],
     });
@@ -71,7 +75,7 @@ describe("adding the tasks of the chores in a time plan", () => {
   it("is only for daily and weekly plans", async () => {
     withTimePlan(RecurringTaskPeriod.MONTHLY);
 
-    await expect(loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
+    await expect(page.loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
       status: 400,
     });
   });
@@ -80,7 +84,7 @@ describe("adding the tasks of the chores in a time plan", () => {
     ["add", false],
     ["add-and-override", true],
   ])("does %s, overriding the dates: %s", async (intent, override) => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent, targetInboxTaskRefIds: "x,y", ...PICK },
@@ -95,13 +99,24 @@ describe("adding the tasks of the chores in a time plan", () => {
     });
   });
 
+  it("adds none when none are picked", async () => {
+    await expectPost(page.action, {
+      path: PATH,
+      params: PARAMS,
+      form: { intent: "add", targetInboxTaskRefIds: "", ...PICK },
+      calls: "timePlans.timePlanAssociateWithInboxTasks",
+      with: expect.objectContaining({ inbox_task_ref_ids: [] }),
+      to: "/app/workspace/apps/time-plans/tp?time-plan%5Bview%5D=calendar",
+    });
+  });
+
   it("shows what the WebAPI refused", async () => {
     apiClient.timePlans.timePlanAssociateWithInboxTasks.mockRejectedValue(
       makeApiError(422, validationErrorBody("ref_id", "Not allowed")),
     );
 
     expect(
-      await action(
+      await page.action(
         actionArgs(
           PATH,
           { intent: "add", targetInboxTaskRefIds: "x", ...PICK },
@@ -111,5 +126,60 @@ describe("adding the tasks of the chores in a time plan", () => {
     ).toMatchObject({
       theType: "some-error-no-data",
     });
+  });
+});
+
+const OWNER = aChore("e", "Move house");
+
+function aboutWith(owners: unknown[]): TaskPickerPage {
+  return {
+    page,
+    path: PATH,
+    pattern: "/app/workspace/apps/time-plans/:id/add-from-included-chore-tasks",
+    panelId: "time-plan-add-from-included-chore-tasks",
+    taskOwner: "Chore:std:e",
+    loaderData: ({ timePlan, activities, tasks }) => ({
+      timePlan,
+      activities,
+      chores: owners,
+      inboxTasks: [
+        ...tasks.map((inbox_task) => ({ inbox_task, chore: OWNER })),
+        {
+          inbox_task: anInboxTask("4", { name: "Someone else's" as never }),
+        },
+      ],
+    }),
+    defaultFeasability: TimePlanActivityFeasability.NICE_TO_HAVE,
+    buttons: ["Add", "Add And Override Dates"],
+    closeTo: "/app/workspace/apps/time-plans/tp?time-plan%5Bview%5D=calendar",
+    errorCloseTo:
+      "/app/workspace/apps/time-plans/tp?time-plan%5Bview%5D=calendar",
+  };
+}
+
+describeTaskPickerPage(aboutWith([OWNER]));
+
+describe("the tasks it groups", () => {
+  it("are under the chore they are of, and only those", async () => {
+    showTaskPicker(aboutWith([OWNER]));
+
+    expect(await screen.findByText("Move house")).toBeTruthy();
+    expect(screen.queryByText("Someone else's")).toBeNull();
+  });
+
+  it("are none when the plan has no chores", async () => {
+    showTaskPicker(aboutWith([]));
+
+    expect(
+      await screen.findByText("No chores are on this time plan yet."),
+    ).toBeTruthy();
+  });
+
+  it("are none when its chores have no tasks to add", async () => {
+    showTaskPicker(aboutWith([aChore("f", "Move house")]));
+
+    expect(
+      await screen.findByText("No chore tasks available to add."),
+    ).toBeTruthy();
   });
 });

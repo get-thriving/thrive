@@ -6,12 +6,16 @@
 //
 //   const { user } = renderWithProviders(<ChoreCard chore={chore} />);
 //   await user.click(screen.getByRole("button", { name: "Archive" }));
+//
+// `renderRoute` shows a whole route module the same way, in the app's
+// columns, so its header and the controls it is handed draw too.
 import { ThemeProvider } from "@mui/material";
 import { type RenderResult, render } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { createRoutesStub, Outlet } from "react-router";
 
+import { StrataColumnsProvider } from "#/core/infra/component/layout/strata-columns-provider";
 import { buildStrataTheme } from "#/core/infra/component/strata-theme";
 import {
   type ServiceLinks,
@@ -21,6 +25,7 @@ import {
   type TopLevelInfo,
   TopLevelInfoContext,
 } from "#/core/infra/top-level-context";
+import { OnAPhone } from "#/core/testing/on-a-phone";
 import { makeTopLevelInfo } from "#/core/testing/top-level-info";
 
 type StubRoute = Parameters<typeof createRoutesStub>[0][number];
@@ -30,6 +35,9 @@ export interface RenderOptions {
   topLevelInfo?: Partial<TopLevelInfo>;
   // The address the component is shown at, with a query if the page reads one.
   path?: string;
+  // The route's own path, with its params (`/time-plans/:id`), for a page that
+  // reads them. Left out, the address without its query.
+  pattern?: string;
   // What the page's own loader gives (`useLoaderData`), for rendering a whole
   // route module. With one, the page shows once the loader is done, so look
   // for it with `findBy...`.
@@ -39,6 +47,10 @@ export interface RenderOptions {
   action?: StubRoute["action"];
   // Other routes the page can link, post or navigate to.
   routes?: StubRoute[];
+  // The route module's `handle`, for rendering a whole route module in the
+  // app's columns, as it is shown: the page's header then draws, and with it
+  // the controls its first card hands it (its buttons and filters).
+  handle?: unknown;
   // What the app's root route loaded (`useRouteLoaderData("root")`): the
   // user's settings, such as their keys. Left out, there is no root route.
   rootData?: unknown;
@@ -75,15 +87,86 @@ export function renderWithProviders(
   ui: ReactNode,
   options: RenderOptions = {},
 ): RenderWithProvidersResult {
+  return renderPage(() => ui, options);
+}
+
+/** A route module: its page, and what else React Router takes from it. */
+export interface RouteModule {
+  default: ComponentType;
+  handle?: unknown;
+  ErrorBoundary?: ComponentType;
+}
+
+export interface RenderRouteOptions extends Omit<RenderOptions, "handle"> {
+  // What the page's loader gives. Left out with `loader` left out too, the
+  // page has no loader.
+  loaderData?: unknown;
+  // Shown on a phone, where `useBigScreen` is false.
+  phone?: boolean;
+}
+
+/**
+ * Renders a whole route module as the app shows it, in its column, with what
+ * its loader gives and its error boundary for when the loader throws:
+ *
+ *   renderRoute(page, { path: PATH, pattern: "/plans/:id", loaderData });
+ *   expect(await screen.findByText("This week")).toBeTruthy();
+ */
+export function renderRoute(
+  module: RouteModule,
+  options: RenderRouteOptions = {},
+): RenderWithProvidersResult {
+  const Page = module.default;
+  return renderPage(() => <Page />, {
+    ...options,
+    loader:
+      options.loader ??
+      ("loaderData" in options ? () => options.loaderData : undefined),
+    handle: module.handle ?? {},
+    errorBoundary: module.ErrorBoundary,
+  });
+}
+
+function renderPage(
+  content: () => ReactNode,
+  options: RenderOptions & {
+    errorBoundary?: ComponentType;
+    phone?: boolean;
+  },
+): RenderWithProvidersResult {
   const path = options.path ?? "/";
+  function Frame(props: { children: ReactNode }) {
+    const inColumns =
+      options.handle === undefined ? (
+        props.children
+      ) : (
+        <StrataColumnsProvider offsetLeft={0} phone={options.phone ?? false}>
+          {props.children}
+        </StrataColumnsProvider>
+      );
+    return (
+      <Providers topLevelInfo={options.topLevelInfo}>
+        {options.phone ? <OnAPhone>{inColumns}</OnAPhone> : inColumns}
+      </Providers>
+    );
+  }
+  const ErrorBoundary = options.errorBoundary;
   const pages: StubRoute[] = [
     {
-      path: path.split("?")[0],
+      id: "page",
+      path: options.pattern ?? path.split("?")[0],
       loader: options.loader,
       action: options.action,
-      Component: () => (
-        <Providers topLevelInfo={options.topLevelInfo}>{ui}</Providers>
-      ),
+      handle: options.handle,
+      Component: () => <Frame>{content()}</Frame>,
+      ErrorBoundary:
+        ErrorBoundary === undefined
+          ? undefined
+          : () => (
+              <Frame>
+                <ErrorBoundary />
+              </Frame>
+            ),
     },
     ...(options.routes ?? []),
   ];

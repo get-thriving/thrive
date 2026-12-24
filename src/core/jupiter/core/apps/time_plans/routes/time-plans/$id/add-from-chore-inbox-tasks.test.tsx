@@ -1,4 +1,4 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   RecurringTaskPeriod,
@@ -11,10 +11,14 @@ import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { expectPost } from "#/core/testing/route-cases";
+import * as page from "#/core/apps/time_plans/routes/time-plans/$id/add-from-chore-inbox-tasks";
+import { aChore } from "#/core/apps/chores/testing/chore";
 import {
-  action,
-  loader,
-} from "#/core/apps/time_plans/routes/time-plans/$id/add-from-chore-inbox-tasks";
+  type TaskPickerPage,
+  describeTaskPickerPage,
+  field,
+  showTaskPicker,
+} from "#/core/apps/time_plans/testing/task-picker-page";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -48,7 +52,7 @@ describe("adding the tasks of a chore to a time plan", () => {
       entries: [{ inbox_task: { ref_id: "i" } }],
     } as never);
 
-    expect(await loader(loaderArgs(PATH, PARAMS))).toEqual({
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toEqual({
       timePlan: { ref_id: "tp", period: RecurringTaskPeriod.WEEKLY },
       activities: [{ ref_id: "a" }],
       chore: { ref_id: "e" },
@@ -71,13 +75,13 @@ describe("adding the tasks of a chore to a time plan", () => {
       entries: [],
     } as never);
 
-    await expect(loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
+    await expect(page.loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
   });
 
   it("makes the chore's tasks for the period and comes back", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: {
@@ -98,7 +102,7 @@ describe("adding the tasks of a chore to a time plan", () => {
   });
 
   it("adds the tasks, with their dates, and goes back to the activity", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "add", targetInboxTaskRefIds: "x,y", ...PICK },
@@ -119,7 +123,7 @@ describe("adding the tasks of a chore to a time plan", () => {
     );
 
     expect(
-      await action(
+      await page.action(
         actionArgs(
           PATH,
           { intent: "add", targetInboxTaskRefIds: "", ...PICK },
@@ -129,5 +133,53 @@ describe("adding the tasks of a chore to a time plan", () => {
     ).toMatchObject({
       theType: "some-error-no-data",
     });
+  });
+});
+
+const RUN = aChore("e", "Run", {
+  gen_params: {
+    period: RecurringTaskPeriod.WEEKLY,
+    eisen: "regular",
+    difficulty: "easy",
+  } as never,
+});
+
+const ABOUT: TaskPickerPage = {
+  page,
+  path: PATH,
+  pattern: "/app/workspace/apps/time-plans/:id/add-from-chore-inbox-tasks",
+  panelId: "time-plan-add-from-chore-inbox-tasks",
+  target: "Chore:std:e",
+  loaderData: ({ timePlan, activities, tasks, activityRefId }) => ({
+    timePlan,
+    activities,
+    chore: RUN,
+    inboxTasks: tasks.map((inbox_task) => ({ inbox_task, chore: RUN })),
+    choreRefId: "e",
+    timePlanActivityRefId: activityRefId,
+  }),
+  defaultFeasability: TimePlanActivityFeasability.MUST_DO,
+  buttons: ["Add", "Gen"],
+  closeTo: "/app/workspace/apps/time-plans/tp/a?time-plan%5Bview%5D=calendar",
+  errorCloseTo:
+    "/app/workspace/apps/time-plans/tp?time-plan%5Bview%5D=calendar",
+};
+
+describeTaskPickerPage(ABOUT);
+
+describe("making the chore's tasks", () => {
+  it("starts from the plan's start and the chore's period", async () => {
+    showTaskPicker(ABOUT);
+
+    await screen.findByText("Now");
+    expect(field("rightNow")).toHaveValue("2026-06-15");
+    expect(field("period")).toHaveValue(RecurringTaskPeriod.WEEKLY);
+  });
+
+  it("is not done in an archived plan", async () => {
+    showTaskPicker(ABOUT, { archived: true });
+
+    await screen.findByText("Now");
+    expect(field("rightNow")).toBeDisabled();
   });
 });

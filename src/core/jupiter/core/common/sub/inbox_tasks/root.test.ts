@@ -346,6 +346,22 @@ describe("filterInboxTasksForDisplay", () => {
       ),
     ).toThrow("Invalid timeline: a,b,c,d,e,f");
   });
+
+  it("keeps a task that does not recur, whatever the periods", () => {
+    expect(
+      refIds(
+        filterInboxTasksForDisplay(
+          [anInboxTask("email", { recurring_timeline: null })],
+          {},
+          {},
+          {
+            ...ALL_DATED,
+            allowPeriodsForRecurringTasks: [RecurringTaskPeriod.YEARLY],
+          },
+        ),
+      ),
+    ).toEqual(["email"]);
+  });
 });
 
 describe("excludeInboxTasksAlreadyShown", () => {

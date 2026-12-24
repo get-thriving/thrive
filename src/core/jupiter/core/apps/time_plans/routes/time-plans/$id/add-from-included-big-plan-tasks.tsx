@@ -66,6 +66,7 @@ import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
+import { toggled } from "#/core/infra/toggled";
 
 const ParamsSchema = z.object({
   id: z.string(),
@@ -252,12 +253,13 @@ export default function TimePlanAddFromIncludedBigPlanTasks() {
     tasksByBigPlanRefId.set(bigPlanRefId, existing);
   }
 
-  const bigPlansWithTasks = loaderData.bigPlans.filter(
-    (bigPlan) => (tasksByBigPlanRefId.get(bigPlan.ref_id) ?? []).length > 0,
-  );
+  const bigPlansWithTasks = loaderData.bigPlans.flatMap((bigPlan) => {
+    const tasks = tasksByBigPlanRefId.get(bigPlan.ref_id);
+    return tasks === undefined ? [] : [{ bigPlan, tasks }];
+  });
 
   function toggleInboxTask(refId: string) {
-    setTargetInboxTaskRefIds((current) => toggleRefIds(current, refId));
+    setTargetInboxTaskRefIds((current) => toggled(current, refId));
   }
 
   return (
@@ -347,8 +349,7 @@ export default function TimePlanAddFromIncludedBigPlanTasks() {
           </Typography>
         ) : (
           <EntityStack>
-            {bigPlansWithTasks.map((bigPlan) => {
-              const tasks = tasksByBigPlanRefId.get(bigPlan.ref_id) ?? [];
+            {bigPlansWithTasks.map(({ bigPlan, tasks }) => {
               return (
                 <Fragment key={`big-plan-group-${bigPlan.ref_id}`}>
                   <BigPlanCard
@@ -409,23 +410,3 @@ export const ErrorBoundary = makeLeafErrorBoundary(
       `There was an error loading time plan #${params.id}! Please try again!`,
   },
 );
-
-function toggleRefIds(refIds: Set<string>, newRefId: string): Set<string> {
-  if (refIds.has(newRefId)) {
-    const next = new Set<string>();
-    for (const ri of refIds.values()) {
-      if (ri === newRefId) {
-        continue;
-      }
-      next.add(ri);
-    }
-    return next;
-  }
-
-  const next = new Set<string>();
-  for (const ri of refIds.values()) {
-    next.add(ri);
-  }
-  next.add(newRefId);
-  return next;
-}

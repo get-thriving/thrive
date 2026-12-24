@@ -26,6 +26,7 @@ import { SectionCard } from "#/core/infra/component/section-card";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import type { ActionResult } from "#/core/infra/action-result";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
+import { toggled } from "#/core/infra/toggled";
 
 interface AddToPlansPanelProps {
   /** The page's id, such as `add-chore-to-plans`. */
@@ -157,14 +158,4 @@ export function AddToPlansPanel(props: AddToPlansPanelProps) {
       </SectionCard>
     </EntityPanel>
   );
-}
-
-function toggled(refIds: Set<string>, refId: string): Set<string> {
-  const result = new Set(refIds);
-  if (result.has(refId)) {
-    result.delete(refId);
-  } else {
-    result.add(refId);
-  }
-  return result;
 }

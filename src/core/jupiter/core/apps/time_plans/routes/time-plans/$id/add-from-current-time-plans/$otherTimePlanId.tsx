@@ -74,6 +74,7 @@ import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 import { strataEntityLabel } from "#/core/infra/strata/strata-entity-label";
+import { toggled } from "#/core/infra/toggled";
 
 const ParamsSchema = z.object({
   id: z.string(),
@@ -488,9 +489,7 @@ export default function TimePlanAddFromCurrentTimePlans() {
                   : 0
               }
               onClick={() => {
-                setTargetActivitiesRefIds((at) =>
-                  toggleActivitiesRefIds(at, activity.ref_id),
-                );
+                setTargetActivitiesRefIds((at) => toggled(at, activity.ref_id));
               }}
               fullInfo={true}
               timePlansByRefId={new Map()}
@@ -582,26 +581,3 @@ export const ErrorBoundary = makeLeafErrorBoundary(
       `There was an error loading time plan ${params.otherTimePlanId} to add to time plan ${params.id}! Please try again!`,
   },
 );
-
-function toggleActivitiesRefIds(
-  ActivitiesRefIds: Set<string>,
-  newRefId: string,
-): Set<string> {
-  if (ActivitiesRefIds.has(newRefId)) {
-    const newActivitiesRefIds = new Set<string>();
-    for (const ri of ActivitiesRefIds.values()) {
-      if (ri === newRefId) {
-        continue;
-      }
-      newActivitiesRefIds.add(ri);
-    }
-    return newActivitiesRefIds;
-  } else {
-    const newActivitiesRefIds = new Set<string>();
-    for (const ri of ActivitiesRefIds.values()) {
-      newActivitiesRefIds.add(ri);
-    }
-    newActivitiesRefIds.add(newRefId);
-    return newActivitiesRefIds;
-  }
-}

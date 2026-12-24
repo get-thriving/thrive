@@ -69,6 +69,7 @@ import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
+import { toggled } from "#/core/infra/toggled";
 
 const ParamsSchema = z.object({
   id: z.string(),
@@ -252,12 +253,13 @@ export default function TimePlanAddFromIncludedHabitTasks() {
     tasksByHabitRefId.set(habitRefId, existing);
   }
 
-  const habitsWithTasks = loaderData.habits.filter(
-    (habit) => (tasksByHabitRefId.get(habit.ref_id) ?? []).length > 0,
-  );
+  const habitsWithTasks = loaderData.habits.flatMap((habit) => {
+    const tasks = tasksByHabitRefId.get(habit.ref_id);
+    return tasks === undefined ? [] : [{ habit, tasks }];
+  });
 
   function toggleInboxTask(refId: string) {
-    setTargetInboxTaskRefIds((current) => toggleRefIds(current, refId));
+    setTargetInboxTaskRefIds((current) => toggled(current, refId));
   }
 
   return (
@@ -347,8 +349,7 @@ export default function TimePlanAddFromIncludedHabitTasks() {
           </Typography>
         ) : (
           <EntityStack>
-            {habitsWithTasks.map((habit) => {
-              const tasks = tasksByHabitRefId.get(habit.ref_id) ?? [];
+            {habitsWithTasks.map(({ habit, tasks }) => {
               return (
                 <Fragment key={`habit-group-${habit.ref_id}`}>
                   <EntityCard entityId={`habit-${habit.ref_id}`}>
@@ -405,23 +406,3 @@ export const ErrorBoundary = makeLeafErrorBoundary(
       `There was an error loading time plan #${params.id}! Please try again!`,
   },
 );
-
-function toggleRefIds(refIds: Set<string>, newRefId: string): Set<string> {
-  if (refIds.has(newRefId)) {
-    const next = new Set<string>();
-    for (const ri of refIds.values()) {
-      if (ri === newRefId) {
-        continue;
-      }
-      next.add(ri);
-    }
-    return next;
-  }
-
-  const next = new Set<string>();
-  for (const ri of refIds.values()) {
-    next.add(ri);
-  }
-  next.add(newRefId);
-  return next;
-}
