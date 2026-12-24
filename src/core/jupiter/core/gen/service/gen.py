@@ -1838,6 +1838,7 @@ class GenService:
             async with self._domain_storage_engine.get_unit_of_work() as uow:
                 slack_task = slack_task.mark_as_used_for_generation(ctx)
                 await uow.get_for(SlackTask).save(slack_task)
+                await progress_reporter.mark_updated(slack_task)
 
                 inbox_task = await uow.get_for(InboxTask).create(inbox_task)
 

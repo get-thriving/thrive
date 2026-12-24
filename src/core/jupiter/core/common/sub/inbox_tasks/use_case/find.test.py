@@ -211,11 +211,10 @@ async def test_the_tasks_of_email_and_slack_tasks_come_with_them(
     assert entries[slack_task.ref_id].slack_task is not None
     assert entries[slack_task.ref_id].slack_task.ref_id == slack.ref_id  # type: ignore[union-attr]
     assert entries[slack_task.ref_id].email_task is None
-    # Generated, yet the user may edit them as their own, so they are found
-    # with the user's tasks too.
+    # Generated, though the user may edit them.
     both = {email_task.ref_id, slack_task.ref_id}
     assert both <= _ids(await _find(world, just_generated=True))
-    assert both <= _ids(await _find(world, just_user=True))
+    assert both.isdisjoint(_ids(await _find(world, just_user=True)))
 
 
 async def test_the_tasks_of_email_and_slack_tasks_need_them_on(world: World) -> None:

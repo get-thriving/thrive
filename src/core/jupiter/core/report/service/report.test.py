@@ -11,6 +11,10 @@ from jupiter.core.apps.habits.sub.habit.use_case.archive import (
 )
 from jupiter.core.apps.habits.testing.builders import a_habit
 from jupiter.core.apps.habits.testing.builders import tasks_of as habit_tasks_of
+from jupiter.core.apps.journals.testing.builders import (
+    generated_journals,
+    writing_tasks_of,
+)
 from jupiter.core.apps.life_plan.testing.builders import a_goal, an_aspect
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
@@ -18,6 +22,7 @@ from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
     CHORE,
     EMAIL_TASK,
     HABIT,
+    JOURNAL,
     SLACK_TASK,
     TODO_TASK,
 )
@@ -336,6 +341,20 @@ async def test_email_and_slack_filters_are_refused_while_they_are_off(
     report = await _report(world)
     assert EMAIL_TASK not in report.sources
     assert SLACK_TASK not in report.sources
+
+
+async def test_the_writing_tasks_of_journals_are_counted(world: World) -> None:
+    """They are the workspace's own, with no owner to filter on."""
+    tasks = [
+        task
+        for journal in await generated_journals(world)
+        for task in await writing_tasks_of(world, journal)
+    ]
+
+    summary = (await _report(world)).global_inbox_tasks_summary
+
+    assert tasks != []
+    assert _per_source(summary.created)[JOURNAL] == len(tasks)
 
 
 async def test_the_tasks_of_email_and_slack_tasks_are_counted(world: World) -> None:

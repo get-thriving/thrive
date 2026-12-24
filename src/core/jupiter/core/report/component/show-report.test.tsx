@@ -122,6 +122,10 @@ describe("ShowReport", () => {
     );
     expect(rows[1]).toEqual(["Total", "5", "1", "1", "1", "2"]);
     expect(rows).toContainEqual(["To-do", "5", "1", "1", "1", "2"]);
+    // Every source the report counts has its row, so the rows add up.
+    expect(rows.map((row) => row[0])).toEqual(
+      expect.arrayContaining(["Working Mem Cleanup", "Time Plan", "Journal"]),
+    );
     expect(panel().getByText("📥 Created: 2")).toBeTruthy();
     expect(
       panel().getByRole("link", { name: "Move house" }).getAttribute("href"),

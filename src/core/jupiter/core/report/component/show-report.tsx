@@ -60,11 +60,15 @@ import {
   PERSON_CATCH_UP,
   PERSON_OCCASION,
   SLACK_TASK,
+  TIME_PLAN,
   TODO_TASK,
+  WORKING_MEM_CLEANUP,
 } from "#/core/common/sub/inbox_tasks/parent-link-namespace";
 
 const _SOURCES_TO_REPORT = [
   TODO_TASK,
+  WORKING_MEM_CLEANUP,
+  TIME_PLAN,
   HABIT,
   CHORE,
   BIG_PLAN,

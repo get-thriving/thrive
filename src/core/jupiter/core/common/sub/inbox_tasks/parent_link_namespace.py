@@ -17,6 +17,14 @@ def parent_link_namespace_allows_user_field_edits(pln: str) -> bool:
     return pln in _USER_EDITABLE
 
 
+def parent_link_namespace_is_generated(pln: str) -> bool:
+    """Whether the tasks of the source are generated, not made by the user.
+
+    Email and Slack tasks are generated, though the user may edit them.
+    """
+    return pln not in _MADE_BY_THE_USER
+
+
 def parent_link_as_owner_prefix(pln: str) -> str:
     """Prefix for SQL ``LIKE`` / ``GLOB`` matching full ``EntityLink`` rows."""
     return f"{pln}:"
@@ -35,6 +43,8 @@ PERSON_OCCASION: Final[str] = "Occasion:std"
 SLACK_TASK: Final[str] = "SlackTask:std"
 EMAIL_TASK: Final[str] = "EmailTask:std"
 LIFE_PLAN_EVAL: Final[str] = "LifePlan:std"
+
+_MADE_BY_THE_USER: frozenset[str] = frozenset({TODO_TASK, BIG_PLAN})
 
 _USER_EDITABLE: frozenset[str] = frozenset(
     {TODO_TASK, BIG_PLAN, SLACK_TASK, EMAIL_TASK},

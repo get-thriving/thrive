@@ -27,9 +27,7 @@ from jupiter.core.common.sub.inbox_tasks.collection import (
     InboxTaskCollection,
 )
 from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
-    BIG_PLAN,
-    TODO_TASK,
-    parent_link_namespace_allows_user_field_edits,
+    parent_link_namespace_is_generated,
 )
 from jupiter.core.common.sub.inbox_tasks.root import (
     SHAREABLE_INBOX_TASK_OWNER_TYPES,
@@ -561,7 +559,7 @@ class InboxTaskFindUseCase(
         )
 
     def _filter_namespaces_for_generated_tasks(self, sources: list[str]) -> list[str]:
-        return [s for s in sources if s not in (TODO_TASK, BIG_PLAN)]
+        return [s for s in sources if parent_link_namespace_is_generated(s)]
 
     def _filter_namespaces_for_user_tasks(self, sources: list[str]) -> list[str]:
-        return [s for s in sources if parent_link_namespace_allows_user_field_edits(s)]
+        return [s for s in sources if not parent_link_namespace_is_generated(s)]

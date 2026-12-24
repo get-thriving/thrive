@@ -11,6 +11,7 @@ from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
     parent_link_as_owner_prefix,
     parent_link_namespace_allows_user_field_edits,
     parent_link_namespace_from_entity_link,
+    parent_link_namespace_is_generated,
 )
 from jupiter.core.common.sub.inbox_tasks.root import ALLOWED_INBOX_TASK_OWNER_TYPES
 from jupiter.framework.base.entity_id import EntityId
@@ -34,6 +35,20 @@ def test_the_user_edits_only_the_tasks_they_make() -> None:
     }
 
     assert editable == {TODO_TASK, BIG_PLAN, SLACK_TASK, EMAIL_TASK}
+
+
+def test_only_todos_and_big_plans_are_made_by_the_user() -> None:
+    """Every other task is generated, email and Slack ones included."""
+    generated = {
+        namespace
+        for namespace in ALL_INBOX_TASK_SOURCE_PARENT_LINK_NAMESPACES
+        if parent_link_namespace_is_generated(namespace)
+    }
+
+    assert generated == set(ALL_INBOX_TASK_SOURCE_PARENT_LINK_NAMESPACES) - {
+        TODO_TASK,
+        BIG_PLAN,
+    }
 
 
 def test_every_owner_type_has_its_namespace() -> None:

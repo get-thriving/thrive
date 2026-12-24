@@ -74,10 +74,11 @@ async def _gen(
     filter_chore_ref_ids: list[EntityId] | None = None,
     filter_metric_ref_ids: list[EntityId] | None = None,
     filter_person_ref_ids: list[EntityId] | None = None,
+    progress_reporter: NoOpProgressReporter | None = None,
 ) -> GenLogEntry:
     await GenService(world.ports.domain_storage_engine, concept_registry()).do_it(
         world.domain_context(),
-        NoOpProgressReporter(),
+        progress_reporter or NoOpProgressReporter(),
         await world.user(),
         await world.workspace(),
         gen_even_if_not_modified=gen_even_if_not_modified,
@@ -261,7 +262,8 @@ async def test_an_email_task_gets_an_inbox_task_that_says_what_it_is(
     await with_push_integrations(world)
     task = await an_email_task(world, "Lunch on Friday?", generated=False)
 
-    entry = await _gen(world, SyncTarget.EMAIL_TASKS)
+    reporter = NoOpProgressReporter()
+    entry = await _gen(world, SyncTarget.EMAIL_TASKS, progress_reporter=reporter)
 
     [inbox_task] = await inbox_tasks_of(world, task)
     assert [r.ref_id for r in entry.entity_created_records] == [inbox_task.ref_id]
@@ -272,16 +274,18 @@ async def test_an_email_task_gets_an_inbox_task_that_says_what_it_is(
     async with world.uow() as uow:
         stored = await uow.get_for(EmailTask).load_by_id(task.ref_id)
     assert stored.has_generated_task
+    assert [e.ref_id for e in reporter.updated_entities] == [task.ref_id]
 
 
 async def test_a_slack_task_gets_an_inbox_task_that_says_what_it_is(
     world: World,
 ) -> None:
-    """Who wrote, where, and what."""
+    """Who wrote, where, and what, and the task is marked as used."""
     await with_push_integrations(world)
     task = await a_slack_task(world, "Can you review the plan?", generated=False)
 
-    entry = await _gen(world, SyncTarget.SLACK_TASKS)
+    reporter = NoOpProgressReporter()
+    entry = await _gen(world, SyncTarget.SLACK_TASKS, progress_reporter=reporter)
 
     [inbox_task] = await inbox_tasks_of(world, task)
     assert [r.ref_id for r in entry.entity_created_records] == [inbox_task.ref_id]
@@ -291,6 +295,7 @@ async def test_a_slack_task_gets_an_inbox_task_that_says_what_it_is(
     async with world.uow() as uow:
         stored = await uow.get_for(SlackTask).load_by_id(task.ref_id)
     assert stored.has_generated_task
+    assert [e.ref_id for e in reporter.updated_entities] == [task.ref_id]
 
 
 async def test_a_changed_email_task_redoes_its_inbox_task(world: World) -> None:

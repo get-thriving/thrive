@@ -34,7 +34,6 @@ from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
     PERSON_CATCH_UP,
     PERSON_OCCASION,
     SLACK_TASK,
-    TODO_TASK,
     parent_link_namespace_from_entity_link,
 )
 from jupiter.core.common.sub.inbox_tasks.root import (
@@ -84,6 +83,20 @@ from jupiter.framework.entity import NoFilter
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import DomainStorageEngine
 from jupiter.framework.use_case import UnavailableForContextError
+
+# The sources whose tasks are counted only when their owner was read.
+_READ_BY_OWNER: frozenset[str] = frozenset(
+    {
+        BIG_PLAN,
+        HABIT,
+        CHORE,
+        METRIC,
+        PERSON_CATCH_UP,
+        PERSON_OCCASION,
+        SLACK_TASK,
+        EMAIL_TASK,
+    }
+)
 
 
 class ReportService:
@@ -343,11 +356,15 @@ class ReportService:
                 filter_last_modified_time_start=schedule.first_day,
                 filter_last_modified_time_end=schedule.end_day.next_day(),
             )
+            # The tasks of an owner that can be filtered for, or shared, are
+            # counted when it is among those read. The others (todos, and the
+            # tasks of journals, time plans, the working memory and the life
+            # plan's evaluations) are the workspace's own.
             all_inbox_tasks = [
                 it
                 for it in raw_all_inbox_tasks
                 if (_pln := parent_link_namespace_from_entity_link(it.owner))
-                == TODO_TASK
+                not in _READ_BY_OWNER
                 or (_pln == BIG_PLAN and it.owner.ref_id in big_plans_by_ref_id)
                 or (_pln == HABIT and it.owner.ref_id in all_habits_by_ref_id)
                 or (_pln == CHORE and it.owner.ref_id in all_chores_by_ref_id)
