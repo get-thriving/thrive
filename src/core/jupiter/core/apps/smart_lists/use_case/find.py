@@ -150,17 +150,9 @@ class SmartListFindUseCase(
                     allow_archived=allow_archived,
                 )
                 for smart_list_item in smart_list_items:
-                    if (
-                        smart_list_item.smart_list.ref_id
-                        not in smart_list_items_by_smart_list_ref_ids
-                    ):
-                        smart_list_items_by_smart_list_ref_ids[
-                            smart_list_item.smart_list.ref_id
-                        ] = [smart_list_item]
-                    else:
-                        smart_list_items_by_smart_list_ref_ids[
-                            smart_list_item.smart_list.ref_id
-                        ].append(smart_list_item)
+                    smart_list_items_by_smart_list_ref_ids.setdefault(
+                        smart_list_item.smart_list.ref_id, []
+                    ).append(smart_list_item)
         else:
             smart_list_items_by_smart_list_ref_ids = None
 
@@ -184,14 +176,11 @@ class SmartListFindUseCase(
             all_item_tag_ref_ids: list[EntityId] = []
             for tl in item_tag_links:
                 all_item_tag_ref_ids.extend(tl.ref_ids)
-            if all_item_tag_ref_ids:
-                all_item_tags = await uow.get_for(Tag).find_all_generic(
-                    allow_archived=False,
-                    ref_id=list(set(all_item_tag_ref_ids)),
-                )
-                all_item_tags_by_ref_id = {t.ref_id: t for t in all_item_tags}
-            else:
-                all_item_tags_by_ref_id = {}
+            all_item_tags = await uow.get_for(Tag).find_all_generic(
+                allow_archived=False,
+                ref_id=list(set(all_item_tag_ref_ids)),
+            )
+            all_item_tags_by_ref_id = {t.ref_id: t for t in all_item_tags}
         else:
             all_item_tags_by_ref_id = {}
             item_tag_links_by_item_ref_id = {}
@@ -200,22 +189,15 @@ class SmartListFindUseCase(
             None
         )
         if include_item_notes:
-            if smart_list_items_by_smart_list_ref_ids is not None:
-                item_owner_links = [
+            # Without the items, there are none to have notes.
+            all_smart_list_item_notes = await uow.get_for(Note).find_all_generic(
+                allow_archived=True,
+                owner=[
                     EntityLink.std(NamedEntityTag.SMART_LIST_ITEM.value, it.ref_id)
-                    for items in smart_list_items_by_smart_list_ref_ids.values()
+                    for items in (smart_list_items_by_smart_list_ref_ids or {}).values()
                     for it in items
-                ]
-                all_smart_list_item_notes = (
-                    await uow.get_for(Note).find_all_generic(
-                        allow_archived=True,
-                        owner=item_owner_links,
-                    )
-                    if item_owner_links
-                    else []
-                )
-            else:
-                all_smart_list_item_notes = []
+                ],
+            )
             for note in all_smart_list_item_notes:
                 all_notes_by_smart_list_item_ref_id[note.owner.ref_id] = note
 

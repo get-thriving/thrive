@@ -17,6 +17,10 @@ from jupiter.core.apps.chores.testing.builders import (
     chore_stack_link,
     load_chore,
 )
+from jupiter.core.apps.chores.use_case.archive import (
+    ChoreArchiveArgs,
+    ChoreArchiveUseCase,
+)
 from jupiter.core.apps.life_plan.testing.builders import (
     a_chapter,
     a_goal,
@@ -181,3 +185,56 @@ async def test_a_writer_can_change_it_but_not_move_it_out(world: World) -> None:
         await _update(world, stack, aspect_ref_id=bobs_aspect.ref_id, as_user=bob)
     with pytest.raises(UserNotAllowedAccessToEntityError):
         await _update(world, stack, name=ChoreStackName("Mine"), as_user=carol)
+
+
+async def test_an_archived_chore_cannot_join(world: World) -> None:
+    """It is not found."""
+    chore = await a_chore(world, "Dust")
+    stack = await a_chore_stack(world)
+    await world.execute(ChoreArchiveUseCase, ChoreArchiveArgs(ref_id=chore.ref_id))
+
+    with pytest.raises(InputValidationError, match="could not be found"):
+        await _update(world, stack, chore_ref_ids=[chore.ref_id])
+
+
+async def test_without_a_life_plan_it_is_still_renamed(world: World) -> None:
+    """And left where it is in it."""
+    stack = await a_chore_stack(world)
+    await world.set_workspace_feature(WorkspaceFeature.LIFE_PLAN, False)
+
+    result = await _update(world, stack, name=ChoreStackName("Evening routine"))
+
+    assert result.updated_chore_stack.name == ChoreStackName("Evening routine")
+
+
+async def test_it_changes_chapter_or_goal_in_its_aspect(world: World) -> None:
+    """The aspect it stays in is the one they must be of."""
+    aspect = await an_aspect(world)
+    first = await a_chapter(world, aspect)
+    second = await a_chapter(world, aspect, "Later")
+    goal = await a_goal(world, aspect)
+    stack = (
+        await _update(
+            world,
+            await a_chore_stack(world),
+            aspect_ref_id=aspect.ref_id,
+            chapter_ref_id=first.ref_id,
+        )
+    ).updated_chore_stack
+
+    with_chapter = (
+        await _update(world, stack, chapter_ref_id=second.ref_id)
+    ).updated_chore_stack
+    with_goal = (
+        await _update(world, with_chapter, goal_ref_id=goal.ref_id)
+    ).updated_chore_stack
+
+    assert (
+        with_goal.aspect_ref_id,
+        with_goal.chapter_ref_id,
+        with_goal.goal_ref_id,
+    ) == (
+        aspect.ref_id,
+        second.ref_id,
+        goal.ref_id,
+    )

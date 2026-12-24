@@ -72,22 +72,11 @@ class HabitStackUpdateUseCase(
             uow, context.user.ref_id, HabitStack, args.ref_id
         )
 
-        if not workspace.is_feature_available(WorkspaceFeature.LIFE_PLAN):
-            if (
-                args.aspect_ref_id.should_change
-                and args.aspect_ref_id.just_the_value is not None
-            ):
-                raise UnavailableForContextError(WorkspaceFeature.LIFE_PLAN)
-            if (
-                args.chapter_ref_id.should_change
-                and args.chapter_ref_id.just_the_value is not None
-            ):
-                raise UnavailableForContextError(WorkspaceFeature.LIFE_PLAN)
-            if (
-                args.goal_ref_id.should_change
-                and args.goal_ref_id.just_the_value is not None
-            ):
-                raise UnavailableForContextError(WorkspaceFeature.LIFE_PLAN)
+        if not workspace.is_feature_available(WorkspaceFeature.LIFE_PLAN) and any(
+            change.should_change and change.just_the_value is not None
+            for change in (args.aspect_ref_id, args.chapter_ref_id, args.goal_ref_id)
+        ):
+            raise UnavailableForContextError(WorkspaceFeature.LIFE_PLAN)
 
         if workspace.is_feature_available(WorkspaceFeature.LIFE_PLAN):
             new_aspect_ref_id = args.aspect_ref_id.or_else(habit_stack.aspect_ref_id)

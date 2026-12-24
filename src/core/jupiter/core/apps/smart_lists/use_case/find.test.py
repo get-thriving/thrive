@@ -171,3 +171,15 @@ async def test_another_users_smart_lists_are_found_once_shared(world: World) -> 
     assert entry.access_status.access_level == AccessLevel.READER
     assert entry.smart_list_items is not None
     assert len(entry.smart_list_items) == 1
+
+
+async def test_item_notes_without_the_items_are_none(world: World) -> None:
+    """There are no items to have them."""
+    smart_list = await a_smart_list(world)
+    item = await a_smart_list_item(world, smart_list.ref_id)
+    await dress_up(world, smart_list_item_link(item), contact=False, location=False)
+
+    (entry,) = (await _find(world, include_item_notes=True)).entries
+
+    assert entry.smart_list_items is None
+    assert entry.smart_list_item_notes == []

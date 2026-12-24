@@ -122,14 +122,11 @@ class SmartListLoadService:
             all_item_tag_ref_ids: list[EntityId] = []
             for tl in item_tag_links:
                 all_item_tag_ref_ids.extend(tl.ref_ids)
-            if all_item_tag_ref_ids:
-                all_item_tags = await uow.get_for(Tag).find_all_generic(
-                    allow_archived=allow_archived_tags,
-                    ref_id=list(set(all_item_tag_ref_ids)),
-                )
-                all_item_tags_by_ref_id = {t.ref_id: t for t in all_item_tags}
-            else:
-                all_item_tags_by_ref_id = {}
+            all_item_tags = await uow.get_for(Tag).find_all_generic(
+                allow_archived=allow_archived_tags,
+                ref_id=list(set(all_item_tag_ref_ids)),
+            )
+            all_item_tags_by_ref_id = {t.ref_id: t for t in all_item_tags}
 
             smart_list_item_generic_tags = {
                 cast(EntityId, tl.owner.ref_id): [
@@ -150,14 +147,11 @@ class SmartListLoadService:
             all_item_contact_ref_ids: list[EntityId] = []
             for cl in item_contact_links:
                 all_item_contact_ref_ids.extend(cl.contacts_ref_ids)
-            if all_item_contact_ref_ids:
-                all_item_contacts = await uow.get_for(Contact).find_all_generic(
-                    allow_archived=False,
-                    ref_id=list(set(all_item_contact_ref_ids)),
-                )
-                all_item_contacts_by_ref_id = {c.ref_id: c for c in all_item_contacts}
-            else:
-                all_item_contacts_by_ref_id = {}
+            all_item_contacts = await uow.get_for(Contact).find_all_generic(
+                allow_archived=False,
+                ref_id=list(set(all_item_contact_ref_ids)),
+            )
+            all_item_contacts_by_ref_id = {c.ref_id: c for c in all_item_contacts}
 
             smart_list_item_contacts = {
                 cast(EntityId, cl.owner.ref_id): [
