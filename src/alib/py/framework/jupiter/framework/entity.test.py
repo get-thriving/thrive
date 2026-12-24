@@ -5,7 +5,9 @@ import dataclasses
 import pytest
 from jupiter.framework.base.entity_id import BAD_REF_ID, EntityId
 from jupiter.framework.base.entity_link import EntityLink as CompositeEntityLink
+from jupiter.framework.base.entity_name import EntityName
 from jupiter.framework.base.timestamp import Timestamp
+from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
     FIRST_VERSION,
     BranchEntity,
@@ -20,6 +22,7 @@ from jupiter.framework.entity import (
     ParentLink,
     RootEntity,
     entity,
+    update_entity_action,
 )
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.event import EventKind
@@ -291,6 +294,9 @@ def test_a_link_filters_by_fields_the_target_has() -> None:
         {"isbn": IsRefId()},
         {"shelf_ref_id": Genre.FICTION},
         {"pages": IsRefId()},
+        {"name": Isbn("9780441013593")},
+        {"name": IsEntityLinkStd("Book")},
+        {"genre": _WhyArchived.WORN_OUT},
     ],
 )
 def test_a_link_with_a_bad_filter_fails_at_once(filters: dict[str, object]) -> None:
@@ -377,3 +383,63 @@ def test_get_for_entity_refuses_a_field_of_the_wrong_kind() -> None:
 def test_a_parent_link_reads_as_its_id() -> None:
     """Parent links are ids underneath."""
     assert ParentLink(EntityId("8")).as_int() == 8
+
+
+@entity("Shelf")
+class _Tally(LeafEntity):
+    """A count kept on a shelf, with a field only named by its type."""
+
+    shelf: ParentLink
+    count: int
+    kind: "Genre"
+
+    @update_entity_action
+    def bump(self, ctx: DomainContext, by: int) -> "_Tally":
+        """Count twice what is given."""
+        doubled = by * 2
+        return self._new_version(ctx, count=self.count + doubled)
+
+
+def test_an_action_records_its_arguments_and_not_its_locals() -> None:
+    """The event says what the action was asked, not how it worked it out."""
+    tally = _Tally._create(
+        sample_ctx(_CREATED),
+        shelf=ParentLink(_SHELF),
+        name=EntityName("Loans"),
+        count=0,
+        kind=Genre.FICTION,
+    )
+
+    bumped = tally.bump(sample_ctx(_LATER), 2)
+
+    assert bumped.count == 4
+    assert bumped.events[-1].frame_args == {"by": (2, int)}
+
+
+def test_a_field_only_named_by_its_type_cannot_be_filtered_by() -> None:
+    """Its type cannot be checked."""
+    with pytest.raises(Exception, match="virtual field"):
+        EntityLink(_Tally, kind=Genre.FICTION)
+
+
+def test_get_for_entity_refuses_a_list_of_what_are_not_ids() -> None:
+    """Only ids are looked for among others."""
+    loan = dataclasses.replace(_loan([]), other_book_ref_ids=["3"])  # type: ignore[list-item]
+
+    with pytest.raises(Exception, match="Invalid type of filter"):
+        EntityLink(Book, ref_id=IsOneOfRefId("other_book_ref_ids")).get_for_entity(loan)
+
+
+def test_an_entity_not_made_by_the_decorator_has_no_parent_type() -> None:
+    """`@entity("X")` is what names it."""
+
+    class _Bare(LeafEntity):
+        pass
+
+    with pytest.raises(AttributeError, match="does not have a parent type name"):
+        _Bare.parent_type_name()
+
+
+def test_most_crowns_are_not_nested_in_their_own_kind() -> None:
+    """Only those that say so are, like a room in a room."""
+    assert Book.nested_under() is None

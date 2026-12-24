@@ -84,11 +84,8 @@ class EntityLinkDatabaseDecoder(RealmDecoder[EntityLink, DatabaseRealm]):
             raise RealmDecodingError(
                 f"Expected entity link purpose to be alphanumeric (with optional hyphen/underscore) but got {purpose!r}",
             )
-        try:
-            return EntityLink(
-                the_type=the_type,
-                ref_id=EntityId(ref_id_str),
-                purpose=purpose,
-            )
-        except InputValidationError as err:
-            raise RealmDecodingError(str(err)) from err
+        return EntityLink(
+            the_type=the_type,
+            ref_id=EntityId(ref_id_str),
+            purpose=purpose,
+        )

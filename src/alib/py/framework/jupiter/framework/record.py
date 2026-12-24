@@ -8,19 +8,13 @@ from typing import (
     Generic,
     TypeAlias,
     TypeVar,
-    Union,
     cast,
-    get_args,
-    get_origin,
 )
 
-from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.concept import Concept
 from jupiter.framework.context import DomainContext
-from jupiter.framework.entity import IsOneOfRefId, IsRefId, ParentLink
-from jupiter.framework.primitive import Primitive
-from jupiter.framework.value import AtomicValue, EnumValue
+from jupiter.framework.entity import IsRefId, ParentLink
 from typing_extensions import dataclass_transform
 
 _RecordT = TypeVar("_RecordT", bound="Record")
@@ -116,10 +110,9 @@ def record(parent_type_name: str, /) -> Callable[[type[_RecordT]], type[_RecordT
     return decorator
 
 
-RecordLinkFilterRaw: TypeAlias = None | AtomicValue[Primitive] | EnumValue | IsRefId
-RecordLinkFilterCompiled = None | AtomicValue[Primitive] | EnumValue | EntityId
+# A record link names its record's parent, as `book_ref_id=IsRefId()`.
+RecordLinkFilterRaw: TypeAlias = IsRefId
 RecordLinkFiltersRaw = dict[str, RecordLinkFilterRaw]
-RecordLinkFiltersCompiled = dict[str, RecordLinkFilterCompiled]
 
 
 @dataclass(init=False)
@@ -184,94 +177,16 @@ def update_record_action(f: _UpdateEventT) -> _UpdateEventT:  # type: ignore
 def _check_record_can_be_filterd_by(
     cls: type[_RecordT], filters: RecordLinkFiltersRaw
 ) -> None:
-    def _get_real_type(cls: type[_RecordT]) -> tuple[type[_RecordT], bool]:
-        base_type = get_origin(cls)
-        if base_type is Union:
-            base_args = get_args(cls)
-            if len(base_args) == 0:
-                raise Exception(f"Type {cls} is not compatible with record types")
-            if len(base_args) > 2:
-                raise Exception(f"Type {cls} is not compatible with record types")
-            if type(None) in base_args:
-                return base_args[0], True
-            else:
-                raise Exception(f"Type {cls} is not compatible with record types")
-        else:
-            return cls, False
-
-    all_fields = dataclasses.fields(cls)
-
+    """A record link finds its records by their parent, which has the link."""
+    parent_filters = {
+        f"{field.name}_ref_id"
+        for field in dataclasses.fields(cls)
+        if field.type is ParentLink
+    }
     for filter_name, filter_rule in filters.items():
-        found_field = None
-        for field in all_fields:
-            if field.name == filter_name:
-                found_field = field
-                break
-            elif field.type is ParentLink and filter_name == field.name + "_ref_id":
-                found_field = field
-                break
-        else:
-            raise Exception(f"Record {cls} does not have a field {filter_name}")
-
-        if isinstance(found_field.type, str):
+        if filter_name not in parent_filters:
+            raise Exception(f"Record {cls} does not have a parent field {filter_name}")
+        if not isinstance(filter_rule, IsRefId):
             raise Exception(
-                f"Cannot filter by {filter_name} because it's a virtual field"
-            )
-
-        found_field_type, found_field_optional = _get_real_type(found_field.type)  # type: ignore[arg-type]
-
-        if found_field_optional:
-            if filter_rule is None:
-                continue
-
-        if issubclass(found_field_type, AtomicValue):
-            if isinstance(filter_rule, AtomicValue):  # type: ignore[unreachable]
-                if found_field_type != filter_rule.__class__:
-                    raise Exception(
-                        f"Filter rule for '{filter_name}' is {filter_rule.__class__} which is not correct"
-                    )
-            elif isinstance(filter_rule, EnumValue):  # type: ignore[unreachable]
-                raise Exception(
-                    f"Filter rule for {filter_name} is {filter_rule.__class__} which is not correct"
-                )
-            elif isinstance(filter_rule, IsRefId) or isinstance(
-                filter_rule, IsOneOfRefId
-            ):
-                if found_field_type != EntityId and found_field_type != ParentLink:
-                    raise Exception(
-                        f"Filter rule for '{filter_name}' is {filter_rule.__class__} which is not correct"
-                    )
-            else:
-                raise Exception(
-                    f"Filter rule for '{filter_name}' is {filter_rule.__class__} which is not correct"
-                )
-        elif issubclass(found_field_type, EnumValue):
-            if isinstance(filter_rule, AtomicValue):  # type: ignore[unreachable]
-                raise Exception(
-                    f"Filter rule for '{filter_name}' is {filter_rule.__class__} which is not correct"
-                )
-            elif isinstance(filter_rule, EnumValue):  # type: ignore[unreachable]
-                if found_field_type != filter_rule.__class__:
-                    raise Exception(
-                        f"Filter rule for '{filter_name}' is {filter_rule.__class__} which is not correct"
-                    )
-            elif isinstance(filter_rule, IsRefId) or isinstance(
-                filter_rule, IsOneOfRefId
-            ):
-                if found_field_type != EntityId and found_field_type != ParentLink:
-                    raise Exception(
-                        f"Filter rule for '{filter_name}' is {filter_rule.__class__} which is not correct"
-                    )
-            else:
-                raise Exception(
-                    f"Filter rule for '{filter_name}' is {filter_rule.__class__} which is not correct"
-                )
-        elif issubclass(found_field_type, ParentLink):
-            if not isinstance(filter_rule, IsRefId):  # type: ignore[unreachable]
-                raise Exception(
-                    f"Filter rule for '{filter_name}' is {filter_rule.__class__} which is not correct"
-                )
-        else:
-            raise Exception(
-                f"Filter rule for '{filter_name}' is {filter_rule.__class__} which is not supported"
+                f"Filter rule for '{filter_name}' is {filter_rule.__class__} which is not correct"
             )

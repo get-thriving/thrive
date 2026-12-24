@@ -193,3 +193,36 @@ def test_the_envelope_does_nothing() -> None:
     """The web shows its own prologue."""
     with WebsocketProgressReporterFactory().envelope("x", True):
         pass
+
+
+class _SlowWebSocket(_FakeWebSocket):
+    """A websocket whose sends wait until they are let through."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.let_through = asyncio.Event()
+        self.cancelled = 0
+
+    async def send_json(self, data: RealmThing) -> None:
+        try:
+            await self.let_through.wait()
+        except asyncio.CancelledError:
+            self.cancelled += 1
+            raise
+        await super().send_json(data)
+
+
+async def test_a_new_socket_cancels_what_was_still_being_sent_to_the_old() -> None:
+    """A client that reconnects does not get the old socket's backlog."""
+    factory = WebsocketProgressReporterFactory()
+    slow = _SlowWebSocket()
+    await factory.register_socket(_socket(slow), "token")
+    reporter = factory.new_reporter("token")
+    await reporter.mark_created(a_book())
+    await _flush()
+
+    await factory.register_socket(_socket(_FakeWebSocket()), "token")
+    await _flush()
+
+    assert slow.cancelled == 1
+    assert slow.sent == []

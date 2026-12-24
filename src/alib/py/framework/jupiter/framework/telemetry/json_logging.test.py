@@ -130,3 +130,21 @@ def test_formatter_works_on_a_bare_record() -> None:
 
     assert parsed["message"] == "plain"
     assert "service" not in parsed
+
+
+def test_a_record_logged_with_its_stack_keeps_it() -> None:
+    """`stack_info=True` puts where it was logged from on the line."""
+    record = logging.LogRecord(
+        "x",
+        logging.WARNING,
+        "f.py",
+        1,
+        "here",
+        None,
+        None,
+        sinfo="Stack (most recent call last):\n  here",
+    )
+
+    parsed = json.loads(JsonFormatter().format(record))
+
+    assert parsed["stack"].startswith("Stack (most recent call last)")

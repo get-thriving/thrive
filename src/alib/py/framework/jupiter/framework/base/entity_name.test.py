@@ -78,3 +78,9 @@ def test_the_database_decoder_rejects_what_is_not_text() -> None:
     """A number is not a name."""
     with pytest.raises(RealmDecodingError):
         EntityNameDatabaseDecoder(EntityName).decode(3)
+
+
+def test_the_database_decoder_rejects_a_name_of_more_than_one_line() -> None:
+    """A name is one line of text."""
+    with pytest.raises(InputValidationError, match="to match"):
+        EntityNameDatabaseDecoder(EntityName).decode("Dune\nMessiah")

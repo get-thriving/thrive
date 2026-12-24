@@ -33,6 +33,12 @@ omit =
 # leaves them out (`report.py`).
 
 [report]
+# A line the type checker proves cannot run is not counted: the end of an
+# exhaustive `match` or `if` chain on an enum, which says so with
+# `assert_never(...)` (ADR 0027). Anything else that cannot run is deleted, not
+# excluded.
+exclude_also =
+    assert_never\(
 include_namespace_packages = true
 skip_empty = true
 precision = 1

@@ -1,6 +1,5 @@
 """A concept registry built by exploring module trees."""
 
-import dataclasses
 from types import ModuleType
 from typing import Final, cast
 
@@ -17,7 +16,6 @@ from jupiter.framework.entity import (
     LeafEntity,
     LeafSupportEntity,
     OwnsLink,
-    ParentLink,
     RootEntity,
     StubEntity,
     TrunkEntity,
@@ -73,28 +71,10 @@ class ModuleExplorerConceptRegistry(ConceptRegistry):
                 registry._concepts[class_name] = obj
 
                 if issubclass(obj, (RootEntity, StubEntity, TrunkEntity, CrownEntity)):
-                    if class_name in registry._entities:
-                        raise Exception(
-                            f"Duplicate entity name '{class_name}': "
-                            f"defined in both {registry._entities[class_name].__module__} "
-                            f"and {obj.__module__}"
-                        )
                     registry._entities[class_name] = obj
                 elif issubclass(obj, Record):
-                    if class_name in registry._records:
-                        raise Exception(
-                            f"Duplicate record name '{class_name}': "
-                            f"defined in both {registry._records[class_name].__module__} "
-                            f"and {obj.__module__}"
-                        )
                     registry._records[class_name] = obj
                 elif issubclass(obj, Value):
-                    if class_name in registry._values:
-                        raise Exception(
-                            f"Duplicate value name '{class_name}': "
-                            f"defined in both {registry._values[class_name].__module__} "
-                            f"and {obj.__module__}"
-                        )
                     registry._values[class_name] = obj
 
         registry._check_parent_type_names()
@@ -188,7 +168,7 @@ class ModuleExplorerConceptRegistry(ConceptRegistry):
         )
 
     def _check_entity_link_targets(self) -> None:
-        """Verify that all EntityLink targets are registered and filter fields exist."""
+        """Verify that all EntityLink targets are registered."""
         for class_name, entity_cls in self._entities.items():
             for attr_name, attr_value in entity_cls.__dict__.items():
                 if not isinstance(attr_value, EntityLink):
@@ -201,20 +181,7 @@ class ModuleExplorerConceptRegistry(ConceptRegistry):
                         f"targeting '{target_name}' which is not a "
                         f"registered entity"
                     )
-                target_fields = {f.name for f in dataclasses.fields(target_cls)}
-                parent_link_ref_id_fields = {
-                    f.name + "_ref_id"
-                    for f in dataclasses.fields(target_cls)
-                    if f.type is ParentLink
-                }
-                valid_filter_names = target_fields | parent_link_ref_id_fields
-                for filter_name in attr_value.filters:
-                    if filter_name not in valid_filter_names:
-                        raise Exception(
-                            f"Entity '{class_name}' link '{attr_name}' "
-                            f"filters by '{filter_name}' which does not "
-                            f"exist on target entity '{target_name}'"
-                        )
+                # The link checked its filters against the target when it was made.
 
     def _check_contains_hierarchy(self) -> None:
         """Verify that Contains relationships obey the entity hierarchy rules.

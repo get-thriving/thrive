@@ -4,7 +4,6 @@ import types
 from itertools import count
 
 import pytest
-from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_name import EntityName
 from jupiter.framework.concepts.registry import ConceptNotFoundError
 from jupiter.framework.concepts.standard import ModuleExplorerConceptRegistry
@@ -12,6 +11,7 @@ from jupiter.framework.entity import (
     BranchEntity,
     ContainsMany,
     ContainsOne,
+    CrownEntity,
     IsRefId,
     LeafEntity,
     OwnsMany,
@@ -215,12 +215,11 @@ def test_an_entity_contains_only_the_records_it_is_the_parent_of() -> None:
     @record("_Root")
     class _Mark(Record):
         root: ParentLink
-        leaf_ref_id: EntityId
 
     @entity("_Root")
     class _MarkedLeaf(LeafEntity):
         root: ParentLink
-        marks = ContainsManyRecords(_Mark, leaf_ref_id=IsRefId())
+        marks = ContainsManyRecords(_Mark, root_ref_id=IsRefId())
 
     with pytest.raises(Exception, match="the record's parent is '_Root'"):
         ModuleExplorerConceptRegistry.build_from_module_root(
@@ -281,3 +280,17 @@ def test_imports_are_not_definitions() -> None:
 def test_the_leaf_under_the_root_is_fine() -> None:
     """The helpers of these tests make a good domain on their own."""
     ModuleExplorerConceptRegistry.build_from_module_root(_module(_Root, _Leaf))
+
+
+def test_an_entity_of_no_known_kind_contains_nothing() -> None:
+    """A crown that is no branch nor leaf has no place in the tree."""
+
+    @entity("_Root")
+    class _Odd(CrownEntity):
+        root: ParentLink
+        leaves = ContainsMany(_Leaf, root_ref_id=IsRefId())
+
+    with pytest.raises(Exception, match=r"\(Unknown\) cannot contain '_Leaf'"):
+        ModuleExplorerConceptRegistry.build_from_module_root(
+            _module(_Root, _Leaf, _Odd)
+        )

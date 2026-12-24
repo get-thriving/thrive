@@ -120,10 +120,8 @@ def test_record_links_keep_their_filters() -> None:
 def test_a_record_link_with_a_bad_filter_fails_at_once(
     filters: dict[str, object],
 ) -> None:
-    """A filter on a missing field, or of the wrong kind, is refused."""
-    with pytest.raises(
-        Exception, match="does not have a field|not correct|not supported"
-    ):
+    """Only the record's parent, by the id of what has the link, is a filter."""
+    with pytest.raises(Exception, match="does not have a parent field|not correct"):
         RecordLink(Review, **filters)  # type: ignore[arg-type]
 
 

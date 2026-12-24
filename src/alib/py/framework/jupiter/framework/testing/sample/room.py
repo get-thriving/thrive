@@ -6,10 +6,13 @@ from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
     BranchEntity,
     ContainsMany,
+    IsOneOfRefId,
     IsRefId,
     ParentLink,
+    RefsMany,
     create_entity_action,
     entity,
+    update_entity_action,
 )
 from jupiter.framework.testing.sample.display import Display
 
@@ -20,8 +23,11 @@ class Room(BranchEntity):
 
     library: ParentLink
     inside_ref_id: EntityId | None
+    featured_display_ref_ids: list[EntityId]
 
     displays = ContainsMany(Display, room_ref_id=IsRefId())
+    # Displays shown off at the door, by their ids: peers, not owned.
+    featured = RefsMany(Display, ref_id=IsOneOfRefId("featured_display_ref_ids"))
 
     @classmethod
     def nested_under(cls) -> str | None:
@@ -42,4 +48,10 @@ class Room(BranchEntity):
             library=ParentLink(library_ref_id),
             name=name,
             inside_ref_id=inside_ref_id,
+            featured_display_ref_ids=[],
         )
+
+    @update_entity_action
+    def feature(self, ctx: DomainContext, display_ref_ids: list[EntityId]) -> "Room":
+        """Show these displays off at the door."""
+        return self._new_version(ctx, featured_display_ref_ids=display_ref_ids)

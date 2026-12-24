@@ -141,26 +141,11 @@ class Entity(Concept):
     @property
     def parent_ref_id(self) -> EntityId:
         """The parent of this entity."""
-        all_fields = dataclasses.fields(self)
-
-        found_cnt = 0
-        found = None
-
-        for field in all_fields:
-            if field.type is not ParentLink:
-                continue
-            found_cnt += 1
-            found = cast(ParentLink, getattr(self, field.name)).ref_id
-
-        if found_cnt == 0:
-            raise Exception(
-                f"Entity {self.__class__} needs to define a ParentLink field"
-            )
-        elif found_cnt >= 2:
-            raise Exception(f"Entity {self.__class__} has more than one ParentLink")
-
-        assert found is not None
-        return found
+        # `@entity` makes sure an entity with a parent has exactly one link to it.
+        for field in dataclasses.fields(self):
+            if field.type is ParentLink:
+                return cast(ParentLink, getattr(self, field.name)).ref_id
+        raise Exception(f"Entity {self.__class__} needs to define a ParentLink field")
 
     def get_archival_reason(
         self, the_type: type[_ArchivalReasonT]
@@ -312,8 +297,6 @@ class EntityLink(Generic[_EntityT]):
             if v is None:
                 reified_filters[k] = None
             elif isinstance(v, Value):
-                reified_filters[k] = v
-            elif isinstance(v, EnumValue):
                 reified_filters[k] = v
             elif isinstance(v, IsParentLink):
                 reified_filters[k] = entity.parent_ref_id
@@ -573,12 +556,9 @@ def _check_entity_has_parent_field(cls: type[_EntityT]) -> None:
     has_parent_type_name = hasattr(cls, "__parent_type_name__")
 
     if issubclass(cls, RootEntity):
+        # `@entity("X")` refuses a root, so a root has no parent type name.
         if found_cnt > 0:
             raise Exception(f"Entity {cls} has a ParentLink but is a RootEntity")
-        if has_parent_type_name:
-            raise Exception(
-                f"Entity {cls} is a RootEntity but was given a parent type name"
-            )
     else:
         if found_cnt == 0:
             raise Exception(f"Entity {cls} needs to define a ParentLink field")

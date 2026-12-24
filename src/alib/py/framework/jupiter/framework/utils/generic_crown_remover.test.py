@@ -1,11 +1,18 @@
 """Tests for the generic remover of crown entities."""
 
+import pytest
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.entity import IsRefId, OwnsMany, OwnsOne
 from jupiter.framework.progress_reporter.reporters.noop import NoOpProgressReporter
+from jupiter.framework.record import ContainsManyRecords
 from jupiter.framework.testing.sample.book import Book
+from jupiter.framework.testing.sample.bookmark import Bookmark
 from jupiter.framework.testing.sample.display import Display
+from jupiter.framework.testing.sample.library_card import LibraryCard
+from jupiter.framework.testing.sample.review import Review
 from jupiter.framework.testing.sample.room import Room
 from jupiter.framework.testing.sample_context import sample_ctx
+from jupiter.framework.testing.sample_faults import found_twice
 from jupiter.framework.testing.sample_world import AnySampleWorld
 from jupiter.framework.utils.generic_crown_remover import generic_crown_remover
 
@@ -92,3 +99,102 @@ async def test_an_entity_that_is_not_there_is_already_removed(
         await generic_crown_remover(sample_ctx(), uow, reporter, Book, EntityId("404"))
 
     assert list(reporter.removed_entities) == []
+
+
+async def test_the_peers_an_entity_names_stay(sample_world: AnySampleWorld) -> None:
+    """A room's featured displays are its own, and go with it as such."""
+    shelf = await sample_world.new_shelf()
+    hall = await sample_world.new_room(shelf, "Hall")
+    garden = await sample_world.new_room(shelf, "Garden")
+    statues = await sample_world.new_display(garden, "Statues")
+    async with sample_world.uow() as uow:
+        hall = await uow.get_for(Room).save(
+            hall.feature(sample_ctx(), [statues.ref_id])
+        )
+
+    async with sample_world.uow() as uow:
+        await generic_crown_remover(
+            sample_ctx(), uow, NoOpProgressReporter(), Room, hall.ref_id
+        )
+
+    async with sample_world.uow() as uow:
+        assert await uow.get_for(Display).find_all_generic(
+            parent_ref_id=None, allow_archived=True
+        ) == [statues]
+
+
+async def test_an_entity_linking_to_what_is_not_a_crown_is_refused(
+    sample_world: AnySampleWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A crown owns only crowns: the entity is defined wrong."""
+    monkeypatch.setattr(
+        Book, "bookmark", OwnsMany(LibraryCard, library_ref_id=IsRefId())
+    )
+    book = await sample_world.new_book(await sample_world.new_shelf())
+
+    async with sample_world.uow() as uow:
+        with pytest.raises(Exception, match="links to non-crown"):
+            await generic_crown_remover(
+                sample_ctx(), uow, NoOpProgressReporter(), Book, book.ref_id
+            )
+
+
+async def test_an_entity_with_a_record_link_to_what_is_not_a_record_is_refused(
+    sample_world: AnySampleWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The entity is defined wrong."""
+    monkeypatch.setattr(
+        Book,
+        "reviews",
+        ContainsManyRecords(Bookmark, shelf_ref_id=IsRefId()),  # type: ignore[type-var]
+    )
+    book = await sample_world.new_book(await sample_world.new_shelf())
+
+    async with sample_world.uow() as uow:
+        with pytest.raises(Exception, match="record link to non-record"):
+            await generic_crown_remover(
+                sample_ctx(), uow, NoOpProgressReporter(), Book, book.ref_id
+            )
+
+
+async def test_an_entity_that_must_own_one_already_gone_is_still_removed(
+    sample_world: AnySampleWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What it owned may have been removed before it."""
+    monkeypatch.setattr(Book, "bookmark", OwnsOne(Bookmark, book_ref_id=IsRefId()))
+    book = await sample_world.new_book(await sample_world.new_shelf())
+
+    async with sample_world.uow() as uow:
+        await generic_crown_remover(
+            sample_ctx(), uow, NoOpProgressReporter(), Book, book.ref_id
+        )
+
+    assert (await sample_world.left())["book"] == 0
+
+
+async def test_what_is_gone_by_the_time_it_is_removed_is_skipped(
+    sample_world: AnySampleWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Records and entities another removal got to first."""
+    shelf = await sample_world.new_shelf()
+    book = await sample_world.new_book(shelf)
+    await sample_world.new_review(book, "ana")
+    hall = await sample_world.new_room(shelf, "Hall")
+    await sample_world.new_display(hall, "Maps")
+    reporter = NoOpProgressReporter()
+
+    async with sample_world.uow() as uow:
+        found_twice(monkeypatch, uow.get_for_record(Review), "find_all")
+        found_twice(monkeypatch, uow.get_for(Display), "find_all_generic")
+        await generic_crown_remover(sample_ctx(), uow, reporter, Book, book.ref_id)
+        await generic_crown_remover(sample_ctx(), uow, reporter, Room, hall.ref_id)
+
+    assert await sample_world.left() == {
+        "library": 1,
+        "shelf": 1,
+        "book": 0,
+        "bookmark": 0,
+        "room": 0,
+        "review": 0,
+    }
+    assert len(list(reporter.removed_entities)) == 3

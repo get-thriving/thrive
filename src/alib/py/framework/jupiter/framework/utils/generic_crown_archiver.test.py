@@ -2,11 +2,13 @@
 
 import pytest
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.entity import IsRefId, OwnsMany, OwnsOne
 from jupiter.framework.progress_reporter.reporters.noop import NoOpProgressReporter
 from jupiter.framework.storage.repository import EntityNotFoundError
 from jupiter.framework.testing.sample.archival_reason import ArchivalReason
 from jupiter.framework.testing.sample.book import Book
 from jupiter.framework.testing.sample.bookmark import Bookmark
+from jupiter.framework.testing.sample.library_card import LibraryCard
 from jupiter.framework.testing.sample_context import sample_ctx
 from jupiter.framework.testing.sample_world import AnySampleWorld
 from jupiter.framework.utils.generic_crown_archiver import generic_crown_archiver
@@ -72,5 +74,45 @@ async def test_an_entity_that_is_not_there_cannot_be_archived(
                 NoOpProgressReporter(),
                 Book,
                 EntityId("404"),
+                ArchivalReason.CLOSED,
+            )
+
+
+async def test_an_entity_owning_what_is_not_a_crown_is_refused(
+    sample_world: AnySampleWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A crown owns only crowns: the entity is defined wrong."""
+    monkeypatch.setattr(
+        Book, "bookmark", OwnsMany(LibraryCard, library_ref_id=IsRefId())
+    )
+    book = await sample_world.new_book(await sample_world.new_shelf())
+
+    async with sample_world.uow() as uow:
+        with pytest.raises(Exception, match="owns an non-crown entity"):
+            await generic_crown_archiver(
+                sample_ctx(),
+                uow,
+                NoOpProgressReporter(),
+                Book,
+                book.ref_id,
+                ArchivalReason.CLOSED,
+            )
+
+
+async def test_an_entity_missing_what_it_must_own_cannot_be_archived(
+    sample_world: AnySampleWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A book that must have its bookmark, and has none."""
+    monkeypatch.setattr(Book, "bookmark", OwnsOne(Bookmark, book_ref_id=IsRefId()))
+    book = await sample_world.new_book(await sample_world.new_shelf())
+
+    async with sample_world.uow() as uow:
+        with pytest.raises(EntityNotFoundError, match="Could not find Bookmark"):
+            await generic_crown_archiver(
+                sample_ctx(),
+                uow,
+                NoOpProgressReporter(),
+                Book,
+                book.ref_id,
                 ArchivalReason.CLOSED,
             )

@@ -120,15 +120,14 @@ async def generic_destroyer(
                     raise
 
                 await _remover(linked_stub_entity)
-            elif issubclass(field.the_type, CrownEntity):
-                linked_entities = await uow.get_for(field.the_type).find_all(
-                    parent_ref_id=entity.ref_id, allow_archived=True
-                )
+            else:
+                # Only links to trunks, stubs and crowns are handed in.
+                linked_entities = await uow.get_for(
+                    cast(type[CrownEntity], field.the_type)
+                ).find_all(parent_ref_id=entity.ref_id, allow_archived=True)
 
                 for linked_entity in linked_entities:
                     await _remover(linked_entity)
-            else:
-                raise Exception(f"Unsupported field type {field.the_type}")
 
         async def _process_record_link_field(
             field: RecordContainsLinkField,

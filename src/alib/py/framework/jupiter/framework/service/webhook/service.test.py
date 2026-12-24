@@ -4,6 +4,7 @@ import logging
 from collections.abc import Iterator
 
 import pytest
+import uvicorn
 from jupiter.framework.service.webhook.service import WebhookService
 from jupiter.framework.service.webhook.webhook import Webhook
 from jupiter.framework.service.webhook.webhook_delivery import WebhookDelivery
@@ -166,3 +167,22 @@ def test_the_route_is_named_for_the_path(service: _Service) -> None:
     names = {getattr(route, "name", None) for route in service._fast_app.routes}
 
     assert "webhook_shop_paid_hook" in names
+
+
+async def test_running_serves_the_app_on_the_host_and_port(
+    service: _Service, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With the service's own logging, not uvicorn's."""
+    served: list[uvicorn.Config] = []
+
+    async def _serve(server: uvicorn.Server) -> None:
+        served.append(server.config)
+
+    monkeypatch.setattr(uvicorn.Server, "serve", _serve)
+
+    await service.run()
+
+    (config,) = served
+    assert config.app is service._fast_app
+    assert (config.host, config.port) == ("127.0.0.1", 0)
+    assert config.log_config is None

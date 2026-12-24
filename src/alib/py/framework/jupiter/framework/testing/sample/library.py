@@ -2,6 +2,7 @@
 
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
+    ContainsAtMostOne,
     ContainsMany,
     ContainsOne,
     IsRefId,
@@ -9,6 +10,7 @@ from jupiter.framework.entity import (
     create_entity_action,
     entity,
 )
+from jupiter.framework.testing.sample.library_card import LibraryCard
 from jupiter.framework.testing.sample.room import Room
 from jupiter.framework.testing.sample.shelf import Shelf
 
@@ -21,6 +23,7 @@ class Library(RootEntity):
 
     shelf = ContainsOne(Shelf, library_ref_id=IsRefId())
     rooms = ContainsMany(Room, library_ref_id=IsRefId())
+    card = ContainsAtMostOne(LibraryCard, library_ref_id=IsRefId())
 
     @staticmethod
     @create_entity_action
