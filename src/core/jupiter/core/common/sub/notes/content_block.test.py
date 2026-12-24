@@ -29,6 +29,7 @@ _ID = CorrelationId("c1")
 _NESTED = [
     ListItem(text="Fruit", items=[ListItem(text=" apples ", items=[])]),
     ListItem(text="  ", items=[ListItem(text="pears", items=[])]),
+    ListItem(text="Empty", items=[ListItem(text=" ", items=[])]),
 ]
 
 _BLOCKS: list[tuple[OneOfNoteContentBlock, str]] = [
@@ -36,11 +37,11 @@ _BLOCKS: list[tuple[OneOfNoteContentBlock, str]] = [
     (HeadingBlock(kind="heading", correlation_id=_ID, text="Title", level=2), "Title"),
     (
         BulletedListBlock(kind="bulleted-list", correlation_id=_ID, items=_NESTED),
-        "Fruit apples pears",
+        "Fruit apples pears Empty",
     ),
     (
         NumberedListBlock(kind="numbered-list", correlation_id=_ID, items=_NESTED),
-        "Fruit apples pears",
+        "Fruit apples pears Empty",
     ),
     (
         ChecklistBlock(

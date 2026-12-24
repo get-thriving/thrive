@@ -5,6 +5,7 @@ from jupiter.core.application.use_case.load_top_level_info import (
     LoadTopLevelInfoResult,
     LoadTopLevelInfoUseCase,
 )
+from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.auth.auth_method import UserAuthMethod
 from jupiter.core.auth.testing.builders import link_google
 from jupiter.core.common.email_address import EmailAddress
@@ -17,6 +18,7 @@ from jupiter.core.users.use_case.change_feature_flags import (
     UserChangeFeatureFlagsUseCase,
 )
 from jupiter.core.workspaces.name import WorkspaceName
+from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.base.entity_id import EntityId
 
 
@@ -93,3 +95,17 @@ async def test_a_token_for_a_user_who_is_gone_is_a_guest(world: World) -> None:
     assert result.user is None
     assert result.workspace is None
     assert result.user_linked_auth_methods == []
+
+
+async def test_a_user_whose_workspace_is_archived_gets_none(world: World) -> None:
+    """It is not meant to happen, but it must not break every page."""
+    async with world.uow() as uow:
+        workspace = await uow.get_for(Workspace).load_by_id(world.workspace_ref_id)
+        await uow.get_for(Workspace).save(
+            workspace.mark_archived(world.domain_context(), JupiterArchivalReason.USER)
+        )
+
+    result = await _load(world, world.user_ref_id)
+
+    assert result.user is not None
+    assert result.workspace is None

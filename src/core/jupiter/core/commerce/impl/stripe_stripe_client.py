@@ -1,7 +1,7 @@
 """The Stripe client that talks to Stripe."""
 
 import time
-from typing import Final, cast
+from typing import Final, assert_never, cast
 
 import stripe
 from jupiter.core.commerce.stripe_client import StripeClient
@@ -466,22 +466,25 @@ def _webhook_event_from(
     subscription_id: str | None = None
     invoice_id: str | None = None
     charge_id: str | None = None
-    if the_type in (
-        StripeEventType.CUSTOMER_SUBSCRIPTION_UPDATED,
-        StripeEventType.CUSTOMER_SUBSCRIPTION_DELETED,
-    ):
-        subscription_id = _id_of(body.get("id"))
-    elif the_type == StripeEventType.INVOICE_PAID:
-        invoice_id = _id_of(body.get("id"))
-        parent = _as_dict(body.get("parent"))
-        details = _as_dict(parent.get("subscription_details"))
-        subscription_id = _id_of(details.get("subscription"))
-    elif the_type == StripeEventType.CHECKOUT_SESSION_COMPLETED:
-        subscription_id = _id_of(body.get("subscription"))
-    elif the_type == StripeEventType.CHARGE_REFUNDED:
-        # A charge doesn't name its invoice on this API version, so the invoice is
-        # not set. Whoever acts on it looks it up.
-        charge_id = _id_of(body.get("id"))
+    match the_type:
+        case (
+            StripeEventType.CUSTOMER_SUBSCRIPTION_UPDATED
+            | StripeEventType.CUSTOMER_SUBSCRIPTION_DELETED
+        ):
+            subscription_id = _id_of(body.get("id"))
+        case StripeEventType.INVOICE_PAID:
+            invoice_id = _id_of(body.get("id"))
+            parent = _as_dict(body.get("parent"))
+            details = _as_dict(parent.get("subscription_details"))
+            subscription_id = _id_of(details.get("subscription"))
+        case StripeEventType.CHECKOUT_SESSION_COMPLETED:
+            subscription_id = _id_of(body.get("subscription"))
+        case StripeEventType.CHARGE_REFUNDED:
+            # A charge doesn't name its invoice on this API version, so the invoice
+            # is not set. Whoever acts on it looks it up.
+            charge_id = _id_of(body.get("id"))
+        case _:
+            assert_never(the_type)
     return StripeWebhookEvent(
         event_id=StripeEventId(event_id),
         event_type=the_type,

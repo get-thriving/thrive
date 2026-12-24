@@ -4,8 +4,9 @@ import argon2
 import pytest
 from jupiter.core.machine_access.key_secret_hash import KeySecretHash
 from jupiter.core.machine_access.key_secret_plain import KeySecretPlain
-from jupiter.core.testing.codecs import read, stored, stored_and_read_back
+from jupiter.core.testing.codecs import encoded_in, read, stored, stored_and_read_back
 from jupiter.framework.errors import InputValidationError
+from jupiter.framework.realm.realm import EventStoreRealm
 
 _SECRET = KeySecretPlain("0123456789abcdef0123456789abcdef")
 _OTHER = KeySecretPlain("fedcba9876543210fedcba9876543210")
@@ -52,3 +53,10 @@ def test_what_is_not_text_is_not_read_as_a_hash() -> None:
     """From the database."""
     with pytest.raises(InputValidationError):
         read(KeySecretHash, 12)
+
+
+def test_the_event_store_never_sees_the_hash() -> None:
+    """Only stars."""
+    hashed = KeySecretHash.from_plain(KeySecretPlain.generate())
+
+    assert encoded_in(hashed, EventStoreRealm) == "*" * 32

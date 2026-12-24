@@ -1155,3 +1155,181 @@ def test_the_open_subscriptions_of_a_customer_are_listed_page_by_page() -> None:
     assert [str(i) for i in ids] == ["sub_1", "sub_2", "sub_3"]
     assert [a["customer"] for a in asked] == ["cus_TestHosted", "cus_TestHosted"]
     assert asked[1]["starting_after"] == "sub_2"
+
+
+def test_the_client_is_where_it_was_made_for() -> None:
+    assert real_client().origin == ORIGIN
+
+
+def test_with_no_webhook_secret_no_event_is_read() -> None:
+    client = StripeStripeClient(
+        api_key="sk_test_unused",
+        webhook_secret=None,
+        origin=ORIGIN,
+        managed_payments=False,
+        portal_login_url=None,
+    )
+    payload = event_body("charge_refunded")
+
+    with pytest.raises(StripeClient.NotConfiguredError, match="no webhook secret"):
+        client.construct_event(payload, sign(payload))
+
+
+def test_the_open_subscriptions_of_everyone_are_listed() -> None:
+    asked: list[dict[str, Any]] = []
+
+    async def list_async(params: dict[str, Any]) -> Any:
+        asked.append(params)
+        return a_page(stripe.Subscription.construct_from({"id": "sub_1"}, "sk"))
+
+    client = client_with(subscriptions=SimpleNamespace(list_async=list_async))
+
+    ids = asyncio.run(client.list_open_subscription_ids())
+
+    assert [str(i) for i in ids] == ["sub_1"]
+    assert "customer" not in asked[0]
+
+
+def test_a_refunded_charge_with_no_payment_is_not_traced() -> None:
+    async def retrieve_async(charge_id: str) -> Any:
+        return stripe.Charge.construct_from(
+            {"id": charge_id, "refunded": True, "payment_intent": None}, "sk"
+        )
+
+    client = client_with(charges=SimpleNamespace(retrieve_async=retrieve_async))
+
+    assert (
+        asyncio.run(client.find_fully_refunded_invoice(StripeChargeId("ch_1"))) is None
+    )
+
+
+def test_a_payment_that_names_no_invoice_is_passed_over() -> None:
+    async def retrieve_async(charge_id: str) -> Any:
+        return stripe.Charge.construct_from(
+            {
+                "id": charge_id,
+                "refunded": True,
+                "payment_intent": {"id": "pi_1Test", "object": "payment_intent"},
+            },
+            "sk",
+        )
+
+    async def list_async(params: dict[str, Any]) -> Any:
+        return a_page(
+            stripe.InvoicePayment.construct_from({"id": "inpay_0"}, "sk"),
+            stripe.InvoicePayment.construct_from(
+                {"id": "inpay_1", "invoice": {"id": "in_1Test"}}, "sk"
+            ),
+        )
+
+    client = client_with(
+        charges=SimpleNamespace(retrieve_async=retrieve_async),
+        invoice_payments=SimpleNamespace(list_async=list_async),
+    )
+
+    found = asyncio.run(client.find_fully_refunded_invoice(StripeChargeId("ch_1")))
+
+    assert found == StripeInvoiceId("in_1Test")
+
+
+def test_a_checkout_that_is_still_open_after_failing_to_end_is_an_error() -> None:
+    async def list_async(params: dict[str, Any]) -> Any:
+        return a_page(
+            stripe.checkout.Session.construct_from(
+                {"id": "cs_1", "status": "open"}, "sk"
+            )
+        )
+
+    async def expire_async(session_id: str) -> Any:
+        raise stripe.InvalidRequestError(  # type: ignore[no-untyped-call]
+            "try again", None
+        )
+
+    async def retrieve_async(session_id: str) -> Any:
+        return stripe.checkout.Session.construct_from(
+            {"id": session_id, "status": "open"}, "sk"
+        )
+
+    client = client_with(
+        checkout=SimpleNamespace(
+            sessions=SimpleNamespace(
+                list_async=list_async,
+                expire_async=expire_async,
+                retrieve_async=retrieve_async,
+            )
+        )
+    )
+
+    with pytest.raises(stripe.InvalidRequestError):
+        asyncio.run(client.expire_open_checkout_sessions(CUSTOMER_ID))
+
+
+def _a_client_making_sessions_with_no_url() -> StripeStripeClient:
+    async def list_prices(params: dict[str, Any]) -> Any:
+        return a_page(stripe.Price.construct_from({"id": "price_1"}, "sk"))
+
+    async def create_session(params: dict[str, Any], **kwargs: Any) -> Any:
+        return stripe.checkout.Session.construct_from({"id": "cs_1", "url": None}, "sk")
+
+    return client_with(
+        prices=SimpleNamespace(list_async=list_prices),
+        checkout=SimpleNamespace(sessions=SimpleNamespace(create_async=create_session)),
+    )
+
+
+def test_a_checkout_session_with_no_url_is_an_error() -> None:
+    client = _a_client_making_sessions_with_no_url()
+    url = SystemUrl("https://app.example.com/back")
+
+    with pytest.raises(RuntimeError, match="no URL"):
+        asyncio.run(
+            client.create_checkout_session(
+                CUSTOMER_ID,
+                PriceLookupKey.HOSTED_MONTHLY,
+                EntityId("7"),
+                None,
+                url,
+                url,
+                None,
+            )
+        )
+    with pytest.raises(RuntimeError, match="no URL"):
+        asyncio.run(
+            client.create_self_hosted_checkout_session(
+                LicenseeName("The Smiths"), url, url
+            )
+        )
+
+
+def test_the_portal_is_opened_for_the_customer() -> None:
+    asked: list[dict[str, Any]] = []
+
+    async def create_async(params: dict[str, Any]) -> Any:
+        asked.append(params)
+        return stripe.billing_portal.Session.construct_from(
+            {"id": "bps_1", "url": "https://billing.stripe.com/p/session/1"}, "sk"
+        )
+
+    client = client_with(
+        billing_portal=SimpleNamespace(
+            sessions=SimpleNamespace(create_async=create_async)
+        )
+    )
+
+    url = asyncio.run(
+        client.create_portal_session(
+            CUSTOMER_ID, SystemUrl("https://app.example.com/account")
+        )
+    )
+
+    assert url == URL("https://billing.stripe.com/p/session/1")
+    assert asked == [
+        {"customer": "cus_TestHosted", "return_url": "https://app.example.com/account"}
+    ]
+
+
+def test_a_licensee_name_that_is_not_one_is_left_out() -> None:
+    raw = subscription_object()
+    raw["metadata"] = {**raw.get("metadata", {}), "licensee_name": "x" * 1000}
+
+    assert read_subscription(raw).licensee_name is None

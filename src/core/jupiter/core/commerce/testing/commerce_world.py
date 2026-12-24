@@ -437,7 +437,7 @@ class CommerceWorld:
         """The ``reconciler`` of the test."""
         return ReconcileSubscriptionService(cast(Any, self.engine), self.stripe, key)
 
-    async def user(self) -> User:
+    async def user(self, name: str = "Ada Lovelace") -> User:
         """A user, with a license domain."""
         self._serial += 1
         ctx = context_at(days(-100))
@@ -446,7 +446,7 @@ class CommerceWorld:
                 ctx=ctx,
                 role=UserRole.STANDARD,
                 email_address=EmailAddress(f"user{self._serial}@example.com"),
-                name=UserName("Ada Lovelace"),
+                name=UserName(name),
                 feature_flag_controls=UserFeatureFlagsControls(controls={}),
                 feature_flags={},
                 verified=True,

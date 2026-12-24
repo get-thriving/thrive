@@ -5,6 +5,7 @@ from jupiter.core.common.sub.images.sub.image.instance_namespace import (
     InstanceNamespace,
 )
 from jupiter.core.instance import Instance
+from jupiter.core.testing.codecs import stored_and_read_back
 
 
 def test_plain_instances_are_kept() -> None:
@@ -36,3 +37,10 @@ def test_unusable_instance_is_rejected() -> None:
 def test_unsafe_namespace_is_rejected() -> None:
     with pytest.raises(ValueError, match="Invalid instance namespace"):
         InstanceNamespace("../etc")
+
+
+def test_is_stored_and_read_back() -> None:
+    """As its text."""
+    namespace = InstanceNamespace.from_instance(Instance("local"))
+
+    assert stored_and_read_back(namespace) == namespace

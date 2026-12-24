@@ -1,7 +1,7 @@
 """Email a self-hosted buyer their current license again."""
 
 import logging
-from typing import Final
+from typing import Final, cast
 
 from jupiter.core.backend_blend import JupiterCommerceBackend
 from jupiter.core.commerce.service.send_license_email import SendLicenseEmailService
@@ -82,8 +82,8 @@ class EmailMyLicenseUseCase(
             )
             due: list[tuple[EmailAddress, LicenseFile, IssuedLicense]] = []
             for customer in customers:
-                if customer.email is None:
-                    continue
+                # Found by its email address, so it has one.
+                email = cast(EmailAddress, customer.email)
                 subscriptions = await uow.get(
                     SubscriptionRepository
                 ).find_all_for_customer(customer.ref_id)
@@ -114,7 +114,7 @@ class EmailMyLicenseUseCase(
                         continue
                     due.append(
                         (
-                            customer.email,
+                            email,
                             LicenseFile.from_issued_license(
                                 latest, subscription.licensee_name
                             ),

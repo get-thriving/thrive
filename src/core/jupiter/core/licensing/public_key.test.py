@@ -1,8 +1,10 @@
 """Tests for the key that verifies licenses."""
 
 import pytest
+from jupiter.core.licensing.private_key import LicensePrivateKey
 from jupiter.core.licensing.public_key import LicensePublicKey
 from jupiter.core.licensing.testing.builders import rsa_pems
+from jupiter.core.testing.codecs import stored_and_read_back
 from jupiter.framework.errors import InputValidationError
 
 
@@ -18,3 +20,10 @@ def test_a_key_that_is_not_ed25519_is_refused() -> None:
 
     with pytest.raises(InputValidationError, match="Ed25519"):
         LicensePublicKey(public_pem)
+
+
+def test_is_stored_and_read_back() -> None:
+    """As its PEM text."""
+    public = LicensePrivateKey.generate().public_key()
+
+    assert stored_and_read_back(public) == public

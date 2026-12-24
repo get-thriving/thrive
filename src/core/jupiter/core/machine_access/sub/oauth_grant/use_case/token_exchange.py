@@ -84,12 +84,9 @@ class OAuthTokenExchangeUseCase(
                 raise InvalidOAuthGrantError("Unknown code") from err
             if grant.archived:
                 raise InvalidOAuthGrantError("Grant was revoked")
-            try:
-                machine_access_domain = await uow.get_for(
-                    MachineAccessDomain
-                ).load_by_id(grant.machine_access_domain.ref_id)
-            except EntityNotFoundError as err:
-                raise InvalidOAuthGrantError("Unknown code") from err
+            machine_access_domain = await uow.get_for(MachineAccessDomain).load_by_id(
+                grant.machine_access_domain.ref_id
+            )
 
             if grant.code_redeemed:
                 # A code is single use: seeing it again means it leaked, so end the grant.

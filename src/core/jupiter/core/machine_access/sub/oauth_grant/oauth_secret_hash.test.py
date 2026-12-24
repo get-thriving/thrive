@@ -8,8 +8,9 @@ from jupiter.core.machine_access.sub.oauth_grant.oauth_secret_hash import (
 from jupiter.core.machine_access.sub.oauth_grant.oauth_secret_plain import (
     OAuthSecretPlain,
 )
-from jupiter.core.testing.codecs import read, stored, stored_and_read_back
+from jupiter.core.testing.codecs import encoded_in, read, stored, stored_and_read_back
 from jupiter.framework.errors import InputValidationError
+from jupiter.framework.realm.realm import EventStoreRealm
 
 _SECRET = OAuthSecretPlain("0123456789abcdef0123456789abcdef")
 _OTHER = OAuthSecretPlain("fedcba9876543210fedcba9876543210")
@@ -45,3 +46,10 @@ def test_a_hash_with_other_parameters_is_not_read() -> None:
 
     with pytest.raises(InputValidationError, match="standard profile"):
         read(OAuthSecretHash, weaker.hash(_SECRET.secret_raw))
+
+
+def test_the_event_store_never_sees_the_hash() -> None:
+    """Only stars."""
+    hashed = OAuthSecretHash.from_plain(OAuthSecretPlain.generate())
+
+    assert encoded_in(hashed, EventStoreRealm) == "*" * 32

@@ -1,7 +1,7 @@
 """An invite to sign up on an instance, for one email address."""
 
 import abc
-from typing import Final
+from typing import Final, assert_never
 
 from jupiter.core.admin.invite_external_id import InviteExternalId
 from jupiter.core.admin.invite_note import InviteNote
@@ -76,7 +76,8 @@ class Invite(LeafSupportEntity):
 
     def check_can_be_used(self, right_now: Timestamp) -> None:
         """Fail, saying why, if the invite can't be signed up with at the time."""
-        match self.status_at(right_now):
+        status = self.status_at(right_now)
+        match status:
             case InviteStatus.PENDING:
                 return
             case InviteStatus.USED:
@@ -85,6 +86,8 @@ class Invite(LeafSupportEntity):
                 raise InputValidationError("This invite has expired.")
             case InviteStatus.REVOKED:
                 raise InputValidationError("This invite was revoked.")
+            case _:
+                assert_never(status)
 
     def status_at(self, right_now: Timestamp) -> InviteStatus:
         """Where this invite is in its life at the given time."""

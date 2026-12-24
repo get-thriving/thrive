@@ -19,6 +19,7 @@ from jupiter.core.licensing.service.resolve_access import ResolveAccessService
 from jupiter.core.licensing.testing.sqlite_world import (
     NOW,
     LicensingWorld,
+    context_at,
     days,
     licensing_world,
 )
@@ -142,6 +143,18 @@ def test_a_user_without_any_license_is_read_only() -> None:
 
     assert access.state == AccessState.READ_ONLY
     assert access.ends_at is None
+
+
+def test_a_hosted_user_without_a_license_domain_is_read_only() -> None:
+    """It is not meant to happen, but it must not break every page."""
+
+    async def setup(world: LicensingWorld, user: User) -> None:
+        domain = await world.domains.load_by_parent(user.ref_id)
+        await world.domains.remove(context_at(NOW), domain.ref_id)
+
+    access = _access_of(Hosting.HOSTED_GLOBAL, user_age_days=2, setup=setup)
+
+    assert access.state == AccessState.READ_ONLY
 
 
 # A license in force.

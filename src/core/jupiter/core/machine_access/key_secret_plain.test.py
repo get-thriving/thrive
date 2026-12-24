@@ -4,7 +4,7 @@ import pytest
 from jupiter.core.machine_access.key_secret_plain import KeySecretPlain
 from jupiter.core.testing.codecs import decoded_in, encoded_in
 from jupiter.framework.errors import InputValidationError
-from jupiter.framework.realm.realm import EventStoreRealm, WebRealm
+from jupiter.framework.realm.realm import EventStoreRealm, RealmDecodingError, WebRealm
 
 _SECRET = "0123456789abcdef0123456789abcdef"  # nosec B105 - made up for the test
 
@@ -42,3 +42,9 @@ def test_a_secret_comes_in_from_the_web() -> None:
 def test_a_secret_is_never_written_to_the_event_store() -> None:
     """Only stars are."""
     assert encoded_in(KeySecretPlain(_SECRET), EventStoreRealm) == "*" * 32
+
+
+def test_a_secret_from_the_web_is_text() -> None:
+    """Anything else is refused."""
+    with pytest.raises(RealmDecodingError, match="to be a string"):
+        decoded_in(KeySecretPlain, 12, WebRealm)

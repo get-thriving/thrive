@@ -99,6 +99,7 @@ def _run_cron(
     links: list[UserWorkspaceLink],
     now_after_days: int,
     failing_to_destroy: frozenset[EntityId] = frozenset(),
+    failing_images_of: frozenset[EntityId] = frozenset(),
 ) -> list[EntityId]:
     """Run the cron, giving the ref ids of the users it destroyed."""
     destroyed: list[EntityId] = []
@@ -115,6 +116,11 @@ def _run_cron(
         async def do_it(self, *args: Any) -> None:
             return None
 
+    class _ImageObjects(_Service):
+        async def do_it(self, owner: Any) -> None:
+            if owner.ref_id in failing_images_of:
+                raise RuntimeError("The store is down")
+
     engine = SimpleNamespace(get_unit_of_work=lambda: _Uow(users, links))
     use_case = object.__new__(ClearAbandonedUsersUseCase)
     use_case._ports = SimpleNamespace(  # type: ignore[attr-defined, assignment]
@@ -130,7 +136,9 @@ def _run_cron(
     with (
         patch.object(clear_abandoned_users, "CloseUserAccountService", _CloseService),
         patch.object(clear_abandoned_users, "generic_destroyer", destroyer),
-        patch.object(clear_abandoned_users, "RemoveOwnerImageObjectsService", _Service),
+        patch.object(
+            clear_abandoned_users, "RemoveOwnerImageObjectsService", _ImageObjects
+        ),
         patch.object(clear_abandoned_users, "RemoveOwnerImageRowsService", _Service),
         patch.object(clear_abandoned_users, "KeepInstanceLicensesService", _Service),
     ):
@@ -257,3 +265,18 @@ async def test_an_abandoned_first_user_leaves_the_instance_its_license(
     assert kept.jti == instance.jti
     assert kept.license_domain.ref_id == adas_domain.ref_id
     await a_todo(world, "Still writable")
+
+
+def test_a_user_whose_pictures_cannot_be_removed_stays_for_tomorrow() -> None:
+    """Their rows outlive the objects, so nobody loses track of a picture."""
+    first = local_user("1")
+    second = local_user("2")
+
+    destroyed = _run_cron(
+        [first, second],
+        [],
+        now_after_days=20,
+        failing_images_of=frozenset({first.ref_id}),
+    )
+
+    assert destroyed == [EntityId("2")]

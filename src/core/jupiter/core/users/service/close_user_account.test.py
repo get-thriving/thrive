@@ -5,8 +5,21 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
+import pytest
+from jupiter.core.archival_reason import JupiterArchivalReason
+from jupiter.core.commerce.service.cancel_user_subscriptions import (
+    CancelUserSubscriptionsService,
+)
+from jupiter.core.common.sub.access.testing.builders import another_user, workspace_of
+from jupiter.core.common.sub.images.service.remove_owner_image_objects import (
+    RemoveOwnerImageObjectsService,
+)
 from jupiter.core.testing.domain_context import make_domain_context
-from jupiter.core.user_workspace_link.user_workspace_link import UserWorkspaceLink
+from jupiter.core.testing.world import World
+from jupiter.core.user_workspace_link.user_workspace_link import (
+    UserWorkspaceLink,
+    UserWorkspaceLinkRepository,
+)
 from jupiter.core.users.root import User
 from jupiter.core.users.service import close_user_account
 from jupiter.core.users.service.close_user_account import CloseUserAccountService
@@ -92,3 +105,46 @@ def test_stripe_failing_does_not_fail_the_closing() -> None:
             raise RuntimeError("Stripe is down")
 
     _clean_up(_Failing)
+
+
+async def test_closing_twice_leaves_the_link_archived_once(world: World) -> None:
+    """An archived link is kept as it is."""
+    member = await another_user(world)
+    service = CloseUserAccountService(world.ports)
+
+    for _ in range(2):
+        async with world.uow() as uow:
+            user = await uow.get_for(User).load_by_id(member, allow_archived=True)
+            await service.archive_in_transaction(
+                world.domain_context(), uow, user, JupiterArchivalReason.USER
+            )
+
+    async with world.uow() as uow:
+        link = await uow.get(UserWorkspaceLinkRepository).load_by_user(member)
+    assert link.archived
+
+
+async def test_the_image_store_failing_does_not_fail_the_closing(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The account is closed either way."""
+    member = await another_user(world)
+    canceled: list[EntityId] = []
+
+    async def failing(*args: object) -> None:
+        raise RuntimeError("The store is down")
+
+    async def cancel(self: object, user_ref_id: EntityId) -> int:
+        canceled.append(user_ref_id)
+        return 0
+
+    monkeypatch.setattr(RemoveOwnerImageObjectsService, "do_it", failing)
+    monkeypatch.setattr(CancelUserSubscriptionsService, "do_it", cancel)
+    async with world.uow() as uow:
+        user = await uow.get_for(User).load_by_id(member)
+
+    await CloseUserAccountService(world.ports).clean_up_after_commit(
+        world.domain_context(), user, await workspace_of(world, member)
+    )
+
+    assert canceled == [member]

@@ -11,7 +11,12 @@ from jupiter.core.apps.big_plans.testing.builders import a_big_plan
 from jupiter.core.apps.chores.testing.builders import a_chore
 from jupiter.core.apps.habits.testing.builders import a_habit
 from jupiter.core.apps.journals.testing.builders import a_journal
-from jupiter.core.apps.life_plan.testing.builders import a_chapter, a_goal, an_aspect
+from jupiter.core.apps.life_plan.testing.builders import (
+    a_chapter,
+    a_goal,
+    an_active_vision,
+    an_aspect,
+)
 from jupiter.core.apps.metrics.testing.builders import a_metric
 from jupiter.core.apps.prm.testing.builders import a_person
 from jupiter.core.apps.smart_lists.testing.builders import a_smart_list
@@ -166,3 +171,13 @@ async def test_each_user_sees_their_own(world: World) -> None:
     adas = _counts(await _summaries(world))
 
     assert bobs == adas, (bobs, adas)
+
+
+async def test_the_active_vision_comes(world: World) -> None:
+    """When there is one."""
+    vision = await an_active_vision(world)
+
+    result = await _summaries(world)
+
+    assert result.active_vision is not None
+    assert result.active_vision.ref_id == vision.ref_id

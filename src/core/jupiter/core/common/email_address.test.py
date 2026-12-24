@@ -68,3 +68,10 @@ def test_no_one_signs_up_with_an_address_that_cannot_exist(
                 "auth_password_repeat": _PASSWORD,
             }
         )
+
+
+def test_is_ordered_by_its_text() -> None:
+    """And is compared only with its own kind."""
+    assert EmailAddress("a@example.com") < EmailAddress("b@example.com")
+    with pytest.raises(Exception, match="Cannot compare"):
+        assert EmailAddress("a@example.com") < "b@example.com"

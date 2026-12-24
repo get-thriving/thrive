@@ -93,3 +93,17 @@ async def test_the_last_method_cannot_be_removed(world: World) -> None:
     await without_a_password(world)
     with pytest.raises(CannotRemoveLastAuthMethodError):
         await _unlink(world, UserAuthMethod.GOOGLE)
+
+
+async def test_a_password_with_no_recovery_token_is_removed(world: World) -> None:
+    """There is nothing more to remove with it."""
+    await link_google(world)
+    async with world.uow() as uow:
+        auth = await uow.get_for(AuthLocal).load_by_parent(world.user_ref_id)
+        await uow.get_for(RecoveryToken).remove_by_parent(
+            world.domain_context(), auth.ref_id
+        )
+
+    await _unlink(world, UserAuthMethod.LOCAL)
+
+    assert await _linked(world) == {UserAuthMethod.GOOGLE}

@@ -175,3 +175,14 @@ def test_an_expired_license_still_verifies() -> None:
     verified = verify_license(dev_token(claims))
 
     assert verified.claims == claims
+
+
+def test_a_token_whose_key_id_is_not_one_is_refused() -> None:
+    """It cannot say which key signed it."""
+    header = base64.urlsafe_b64encode(
+        json.dumps({"alg": "EdDSA", "kid": "not a key id!"}).encode()
+    ).decode()
+    forged = LicenseTokenText(f"{header.rstrip('=')}.e30.c2ln")
+
+    with pytest.raises(InvalidLicenseTokenError, match="which key signed it"):
+        verify_license(forged)

@@ -231,3 +231,14 @@ def test_a_license_for_an_instance_cannot_be_bought_as_a_user() -> None:
         assert w.stripe.created_customers == []
 
     run_in_commerce_world(scenario)
+
+
+def test_a_name_too_long_for_a_license_leaves_the_license_unnamed() -> None:
+    async def scenario(w: CommerceWorld) -> None:
+        user = await w.user(name="Ada " * 60)
+
+        await _checkout(w, user, _checkout_args())
+
+        assert w.stripe.checkouts[0]["licensee_name"] is None
+
+    run_in_commerce_world(scenario)

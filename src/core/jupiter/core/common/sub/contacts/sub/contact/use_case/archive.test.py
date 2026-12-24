@@ -131,3 +131,32 @@ async def test_the_contact_of_an_archived_person_is_archived_and_kept_on_them(
         )
     assert kept.contacts_ref_ids == [contact.ref_id]
     assert archived.archived
+
+
+async def test_an_entity_without_the_contact_keeps_its_own(world: World) -> None:
+    """Its link is left as it is."""
+    linked, other = await a_chore(world), await a_chore(world)
+    await world.execute(
+        ContactLinkUpsertUseCase,
+        ContactLinkUpsertArgs(owner=linked, contact_names={ContactName("Ada")}),
+    )
+    other_link = (
+        await world.execute(
+            ContactLinkUpsertUseCase,
+            ContactLinkUpsertArgs(owner=other, contact_names={ContactName("Grace")}),
+        )
+    ).contact_link
+    async with world.uow() as uow:
+        contacts = await uow.get_for(Contact).find_all_generic(
+            parent_ref_id=None, allow_archived=False
+        )
+    ada = next(contact for contact in contacts if str(contact.name) == "Ada")
+
+    await world.execute(ContactArchiveUseCase, ContactArchiveArgs(ref_id=ada.ref_id))
+
+    async with world.uow() as uow:
+        other_after = await uow.get(ContactLinkRepository).load_optional_for_owner(
+            other
+        )
+    assert other_after is not None
+    assert other_after.contacts_ref_ids == other_link.contacts_ref_ids

@@ -60,3 +60,30 @@ async def test_another_user_cannot_archive_it(world: World) -> None:
         await world.execute(
             TagArchiveUseCase, TagArchiveArgs(ref_id=tag.ref_id), as_user=other_user
         )
+
+
+async def test_an_entity_without_the_tag_keeps_its_own(world: World) -> None:
+    """Its link is left as it is."""
+    tagged, other = await a_chore(world), await a_chore(world)
+    await world.execute(
+        TagLinkUpsertUseCase,
+        TagLinkUpsertArgs(owner=tagged, tag_names={TagName("home")}),
+    )
+    other_link = (
+        await world.execute(
+            TagLinkUpsertUseCase,
+            TagLinkUpsertArgs(owner=other, tag_names={TagName("work")}),
+        )
+    ).tag_link
+    async with world.uow() as uow:
+        tags = await uow.get_for(Tag).find_all_generic(
+            parent_ref_id=None, allow_archived=False
+        )
+    home = next(tag for tag in tags if str(tag.name) == "home")
+
+    await world.execute(TagArchiveUseCase, TagArchiveArgs(ref_id=home.ref_id))
+
+    async with world.uow() as uow:
+        other_after = await uow.get(TagLinkRepository).load_optional_for_owner(other)
+    assert other_after is not None
+    assert other_after.ref_ids == other_link.ref_ids

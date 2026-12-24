@@ -22,3 +22,10 @@ def test_construction_rejects_invalid() -> None:
         CountryCode("1A")
     with pytest.raises(InputValidationError):
         CountryCode("")
+
+
+def test_is_ordered_by_its_code() -> None:
+    """And is compared only with its own kind."""
+    assert CountryCode("FR") < CountryCode("GB")
+    with pytest.raises(Exception, match="Cannot compare"):
+        assert CountryCode("FR") < "GB"

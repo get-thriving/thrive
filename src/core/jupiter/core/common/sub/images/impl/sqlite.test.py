@@ -13,3 +13,8 @@ async def test_is_what_sqlite_storage_uses(sqlite_world: World) -> None:
 async def test_the_image_domain_is_loaded(sqlite_world: World) -> None:
     """The one the migrations made."""
     await repository_checks.the_image_domain_is_loaded(sqlite_world)
+
+
+async def test_an_archived_image_domain_is_not_loaded(sqlite_world: World) -> None:
+    """It is the one there is."""
+    await repository_checks.an_archived_image_domain_is_not_loaded(sqlite_world)

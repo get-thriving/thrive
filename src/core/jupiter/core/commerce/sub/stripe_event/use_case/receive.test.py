@@ -131,7 +131,7 @@ from jupiter.framework.realm.realm import EventStoreRealm
 from jupiter.framework.realm.standard import ModuleExplorerRealmCodecRegistry
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from pydantic_core import to_jsonable_python
-from sqlalchemy import MetaData, insert
+from sqlalchemy import MetaData, insert, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 PERIOD_END = Timestamp.from_unix_timestamp(1_802_592_000)
@@ -340,6 +340,14 @@ async def _mirror_world() -> AsyncIterator[_MirrorWorld]:
         license_domains = SqliteLicenseDomainRepository(registry, connection, metadata)
         licenses = SqliteLicenseRepository(registry, connection, metadata)
         await connection.run_sync(metadata.create_all)
+        # What keeps two deliveries of an event from both being noted, as the
+        # migration makes it.
+        await connection.execute(
+            text(
+                "CREATE UNIQUE INDEX ix_commerce_stripe_event_stripe_event_id "
+                "ON commerce_stripe_event (stripe_event_id)"
+            )
+        )
         # The one row the migration writes.
         await connection.execute(
             insert(domains._table).values(
@@ -818,3 +826,24 @@ def test_a_license_that_was_revoked_is_not_issued_again_by_a_later_reconcile() -
         assert len(await w.all_issued()) == 1
 
     run_in_commerce_world(scenario)
+
+
+def test_an_event_another_delivery_noted_meanwhile_is_a_duplicate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two deliveries raced, and the other one won."""
+
+    async def scenario() -> None:
+        async with _mirror_world() as w:
+            await w.receive("invoice_paid")
+
+            async def not_seen(self: object, event_id: object) -> None:
+                return None
+
+            monkeypatch.setattr(
+                SqliteStripeEventRepository, "find_by_stripe_event_id", not_seen
+            )
+
+            assert await w.receive("invoice_paid") == StripeWebhookOutcome.DUPLICATE
+
+    _run_mirror(scenario())
