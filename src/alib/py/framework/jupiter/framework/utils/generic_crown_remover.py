@@ -5,14 +5,10 @@ from typing import cast
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
-    ContainsAtMostOne,
     ContainsLink,
-    ContainsOne,
     CrownEntity,
     LeafSupportEntity,
-    OwnsAtMostOne,
     OwnsLink,
-    OwnsOne,
     RefsMany,
 )
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
@@ -65,14 +61,8 @@ async def generic_crown_remover(
                     **filters,
                 )
 
-                if isinstance(field, ContainsOne | OwnsOne):
-                    # Owned child may already be gone (e.g. clear_all removes
-                    # InboxTaskCollection before TodoDomain).
-                    if len(linked_entities) == 0:
-                        continue
-                elif isinstance(field, ContainsAtMostOne | OwnsAtMostOne):
-                    pass
-
+                # Even a child there is one of may be gone already, removed
+                # before the entity that holds it.
                 for linked_entity in linked_entities:
                     await _remover(linked_entity)
                 continue

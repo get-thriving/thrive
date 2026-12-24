@@ -280,9 +280,15 @@ def test_a_child_needs_a_parent_type_name() -> None:
 
 def test_a_link_filters_by_fields_the_target_has() -> None:
     """Links are checked when the domain is defined."""
-    link = ContainsMany(Book, shelf_ref_id=IsRefId(), genre=Genre.FICTION)
+    link = ContainsMany(
+        Book, shelf_ref_id=IsRefId(), genre=Genre.FICTION, isbn=Isbn("9780441013593")
+    )
 
-    assert link.filters == {"shelf_ref_id": IsRefId(), "genre": Genre.FICTION}
+    assert link.filters == {
+        "shelf_ref_id": IsRefId(),
+        "genre": Genre.FICTION,
+        "isbn": Isbn("9780441013593"),
+    }
 
 
 @pytest.mark.parametrize(

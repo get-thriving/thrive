@@ -34,6 +34,8 @@ from jupiter.framework.realm.standard import (
     ModuleExplorerRealmCodecRegistry,
     PrimitiveAtomicValueDatabaseDecoder,
     PrimitiveAtomicValueDatabaseEncoder,
+    _StandardCompositeValueDecoder,
+    _StandardCompositeValueEncoder,
     _StandardPrimitiveDatabaseDecoder,
     _UpdateActionEventStoreEncoder,
     _UpdateActionWebDecoder,
@@ -237,8 +239,21 @@ def test_a_composite_value_reads_from_json_text_in_the_database(
     assert codecs.db_decode(Dimensions, raw) == Dimensions(1, 2)
 
 
+def _nested(times: int) -> str:
+    text = json.dumps({"width_mm": 1, "height_mm": 2})
+    for _ in range(times):
+        text = json.dumps(text)
+    return text
+
+
+# Text in text is unwrapped a dozen times at most.
+_NESTED_TOO_DEEP = _nested(12)
+
+
 @pytest.mark.parametrize(
-    "raw", ["not json", "null", json.dumps([1, 2]), {"width_mm": 1}]
+    "raw",
+    ["not json", "null", json.dumps([1, 2]), {"width_mm": 1}, _NESTED_TOO_DEEP],
+    ids=["text", "null", "a-list", "missing-a-field", "nested-too-deep"],
 )
 def test_a_composite_value_refuses_what_is_not_one(
     codecs: RealmCodecRegistry, raw: RealmThing
@@ -1254,3 +1269,25 @@ def test_a_primitive_decoder_of_no_known_primitive_is_refused() -> None:
     """Only the primitives the registry registers are read."""
     with pytest.raises(Exception, match="Off the beaten codepath"):
         _StandardPrimitiveDatabaseDecoder(complex).decode(1)  # type: ignore[type-var]
+
+
+def test_a_codec_a_thing_defines_is_kept_over_the_standard_one(
+    codecs: ModuleExplorerRealmCodecRegistry,
+) -> None:
+    """The standard codec is added only for what has none."""
+    encoder = codecs.get_encoder(Dimensions, WebRealm)
+    decoder = codecs.get_decoder(Dimensions, WebRealm)
+
+    codecs._add_encoder_unless_custom(
+        Dimensions,
+        WebRealm,
+        _StandardCompositeValueEncoder(codecs, Dimensions, WebRealm),
+    )
+    codecs._add_decoder_unless_custom(
+        Dimensions,
+        WebRealm,
+        _StandardCompositeValueDecoder(codecs, Dimensions, WebRealm),
+    )
+
+    assert codecs.get_encoder(Dimensions, WebRealm) is encoder
+    assert codecs.get_decoder(Dimensions, WebRealm) is decoder

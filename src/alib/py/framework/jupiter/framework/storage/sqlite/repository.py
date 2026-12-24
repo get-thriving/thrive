@@ -34,6 +34,7 @@ from jupiter.framework.realm.realm import (
     RealmThing,
 )
 from jupiter.framework.record import Record
+from jupiter.framework.storage.archived_filter import archived_filter
 from jupiter.framework.storage.entity_table import entity_table
 from jupiter.framework.storage.repository import (
     EntityAlreadyExistsError,
@@ -107,7 +108,6 @@ class SqliteEntityRepository(SqliteRepository, abc.ABC, Generic[_EntityT]):
         *,
         entity_type: type[_EntityT] | None = None,
         table_name: str | None = None,
-        table: Table | None = None,
         already_exists_err_cls: type[Exception] = EntityAlreadyExistsError,
         not_found_err_cls: type[Exception] = EntityNotFoundError,
     ):
@@ -115,9 +115,7 @@ class SqliteEntityRepository(SqliteRepository, abc.ABC, Generic[_EntityT]):
         super().__init__(realm_codec_registry, connection, metadata)
         entity_type = self._infer_entity_class() if entity_type is None else entity_type
         the_table_name = table_name or inflection.underscore(entity_type.__name__)
-        the_table = table
-        if the_table is None:
-            the_table = metadata.tables.get(the_table_name)
+        the_table = metadata.tables.get(the_table_name)
         if the_table is None:
             the_table = SqliteEntityRepository._build_table_for_entity(
                 the_table_name, metadata, entity_type
@@ -263,23 +261,7 @@ class SqliteEntityRepository(SqliteRepository, abc.ABC, Generic[_EntityT]):
         query_stmt = select(self._table).where(
             self._table.c.ref_id == ref_id.as_int(),
         )
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, EnumValue):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
         result = (await self._connection.execute(query_stmt)).first()
         if result is None:
             raise self._not_found_err_cls(
@@ -353,23 +335,7 @@ class SqliteEntityRepository(SqliteRepository, abc.ABC, Generic[_EntityT]):
             query_stmt = query_stmt.where(
                 self._table.c[self._get_parent_field_name()] == parent_ref_id.as_int()
             )
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, EnumValue):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
         if filter_ref_ids is not None:
             query_stmt = query_stmt.where(
                 self._table.c.ref_id.in_([fi.as_int() for fi in filter_ref_ids])
@@ -409,23 +375,7 @@ class SqliteRootEntityRepository(
     ) -> list[_RootEntityT]:
         """Find all entities links matching some criteria."""
         query_stmt = select(self._table)
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, EnumValue):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
         if filter_ref_ids is not None:
             query_stmt = query_stmt.where(
                 self._table.c.ref_id.in_([ref_id.as_int() for ref_id in filter_ref_ids])
@@ -565,23 +515,7 @@ class SqliteCrownEntityRepository(
         query_stmt = select(self._table).where(
             self._table.c[self._get_parent_field_name()] == parent_ref_id.as_int()
         )
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, EnumValue):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
         if filter_ref_ids is not None:
             query_stmt = query_stmt.where(
                 self._table.c.ref_id.in_([fi.as_int() for fi in filter_ref_ids])
@@ -603,23 +537,7 @@ class SqliteCrownEntityRepository(
             query_stmt = query_stmt.where(
                 self._table.c[self._get_parent_field_name()] == parent_ref_id.as_int()
             )
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, EnumValue):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
 
         query_stmt = compile_query_relative_to(
             self._realm_codec_registry, query_stmt, self._table, kwargs

@@ -33,6 +33,7 @@ from jupiter.framework.use_case import (
     UseCase,
 )
 from jupiter.framework.use_case_io import UseCaseArgsBase, UseCaseResultBase
+from jupiter.framework.utils.type_args import first_type_args
 from jupiter.framework.value import (
     AtomicValue,
     CompositeValue,
@@ -179,11 +180,10 @@ class UseCaseCommand(
 
     @staticmethod
     def _infer_args_class(use_case: _UseCaseT) -> type[UseCaseArgsBase]:
-        for base in getattr(use_case.__class__, "__orig_bases__", ()):
-            args = get_args(base)
-            if len(args) > 0:
-                return cast(type[UseCaseArgsBase], args[0])
-        raise Exception("No args class found")
+        args = first_type_args(use_case.__class__)
+        if len(args) <= 0:
+            raise Exception("No args class found")
+        return cast(type[UseCaseArgsBase], args[0])
 
     @staticmethod
     def _build_parser_for_use_case_args(

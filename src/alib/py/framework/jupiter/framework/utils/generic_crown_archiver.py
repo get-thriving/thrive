@@ -5,12 +5,10 @@ from typing import TypeVar
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
-    ContainsAtMostOne,
     ContainsLink,
     ContainsOne,
     CrownEntity,
     LeafSupportEntity,
-    OwnsAtMostOne,
     OwnsLink,
     OwnsOne,
 )
@@ -51,13 +49,10 @@ async def generic_crown_archiver(
                 parent_ref_id=None, allow_archived=True, **field.get_for_entity(entity)
             )
 
-            if isinstance(field, ContainsOne | OwnsOne):
-                if len(linked_entities) == 0:
-                    raise EntityNotFoundError(
-                        f"Could not find {field.the_type.__name__} for {entity.__class__.__name__}"
-                    )
-            elif isinstance(field, ContainsAtMostOne | OwnsAtMostOne):
-                pass
+            if isinstance(field, ContainsOne | OwnsOne) and len(linked_entities) == 0:
+                raise EntityNotFoundError(
+                    f"Could not find {field.the_type.__name__} for {entity.__class__.__name__}"
+                )
 
             for linked_entity in linked_entities:
                 await _archiver(linked_entity)

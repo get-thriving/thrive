@@ -618,6 +618,9 @@ class CliAppForm(
                 self._console.print(postscript_panel)
 
             break
+        else:
+            # No command was named: say what there is.
+            parser.print_help()
 
     @property
     @abc.abstractmethod

@@ -254,9 +254,8 @@ class ModuleExplorerConceptRegistry(ConceptRegistry):
         for class_name, entity_cls in self._entities.items():
             for attr_value in entity_cls.__dict__.values():
                 if isinstance(attr_value, ContainsLink):
-                    child_name = attr_value.the_type.__name__
-                    if child_name in graph:
-                        graph[class_name].append(child_name)
+                    # Every target is a registered entity, as checked before.
+                    graph[class_name].append(attr_value.the_type.__name__)
         cycle = _find_cycle(graph)
         if cycle is not None:
             raise Exception(
@@ -269,9 +268,8 @@ class ModuleExplorerConceptRegistry(ConceptRegistry):
         for class_name, entity_cls in self._entities.items():
             for attr_value in entity_cls.__dict__.values():
                 if isinstance(attr_value, OwnsLink):
-                    child_name = attr_value.the_type.__name__
-                    if child_name in graph:
-                        graph[class_name].append(child_name)
+                    # Every target is a registered entity, as checked before.
+                    graph[class_name].append(attr_value.the_type.__name__)
         cycle = _find_cycle(graph)
         if cycle is not None:
             raise Exception(

@@ -48,8 +48,9 @@ class PostgresConnection(Connection):
 
     async def prepare(self) -> None:
         """Prepare the PostgreSQL storage."""
-        last_exc: BaseException | None = None
-        for attempt in range(1, _MAX_PREPARE_ATTEMPTS + 1):
+        attempt = 0
+        while True:
+            attempt += 1
             try:
                 # A connection with no transaction of its own: Alembic opens the
                 # one the migrations run in, and so can step out of it for what
@@ -81,14 +82,11 @@ class PostgresConnection(Connection):
                     await connection.run_sync(do_alembic_upgrade)
                 return
             except (sqlalchemy.exc.OperationalError, OSError, ConnectionError) as exc:
-                last_exc = exc
                 if attempt == _MAX_PREPARE_ATTEMPTS:
-                    break
+                    raise ConnectionPrepareError(
+                        "Failed to prepare PostgreSQL connection",
+                    ) from exc
                 await asyncio.sleep(_PREPARE_RETRY_DELAY_SECONDS)
-
-        raise ConnectionPrepareError(
-            "Failed to prepare PostgreSQL connection",
-        ) from last_exc
 
     async def dispose(self) -> None:
         """Close the PostgreSQL storage."""

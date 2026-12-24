@@ -116,3 +116,28 @@ async def test_an_entity_missing_what_it_must_own_cannot_be_archived(
                 book.ref_id,
                 ArchivalReason.CLOSED,
             )
+
+
+async def test_an_entity_not_safe_to_archive_stays_but_what_it_owns_goes(
+    sample_world: AnySampleWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It is not reported either."""
+    shelf = await sample_world.new_shelf()
+    book = await sample_world.new_book(shelf)
+    bookmark = await sample_world.new_bookmark(book)
+    monkeypatch.setattr(Book, "is_safe_to_archive", property(lambda _: False))
+    reporter = NoOpProgressReporter()
+
+    async with sample_world.uow() as uow:
+        await generic_crown_archiver(
+            sample_ctx(), uow, reporter, Book, book.ref_id, ArchivalReason.WORN_OUT
+        )
+
+    async with sample_world.uow() as uow:
+        kept = await uow.get_for(Book).load_by_id(book.ref_id, allow_archived=True)
+        archived_bookmark = await uow.get_for(Bookmark).load_by_id(
+            bookmark.ref_id, allow_archived=True
+        )
+    assert not kept.archived
+    assert archived_bookmark.archived
+    assert list(reporter.updated_entities) == []

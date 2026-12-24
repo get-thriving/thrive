@@ -187,11 +187,11 @@ class SqliteDomainUnitOfWork(DomainUnitOfWork):
                 TrunkEntityRepository[_TrunkEntityT],
                 repository,
             )
-        if issubclass(entity_type, CrownEntity):
-            return cast(
-                CrownEntityRepository[_CrownEntityT],
-                repository,
-            )
+        # What is left is a crown entity.
+        return cast(
+            CrownEntityRepository[_CrownEntityT],
+            repository,
+        )
 
     def get_for_record(
         self, record_type: type[_RecordT]

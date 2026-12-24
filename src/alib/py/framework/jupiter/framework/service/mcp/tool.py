@@ -12,8 +12,6 @@ from typing import (
     Generic,
     Optional,
     TypeVar,
-    get_args,
-    get_origin,
 )
 
 import attr
@@ -36,6 +34,7 @@ from jupiter.framework.service.rest.api_gateway_method import (
     _resolve_attrs_hints,
 )
 from jupiter.framework.service_properties import ServiceProperties
+from jupiter.framework.utils.type_args import type_args_given_to
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
@@ -285,12 +284,9 @@ class McpApiGatewayTool(
     @classmethod
     def unset_marker_type(cls) -> type[WebApiUnsetMarker]:  # type: ignore[explicit-any]
         """Extract the concrete ``_WebApiUnsetMarkerT`` from the class's Generic args."""
-        for klass in cls.__mro__:
-            for base in getattr(klass, "__orig_bases__", ()):
-                if get_origin(base) is McpApiGatewayTool:
-                    args = get_args(base)
-                    if len(args) > 4 and isinstance(args[4], type):
-                        return args[4]  # type: ignore[return-value]
+        args = type_args_given_to(cls, McpApiGatewayTool)
+        if len(args) > 4 and isinstance(args[4], type):
+            return args[4]  # type: ignore[return-value]
         raise TypeError(
             f"Cannot extract _WebApiUnsetMarkerT from {cls.__name__}; "
             "ensure the class parameterises McpApiGatewayTool with concrete types"
@@ -299,12 +295,9 @@ class McpApiGatewayTool(
     @classmethod
     def error_response_type(cls) -> type[WebApiClientErrorResponse]:  # type: ignore[explicit-any]
         """Extract the concrete ``_WebApiClientErrorResponseT`` from the class's Generic args."""
-        for klass in cls.__mro__:
-            for base in getattr(klass, "__orig_bases__", ()):
-                if get_origin(base) is McpApiGatewayTool:
-                    args = get_args(base)
-                    if len(args) > 5 and isinstance(args[5], type):
-                        return args[5]  # type: ignore[return-value]
+        args = type_args_given_to(cls, McpApiGatewayTool)
+        if len(args) > 5 and isinstance(args[5], type):
+            return args[5]  # type: ignore[return-value]
         raise TypeError(
             f"Cannot extract _WebApiClientErrorResponseT from {cls.__name__}; "
             "ensure the class parameterises McpApiGatewayTool with concrete types"

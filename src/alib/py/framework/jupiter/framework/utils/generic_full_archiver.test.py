@@ -176,3 +176,26 @@ async def test_a_root_containing_another_root_is_refused(
                 shelf.parent_ref_id,
                 ArchivalReason.CLOSED,
             )
+
+
+async def test_a_crown_not_safe_to_archive_stays(
+    sample_world: AnySampleWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What is around it is archived all the same."""
+    shelf = await sample_world.new_shelf()
+    library_ref_id = shelf.parent_ref_id
+    book = await sample_world.new_book(shelf)
+    monkeypatch.setattr(Book, "is_safe_to_archive", property(lambda _: False))
+
+    async with sample_world.uow() as uow:
+        await generic_full_archiver(
+            sample_ctx(), uow, Library, library_ref_id, ArchivalReason.CLOSED
+        )
+
+    async with sample_world.uow() as uow:
+        library = await uow.get_for(Library).load_by_id(
+            library_ref_id, allow_archived=True
+        )
+        kept = await uow.get_for(Book).load_by_id(book.ref_id, allow_archived=True)
+    assert library.archived
+    assert not kept.archived

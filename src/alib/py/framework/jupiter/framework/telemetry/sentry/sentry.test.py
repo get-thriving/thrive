@@ -934,6 +934,17 @@ def test_the_scrubber_takes_query_strings_out_of_a_trace() -> None:
     assert db_span["description"] == "SELECT name FROM t WHERE id = ?"
 
 
+def test_a_trace_whose_request_has_no_url_keeps_what_is_left() -> None:
+    """A websocket's or a background job's request may say no URL."""
+    scrubbed = _telemetry()._scrub_transaction(
+        cast(Any, {"type": "transaction", "request": {"method": "GET"}}),  # type: ignore[explicit-any]
+        {},
+    )
+
+    assert scrubbed is not None
+    assert scrubbed["request"] == {"method": "GET"}
+
+
 class _PlainSentryTelemetry(SentryTelemetry[GlobalProperties]):
     """A project that adds nothing to what the framework keeps out."""
 

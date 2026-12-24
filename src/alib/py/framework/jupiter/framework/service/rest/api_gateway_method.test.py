@@ -182,6 +182,33 @@ def test_a_call_with_no_hints_has_no_types() -> None:
     assert _extract_types_from_api_call(bare, Unset, ErrorResponse) == (None, None)
 
 
+def test_the_types_are_found_wherever_they_are_in_the_hints() -> None:
+    """The body's unset marker may come first; a result may be no union."""
+
+    async def unset_first(body: Unset | FindBooksArgs) -> ApiResponse[ShelfCounts]:
+        raise NotImplementedError
+
+    async def only_errors(  # type: ignore[empty-body]
+        body: FindBooksArgs,
+    ) -> ApiResponse[ErrorResponse]: ...
+
+    async def no_return(body: FindBooksArgs):  # type: ignore[no-untyped-def]
+        raise NotImplementedError
+
+    assert _extract_types_from_api_call(unset_first, Unset, ErrorResponse) == (
+        FindBooksArgs,
+        None,
+    )
+    assert _extract_types_from_api_call(only_errors, Unset, ErrorResponse) == (
+        None,
+        None,
+    )
+    assert _extract_types_from_api_call(no_return, Unset, ErrorResponse) == (
+        None,
+        None,
+    )
+
+
 def test_the_operation_is_named_for_the_calls_module_and_file() -> None:
     """Or an unknown file, for what has none."""
     assert _extract_operation_id_from_api_call(find_books) == (
@@ -684,6 +711,17 @@ def test_the_hints_see_the_models_of_the_package(
         shelf: "Shelf"  # type: ignore[name-defined]  # noqa: F821
 
     assert _resolve_attrs_hints(_UsesASibling) == {"shelf": Dimensions}
+
+
+def test_a_model_of_no_loaded_package_uses_only_its_own_names() -> None:
+    """There are no siblings to add."""
+
+    @attr.define
+    class _Alone:
+        __module__ = "_no_such_package.alone"
+        pages: int
+
+    assert _resolve_attrs_hints(_Alone) == {"pages": int}
 
 
 def test_hints_that_cannot_be_worked_out_are_none() -> None:

@@ -116,6 +116,16 @@ async def test_version_says_the_apps_version(
     assert cli.ledger.calls == []
 
 
+async def test_no_command_shows_the_help(
+    cli: SampleCli, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """And runs nothing."""
+    await _run(cli)
+
+    assert "sign-guestbook" in capsys.readouterr().out
+    assert cli.ledger.calls == []
+
+
 async def test_an_unknown_command_is_an_error_of_the_command_line(
     cli: SampleCli,
 ) -> None:

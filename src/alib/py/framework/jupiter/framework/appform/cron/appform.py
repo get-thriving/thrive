@@ -8,7 +8,7 @@ import time
 import types
 from collections.abc import Iterator
 from json import JSONDecodeError
-from typing import Any, Final, Generic, TypeVar
+from typing import Any, Final, Generic, TypeVar, assert_never
 
 import sentry_sdk.crons
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -325,3 +325,5 @@ class Cron(
                 finally:
                     loop.remove_signal_handler(signal.SIGUSR1)
                     scheduler.shutdown(wait=False)
+            case _:
+                assert_never(self._execution_mode)

@@ -419,53 +419,102 @@ def test_every_other_path_goes_to_the_web_app() -> None:
     ]
 
 
-def test_the_lifespan_starts_and_stops_both_apps() -> None:
-    """The server is told it started only once both have, and the same for stopping."""
-    events: list[str] = []
+def _lifespan_app(  # type: ignore[explicit-any]
+    name: str, events: list[str], fails_at: str | None = None
+) -> Any:
+    """An app that starts and stops, or fails to, as Starlette's do."""
 
-    def _lifespan_app(name: str) -> Any:  # type: ignore[explicit-any]
-        async def app(scope: Any, receive: Any, send: Any) -> None:  # type: ignore[explicit-any]
-            assert scope["type"] == "lifespan"
-            while True:
-                message = await receive()
-                if message["type"] == "lifespan.startup":
-                    events.append(f"{name} started")
-                    await send({"type": "lifespan.startup.complete"})
-                elif message["type"] == "lifespan.shutdown":
-                    events.append(f"{name} stopped")
-                    await send({"type": "lifespan.shutdown.complete"})
-                    return
+    async def app(scope: Any, receive: Any, send: Any) -> None:  # type: ignore[explicit-any]
+        assert scope["type"] == "lifespan"
+        while True:
+            message = await receive()
+            stage = message["type"].removeprefix("lifespan.")
+            if stage == fails_at:
+                await send({"type": f"{message['type']}.failed", "message": name})
+                raise RuntimeError(f"{name} failed")
+            events.append(f"{name} {stage}")
+            await send({"type": f"{message['type']}.complete"})
+            if stage == "shutdown":
+                return
 
-        return app
+    return app
+
+
+def _run_lifespan(  # type: ignore[explicit-any]
+    mcp_asgi_app: Any, fastapi_asgi_app: Any
+) -> list[dict[str, Any]]:
+    """What the server is told, over a start and a stop."""
 
     async def key_exchange(key: str) -> str | None:
         return None
 
     middleware = _McpKeyPathMiddleware(
-        mcp_asgi_app=_lifespan_app("mcp"),
-        fastapi_asgi_app=_lifespan_app("fastapi"),
+        mcp_asgi_app=mcp_asgi_app,
+        fastapi_asgi_app=fastapi_asgi_app,
         key_exchange_fn=key_exchange,
         auth_token_var=ContextVar("t", default=None),
         resource_metadata_url="",
     )
     to_server = iter([{"type": "lifespan.startup"}, {"type": "lifespan.shutdown"}])
-    to_runner: list[str] = []
+    to_runner: list[dict[str, Any]] = []  # type: ignore[explicit-any]
 
     async def receive() -> dict[str, Any]:  # type: ignore[explicit-any]
         return next(to_server)
 
     async def send(message: dict[str, Any]) -> None:  # type: ignore[explicit-any]
-        to_runner.append(message["type"])
+        to_runner.append(message)
 
     asyncio.run(middleware({"type": "lifespan"}, receive, send))
+    return to_runner
+
+
+def test_the_lifespan_starts_and_stops_both_apps() -> None:
+    """The server is told it started only once both have, and the same for stopping."""
+    events: list[str] = []
+
+    to_runner = _run_lifespan(
+        _lifespan_app("mcp", events), _lifespan_app("fastapi", events)
+    )
 
     assert sorted(events) == [
-        "fastapi started",
-        "fastapi stopped",
-        "mcp started",
-        "mcp stopped",
+        "fastapi shutdown",
+        "fastapi startup",
+        "mcp shutdown",
+        "mcp startup",
     ]
-    assert to_runner == ["lifespan.startup.complete", "lifespan.shutdown.complete"]
+    assert to_runner == [
+        {"type": "lifespan.startup.complete"},
+        {"type": "lifespan.shutdown.complete"},
+    ]
+
+
+def test_an_app_that_fails_to_start_stops_the_other_and_fails_the_start() -> None:
+    """The server hears of the failure and exits, rather than waiting for ever."""
+    events: list[str] = []
+
+    to_runner = _run_lifespan(
+        _lifespan_app("mcp", events, fails_at="startup"),
+        _lifespan_app("fastapi", events),
+    )
+
+    assert sorted(events) == ["fastapi shutdown", "fastapi startup"]
+    assert to_runner == [{"type": "lifespan.startup.failed", "message": "mcp"}]
+
+
+def test_an_app_that_fails_to_stop_fails_the_stop() -> None:
+    """The other still stops."""
+    events: list[str] = []
+
+    to_runner = _run_lifespan(
+        _lifespan_app("mcp", events),
+        _lifespan_app("fastapi", events, fails_at="shutdown"),
+    )
+
+    assert sorted(events) == ["fastapi startup", "mcp shutdown", "mcp startup"]
+    assert to_runner == [
+        {"type": "lifespan.startup.complete"},
+        {"type": "lifespan.shutdown.failed", "message": "fastapi"},
+    ]
 
 
 def test_the_service_is_healthy() -> None:

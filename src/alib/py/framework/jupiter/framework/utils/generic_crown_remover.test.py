@@ -198,3 +198,21 @@ async def test_what_is_gone_by_the_time_it_is_removed_is_skipped(
         "review": 0,
     }
     assert len(list(reporter.removed_entities)) == 3
+
+
+async def test_an_entity_not_safe_to_archive_stays_but_what_it_owns_goes(
+    sample_world: AnySampleWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It is neither removed nor reported."""
+    shelf = await sample_world.new_shelf()
+    book = await sample_world.new_book(shelf)
+    await sample_world.new_bookmark(book)
+    monkeypatch.setattr(Book, "is_safe_to_archive", property(lambda _: False))
+    reporter = NoOpProgressReporter()
+
+    async with sample_world.uow() as uow:
+        await generic_crown_remover(sample_ctx(), uow, reporter, Book, book.ref_id)
+
+    left = await sample_world.left()
+    assert (left["book"], left["bookmark"]) == (1, 0)
+    assert list(reporter.removed_entities) == []

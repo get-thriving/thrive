@@ -5,6 +5,7 @@ from itertools import count
 
 import pytest
 from jupiter.framework.base.entity_name import EntityName
+from jupiter.framework.concept import Concept
 from jupiter.framework.concepts.registry import ConceptNotFoundError
 from jupiter.framework.concepts.standard import ModuleExplorerConceptRegistry
 from jupiter.framework.entity import (
@@ -294,3 +295,19 @@ def test_an_entity_of_no_known_kind_contains_nothing() -> None:
         ModuleExplorerConceptRegistry.build_from_module_root(
             _module(_Root, _Leaf, _Odd)
         )
+
+
+def test_a_concept_of_no_known_kind_is_only_a_concept() -> None:
+    """It is found by name, but is no entity, record or value."""
+
+    class _Bare(Concept):
+        pass
+
+    registry = ModuleExplorerConceptRegistry.build_from_module_root(
+        _module(_Root, _Leaf, _Bare)
+    )
+
+    assert registry._concepts["_Bare"] is _Bare
+    assert "_Bare" not in registry._entities
+    assert "_Bare" not in registry._records
+    assert "_Bare" not in registry._values

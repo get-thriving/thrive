@@ -92,7 +92,6 @@ from jupiter.framework.telemetry.log_context import bind_log_context
 from jupiter.framework.time_provider import PerRequestTimeProvider
 from jupiter.framework.update_action import UpdateAction
 from jupiter.framework.use_case import (
-    BackgroundMutationUseCase,
     ContextBase,
     GuestMutationUseCase,
     GuestReadonlyUseCase,
@@ -749,10 +748,9 @@ class WebApiAppForm(
                     root_module=root_module,
                 )
             )
-        elif issubclass(use_case_type, BackgroundMutationUseCase):
-            # Handled by dedicated WebAPI cron processes (see src/webapi/*-do-all).
+        else:
+            # A background mutation, which a cron process of its own runs.
             return
-            # raise Exception(f"Unsupported use case type {use_case_type}")
 
     def _add_exception_handler(
         self,

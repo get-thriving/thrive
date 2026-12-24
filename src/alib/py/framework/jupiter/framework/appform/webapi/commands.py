@@ -11,7 +11,6 @@ from typing import (
     Mapping,
     TypeVar,
     cast,
-    get_args,
 )
 
 import inflection
@@ -33,6 +32,7 @@ from jupiter.framework.use_case import (
     UseCase,
 )
 from jupiter.framework.use_case_io import UseCaseArgsBase, UseCaseResultBase
+from jupiter.framework.utils.type_args import first_type_args
 
 _UseCaseT = TypeVar("_UseCaseT", bound=UseCase[Any, Any, Any, Any, Any, Any, Any])
 _GlobalPropertiesT = TypeVar("_GlobalPropertiesT", bound=GlobalProperties)
@@ -106,19 +106,17 @@ class UseCaseCommand(
 
     @staticmethod
     def _infer_args_class(use_case: _UseCaseT) -> type[UseCaseArgsBase]:
-        for base in getattr(use_case.__class__, "__orig_bases__", ()):
-            args = get_args(base)
-            if len(args) > 0:
-                return cast(type[UseCaseArgsBase], args[0])
-        raise Exception("No args class found")
+        args = first_type_args(use_case.__class__)
+        if len(args) <= 0:
+            raise Exception("No args class found")
+        return cast(type[UseCaseArgsBase], args[0])
 
     @staticmethod
     def _infer_result_class(use_case: _UseCaseT) -> type[UseCaseResultBase | None]:
-        for base in getattr(use_case.__class__, "__orig_bases__", ()):
-            args = get_args(base)
-            if len(args) > 1:
-                return cast(type[UseCaseResultBase | None], args[1])
-        raise Exception("No result class found")
+        args = first_type_args(use_case.__class__)
+        if len(args) <= 1:
+            raise Exception("No result class found")
+        return cast(type[UseCaseResultBase | None], args[1])
 
     def _build_http_name(self) -> str:
         return inflection.dasherize(
@@ -143,13 +141,11 @@ class UseCaseCommand(
             # the root module, that says a SLICE_TAG. They are all imported, as the
             # use case is.
             parts = self._use_case.__module__.split(".")
-            for end in range(len(parts), 0, -1):
-                pkg_name = ".".join(parts[:end])
-                pkg_mod = sys.modules[pkg_name]
+            root_depth = self._root_module.__name__.count(".") + 1
+            for end in range(len(parts), root_depth - 1, -1):
+                pkg_mod = sys.modules[".".join(parts[:end])]
                 if hasattr(pkg_mod, "SLICE_TAG"):
                     return pkg_mod
-                if pkg_name == self._root_module.__name__:
-                    break
             return None
 
         if (slice_pkg := _find_slice_pkg()) is not None:

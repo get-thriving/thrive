@@ -126,12 +126,13 @@ async def test_a_socket_registered_after_the_reporter_gets_its_updates() -> None
 
 
 async def test_unregistering_closes_the_socket() -> None:
-    """Nothing is sent after a client goes."""
+    """Nothing is sent after a client goes, and going twice is fine."""
     factory = WebsocketProgressReporterFactory()
     socket = _FakeWebSocket()
     await factory.register_socket(_socket(socket), "token")
     reporter = factory.new_reporter("token")
 
+    await factory.unregister_websocket("token")
     await factory.unregister_websocket("token")
     await factory.unregister_websocket("someone-else")
     await reporter.mark_created(a_book())
