@@ -18,25 +18,30 @@ framework's tests above do not depend on it: they run on both.
 It sets the Hypothesis profile: no deadline, since a test that goes through
 a real database can be slow on a busy machine, and its example database kept
 in pytest's cache directory, away from the code.
+
+The sample domain is imported only once a fixture runs: pytest loads this
+plugin before coverage starts, and a module imported then would count as never
+run.
 """
+
+from __future__ import annotations
 
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from hypothesis import HealthCheck, settings
 from hypothesis.database import DirectoryBasedExampleDatabase
 from jupiter.framework.testing.postgres_server import PostgresServer
-from jupiter.framework.testing.sample_world import (
-    AnySampleWorld,
-    PostgresSampleWorld,
-    SqliteSampleWorld,
-)
-from jupiter.framework.testing.sample_world import (
-    postgres_sample_world as make_postgres_sample_world,
-)
-from jupiter.framework.testing.sample_world import sample_world as make_sample_world
 from jupiter.framework.testing.storage_backend import BACKENDS, Backend
+
+if TYPE_CHECKING:
+    from jupiter.framework.testing.sample_world import (
+        AnySampleWorld,
+        PostgresSampleWorld,
+        SqliteSampleWorld,
+    )
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -83,6 +88,8 @@ def postgres_server() -> Iterator[PostgresServer]:
 @pytest.fixture()
 async def sqlite_sample_world(tmp_path: Path) -> AsyncIterator[SqliteSampleWorld]:
     """The framework's sample domain on a SQLite database of its own."""
+    from jupiter.framework.testing.sample_world import sample_world as make_sample_world
+
     async with make_sample_world(tmp_path) as world:
         yield world
 
@@ -92,6 +99,10 @@ async def postgres_sample_world(
     postgres_server: PostgresServer,
 ) -> AsyncIterator[PostgresSampleWorld]:
     """The framework's sample domain on a Postgres database of its own."""
+    from jupiter.framework.testing.sample_world import (
+        postgres_sample_world as make_postgres_sample_world,
+    )
+
     async with make_postgres_sample_world(postgres_server) as world:
         yield world
 
@@ -101,6 +112,11 @@ async def sample_world(
     request: pytest.FixtureRequest, tmp_path: Path
 ) -> AsyncIterator[AnySampleWorld]:
     """The framework's sample domain on SQLite, and again on Postgres."""
+    from jupiter.framework.testing.sample_world import (
+        postgres_sample_world as make_postgres_sample_world,
+    )
+    from jupiter.framework.testing.sample_world import sample_world as make_sample_world
+
     if request.param == "sqlite":
         async with make_sample_world(tmp_path) as world:
             yield world

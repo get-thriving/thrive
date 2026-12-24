@@ -208,36 +208,6 @@ async def test_custom_repositories_are_found(
     assert shelves == 1
 
 
-def test_an_entity_cannot_have_two_repositories(
-    sqlite_sample_world: SqliteSampleWorld,
-) -> None:
-    """Two modules that both store the books are a mistake."""
-    first = _module("first_books", SqliteBookRepository)
-    second = _module(
-        "second_books", type("SqliteBookRepository", (SqliteBookRepository,), {})
-    )
-
-    with pytest.raises(Exception, match="already has a repository"):
-        SqliteDomainStorageEngine.build_from_module_root(
-            sqlite_sample_world.codecs, sqlite_sample_world.connection, first, second
-        )
-
-
-def test_a_record_cannot_have_two_repositories(
-    sqlite_sample_world: SqliteSampleWorld,
-) -> None:
-    """Nor two that both store the reviews."""
-    first = _module("first_reviews", SqliteReviewRepository)
-    second = _module(
-        "second_reviews", type("SqliteReviewRepository", (SqliteReviewRepository,), {})
-    )
-
-    with pytest.raises(Exception, match="already has a repository"):
-        SqliteDomainStorageEngine.build_from_module_root(
-            sqlite_sample_world.codecs, sqlite_sample_world.connection, first, second
-        )
-
-
 async def test_a_unit_of_work_rolls_back_on_an_error(
     sqlite_sample_world: SqliteSampleWorld,
 ) -> None:

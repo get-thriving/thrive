@@ -45,6 +45,18 @@ def test_only_in_realm_limits_a_thing_to_those_realms() -> None:
     assert not allowed_in_realm(_OnlyOnScreen, DatabaseRealm)
 
 
+def test_realms_set_some_other_way_than_by_only_in_realm_are_refused() -> None:
+    """The list of realms is the decorator's to set."""
+
+    class _Mangled:
+        pass
+
+    setattr(_Mangled, "__allowed_realms", WebRealm)
+
+    with pytest.raises(Exception, match="Invalid realms check"):
+        allowed_in_realm(_Mangled, WebRealm)  # type: ignore[type-var]
+
+
 def test_a_decoder_does_not_treat_a_missing_field_as_none() -> None:
     """Only decoders that say so forgive missing fields."""
 

@@ -1,5 +1,6 @@
 """Tests for the events table of the SQLite storage."""
 
+import dataclasses
 from collections.abc import AsyncIterator
 
 import pytest
@@ -19,6 +20,7 @@ from jupiter.framework.testing.sample.archival_reason import ArchivalReason
 from jupiter.framework.testing.sample.book import Book
 from jupiter.framework.testing.sample.book_name import BookName
 from jupiter.framework.testing.sample.genre import Genre
+from jupiter.framework.testing.sample.isbn import Isbn
 from jupiter.framework.testing.sample.library import Library
 from jupiter.framework.testing.sample.shelf import Shelf
 from jupiter.framework.testing.sample_builders import a_book
@@ -199,7 +201,7 @@ async def test_a_removed_entity_leaves_a_tombstone(
 async def test_an_optional_frame_arg_is_encoded_by_its_value(
     sqlite_sample_world: SqliteSampleWorld, conn: AsyncConnection, event_table: Table
 ) -> None:
-    """`Isbn | None` has no encoder of its own, so the value's class is used."""
+    """The declared type, `Isbn | None`, and the value's own both encode it."""
     book = a_book("1", genre=Genre.SCIENCE)
 
     await upsert_events(sqlite_sample_world.codecs, conn, event_table, book)
@@ -235,3 +237,30 @@ async def test_the_same_change_to_entities_of_different_types_keeps_both(
             sqlite_sample_world.codecs, conn, event_table, entity_type, EntityId("1")
         )
         assert [e.kind for e in events] == [EventKind.ARCHIVE, EventKind.CREATE]
+
+
+async def test_a_frame_arg_whose_declared_type_has_no_encoder_uses_its_value(
+    sqlite_sample_world: SqliteSampleWorld, conn: AsyncConnection, event_table: Table
+) -> None:
+    """A value declared as no type the registry knows is encoded as what it is."""
+    book = a_book("1")
+    (created,) = book.events
+    vague = dataclasses.replace(
+        created, frame_args={"isbn": (Isbn("9780441013593"), _Unknown)}  # type: ignore[dict-item]
+    )
+
+    await upsert_events(
+        sqlite_sample_world.codecs,
+        conn,
+        event_table,
+        dataclasses.replace(book, events=[vague]),
+    )
+
+    (found,) = await find_entity_events_by_timestamp_desc(
+        sqlite_sample_world.codecs, conn, event_table, "Book", EntityId("1")
+    )
+    assert '"isbn": "9780441013593"' in found.data
+
+
+class _Unknown:
+    """A type the registry has no encoder for."""

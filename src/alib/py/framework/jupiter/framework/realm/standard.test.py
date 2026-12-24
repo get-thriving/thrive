@@ -3,14 +3,15 @@
 import dataclasses
 import json
 import types
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from itertools import count
-from typing import ForwardRef
+from typing import ForwardRef, Generic, TypeVar, cast
 
 import pytest
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_name import NOT_USED_NAME, EntityName
 from jupiter.framework.base.timestamp import Timestamp
+from jupiter.framework.concept import Concept
 from jupiter.framework.entity import Entity
 from jupiter.framework.errors import MultiInputValidationError
 from jupiter.framework.realm.realm import (
@@ -20,6 +21,7 @@ from jupiter.framework.realm.realm import (
     DecoderNotFoundError,
     EncoderNotFoundError,
     EventStoreRealm,
+    Realm,
     RealmCodecRegistry,
     RealmDecoder,
     RealmDecodingError,
@@ -32,6 +34,9 @@ from jupiter.framework.realm.standard import (
     ModuleExplorerRealmCodecRegistry,
     PrimitiveAtomicValueDatabaseDecoder,
     PrimitiveAtomicValueDatabaseEncoder,
+    _StandardPrimitiveDatabaseDecoder,
+    _UpdateActionEventStoreEncoder,
+    _UpdateActionWebDecoder,
 )
 from jupiter.framework.testing import sample
 from jupiter.framework.testing.sample.book import Book
@@ -41,8 +46,13 @@ from jupiter.framework.testing.sample.catalogue_entry import CatalogueEntry
 from jupiter.framework.testing.sample.dimensions import Dimensions
 from jupiter.framework.testing.sample.display import Display
 from jupiter.framework.testing.sample.genre import Genre
-from jupiter.framework.testing.sample.isbn import Isbn
+from jupiter.framework.testing.sample.isbn import (
+    Isbn,
+    IsbnDatabaseDecoder,
+    IsbnDatabaseEncoder,
+)
 from jupiter.framework.testing.sample.library import Library
+from jupiter.framework.testing.sample.library_card import LibraryCard
 from jupiter.framework.testing.sample.rename_book import RenameBookArgs
 from jupiter.framework.testing.sample.review import Review
 from jupiter.framework.testing.sample.room import Room
@@ -53,7 +63,14 @@ from jupiter.framework.testing.sample.shelve_book import (
 )
 from jupiter.framework.testing.sample_context import sample_ctx
 from jupiter.framework.update_action import UpdateAction
-from jupiter.framework.value import AtomicValue, CompositeValue, value
+from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
+from jupiter.framework.value import (
+    AtomicValue,
+    CompositeValue,
+    EnumValue,
+    Value,
+    value,
+)
 from pendulum.date import Date
 from pendulum.datetime import DateTime
 
@@ -591,7 +608,7 @@ def test_registered_types_are_found_by_base_type(codecs: RealmCodecRegistry) -> 
     """The entities of the sample, and only those."""
     found = set(codecs.get_all_registered_types(Entity, DatabaseRealm))
 
-    assert found == {Library, Shelf, Book, Bookmark, Room, Display}
+    assert found == {Library, LibraryCard, Shelf, Book, Bookmark, Room, Display}
     assert BookName in set(codecs.get_all_registered_types(EntityName, DatabaseRealm))
 
 
@@ -698,6 +715,98 @@ def test_primitive_atomic_value_codecs_take_their_type_from_the_class() -> None:
 
 
 @value
+class _Flag(AtomicValue[bool]):
+    """A yes or no."""
+
+    the_flag: bool
+
+
+@value
+class _Weight(AtomicValue[float]):
+    """A weight, in grams."""
+
+    the_weight: float
+
+
+@value
+class _Label(AtomicValue[str]):
+    """Some text."""
+
+    the_label: str
+
+
+@value
+class _Day(AtomicValue[Date]):
+    """A day."""
+
+    the_day: Date
+
+
+@value
+class _Moment(AtomicValue[DateTime]):
+    """A moment."""
+
+    the_moment: DateTime
+
+
+@value
+class _Plain(AtomicValue[datetime]):
+    """A moment of the standard library, which the helpers do not read."""
+
+    the_moment: datetime
+
+
+class _FlagDecoder(PrimitiveAtomicValueDatabaseDecoder[_Flag]):
+    """Reads nothing: it overrides none of the conversions."""
+
+
+class _WeightDecoder(PrimitiveAtomicValueDatabaseDecoder[_Weight]):
+    """Reads nothing: it overrides none of the conversions."""
+
+
+class _LabelDecoder(PrimitiveAtomicValueDatabaseDecoder[_Label]):
+    """Reads nothing: it overrides none of the conversions."""
+
+
+class _DayDecoder(PrimitiveAtomicValueDatabaseDecoder[_Day]):
+    """Reads nothing: it overrides none of the conversions."""
+
+
+class _MomentDecoder(PrimitiveAtomicValueDatabaseDecoder[_Moment]):
+    """Reads nothing: it overrides none of the conversions."""
+
+
+class _PlainDecoder(PrimitiveAtomicValueDatabaseDecoder[_Plain]):
+    """Reads nothing: it overrides none of the conversions."""
+
+
+class _NoPagesDecoder(PrimitiveAtomicValueDatabaseDecoder[_Pages]):
+    """Reads nothing: it overrides none of the conversions."""
+
+
+@pytest.mark.parametrize(
+    ("decoder", "raw"),
+    [
+        (_FlagDecoder(), True),
+        (_NoPagesDecoder(), 3),
+        (_WeightDecoder(), 2.5),
+        (_LabelDecoder(), "x"),
+        (_DayDecoder(), Date(2026, 6, 15)),
+        (_MomentDecoder(), DateTime(2026, 6, 15, 9, 0)),
+        (_PlainDecoder(), datetime(2026, 6, 15, 9, 0, tzinfo=UTC)),
+    ],
+    ids=["bool", "int", "float", "str", "date", "datetime", "stdlib-datetime"],
+)
+def test_a_primitive_decoder_reads_only_the_conversion_it_overrides(
+    decoder: PrimitiveAtomicValueDatabaseDecoder[AtomicValue[object]],  # type: ignore[type-var]
+    raw: RealmThing,
+) -> None:
+    """Each primitive goes to its own conversion, which a decoder must give."""
+    with pytest.raises(Exception, match="Off the beaten codepath"):
+        decoder.decode(raw)
+
+
+@value
 class _Shelving(CompositeValue):
     """A value whose codecs need the registry to encode their parts."""
 
@@ -734,3 +843,414 @@ def test_explicit_codecs_get_the_registry_they_are_built_in() -> None:
     assert registry.db_encode(_Shelving(Isbn(_ISBN))) == _ISBN
     assert registry.db_decode(_Shelving, _ISBN) == _Shelving(Isbn(_ISBN))
     assert dataclasses.is_dataclass(_Shelving)
+
+
+# The less common shapes of what the realms hand over
+
+
+def test_web_update_actions_can_leave_a_field_alone(
+    codecs: RealmCodecRegistry,
+) -> None:
+    """should_change false is no change, whatever else is there."""
+    args = codecs.get_decoder(RenameBookArgs, WebRealm).decode(
+        {
+            "ref_id": "3",
+            "name": {"should_change": False, "value": "ignored"},
+            "isbn": {"should_change": False},
+        }
+    )
+
+    assert not args.name.should_change
+    assert not args.isbn.should_change
+
+
+def test_web_args_say_which_field_fails_validation(
+    codecs: RealmCodecRegistry,
+) -> None:
+    """A value its type refuses is an input validation error, by its field."""
+    with pytest.raises(MultiInputValidationError) as raised:
+        codecs.get_decoder(ShelveBookArgs, WebRealm).decode(
+            {"name": "", "genre": "fiction", "pages": 1, "keywords": []}
+        )
+
+    assert set(raised.value.errors) == {"name"}
+
+
+@pytest.mark.parametrize("realm", [CliRealm, WebRealm])
+def test_args_must_be_an_object(
+    codecs: RealmCodecRegistry, realm: type[CliRealm] | type[WebRealm]
+) -> None:
+    """Not a list, nor a plain value."""
+    with pytest.raises(RealmDecodingError, match="dictonary object"):
+        codecs.get_decoder(ShelveBookArgs, realm).decode(["Dune"])
+
+
+def test_a_record_must_be_an_object(codecs: RealmCodecRegistry) -> None:
+    """A row of a record is a mapping of its columns."""
+    with pytest.raises(RealmDecodingError, match="dictonary object"):
+        codecs.get_decoder(Review, DatabaseRealm).decode("a review")
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ('["a", "b"]', ["a", "b"]),
+        ('"a"', ["a"]),
+        ("not json", ["not json"]),
+        ("a", ["a"]),
+        (["a"], ["a"]),
+        (7, [7]),
+    ],
+    ids=["json-list", "json-scalar", "not-json", "plain-text", "a-list", "a-number"],
+)
+def test_lists_and_sets_read_from_json_text_a_list_or_one_item(
+    codecs: RealmCodecRegistry, raw: RealmThing, expected: list[object]
+) -> None:
+    """What a column or a form gives is made a list, and a set the same."""
+    item_type = int if expected == [7] else str
+
+    as_list = codecs.get_decoder(list[item_type], DatabaseRealm).decode(raw)  # type: ignore[valid-type]
+    as_set = codecs.get_decoder(set[item_type], DatabaseRealm).decode(raw)  # type: ignore[valid-type]
+
+    assert as_list == expected
+    assert as_set == set(expected)
+
+
+def test_a_dict_key_must_encode_to_text_or_a_number(
+    codecs: RealmCodecRegistry,
+) -> None:
+    """JSON keys can be nothing else."""
+    encoder = codecs.get_encoder(dict[Dimensions, int], DatabaseRealm)  # type: ignore[type-var]
+
+    with pytest.raises(RealmDecodingError, match="to be a string"):
+        encoder.encode({Dimensions(1, 2): 3})
+
+
+def test_a_union_none_of_whose_types_encode_the_value_is_refused(
+    codecs: RealmCodecRegistry,
+) -> None:
+    """Each type is tried in turn."""
+    encoder = codecs.get_encoder(BookName | Isbn, DatabaseRealm)  # type: ignore[arg-type]
+
+    with pytest.raises(RealmDecodingError, match="Could not encode value"):
+        encoder.encode(Dimensions(1, 2))  # type: ignore[arg-type]
+
+
+def test_a_union_without_none_needs_its_field(codecs: RealmCodecRegistry) -> None:
+    """Only a union with None takes a missing field as None."""
+    with_none = codecs.get_decoder(Isbn | None, DatabaseRealm)  # type: ignore[arg-type]
+    without = codecs.get_decoder(BookName | Isbn, DatabaseRealm)  # type: ignore[arg-type]
+
+    assert with_none.treat_missing_as_none
+    assert not without.treat_missing_as_none
+
+
+def test_floats_read_from_ints(codecs: RealmCodecRegistry) -> None:
+    """A whole number from the database is a float all the same."""
+    decoder = codecs.get_decoder(float, DatabaseRealm)
+
+    assert decoder.decode(2.5) == 2.5
+    assert decoder.decode(2) == 2.0
+    assert isinstance(decoder.decode(2), float)
+
+
+def test_a_composite_reads_from_a_mapping_and_from_bytes(
+    codecs: RealmCodecRegistry,
+) -> None:
+    """Drivers give rows as mappings, and JSON as bytes."""
+    decoder = codecs.get_decoder(Dimensions, DatabaseRealm)
+
+    assert decoder.decode(
+        types.MappingProxyType({"width_mm": 1, "height_mm": 2})  # type: ignore[arg-type]
+    ) == Dimensions(1, 2)
+    assert decoder.decode(b'{"width_mm": 1, "height_mm": 2}') == Dimensions(1, 2)  # type: ignore[arg-type]
+
+
+# Exploring modules: what is skipped, what is refused
+
+
+@only_in_realm(WebRealm)
+@value
+class _WebWord(AtomicValue[str]):
+    """A word only the web sees."""
+
+    the_word: str
+
+
+@only_in_realm(WebRealm)
+@value
+class _WebNote(CompositeValue):
+    """A note only the web sees."""
+
+    the_note: str
+
+
+@only_in_realm(WebRealm)
+class _WebColour(EnumValue):
+    """A colour only the web sees."""
+
+    RED = "red"
+
+
+@only_in_realm(WebRealm)
+class _WebLibrary(Library):
+    """A library only the web sees."""
+
+
+@only_in_realm(WebRealm)
+class _WebReview(Review):
+    """A review only the web sees."""
+
+
+@only_in_realm(WebRealm)
+class _WebShelveBookArgs(ShelveBookArgs):
+    """Args only the web gives."""
+
+
+@only_in_realm(CliRealm)
+class _CliShelveBookResult(ShelveBookResult):
+    """A result only the command line shows."""
+
+
+def test_things_kept_out_of_a_realm_get_no_codecs_for_it() -> None:
+    """Nor does a value kept out of the database need its codecs."""
+    registry = ModuleExplorerRealmCodecRegistry.build_from_module_root(
+        _module(
+            _WebWord,
+            _WebColour,
+            _WebLibrary,
+            _WebReview,
+            _WebShelveBookArgs,
+            _CliShelveBookResult,
+        )
+    )
+
+    for thing in [_WebWord, _WebColour, _WebLibrary, _WebReview]:
+        with pytest.raises(EncoderNotFoundError):
+            registry.get_encoder(thing, DatabaseRealm)  # type: ignore[type-var]
+    with pytest.raises(DecoderNotFoundError):
+        registry.get_decoder(_WebShelveBookArgs, CliRealm)
+    with pytest.raises(EncoderNotFoundError):
+        registry.get_encoder(_CliShelveBookResult, WebRealm)
+
+
+def test_registered_types_are_found_only_in_their_realms(
+    codecs: RealmCodecRegistry,
+) -> None:
+    """And by their decoders, for those that are only read in a realm."""
+    registry = ModuleExplorerRealmCodecRegistry.build_from_module_root(
+        _module(_WebWord, _WebNote)
+    )
+
+    in_the_database = set(registry.get_all_registered_types(Value, DatabaseRealm))
+    on_the_web = set(registry.get_all_registered_types(Value, WebRealm))
+
+    assert {_WebWord, _WebNote}.isdisjoint(in_the_database)
+    assert _WebNote in on_the_web
+    assert set(codecs.get_all_registered_types(UseCaseArgsBase, CliRealm)) == {
+        RenameBookArgs,
+        ShelveBookArgs,
+    }
+
+
+def test_an_atomic_value_needs_a_database_decoder_as_well() -> None:
+    """Writing it is not enough."""
+    with pytest.raises(DecoderNotFoundError, match="No decoder"):
+        ModuleExplorerRealmCodecRegistry.build_from_module_root(
+            _module(_Pages, _PagesDatabaseEncoder)
+        )
+
+
+def test_two_decoders_for_one_thing_in_one_realm_are_refused() -> None:
+    """Which one would be used is not up to the order of a module."""
+    with pytest.raises(Exception, match="Duplicate decoder"):
+        ModuleExplorerRealmCodecRegistry.build_from_module_root(
+            _module(
+                _Pages,
+                _PagesDatabaseEncoder,
+                _PagesDatabaseDecoder,
+                _another(_PagesDatabaseDecoder),
+            )
+        )
+
+
+def _another(cls: type) -> type:
+    """A subclass of the class, with nothing more to it."""
+    return type(f"Another{cls.__name__}", (cls,), {"__module__": __name__})
+
+
+_RealmT = TypeVar("_RealmT", bound=Realm)
+_ConceptT = TypeVar("_ConceptT", bound=Concept)
+
+
+class _MostlyIsbnEncoder(RealmEncoder[Isbn, _RealmT], Generic[_RealmT]):
+    """Encodes an ISBN for whichever realm a subclass names."""
+
+    def encode(self, value: Isbn) -> RealmThing:
+        """The digits, with a mark."""
+        return f"isbn:{value.the_isbn}"
+
+
+class _MostlyIsbnDecoder(RealmDecoder[Isbn, _RealmT], Generic[_RealmT]):
+    """Decodes an ISBN for whichever realm a subclass names."""
+
+    def decode(self, value: RealmThing) -> Isbn:
+        """The digits."""
+        return Isbn(str(value))
+
+
+class _CliIsbnEncoder(_MostlyIsbnEncoder[CliRealm]):
+    """The realm is in this class, the concept in its base."""
+
+
+class _ForDatabaseDecoder(RealmDecoder[_ConceptT, DatabaseRealm], Generic[_ConceptT]):
+    """Decodes anything for the database, as a subclass says."""
+
+    def decode(self, value: RealmThing) -> _ConceptT:
+        """The value read as an ISBN."""
+        return cast(_ConceptT, Isbn(str(value).removeprefix("isbn:")))
+
+
+class _Mixin:
+    """A plain base, which says nothing of concepts or realms."""
+
+
+class _IsbnDatabaseDecoder(_Mixin, _ForDatabaseDecoder[Isbn]):
+    """The concept is in this class, the realm in its base."""
+
+
+def test_codecs_name_their_concept_and_realm_through_their_bases() -> None:
+    """However deep in the bases each is."""
+    registry = ModuleExplorerRealmCodecRegistry.build_from_module_root(
+        _module(
+            _MostlyIsbnEncoder,
+            _CliIsbnEncoder,
+            _ForDatabaseDecoder,
+            _IsbnDatabaseDecoder,
+        )
+    )
+
+    assert registry.get_encoder(Isbn, CliRealm).encode(Isbn(_ISBN)) == f"isbn:{_ISBN}"
+    assert registry.get_decoder(Isbn, DatabaseRealm).decode(f"isbn:{_ISBN}") == Isbn(
+        _ISBN
+    )
+
+
+@pytest.mark.parametrize(
+    ("codec", "match"),
+    [
+        (
+            type("_Vague", (RealmEncoder,), {"__module__": __name__}),
+            "concept class from encoder",
+        ),
+        (
+            type("_Vague", (RealmDecoder,), {"__module__": __name__}),
+            "concept class from decoder",
+        ),
+        (
+            type("_NoRealm", (_MostlyIsbnEncoder,), {"__module__": __name__}),
+            "realm class from encoder",
+        ),
+        (
+            type("_NoRealm", (_MostlyIsbnDecoder,), {"__module__": __name__}),
+            "realm class from decoder",
+        ),
+    ],
+    ids=[
+        "encoder-of-nothing",
+        "decoder-of-nothing",
+        "encoder-of-no-realm",
+        "decoder-of-no-realm",
+    ],
+)
+def test_a_codec_that_names_no_concept_or_realm_is_refused(
+    codec: type, match: str
+) -> None:
+    """The registry cannot tell what it is for."""
+    module = types.ModuleType(f"realm_standard_test_{next(_module_names)}")
+    codec.__module__ = module.__name__
+    setattr(module, codec.__name__, codec)
+
+    with pytest.raises(Exception, match=match):
+        ModuleExplorerRealmCodecRegistry.build_from_module_root(module)
+
+
+def test_codecs_imported_into_a_module_are_not_its_own() -> None:
+    """Nor are the registry's own."""
+    module = types.ModuleType(f"realm_standard_test_{next(_module_names)}")
+    for codec in [
+        IsbnDatabaseEncoder,
+        IsbnDatabaseDecoder,
+        _UpdateActionEventStoreEncoder,
+        _UpdateActionWebDecoder,
+    ]:
+        setattr(module, codec.__name__, codec)
+
+    registry = ModuleExplorerRealmCodecRegistry.build_from_module_root(module)
+
+    with pytest.raises(EncoderNotFoundError):
+        registry.get_encoder(Isbn, DatabaseRealm)
+    with pytest.raises(DecoderNotFoundError):
+        registry.get_decoder(Isbn, DatabaseRealm)
+
+
+def test_a_name_of_the_root_type_finds_its_codecs(codecs: RealmCodecRegistry) -> None:
+    """A recursive field is coded as its root."""
+    encoder: RealmEncoder[Dimensions, DatabaseRealm] = codecs.get_encoder(
+        ForwardRef("Dimensions"), DatabaseRealm, Dimensions
+    )
+    decoder: RealmDecoder[Dimensions, DatabaseRealm] = codecs.get_decoder(
+        ForwardRef("Dimensions"), DatabaseRealm, Dimensions
+    )
+
+    decoded = decoder.decode(encoder.encode(Dimensions(1, 2)))
+
+    assert decoded == Dimensions(1, 2)
+
+
+def test_a_thing_with_no_decoder_in_any_realm_is_refused(
+    codecs: RealmCodecRegistry,
+) -> None:
+    """Not even one for the database to fall back on."""
+
+    @value
+    class _Unseen(CompositeValue):
+        the_value: str
+
+    with pytest.raises(DecoderNotFoundError, match="Could not find decoder"):
+        codecs.get_decoder(_Unseen, WebRealm)
+
+
+def test_an_update_of_a_named_type_is_not_read_from_the_web(
+    codecs: RealmCodecRegistry,
+) -> None:
+    """Only a real type can be changed to."""
+    decoder = codecs.get_decoder(
+        UpdateAction["Book"], WebRealm, Book  # type: ignore[type-var]
+    )
+
+    with pytest.raises(Exception, match="Off the beaten codepath"):
+        decoder.decode({"should_change": True, "value": "x"})
+
+
+@use_case_args
+class _VirtualArgs(UseCaseArgsBase):
+    """Args with a field only named, as `from __future__ import annotations` makes."""
+
+    name: "BookName"
+
+
+def test_args_with_a_field_only_named_are_not_read_from_the_web() -> None:
+    """The registry cannot tell the field's type."""
+    registry = ModuleExplorerRealmCodecRegistry.build_from_module_root(
+        _module(_VirtualArgs)
+    )
+
+    with pytest.raises(RealmDecodingError, match="virtual field"):
+        registry.get_decoder(_VirtualArgs, WebRealm).decode({"name": "Dune"})
+
+
+def test_a_primitive_decoder_of_no_known_primitive_is_refused() -> None:
+    """Only the primitives the registry registers are read."""
+    with pytest.raises(Exception, match="Off the beaten codepath"):
+        _StandardPrimitiveDatabaseDecoder(complex).decode(1)  # type: ignore[type-var]

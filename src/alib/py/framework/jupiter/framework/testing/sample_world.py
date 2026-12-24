@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Generic, TypeVar
 
 import inflection
+from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_name import EntityName
 from jupiter.framework.realm.standard import ModuleExplorerRealmCodecRegistry
 from jupiter.framework.storage.postgres import events as postgres_events
@@ -38,6 +39,7 @@ from jupiter.framework.testing.sample.bookmark import Bookmark
 from jupiter.framework.testing.sample.display import Display
 from jupiter.framework.testing.sample.genre import Genre
 from jupiter.framework.testing.sample.library import Library
+from jupiter.framework.testing.sample.library_card import LibraryCard
 from jupiter.framework.testing.sample.review import Review
 from jupiter.framework.testing.sample.room import Room
 from jupiter.framework.testing.sample.shelf import Shelf
@@ -79,6 +81,15 @@ class SampleWorld(Generic[_ConnectionT, _StorageEngineT]):
             )
             return await uow.get_for(Shelf).create(
                 Shelf.new_shelf(sample_ctx(), library.ref_id)
+            )
+
+    async def new_library_card(
+        self, library_ref_id: EntityId, number: int
+    ) -> LibraryCard:
+        """The card of a library, saved."""
+        async with self.uow() as uow:
+            return await uow.get_for(LibraryCard).create(
+                LibraryCard.new_library_card(sample_ctx(), library_ref_id, number)
             )
 
     async def new_book(
@@ -158,7 +169,7 @@ AnySampleWorld = SqliteSampleWorld | PostgresSampleWorld
 def sample_metadata(backend: Backend = "sqlite") -> MetaData:
     """The tables of the sample domain, as a backend's repositories build them."""
     metadata = MetaData()
-    for entity_type in [Library, Shelf, Book, Bookmark, Room, Display]:
+    for entity_type in [Library, LibraryCard, Shelf, Book, Bookmark, Room, Display]:
         name = inflection.underscore(entity_type.__name__)
         if backend == "sqlite":
             SqliteEntityRepository._build_table_for_entity(name, metadata, entity_type)
@@ -168,6 +179,10 @@ def sample_metadata(backend: Backend = "sqlite") -> MetaData:
             )
     book_table = metadata.tables["book"]
     book_table.append_constraint(UniqueConstraint("shelf_ref_id", "name"))
+    # One card for each library.
+    metadata.tables["library_card"].append_constraint(
+        UniqueConstraint("library_ref_id")
+    )
     if backend == "sqlite":
         sqlite_events.build_event_table(book_table, metadata)
         build_review_table(metadata)

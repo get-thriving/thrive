@@ -1824,8 +1824,6 @@ class ModuleExplorerRealmCodecRegistry(RealmCodecRegistry):
                             DatabaseRealm,
                             EntityNameDatabaseEncoder(atomic_value_type),
                         )
-                    elif registry._has_encoder(atomic_value_type, DatabaseRealm):
-                        continue
                     else:
                         raise EncoderNotFoundError(
                             f"No encoder for {atomic_value_type}"
@@ -1838,8 +1836,6 @@ class ModuleExplorerRealmCodecRegistry(RealmCodecRegistry):
                             DatabaseRealm,
                             EntityNameDatabaseDecoder(atomic_value_type),
                         )
-                    elif registry._has_decoder(atomic_value_type, DatabaseRealm):
-                        continue
                     else:
                         raise DecoderNotFoundError(
                             f"No decoder for {atomic_value_type}"
@@ -2348,24 +2344,22 @@ class ModuleExplorerRealmCodecRegistry(RealmCodecRegistry):
         self, encoder_type: type[RealmEncoder[Concept, Realm]]
     ) -> RealmEncoder[Concept, Realm]:
         new_encoder = encoder_type()
-        for name in new_encoder.__class__.__dict__:
-            if name != "_realm_codec_registry":
-                continue
-            codec_registry_ref = getattr(new_encoder, name)
-            if codec_registry_ref is not PROVIDE_VIA_REGISTRY:
-                continue
-            setattr(new_encoder, name, self)
+        if (
+            new_encoder.__class__.__dict__.get("_realm_codec_registry")
+            is PROVIDE_VIA_REGISTRY
+        ):
+            # Not every encoder declares the attribute, so it is set by name.
+            setattr(new_encoder, "_realm_codec_registry", self)  # noqa: B010
         return new_encoder
 
     def _build_decoder(
         self, decoder_type: type[RealmDecoder[Concept, Realm]]
     ) -> RealmDecoder[Concept, Realm]:
         new_decoder = decoder_type()
-        for name in new_decoder.__class__.__dict__:
-            if name != "_realm_codec_registry":
-                continue
-            codec_registry_ref = getattr(new_decoder, name)
-            if codec_registry_ref is not PROVIDE_VIA_REGISTRY:
-                continue
-            setattr(new_decoder, name, self)
+        if (
+            new_decoder.__class__.__dict__.get("_realm_codec_registry")
+            is PROVIDE_VIA_REGISTRY
+        ):
+            # Not every decoder declares the attribute, so it is set by name.
+            setattr(new_decoder, "_realm_codec_registry", self)  # noqa: B010
         return new_decoder

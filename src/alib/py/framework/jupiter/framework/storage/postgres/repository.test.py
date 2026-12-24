@@ -1,11 +1,18 @@
 """Tests for the Postgres repositories of entities."""
 
+import dataclasses
+from typing import Generic, TypeVar
+
 import pytest
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.timestamp import Timestamp
-from jupiter.framework.entity import RootEntity, entity
+from jupiter.framework.entity import ParentLink, RootEntity
 from jupiter.framework.event import EventKind
-from jupiter.framework.storage.postgres.repository import PostgresEntityRepository
+from jupiter.framework.storage.postgres.repository import (
+    PostgresEntityRepository,
+    PostgresRootEntityRepository,
+    PostgresStubEntityRepository,
+)
 from jupiter.framework.storage.repository import (
     EntityAlreadyExistsError,
     EntityNotFoundError,
@@ -15,13 +22,16 @@ from jupiter.framework.testing.sample.book_name import BookName
 from jupiter.framework.testing.sample.genre import Genre
 from jupiter.framework.testing.sample.isbn import Isbn
 from jupiter.framework.testing.sample.library import Library
+from jupiter.framework.testing.sample.library_card import LibraryCard
 from jupiter.framework.testing.sample.shelf import Shelf
 from jupiter.framework.testing.sample_builders import a_book
 from jupiter.framework.testing.sample_context import sample_ctx
-from jupiter.framework.testing.sample_world import PostgresSampleWorld
+from jupiter.framework.testing.sample_world import PostgresSampleWorld, sample_metadata
 from jupiter.framework.update_action import UpdateAction
 from jupiter.framework.value import EnumValue, enum_value
 from sqlalchemy import MetaData
+
+_RootT = TypeVar("_RootT", bound=RootEntity)
 
 _LATER = Timestamp.from_components(2026, 6, 16, 9, 0)
 
@@ -370,8 +380,9 @@ async def test_creation_and_changes_are_kept_as_events(
         assert isinstance(repo, PostgresEntityRepository)
         rows = (
             await repo._connection.execute(
-                repo._event_table.select()
-                .where(repo._event_table.c.entity_type == "Book")
+                repo._event_table.select().where(
+                    repo._event_table.c.entity_type == "Book"
+                )
                 # Postgres gives rows back in no order unless asked for one.
                 .order_by(repo._event_table.c.entity_version)
             )
@@ -383,40 +394,113 @@ async def test_creation_and_changes_are_kept_as_events(
     ]
 
 
-def test_a_table_is_built_from_an_entitys_fields() -> None:
-    """Each kind of field gets a column of its kind, and the parent a foreign key."""
-    metadata = MetaData()
+async def test_a_stub_is_found_changed_and_removed_by_its_parent(
+    postgres_sample_world: PostgresSampleWorld,
+) -> None:
+    """There is at most one card per library."""
+    shelf = await postgres_sample_world.new_shelf()
+    library_ref_id = shelf.parent_ref_id
+    card = await postgres_sample_world.new_library_card(library_ref_id, 7)
 
-    table = PostgresEntityRepository._build_table_for_entity("book", metadata, Book)
-
-    columns = {c.name: c for c in table.columns}
-    assert set(columns) >= {
-        "ref_id",
-        "version",
-        "archived",
-        "archival_reason",
-        "shelf_ref_id",
-        "name",
-        "genre",
-        "isbn",
-        "pages",
-        "dimensions",
-    }
-    assert columns["isbn"].nullable
-    assert not columns["pages"].nullable
-    assert [fk.target_fullname for fk in columns["shelf_ref_id"].foreign_keys] == [
-        "shelf.ref_id"
-    ]
-
-
-def test_a_table_cannot_be_built_for_an_unsupported_field() -> None:
-    """A field the storage does not know how to keep is refused."""
-
-    @entity
-    class _Strange(RootEntity):
-        thing: complex
-
-    with pytest.raises(Exception, match="Unsupported field type"):
-        PostgresEntityRepository._build_table_for_entity(
-            "strange", MetaData(), _Strange
+    async with postgres_sample_world.uow() as uow:
+        assert await uow.get_for(LibraryCard).load_by_parent(library_ref_id) == card
+        renumbered = await uow.get_for(LibraryCard).save(
+            card.renumber(sample_ctx(_LATER), 8)
         )
+    async with postgres_sample_world.uow() as uow:
+        loaded = await uow.get_for(LibraryCard).load_by_parent(library_ref_id)
+        removed = await uow.get_for(LibraryCard).remove_by_parent(
+            sample_ctx(_LATER), library_ref_id
+        )
+
+    assert loaded == renumbered
+    assert loaded.number == 8
+    assert removed == renumbered
+    async with postgres_sample_world.uow() as uow:
+        with pytest.raises(EntityNotFoundError, match="parent id"):
+            await uow.get_for(LibraryCard).load_by_parent(library_ref_id)
+        with pytest.raises(EntityNotFoundError, match="parent id"):
+            await uow.get_for(LibraryCard).remove_by_parent(
+                sample_ctx(_LATER), library_ref_id
+            )
+
+
+async def test_an_entity_with_no_name_already_there_is_refused(
+    postgres_sample_world: PostgresSampleWorld,
+) -> None:
+    """A second card for a library, made or moved there, breaks a constraint."""
+    first = await postgres_sample_world.new_shelf("Ana")
+    second = await postgres_sample_world.new_shelf("Bo")
+    await postgres_sample_world.new_library_card(first.parent_ref_id, 1)
+    other = await postgres_sample_world.new_library_card(second.parent_ref_id, 2)
+
+    async with postgres_sample_world.uow() as uow:
+        with pytest.raises(
+            EntityAlreadyExistsError, match="Entity of type LibraryCard already exists"
+        ):
+            await uow.get_for(LibraryCard).create(
+                LibraryCard.new_library_card(sample_ctx(), first.parent_ref_id, 3)
+            )
+        with pytest.raises(
+            EntityAlreadyExistsError, match="Entity of type LibraryCard already exists"
+        ):
+            await uow.get_for(LibraryCard).save(
+                dataclasses.replace(
+                    other.renumber(sample_ctx(_LATER), 4),
+                    library=ParentLink(first.parent_ref_id),
+                )
+            )
+
+
+async def test_a_repository_builds_the_table_its_metadata_lacks(
+    postgres_sample_world: PostgresSampleWorld,
+) -> None:
+    """From the entity's fields, the same as the one in the database."""
+    shelf = await postgres_sample_world.new_shelf("Ana")
+
+    async with postgres_sample_world.connection.sql_engine.begin() as connection:
+        libraries = PostgresRootEntityRepository(
+            postgres_sample_world.codecs, connection, MetaData(), entity_type=Library
+        )
+        library = await libraries.load_by_id(shelf.parent_ref_id)
+
+    assert library.owner == "Ana"
+
+
+class _PostgresLibraries(PostgresRootEntityRepository[Library]):
+    """The libraries, by a repository that names its entity in its bases."""
+
+
+class _PostgresSomething(PostgresRootEntityRepository[_RootT], Generic[_RootT]):
+    """A repository of no entity in particular."""
+
+
+async def test_a_repository_knows_its_entity_from_its_bases(
+    postgres_sample_world: PostgresSampleWorld,
+) -> None:
+    """Or says it cannot tell, when they name none."""
+    async with postgres_sample_world.connection.sql_engine.begin() as connection:
+        libraries = _PostgresLibraries(
+            postgres_sample_world.codecs, connection, MetaData()
+        )
+        with pytest.raises(Exception, match="Could not infer the entity"):
+            _PostgresSomething(postgres_sample_world.codecs, connection, MetaData())
+
+    assert libraries._entity_type is Library
+
+
+async def test_an_entity_with_no_parent_cannot_be_found_by_its_parent(
+    postgres_sample_world: PostgresSampleWorld,
+) -> None:
+    """A stub's repository asked of a root entity."""
+    shelf = await postgres_sample_world.new_shelf()
+
+    async with postgres_sample_world.connection.sql_engine.begin() as connection:
+        libraries = PostgresStubEntityRepository(  # type: ignore[type-var]
+            postgres_sample_world.codecs,
+            connection,
+            sample_metadata("postgres"),
+            entity_type=Library,  # type: ignore[arg-type]
+        )
+        with pytest.raises(Exception, match="missing parent field for class Library"):
+            await libraries.load_by_parent(shelf.parent_ref_id)
