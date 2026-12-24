@@ -512,13 +512,14 @@ class TimePlanLoadService:
                 a.target.ref_id for a in activities if a.is_target_big_plan
             }
             # Also load parent big plans of target inbox tasks — the UI
-            # inherits feasability from those parents.
-            if target_inbox_tasks is not None:
-                target_big_plan_ref_ids.update(
-                    it.owner.ref_id
-                    for it in target_inbox_tasks
-                    if it.owner.the_type == NamedEntityTag.BIG_PLAN.value
-                )
+            # inherits feasability from those parents. They are loaded with
+            # the targets.
+            assert target_inbox_tasks is not None
+            target_big_plan_ref_ids.update(
+                it.owner.ref_id
+                for it in target_inbox_tasks
+                if it.owner.the_type == NamedEntityTag.BIG_PLAN.value
+            )
             return list(
                 await uow.get_for(BigPlan).find_all_generic(
                     parent_ref_id=None,

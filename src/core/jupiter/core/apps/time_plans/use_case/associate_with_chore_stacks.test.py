@@ -30,6 +30,7 @@ from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,
 )
 from jupiter.core.common.sub.access.testing.builders import another_user, invite
+from jupiter.core.common.sub.inbox_tasks.testing.builders import store_chore_task
 from jupiter.core.testing.world import World
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
@@ -106,3 +107,30 @@ async def test_a_stack_one_never_saw_is_refused(world: World) -> None:
         await _associate(world, adas_plan.ref_id, bobs.ref_id, as_user=bob)
 
     assert await activities_of(world, bobs_plan) == []
+
+
+async def test_a_task_outside_the_plan_is_left_out_of_it(world: World) -> None:
+    """Due after the week of the plan."""
+    plan = await a_time_plan(world)
+    chore = await a_chore(world)
+    stack = await a_chore_stack(world, "Saturday cleaning", chore)
+    later = await store_chore_task(
+        world, chore.ref_id, at=world.time.get_current_time()
+    )
+
+    await _associate(world, plan.ref_id, stack.ref_id)
+
+    targets = [a.target.ref_id for a in await activities_of(world, plan)]
+    assert later.ref_id not in targets
+
+
+async def test_a_stack_with_no_chores_is_planned_alone(world: World) -> None:
+    """There is nothing of it to make tasks for."""
+    plan = await a_time_plan(world)
+    stack = await a_chore_stack(world, "Saturday cleaning")
+
+    await _associate(world, plan.ref_id, stack.ref_id)
+
+    assert [a.target for a in await activities_of(world, plan)] == [
+        chore_stack_link(stack)
+    ]

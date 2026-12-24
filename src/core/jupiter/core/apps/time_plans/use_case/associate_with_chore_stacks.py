@@ -110,8 +110,8 @@ class TimePlanAssociateWithChoreStacksUseCase(
         )
         chores_by_stack_ref_id: dict[EntityId, list[Chore]] = {}
         for chore in member_chores:
-            if chore.stack_ref_id is None:
-                continue
+            # Found by their stack, so they have one.
+            assert chore.stack_ref_id is not None
             chores_by_stack_ref_id.setdefault(chore.stack_ref_id, []).append(chore)
 
         new_time_plan_activities = []

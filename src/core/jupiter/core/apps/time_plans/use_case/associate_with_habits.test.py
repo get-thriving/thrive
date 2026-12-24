@@ -25,9 +25,12 @@ from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,
 )
 from jupiter.core.common.sub.access.testing.builders import another_user, invite
+from jupiter.core.common.sub.inbox_tasks.root import InboxTask
+from jupiter.core.common.sub.inbox_tasks.testing.builders import store_habit_task
 from jupiter.core.testing.world import World
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
+from jupiter.framework.update_action import UpdateAction
 
 
 async def _associate(
@@ -122,3 +125,42 @@ async def test_a_habit_one_reads_is_planned_one_never_saw_is_not(
     assert not any(
         a.target == habit_link(private) for a in await activities_of(world, bobs_plan)
     )
+
+
+async def test_a_task_outside_the_plan_is_left_out_of_it(world: World) -> None:
+    """Due after the week of the plan."""
+    plan = await a_time_plan(world)
+    habit = await a_habit(world)
+    later = await store_habit_task(
+        world, habit.ref_id, at=world.time.get_current_time()
+    )
+
+    await _associate(world, plan.ref_id, habit.ref_id)
+
+    targets = [a.target.ref_id for a in await activities_of(world, plan)]
+    assert later.ref_id not in targets
+
+
+async def test_a_task_without_dates_is_left_out_of_the_plan(world: World) -> None:
+    """Its dates were taken off it: it is in no interval."""
+    plan = await a_time_plan(world)
+    habit = await a_habit(world)
+    task = await store_habit_task(world, habit.ref_id, at=world.time.get_current_time())
+    async with world.uow() as uow:
+        await uow.get_for(InboxTask).save(
+            task.update(
+                world.domain_context(),
+                name=UpdateAction.do_nothing(),
+                status=UpdateAction.do_nothing(),
+                is_key=UpdateAction.do_nothing(),
+                actionable_date=UpdateAction.do_nothing(),
+                due_date=UpdateAction.change_to(None),
+                eisen=UpdateAction.do_nothing(),
+                difficulty=UpdateAction.do_nothing(),
+            )
+        )
+
+    await _associate(world, plan.ref_id, habit.ref_id)
+
+    targets = [a.target.ref_id for a in await activities_of(world, plan)]
+    assert task.ref_id not in targets

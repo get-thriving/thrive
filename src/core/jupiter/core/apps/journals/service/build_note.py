@@ -61,18 +61,16 @@ def _sort_questions(
 
 
 def _aspect_path(aspect: Aspect, aspects_by_ref_id: dict[EntityId, Aspect]) -> str:
-    """Build an aspect path from the top level down, skipping the synthetic root."""
+    """Build an aspect path from the top level down, skipping the synthetic root.
+
+    The tree is walked down from the root through live aspects, so it has each
+    of their parents.
+    """
     parts: list[str] = []
-    current: Aspect | None = aspect
-    visited: set[EntityId] = set()
-    while current is not None:
-        if current.ref_id in visited:
-            break
-        visited.add(current.ref_id)
-        if current.parent_aspect_ref_id is None:
-            break
+    current = aspect
+    while current.parent_aspect_ref_id is not None:
         parts.append(str(current.name))
-        current = aspects_by_ref_id.get(current.parent_aspect_ref_id)
+        current = aspects_by_ref_id[current.parent_aspect_ref_id]
     return " / ".join(reversed(parts))
 
 
@@ -81,28 +79,17 @@ def _goal_path(
     aspects_by_ref_id: dict[EntityId, Aspect],
     goals_by_ref_id: dict[EntityId, Goal],
 ) -> str:
-    """Build a goal path as Aspect / Parent / Goal."""
-    aspect = aspects_by_ref_id.get(goal.aspect_ref_id)
-    aspect_path = (
-        _aspect_path(aspect, aspects_by_ref_id) if aspect is not None else None
-    )
+    """Build a goal path as Aspect / Parent / Goal.
 
-    goal_parts: list[str] = []
-    current: Goal | None = goal
-    visited: set[EntityId] = set()
-    while current is not None:
-        if current.ref_id in visited:
-            break
-        visited.add(current.ref_id)
+    The tree has each goal's parents and aspect, which is not the root one.
+    """
+    goal_parts = [str(goal.name)]
+    current = goal
+    while current.parent_goal_ref_id is not None:
+        current = goals_by_ref_id[current.parent_goal_ref_id]
         goal_parts.append(str(current.name))
-        if current.parent_goal_ref_id is None:
-            break
-        current = goals_by_ref_id.get(current.parent_goal_ref_id)
-    goal_path = " / ".join(reversed(goal_parts))
-
-    if aspect_path:
-        return f"{aspect_path} / {goal_path}"
-    return goal_path
+    aspect_path = _aspect_path(aspects_by_ref_id[goal.aspect_ref_id], aspects_by_ref_id)
+    return " / ".join([aspect_path, *reversed(goal_parts)])
 
 
 def _aspect_heading(aspect: Aspect, aspects_by_ref_id: dict[EntityId, Aspect]) -> str:

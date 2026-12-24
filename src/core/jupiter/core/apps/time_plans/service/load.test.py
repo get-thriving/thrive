@@ -1,6 +1,8 @@
 """Tests for the service that loads a time plan and what hangs off it."""
 
 import pytest
+from jupiter.core.apps.big_plans.status import BigPlanStatus
+from jupiter.core.apps.big_plans.testing.builders import put_in_status
 from jupiter.core.apps.chores.testing.builders import (
     a_chore,
     a_chore_stack,
@@ -13,7 +15,7 @@ from jupiter.core.apps.habits.testing.builders import (
     plan_habit_stacks,
     plan_habits,
 )
-from jupiter.core.apps.life_plan.testing.builders import a_chapter, an_aspect
+from jupiter.core.apps.life_plan.testing.builders import a_chapter, a_goal, an_aspect
 from jupiter.core.apps.time_plans.root import TimePlan
 from jupiter.core.apps.time_plans.service.load import (
     TimePlanLoadResult,
@@ -38,7 +40,7 @@ from jupiter.core.apps.time_plans.use_case.change_time_config import (
     TimePlanChangeTimeConfigArgs,
     TimePlanChangeTimeConfigUseCase,
 )
-from jupiter.core.apps.todo.testing.builders import a_todo, todo_link
+from jupiter.core.apps.todo.testing.builders import a_todo, plan_todos, todo_link
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.testing.builders import another_user, invite
@@ -141,7 +143,14 @@ async def test_its_tags_life_plan_links_publish_and_access_come_along(
     assert without_publish.publish_entity is None
 
 
-async def _link_chapter(world: World, plan: TimePlan, chapter_ref_id: EntityId) -> None:
+async def _link_chapter(
+    world: World,
+    plan: TimePlan,
+    chapter_ref_id: EntityId,
+    *,
+    aspect_ref_ids: list[EntityId] | None = None,
+    goal_ref_ids: list[EntityId] | None = None,
+) -> None:
     await world.execute(
         TimePlanChangeTimeConfigUseCase,
         TimePlanChangeTimeConfigArgs(
@@ -149,10 +158,38 @@ async def _link_chapter(world: World, plan: TimePlan, chapter_ref_id: EntityId) 
             right_now=UpdateAction.do_nothing(),
             period=UpdateAction.do_nothing(),
             chapter_ref_ids=UpdateAction.change_to([chapter_ref_id]),
-            aspect_ref_ids=UpdateAction.do_nothing(),
-            goal_ref_ids=UpdateAction.do_nothing(),
+            aspect_ref_ids=(
+                UpdateAction.change_to(aspect_ref_ids)
+                if aspect_ref_ids is not None
+                else UpdateAction.do_nothing()
+            ),
+            goal_ref_ids=(
+                UpdateAction.change_to(goal_ref_ids)
+                if goal_ref_ids is not None
+                else UpdateAction.do_nothing()
+            ),
         ),
     )
+
+
+async def test_the_aspects_and_goals_it_is_for_come_along(world: World) -> None:
+    """Each once."""
+    aspect = await an_aspect(world, "Health")
+    chapter = await a_chapter(world, aspect)
+    goal = await a_goal(world, aspect)
+    plan = await a_time_plan(world)
+    await _link_chapter(
+        world,
+        plan,
+        chapter.ref_id,
+        aspect_ref_ids=[aspect.ref_id],
+        goal_ref_ids=[goal.ref_id],
+    )
+
+    result = await _load(world, plan)
+
+    assert [a.ref_id for a in result.aspects] == [aspect.ref_id]
+    assert [g.ref_id for g in result.goals] == [goal.ref_id]
 
 
 async def test_the_life_plan_links_need_the_life_plan(world: World) -> None:
@@ -348,3 +385,39 @@ async def test_a_shared_plan_is_shown_as_it_is_in_its_owners_workspace(
     assert result.owner.ref_id == world.user_ref_id
     assert result.access_status is not None
     assert result.access_status.access_level == AccessLevel.READER
+
+
+async def test_a_todo_planned_with_its_task_has_the_task_once(world: World) -> None:
+    """The task is a target of its own, and of the todo."""
+    plan = await a_time_plan(world)
+    todo = await a_todo(world, "Call the bank")
+    await plan_inbox_tasks(world, plan, todo.new_inbox_task.ref_id)
+    await plan_todos(world, plan.ref_id, todo.new_todo_task)
+
+    result = await _load(world, plan, include_targets=True)
+
+    assert [it.ref_id for it in result.target_inbox_tasks or []] == [
+        todo.new_inbox_task.ref_id
+    ]
+
+
+async def test_a_big_plan_done_in_the_period_outside_the_plan_comes_along(
+    world: World,
+) -> None:
+    """With its stats, next to those of the plan's own."""
+    plan = await a_time_plan(world)
+    in_plan = await a_big_plan(world)
+    outside = await put_in_status(world, await a_big_plan(world), BigPlanStatus.DONE)
+    await plan_big_plans(world, plan, in_plan.ref_id)
+
+    result = await _load(
+        world, plan, include_targets=True, include_completed_nontarget=True
+    )
+
+    assert [bp.ref_id for bp in result.completed_nontarget_big_plans or []] == [
+        outside.ref_id
+    ]
+    assert {s.big_plan.ref_id for s in result.big_plan_stats or []} == {
+        in_plan.ref_id,
+        outside.ref_id,
+    }
