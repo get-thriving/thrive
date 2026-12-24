@@ -1,15 +1,17 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   TimePlanActivityFeasability,
   TimePlanActivityKind,
 } from "@jupiter/webapi-client";
 
+import { aTimePlan } from "#/core/apps/time_plans/testing/time-plan";
 import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { expectPost } from "#/core/testing/route-cases";
-import {
+import { renderWithProviders } from "#/core/testing/render";
+import AddChoreStackToPlans, {
   action,
   loader,
 } from "#/core/apps/time_plans/routes/time-plans/add-chore-stack-to-plans";
@@ -98,5 +100,25 @@ describe("the page that adds a chore stack to time plans", () => {
         }),
       ),
     ).toMatchObject({ theType: "some-error-no-data" });
+  });
+});
+
+describe("the page", () => {
+  it("shows the plans to add it to, and goes back to it", async () => {
+    renderWithProviders(<AddChoreStackToPlans />, {
+      path: PATH,
+      loader: () => ({
+        timePlans: [
+          { time_plan: aTimePlan("1", { name: "This week" as never }) },
+        ],
+        timePlanActivities: [],
+      }),
+    });
+
+    expect(await screen.findByText("Active Time Plans")).toBeTruthy();
+    expect(screen.getAllByText("This week")).toHaveLength(2);
+    expect(
+      screen.getByRole("link", { name: "Close" }).getAttribute("href"),
+    ).toBe("/app/workspace/apps/chores/stacks/5");
   });
 });

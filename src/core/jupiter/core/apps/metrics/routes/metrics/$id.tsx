@@ -165,9 +165,6 @@ export async function action({ request, params }: LoaderFunctionArgs) {
 
         return redirect(`/app/workspace/apps/metrics/${id}`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 400 });
     }
   } catch (error) {
     return handleActionApiError(error);

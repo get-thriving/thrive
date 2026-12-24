@@ -81,9 +81,6 @@ export async function action({ request }: ActionFunctionArgs) {
           },
         });
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 400 });
     }
   } catch (error) {
     return handleActionApiError(error);

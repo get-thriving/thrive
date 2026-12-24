@@ -168,9 +168,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
           `/app/workspace/apps/docs/${form.parent_dir_ref_id}/doc/${docId}`,
         );
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 400 });
     }
   } catch (error) {
     return handleActionApiError(error);

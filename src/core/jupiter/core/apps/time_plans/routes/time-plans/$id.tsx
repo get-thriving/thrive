@@ -543,9 +543,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
         // Stays on the page: the way the plan is looked at is in its URL.
         return noErrorNoData();
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 400 });
     }
   } catch (error) {
     return handleActionApiError(error);

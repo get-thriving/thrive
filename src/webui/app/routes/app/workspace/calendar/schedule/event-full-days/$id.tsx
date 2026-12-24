@@ -228,9 +228,6 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
           `/app/workspace/calendar/schedule/event-full-days/${id}?${url.searchParams}`,
         );
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 400 });
     }
   } catch (error) {
     return handleActionApiError(error);

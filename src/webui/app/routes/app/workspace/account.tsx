@@ -290,9 +290,6 @@ export async function action({ request }: ActionFunctionArgs) {
 
         return redirectDocument(`/app/lifecycle/init/local/create-user`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 400 });
     }
   } catch (error) {
     return handleActionApiError(error);

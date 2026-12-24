@@ -174,9 +174,6 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
         });
         break;
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 400 });
     }
 
     return redirect(

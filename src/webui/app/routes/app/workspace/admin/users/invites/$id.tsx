@@ -94,9 +94,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
         await apiClient.admin.adminRevokeInvite({ ref_id: id });
         return redirect(`/app/workspace/admin/users/invites/${id}`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 400 });
     }
   } catch (error) {
     return handleActionApiError(error);

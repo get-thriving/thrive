@@ -28,7 +28,7 @@ type StubRoute = Parameters<typeof createRoutesStub>[0][number];
 export interface RenderOptions {
   // What `TopLevelInfoContext` gives, on top of `makeTopLevelInfo()`.
   topLevelInfo?: Partial<TopLevelInfo>;
-  // The address the component is shown at.
+  // The address the component is shown at, with a query if the page reads one.
   path?: string;
   // What the page's own loader gives (`useLoaderData`), for rendering a whole
   // route module. With one, the page shows once the loader is done, so look
@@ -78,7 +78,7 @@ export function renderWithProviders(
   const path = options.path ?? "/";
   const pages: StubRoute[] = [
     {
-      path,
+      path: path.split("?")[0],
       loader: options.loader,
       action: options.action,
       Component: () => (

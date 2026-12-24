@@ -25,7 +25,9 @@ export function actionArgs(
   form: Record<string, string | string[]>,
   params: Record<string, string> = {},
 ): ActionFunctionArgs {
-  const body = new FormData();
+  // URL-encoded, as a browser posts a form with no file, so that an empty
+  // field is posted in every test environment (happy-dom's FormData drops one).
+  const body = new URLSearchParams();
   for (const [name, value] of Object.entries(form)) {
     for (const each of Array.isArray(value) ? value : [value]) {
       body.append(name, each);

@@ -179,9 +179,6 @@ export async function action({ request }: ActionFunctionArgs) {
         await apiClient.journals.journalRegen({});
         return redirect(`/app/workspace/apps/journals/settings`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 400 });
     }
   } catch (error) {
     return handleActionApiError(error);
