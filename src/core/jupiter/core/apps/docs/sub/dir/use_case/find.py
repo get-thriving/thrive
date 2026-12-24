@@ -1,7 +1,5 @@
 """Use case for finding all directories in the workspace doc collection."""
 
-from typing import cast
-
 from jupiter.core.app import AppCore
 from jupiter.core.apps.docs.sub.dir.root import Dir
 from jupiter.core.common.sub.access.sub.status.root import (
@@ -11,7 +9,7 @@ from jupiter.core.common.sub.access.sub.status.root import (
 from jupiter.core.common.sub.access.sub.status.service.owner_user_ref_ids_for_entities import (
     OwnerUserRefIdsForEntitiesService,
 )
-from jupiter.core.common.sub.tags.sub.link.root import TagLinkRepository
+from jupiter.core.common.sub.tags.sub.link.service.load_tags_of import load_tags_of
 from jupiter.core.common.sub.tags.sub.tag.root import Tag
 from jupiter.core.config import (
     JupiterLoggedInReadonlyContext,
@@ -24,7 +22,6 @@ from jupiter.core.features import WorkspaceFeature
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.users.root import UserRepository
 from jupiter.core.users.user_light import UserLight
-from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.use_case import readonly_use_case
@@ -89,28 +86,9 @@ class DirFindUseCase(JupiterFindCrownEntityUseCase[DirFindArgs, DirFindResult]):
             EntityLink.std(NamedEntityTag.DIR.value, d.ref_id) for d in dirs_sorted
         ]
 
-        if include_tags:
-            dir_tag_links = await uow.get(TagLinkRepository).find_all_generic(
-                allow_archived=False,
-                owner=dir_owner_links,
-            )
-            dir_tag_links_by_dir_ref_id = {
-                cast(EntityId, tl.owner.ref_id): tl for tl in dir_tag_links
-            }
-            all_tag_ref_ids: list[EntityId] = []
-            for tl in dir_tag_links:
-                all_tag_ref_ids.extend(tl.ref_ids)
-            if all_tag_ref_ids:
-                all_tags = await uow.get_for(Tag).find_all_generic(
-                    allow_archived=False,
-                    ref_id=list(set(all_tag_ref_ids)),
-                )
-                all_tags_by_ref_id = {t.ref_id: t for t in all_tags}
-            else:
-                all_tags_by_ref_id = {}
-        else:
-            all_tags_by_ref_id = {}
-            dir_tag_links_by_dir_ref_id = {}
+        dir_tag_links_by_dir_ref_id, all_tags_by_ref_id = (
+            await load_tags_of(uow, dir_owner_links) if include_tags else ({}, {})
+        )
 
         owner_ref_ids_by_dir_ref_id = await OwnerUserRefIdsForEntitiesService().do_it(
             uow,

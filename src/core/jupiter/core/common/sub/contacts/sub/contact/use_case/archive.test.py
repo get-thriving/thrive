@@ -1,6 +1,7 @@
 """Tests for archiving a contact."""
 
 import pytest
+from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,
@@ -96,3 +97,37 @@ async def test_a_contact_tied_to_a_person_cannot_be_archived(
         await world.execute(
             ContactArchiveUseCase, ContactArchiveArgs(ref_id=contact.ref_id)
         )
+
+
+async def test_the_contact_of_an_archived_person_is_archived_and_kept_on_them(
+    world: World,
+) -> None:
+    """The person is still shown with it."""
+    contact = await create_contact(world, "ada@example.com")
+    person = EntityLink.std(NamedEntityTag.PERSON.value, EntityId("1"))
+    async with world.uow() as uow:
+        link = await uow.get(ContactLinkRepository).upsert(
+            ContactLink.new_contact_link(
+                world.domain_context(),
+                await contact_domain_ref_id(world),
+                person,
+                [contact.ref_id],
+            )
+        )
+        await uow.get(ContactLinkRepository).save(
+            link.mark_archived(world.domain_context(), JupiterArchivalReason.USER)
+        )
+
+    await world.execute(
+        ContactArchiveUseCase, ContactArchiveArgs(ref_id=contact.ref_id)
+    )
+
+    async with world.uow() as uow:
+        (kept,) = await uow.get(ContactLinkRepository).find_all_generic(
+            parent_ref_id=None, allow_archived=True, owner=[person]
+        )
+        archived = await uow.get_for(Contact).load_by_id(
+            contact.ref_id, allow_archived=True
+        )
+    assert kept.contacts_ref_ids == [contact.ref_id]
+    assert archived.archived

@@ -17,6 +17,11 @@ from jupiter.core.apps.prm.testing.builders import (
     regen,
 )
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
+from jupiter.core.common.sub.contacts.sub.contact.use_case.archive import (
+    ContactArchiveArgs,
+    ContactArchiveUseCase,
+)
+from jupiter.core.common.sub.contacts.sub.link.root import ContactLink
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.testing.builders import another_user, invite
 from jupiter.core.testing.hanging_off import dress_up
@@ -121,3 +126,23 @@ async def test_the_persons_shared_with_one_are_found_with_the_owners_circles(
     assert entry.circle_ref_ids == [friends.ref_id]
     assert entry.owner.ref_id == world.user_ref_id
     assert entry.access_status.access_level == AccessLevel.READER
+
+
+async def test_an_archived_person_whose_contact_was_archived_after_is_found(
+    world: World,
+) -> None:
+    """A contact can be archived once its person is."""
+    grace = await a_person(world, "Grace")
+    await world.execute(PersonArchiveUseCase, PersonArchiveArgs(ref_id=grace.ref_id))
+    async with world.uow() as uow:
+        (link,) = await uow.get_for(ContactLink).find_all_generic(
+            parent_ref_id=None, allow_archived=True, owner=[person_link(grace)]
+        )
+    await world.execute(
+        ContactArchiveUseCase, ContactArchiveArgs(ref_id=link.contacts_ref_ids[0])
+    )
+
+    result = await _find(world, allow_archived=True)
+
+    (entry,) = result.entries
+    assert entry.contact.archived

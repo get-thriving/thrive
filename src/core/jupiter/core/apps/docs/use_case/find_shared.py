@@ -21,7 +21,8 @@ from jupiter.core.common.sub.access.sub.status.service.owner_user_ref_ids_for_en
     OwnerUserRefIdsForEntitiesService,
 )
 from jupiter.core.common.sub.notes.root import Note
-from jupiter.core.common.sub.tags.sub.link.root import TagLink, TagLinkRepository
+from jupiter.core.common.sub.tags.sub.link.root import TagLink
+from jupiter.core.common.sub.tags.sub.link.service.load_tags_of import load_tags_of
 from jupiter.core.common.sub.tags.sub.tag.root import Tag
 from jupiter.core.config import (
     JupiterLoggedInReadonlyContext,
@@ -167,42 +168,14 @@ class DocsFindSharedUseCase(
         )
         owners_by_ref_id = {owner.ref_id: owner for owner in owners}
 
-        dir_tag_links = (
-            await uow.get(TagLinkRepository).find_all_generic(
-                allow_archived=False,
-                owner=dir_owner_links,
-            )
-            if dir_owner_links
-            else []
+        # A doc and a directory may have the same id, so each has its own links.
+        dir_tag_links_by_ref_id, dir_tags_by_ref_id = await load_tags_of(
+            uow, dir_owner_links
         )
-        doc_tag_links = (
-            await uow.get(TagLinkRepository).find_all_generic(
-                allow_archived=False,
-                owner=doc_owner_links,
-            )
-            if doc_owner_links
-            else []
+        doc_tag_links_by_ref_id, doc_tags_by_ref_id = await load_tags_of(
+            uow, doc_owner_links
         )
-        dir_tag_links_by_ref_id = {
-            cast(EntityId, tl.owner.ref_id): tl for tl in dir_tag_links
-        }
-        doc_tag_links_by_ref_id = {
-            cast(EntityId, tl.owner.ref_id): tl for tl in doc_tag_links
-        }
-
-        all_tag_ref_ids: list[EntityId] = []
-        for tl in dir_tag_links:
-            all_tag_ref_ids.extend(tl.ref_ids)
-        for tl in doc_tag_links:
-            all_tag_ref_ids.extend(tl.ref_ids)
-        if all_tag_ref_ids:
-            all_tags = await uow.get_for(Tag).find_all_generic(
-                allow_archived=False,
-                ref_id=list(set(all_tag_ref_ids)),
-            )
-            all_tags_by_ref_id = {t.ref_id: t for t in all_tags}
-        else:
-            all_tags_by_ref_id = {}
+        all_tags_by_ref_id = dir_tags_by_ref_id | doc_tags_by_ref_id
 
         notes_by_doc_ref_id: dict[EntityId, Note] = {}
         if doc_owner_links:

@@ -1,12 +1,11 @@
 """The command for finding chapters."""
 
 from collections import defaultdict
-from typing import cast
 
 from jupiter.core.apps.life_plan.root import LifePlan
 from jupiter.core.apps.life_plan.sub.chapters.root import Chapter
 from jupiter.core.common.sub.notes.root import Note
-from jupiter.core.common.sub.tags.sub.link.root import TagLinkRepository
+from jupiter.core.common.sub.tags.sub.link.service.load_tags_of import load_tags_of
 from jupiter.core.common.sub.tags.sub.tag.root import Tag
 from jupiter.core.config import (
     JupiterLoggedInReadonlyContext,
@@ -106,32 +105,17 @@ class ChapterFindUseCase(
             for note in notes:
                 notes_by_chapter_ref_id[note.owner.ref_id] = note
 
-        if include_tags:
-            tag_links = await uow.get(TagLinkRepository).find_all_generic(
-                allow_archived=False,
-                owner=[
+        tag_links_by_chapter_ref_id, all_tags_by_ref_id = (
+            await load_tags_of(
+                uow,
+                [
                     EntityLink.std(NamedEntityTag.CHAPTER.value, c.ref_id)
                     for c in chapters
                 ],
             )
-            tag_links_by_chapter_ref_id = {
-                cast(EntityId, tl.owner.ref_id): tl for tl in tag_links
-            }
-            all_tag_ref_ids: list[EntityId] = []
-            for tl in tag_links:
-                all_tag_ref_ids.extend(tl.ref_ids)
-            if all_tag_ref_ids:
-                all_tags = await uow.get_for(Tag).find_all_generic(
-                    allow_archived=False,
-                    ref_id=list(set(all_tag_ref_ids)),
-                )
-                all_tags_by_ref_id = {t.ref_id: t for t in all_tags}
-            else:
-                all_tags_by_ref_id = {}
-
-        else:
-            all_tags_by_ref_id = {}
-            tag_links_by_chapter_ref_id = {}
+            if include_tags
+            else ({}, {})
+        )
 
         return ChapterFindResult(
             entries=[

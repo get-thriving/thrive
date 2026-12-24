@@ -14,6 +14,7 @@ from jupiter.core.common.sub.access.sub.status.service.owner_user_ref_ids_for_en
 )
 from jupiter.core.common.sub.notes.root import Note
 from jupiter.core.common.sub.tags.sub.link.root import TagLinkRepository
+from jupiter.core.common.sub.tags.sub.link.service.load_tags_of import load_tags_of
 from jupiter.core.common.sub.tags.sub.tag.name import TagName
 from jupiter.core.common.sub.tags.sub.tag.root import Tag
 from jupiter.core.config import JupiterLoggedInReadonlyContext
@@ -119,28 +120,11 @@ class SmartListFindUseCase(
             for note in notes:
                 all_notes_by_smart_list_ref_id[note.owner.ref_id] = note
 
-        if include_tags:
-            tag_links = await uow.get(TagLinkRepository).find_all_generic(
-                allow_archived=False,
-                owner=smart_list_owner_links,
-            )
-            tag_links_by_smart_list_ref_id = {
-                cast(EntityId, tl.owner.ref_id): tl for tl in tag_links
-            }
-            all_tag_ref_ids: list[EntityId] = []
-            for tl in tag_links:
-                all_tag_ref_ids.extend(tl.ref_ids)
-            if all_tag_ref_ids:
-                all_tags = await uow.get_for(Tag).find_all_generic(
-                    allow_archived=False,
-                    ref_id=list(set(all_tag_ref_ids)),
-                )
-                all_tags_by_ref_id = {t.ref_id: t for t in all_tags}
-            else:
-                all_tags_by_ref_id = {}
-        else:
-            all_tags_by_ref_id = {}
-            tag_links_by_smart_list_ref_id = {}
+        tag_links_by_smart_list_ref_id, all_tags_by_ref_id = (
+            await load_tags_of(uow, smart_list_owner_links)
+            if include_tags
+            else ({}, {})
+        )
 
         if include_items:
             smart_list_items_by_smart_list_ref_ids = {}

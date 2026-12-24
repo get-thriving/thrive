@@ -1,7 +1,5 @@
 """Shared service for loading a directory listing."""
 
-from typing import cast
-
 from jupiter.core.apps.docs.sub.dir.root import Dir
 from jupiter.core.apps.docs.sub.doc.root import Doc
 from jupiter.core.common.sub.access.access_level import AccessLevel
@@ -23,7 +21,7 @@ from jupiter.core.common.sub.publish.sub.entity.root import (
     PublishEntity,
     PublishEntityRepository,
 )
-from jupiter.core.common.sub.tags.sub.link.root import TagLinkRepository
+from jupiter.core.common.sub.tags.sub.link.service.load_tags_of import load_tags_of
 from jupiter.core.common.sub.tags.sub.tag.root import Tag
 from jupiter.core.crown_entity_reader import CrownEntityReader
 from jupiter.core.named_entity_tag import NamedEntityTag
@@ -129,40 +127,18 @@ class DirLoadService:
         for n in notes:
             notes_by_doc_ref_id[n.owner.ref_id] = n
 
-        doc_tag_links = await uow.get(TagLinkRepository).find_all_generic(
-            allow_archived=False,
-            owner=[EntityLink.std(NamedEntityTag.DOC.value, d.ref_id) for d in docs],
+        # A doc and a directory may have the same id, so each has its own links.
+        doc_tag_links_by_doc_ref_id, doc_tags_by_ref_id = await load_tags_of(
+            uow, [EntityLink.std(NamedEntityTag.DOC.value, d.ref_id) for d in docs]
         )
-        doc_tag_links_by_doc_ref_id = {
-            cast(EntityId, tl.owner.ref_id): tl for tl in doc_tag_links
-        }
-        dir_tag_links = (
-            await uow.get(TagLinkRepository).find_all_generic(
-                allow_archived=False,
-                owner=[
-                    EntityLink.std(NamedEntityTag.DIR.value, sd.ref_id)
-                    for sd in subdirs_sorted
-                ],
-            )
-            if subdirs_sorted
-            else []
+        dir_tag_links_by_dir_ref_id, dir_tags_by_ref_id = await load_tags_of(
+            uow,
+            [
+                EntityLink.std(NamedEntityTag.DIR.value, sd.ref_id)
+                for sd in subdirs_sorted
+            ],
         )
-        dir_tag_links_by_dir_ref_id = {
-            cast(EntityId, tl.owner.ref_id): tl for tl in dir_tag_links
-        }
-        all_tag_ref_ids: list[EntityId] = []
-        for tl in doc_tag_links:
-            all_tag_ref_ids.extend(tl.ref_ids)
-        for tl in dir_tag_links:
-            all_tag_ref_ids.extend(tl.ref_ids)
-        if all_tag_ref_ids:
-            all_tags = await uow.get_for(Tag).find_all_generic(
-                allow_archived=False,
-                ref_id=list(set(all_tag_ref_ids)),
-            )
-            all_tags_by_ref_id = {t.ref_id: t for t in all_tags}
-        else:
-            all_tags_by_ref_id = {}
+        all_tags_by_ref_id = doc_tags_by_ref_id | dir_tags_by_ref_id
 
         doc_owner_links = [
             EntityLink.std(NamedEntityTag.DOC.value, d.ref_id) for d in docs
