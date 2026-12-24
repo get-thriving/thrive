@@ -1,10 +1,12 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "#/core/testing/fake-api-client";
 import { loaderArgs } from "#/core/testing/route-args";
 import { withSummaries } from "#/core/testing/route-cases";
-import { loader } from "#/core/apps/time_plans/routes/time-plans/$id/new-todo-task";
+import { aLifePlan, anAspect } from "#/core/apps/life_plan/testing/life-plan";
+import { describeCreateInPlanPage } from "#/core/apps/time_plans/testing/create-in-plan-page";
+import { aTimePlan } from "#/core/apps/time_plans/testing/time-plan";
+import * as page from "#/core/apps/time_plans/routes/time-plans/$id/new-todo-task";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -26,7 +28,7 @@ describe("the page that makes a todo from a time plan", () => {
     } as never);
 
     expect(
-      await loader(
+      await page.loader(
         loaderArgs("/app/workspace/apps/time-plans/tp/new-todo-task", {
           id: "tp",
         }),
@@ -44,4 +46,22 @@ describe("the page that makes a todo from a time plan", () => {
       expect.objectContaining({ ref_id: "tp" }),
     );
   });
+});
+
+const ROOT = anAspect("1", "Life", null);
+
+describeCreateInPlanPage({
+  page,
+  path: "new-todo-task",
+  label: "New todo task",
+  loaderData: {
+    rootAspect: ROOT,
+    lifePlan: aLifePlan(),
+    allAspects: [ROOT],
+    allChapters: [],
+    allGoals: [],
+    allMilestones: [],
+    timePlan: aTimePlan("tp"),
+  },
+  error: "There was an error creating the todo task! Please try again!",
 });

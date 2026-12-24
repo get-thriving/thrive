@@ -5,6 +5,11 @@
 // framer-motion runs some on the element itself (the Web Animations API),
 // which skipping them does not reach: without `animate` on elements it runs
 // them all itself.
+//
+// happy-dom gives a button inside a form that form even when the button's
+// `form` attribute names another one, and a click submits the wrong form. A
+// browser goes by the attribute. The actions a card lends its column's header
+// are such buttons: they sit in the panel's form and submit the card's.
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup } from "@testing-library/react";
@@ -14,6 +19,23 @@ import { afterEach, vi } from "vitest";
 MotionGlobalConfig.skipAnimations = true;
 if (typeof Element !== "undefined") {
   delete (Element.prototype as Partial<Element>).animate;
+}
+
+if (typeof HTMLButtonElement !== "undefined") {
+  const enclosingForm = Object.getOwnPropertyDescriptor(
+    HTMLButtonElement.prototype,
+    "form",
+  )!.get!;
+  Object.defineProperty(HTMLButtonElement.prototype, "form", {
+    configurable: true,
+    get(this: HTMLButtonElement) {
+      const id = this.getAttribute("form");
+      if (id === null) {
+        return enclosingForm.call(this);
+      }
+      return this.isConnected ? this.ownerDocument.getElementById(id) : null;
+    },
+  });
 }
 
 afterEach(() => {

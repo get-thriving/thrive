@@ -1,10 +1,15 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { makeApiError } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { loaderArgs } from "#/core/testing/route-args";
-import { loader } from "#/core/apps/time_plans/routes/time-plans/$id/new-big-plan-inbox-task";
+import * as page from "#/core/apps/time_plans/routes/time-plans/$id/new-big-plan-inbox-task";
+import { aBigPlan } from "#/core/apps/big_plans/testing/big-plan";
+import { describeCreateInPlanPage } from "#/core/apps/time_plans/testing/create-in-plan-page";
+import { inAPlan } from "#/core/apps/time_plans/testing/in-a-plan";
+import { aTimePlan } from "#/core/apps/time_plans/testing/time-plan";
+import { renderRoute } from "#/core/testing/render";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -23,7 +28,7 @@ describe("the page that makes a task of a big plan from a time plan", () => {
       big_plan: { ref_id: "b" },
     } as never);
 
-    expect(await loader(loaderArgs(PATH, { id: "tp" }))).toEqual({
+    expect(await page.loader(loaderArgs(PATH, { id: "tp" }))).toEqual({
       bigPlan: { ref_id: "b" },
       timePlan: { ref_id: "tp" },
     });
@@ -35,19 +40,52 @@ describe("the page that makes a task of a big plan from a time plan", () => {
     } as never);
     apiClient.bigPlans.bigPlanLoad.mockRejectedValue(makeApiError(404));
 
-    await expect(loader(loaderArgs(PATH, { id: "tp" }))).rejects.toMatchObject({
+    await expect(
+      page.loader(loaderArgs(PATH, { id: "tp" })),
+    ).rejects.toMatchObject({
       status: 404,
     });
   });
 
   it("needs the big plan and the activity it goes under", async () => {
     await expect(
-      loader(
+      page.loader(
         loaderArgs(
           "/app/workspace/apps/time-plans/tp/new-big-plan-inbox-task",
           { id: "tp" },
         ),
       ),
     ).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+const LOADED = {
+  bigPlan: aBigPlan("b", "Move house"),
+  timePlan: aTimePlan("tp"),
+};
+
+describeCreateInPlanPage({
+  page,
+  path: "new-big-plan-inbox-task",
+  label: "New big plan inbox task",
+  loaderData: LOADED,
+  error: "There was an error creating the inbox task! Please try again!",
+});
+
+describe("the page, opened from an activity", () => {
+  it("goes back to the activity", async () => {
+    renderRoute(page, {
+      path: PATH,
+      pattern: "/app/workspace/apps/time-plans/:id/new-big-plan-inbox-task",
+      loaderData: LOADED,
+      wrapper: inAPlan(),
+    });
+
+    expect(
+      await screen.findByRole("button", { name: "New big plan inbox task" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Close" }).getAttribute("href"),
+    ).toBe("/app/workspace/apps/time-plans/tp/a");
   });
 });

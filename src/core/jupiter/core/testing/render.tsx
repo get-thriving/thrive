@@ -12,7 +12,7 @@
 import { ThemeProvider } from "@mui/material";
 import { type RenderResult, render } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import type { ComponentType, ReactNode } from "react";
+import { type ComponentType, Fragment, type ReactNode } from "react";
 import { createRoutesStub, Outlet } from "react-router";
 
 import { StrataColumnsProvider } from "#/core/infra/component/layout/strata-columns-provider";
@@ -51,6 +51,9 @@ export interface RenderOptions {
   // app's columns, as it is shown: the page's header then draws, and with it
   // the controls its first card hands it (its buttons and filters).
   handle?: unknown;
+  // What the routes above the page give it, as a provider of a context of
+  // theirs: a time plan's store, say.
+  wrapper?: ComponentType<{ children: ReactNode }>;
   // What the app's root route loaded (`useRouteLoaderData("root")`): the
   // user's settings, such as their keys. Left out, there is no root route.
   rootData?: unknown;
@@ -135,13 +138,15 @@ function renderPage(
   },
 ): RenderWithProvidersResult {
   const path = options.path ?? "/";
+  const Wrapper = options.wrapper ?? Fragment;
   function Frame(props: { children: ReactNode }) {
+    const wrapped = <Wrapper>{props.children}</Wrapper>;
     const inColumns =
       options.handle === undefined ? (
-        props.children
+        wrapped
       ) : (
         <StrataColumnsProvider offsetLeft={0} phone={options.phone ?? false}>
-          {props.children}
+          {wrapped}
         </StrataColumnsProvider>
       );
     return (

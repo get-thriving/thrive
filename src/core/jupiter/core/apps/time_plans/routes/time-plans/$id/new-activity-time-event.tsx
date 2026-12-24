@@ -63,15 +63,16 @@ export default function TimePlanActivityTimeEventNew() {
     [entities, activityRefId],
   );
 
+  if (activity === null) {
+    throw new Error(`Could not find activity ${activityRefId} in this plan!`);
+  }
+
   // Making the event is a local edit: it shows up on the calendar right away,
   // and going on to the activity doesn't reload the plan. A habit stack's event
   // goes on each of its member habits' activities in the plan.
   const intentHandlers = useMemo(
     () => ({
       create: (formData: FormData) => {
-        if (activity === null) {
-          return;
-        }
         const activityLocation = withTimePlanView(
           `/app/workspace/apps/time-plans/${id}/${activity.timePlanActivity.ref_id}`,
           timePlanView,
@@ -90,20 +91,17 @@ export default function TimePlanActivityTimeEventNew() {
           navigate(activityLocation);
           return;
         }
-        const durationMins = parseInt(
-          String(formData.get("durationMins") ?? ""),
-          10,
-        );
+        const durationMins = parseInt(String(formData.get("durationMins")), 10);
         void runPlaceTimeEvents({
           placements: activities.map((it) => ({
             activityRefId: it.ref_id,
             durationMins,
           })),
-          startDate: String(formData.get("startDate") ?? ""),
-          startTimeInDay: String(formData.get("startTimeInDay") ?? ""),
-          userTimezone: String(formData.get("userTimezone") ?? ""),
-          bufferBeforeMins: String(formData.get("bufferBeforeMins") ?? ""),
-          bufferAfterMins: String(formData.get("bufferAfterMins") ?? ""),
+          startDate: String(formData.get("startDate")),
+          startTimeInDay: String(formData.get("startTimeInDay")),
+          userTimezone: String(formData.get("userTimezone")),
+          bufferBeforeMins: String(formData.get("bufferBeforeMins")),
+          bufferAfterMins: String(formData.get("bufferAfterMins")),
           placeholderRefId: crypto.randomUUID(),
           modifiedTime: new Date().toISOString(),
         }).then((result) => {
@@ -146,10 +144,6 @@ export default function TimePlanActivityTimeEventNew() {
       setDurationMins(parseInt(query.get("sourceDurationMins")!, 10));
     }
   }, [query]);
-
-  if (activity === null) {
-    throw new Error(`Could not find activity ${activityRefId} in this plan!`);
-  }
 
   const inputsEnabled =
     navigation.state === "idle" &&
