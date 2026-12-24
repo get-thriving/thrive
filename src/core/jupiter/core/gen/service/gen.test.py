@@ -12,10 +12,11 @@ from jupiter.core.apps.life_plan.testing.builders import an_aspect
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.inbox_tasks.service.remove import InboxTaskRemoveService
+from jupiter.core.common.sub.inbox_tasks.testing.builders import a_todo_task
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.gen.log import GenLog
 from jupiter.core.gen.log_entry import GenLogEntry, GenLogEntryRepository
-from jupiter.core.gen.service.gen import GenService
+from jupiter.core.gen.service.gen import GenService, _timeline_of
 from jupiter.core.push_integrations.sub.email.task import EmailTask
 from jupiter.core.push_integrations.sub.slack.task import SlackTask
 from jupiter.core.push_integrations.testing.builders import (
@@ -335,3 +336,11 @@ async def test_email_and_slack_tasks_wait_for_their_target(world: World) -> None
 
     assert await inbox_tasks_of(world, email) == []
     assert await inbox_tasks_of(world, slack) == []
+
+
+async def test_a_task_not_made_by_the_generator_has_no_timeline(world: World) -> None:
+    """Only generated tasks are matched by their timeline."""
+    task = await a_todo_task(world)
+
+    with pytest.raises(Exception, match="has a recurring timeline"):
+        _timeline_of(task)

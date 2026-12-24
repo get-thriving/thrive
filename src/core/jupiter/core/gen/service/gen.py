@@ -266,13 +266,7 @@ class GenService:
 
                 all_inbox_tasks_by_timeline = {}
                 for inbox_task in all_cleanup_inbox_tasks:
-                    if inbox_task.recurring_timeline is None:
-                        raise Exception(
-                            f"Expected that inbox task with id='{inbox_task.ref_id}'",
-                        )
-                    all_inbox_tasks_by_timeline[inbox_task.recurring_timeline] = (
-                        inbox_task
-                    )
+                    all_inbox_tasks_by_timeline[_timeline_of(inbox_task)] = inbox_task
 
                 found_inbox_task = all_inbox_tasks_by_timeline.get(
                     schedule.timeline, None
@@ -357,13 +351,7 @@ class GenService:
 
                 all_inbox_tasks_by_timeline = {}
                 for inbox_task in all_inbox_tasks:
-                    if inbox_task.recurring_timeline is None:
-                        raise Exception(
-                            f"Expected that inbox task with id='{inbox_task.ref_id}'",
-                        )
-                    all_inbox_tasks_by_timeline[inbox_task.recurring_timeline] = (
-                        inbox_task
-                    )
+                    all_inbox_tasks_by_timeline[_timeline_of(inbox_task)] = inbox_task
 
                 gen_log_entry = await self._generate_time_plans_and_planning_tasks_for_time_plan_domain(
                     ctx,
@@ -417,12 +405,8 @@ class GenService:
                     list[InboxTask],
                 ] = defaultdict(list)
                 for inbox_task in all_collection_inbox_tasks:
-                    if inbox_task.recurring_timeline is None:
-                        raise Exception(
-                            f"Expected that inbox task with id='{inbox_task.ref_id}'",
-                        )
                     all_inbox_tasks_by_habit_ref_id_and_timeline[
-                        (inbox_task.owner.ref_id, inbox_task.recurring_timeline)
+                        (inbox_task.owner.ref_id, _timeline_of(inbox_task))
                     ].append(inbox_task)
 
                 for habit in all_habits:
@@ -472,12 +456,8 @@ class GenService:
 
                 all_inbox_tasks_by_chore_ref_id_and_timeline = {}
                 for inbox_task in all_collection_inbox_tasks:
-                    if inbox_task.recurring_timeline is None:
-                        raise Exception(
-                            f"Expected that inbox task with id='{inbox_task.ref_id}'",
-                        )
                     all_inbox_tasks_by_chore_ref_id_and_timeline[
-                        (inbox_task.owner.ref_id, inbox_task.recurring_timeline)
+                        (inbox_task.owner.ref_id, _timeline_of(inbox_task))
                     ] = inbox_task
 
                 for chore in all_chores:
@@ -529,13 +509,7 @@ class GenService:
 
                 all_writing_tasks_by_timeline = {}
                 for inbox_task in all_inbox_tasks:
-                    if inbox_task.recurring_timeline is None:
-                        raise Exception(
-                            f"Expected that inbox task with id='{inbox_task.ref_id}'",
-                        )
-                    all_writing_tasks_by_timeline[inbox_task.recurring_timeline] = (
-                        inbox_task
-                    )
+                    all_writing_tasks_by_timeline[_timeline_of(inbox_task)] = inbox_task
 
                 gen_log_entry = await self._generate_journals_and_writing_tasks_for_journal_collection(
                     ctx,
@@ -590,12 +564,8 @@ class GenService:
                 all_collection_inbox_tasks_by_metric_ref_id_and_timeline = {}
 
                 for inbox_task in all_collection_inbox_tasks:
-                    if inbox_task.recurring_timeline is None:
-                        raise Exception(
-                            f"Expected that inbox task with id='{inbox_task.ref_id}'",
-                        )
                     all_collection_inbox_tasks_by_metric_ref_id_and_timeline[
-                        (inbox_task.owner.ref_id, inbox_task.recurring_timeline)
+                        (inbox_task.owner.ref_id, _timeline_of(inbox_task))
                     ] = inbox_task
 
                 for metric in all_metrics:
@@ -728,12 +698,8 @@ class GenService:
 
                 all_catch_up_inbox_tasks_by_person_ref_id_and_timeline = {}
                 for inbox_task in all_catch_up_inbox_tasks:
-                    if inbox_task.recurring_timeline is None:
-                        raise Exception(
-                            f"Expected that inbox task with id='{inbox_task.ref_id}'",
-                        )
                     all_catch_up_inbox_tasks_by_person_ref_id_and_timeline[
-                        (inbox_task.owner.ref_id, inbox_task.recurring_timeline)
+                        (inbox_task.owner.ref_id, _timeline_of(inbox_task))
                     ] = inbox_task
 
                 for person in all_persons:
@@ -764,12 +730,8 @@ class GenService:
 
             all_occasion_inbox_tasks_by_occasion_ref_id_and_timeline = {}
             for inbox_task in all_occasion_inbox_tasks:
-                if inbox_task.recurring_timeline is None:
-                    raise Exception(
-                        f"Expected that inbox task with id='{inbox_task.ref_id}'",
-                    )
                 all_occasion_inbox_tasks_by_occasion_ref_id_and_timeline[
-                    (inbox_task.owner.ref_id, inbox_task.recurring_timeline)
+                    (inbox_task.owner.ref_id, _timeline_of(inbox_task))
                 ] = inbox_task
 
             all_occasion_time_event_blocks_by_occasion_ref_id_and_start_date = {}
@@ -950,13 +912,7 @@ class GenService:
 
                 all_eval_tasks_by_timeline: dict[str, InboxTask] = {}
                 for inbox_task in all_eval_tasks:
-                    if inbox_task.recurring_timeline is None:
-                        raise Exception(
-                            f"Expected that inbox task with id='{inbox_task.ref_id}' has a recurring timeline",
-                        )
-                    all_eval_tasks_by_timeline[inbox_task.recurring_timeline] = (
-                        inbox_task
-                    )
+                    all_eval_tasks_by_timeline[_timeline_of(inbox_task)] = inbox_task
 
                 gen_log_entry = await self._generate_eval_tasks_for_life_plan(
                     ctx,
@@ -2065,3 +2021,12 @@ class GenService:
                     )
 
         return gen_log_entry
+
+
+def _timeline_of(inbox_task: InboxTask) -> str:
+    """The timeline of a generated inbox task, which every generated one has."""
+    if inbox_task.recurring_timeline is None:
+        raise Exception(
+            f"Expected that inbox task with id='{inbox_task.ref_id}' has a recurring timeline"
+        )
+    return inbox_task.recurring_timeline

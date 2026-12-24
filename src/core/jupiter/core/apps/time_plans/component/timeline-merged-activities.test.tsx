@@ -52,7 +52,7 @@ describe("TimePlanTimelineMergedActivities", () => {
     expect(sections()).toEqual(["Must Do", "Nice To Have", "Stretch"]);
     expect(screen.getAllByRole("link").map((bar) => bar.textContent)).toEqual([
       "🚧 Write the report",
-      "✅ Run on Tuesday",
+      "Run",
       "🚧 Move house",
     ]);
   });

@@ -2,7 +2,11 @@
 
 import asyncio
 
+import pytest
 from jupiter.core.auth.sub.email_verification.impl.noop import NoOpEmailSender
+from jupiter.core.auth.sub.email_verification.verification_code_plain import (
+    VerificationCodePlain,
+)
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.common.email_attachment import EmailAttachment
 from jupiter.core.env import Env
@@ -64,3 +68,40 @@ def test_the_oldest_are_dropped_when_there_are_too_many() -> None:
     assert len(kept) == 200
     assert kept[0] == "50"
     assert kept[-1] == "249"
+
+
+def test_a_local_instance_prints_the_code_instead_of_sending_it(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """In a box, with the address it was for."""
+    asyncio.run(
+        NoOpEmailSender(Env.LOCAL).send_email(ADA, VerificationCodePlain("123456"))
+    )
+
+    printed = capsys.readouterr().out
+    assert "To:   ada@example.com" in printed
+    assert "│ 123456 │" in printed
+    assert "No email was sent." in printed
+
+
+def test_a_local_instance_prints_a_message_instead_of_sending_it(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """With its subject, cut to fit the box, and its files."""
+    _send(NoOpEmailSender(Env.LOCAL), ADA, "A subject far too long " * 4)
+
+    lines = capsys.readouterr().out.splitlines()
+    assert any(line.startswith("║ Subject: A subject far") for line in lines)
+    assert any(line.endswith("... ║") for line in lines)
+    assert "║ Attached: a.txt" in "\n".join(lines)
+    assert len({len(line) for line in lines if line}) == 1
+
+
+def test_only_a_local_instance_prints(capsys: pytest.CaptureFixture[str]) -> None:
+    """Elsewhere nothing is printed, as there is no one to read it."""
+    sender = NoOpEmailSender(Env.STAGING)
+
+    asyncio.run(sender.send_email(ADA, VerificationCodePlain("123456")))
+    _send(sender, ADA)
+
+    assert capsys.readouterr().out == ""

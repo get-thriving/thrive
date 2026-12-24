@@ -305,3 +305,139 @@ async def test_removes_a_contact_even_if_already_gone(
     await crm.remove_user(indexing_record=_indexing_record("c-1"))
 
     assert delete.called
+
+
+async def test_a_failed_removal_is_an_error(
+    resend_api: respx.MockRouter, crm: ResendCRM
+) -> None:
+    """Anything but gone or removed is raised."""
+    resend_api.delete(f"{_CONTACTS}/c-1").respond(500)
+
+    with pytest.raises(httpx.HTTPStatusError):
+        await crm.remove_user(indexing_record=_indexing_record("c-1"))
+
+
+async def test_an_old_contact_already_gone_is_not_an_error(
+    world: World, resend_api: respx.MockRouter, crm: ResendCRM
+) -> None:
+    """The email changed and the old contact was removed by someone else."""
+    user = await world.user()
+    resend_api.get(f"{_CONTACTS}/c-1").respond(
+        200, json={"id": "c-1", "email": "old@example.com"}
+    )
+    resend_api.delete(f"{_CONTACTS}/c-1").respond(404)
+    resend_api.patch(f"{_CONTACTS}/ada@example.com").respond(200, json={"id": "c-9"})
+
+    result = await crm.upsert_as_user(
+        user, deployment=_DEPLOYMENT, indexing_record=_indexing_record("c-1")
+    )
+
+    assert result.object_id == "c-9"
+
+
+async def test_a_contact_gone_between_its_load_and_its_update_is_made_again(
+    world: World, resend_api: respx.MockRouter, crm: ResendCRM
+) -> None:
+    """The update by id finds nothing, so the email is used."""
+    user = await world.user()
+    resend_api.get(f"{_CONTACTS}/c-1").respond(
+        200, json={"id": "c-1", "email": "ada@example.com"}
+    )
+    resend_api.patch(f"{_CONTACTS}/c-1").respond(404)
+    resend_api.patch(f"{_CONTACTS}/ada@example.com").respond(200, json={"id": "c-9"})
+
+    result = await crm.upsert_as_user(
+        user, deployment=_DEPLOYMENT, indexing_record=_indexing_record("c-1")
+    )
+
+    assert result.object_id == "c-9"
+
+
+async def test_a_contact_made_by_another_writer_meanwhile_is_updated(
+    world: World, resend_api: respx.MockRouter, crm: ResendCRM
+) -> None:
+    """The create lost a race, so the update is tried once more."""
+    user = await world.user()
+    patch = resend_api.patch(f"{_CONTACTS}/ada@example.com")
+    patch.side_effect = [
+        httpx.Response(404),
+        httpx.Response(200, json={"id": "c-3"}),
+    ]
+    resend_api.post(_CONTACTS).respond(409)
+
+    result = await crm.upsert_as_user(user, deployment=_DEPLOYMENT)
+
+    assert result.object_id == "c-3"
+
+
+async def test_a_create_that_fails_twice_is_an_error(
+    world: World, resend_api: respx.MockRouter, crm: ResendCRM
+) -> None:
+    """Neither the create nor the update after it worked."""
+    user = await world.user()
+    resend_api.patch(f"{_CONTACTS}/ada@example.com").respond(404)
+    resend_api.post(_CONTACTS).respond(409)
+
+    with pytest.raises(ResendRequestError, match="create failed with status 409"):
+        await crm.upsert_as_user(user, deployment=_DEPLOYMENT)
+
+
+async def test_a_create_that_refuses_the_properties_is_made_without_them(
+    world: World, resend_api: respx.MockRouter, crm: ResendCRM
+) -> None:
+    """As an update would be."""
+    user = await world.user()
+    resend_api.patch(f"{_CONTACTS}/ada@example.com").respond(404)
+    create = resend_api.post(_CONTACTS)
+    create.side_effect = [
+        httpx.Response(422, json={"name": "validation_error", "message": "nope"}),
+        httpx.Response(201, json={"id": "c-2"}),
+    ]
+
+    result = await crm.upsert_as_user(user, deployment=_DEPLOYMENT)
+
+    assert result.object_id == "c-2"
+    assert "properties" not in _sent(create.calls.last)
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [httpx.Response(422, text="not json"), httpx.Response(422, json=["a list"])],
+    ids=["text", "a-list"],
+)
+async def test_a_refusal_that_says_nothing_of_the_email_is_over_the_properties(
+    world: World, resend_api: respx.MockRouter, crm: ResendCRM, refusal: httpx.Response
+) -> None:
+    """Only Resend's own word on the email makes it the email's fault."""
+    user = await world.user()
+    patch = resend_api.patch(f"{_CONTACTS}/ada@example.com")
+    patch.side_effect = [refusal, httpx.Response(200, json={"id": "c-1"})]
+
+    result = await crm.upsert_as_user(user, deployment=_DEPLOYMENT)
+
+    assert result.object_id == "c-1"
+    assert "properties" not in _sent(patch.calls.last)
+
+
+async def test_a_property_that_is_there_already_is_not_an_error(
+    world: World, resend_api: respx.MockRouter, crm: ResendCRM
+) -> None:
+    """Resend refuses to make it again, and the contact is written all the same."""
+    user = await world.user()
+    resend_api.routes[0].return_value = httpx.Response(409)
+    resend_api.patch(f"{_CONTACTS}/ada@example.com").respond(200, json={"id": "c-1"})
+
+    result = await crm.upsert_as_user(user, deployment=_DEPLOYMENT)
+
+    assert result.object_id == "c-1"
+
+
+async def test_a_property_resend_cannot_make_is_an_error(
+    world: World, resend_api: respx.MockRouter, crm: ResendCRM
+) -> None:
+    """Anything but a refusal to make it again."""
+    user = await world.user()
+    resend_api.routes[0].return_value = httpx.Response(500)
+
+    with pytest.raises(ResendRequestError, match="create property failed"):
+        await crm.upsert_as_user(user, deployment=_DEPLOYMENT)

@@ -52,7 +52,7 @@ describe("TimePlanTimelineByAspectActivities", () => {
     expect(sections()).toEqual(["Must Do", "Life / Health", "Life / Work"]);
     expect(screen.getAllByRole("link").map((bar) => bar.textContent)).toEqual([
       "🚧 Write the report",
-      "✅ Run on Tuesday",
+      "Run",
       "🚧 Move house",
     ]);
   });

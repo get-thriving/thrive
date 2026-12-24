@@ -3,8 +3,10 @@
 import asyncio
 import time
 import urllib.parse
+from collections.abc import Callable
 from dataclasses import dataclass
 
+import httpx2
 import jupiter.core.auth.sub.google.oauth_client as oauth_client_module
 import jwt
 import pytest
@@ -255,3 +257,128 @@ def test_the_cleared_refresh_token_decrypts_to_nothing() -> None:
     assert _client().cleared_refresh_token().to_plain(_KEY) == (
         GoogleRefreshTokenPlain("")
     )
+
+
+def _answering(
+    answer: Callable[[httpx2.Request], httpx2.Response],
+) -> GoogleOauthClient:
+    return GoogleOauthClient(
+        client_id=_CLIENT_ID,
+        client_secret="client-secret",  # nosec B106 - made up for the test
+        refresh_token_encryption_key=_KEY,
+        realm_codec_registry=realm_codec_registry(),
+        transport=httpx2.MockTransport(answer),
+    )
+
+
+_PROFILE = {
+    "sub": "110169484474386276334",
+    "email": "ada@example.com",
+    "email_verified": True,
+    "name": "Ada Lovelace",
+}
+
+
+def _google(
+    refresh: dict[str, object], profile: httpx2.Response
+) -> Callable[[httpx2.Request], httpx2.Response]:
+    """Google's token endpoint answers `refresh`, its userinfo endpoint `profile`."""
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        if str(request.url) == "https://oauth2.googleapis.com/token":
+            return httpx2.Response(200, json=refresh)
+        assert request.headers["Authorization"] == f"Bearer {_ACCESS_TOKEN}"
+        return profile
+
+    return answer
+
+
+def _refresh_token() -> GoogleRefreshTokenEncrypted:
+    return GoogleRefreshTokenEncrypted.from_plain(
+        GoogleRefreshTokenPlain(_REFRESH_TOKEN), _KEY
+    )
+
+
+async def test_a_refresh_token_gets_the_profile_of_now_and_any_new_token() -> None:
+    """The profile comes from userinfo; a rotated refresh token is kept encrypted."""
+    client = _answering(
+        _google(
+            {"access_token": _ACCESS_TOKEN, "refresh_token": "1//rotated"},
+            httpx2.Response(200, json=_PROFILE),
+        )
+    )
+
+    info = await client.sync_user_info_from_refresh_token(_refresh_token())
+
+    assert info.user_name == UserName("Ada Lovelace")
+    assert info.encrypted_refresh_token is not None
+    assert info.encrypted_refresh_token.to_plain(_KEY) == GoogleRefreshTokenPlain(
+        "1//rotated"
+    )
+
+
+async def test_an_empty_new_refresh_token_is_none() -> None:
+    """The one the user has stays the one to use."""
+    client = _answering(
+        _google(
+            {"access_token": _ACCESS_TOKEN, "refresh_token": ""},
+            httpx2.Response(200, json=_PROFILE),
+        )
+    )
+
+    info = await client.sync_user_info_from_refresh_token(_refresh_token())
+
+    assert info.encrypted_refresh_token is None
+
+
+@pytest.mark.parametrize(
+    ("profile", "error"),
+    [
+        (httpx2.Response(401), "status 401"),
+        (httpx2.Response(200, json={"sub": "1"}), None),
+    ],
+)
+async def test_a_profile_google_will_not_give_is_refused(
+    profile: httpx2.Response, error: str | None
+) -> None:
+    """A refused userinfo request, or a profile with no email, is an input error."""
+    client = _answering(_google({"access_token": _ACCESS_TOKEN}, profile))
+
+    with pytest.raises(InputValidationError, match=error):
+        await client.sync_user_info_from_refresh_token(_refresh_token())
+
+
+async def test_closing_closes_the_client() -> None:
+    """No connection is left open."""
+    client = _answering(lambda request: httpx2.Response(200))
+
+    await client.close()
+
+    assert client._client.is_closed
+
+
+def test_google_keys_are_fetched_once_and_again_when_they_changed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A token the cached keys do not check is checked with Google's keys of now."""
+    made: list[str] = []
+
+    class _Stale:
+        def get_signing_key_from_jwt(self, token: str) -> _SigningKey:
+            raise jwt.InvalidSignatureError("rotated")
+
+    def jwks(url: str) -> _FakeJwks:
+        made.append(url)
+        return _FakeJwks()
+
+    monkeypatch.setattr(oauth_client_module, "PyJWKClient", jwks)
+    monkeypatch.setattr(oauth_client_module, "_cached_jwks_client", None)
+    assert (
+        oauth_client_module._get_jwks_client() is oauth_client_module._get_jwks_client()
+    )
+    monkeypatch.setattr(oauth_client_module, "_cached_jwks_client", _Stale())
+
+    claims = _client()._decode_google_id_token(_id_token())
+
+    assert claims["sub"] == "110169484474386276334"
+    assert made == ["https://www.googleapis.com/oauth2/v3/certs"] * 2

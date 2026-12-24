@@ -2,7 +2,7 @@
 
 from typing import Final, cast
 
-import httpx
+import httpx2
 import jwt
 from authlib.integrations.base_client.errors import OAuthError
 from authlib.integrations.httpx_client import AsyncOAuth2Client
@@ -62,8 +62,9 @@ class GoogleOauthClient:
         client_secret: str,
         refresh_token_encryption_key: str,
         realm_codec_registry: RealmCodecRegistry,
+        transport: httpx2.AsyncBaseTransport | None = None,
     ) -> None:
-        """Initialize the oauth client."""
+        """Initialize the oauth client; the ``transport`` is for tests."""
         self._client_id = client_id
         self._client_secret = client_secret
         self._refresh_token_encryption_key = refresh_token_encryption_key
@@ -71,6 +72,7 @@ class GoogleOauthClient:
         self._client = AsyncOAuth2Client(
             client_id=self._client_id,
             client_secret=self._client_secret,
+            transport=transport,
         )
 
     def get_authorisation_url(
@@ -194,7 +196,7 @@ class GoogleOauthClient:
 
     async def close(self) -> None:
         """Close the underlying HTTP client."""
-        await cast(httpx.AsyncClient, self._client).aclose()
+        await cast(httpx2.AsyncClient, self._client).aclose()
 
     async def _exchange_refresh_token(
         self, refresh_token: GoogleRefreshTokenPlain
@@ -224,16 +226,17 @@ class GoogleOauthClient:
         self, access_token: GoogleAuthCode
     ) -> GoogleUserInfo:
         """Fetch OpenID userinfo for an access token."""
-        async with httpx.AsyncClient() as http:
-            resp = await http.get(
-                _GOOGLE_USERINFO_URL,
-                headers={"Authorization": f"Bearer {access_token.code_raw}"},
+        resp = await self._client.request(
+            "GET",
+            _GOOGLE_USERINFO_URL,
+            headers={"Authorization": f"Bearer {access_token.code_raw}"},
+            withhold_token=True,
+        )
+        if resp.status_code != 200:
+            raise InputValidationError(
+                f"Google userinfo request failed with status {resp.status_code}"
             )
-            if resp.status_code != 200:
-                raise InputValidationError(
-                    f"Google userinfo request failed with status {resp.status_code}"
-                )
-            profile = resp.json()
+        profile = resp.json()
 
         try:
             claims = self._realm_codec_registry.get_decoder(
