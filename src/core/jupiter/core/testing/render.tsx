@@ -47,6 +47,9 @@ export interface RenderOptions {
   action?: StubRoute["action"];
   // Other routes the page can link, post or navigate to.
   routes?: StubRoute[];
+  // Routes under the page, shown in its outlet, whose loader data the page
+  // can read (`useMatches`).
+  children?: StubRoute[];
   // The route module's `handle`, for rendering a whole route module in the
   // app's columns, as it is shown: the page's header then draws, and with it
   // the controls its first card hands it (its buttons and filters).
@@ -163,6 +166,7 @@ function renderPage(
       loader: options.loader,
       action: options.action,
       handle: options.handle,
+      children: options.children,
       Component: () => <Frame>{content()}</Frame>,
       ErrorBoundary:
         ErrorBoundary === undefined

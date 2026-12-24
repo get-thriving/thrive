@@ -125,6 +125,19 @@ type CalendarEventDetails =
       bigPlan?: BigPlan;
     };
 
+/**
+ * The user's calendars, and the one the event is on when it is not one of
+ * them, as a calendar shared with them.
+ */
+function streamsWith(
+  streams: Array<ScheduleStreamSummary>,
+  stream: ScheduleStreamSummary,
+): Array<ScheduleStreamSummary> {
+  return streams.some((other) => other.ref_id === stream.ref_id)
+    ? streams
+    : [...streams, stream];
+}
+
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id, kind, refId } = parseParams(params, ParamsSchema);
@@ -145,14 +158,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             apiClient.tags.tagFind({ allow_archived: false }),
             apiClient.contacts.contactFind({ allow_archived: false }),
           ]);
-        const summaryStreams =
-          (summaryResponse.schedule_streams as Array<ScheduleStreamSummary>) ??
-          [];
-        const allScheduleStreams = summaryStreams.some(
-          (stream) => stream.ref_id === response.schedule_stream.ref_id,
-        )
-          ? summaryStreams
-          : [...summaryStreams, response.schedule_stream];
+        const allScheduleStreams = streamsWith(
+          summaryResponse.schedule_streams as Array<ScheduleStreamSummary>,
+          response.schedule_stream,
+        );
         return {
           kind,
           refId,
@@ -185,14 +194,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             apiClient.tags.tagFind({ allow_archived: false }),
             apiClient.contacts.contactFind({ allow_archived: false }),
           ]);
-        const summaryStreams =
-          (summaryResponse.schedule_streams as Array<ScheduleStreamSummary>) ??
-          [];
-        const allScheduleStreams = summaryStreams.some(
-          (stream) => stream.ref_id === response.schedule_stream.ref_id,
-        )
-          ? summaryStreams
-          : [...summaryStreams, response.schedule_stream];
+        const allScheduleStreams = streamsWith(
+          summaryResponse.schedule_streams as Array<ScheduleStreamSummary>,
+          response.schedule_stream,
+        );
         return {
           kind,
           refId,

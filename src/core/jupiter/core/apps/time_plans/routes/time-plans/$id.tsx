@@ -666,6 +666,13 @@ function TimePlanViewContent() {
       .map((a) => [entityLinkRefIdFromWire(a.target), a]),
   );
 
+  // A card on a board opens the activity for its task, when there is one.
+  const cardLinkOf = (it: InboxTask) =>
+    withTimePlanDisplay(
+      `/app/workspace/apps/time-plans/${loaderData.timePlan.ref_id}/${activityByInboxTaskRefId.get(it.ref_id)?.ref_id ?? it.ref_id}`,
+      query,
+    );
+
   const [draggedInboxTaskId, setDraggedInboxTaskId] = useState<
     string | undefined
   >(undefined);
@@ -731,40 +738,25 @@ function TimePlanViewContent() {
     loaderData.activities,
   );
   const targetBigPlansByRefId = new Map<string, BigPlan>(
-    loaderData.targetBigPlans
-      ? loaderData.targetBigPlans.map((bp) => [bp.ref_id, bp])
-      : [],
+    loaderData.targetBigPlans.map((bp) => [bp.ref_id, bp]),
   );
   const bigPlanStatsByRefId = new Map<string, BigPlanStats>(
-    (loaderData.bigPlanStats ?? []).map((stats) => [
-      stats.big_plan_ref_id,
-      stats,
-    ]),
+    loaderData.bigPlanStats.map((stats) => [stats.big_plan_ref_id, stats]),
   );
   const targetTodoTasksByRefId = new Map<string, TodoTask>(
-    loaderData.targetTodoTasks
-      ? loaderData.targetTodoTasks.map((tt) => [tt.ref_id, tt])
-      : [],
+    loaderData.targetTodoTasks.map((tt) => [tt.ref_id, tt]),
   );
   const targetHabitsByRefId = new Map<string, Habit>(
-    loaderData.targetHabits
-      ? loaderData.targetHabits.map((h) => [h.ref_id, h])
-      : [],
+    loaderData.targetHabits.map((h) => [h.ref_id, h]),
   );
   const targetHabitStacksByRefId = new Map<string, HabitStack>(
-    loaderData.targetHabitStacks
-      ? loaderData.targetHabitStacks.map((stack) => [stack.ref_id, stack])
-      : [],
+    loaderData.targetHabitStacks.map((stack) => [stack.ref_id, stack]),
   );
   const targetChoreStacksByRefId = new Map<string, ChoreStack>(
-    loaderData.targetChoreStacks
-      ? loaderData.targetChoreStacks.map((stack) => [stack.ref_id, stack])
-      : [],
+    loaderData.targetChoreStacks.map((stack) => [stack.ref_id, stack]),
   );
   const targetChoresByRefId = new Map<string, Chore>(
-    loaderData.targetChores
-      ? loaderData.targetChores.map((c) => [c.ref_id, c])
-      : [],
+    loaderData.targetChores.map((c) => [c.ref_id, c]),
   );
   const timeEventsByRefId = new Map();
   for (const e of loaderData.calendarEntries?.todo_task_entries ?? []) {
@@ -888,7 +880,7 @@ function TimePlanViewContent() {
     timePlanActivities: loaderData.activities,
     targetInboxTasksByRefId: targetInboxTasksByRefId,
     activityDoneness: loaderData.activityDoneness,
-    completedNontargetInboxTasks: loaderData.completedNontargetInboxTasks ?? [],
+    completedNontargetInboxTasks: loaderData.completedNontargetInboxTasks,
     targetBigPlansByRefId: targetBigPlansByRefId,
     targetHabitsByRefId: targetHabitsByRefId,
     targetChoresByRefId: targetChoresByRefId,
@@ -1029,9 +1021,9 @@ function TimePlanViewContent() {
         />
         <StrataSection
           id="time-plan-notes"
-          items={loaderData.note ? 1 : 0}
+          items={1}
           title="Notes"
-          summary={loaderData.note ? "written" : "none yet"}
+          summary="written"
         >
           <EntityNoteEditor
             initialNote={loaderData.note}
@@ -1454,12 +1446,7 @@ function TimePlanViewContent() {
                             actionableTime={ActionableTime.NOW}
                             allowEisen={e}
                             draggedInboxTaskId={draggedInboxTaskId}
-                            cardLinkResolver={(it) =>
-                              withTimePlanDisplay(
-                                `/app/workspace/apps/time-plans/${loaderData.timePlan.ref_id}/${activityByInboxTaskRefId.get(it.ref_id)?.ref_id ?? it.ref_id}`,
-                                query,
-                              )
-                            }
+                            cardLinkResolver={cardLinkOf}
                           />
                         </Fragment>
                       ))}
@@ -1474,12 +1461,7 @@ function TimePlanViewContent() {
                     moreInfoByRefId={{}}
                     actionableTime={ActionableTime.NOW}
                     emptyParent="inbox task"
-                    cardLinkResolver={(it) =>
-                      withTimePlanDisplay(
-                        `/app/workspace/apps/time-plans/${loaderData.timePlan.ref_id}/${activityByInboxTaskRefId.get(it.ref_id)?.ref_id ?? it.ref_id}`,
-                        query,
-                      )
-                    }
+                    cardLinkResolver={cardLinkOf}
                   />
                 )}
               </>
@@ -1501,12 +1483,7 @@ function TimePlanViewContent() {
                       moreInfoByRefId={{}}
                       actionableTime={ActionableTime.NOW}
                       draggedInboxTaskId={draggedInboxTaskId}
-                      cardLinkResolver={(it) =>
-                        withTimePlanDisplay(
-                          `/app/workspace/apps/time-plans/${loaderData.timePlan.ref_id}/${activityByInboxTaskRefId.get(it.ref_id)?.ref_id ?? it.ref_id}`,
-                          query,
-                        )
-                      }
+                      cardLinkResolver={cardLinkOf}
                     />
                   </DragDropContext>
                 )}
@@ -1518,12 +1495,7 @@ function TimePlanViewContent() {
                     moreInfoByRefId={{}}
                     actionableTime={ActionableTime.NOW}
                     emptyParent="inbox task"
-                    cardLinkResolver={(it) =>
-                      withTimePlanDisplay(
-                        `/app/workspace/apps/time-plans/${loaderData.timePlan.ref_id}/${activityByInboxTaskRefId.get(it.ref_id)?.ref_id ?? it.ref_id}`,
-                        query,
-                      )
-                    }
+                    cardLinkResolver={cardLinkOf}
                   />
                 )}
               </>
@@ -1657,7 +1629,7 @@ function TimePlanViewContent() {
           loaderData.completedNontargetBigPlans.length > 0 && (
             <StrataSection
               id="time-plan-untracked-big-plans"
-              items={loaderData.completedNontargetBigPlans?.length ?? 0}
+              items={loaderData.completedNontargetBigPlans.length}
               title="Completed & Untracked Big Plans"
             >
               <BigPlanStack
