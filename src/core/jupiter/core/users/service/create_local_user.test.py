@@ -6,9 +6,15 @@ from typing import Any
 
 import pytest
 from jupiter.core.admin.testing.fakes import FakeInvitesUow, ctx_on_day
+from jupiter.core.application.use_case.close_account import (
+    CloseAccountArgs,
+    CloseAccountUseCase,
+)
 from jupiter.core.archival_reason import JupiterArchivalReason
+from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.hosting import Hosting
-from jupiter.core.users.root import User
+from jupiter.core.testing.world import World
+from jupiter.core.users.root import User, UserAlreadyExistsButIsArchivedError
 from jupiter.core.users.service.create_local_user import CreateLocalUserService
 from jupiter.core.users.testing.builders import local_user
 
@@ -44,3 +50,14 @@ def test_closed_accounts_count() -> None:
 def test_hosted_never_does() -> None:
     """Anyone can sign up there."""
     assert not _needs(Hosting.HOSTED_GLOBAL, [])
+
+
+async def test_the_address_of_a_closed_account_cannot_sign_up_again(
+    world: World,
+) -> None:
+    """It stays closed."""
+    bob, _ = await world.sign_up(EmailAddress("bob@example.com"), name="Bob")
+    await world.execute(CloseAccountUseCase, CloseAccountArgs(), as_user=bob)
+
+    with pytest.raises(UserAlreadyExistsButIsArchivedError):
+        await world.sign_up(EmailAddress("bob@example.com"), name="Bob")

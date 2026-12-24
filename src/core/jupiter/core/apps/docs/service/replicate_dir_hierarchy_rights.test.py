@@ -125,3 +125,19 @@ async def test_a_new_doc_takes_the_rights_of_where_it_is_made(world: World) -> N
         AccessLevel.READER,
         AccessStatusReason.INHERITED,
     )
+
+
+async def test_sharing_the_root_directory_shares_everything(world: World) -> None:
+    """It has nothing above it to inherit from."""
+    bob = await another_user(world)
+    recipes, _, _, sponge = await a_tree(world)
+
+    await invite(world, dir_link(await the_root_dir(world)), bob)
+
+    inherited = (AccessLevel.READER, AccessStatusReason.INHERITED)
+    assert await _access(world, dir_link(await the_root_dir(world)), bob) == (
+        AccessLevel.READER,
+        AccessStatusReason.GRANT,
+    )
+    assert await _access(world, dir_link(recipes), bob) == inherited
+    assert await _access(world, doc_link(sponge), bob) == inherited

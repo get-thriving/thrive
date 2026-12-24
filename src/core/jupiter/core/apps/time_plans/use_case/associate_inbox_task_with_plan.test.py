@@ -2,6 +2,8 @@
 
 import pytest
 from jupiter.core.apps.big_plans.root import BigPlan
+from jupiter.core.apps.big_plans.testing.builders import a_big_plan as dated_big_plan
+from jupiter.core.apps.big_plans.testing.builders import big_plan_link
 from jupiter.core.apps.time_plans.sub.activity.feasability import (
     TimePlanActivityFeasability,
 )
@@ -134,3 +136,40 @@ async def test_a_task_one_only_reads_keeps_its_date(world: World) -> None:
 
     assert (await _task(world, shared.new_inbox_task.ref_id)).due_date is None
     assert len(await activities_of(world, bobs_plan)) == 1
+
+
+async def test_a_big_plan_with_dates_keeps_them(world: World) -> None:
+    """Only one without dates takes the plan's."""
+    plan = await a_time_plan(world)
+    big_plan = await dated_big_plan(
+        world,
+        actionable_date=ADate.from_str("2026-06-01"),
+        due_date=ADate.from_str("2026-07-31"),
+    )
+    task = await a_big_plan_task(world, big_plan)
+
+    await _associate(world, task.ref_id, plan.ref_id)
+    again = await _associate(world, task.ref_id, plan.ref_id)
+
+    assert again.new_time_plan_activities == []
+    async with world.uow() as uow:
+        stored = await uow.get_for(BigPlan).load_by_id(big_plan.ref_id)
+    assert stored.actionable_date == ADate.from_str("2026-06-01")
+    assert stored.due_date == ADate.from_str("2026-07-31")
+
+
+async def test_a_big_plan_one_only_reads_keeps_no_dates(world: World) -> None:
+    """Its task goes in the plan, with it, but neither is dated."""
+    bob = await another_user(world)
+    bobs_plan = await a_time_plan(world, as_user=bob)
+    big_plan = await a_big_plan(world)
+    task = await a_big_plan_task(world, big_plan)
+    await invite(world, big_plan_link(big_plan), bob)
+
+    result = await _associate(world, task.ref_id, bobs_plan.ref_id, as_user=bob)
+
+    assert len(result.new_time_plan_activities) == 2
+    async with world.uow() as uow:
+        stored = await uow.get_for(BigPlan).load_by_id(big_plan.ref_id)
+    assert stored.actionable_date is None
+    assert (await _task(world, task.ref_id)).due_date is None

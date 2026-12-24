@@ -29,7 +29,6 @@ from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.sync_target import SyncTarget
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.base.entity_name import EntityName
-from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.update_action import UpdateAction
 from jupiter.framework.use_case import mutation_use_case
@@ -151,15 +150,10 @@ class TimePlanUpdateSettingsUseCase(
                         ),
                     )
 
-                    planning_task: InboxTask | None
-                    if len(planning_tasks) == 0:
-                        planning_task = None
-                    elif len(planning_tasks) == 1:
-                        planning_task = planning_tasks[0]
-                    else:
-                        raise InputValidationError(
-                            "Found multiple planning tasks for time plan"
-                        )
+                    assert (
+                        len(planning_tasks) <= 1
+                    ), "Found multiple planning tasks for time plan"
+                    planning_task = planning_tasks[0] if planning_tasks else None
 
                     if (
                         period not in time_plan_domain.periods

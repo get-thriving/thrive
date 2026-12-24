@@ -70,6 +70,18 @@ async def test_only_who_sees_an_entity_finds_it(postgres_world: World) -> None:
     await repository_checks.only_who_sees_an_entity_finds_it(postgres_world)
 
 
+async def test_an_entity_seen_by_nobody_is_found_by_nobody(
+    postgres_world: World,
+) -> None:
+    """Not even by who it belongs to."""
+    await repository_checks.an_entity_seen_by_nobody_is_found_by_nobody(postgres_world)
+
+
+async def test_a_note_without_the_word_has_no_snippet(postgres_world: World) -> None:
+    """When the entity is found by its name."""
+    await repository_checks.a_note_without_the_word_has_no_snippet(postgres_world)
+
+
 async def test_archived_entities_are_found_only_when_asked(
     postgres_world: World,
 ) -> None:

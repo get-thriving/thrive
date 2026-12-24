@@ -1,6 +1,14 @@
 """Tests for indexing for search the mutations in the queue."""
 
+from typing import Any
+
 import pytest
+from jupiter.core.common.sub.search.impl.postgres.mutation_log_record_repository import (
+    PostgresSearchMutationLogRecordRepository,
+)
+from jupiter.core.common.sub.search.impl.sqlite.mutation_log_record_repository import (
+    SqliteSearchMutationLogRecordRepository,
+)
 from jupiter.core.common.sub.search.mutation_log_status import SearchMutationLogStatus
 from jupiter.core.common.sub.search.service.mutation_indexing import (
     SearchIndexingForMutationService,
@@ -76,6 +84,45 @@ async def test_a_mutation_that_cannot_be_indexed_is_marked_in_error(
         SearchMutationLogStatus.INDEXED,
     ]
     assert names_in(await search_for(world, "Movies")) == ["Movies"]
+
+
+async def test_a_mutation_that_cannot_even_be_marked_is_left_claimed(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The error is logged, and the batch goes on."""
+    await clear_queue(world)
+    await a_chore_named(world, "Books")
+
+    async def index_down(*_args: object) -> None:
+        raise RuntimeError("The index is down")
+
+    monkeypatch.setattr(
+        SearchIndexingForMutationService, "apply_for_mutation", index_down
+    )
+    for repository in (
+        SqliteSearchMutationLogRecordRepository,
+        PostgresSearchMutationLogRecordRepository,
+    ):
+        update_status = repository.update_status
+
+        async def no_error_marks(
+            self: Any,
+            mutation_id: MutationId,
+            status: SearchMutationLogStatus,
+            *args: Any,
+            _update_status: Any = update_status,
+            **kwargs: Any,
+        ) -> None:
+            if status == SearchMutationLogStatus.ERROR:
+                raise RuntimeError("The queue is down too")
+            await _update_status(self, mutation_id, status, *args, **kwargs)
+
+        monkeypatch.setattr(repository, "update_status", no_error_marks)
+
+    claimed = await world.use_case(SearchMutationLogDrainDoAllUseCase).drain_one_batch()
+
+    assert claimed == 1
+    assert SearchMutationLogStatus.ERROR not in await _statuses(world)
 
 
 async def test_an_empty_queue_is_nothing_to_do(world: World) -> None:

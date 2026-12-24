@@ -205,8 +205,26 @@ async def test_without_a_life_plan_it_cannot_be_moved_in_one(world: World) -> No
     with pytest.raises(UnavailableForContextError):
         await _update(world, big_plan, aspect_ref_id=EntityId("1"))
     with pytest.raises(UnavailableForContextError):
+        await _update(world, big_plan, chapter_ref_id=EntityId("1"))
+    with pytest.raises(UnavailableForContextError):
         await _update(world, big_plan, goal_ref_id=EntityId("1"))
     await _update(world, big_plan, chapter_ref_id=None)
+
+
+async def test_a_big_plan_moves_to_a_chapter_and_out_of_a_goal(world: World) -> None:
+    """Of the aspect it is in."""
+    aspect = await an_aspect(world)
+    chapter = await a_chapter(world, aspect)
+    goal = await a_goal(world, aspect)
+    big_plan = await a_big_plan(
+        world, aspect_ref_id=aspect.ref_id, goal_ref_id=goal.ref_id
+    )
+
+    await _update(world, big_plan, chapter_ref_id=chapter.ref_id)
+    result = await _update(world, big_plan, goal_ref_id=None)
+
+    assert result.updated_big_plan.chapter_ref_id == chapter.ref_id
+    assert result.updated_big_plan.goal_ref_id is None
 
 
 async def test_a_big_plan_cannot_depend_on_itself(world: World) -> None:

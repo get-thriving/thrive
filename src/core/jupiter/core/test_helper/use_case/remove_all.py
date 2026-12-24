@@ -24,7 +24,6 @@ from jupiter.core.licensing.service.keep_instance_licenses import (
 )
 from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLink,
-    UserWorkspaceLinkNotFoundError,
     UserWorkspaceLinkRepository,
 )
 from jupiter.core.users.root import User
@@ -89,18 +88,14 @@ class RemoveAllUseCase(JupiterLoggedInMutationUseCase[RemoveAllArgs, None]):
             )
 
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-            try:
-                user_workspace_link = await uow.get(
-                    UserWorkspaceLinkRepository
-                ).load_by_user(user.ref_id)
-            except UserWorkspaceLinkNotFoundError:
-                user_workspace_link = None
-
-            if user_workspace_link is not None:
-                await uow.get_for(UserWorkspaceLink).remove(
-                    context.domain_context,
-                    user_workspace_link.ref_id,
-                )
+            # A user who is logged in has a workspace.
+            user_workspace_link = await uow.get(
+                UserWorkspaceLinkRepository
+            ).load_by_user(user.ref_id)
+            await uow.get_for(UserWorkspaceLink).remove(
+                context.domain_context,
+                user_workspace_link.ref_id,
+            )
 
             async with progress_reporter.section("Removing access control data"):
                 access_cleanup = RemoveAccessForWorkspaceAndUserService()

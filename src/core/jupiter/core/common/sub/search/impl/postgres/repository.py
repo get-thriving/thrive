@@ -640,9 +640,8 @@ class PostgresSearchRepository(PostgresRepository, SearchRepository):
         lower_q = q.lower()
         idx = lower.find(lower_q)
         if idx < 0:
-            first = q.split()[0] if q.split() else ""
-            if first:
-                idx = lower.find(first.lower())
+            # The query is stripped and not empty, so it has a first word.
+            idx = lower.find(q.split()[0].lower())
             if idx < 0:
                 return "[nomatch]"
         end_idx = min(len(text), idx + max(len(q), max_len))

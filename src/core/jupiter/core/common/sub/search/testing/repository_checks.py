@@ -161,8 +161,10 @@ async def nothing_is_found_for_a_word_nowhere(world: World) -> None:
     await index(world, a_list("Books"))
 
     page = await search_for(world, "Tractor")
+    only_punctuation = await search_for(world, "\":'")
 
     assert (page.matches, page.total_match_count) == ([], 0)
+    assert (only_punctuation.matches, only_punctuation.total_match_count) == ([], 0)
 
 
 async def an_entity_is_found_by_its_note(world: World) -> None:
@@ -175,6 +177,17 @@ async def an_entity_is_found_by_its_note(world: World) -> None:
     assert str(match.summary.name) == "Books"
     assert match.name_snippet == "Books"
     assert "[found]" in match.note_snippet
+
+
+async def a_note_without_the_word_has_no_snippet(world: World) -> None:
+    """When the entity is found by its name."""
+    books = a_list("Books")
+    await index(world, books, note=a_note_on(books, "Herbert"))
+
+    (match,) = (await search_for(world, "Books")).matches
+
+    assert "[found]" in match.name_snippet
+    assert "[found]" not in match.note_snippet
 
 
 async def an_entity_is_found_by_its_location(world: World) -> None:
@@ -231,6 +244,25 @@ async def only_who_sees_an_entity_finds_it(world: World) -> None:
 
     assert names_in(await search_for(world, "Books", user_ref_id=_ANN)) == []
     assert names_in(await search_for(world, "Books", user_ref_id=_BOB)) == ["Books"]
+
+    async with world.ports.search_storage_engine.get_unit_of_work() as uow:
+        await uow.search_repository.update_visible_to(
+            world.workspace_ref_id,
+            domain_ref_id,
+            "SmartList",
+            books.ref_id,
+            object_id,
+            [],
+        )
+
+    assert names_in(await search_for(world, "Books", user_ref_id=_BOB)) == []
+
+
+async def an_entity_seen_by_nobody_is_found_by_nobody(world: World) -> None:
+    """Not even by who it belongs to."""
+    await index(world, a_list("Books"), visible_to=[])
+
+    assert names_in(await search_for(world, "Books")) == []
 
 
 async def archived_entities_are_found_only_when_asked(world: World) -> None:

@@ -152,10 +152,6 @@ class ReplicateDirHierarchyRightsService:
         entity: _DocOrDir,
     ) -> None:
         """Reconcile GRANT + INHERITED statuses so the strongest right wins."""
-        entity_type = entity.__class__.__name__
-        if entity_type not in {NamedEntityTag.DOC.value, NamedEntityTag.DIR.value}:
-            return
-
         await self._clear_inherited_for_entity(ctx, uow, entity)
         await self._rematerialize_direct_grants(ctx, uow, entity)
         await self._apply_inherited_rights(ctx, uow, entity)
