@@ -1,5 +1,13 @@
 """Tests for making a doc in a directory."""
 
+from dataclasses import replace
+
+from jupiter.core.apps.docs.sub.doc.idempotency_key import DocIdempotencyKey
+from jupiter.core.apps.docs.sub.doc.name import DocName
+from jupiter.core.apps.docs.sub.doc.use_case.create import (
+    DocCreateArgs,
+    DocCreateUseCase,
+)
 from jupiter.core.apps.docs.testing.builders import a_dir, a_doc, the_root_dir
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.status.reason import AccessStatusReason
@@ -9,6 +17,7 @@ from jupiter.core.common.sub.access.testing.builders import (
     link_to,
     status_of,
 )
+from jupiter.core.common.sub.notes.testing.builders import paragraph
 from jupiter.core.testing.world import World
 
 
@@ -46,3 +55,25 @@ async def test_what_a_writer_makes_in_a_shared_directory_is_the_owners(
         AccessLevel.WRITER,
         AccessStatusReason.INHERITED,
     )
+
+
+async def test_a_doc_sent_again_is_the_same_doc_with_the_new_text(
+    world: World,
+) -> None:
+    """A client that retries does not make two."""
+    root = await the_root_dir(world)
+    args = DocCreateArgs(
+        idempotency_key=DocIdempotencyKey("pancakes-once"),
+        name=DocName("Pancakes"),
+        content=[],
+        parent_dir_ref_id=root.ref_id,
+    )
+
+    first = await world.execute(DocCreateUseCase, args)
+    again = await world.execute(
+        DocCreateUseCase, replace(args, content=[paragraph("Eggs")])
+    )
+
+    assert again.new_doc.ref_id == first.new_doc.ref_id
+    assert again.new_note.ref_id == first.new_note.ref_id
+    assert again.new_note.content == [paragraph("Eggs")]

@@ -62,6 +62,8 @@ def test_a_name_comes_back_as_it_was(name: str) -> None:
 def test_what_is_not_given_has_its_default() -> None:
     """A regular, easy task, with nothing else."""
     assert read(PushGenerationExtraInfo, "") == _info()
+    assert stored(_info()) == "--eisen=regular --difficulty=easy"
+    assert stored_and_read_back(_info()) == _info()
 
 
 def test_what_a_browser_did_to_a_message_is_undone() -> None:
@@ -78,9 +80,9 @@ def test_what_a_browser_did_to_a_message_is_undone() -> None:
 
 @pytest.mark.parametrize(
     "raw",
-    ["--unknown=1", '--name="never closed', "--eisen=sometimes", "--due-date=soon"],
+    ["--unknown=1", '--name="never closed', "--eisen=sometimes", "--due-date=soon", 3],
 )
-def test_a_message_that_does_not_parse_is_refused(raw: str) -> None:
+def test_a_message_that_does_not_parse_is_refused(raw: str | int) -> None:
     """As a decoding error."""
     with pytest.raises(RealmDecodingError):
         read(PushGenerationExtraInfo, raw)

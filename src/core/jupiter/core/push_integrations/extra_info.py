@@ -59,10 +59,8 @@ class PushGenerationExtraInfoDatabaseEncoder(
             string_pieces.append(f'--name="{escaped_name}"')
         if value.status:
             string_pieces.append(f"--status={value.status}")
-        if value.eisen:
-            string_pieces.append(f"--eisen={value.eisen}")
-        if value.difficulty:
-            string_pieces.append(f"--difficulty={value.difficulty}")
+        string_pieces.append(f"--eisen={value.eisen}")
+        string_pieces.append(f"--difficulty={value.difficulty}")
         if value.actionable_date:
             string_pieces.append(
                 f"--actionable-date={value.actionable_date}",
@@ -193,10 +191,7 @@ class PushGenerationExtraInfoDatabaseDecoder(
                 ),
             )
         except ValueError as err:
-            raise RealmDecodingError(
-                f"Contents of extra info message `{value}` is invalid",
-            ) from err
-        except SystemExit as err:
+            # What the parser refuses too: it raises rather than exits.
             raise RealmDecodingError(
                 f"Contents of extra info message `{value}` is invalid",
             ) from err

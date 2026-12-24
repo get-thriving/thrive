@@ -3,6 +3,11 @@
 from typing import Any
 
 import pytest
+from jupiter.core.apps.habits.testing.builders import (
+    a_habit,
+    streak_marks_of,
+    tasks_of,
+)
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,
@@ -24,8 +29,13 @@ from jupiter.core.common.sub.inbox_tasks.use_case.update import (
     InboxTaskUpdateResult,
     InboxTaskUpdateUseCase,
 )
-from jupiter.core.features import WorkspaceFeature
+from jupiter.core.features import UserFeature, WorkspaceFeature
+from jupiter.core.gamification.testing.builders import entries_of
 from jupiter.core.testing.world import World
+from jupiter.core.users.use_case.change_feature_flags import (
+    UserChangeFeatureFlagsArgs,
+    UserChangeFeatureFlagsUseCase,
+)
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.update_action import UpdateAction
@@ -124,3 +134,45 @@ async def test_another_user_cannot_change_my_task(world: World) -> None:
 
     with pytest.raises(UserNotAllowedAccessToEntityError):
         await _update(world, task, status=InboxTaskStatus.DONE, as_user=bob)
+
+
+async def test_finishing_a_task_scores_when_gamification_is_on(world: World) -> None:
+    """Off, nothing is scored."""
+    off = await _update(world, await a_todo_task(world), status=InboxTaskStatus.DONE)
+    await world.execute(
+        UserChangeFeatureFlagsUseCase,
+        UserChangeFeatureFlagsArgs(feature_flags={UserFeature.GAMIFICATION}),
+    )
+
+    on = await _update(
+        world, await a_todo_task(world, "Call the bank"), status=InboxTaskStatus.DONE
+    )
+
+    assert off.record_score_result is None
+    assert on.record_score_result is not None
+    assert len(await entries_of(world)) == 1
+
+
+async def test_a_habits_task_marks_its_streak(world: World) -> None:
+    """Each day of the week of a weekly one."""
+    habit = await a_habit(world)
+    [task] = await tasks_of(world, habit)
+
+    await _update(world, task, status=InboxTaskStatus.DONE)
+
+    marks = await streak_marks_of(world, habit)
+    assert len(marks) == 7
+    assert all(mark.statuses == {task.ref_id: InboxTaskStatus.DONE} for mark in marks)
+
+
+async def test_a_big_plans_task_changed_otherwise_leaves_its_stats(
+    world: World,
+) -> None:
+    """Only finishing it, or taking that back, counts."""
+    big_plan = await a_big_plan(world)
+    task = await a_big_plan_task(world, big_plan)
+
+    result = await _update(world, task, name=InboxTaskName("Book the flights"))
+
+    assert result.updated_big_plan_stats is not None
+    assert result.updated_big_plan_stats.completed_inbox_tasks_cnt == 0
