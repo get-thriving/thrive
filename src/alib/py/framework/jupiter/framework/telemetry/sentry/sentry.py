@@ -299,7 +299,7 @@ class SentryTelemetry(Telemetry, abc.ABC, Generic[_GlobalPropertiesT]):
 
         threading.Thread(target=beat, name="sentry-heartbeat", daemon=True).start()
 
-    def _scrub_event(self, event: Event, hint: Hint) -> Event | None:
+    def _scrub_event(self, event: Event, hint: Hint) -> Event:
         """Drop what could carry user content or credentials from an event.
 
         What people keep in the program is theirs, so nothing from a request's
@@ -341,8 +341,6 @@ class SentryTelemetry(Telemetry, abc.ABC, Generic[_GlobalPropertiesT]):
         The statements of the database spans keep their placeholders and no values.
         """
         scrubbed = self._scrub_event(event, hint)
-        if scrubbed is None:
-            return None
         request = scrubbed.get("request")
         if request is not None:
             url = request.get("url")

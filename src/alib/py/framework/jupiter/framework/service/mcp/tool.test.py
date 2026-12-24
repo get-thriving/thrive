@@ -5,6 +5,7 @@ from contextvars import ContextVar
 from http import HTTPStatus
 from typing import Any
 
+import attr
 import httpx
 import pytest
 from jupiter.framework.base.trace_id import TraceId
@@ -231,3 +232,30 @@ def test_a_built_tool_has_the_calls_types() -> None:
 
     assert tool._args is FindBooksArgs
     assert tool._name == "find-books"
+
+
+@attr.s
+class _Untyped:
+    """Arguments with a field that says no type."""
+
+    ref_id = attr.ib()  # type: ignore[var-annotated]
+
+    @classmethod
+    def from_dict(cls, src: dict[str, object]) -> "_Untyped":
+        return cls(ref_id=src["ref_id"])
+
+
+async def _untyped_call(  # type: ignore[explicit-any]
+    *, client: SampleClient, body: _Untyped | Unset
+) -> Response[ErrorResponse | Any]:
+    raise AssertionError("not called")
+
+
+async def test_a_field_with_no_type_is_taken_as_a_string() -> None:
+    server = _server(
+        ScriptedApi(), "token-1", _Tool.tool("untyped", "Untyped.", _untyped_call)
+    )
+
+    (tool,) = await server.list_tools()
+
+    assert tool.input_schema["properties"]["ref_id"]["type"] == "string"

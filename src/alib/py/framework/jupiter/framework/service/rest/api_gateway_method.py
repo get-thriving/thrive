@@ -710,23 +710,21 @@ class RestApiGatewayMethod(
                     reduced[key] = value
             return reduced
 
-        def parse_args_from_query(request: Request) -> _ApiArgsT | None:
+        def parse_args_from_query(
+            request: Request, args_type: type[_ApiArgsT]
+        ) -> _ApiArgsT | None:
             """Parse query params from the request into the args type, or None on error."""
-            if self._args is None:
-                return None
-
             try:
                 query_dict = dict(request.query_params)
                 query_dict.update(_reduce_path_params(request))
-                return self._args.from_dict(query_dict)  # type: ignore[no-any-return]
+                return args_type.from_dict(query_dict)  # type: ignore[no-any-return]
             except (KeyError, ValueError, TypeError):
                 return None
 
-        async def parse_args_from_body(request: Request) -> _ApiArgsT | None:
+        async def parse_args_from_body(
+            request: Request, args_type: type[_ApiArgsT]
+        ) -> _ApiArgsT | None:
             """Parse body from the request into the args type, or None on error."""
-            if self._args is None:
-                return None
-
             try:
                 raw_body = await request.body()
                 body: object = {} if len(raw_body) == 0 else json.loads(raw_body)
@@ -734,7 +732,7 @@ class RestApiGatewayMethod(
                     return None
                 body_dict = cast(dict[str, object], body)
                 body_dict.update(_reduce_path_params(request))
-                return self._args.from_dict(body_dict)  # type: ignore[no-any-return]
+                return args_type.from_dict(body_dict)  # type: ignore[no-any-return]
             except (KeyError, ValueError, TypeError):
                 return None
 
@@ -757,9 +755,9 @@ class RestApiGatewayMethod(
 
         if self._args is not None:
             if request.method == "GET":
-                args = parse_args_from_query(request)
+                args = parse_args_from_query(request, self._args)
             else:
-                args = await parse_args_from_body(request)
+                args = await parse_args_from_body(request, self._args)
             if args is None:
                 return Response(
                     status_code=status.HTTP_400_BAD_REQUEST,

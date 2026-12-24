@@ -76,9 +76,8 @@ def _to_primitive_type(tp: Any) -> Any:  # type: ignore[explicit-any]
         members = get_args(tp)
         has_none = type(None) in members
         non_none = [a for a in members if a is not type(None)]
-        if len(non_none) == 0:
-            return type(None)
-        elif len(non_none) == 1:
+        # A union of nothing but None is None itself, so has another member.
+        if len(non_none) == 1:
             prim = _to_primitive_type(non_none[0])
             return Optional[prim] if has_none else prim  # type: ignore
         else:
@@ -184,8 +183,6 @@ class McpApiGatewayResource(
             hints = _resolve_attrs_hints(self._args)
             for field in attr.fields(self._args):
                 if field.name not in template_vars:
-                    continue
-                if field.name == "additional_properties":
                     continue
                 ft = hints.get(field.name)
                 if ft is None:

@@ -1,10 +1,12 @@
 """Tests for the MCP resources that proxy read-only calls to the web API."""
 
 import json
+import typing
 from contextvars import ContextVar
 from http import HTTPStatus
 from typing import Any, Optional, Union
 
+import attr
 import httpx
 import pytest
 from jupiter.framework.base.trace_id import TraceId
@@ -203,3 +205,37 @@ def test_a_resource_knows_its_unset_marker_and_error_response() -> None:
         McpApiGatewayResource.unset_marker_type()
     with pytest.raises(TypeError, match="_WebApiClientErrorResponseT"):
         McpApiGatewayResource.error_response_type()
+
+
+@attr.s
+class _Untyped:
+    """Arguments with a field that says no type."""
+
+    ref_id = attr.ib()  # type: ignore[var-annotated]
+
+    @classmethod
+    def from_dict(cls, src: dict[str, object]) -> "_Untyped":
+        return cls(ref_id=src["ref_id"])
+
+
+async def _untyped_call(  # type: ignore[explicit-any]
+    *, client: SampleClient, body: _Untyped | Unset
+) -> Response[ErrorResponse | Any]:
+    raise AssertionError("not called")
+
+
+async def test_a_field_with_no_type_is_taken_as_a_string() -> None:
+    server = _server(
+        ScriptedApi(),
+        "token-1",
+        _Resource.resource("sample://untyped/{ref_id}", _untyped_call),
+    )
+
+    (template,) = await server.list_resource_templates()
+
+    assert template.uri_template == "sample://untyped/{ref_id}"
+
+
+def test_a_bare_list_stays_a_list() -> None:
+    """As an untyped `typing.List` says nothing of what it holds."""
+    assert _to_primitive_type(typing.List) is list  # noqa: UP006

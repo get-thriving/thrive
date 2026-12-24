@@ -928,3 +928,105 @@ def test_the_scrubber_takes_query_strings_out_of_a_trace() -> None:
         "http.method": "GET",
     }
     assert db_span["description"] == "SELECT name FROM t WHERE id = ?"
+
+
+class _PlainSentryTelemetry(SentryTelemetry[GlobalProperties]):
+    """A project that adds nothing to what the framework keeps out."""
+
+    def _release(self) -> str:
+        return "1.2.3"
+
+    def _environment(self) -> str:
+        return "staging"
+
+    def _tags(self) -> dict[str, str]:
+        return {}
+
+
+def test_a_project_adds_no_headers_or_loggers_unless_it_says_so() -> None:
+    """The framework's own lists are kept as they are."""
+    plain = _PlainSentryTelemetry(
+        MagicMock(spec=GlobalProperties),
+        _DSN,
+        service="test-service",
+        long_running=False,
+        traces_sample_rate=0.0,
+        trace_propagation_targets=(),
+    )
+
+    assert plain._sensitive_headers() == frozenset()
+    assert plain._loggers_without_sentry_logs() == ()
+
+
+def test_a_failed_check_in_is_warned_about_and_the_heartbeat_goes_on(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A service is not taken down by Sentry being away."""
+    telemetry = _telemetry(long_running=True)
+    calls: list[int] = []
+
+    def _check_in() -> None:
+        calls.append(len(calls))
+        if len(calls) > 1:
+            raise RuntimeError("Sentry is away")
+
+    monkeypatch.setattr(sentry_module, "_HEARTBEAT_SECONDS", 0.01)
+    monkeypatch.setattr(telemetry, "_check_in", _check_in)
+
+    try:
+        with caplog.at_level(logging.WARNING, logger=sentry_module.__name__):
+            telemetry._start_heartbeat()
+            deadline = time.monotonic() + 5
+            while len(calls) < 3 and time.monotonic() < deadline:
+                time.sleep(0.01)
+    finally:
+        telemetry.stop_heartbeat()
+
+    assert len(calls) >= 3
+    assert "Could not check in to Sentry" in caplog.text
+
+
+def test_span_data_that_is_no_mapping_is_left_alone() -> None:
+    """Only a mapping can hold a URL to take the query string from."""
+    scrubbed = _telemetry()._scrub_transaction(
+        {"type": "transaction", "spans": [{"op": "task", "data": None}]}, {}
+    )
+
+    assert scrubbed is not None
+    assert scrubbed["spans"] == [{"op": "task", "data": None}]
+
+
+def test_a_url_that_cannot_be_read_has_no_origin() -> None:
+    """Rather than the whole of it."""
+    assert SentryTelemetry._origin("http://[::1") == ""
+
+
+def test_sigterm_is_left_alone_off_the_main_thread_and_when_taken(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only the main thread can set a handler, and one already set is kept."""
+
+    def _owned(signum: int, frame: object) -> None:
+        pass
+
+    saved = signal.getsignal(signal.SIGTERM)
+    try:
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        thread = threading.Thread(target=SentryTelemetry._exit_normally_on_sigterm)
+        thread.start()
+        thread.join()
+        assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
+
+        signal.signal(signal.SIGTERM, _owned)
+        SentryTelemetry._exit_normally_on_sigterm()
+        assert signal.getsignal(signal.SIGTERM) is _owned
+
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        SentryTelemetry._exit_normally_on_sigterm()
+        handler = signal.getsignal(signal.SIGTERM)
+        assert callable(handler)
+        with pytest.raises(SystemExit) as exited:
+            handler(signal.SIGTERM, None)
+        assert exited.value.code == 128 + signal.SIGTERM
+    finally:
+        signal.signal(signal.SIGTERM, saved)

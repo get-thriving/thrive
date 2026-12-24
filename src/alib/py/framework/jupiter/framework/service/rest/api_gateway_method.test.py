@@ -1,10 +1,13 @@
 """Tests for the API gateway methods, against an imitation of a generated client."""
 
+import sys
+import types
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from typing import Any
 
+import attr
 import httpx
 import pytest
 from fastapi import FastAPI, Request, Response
@@ -20,6 +23,7 @@ from jupiter.framework.service.rest.api_gateway_method import (
     _extract_operation_id_from_api_call,
     _extract_path_parameters,
     _extract_types_from_api_call,
+    _resolve_attrs_hints,
 )
 from jupiter.framework.testing.sample_properties import (
     SampleGlobalProperties,
@@ -620,3 +624,86 @@ def test_the_components_are_the_errors_and_the_schemas(
     assert "FindBooksResult" in get_components
     assert "FindBooksArgs" not in get_components
     assert "FindBooksArgs" in post_components
+
+
+@attr.define
+class _Nested:
+    """Arguments and results whose lists hold unions."""
+
+    maybe_pages: list[int | None]
+    either: list[int | str]
+    pages_or_name: int | str
+    cover: bytes
+
+
+@attr.s
+class _Untyped:
+    """An attrs class with a field that says no type."""
+
+    name = attr.ib()  # type: ignore[var-annotated]
+
+
+def test_a_list_of_unions_is_described_by_its_members() -> None:
+    parameters = {
+        p["name"]: p["schema"] for p in _build_query_parameters(_Nested, Unset)
+    }
+    schema = _build_openapi_schemas_for_type(_Nested, Unset)["_Nested"]["properties"]
+
+    assert parameters["maybe_pages"] == {"type": "array", "items": {"type": "integer"}}
+    assert schema["maybe_pages"] == {"type": "array", "items": {"type": "integer"}}
+    assert schema["either"] == {
+        "type": "array",
+        "items": {"anyOf": [{"type": "integer"}, {"type": "string"}]},
+    }
+    assert schema["cover"] == {"type": "string"}
+    assert schema["pages_or_name"] == {
+        "anyOf": [{"type": "integer"}, {"type": "string"}]
+    }
+
+
+def test_a_field_with_no_type_is_left_out() -> None:
+    """There is nothing to say of it."""
+    assert _build_query_parameters(_Untyped, Unset) == []
+    assert (
+        _build_openapi_schemas_for_type(_Untyped, Unset)["_Untyped"]["properties"] == {}
+    )
+
+
+def test_the_hints_see_the_models_of_the_package(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A generated model names its siblings only under `TYPE_CHECKING`."""
+    package = types.ModuleType("_sample_models")
+    package.Shelf = Dimensions  # type: ignore[attr-defined]
+    package.not_a_type = 3  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "_sample_models", package)
+
+    @attr.define
+    class _UsesASibling:
+        __module__ = "_sample_models.uses"
+        shelf: "Shelf"  # type: ignore[name-defined]  # noqa: F821
+
+    assert _resolve_attrs_hints(_UsesASibling) == {"shelf": Dimensions}
+
+
+def test_hints_that_cannot_be_worked_out_are_none() -> None:
+    @attr.define
+    class _Broken:
+        pages: "int | 3"  # type: ignore[valid-type]
+
+    assert _resolve_attrs_hints(_Broken) == {}
+
+
+def test_a_path_parameter_of_the_arguments_own_name_is_kept(
+    ports: _GatewayPorts,
+) -> None:
+    """Only `<resource>___<name>` is cut down to the name."""
+    ports.answers["find_books"] = _ok(FindBooksResult(books=[], counts=ShelfCounts({})))
+    _, app = _attached(_Gateway.get(find_books), ports, "/shelves/{ref_id}/books")
+
+    with TestClient(app) as client:
+        response = client.get("/shelves/7/books?genre=fiction", headers=_AUTH)
+
+    assert response.status_code == 200
+    ((_, body, _),) = ports.calls
+    assert body == FindBooksArgs(ref_id="7", genre=Genre.FICTION)
