@@ -129,20 +129,18 @@ export default function AdminUser() {
       <SectionCard
         title="User"
         actions={
-          canRemove || canPromote ? (
+          // A user one can remove is a standard one, whom one can also make an
+          // admin: an admin has nothing to offer.
+          canPromote ? (
             <SectionActions
               id={`admin-user-${summary.ref_id}-actions`}
               topLevelInfo={topLevelInfo}
               inputsEnabled={inputsEnabled}
               actions={[
-                ...(canPromote
-                  ? [
-                      ButtonSingle({
-                        text: "Make admin",
-                        onClick: () => setConfirmPromote(true),
-                      }),
-                    ]
-                  : []),
+                ButtonSingle({
+                  text: "Make admin",
+                  onClick: () => setConfirmPromote(true),
+                }),
                 ...(canRemove
                   ? [
                       ButtonSingle({

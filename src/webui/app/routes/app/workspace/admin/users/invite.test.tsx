@@ -1,4 +1,4 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   makeApiError,
@@ -6,9 +6,14 @@ import {
 } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { actionArgs } from "@jupiter/core/testing/route-args";
+import { renderRoute } from "@jupiter/core/testing/render";
+import {
+  itExplainsLoadErrors,
+  recordPosts,
+} from "@jupiter/core/testing/route-page";
 import { expectPost } from "@jupiter/core/testing/route-cases";
 
-import { action } from "~/routes/app/workspace/admin/users/invite";
+import * as page from "~/routes/app/workspace/admin/users/invite";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -22,7 +27,7 @@ describe("inviting someone to the instance", () => {
     [" Welcome! ", " Welcome! "],
     ["  ", undefined],
   ])("makes the invite with the note %j and opens it", async (note, sent) => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: { emailAddress: "bob@example.com", note },
       calls: "admin.adminCreateInvite",
@@ -38,7 +43,34 @@ describe("inviting someone to the instance", () => {
     );
 
     expect(
-      await action(actionArgs(PATH, { emailAddress: "bob@example.com" })),
+      await page.action(actionArgs(PATH, { emailAddress: "bob@example.com" })),
     ).toMatchObject({ theType: "some-error-no-data" });
+  });
+});
+
+describe("the page that invites someone, shown", () => {
+  it("invites the address given, with a note", async () => {
+    const posts = recordPosts();
+    const { user } = renderRoute(page, { path: PATH, action: posts.action });
+
+    await user.type(
+      await screen.findByLabelText("Their email address"),
+      "lin@example.com",
+    );
+    await user.type(screen.getByLabelText("Note (optional)"), "Welcome");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({
+        intent: "create",
+        emailAddress: "lin@example.com",
+        note: "Welcome",
+      });
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    error: "There was an error creating the invite! Please try again!",
   });
 });
