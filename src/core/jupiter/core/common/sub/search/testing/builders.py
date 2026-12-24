@@ -2,6 +2,7 @@
 
 import dataclasses
 from collections.abc import Iterable
+from typing import TypeVar
 
 from jupiter.core.apps.chores.name import ChoreName
 from jupiter.core.apps.chores.root import Chore
@@ -54,6 +55,8 @@ from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.entity import AboveGroundEntity, ParentLink
 from jupiter.framework.testing.fixed_time_provider import DEFAULT_TEST_TIME
 
+_EntityT = TypeVar("_EntityT", bound=AboveGroundEntity)
+
 
 async def search_domain_ref_id(world: World) -> EntityId:
     """The id of the search domain of the world's workspace."""
@@ -75,7 +78,7 @@ def a_list(
     return smart_list.assign_ref_id(EntityId(ref_id))
 
 
-def archived(entity: SmartList, at: Timestamp = DEFAULT_TEST_TIME) -> SmartList:
+def archived(entity: _EntityT, at: Timestamp = DEFAULT_TEST_TIME) -> _EntityT:
     """The entity, archived by its user at a time."""
     return entity.mark_archived(make_domain_context(at), JupiterArchivalReason.USER)
 

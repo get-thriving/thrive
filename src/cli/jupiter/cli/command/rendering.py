@@ -343,21 +343,21 @@ def user_score_overview_to_rich(score_overview: UserScoreOverview) -> Tree:
     )
     scores_table.add_row(
         "Monthly",
-        user_score_to_rich(score_overview.daily_score),
+        user_score_to_rich(score_overview.monthly_score),
         user_score_to_rich(score_overview.best_quarterly_monthly_score),
         user_score_to_rich(score_overview.best_yearly_monthly_score),
         user_score_to_rich(score_overview.best_lifetime_monthly_score),
     )
     scores_table.add_row(
         "Quarterly",
-        user_score_to_rich(score_overview.daily_score),
+        user_score_to_rich(score_overview.quarterly_score),
         "N/A",
         user_score_to_rich(score_overview.best_yearly_quarterly_score),
         user_score_to_rich(score_overview.best_lifetime_quarterly_score),
     )
     scores_table.add_row(
         "Yearly",
-        user_score_to_rich(score_overview.daily_score),
+        user_score_to_rich(score_overview.yearly_score),
         "N/A",
         "N/A",
         user_score_to_rich(score_overview.best_lifetime_yearly_score),

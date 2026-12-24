@@ -171,7 +171,7 @@ class UserNotFoundHandler(JupiterExceptionHandler[UserNotFoundError]):
     def handle(self, console: Console, exception: UserNotFoundError) -> None:
         """Handle user not found errors."""
         print(
-            "The user you're trying to operate as does't seem to exist! Please run `init` to create a user and workspace."
+            "The user you're trying to operate as doesn't seem to exist! Please run `init` to create a user and workspace."
         )
         print(
             f"For more information checkout: {self._service_properties.docs_init_workspace_url}",
@@ -185,7 +185,7 @@ class WorkspaceNotFoundHandler(JupiterExceptionHandler[WorkspaceNotFoundError]):
     def handle(self, console: Console, exception: WorkspaceNotFoundError) -> None:
         """Handle workspace not found errors."""
         print(
-            "The workspace you're trying to operate in does't seem to exist! Please run `init` to create a user and workspace."
+            "The workspace you're trying to operate in doesn't seem to exist! Please run `init` to create a user and workspace."
         )
         print(
             f"For more information checkout: {self._service_properties.docs_init_workspace_url}",

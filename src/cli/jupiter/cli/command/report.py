@@ -1,5 +1,6 @@
 """UseCase for generating reports of progress."""
 
+import inflection
 from jupiter.cli.command.rendering import (
     entity_id_to_rich_text,
     entity_name_to_rich_text,
@@ -395,7 +396,7 @@ class Report(JupiterLoggedInReadonlyCommand[ReportUseCase, ReportResult]):
         inbox_tasks_table.add_column("Total", width=8, justify="right")
         for source in sources_to_present:
             inbox_tasks_table.add_column(
-                str(source).capitalize(), width=10, justify="right"
+                _source_label(source), width=10, justify="right"
             )
 
         created_renderables = [
@@ -528,3 +529,8 @@ class Report(JupiterLoggedInReadonlyCommand[ReportUseCase, ReportResult]):
             done_tree.add(done_big_plan_text)
 
         return big_plan_tree
+
+
+def _source_label(source: str) -> str:
+    """The kind of entity a source is, in words: `TodoTask:std` is "Todo Task"."""
+    return str(inflection.titleize(source.split(":", 1)[0]))
