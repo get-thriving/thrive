@@ -156,12 +156,12 @@ def test_a_task_cannot_be_actionable_after_it_is_due(
     period: RecurringTaskPeriod, fields: dict[str, int], error: str
 ) -> None:
     """By day, by month, or by day within the same month."""
-    days = {
+    days: dict[str, Any] = {
         name: RecurringTaskDueAtDay(value)
         for name, value in fields.items()
         if name.endswith("_day")
     }
-    months = {
+    months: dict[str, Any] = {
         name: RecurringTaskDueAtMonth(value)
         for name, value in fields.items()
         if name.endswith("_month")

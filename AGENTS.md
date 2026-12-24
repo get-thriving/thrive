@@ -192,6 +192,10 @@ screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
 - Python unit tests are named `*.test.py` and TypeScript ones `*.test.ts(x)`, next to the
   code: one test file per source file, testing only that file (no `tests/` folders).
   Their configs (pytest, coverage, vitest) are in `tasks/_resources/test`.
+- The Python code is at full coverage of lines and branches, and `mise run test` fails
+  when a Python file falls short (ADR 0027). Delete code no test can reach, or make it
+  an `assert` that says why; only the end of an exhaustive `match` or `if` chain on an
+  enum is left out of coverage, by ending on `assert_never(...)`.
 - Read ADR 0027 before writing a unit test. Python use cases, services and repositories
   run against a real database (SQLite, or Postgres) through the `world` fixture
   (`jupiter.core.testing.world`). Each app, and each other area of core (users, admin,

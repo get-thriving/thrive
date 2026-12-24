@@ -10,6 +10,9 @@ left in `.build-cache/test` and prints, for the whole code base:
   source files with no `.test` file next to them, and the test files with no
   source file next to them. The full list goes to `one-to-one.txt`.
 
+The Python code is held at full coverage, of lines and of branches (ADR 0027): when
+the Python tests ran and a file falls short, the report names it and exits with 1.
+
 Coverage is given for lines, branches and functions. Lines alone flatter Python: a
 module's imports and its `def` and `class` lines run as soon as it is imported, and
 a test that imports every module (as the licensing gate check does) marks them all
@@ -455,8 +458,18 @@ def print_one_to_one(out: Path) -> None:
     )
 
 
+def python_short_of_full(by_file: dict[str, Coverage]) -> list[str]:
+    """The Python files some line or branch of which no test ran."""
+    return sorted(
+        name
+        for name, cov in by_file.items()
+        if cov.lines.covered < cov.lines.total
+        or cov.branches.covered < cov.branches.total
+    )
+
+
 def main() -> None:
-    """Print the report."""
+    """Print the report, and exit with 1 if the Python code is short of full coverage."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--out", default=".build-cache/test", help="Where the runs left their reports"
@@ -488,6 +501,14 @@ def main() -> None:
     )
     print(f"  {out}/python-junit.xml, {out}/ts-junit.xml")
     print(f"  {out}/one-to-one.txt   (the source files with no test file yet)")
+
+    short = python_short_of_full(coverage["python"])
+    if short:
+        print()
+        print(_bold("Python files short of full coverage (ADR 0027):"))
+        for name in short:
+            print(f"  {name}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
