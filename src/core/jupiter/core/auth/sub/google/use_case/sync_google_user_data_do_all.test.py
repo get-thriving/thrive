@@ -1,6 +1,10 @@
 """Tests for the daily sync of the users who sign in with Google."""
 
 import pytest
+from jupiter.core.application.use_case.close_account import (
+    CloseAccountArgs,
+    CloseAccountUseCase,
+)
 from jupiter.core.auth.sub.google.root import AuthGoogle
 from jupiter.core.auth.sub.google.use_case.sync_google_user_data_do_all import (
     SyncGoogleUserDataDoAllArgs,
@@ -218,3 +222,42 @@ async def test_a_deployment_without_a_client_is_misconfigured(
     async with make_world(global_properties=oauth_properties()) as world:
         with pytest.raises(RuntimeError, match="not configured"):
             await _sync(world)
+
+
+async def test_a_closed_account_is_left_alone(make_world: MakeWorld) -> None:
+    """Its Google link outlives it, but there is no one to sync."""
+    client = FakeGoogleOauthClient()
+    async with make_world(
+        global_properties=oauth_properties(), google_oauth_client=client
+    ) as world:
+        bob, _ = await world.sign_up(EmailAddress("bob@example.com"), name="Bob")
+        await link_google(world, bob, subject="s-bob", refresh_token="t-closed")
+        await world.execute(CloseAccountUseCase, CloseAccountArgs(), as_user=bob)
+
+        await _sync(world)
+
+    assert client.synced == []
+
+
+async def test_a_profile_google_did_not_change_is_left_as_it_is(
+    make_world: MakeWorld,
+) -> None:
+    """Nothing about the user is saved."""
+    client = FakeGoogleOauthClient()
+    async with make_world(
+        global_properties=oauth_properties(), google_oauth_client=client
+    ) as world:
+        grace = await signed_up_with_google(world, client, _GRACE)
+        before = await _user(world, grace)
+        client.profiles[_T_1] = google_user_info(
+            subject="s-grace",
+            email="grace@example.com",
+            name="Grace",
+            refresh_token=None,
+        )
+
+        await _sync(world)
+
+        after = await _user(world, grace)
+
+    assert after == before

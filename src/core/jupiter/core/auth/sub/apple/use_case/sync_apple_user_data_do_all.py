@@ -8,7 +8,6 @@ from jupiter.core.auth.sub.apple.oauth_client import (
 )
 from jupiter.core.auth.sub.apple.root import (
     AuthApple,
-    AuthAppleNotFoundError,
     AuthAppleRepository,
 )
 from jupiter.core.backend_blend import JupiterAuthProvider
@@ -90,15 +89,9 @@ class SyncAppleUserDataDoAllUseCase(
     ) -> None:
         """Check one user's refresh token, and store it if Apple rotated it."""
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-            try:
-                auth_apple = await uow.get_for(AuthApple).load_by_parent(user.ref_id)
-            except AuthAppleNotFoundError:
-                LOGGER.error(
-                    "sync_apple_user_data_do_all skipping user ref_id=%s: "
-                    "no AuthApple record",
-                    user.ref_id,
-                )
-                return
+            # Found with the user's record just before. One unlinked since fails
+            # like any other error: for this user alone.
+            auth_apple = await uow.get_for(AuthApple).load_by_parent(user.ref_id)
 
             if auth_apple.refresh_token_expired:
                 LOGGER.warning(

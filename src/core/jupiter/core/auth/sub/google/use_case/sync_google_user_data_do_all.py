@@ -12,7 +12,6 @@ from jupiter.core.auth.sub.google.oauth_client import (
 )
 from jupiter.core.auth.sub.google.root import (
     AuthGoogle,
-    AuthGoogleNotFoundError,
     AuthGoogleRepository,
 )
 from jupiter.core.backend_blend import JupiterAuthProvider
@@ -111,15 +110,9 @@ class SyncGoogleUserDataDoAllUseCase(
     ) -> tuple[bool, str | None]:
         """Sync one user. Whether it was synced, and the picture Google has."""
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-            try:
-                auth_google = await uow.get_for(AuthGoogle).load_by_parent(user.ref_id)
-            except AuthGoogleNotFoundError:
-                LOGGER.error(
-                    "sync_google_user_data_do_all skipping user ref_id=%s: "
-                    "no AuthGoogle record",
-                    user.ref_id,
-                )
-                return False, None
+            # Found with the user's record just before. One unlinked since fails
+            # like any other error: for this user alone.
+            auth_google = await uow.get_for(AuthGoogle).load_by_parent(user.ref_id)
 
             if auth_google.refresh_token_expired:
                 LOGGER.warning(

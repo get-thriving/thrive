@@ -3,6 +3,7 @@
 import io
 from collections.abc import Awaitable, Callable
 
+import pytest
 from jupiter.core.auth.service.apply_google_profile_picture import (
     ApplyGoogleProfilePictureService,
 )
@@ -18,6 +19,7 @@ from jupiter.core.common.sub.images.testing.builders import (
 )
 from jupiter.core.testing.world import World
 from jupiter.core.users.root import User
+from jupiter.core.users.service.replace_user_avatar import ReplaceUserAvatarService
 from PIL import Image as PilImage
 
 _URL = "https://lh3.googleusercontent.com/a/picture=s96-c"
@@ -188,3 +190,34 @@ async def test_a_picture_uploaded_during_the_download_wins(world: World) -> None
 
     assert await _avatar(world) == uploaded[0]
     assert await object_paths(world) == {uploaded[0].store_path.the_path}
+
+
+async def test_an_avatar_that_points_at_nothing_is_an_empty_spot(
+    world: World,
+) -> None:
+    """Filled when asked."""
+    image = await _uploaded_avatar(world)
+    async with world.uow() as uow:
+        await uow.get_for(Image).remove(world.domain_context(), image.ref_id)
+
+    await _apply(world, _Fetcher(_png(_RED)), fill_empty=True)
+
+    avatar = await _avatar(world)
+    assert avatar is not None
+    assert avatar.source == ImageSource.GOOGLE
+
+
+async def test_a_picture_that_cannot_be_saved_leaves_nothing_in_the_store(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The stored copy is taken back out."""
+
+    async def fail(*_args: object) -> None:
+        raise RuntimeError("the database went away")
+
+    monkeypatch.setattr(ReplaceUserAvatarService, "do_it", fail)
+
+    await _apply(world, _Fetcher(_png(_RED)), fill_empty=True)
+
+    assert await _avatar(world) is None
+    assert await object_paths(world) == set()

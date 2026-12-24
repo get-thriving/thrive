@@ -1,6 +1,10 @@
 """Tests for the daily check of the users who sign in with Apple."""
 
 import pytest
+from jupiter.core.application.use_case.close_account import (
+    CloseAccountArgs,
+    CloseAccountUseCase,
+)
 from jupiter.core.auth.sub.apple.root import AuthApple
 from jupiter.core.auth.sub.apple.use_case.sync_apple_user_data_do_all import (
     SyncAppleUserDataDoAllArgs,
@@ -147,3 +151,18 @@ async def test_a_deployment_without_a_client_is_misconfigured(
     async with make_world(global_properties=oauth_properties()) as world:
         with pytest.raises(RuntimeError, match="not configured"):
             await _sync(world)
+
+
+async def test_a_closed_account_is_left_alone(make_world: MakeWorld) -> None:
+    """Its Apple link outlives it, but there is no one to sync."""
+    client = FakeAppleOauthClient()
+    async with make_world(
+        global_properties=oauth_properties(), apple_oauth_client=client
+    ) as world:
+        bob, _ = await world.sign_up(EmailAddress("bob@example.com"), name="Bob")
+        await link_apple(world, bob, subject="s-bob", refresh_token="t-closed")
+        await world.execute(CloseAccountUseCase, CloseAccountArgs(), as_user=bob)
+
+        await _sync(world)
+
+    assert client.validated == []
