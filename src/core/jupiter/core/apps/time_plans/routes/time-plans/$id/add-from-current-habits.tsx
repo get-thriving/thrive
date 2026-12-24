@@ -61,6 +61,7 @@ import { TimePlanActivityFeasabilitySelect } from "#/core/apps/time_plans/sub/ac
 import { TimePlanActivitKindSelect } from "#/core/apps/time_plans/sub/activity/component/kind-select";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
+import { toggled } from "#/core/infra/toggled";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import { timePlanAllowsInboxTasks } from "#/core/apps/time_plans/root";
 import {
@@ -380,17 +381,9 @@ export default function TimePlanAddFromCurrentHabits() {
         entityId={`habit-stack-${habitStack.ref_id}`}
         allowSelect
         selected={targetHabitStackRefIds.has(habitStack.ref_id)}
-        onClick={() => {
-          setTargetHabitStackRefIds((prev) => {
-            const next = new Set(prev);
-            if (next.has(habitStack.ref_id)) {
-              next.delete(habitStack.ref_id);
-            } else {
-              next.add(habitStack.ref_id);
-            }
-            return next;
-          });
-        }}
+        onClick={() =>
+          setTargetHabitStackRefIds((prev) => toggled(prev, habitStack.ref_id))
+        }
       >
         <EntityLink
           to={`/app/workspace/apps/habits/stacks/${habitStack.ref_id}`}
@@ -429,17 +422,9 @@ export default function TimePlanAddFromCurrentHabits() {
         entityId={`habit-${habit.ref_id}`}
         allowSelect
         selected={targetHabitRefIds.has(habit.ref_id)}
-        onClick={() => {
-          setTargetHabitRefIds((prev) => {
-            const next = new Set(prev);
-            if (next.has(habit.ref_id)) {
-              next.delete(habit.ref_id);
-            } else {
-              next.add(habit.ref_id);
-            }
-            return next;
-          });
-        }}
+        onClick={() =>
+          setTargetHabitRefIds((prev) => toggled(prev, habit.ref_id))
+        }
       >
         <EntityLink
           to={`/app/workspace/apps/habits/habits/${habit.ref_id}`}

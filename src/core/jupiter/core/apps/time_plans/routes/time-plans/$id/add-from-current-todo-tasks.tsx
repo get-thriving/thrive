@@ -46,6 +46,7 @@ import { StandardDivider } from "#/core/infra/component/standard-divider";
 import { TimePlanActivityFeasabilitySelect } from "#/core/apps/time_plans/sub/activity/component/feasability-select";
 import { TimePlanActivitKindSelect } from "#/core/apps/time_plans/sub/activity/component/kind-select";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
+import { toggled } from "#/core/infra/toggled";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import {
   handleActionApiError,
@@ -232,17 +233,9 @@ export default function TimePlanAddFromCurrentTodoTasks() {
         entityId={`todo-task-${todoTask.ref_id}`}
         allowSelect
         selected={targetTodoTaskRefIds.has(todoTask.ref_id)}
-        onClick={() => {
-          setTargetTodoTaskRefIds((prev) => {
-            const next = new Set(prev);
-            if (next.has(todoTask.ref_id)) {
-              next.delete(todoTask.ref_id);
-            } else {
-              next.add(todoTask.ref_id);
-            }
-            return next;
-          });
-        }}
+        onClick={() =>
+          setTargetTodoTaskRefIds((prev) => toggled(prev, todoTask.ref_id))
+        }
       >
         <EntityLink to={`/app/workspace/apps/todos/${todoTask.ref_id}`} block>
           <Typography>{todoTask.name}</Typography>

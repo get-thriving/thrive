@@ -61,6 +61,7 @@ import { TimePlanActivityFeasabilitySelect } from "#/core/apps/time_plans/sub/ac
 import { TimePlanActivitKindSelect } from "#/core/apps/time_plans/sub/activity/component/kind-select";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
+import { toggled } from "#/core/infra/toggled";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import { timePlanAllowsInboxTasks } from "#/core/apps/time_plans/root";
 import {
@@ -380,17 +381,9 @@ export default function TimePlanAddFromCurrentChores() {
         entityId={`chore-stack-${choreStack.ref_id}`}
         allowSelect
         selected={targetChoreStackRefIds.has(choreStack.ref_id)}
-        onClick={() => {
-          setTargetChoreStackRefIds((prev) => {
-            const next = new Set(prev);
-            if (next.has(choreStack.ref_id)) {
-              next.delete(choreStack.ref_id);
-            } else {
-              next.add(choreStack.ref_id);
-            }
-            return next;
-          });
-        }}
+        onClick={() =>
+          setTargetChoreStackRefIds((prev) => toggled(prev, choreStack.ref_id))
+        }
       >
         <EntityLink
           to={`/app/workspace/apps/chores/stacks/${choreStack.ref_id}`}
@@ -429,17 +422,9 @@ export default function TimePlanAddFromCurrentChores() {
         entityId={`chore-${chore.ref_id}`}
         allowSelect
         selected={targetChoreRefIds.has(chore.ref_id)}
-        onClick={() => {
-          setTargetChoreRefIds((prev) => {
-            const next = new Set(prev);
-            if (next.has(chore.ref_id)) {
-              next.delete(chore.ref_id);
-            } else {
-              next.add(chore.ref_id);
-            }
-            return next;
-          });
-        }}
+        onClick={() =>
+          setTargetChoreRefIds((prev) => toggled(prev, chore.ref_id))
+        }
       >
         <EntityLink
           to={`/app/workspace/apps/chores/chores/${chore.ref_id}`}
@@ -458,6 +443,10 @@ export default function TimePlanAddFromCurrentChores() {
       </EntityCard>
     );
   }
+
+  const hasVisibleItems = visibleStacks.length > 0 || visibleChores.length > 0;
+  const hasSelectableItems =
+    selectableStacks.length > 0 || selectableChores.length > 0;
 
   return (
     <EntityPanel
@@ -538,13 +527,12 @@ export default function TimePlanAddFromCurrentChores() {
           value={[...targetChoreStackRefIds].join(",")}
         />
 
-        {selectableStacks.length + selectableChores.length > 0 &&
-          visibleStacks.length + visibleChores.length === 0 && (
-            <Typography>
-              No chores or stacks would generate tasks in this period. Switch to
-              All to see them.
-            </Typography>
-          )}
+        {hasSelectableItems && !hasVisibleItems && (
+          <Typography>
+            No chores or stacks would generate tasks in this period. Switch to
+            All to see them.
+          </Typography>
+        )}
 
         {PERIOD_SECTIONS.map((period) => {
           const periodStacks = stacksByPeriod.get(period) ?? [];
