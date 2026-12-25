@@ -472,7 +472,7 @@ def update_entity_action(f: _UpdateEventT) -> _UpdateEventT:  # type: ignore
 class RootEntity(Entity):
     """An entity without any parent."""
 
-    # example: workspace, user
+    # example: an account, a user
 
 
 @dataclass(frozen=True)

@@ -1738,6 +1738,7 @@ source = { virtual = "src/cli" }
 dependencies = [
     { name = "beepy" },
     { name = "jupiter-core" },
+    { name = "jupiter-framework" },
     { name = "rich" },
     { name = "simpleaudio" },
 ]
@@ -1751,6 +1752,7 @@ dev = [
 requires-dist = [
     { name = "beepy", specifier = ">=1.0.9,<2" },
     { name = "jupiter-core", editable = "src/core" },
+    { name = "jupiter-framework", editable = "src/alib/py/framework" },
     { name = "rich", specifier = ">=15.0.0,<16" },
     { name = "simpleaudio", specifier = ">=1.0.4,<2" },
 ]

@@ -444,7 +444,7 @@ def test_the_log_lines_of_libraries_do_not_reach_sentry_logs(
     [
         "jupiter.framework.progress_reporter.reporters.logging",
         # The project's, from its subclass.
-        "jupiter.test.chatty.resend",
+        "jupiter.test.chatty.mailer",
     ],
 )
 def test_the_loggers_that_print_content_do_not_reach_sentry_logs(
@@ -463,7 +463,7 @@ def test_the_trail_to_an_error_keeps_to_the_same_rules(
     sentry_sdk.get_isolation_scope().clear_breadcrumbs()
     _LOGGER.info("started the thing")
     logging.getLogger("httpx").info("HTTP Request: PATCH https://crm.test/c/a@b.test")
-    logging.getLogger("jupiter.test.chatty.resend").warning("failed for a@b.test")
+    logging.getLogger("jupiter.test.chatty.mailer").warning("failed for a@b.test")
     sentry_sdk.add_breadcrumb(
         type="http",
         category="httplib",

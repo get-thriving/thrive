@@ -1,8 +1,8 @@
 """The SQLite storage of the sample domain's reviews.
 
 The storage engine makes a repository for each entity, but not for records:
-each record type brings its own, as Thrive's do. It is kept out of the sample
-domain's package, the way Thrive keeps its storage out of its domain.
+each record type brings its own, as a project's do. It is kept out of the sample
+domain's package, the way a project keeps its storage out of its domain.
 """
 
 from jupiter.framework.base.entity_id import EntityId

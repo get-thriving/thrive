@@ -28,7 +28,9 @@ class _AtPath(Webhook[SamplePorts, SampleGlobalProperties, SampleServiceProperti
         return WebhookResult.ACCEPTED
 
 
-@pytest.mark.parametrize("path", ["/stripe", "/commerce/stripe-webhook", "/a1/b-2/c"])
+@pytest.mark.parametrize(
+    "path", ["/payments", "/payments/provider-webhook", "/a1/b-2/c"]
+)
 def test_a_webhook_lives_at_a_lowercase_path(path: str) -> None:
     """Segments of lowercase letters, digits and dashes."""
     webhook = _AtPath(path)
@@ -38,7 +40,8 @@ def test_a_webhook_lives_at_a_lowercase_path(path: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "path", ["", "/", "stripe", "/Stripe", "/stripe/", "/1stripe", "/a//b", "/a_b"]
+    "path",
+    ["", "/", "payments", "/Payments", "/payments/", "/1payments", "/a//b", "/a_b"],
 )
 def test_a_webhook_refuses_any_other_path(path: str) -> None:
     """So the routes and their names are predictable."""

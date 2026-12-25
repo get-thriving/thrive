@@ -4,7 +4,7 @@ The sample domain lives on SQLite (`sample_world`) or on Postgres
 (`postgres_sample_world`, on a `PostgresServer`), with the same tables. See
 ADR 0027.
 
-Thrive's `World` builds its database from the migrations. The sample domain has
+A project's test world builds its database from its migrations. The sample domain has
 none, so its tables are built from its entities, the way a repository builds a
 table it cannot find, with the one constraint the tests need on top: a book's
 name is unique on its shelf. The reviews, a record, have the table and the

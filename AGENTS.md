@@ -119,6 +119,11 @@ something only core knows, it takes it through an opaque extension that core
 fills in, the way `jupiter/core/config.py` extends the framework's use case
 classes, global properties and contexts.
 
+`package_dependencies.test.py` among the convention checks holds the layers of
+every Python and TypeScript package: what each may import, and that each Python
+package declares it. A new package is placed there. `framework_names.test.py`
+keeps Thrive's names out of the framework.
+
 ## Generating code
 
 Whenever some model from the core package is changed, code on the
@@ -176,7 +181,9 @@ screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
   gated by the license or open on purpose, Terraform sells what the code says and
   sets up the search index it uses, the Dockerfiles, CI and Sentry agree, every route
   has a label, every kind of entity that tags, notes and the like may hang off
-  declares that it owns them, every form label is tied to the box it names). A check like that goes
+  declares that it owns them, every form label is tied to the box it names, each
+  package imports only the packages below it, no program imports a `testing`
+  package, the framework names nothing of Thrive's). A check like that goes
   there, not next to a source file.
 
 ### Unit tests and coverage
