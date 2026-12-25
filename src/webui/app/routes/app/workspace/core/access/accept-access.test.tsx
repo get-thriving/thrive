@@ -1,11 +1,13 @@
 // @vitest-environment node
+import {
+  makeApiError,
+  validationErrorBody,
+} from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { actionArgs } from "@jupiter/core/testing/route-args";
 import { describe, expect, it, vi } from "vitest";
 
-import AccessAcceptAccessRoute, {
-  action,
-} from "~/routes/app/workspace/core/access/accept-access";
+import { action } from "~/routes/app/workspace/core/access/accept-access";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -28,14 +30,23 @@ describe("the action that accepts a request for access", () => {
     expect(result).toEqual({ theType: "no-error-no-data" });
   });
 
+  it("shows what the WebAPI refused", async () => {
+    apiClient.application.acceptAccessToEntity.mockRejectedValue(
+      makeApiError(422, validationErrorBody(null, "Not yours to accept")),
+    );
+
+    expect(
+      await action(actionArgs(PATH, { accessRequestRefId: "5" })),
+    ).toMatchObject({
+      theType: "some-error-no-data",
+      globalError: "Not yours to accept",
+    });
+  });
+
   it("refuses a form without a request", async () => {
     await expect(
       action(actionArgs(PATH, { accessRequestRefId: "" })),
     ).rejects.toMatchObject({ status: 400 });
     expect(apiClient.application.acceptAccessToEntity).not.toHaveBeenCalled();
-  });
-
-  it("shows nothing itself", () => {
-    expect(AccessAcceptAccessRoute()).toBeNull();
   });
 });

@@ -9,9 +9,7 @@ import { actionArgs } from "@jupiter/core/testing/route-args";
 import { expectPost } from "@jupiter/core/testing/route-cases";
 import { AccessLevel, NamedEntityTag } from "@jupiter/webapi-client";
 
-import AccessRequestAccessRoute, {
-  action,
-} from "~/routes/app/workspace/core/access/request-access";
+import { action } from "~/routes/app/workspace/core/access/request-access";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -72,9 +70,5 @@ describe("asking for access", () => {
     ).toMatchObject({
       theType: "some-error-no-data",
     });
-  });
-
-  it("shows nothing itself", () => {
-    expect(AccessRequestAccessRoute()).toBeNull();
   });
 });

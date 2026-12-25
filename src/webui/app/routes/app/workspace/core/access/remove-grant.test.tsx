@@ -9,9 +9,7 @@ import { actionArgs } from "@jupiter/core/testing/route-args";
 import { expectPost } from "@jupiter/core/testing/route-cases";
 import { NamedEntityTag } from "@jupiter/webapi-client";
 
-import AccessRemoveGrantRoute, {
-  action,
-} from "~/routes/app/workspace/core/access/remove-grant";
+import { action } from "~/routes/app/workspace/core/access/remove-grant";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -72,9 +70,5 @@ describe("taking away a grant", () => {
     ).toMatchObject({
       theType: "some-error-no-data",
     });
-  });
-
-  it("shows nothing itself", () => {
-    expect(AccessRemoveGrantRoute()).toBeNull();
   });
 });

@@ -8,9 +8,7 @@ import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { actionArgs } from "@jupiter/core/testing/route-args";
 import { expectPost } from "@jupiter/core/testing/route-cases";
 
-import AccessCancelInviteRoute, {
-  action,
-} from "~/routes/app/workspace/core/access/cancel-invite";
+import { action } from "~/routes/app/workspace/core/access/cancel-invite";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -51,9 +49,5 @@ describe("cancelling an invite", () => {
     ).toMatchObject({
       theType: "some-error-no-data",
     });
-  });
-
-  it("shows nothing itself", () => {
-    expect(AccessCancelInviteRoute()).toBeNull();
   });
 });

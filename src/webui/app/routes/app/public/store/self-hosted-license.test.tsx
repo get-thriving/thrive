@@ -1,4 +1,4 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   makeApiError,
@@ -6,9 +6,14 @@ import {
 } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "@jupiter/core/testing/route-args";
+import { renderRoute } from "@jupiter/core/testing/render";
+import {
+  itExplainsLoadErrors,
+  recordPosts,
+} from "@jupiter/core/testing/route-page";
 import { expectPost } from "@jupiter/core/testing/route-cases";
 
-import { action, loader } from "~/routes/app/public/store/self-hosted-license";
+import * as page from "~/routes/app/public/store/self-hosted-license";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -30,11 +35,11 @@ const PATH = "/app/public/store/self-hosted/license";
 
 describe("asking for a self-hosted license again", () => {
   it("shows the form", async () => {
-    expect(await loader(loaderArgs(PATH))).toBeNull();
+    expect(await page.loader(loaderArgs(PATH))).toBeNull();
   });
 
   it("emails the license and says it was asked for", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: { emailAddress: "ada@example.com" },
       calls: "commerce.emailMyLicense",
@@ -48,11 +53,11 @@ describe("asking for a self-hosted license again", () => {
       makeApiError(422, validationErrorBody("email_address", "Not an email")),
     );
 
-    expect(await action(actionArgs(PATH, { emailAddress: "x" }))).toMatchObject(
-      {
-        theType: "some-error-no-data",
-      },
-    );
+    expect(
+      await page.action(actionArgs(PATH, { emailAddress: "x" })),
+    ).toMatchObject({
+      theType: "some-error-no-data",
+    });
   });
 
   describe("where nothing is sold", () => {
@@ -66,8 +71,52 @@ describe("asking for a self-hosted license again", () => {
 
     it("is not there", async () => {
       await expect(
-        action(actionArgs(PATH, { emailAddress: "ada@example.com" })),
+        page.action(actionArgs(PATH, { emailAddress: "ada@example.com" })),
       ).rejects.toMatchObject({ status: 404 });
     });
+  });
+});
+
+describe("asking for the license again, shown", () => {
+  it("posts where to send it", async () => {
+    const posts = recordPosts();
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: null,
+      action: posts.action,
+    });
+
+    await user.type(
+      await screen.findByLabelText("Email Address"),
+      "ada@example.com",
+    );
+    await user.click(screen.getByRole("button", { name: "Email it to me" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({ intent: "email", emailAddress: "ada@example.com" });
+  });
+
+  it("says what is wrong with what was filled in", async () => {
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: null,
+      action: recordPosts({
+        theType: "some-error-no-data",
+        globalError: "Something is off.",
+        fieldErrors: {},
+      }).action,
+    });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Email it to me" }),
+    );
+
+    expect(await screen.findByText("Something is off.")).toBeTruthy();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    error: "There was an error sending your license! Please try again!",
   });
 });

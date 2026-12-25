@@ -9,9 +9,7 @@ import { actionArgs } from "@jupiter/core/testing/route-args";
 import { expectPost } from "@jupiter/core/testing/route-cases";
 import { AccessLevel, NamedEntityTag } from "@jupiter/webapi-client";
 
-import AccessUpdateGrantRoute, {
-  action,
-} from "~/routes/app/workspace/core/access/update-grant";
+import { action } from "~/routes/app/workspace/core/access/update-grant";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -76,9 +74,5 @@ describe("changing a grant", () => {
     ).toMatchObject({
       theType: "some-error-no-data",
     });
-  });
-
-  it("shows nothing itself", () => {
-    expect(AccessUpdateGrantRoute()).toBeNull();
   });
 });

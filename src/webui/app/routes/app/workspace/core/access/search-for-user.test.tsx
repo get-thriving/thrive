@@ -1,5 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
+import {
+  makeApiError,
+  validationErrorBody,
+} from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
 
@@ -57,6 +61,17 @@ describe("searching for someone to share with", () => {
       expect(apiClient.application.searchForUser).not.toHaveBeenCalled();
     },
   );
+
+  it("shows what the WebAPI refused", async () => {
+    apiClient.application.searchForUser.mockRejectedValue(
+      makeApiError(422, validationErrorBody(null, "Not allowed")),
+    );
+
+    expect(await loader(loaderArgs(`${PATH}?query=bob`))).toMatchObject({
+      theType: "some-error-no-data",
+      globalError: "Not allowed",
+    });
+  });
 
   it("shows nothing itself", () => {
     expect(SearchForUserRoute()).toBeNull();

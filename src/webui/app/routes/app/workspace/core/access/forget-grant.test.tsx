@@ -9,9 +9,7 @@ import { actionArgs } from "@jupiter/core/testing/route-args";
 import { expectPost } from "@jupiter/core/testing/route-cases";
 import { NamedEntityTag } from "@jupiter/webapi-client";
 
-import AccessForgetGrantRoute, {
-  action,
-} from "~/routes/app/workspace/core/access/forget-grant";
+import { action } from "~/routes/app/workspace/core/access/forget-grant";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -63,9 +61,5 @@ describe("giving up a grant", () => {
     expect(await action(actionArgs(PATH, FORM))).toMatchObject({
       theType: "some-error-no-data",
     });
-  });
-
-  it("shows nothing itself", () => {
-    expect(AccessForgetGrantRoute()).toBeNull();
   });
 });

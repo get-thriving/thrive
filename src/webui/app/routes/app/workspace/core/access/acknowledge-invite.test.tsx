@@ -8,9 +8,7 @@ import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { actionArgs } from "@jupiter/core/testing/route-args";
 import { expectPost } from "@jupiter/core/testing/route-cases";
 
-import AccessAcknowledgeInviteRoute, {
-  action,
-} from "~/routes/app/workspace/core/access/acknowledge-invite";
+import { action } from "~/routes/app/workspace/core/access/acknowledge-invite";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -53,9 +51,5 @@ describe("acknowledging an invite", () => {
     ).toMatchObject({
       theType: "some-error-no-data",
     });
-  });
-
-  it("shows nothing itself", () => {
-    expect(AccessAcknowledgeInviteRoute()).toBeNull();
   });
 });

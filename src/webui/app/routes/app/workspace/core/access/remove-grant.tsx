@@ -28,7 +28,3 @@ export async function action({ request }: ActionFunctionArgs) {
     return handleActionApiError(error);
   }
 }
-
-export default function AccessRemoveGrantRoute() {
-  return null;
-}

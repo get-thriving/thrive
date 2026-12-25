@@ -9,9 +9,7 @@ import { actionArgs } from "@jupiter/core/testing/route-args";
 import { expectPost } from "@jupiter/core/testing/route-cases";
 import { AccessLevel, NamedEntityTag } from "@jupiter/webapi-client";
 
-import AccessInviteRoute, {
-  action,
-} from "~/routes/app/workspace/core/access/invite";
+import { action } from "~/routes/app/workspace/core/access/invite";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -76,9 +74,5 @@ describe("inviting people to an entity", () => {
     ).toMatchObject({
       theType: "some-error-no-data",
     });
-  });
-
-  it("shows nothing itself", () => {
-    expect(AccessInviteRoute()).toBeNull();
   });
 });

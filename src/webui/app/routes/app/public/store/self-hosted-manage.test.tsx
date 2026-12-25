@@ -4,6 +4,7 @@ import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
 import { renderWithProviders } from "@jupiter/core/testing/render";
 import { locationOf } from "@jupiter/core/testing/route-cases";
+import { itExplainsLoadErrors } from "@jupiter/core/testing/route-page";
 
 import * as page from "~/routes/app/public/store/self-hosted-manage";
 
@@ -68,5 +69,12 @@ describe("the route's page", () => {
     const { container } = renderWithProviders(<page.default />);
 
     expect(container.textContent).toBe("");
+  });
+});
+
+describe("managing the subscription, shown", () => {
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    error: "There was an error finding your subscription! Please try again!",
   });
 });
