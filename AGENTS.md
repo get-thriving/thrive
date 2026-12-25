@@ -214,9 +214,9 @@ screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
   `# Wiring (ADR 0027): ...` line near its top, and is left out of the count and the
   coverage.
 - CI (`.github/workflows/develop.yml`) runs the Python tests on SQLite and on
-  Postgres, and the TypeScript tests in four shards (`mise run test --shard i/4`)
-  whose results one more job merges and reports on (`mise run test --merge`). See
-  ADR 0027.
+  Postgres, and the TypeScript tests, each in four shards (`mise run test --lang
+  <lang> --shard i/4`) whose results one more job merges and reports on (`mise run
+  test --lang <lang> --merge`). See ADR 0027.
 - The integration tests are separate: `mise run test:int`.
 
 ### Gotchas

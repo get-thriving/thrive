@@ -15,6 +15,10 @@ starts the first time a test needs it (`PostgresServer`).
 unless told otherwise); their fixtures read it with `storage_backend`. The
 framework's tests above do not depend on it: they run on both.
 
+`--shard i/n` runs the i-th of n parts of the tests, for running them on n
+machines side by side. The test files are dealt out in the order of their
+paths, one to each part in turn, so that each part gets some of every area.
+
 It sets the Hypothesis profile: no deadline, since a test that goes through
 a real database can be slow on a busy machine, and its example database kept
 in pytest's cache directory, away from the code.
@@ -52,6 +56,11 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         default="sqlite",
         help="The storage the unit tests run on, where they can run on either.",
     )
+    parser.addoption(
+        "--shard",
+        default=None,
+        help="Run only the i-th of n parts of the tests (i/n).",
+    )
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -66,6 +75,25 @@ def pytest_configure(config: pytest.Config) -> None:
         suppress_health_check=[HealthCheck.function_scoped_fixture],
     )
     settings.load_profile("unit-tests")
+
+
+def pytest_collection_modifyitems(
+    config: pytest.Config, items: list[pytest.Item]
+) -> None:
+    """Keep only the tests of this run's part, with `--shard i/n`."""
+    shard: str | None = config.getoption("--shard")
+    if shard is None:
+        return
+    index, _, count = shard.partition("/")
+    if not (index.isdigit() and count.isdigit() and 1 <= int(index) <= int(count)):
+        raise pytest.UsageError(f"--shard wants i/n, with 1 <= i <= n, not {shard}")
+    files = sorted({item.path for item in items})
+    ours = {path for at, path in enumerate(files) if at % int(count) == int(index) - 1}
+    kept = [item for item in items if item.path in ours]
+    config.hook.pytest_deselected(
+        items=[item for item in items if item.path not in ours]
+    )
+    items[:] = kept
 
 
 @pytest.fixture(scope="session")

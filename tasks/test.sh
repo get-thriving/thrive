@@ -8,8 +8,8 @@
 #USAGE   choices "sqlite" "postgres"
 #USAGE }
 #USAGE flag "--no-files" help="Leave the coverage of each file out of the report at the end"
-#USAGE flag "--shard <shard>" help="Run one shard (i/n) of the TypeScript tests, keeping its results for --merge, with no report"
-#USAGE flag "--merge" help="Merge the results the shards of the TypeScript tests kept, and report on them"
+#USAGE flag "--shard <shard>" help="Run one shard (i/n) of the tests of --lang, keeping its results for --merge, with no report"
+#USAGE flag "--merge" help="Merge the results the shards of the tests of --lang kept, and report on them"
 #USAGE flag "--log <log>" default="info" help="Log output" {
 #USAGE   choices "info" "debug" "trace"
 #USAGE }
@@ -27,10 +27,11 @@
 # server programs `mise install` puts on the path (or `TEST_POSTGRES_BIN_DIR`, or
 # a running server at `TEST_POSTGRES_URL`).
 #
-# CI splits the TypeScript tests over machines. Each runs `--shard i/n`, which
-# keeps its results and its coverage in a blob in `.build-cache/test/blob`. One
-# more machine gathers the blobs there and runs `--merge`, which makes of them the
-# JUnit file and the coverage a whole run makes, and reports on them.
+# CI splits the tests of each language over machines. Each runs `--lang <lang>
+# --shard i/n`, which keeps its results and its coverage in
+# `.build-cache/test/blob/<lang>`. One more machine gathers them there and runs
+# `--lang <lang> --merge`, which makes of them the JUnit file and the coverage a
+# whole run makes, and reports on them.
 
 : "${usage_lang:=all}"
 : "${usage_storage:=sqlite}"
@@ -52,9 +53,12 @@ if [[ -n "$usage_shard" && -n "$usage_merge" ]]; then
     log error "Run a shard of the tests or merge the shards, not both"
     exit 1
 fi
-if [[ -n "$usage_shard" || -n "$usage_merge" ]]; then
-    usage_lang=ts
+if [[ (-n "$usage_shard" || -n "$usage_merge") && "$usage_lang" == "all" ]]; then
+    log error "Say whose tests to run in shards: --lang python or --lang ts"
+    exit 1
 fi
+# What names a shard's results: 2-of-4 for --shard 2/4.
+PART="${usage_shard//\//-of-}"
 
 rm -rf "$OUT/coverage" "$OUT/python-junit.xml" "$OUT/ts-junit.xml"
 mkdir -p "$OUT"
@@ -62,19 +66,57 @@ mkdir -p "$OUT"
 failed=()
 
 if [[ "$usage_lang" == "all" || "$usage_lang" == "python" ]]; then
-    log info "Running the Python unit tests"
-    if ! pytest \
-        -c tasks/_resources/test/pytest.ini \
-        --rootdir . \
-        -n "${PYTEST_WORKERS:-auto}" \
-        --storage "$usage_storage" \
-        -v \
-        --cov \
-        --cov-config=tasks/_resources/test/coveragerc \
-        --cov-report=json \
-        --cov-report=html \
-        --junitxml="$OUT/python-junit.xml"; then
-        failed+=("python")
+    if [[ -n "$usage_merge" ]]; then
+        log info "Merging the shards of the Python unit tests"
+        mkdir -p "$OUT/coverage/python"
+        if ! {
+            coverage combine --rcfile=tasks/_resources/test/coveragerc --keep \
+                "$BLOBS"/python/*.coverage &&
+                coverage json --rcfile=tasks/_resources/test/coveragerc -q &&
+                coverage html --rcfile=tasks/_resources/test/coveragerc -q &&
+                python - "$OUT/python-junit.xml" "$BLOBS"/python/junit-*.xml <<'MERGE'
+"""One JUnit file of the test suites of each shard's."""
+import sys
+from xml.etree import ElementTree
+
+merged = ElementTree.Element("testsuites")
+for path in sys.argv[2:]:
+    merged.extend(ElementTree.parse(path).getroot().iter("testsuite"))  # nosec B314
+ElementTree.ElementTree(merged).write(sys.argv[1], encoding="utf-8")
+MERGE
+        }; then
+            failed+=("python")
+        fi
+    else
+        if [[ -n "$usage_shard" ]]; then
+            log info "Running shard $usage_shard of the Python unit tests"
+            # The report, and the coverage gate with it, come once the shards
+            # are merged: a shard alone covers only part of the code.
+            mkdir -p "$BLOBS/python"
+            part=(--shard "$usage_shard" --cov-report= --junitxml="$BLOBS/python/junit-$PART.xml")
+        else
+            log info "Running the Python unit tests"
+            part=(--cov-report=json --cov-report=html --junitxml="$OUT/python-junit.xml")
+        fi
+        if ! pytest \
+            -c tasks/_resources/test/pytest.ini \
+            --rootdir . \
+            -n "${PYTEST_WORKERS:-auto}" \
+            --storage "$usage_storage" \
+            -v \
+            --cov \
+            --cov-config=tasks/_resources/test/coveragerc \
+            "${part[@]}"; then
+            failed+=("python")
+        fi
+        if [[ -n "$usage_shard" ]]; then
+            mv "$OUT/coverage/python/.coverage" "$BLOBS/python/$PART.coverage"
+            if [[ ${#failed[@]} -gt 0 ]]; then
+                log error "Unit tests failed: python, shard $usage_shard"
+                exit 1
+            fi
+            exit 0
+        fi
     fi
 fi
 
@@ -94,7 +136,7 @@ if [[ "$usage_lang" == "all" || "$usage_lang" == "ts" ]]; then
             --shard="$usage_shard" \
             --reporter=default \
             --reporter=blob \
-            --outputFile.blob="$BLOBS/ts-${usage_shard//\//-of-}.blob"; then
+            --outputFile.blob="$BLOBS/ts/$PART.blob"; then
             log error "Unit tests failed: typescript, shard $usage_shard"
             exit 1
         fi
@@ -104,7 +146,7 @@ if [[ "$usage_lang" == "all" || "$usage_lang" == "ts" ]]; then
         if ! npx vitest run \
             --config tasks/_resources/test/vitest.config.ts \
             --coverage \
-            --merge-reports="$BLOBS"; then
+            --merge-reports="$BLOBS/ts"; then
             failed+=("typescript")
         fi
     else

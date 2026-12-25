@@ -48,16 +48,19 @@ jobs:
   # The unit tests (ADR 0027), on machines of their own, side by side.
 
   unit-tests-python:
-    # The framework's storage tests run on both storages each time; the tests
-    # of core's use cases and services run on the one the matrix names, on a
-    # throwaway Postgres server from the Postgres mise built.
-    name: Unit tests, Python on ${{ matrix.storage }}
+    # A quarter of the test files each, keeping their results and coverage for
+    # the report of their storage. The framework's storage tests run on both
+    # storages each time; the tests of core's use cases and services run on
+    # the one the matrix names, on a throwaway Postgres server from the
+    # Postgres mise built.
+    name: Unit tests, Python on ${{ matrix.storage }} ${{ matrix.shard }}/4
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         storage: [sqlite, postgres]
+        shard: [1, 2, 3, 4]
 
     steps:
       - uses: actions/checkout@v4
@@ -67,7 +70,52 @@ jobs:
           tools: python uv postgres
           python: true
       - name: Unit tests
-        run: mise run test --lang python --storage ${{ matrix.storage }} --no-files
+        run: >-
+          mise run test --lang python --storage ${{ matrix.storage }}
+          --shard ${{ matrix.shard }}/4
+      - name: Keep the results for the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-tests-python-${{ matrix.storage }}-${{ matrix.shard }}
+          path: .build-cache/test/blob/python/
+          retention-days: 1
+          if-no-files-found: error
+
+  unit-tests-python-report:
+    # One report over the four shards of a storage, and full coverage asked of
+    # it: neither means anything for a shard alone.
+    name: Unit tests, Python on ${{ matrix.storage }}, report
+    needs: unit-tests-python
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        storage: [sqlite, postgres]
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          name: unit-tests-python-report
+          tools: python uv
+          python: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: unit-tests-python-${{ matrix.storage }}-*
+          path: .build-cache/test/blob/python/
+          merge-multiple: true
+      - name: Merge the shards and report
+        run: mise run test --lang python --merge --no-files
+      - name: Keep the coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-tests-python-${{ matrix.storage }}-coverage
+          path: .build-cache/test/coverage/python/html/
+          retention-days: 7
 
   unit-tests-ts:
     # A quarter of the test files each, keeping their results and coverage for
@@ -88,13 +136,13 @@ jobs:
           tools: python node github:pnpm/pnpm
           typescript: true
       - name: Unit tests
-        run: mise run test --shard ${{ matrix.shard }}/4
+        run: mise run test --lang ts --shard ${{ matrix.shard }}/4
       - name: Keep the results for the report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: unit-tests-ts-blob-${{ matrix.shard }}
-          path: .build-cache/test/blob/
+          path: .build-cache/test/blob/ts/
           retention-days: 1
           if-no-files-found: error
 
@@ -117,10 +165,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: unit-tests-ts-blob-*
-          path: .build-cache/test/blob/
+          path: .build-cache/test/blob/ts/
           merge-multiple: true
       - name: Merge the shards and report
-        run: mise run test --merge --no-files
+        run: mise run test --lang ts --merge --no-files
       - name: Keep the coverage
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
