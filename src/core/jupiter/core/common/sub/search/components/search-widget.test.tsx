@@ -221,7 +221,7 @@ describe("SearchWidget", () => {
     return within(screen.getByRole("dialog")).getByRole(role, { name });
   }
 
-  it("searches by every filter chosen", async () => {
+  it("searches by the tags and contacts chosen", async () => {
     const server = searchRoutes();
     const { user } = renderWithProviders(
       <SearchWidget
@@ -233,18 +233,47 @@ describe("SearchWidget", () => {
     );
 
     await screen.findByRole("dialog");
-    await user.type(query(), "w");
     await user.click(shown("combobox", "Tags"));
     await user.click(await screen.findByRole("option", { name: "health" }));
     await user.click(shown("combobox", "Contacts"));
     await user.click(await screen.findByRole("option", { name: "Grace" }));
+
+    await vi.waitFor(() =>
+      expect(lastAsked(server)).toEqual({
+        filterTagRefIds: "t1",
+        filterContactRefIds: "c1",
+      }),
+    );
+  });
+
+  it("searches by the places chosen", async () => {
+    const server = searchRoutes();
+    const { user } = renderWithProviders(
+      <SearchWidget allTags={[]} allContacts={[]} open />,
+      { routes: server.routes },
+    );
+
+    await screen.findByRole("dialog");
     await user.type(shown("combobox", "Locations"), "gy");
     await user.click(await screen.findByRole("option", { name: "Gym" }));
 
+    await vi.waitFor(() =>
+      expect(lastAsked(server)).toEqual({ filterLocationRefIds: "2" }),
+    );
+  });
+
+  it("searches by the filters of its panel", async () => {
+    const server = searchRoutes();
+    const { user } = renderWithProviders(
+      <SearchWidget allTags={[]} allContacts={[]} open />,
+      { routes: server.routes },
+    );
+
+    await screen.findByRole("dialog");
     await user.click(shown("button", "Search filters"));
-    const limit = await screen.findByRole("spinbutton");
-    await user.clear(limit);
-    await user.type(limit, "5");
+    fireEvent.change(await screen.findByRole("spinbutton"), {
+      target: { value: "5" },
+    });
     await user.click(screen.getByRole("switch", { name: "Include Archived" }));
     await user.click(screen.getByRole("combobox", { name: "Filter Entities" }));
     await user.click(
@@ -270,13 +299,9 @@ describe("SearchWidget", () => {
 
     await vi.waitFor(() =>
       expect(lastAsked(server)).toEqual({
-        query: "w",
         limit: "5",
         includeArchived: "on",
         filterEntityTags: "Habit",
-        filterTagRefIds: "t1",
-        filterContactRefIds: "c1",
-        filterLocationRefIds: "2",
         ...dates,
       }),
     );

@@ -7,11 +7,25 @@ name: Develop
       - 'develop'
       - 'feature/**'
       - 'bugfix/**'
+  # Any branch, by hand, from the Actions tab.
+  workflow_dispatch:
+
+# A newer push to a branch makes the run of the older one moot, so it is
+# cancelled; every run of develop finishes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/develop' }}
+
+env:
+  # A job installs the tools it names and no others: mise would otherwise
+  # install every tool mise.toml names before running a task.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
 
 jobs:
   linter:
     name: Linter
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v4
@@ -23,17 +37,90 @@ jobs:
           experimental: true
       - name: Install dependencies
         run: mise run --jobs=1 install
-      - name: Prepare for development
-        run: mise run --jobs=1 prepare
+      - name: Compile the API client
+        # The one step of `mise run prepare` the checks need; the others set up
+        # the browsers of the integration tests.
+        run: mise run --jobs=1 package:gen:ts:webapi-client:prepare
       - name: Check scripts
         run: mise run check
+
+  # The unit tests (ADR 0027), on machines of their own, side by side.
+
+  unit-tests-python:
+    # The framework's storage tests run on both storages each time; the tests
+    # of core's use cases and services run on the one the matrix names, on a
+    # throwaway Postgres server from the Postgres mise built.
+    name: Unit tests, Python on ${{ matrix.storage }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        storage: [sqlite, postgres]
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-unit-tests
+        with:
+          lang: python
       - name: Unit tests
-        run: mise run test
-      # The framework's storage tests ran on both storages above; this runs the
-      # tests of core's use cases and services on Postgres too (ADR 0027), on a
-      # throwaway server from the Postgres that `mise install` put on the path.
-      - name: Unit tests on Postgres
-        run: mise run test --lang python --storage postgres --no-files
+        run: mise run test --lang python --storage ${{ matrix.storage }} --no-files
+
+  unit-tests-ts:
+    # A quarter of the test files each, keeping their results and coverage for
+    # the job after.
+    name: Unit tests, TypeScript ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-unit-tests
+        with:
+          lang: ts
+      - name: Unit tests
+        run: mise run test --shard ${{ matrix.shard }}/4
+      - name: Keep the results for the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-tests-ts-blob-${{ matrix.shard }}
+          path: .build-cache/test/blob/
+          retention-days: 1
+          if-no-files-found: error
+
+  unit-tests-ts-report:
+    # One report over the four shards, and the coverage floor on it: neither
+    # means anything for a shard alone.
+    name: Unit tests, TypeScript report
+    needs: unit-tests-ts
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-unit-tests
+        with:
+          lang: ts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: unit-tests-ts-blob-*
+          path: .build-cache/test/blob/
+          merge-multiple: true
+      - name: Merge the shards and report
+        run: mise run test --merge --no-files
+      - name: Keep the coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-tests-ts-coverage
+          path: .build-cache/test/coverage/ts/
+          retention-days: 7
 
   web-source-maps:
     # The platform builds the web apps from the same commit with no token and no
@@ -51,6 +138,8 @@ jobs:
           install: true
           install_args: node pnpm
           cache: true
+          # Its two tools are cached on their own, apart from the Linter's.
+          cache_key_prefix: mise-v0-web-source-maps
           experimental: true
       - name: Install what the web apps build with
         # The same packages as their Dockerfiles install.

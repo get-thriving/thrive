@@ -70,20 +70,27 @@ describe("picking a server, shown", () => {
     show(AppShell.DESKTOP_ELECTRON);
 
     expect(await screen.findByText("Opening the server picker…")).toBeTruthy();
-    expect(window.pickServer.openPicker).toHaveBeenCalled();
+    // The page asks once it is shown, which can come a moment after.
+    await vi.waitFor(() =>
+      expect(window.pickServer.openPicker).toHaveBeenCalled(),
+    );
   });
 
   it("opens the mobile app's own picker page", async () => {
     show(AppShell.MOBILE_CAPACITOR);
 
     await screen.findByText("Opening the server picker…");
-    expect(where.href).toBe("capacitor://localhost/pick-server.html");
+    await vi.waitFor(() =>
+      expect(where.href).toBe("capacitor://localhost/pick-server.html"),
+    );
   });
 
   it("sends a browser on to the workspace", async () => {
     show(AppShell.BROWSER);
 
     await screen.findByText("Opening the server picker…");
-    expect(where.replace).toHaveBeenCalledWith("/app/workspace");
+    await vi.waitFor(() =>
+      expect(where.replace).toHaveBeenCalledWith("/app/workspace"),
+    );
   });
 });

@@ -8,6 +8,8 @@
 #USAGE   choices "sqlite" "postgres"
 #USAGE }
 #USAGE flag "--no-files" help="Leave the coverage of each file out of the report at the end"
+#USAGE flag "--shard <shard>" help="Run one shard (i/n) of the TypeScript tests, keeping its results for --merge, with no report"
+#USAGE flag "--merge" help="Merge the results the shards of the TypeScript tests kept, and report on them"
 #USAGE flag "--log <log>" default="info" help="Log output" {
 #USAGE   choices "info" "debug" "trace"
 #USAGE }
@@ -24,16 +26,32 @@
 # `--storage postgres`. Postgres is a throwaway server each worker starts from the
 # server programs `mise install` puts on the path (or `TEST_POSTGRES_BIN_DIR`, or
 # a running server at `TEST_POSTGRES_URL`).
+#
+# CI splits the TypeScript tests over machines. Each runs `--shard i/n`, which
+# keeps its results and its coverage in a blob in `.build-cache/test/blob`. One
+# more machine gathers the blobs there and runs `--merge`, which makes of them the
+# JUnit file and the coverage a whole run makes, and reports on them.
 
 : "${usage_lang:=all}"
 : "${usage_storage:=sqlite}"
 : "${usage_no_files:=}"
+: "${usage_shard:=}"
+: "${usage_merge:=}"
 
 set -e -o pipefail
 
 source tasks/_common.sh
 
 OUT=.build-cache/test
+BLOBS="$OUT/blob"
+
+if [[ -n "$usage_shard" && -n "$usage_merge" ]]; then
+    log error "Run a shard of the tests or merge the shards, not both"
+    exit 1
+fi
+if [[ -n "$usage_shard" || -n "$usage_merge" ]]; then
+    usage_lang=ts
+fi
 
 rm -rf "$OUT/coverage" "$OUT/python-junit.xml" "$OUT/ts-junit.xml"
 mkdir -p "$OUT"
@@ -62,11 +80,36 @@ if [[ "$usage_lang" == "all" || "$usage_lang" == "ts" ]]; then
         log error "The TypeScript WebAPI client is not compiled: run mise run prepare first"
         exit 1
     fi
-    log info "Running the TypeScript unit tests"
-    if ! npx vitest run \
-        --config tasks/_resources/test/vitest.config.ts \
-        --coverage; then
-        failed+=("typescript")
+    if [[ -n "$usage_shard" ]]; then
+        log info "Running shard $usage_shard of the TypeScript unit tests"
+        # The report, and the coverage gate with it, come once the shards are
+        # merged: a shard alone covers only part of the code.
+        if ! npx vitest run \
+            --config tasks/_resources/test/vitest.config.ts \
+            --coverage \
+            --shard="$usage_shard" \
+            --reporter=default \
+            --reporter=blob \
+            --outputFile.blob="$BLOBS/ts-${usage_shard//\//-of-}.blob"; then
+            log error "Unit tests failed: typescript, shard $usage_shard"
+            exit 1
+        fi
+        exit 0
+    elif [[ -n "$usage_merge" ]]; then
+        log info "Merging the shards of the TypeScript unit tests"
+        if ! npx vitest run \
+            --config tasks/_resources/test/vitest.config.ts \
+            --coverage \
+            --merge-reports="$BLOBS"; then
+            failed+=("typescript")
+        fi
+    else
+        log info "Running the TypeScript unit tests"
+        if ! npx vitest run \
+            --config tasks/_resources/test/vitest.config.ts \
+            --coverage; then
+            failed+=("typescript")
+        fi
     fi
 fi
 
