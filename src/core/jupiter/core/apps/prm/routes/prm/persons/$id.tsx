@@ -345,9 +345,7 @@ export default function Person() {
 
   const sortedOccasionTasks = sortInboxTasksNaturally(
     loaderData.occasionTasks,
-    {
-      dueDateAscending: false,
-    },
+    { dueDateAscending: false },
   );
   const sortedCatchUpTasks = sortInboxTasksNaturally(loaderData.catchUpTasks, {
     dueDateAscending: false,
@@ -377,12 +375,9 @@ export default function Person() {
 
   const cardActionFetcher = useFetcher();
 
-  function handleCardMarkDone(it: InboxTask) {
+  function markCard(it: InboxTask, status: InboxTaskStatus) {
     cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.DONE,
-      },
+      { id: it.ref_id, status },
       {
         method: "post",
         action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
@@ -390,18 +385,20 @@ export default function Person() {
     );
   }
 
-  function handleCardMarkNotDone(it: InboxTask) {
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.NOT_DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
+  // What the birthday and the catch up tasks share: their buttons to mark
+  // them done or not, which only someone who may change the person has.
+  const taskStackProps = {
+    topLevelInfo,
+    showOptions: {
+      showStatus: true,
+      showDueDate: true,
+      showHandleMarkDone: inputsEnabled,
+      showHandleMarkNotDone: inputsEnabled,
+    },
+    onCardMarkDone: (it: InboxTask) => markCard(it, InboxTaskStatus.DONE),
+    onCardMarkNotDone: (it: InboxTask) =>
+      markCard(it, InboxTaskStatus.NOT_DONE),
+  };
 
   return (
     <EntityPanel
@@ -514,12 +511,10 @@ export default function Person() {
           }
         >
           {loaderData.note && (
-            <>
-              <EntityNoteEditor
-                initialNote={loaderData.note}
-                inputsEnabled={inputsEnabled}
-              />
-            </>
+            <EntityNoteEditor
+              initialNote={loaderData.note}
+              inputsEnabled={inputsEnabled}
+            />
           )}
         </StrataSection>
 
@@ -531,13 +526,7 @@ export default function Person() {
         >
           {sortedOccasionTasks.length > 0 && (
             <InboxTaskStack
-              topLevelInfo={topLevelInfo}
-              showOptions={{
-                showStatus: true,
-                showDueDate: true,
-                showHandleMarkDone: inputsEnabled,
-                showHandleMarkNotDone: inputsEnabled,
-              }}
+              {...taskStackProps}
               inboxTasks={sortedOccasionTasks}
               withPages={{
                 retrieveOffsetParamName: "birthdayTasksRetrieveOffset",
@@ -556,23 +545,13 @@ export default function Person() {
         >
           {sortedCatchUpTasks.length > 0 && (
             <InboxTaskStack
-              topLevelInfo={topLevelInfo}
-              showOptions={{
-                showStatus: true,
-                showDueDate: true,
-                showHandleMarkDone: inputsEnabled,
-                showHandleMarkNotDone: inputsEnabled,
-              }}
+              {...taskStackProps}
               inboxTasks={sortedCatchUpTasks}
               withPages={{
                 retrieveOffsetParamName: "catchUpTasksRetrieveOffset",
                 totalCnt: loaderData.catchUpTasksTotalCnt,
                 pageSize: loaderData.catchUpTasksPageSize,
               }}
-              onCardMarkDone={inputsEnabled ? handleCardMarkDone : undefined}
-              onCardMarkNotDone={
-                inputsEnabled ? handleCardMarkNotDone : undefined
-              }
             />
           )}
         </StrataSection>

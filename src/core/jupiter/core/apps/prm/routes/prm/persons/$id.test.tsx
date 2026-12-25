@@ -1,12 +1,35 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { RecurringTaskPeriod, Schedulability } from "@jupiter/webapi-client";
+import type {
+  EntityId,
+  EntityLink,
+  InboxTaskName,
+  OccasionName,
+} from "@jupiter/webapi-client";
+import {
+  InboxTaskStatus,
+  WorkspaceFeature,
+  RecurringTaskPeriod,
+  Schedulability,
+} from "@jupiter/webapi-client";
 
 import { makeApiError } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { loaderArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { expectPost, publishPosts } from "#/core/testing/route-cases";
-import { action, loader } from "#/core/apps/prm/routes/prm/persons/$id";
+import { anOccasion, aPerson } from "#/core/apps/prm/testing/prm";
+import { anAccessStatus } from "#/core/common/sub/access/testing/access-status";
+import {
+  PERSON_CATCH_UP,
+  PERSON_OCCASION,
+} from "#/core/common/sub/inbox_tasks/parent-link-namespace";
+import { anInboxTask } from "#/core/common/sub/inbox_tasks/testing/inbox-task";
+import { aNote } from "#/core/common/sub/notes/testing/note";
+import { aFullDaysBlock } from "#/core/common/sub/time_events/testing/full-days-entry";
+import { aWorkspace } from "#/core/workspaces/testing/workspace";
+import * as page from "#/core/apps/prm/routes/prm/persons/$id";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -34,7 +57,7 @@ describe("the person page", () => {
       max_circles_per_person: 3,
     } as never);
 
-    const data = await loader(
+    const data = await page.loader(
       loaderArgs(
         `${PATH}?catchUpTasksRetrieveOffset=10&occasionTasksRetrieveOffset=20`,
         PARAMS,
@@ -62,13 +85,13 @@ describe("the person page", () => {
     apiClient.prm.circleFind.mockResolvedValue({ circles: [] } as never);
     apiClient.prm.personLoadSettings.mockResolvedValue({} as never);
 
-    await expect(loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
+    await expect(page.loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
   });
 
   it("saves the person and how often to catch up", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: {
@@ -96,7 +119,7 @@ describe("the person page", () => {
   });
 
   it("stops catching up, with nothing to schedule", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: {
@@ -124,7 +147,7 @@ describe("the person page", () => {
     ["archive", "personArchive", PERSONS],
     ["remove", "personRemove", PERSONS],
   ])("does %s", async (intent, method, to) => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent },
@@ -135,7 +158,7 @@ describe("the person page", () => {
   });
 
   it("adds a note", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "create-note" },
@@ -146,6 +169,153 @@ describe("the person page", () => {
   });
 
   it.each(publishPosts(PATH, PARAMS))("does %s", async (_, post) => {
-    await expectPost(action, post);
+    await expectPost(page.action, post);
+  });
+});
+
+describe("the person page, shown", () => {
+  const PATTERN = "/app/workspace/apps/prm/persons/:id";
+  const PERSON = aPerson("1");
+  const BIRTHDAY = anOccasion("8", "20 Jun", {
+    name: "Grace's birthday" as OccasionName,
+    person_ref_id: "1",
+  });
+
+  function show(
+    options: { loaded?: object; without?: WorkspaceFeature[] } = {},
+  ) {
+    const posts = recordPosts();
+    const rendered = renderRoute(page, {
+      path: PATH,
+      pattern: PATTERN,
+      loaderData: {
+        allCircles: [],
+        personCircles: [],
+        person: PERSON,
+        contact: { ref_id: "c1", name: "Grace" },
+        occasions: [BIRTHDAY],
+        occasionTagsByRefId: {},
+        circleRefIds: [],
+        maxCirclesPerPerson: 3,
+        catchUpTasks: [
+          anInboxTask("5", {
+            name: "Call Grace" as InboxTaskName,
+            owner: `${PERSON_CATCH_UP}:1` as EntityLink,
+          }),
+        ],
+        catchUpTasksTotalCnt: 1,
+        catchUpTasksPageSize: 10,
+        occasionTasks: [
+          anInboxTask("6", {
+            name: "Send a card" as InboxTaskName,
+            owner: `${PERSON_OCCASION}:8` as EntityLink,
+          }),
+        ],
+        occasionTasksTotalCnt: 1,
+        occasionTasksPageSize: 10,
+        tags: [],
+        location: null,
+        note: null,
+        publishEntity: null,
+        occasionTimeEventBlocks: [
+          aFullDaysBlock({ owner: `${PERSON_OCCASION}:8` as EntityLink }),
+          aFullDaysBlock({
+            ref_id: "99" as EntityId,
+            archived: true,
+            owner: `${PERSON_OCCASION}:8` as EntityLink,
+          }),
+        ],
+        allTags: [],
+        owner: { ref_id: "1", name: "Ada" },
+        accessStatus: anAccessStatus("Person:std:1"),
+        ...options.loaded,
+      },
+      action: posts.action,
+      routes: [
+        {
+          path: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
+          action: posts.action,
+        },
+      ],
+      topLevelInfo:
+        options.without === undefined
+          ? {}
+          : { workspace: aWorkspace(options.without) },
+    });
+    return { ...rendered, posts };
+  }
+
+  it("shows the person, their occasions, tasks and time events", async () => {
+    show();
+
+    expect(await screen.findByLabelText("Name")).toHaveValue("Grace");
+    expect(screen.getByText(/Grace's birthday/u)).toBeTruthy();
+    expect(screen.getByText(/Call Grace/u)).toBeTruthy();
+    expect(screen.getByText(/Send a card/u)).toBeTruthy();
+    expect(screen.getByText("Occasion Time Events")).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole("link", { name: /New/u })
+        .map((link) => link.getAttribute("href")),
+    ).toContain("/app/workspace/apps/prm/persons/1/occasions/new");
+  });
+
+  it.each([
+    ["a birthday task", 0, "6"],
+    ["a catch up task", 1, "5"],
+  ])("marks %s done", async (_, index, refId) => {
+    const { user, posts } = show();
+
+    await screen.findByText(/Send a card/u);
+    const buttons = screen.getAllByRole("button", { name: "Mark done" });
+    await user.click(buttons[index]);
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ id: refId, status: InboxTaskStatus.DONE });
+  });
+
+  it("saves the person", async () => {
+    const { user, posts } = show();
+
+    await screen.findByLabelText("Name");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "update", name: "Grace" });
+  });
+
+  it("offers a note when there is none", async () => {
+    const { user, posts } = show();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Create Note" }),
+    );
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create-note" });
+  });
+
+  it("changes nothing for someone who may only read them", async () => {
+    show({ loaded: { accessStatus: null, note: aNote() } });
+
+    expect(await screen.findByLabelText("Name")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Mark done" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create Note" })).toBeNull();
+  });
+
+  it("leaves out the time events when there is no schedule", async () => {
+    show({ without: [WorkspaceFeature.SCHEDULE] });
+
+    await screen.findByLabelText("Name");
+    expect(screen.queryByText("Occasion Time Events")).toBeNull();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    pattern: PATTERN,
+    notFound: "Could not find person with ID 1!",
+    error: "There was an error loading person with ID 1! Please try again!",
   });
 });

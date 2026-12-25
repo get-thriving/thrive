@@ -1,15 +1,17 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import type { Occasion, OccasionName } from "@jupiter/webapi-client";
 import { OccasionKind, Schedulability } from "@jupiter/webapi-client";
 
 import { makeApiError } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { loaderArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { expectPost } from "#/core/testing/route-cases";
-import {
-  action,
-  loader,
-} from "#/core/apps/prm/routes/prm/persons/$id/occasions/$occasionId";
+import { anOccasion } from "#/core/apps/prm/testing/prm";
+import { aTag } from "#/core/common/sub/tags/testing/tag";
+import * as page from "#/core/apps/prm/routes/prm/persons/$id/occasions/$occasionId";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -28,7 +30,7 @@ describe("the occasion page", () => {
       tags: [],
     } as never);
 
-    expect(await loader(loaderArgs(PATH, PARAMS))).toEqual({
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toEqual({
       occasion: { ref_id: "o1" },
       tags: [],
       allTags: [],
@@ -39,13 +41,13 @@ describe("the occasion page", () => {
     apiClient.tags.tagFind.mockResolvedValue({ tags: [] } as never);
     apiClient.prm.occasionLoad.mockRejectedValue(makeApiError(404));
 
-    await expect(loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
+    await expect(page.loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
   });
 
   it("saves the occasion and goes back to the person", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: {
@@ -70,7 +72,7 @@ describe("the occasion page", () => {
     ["archive", "occasionArchive"],
     ["remove", "occasionRemove"],
   ])("does %s", async (intent, method) => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent },
@@ -78,5 +80,48 @@ describe("the occasion page", () => {
       with: { ref_id: "o1" },
       to: PERSON,
     });
+  });
+});
+
+describe("the occasion page, shown", () => {
+  const PATTERN = "/app/workspace/apps/prm/persons/:id/occasions/:occasionId";
+
+  function show(occasion: Occasion) {
+    const posts = recordPosts();
+    const rendered = renderRoute(page, {
+      path: PATH,
+      pattern: PATTERN,
+      loaderData: { occasion, tags: [], allTags: [aTag("t", "Family")] },
+      action: posts.action,
+    });
+    return { ...rendered, posts };
+  }
+
+  it("shows the occasion and saves it", async () => {
+    const { user, posts } = show(
+      anOccasion("o1", "20 Jun", { name: "Grace's birthday" as OccasionName }),
+    );
+
+    expect(await screen.findByLabelText("Name")).toHaveValue(
+      "Grace's birthday",
+    );
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "update", name: "Grace's birthday" });
+  });
+
+  it("changes nothing of an archived occasion", async () => {
+    show(anOccasion("o1", "20 Jun", { archived: true }));
+
+    expect(await screen.findByLabelText("Name")).toBeDisabled();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    pattern: PATTERN,
+    notFound: "Could not find occasion #o1!",
+    error: "There was an error loading occasion #o1! Please try again!",
   });
 });

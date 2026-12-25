@@ -1,4 +1,4 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   Difficulty,
@@ -9,9 +9,11 @@ import {
 
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { expectPost, locationOf } from "#/core/testing/route-cases";
 import { CREATE_AND_ANOTHER_INTENT } from "#/core/infra/create-and-another";
-import { action, loader } from "#/core/apps/prm/routes/prm/persons/new";
+import * as page from "#/core/apps/prm/routes/prm/persons/new";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -29,14 +31,14 @@ describe("the new person page", () => {
       max_circles_per_person: 3,
     } as never);
 
-    expect(await loader(loaderArgs(PATH))).toEqual({
+    expect(await page.loader(loaderArgs(PATH))).toEqual({
       allCircles: [{ ref_id: "c1" }],
       maxCirclesPerPerson: 3,
     });
   });
 
   it("adds a person to catch up with every month", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: {
         name: "Ada",
@@ -67,7 +69,7 @@ describe("the new person page", () => {
   });
 
   it("adds a person with no catching up, and nothing to schedule", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: {
         name: "Ada",
@@ -93,7 +95,7 @@ describe("the new person page", () => {
       new_person: { ref_id: "1" },
     } as never);
 
-    const result = await action(
+    const result = await page.action(
       actionArgs(PATH, {
         intent: CREATE_AND_ANOTHER_INTENT,
         name: "Ada",
@@ -102,5 +104,28 @@ describe("the new person page", () => {
     );
 
     expect(locationOf(result)).toMatch(/persons\/new\?/u);
+  });
+});
+
+describe("the new person page, shown", () => {
+  it("posts the person to make", async () => {
+    const posts = recordPosts();
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: { allCircles: [], maxCirclesPerPerson: 3 },
+      action: posts.action,
+    });
+
+    await user.type(await screen.findByLabelText("Name"), "Grace");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create", name: "Grace" });
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    error: "There was an error creating the person! Please try again!",
   });
 });

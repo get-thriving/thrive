@@ -123,6 +123,12 @@ export const shouldRevalidate: ShouldRevalidateFunction = (args) => {
 
 const PANEL_ID = "persons";
 
+const WIDGET_GEOMETRY = {
+  row: 0,
+  col: 0,
+  dimension: WidgetDimension.DIM_KX1,
+};
+
 const FILTERS = z.object({
   circles: z.array(z.string()).default([]),
   tags: z.array(z.string()).default([]),
@@ -147,72 +153,36 @@ export default function Persons() {
     loaderData.allCircles.map((c) => [c.ref_id, c]),
   );
 
-  const filteredEntries = entries.filter((entry) => {
-    if (selectedCirclesRefId.length === 0) {
-      // fallthrough
-    } else if (
-      !entry.circle_ref_ids.some((cid) => selectedCirclesRefId.includes(cid))
-    ) {
-      return false;
-    }
-
-    if (selectedTagsRefId.length === 0) {
-      return true;
-    }
-
-    return entry.tags?.some((tag: Tag) =>
-      selectedTagsRefId.includes(tag.ref_id),
-    );
-  });
-
-  const sortedPersonInboxTasks = loaderData.personInboxTasks
-    ? sortInboxTasksNaturally(
-        loaderData.personInboxTasks.map((e) => e.inbox_task),
-      )
-    : undefined;
+  const filteredEntries = entries.filter(
+    (entry) =>
+      (selectedCirclesRefId.length === 0 ||
+        entry.circle_ref_ids.some((cid) =>
+          selectedCirclesRefId.includes(cid),
+        )) &&
+      (selectedTagsRefId.length === 0 ||
+        entry.tags?.some((tag: Tag) => selectedTagsRefId.includes(tag.ref_id))),
+  );
 
   const personEntriesByRefId: {
     [key: string]: ReturnType<typeof inboxTaskFindEntryToParent>;
-  } = {};
-  if (loaderData.personInboxTasks) {
-    for (const entry of loaderData.personInboxTasks) {
-      personEntriesByRefId[entry.inbox_task.ref_id] =
-        inboxTaskFindEntryToParent(entry);
-    }
-  }
+  } = Object.fromEntries(
+    loaderData.personInboxTasks.map((entry) => [
+      entry.inbox_task.ref_id,
+      inboxTaskFindEntryToParent(entry),
+    ]),
+  );
 
   const cardActionFetcher = useFetcher();
 
-  function handleCardMarkDone(it: InboxTask) {
+  function markCard(it: InboxTask, status: InboxTaskStatus) {
     setOptimisticUpdates((prev) => ({
       ...prev,
-      [it.ref_id]: {
-        status: InboxTaskStatus.DONE,
-        eisen: prev[it.ref_id]?.eisen ?? it.eisen,
-      },
+      [it.ref_id]: { status, eisen: prev[it.ref_id]?.eisen ?? it.eisen },
     }));
+    // After the card has shown its new state.
     setTimeout(() => {
       cardActionFetcher.submit(
-        { id: it.ref_id, status: InboxTaskStatus.DONE },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    }, 0);
-  }
-
-  function handleCardMarkNotDone(it: InboxTask) {
-    setOptimisticUpdates((prev) => ({
-      ...prev,
-      [it.ref_id]: {
-        status: InboxTaskStatus.NOT_DONE,
-        eisen: prev[it.ref_id]?.eisen ?? it.eisen,
-      },
-    }));
-    setTimeout(() => {
-      cardActionFetcher.submit(
-        { id: it.ref_id, status: InboxTaskStatus.NOT_DONE },
+        { id: it.ref_id, status },
         {
           method: "post",
           action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
@@ -223,20 +193,51 @@ export default function Persons() {
 
   const rightNow = DateTime.local({ zone: topLevelInfo.user.timezone });
 
-  const personTasks =
-    sortedPersonInboxTasks !== undefined
-      ? {
-          personInboxTasks: sortedPersonInboxTasks,
-          personEntriesByRefId,
-          optimisticUpdates,
-          onCardMarkDone: handleCardMarkDone,
-          onCardMarkNotDone: handleCardMarkNotDone,
-        }
-      : undefined;
-
-  const showSidebar = isBigScreen && personTasks !== undefined;
+  const personTasks = {
+    personInboxTasks: sortInboxTasksNaturally(
+      loaderData.personInboxTasks.map((e) => e.inbox_task),
+    ),
+    personEntriesByRefId,
+    optimisticUpdates,
+    onCardMarkDone: (it: InboxTask) => markCard(it, InboxTaskStatus.DONE),
+    onCardMarkNotDone: (it: InboxTask) =>
+      markCard(it, InboxTaskStatus.NOT_DONE),
+  };
 
   const [smallScreenTab, setSmallScreenTab] = useState(0);
+
+  const persons = (
+    <>
+      {filteredEntries.length === 0 && (
+        <EntityNoNothingCard
+          title="You Have To Start Somewhere"
+          message="There are no persons to show with the current filters. You can create a new person."
+          newEntityLocations="/app/workspace/apps/prm/persons/new"
+          helpSubject={DocsHelpSubject.PRM}
+        />
+      )}
+      <EntityStack>
+        {filteredEntries.map((entry) => (
+          <PersonCard
+            key={entry.person.ref_id}
+            entry={entry}
+            circlesByRefId={circlesByRefId}
+            topLevelInfo={topLevelInfo}
+          />
+        ))}
+      </EntityStack>
+    </>
+  );
+
+  const widgetProps = {
+    rightNow,
+    timezone: topLevelInfo.user.timezone,
+    topLevelInfo,
+    personTasks,
+    geometry: WIDGET_GEOMETRY,
+  };
+  const birthdays = <UpcomingBirthdaysWidget {...widgetProps} />;
+  const catchUps = <UpcomingCatchUpsWidget {...widgetProps} />;
 
   return (
     <EntityPanel
@@ -287,85 +288,30 @@ export default function Persons() {
       }
     >
       <NestingAwareBlock>
-        {/* Big screen: two-column layout with sidebar */}
+        {/* Big screen: the persons, with the widgets beside them */}
         {isBigScreen && (
           <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2 }}>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              {filteredEntries.length === 0 && (
-                <EntityNoNothingCard
-                  title="You Have To Start Somewhere"
-                  message="There are no persons to show with the current filters. You can create a new person."
-                  newEntityLocations="/app/workspace/apps/prm/persons/new"
-                  helpSubject={DocsHelpSubject.PRM}
-                />
-              )}
-              <EntityStack>
-                {filteredEntries.map((entry) => (
-                  <PersonCard
-                    key={entry.person.ref_id}
-                    entry={entry}
-                    circlesByRefId={circlesByRefId}
-                    topLevelInfo={topLevelInfo}
-                  />
-                ))}
-              </EntityStack>
+            <Box sx={{ flex: 1, minWidth: 0 }}>{persons}</Box>
+            <Box
+              sx={{
+                width: "320px",
+                flexShrink: 0,
+                display: "flex",
+                flexDirection: "column",
+                gap: 2,
+              }}
+            >
+              <WidgetContainer geometry={WIDGET_GEOMETRY}>
+                {birthdays}
+              </WidgetContainer>
+              <WidgetContainer geometry={WIDGET_GEOMETRY}>
+                {catchUps}
+              </WidgetContainer>
             </Box>
-
-            {showSidebar && (
-              <Box
-                sx={{
-                  width: "320px",
-                  flexShrink: 0,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 2,
-                }}
-              >
-                <WidgetContainer
-                  geometry={{
-                    row: 0,
-                    col: 0,
-                    dimension: WidgetDimension.DIM_KX1,
-                  }}
-                >
-                  <UpcomingBirthdaysWidget
-                    rightNow={rightNow}
-                    timezone={topLevelInfo.user.timezone}
-                    topLevelInfo={topLevelInfo}
-                    personTasks={personTasks}
-                    geometry={{
-                      row: 0,
-                      col: 0,
-                      dimension: WidgetDimension.DIM_KX1,
-                    }}
-                  />
-                </WidgetContainer>
-
-                <WidgetContainer
-                  geometry={{
-                    row: 0,
-                    col: 0,
-                    dimension: WidgetDimension.DIM_KX1,
-                  }}
-                >
-                  <UpcomingCatchUpsWidget
-                    rightNow={rightNow}
-                    timezone={topLevelInfo.user.timezone}
-                    topLevelInfo={topLevelInfo}
-                    personTasks={personTasks}
-                    geometry={{
-                      row: 0,
-                      col: 0,
-                      dimension: WidgetDimension.DIM_KX1,
-                    }}
-                  />
-                </WidgetContainer>
-              </Box>
-            )}
           </Box>
         )}
 
-        {/* Small screen: tab view */}
+        {/* Small screen: the persons and the widgets on tabs */}
         {!isBigScreen && (
           <>
             <Tabs
@@ -378,60 +324,14 @@ export default function Persons() {
             </Tabs>
 
             <TabPanel value={smallScreenTab} index={0}>
-              {filteredEntries.length === 0 && (
-                <EntityNoNothingCard
-                  title="You Have To Start Somewhere"
-                  message="There are no persons to show with the current filters. You can create a new person."
-                  newEntityLocations="/app/workspace/apps/prm/persons/new"
-                  helpSubject={DocsHelpSubject.PRM}
-                />
-              )}
-              <EntityStack>
-                {filteredEntries.map((entry) => (
-                  <PersonCard
-                    key={entry.person.ref_id}
-                    entry={entry}
-                    circlesByRefId={circlesByRefId}
-                    topLevelInfo={topLevelInfo}
-                  />
-                ))}
-              </EntityStack>
+              {persons}
             </TabPanel>
 
             <TabPanel value={smallScreenTab} index={1}>
-              {personTasks ? (
-                <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                  <UpcomingBirthdaysWidget
-                    rightNow={rightNow}
-                    timezone={topLevelInfo.user.timezone}
-                    topLevelInfo={topLevelInfo}
-                    personTasks={personTasks}
-                    geometry={{
-                      row: 0,
-                      col: 0,
-                      dimension: WidgetDimension.DIM_KX1,
-                    }}
-                  />
-                  <UpcomingCatchUpsWidget
-                    rightNow={rightNow}
-                    timezone={topLevelInfo.user.timezone}
-                    topLevelInfo={topLevelInfo}
-                    personTasks={personTasks}
-                    geometry={{
-                      row: 0,
-                      col: 0,
-                      dimension: WidgetDimension.DIM_KX1,
-                    }}
-                  />
-                </Box>
-              ) : (
-                <EntityNoNothingCard
-                  title="You Have To Start Somewhere"
-                  message="There are no upcoming tasks."
-                  newEntityLocations="/app/workspace/apps/prm/persons/new"
-                  helpSubject={DocsHelpSubject.PRM}
-                />
-              )}
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                {birthdays}
+                {catchUps}
+              </Box>
             </TabPanel>
           </>
         )}
@@ -456,16 +356,12 @@ function PersonCard({ entry, circlesByRefId, topLevelInfo }: PersonCardProps) {
       />
       <EntityLink to={`/app/workspace/apps/prm/persons/${entry.person.ref_id}`}>
         <EntityNameComponent name={entry.contact.name} />
-        {entry.circle_ref_ids.length > 0 && (
-          <>
-            {entry.circle_ref_ids
-              .map((circleRefId) => circlesByRefId.get(circleRefId))
-              .filter((c): c is NonNullable<typeof c> => Boolean(c))
-              .map((circle) => (
-                <CircleTag key={`circle-${circle.ref_id}`} circle={circle} />
-              ))}
-          </>
-        )}
+        {entry.circle_ref_ids
+          .map((circleRefId) => circlesByRefId.get(circleRefId))
+          .filter((c): c is NonNullable<typeof c> => Boolean(c))
+          .map((circle) => (
+            <CircleTag key={`circle-${circle.ref_id}`} circle={circle} />
+          ))}
         {entry.person.catch_up_params && (
           <>
             <PeriodTag period={entry.person.catch_up_params.period} />

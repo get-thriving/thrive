@@ -1,11 +1,15 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import type { Circle } from "@jupiter/webapi-client";
 
 import { makeApiError } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { loaderArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { expectPost } from "#/core/testing/route-cases";
-import { action, loader } from "#/core/apps/prm/routes/prm/circles/$id";
+import { aCircle } from "#/core/apps/prm/testing/prm";
+import * as page from "#/core/apps/prm/routes/prm/circles/$id";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -21,7 +25,7 @@ describe("the circle page", () => {
       circle: { ref_id: "c1" },
     } as never);
 
-    expect(await loader(loaderArgs(PATH, PARAMS))).toEqual({
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toEqual({
       circle: { ref_id: "c1" },
     });
   });
@@ -29,13 +33,13 @@ describe("the circle page", () => {
   it("is not found for a circle that is not there", async () => {
     apiClient.prm.circleLoad.mockRejectedValue(makeApiError(404));
 
-    await expect(loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
+    await expect(page.loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
   });
 
   it("renames the circle", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "update", name: "Friends" },
@@ -49,7 +53,7 @@ describe("the circle page", () => {
     ["archive", "circleArchive"],
     ["remove", "circleRemove"],
   ])("does %s", async (intent, method) => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent },
@@ -57,5 +61,47 @@ describe("the circle page", () => {
       with: { ref_id: "c1" },
       to: "/app/workspace/apps/prm/circles",
     });
+  });
+});
+
+describe("the circle page, shown", () => {
+  const PATTERN = "/app/workspace/apps/prm/circles/:id";
+
+  function show(circle: Circle) {
+    const posts = recordPosts();
+    const rendered = renderRoute(page, {
+      path: PATH,
+      pattern: PATTERN,
+      loaderData: { circle },
+      action: posts.action,
+    });
+    return { ...rendered, posts };
+  }
+
+  it("renames the circle", async () => {
+    const { user, posts } = show(aCircle("c1", "Friends"));
+
+    const name = await screen.findByLabelText("Name");
+    expect(name).toHaveValue("Friends");
+    await user.clear(name);
+    await user.type(name, "Old friends");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "update", name: "Old friends" });
+  });
+
+  it("changes nothing of an archived circle", async () => {
+    show({ ...aCircle("c1", "Friends"), archived: true });
+
+    expect(await screen.findByLabelText("Name")).toBeDisabled();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    pattern: PATTERN,
+    notFound: "Could not find circle with ID c1!",
+    error: "There was an error loading circle with ID c1! Please try again!",
   });
 });
