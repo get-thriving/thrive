@@ -1,7 +1,12 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Env } from "@jupiter/webapi-client";
+import { useContext, type ReactNode } from "react";
+import { GlobalPropertiesContext } from "@jupiter/core/config-client";
 import { renderWithProviders } from "@jupiter/core/testing/render";
+import { itExplainsLoadErrors } from "@jupiter/core/testing/route-page";
 
+import * as page from "~/routes/app/workspace/tools/pomodoro";
 import Pomodoro from "~/routes/app/workspace/tools/pomodoro";
 
 async function showTimer() {
@@ -93,5 +98,113 @@ describe("the pomodoro timer", () => {
     unmount();
 
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+function InProduction({ children }: { children: ReactNode }) {
+  const defaults = useContext(GlobalPropertiesContext);
+  return (
+    <GlobalPropertiesContext.Provider
+      value={{ ...defaults, env: Env.PRODUCTION }}
+    >
+      {children}
+    </GlobalPropertiesContext.Provider>
+  );
+}
+
+describe("the pomodoro timer, in production", () => {
+  it("runs for 25 minutes and says so in minutes", async () => {
+    const notifications: Array<string | undefined> = [];
+    class FakeNotification {
+      static permission = "granted";
+      constructor(_title: string, options?: { body?: string }) {
+        notifications.push(options?.body);
+      }
+    }
+    vi.stubGlobal("Notification", FakeNotification);
+    vi.stubGlobal(
+      "Audio",
+      class {
+        play() {
+          return Promise.resolve();
+        }
+      },
+    );
+    vi.useFakeTimers();
+    try {
+      renderWithProviders(
+        <InProduction>
+          <Pomodoro />
+        </InProduction>,
+      );
+      await tick(0);
+      expect(screen.getByText("25m00s")).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: "Start" }));
+      await tick(25 * 60 * 1000);
+      expect(screen.getByText("00m00s")).toBeTruthy();
+      await tick(1000);
+
+      expect(notifications).toEqual([
+        "Your 25 minutes Pomodoro interval is finished!",
+      ]);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("the pomodoro timer's notifications", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("asks to send them, and says once they are allowed", async () => {
+    class FakeNotification {
+      static permission = "default";
+      static requestPermission = vi.fn(() => Promise.resolve("granted"));
+    }
+    vi.stubGlobal("Notification", FakeNotification);
+    renderWithProviders(<Pomodoro />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Enable Notif." }),
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "Notif. Allowed" }),
+    ).toBeDisabled();
+    expect(FakeNotification.requestPermission).toHaveBeenCalledOnce();
+  });
+
+  it("says when they are blocked", async () => {
+    vi.stubGlobal(
+      "Notification",
+      class {
+        static permission = "denied";
+      },
+    );
+    renderWithProviders(<Pomodoro />);
+
+    expect(
+      await screen.findByRole("button", { name: "Notif. Blocked" }),
+    ).toBeDisabled();
+  });
+
+  it("offers nothing where the browser has none", async () => {
+    vi.stubGlobal("Notification", undefined);
+    delete (window as { Notification?: unknown }).Notification;
+    renderWithProviders(<Pomodoro />);
+
+    expect(await screen.findByRole("button", { name: "Start" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Notif\./ })).toBeNull();
+  });
+});
+
+describe("the pomodoro timer, shown as a route", () => {
+  itExplainsLoadErrors(page, {
+    path: "/app/workspace/tools/pomodoro",
+    error: "There was an error with the pomodoro timing! Please try again!",
   });
 });

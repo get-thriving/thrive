@@ -320,11 +320,7 @@ export default function Gen() {
                     onChange={(e, vol) => setSelectedHabits(vol)}
                     isOptionEqualToValue={(o, v) => o.refId === v.refId}
                     renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        name="filter_habit_ref_ids"
-                        label="Generate Only For Habits"
-                      />
+                      <TextField {...params} label="Generate Only For Habits" />
                     )}
                   />
                   <input
@@ -355,11 +351,7 @@ export default function Gen() {
                     onChange={(e, vol) => setSelectedChores(vol)}
                     isOptionEqualToValue={(o, v) => o.refId === v.refId}
                     renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        name="filter_chore_ref_ids"
-                        label="Generate Only For Chores"
-                      />
+                      <TextField {...params} label="Generate Only For Chores" />
                     )}
                   />
                   <input
@@ -392,7 +384,6 @@ export default function Gen() {
                     renderInput={(params) => (
                       <TextField
                         {...params}
-                        name="filter_metric_ref_ids"
                         label="Generate Only For Metrics"
                       />
                     )}
@@ -427,7 +418,6 @@ export default function Gen() {
                     renderInput={(params) => (
                       <TextField
                         {...params}
-                        name="filter_person_ref_ids"
                         label="Generate Only For Persons"
                       />
                     )}
@@ -487,62 +477,34 @@ export default function Gen() {
                   entry.period.map((p) => <PeriodTag key={p} period={p} />)}
                 {!entry.period && <SlimChip label={"All"} />}
               </GenTargetsSection>
-              <GenTargetsSection>
-                Filter aspects ref ids:{" "}
-                {entry.filter_aspect_ref_ids &&
-                  entry.filter_aspect_ref_ids.map((refId) => (
-                    <Fragment key={refId}>{refId}</Fragment>
-                  ))}
-                {!entry.filter_aspect_ref_ids && <SlimChip label={"All"} />}
-              </GenTargetsSection>
-              <GenTargetsSection>
-                Filter habits ref ids:{" "}
-                {entry.filter_habit_ref_ids &&
-                  entry.filter_habit_ref_ids.map((refId) => (
-                    <Fragment key={refId}>{refId}</Fragment>
-                  ))}
-                {!entry.filter_habit_ref_ids && <SlimChip label={"All"} />}
-              </GenTargetsSection>
-              <GenTargetsSection>
-                Filter chores ref ids:{" "}
-                {entry.filter_chore_ref_ids &&
-                  entry.filter_chore_ref_ids.map((refId) => (
-                    <Fragment key={refId}>{refId}</Fragment>
-                  ))}
-                {!entry.filter_chore_ref_ids && <SlimChip label={"All"} />}
-              </GenTargetsSection>
-              <GenTargetsSection>
-                Filter metrics ref ids:{" "}
-                {entry.filter_metric_ref_ids &&
-                  entry.filter_metric_ref_ids.map((refId) => (
-                    <Fragment key={refId}>{refId}</Fragment>
-                  ))}
-                {!entry.filter_metric_ref_ids && <SlimChip label={"All"} />}
-              </GenTargetsSection>
-              <GenTargetsSection>
-                Filter persons ref ids:{" "}
-                {entry.filter_person_ref_ids &&
-                  entry.filter_person_ref_ids.map((refId) => (
-                    <Fragment key={refId}>{refId}</Fragment>
-                  ))}
-                {!entry.filter_person_ref_ids && <SlimChip label={"All"} />}
-              </GenTargetsSection>
-              <GenTargetsSection>
-                Filter Slack task ref ids:{" "}
-                {entry.filter_slack_task_ref_ids &&
-                  entry.filter_slack_task_ref_ids.map((refId) => (
-                    <Fragment key={refId}>{refId}</Fragment>
-                  ))}
-                {!entry.filter_slack_task_ref_ids && <SlimChip label={"All"} />}
-              </GenTargetsSection>
-              <GenTargetsSection>
-                Filter email task ref ids:{" "}
-                {entry.filter_email_task_ref_ids &&
-                  entry.filter_email_task_ref_ids.map((refId) => (
-                    <Fragment key={refId}>{refId}</Fragment>
-                  ))}
-                {!entry.filter_email_task_ref_ids && <SlimChip label={"All"} />}
-              </GenTargetsSection>
+              <FilterSection
+                label="aspects"
+                refIds={entry.filter_aspect_ref_ids}
+              />
+              <FilterSection
+                label="habits"
+                refIds={entry.filter_habit_ref_ids}
+              />
+              <FilterSection
+                label="chores"
+                refIds={entry.filter_chore_ref_ids}
+              />
+              <FilterSection
+                label="metrics"
+                refIds={entry.filter_metric_ref_ids}
+              />
+              <FilterSection
+                label="persons"
+                refIds={entry.filter_person_ref_ids}
+              />
+              <FilterSection
+                label="Slack task"
+                refIds={entry.filter_slack_task_ref_ids}
+              />
+              <FilterSection
+                label="email task"
+                refIds={entry.filter_email_task_ref_ids}
+              />
 
               {entry.entity_created_records.length > 0 && (
                 <>
@@ -600,6 +562,23 @@ export default function Gen() {
 export const ErrorBoundary = makeToolErrorBoundary(
   () => `There was an error generating tasks! Please try again!`,
 );
+
+// The entities a run was limited to, by their ids, or all of them.
+function FilterSection(props: {
+  label: string;
+  refIds: Array<string> | null | undefined;
+}) {
+  return (
+    <GenTargetsSection>
+      Filter {props.label} ref ids:{" "}
+      {props.refIds ? (
+        props.refIds.map((refId) => <Fragment key={refId}>{refId}</Fragment>)
+      ) : (
+        <SlimChip label={"All"} />
+      )}
+    </GenTargetsSection>
+  );
+}
 
 const AccordionHeader = styled(Box)(({ theme }) => ({
   display: "flex",
