@@ -1,10 +1,13 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { action, loader } from "#/core/apps/working_mem/routes/working-mem";
+import { aNote } from "#/core/common/sub/notes/testing/note";
+import * as page from "#/core/apps/working_mem/routes/working-mem";
 import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors } from "#/core/testing/route-page";
 import { PUBLISH_INTENTS, locationOf } from "#/core/testing/route-cases";
 
 vi.mock(
@@ -21,7 +24,7 @@ describe("the working mem page", () => {
       entry,
     } as never);
 
-    expect(await loader(loaderArgs(PATH))).toEqual({ entry });
+    expect(await page.loader(loaderArgs(PATH))).toEqual({ entry });
   });
 
   it.each(PUBLISH_INTENTS)(
@@ -29,7 +32,7 @@ describe("the working mem page", () => {
     async (intent, form, method, args) => {
       apiClient.publish[method].mockResolvedValue({} as never);
 
-      const result = await action(actionArgs(PATH, { intent, ...form }));
+      const result = await page.action(actionArgs(PATH, { intent, ...form }));
 
       expect(apiClient.publish[method]).toHaveBeenCalledWith(args);
       expect(locationOf(result)).toBe(PATH);
@@ -42,12 +45,40 @@ describe("the working mem page", () => {
     );
 
     expect(
-      await action(
+      await page.action(
         actionArgs(PATH, {
           intent: "activate-publish",
           publishEntityRefId: "3",
         }),
       ),
     ).toMatchObject({ theType: "some-error-no-data" });
+  });
+});
+
+describe("the working mem page, shown", () => {
+  it("shows the note of the working mem, with a way to its settings", async () => {
+    renderRoute(page, {
+      path: PATH,
+      loaderData: {
+        entry: {
+          working_mem: { ref_id: "1" },
+          note: aNote(),
+          publish_entity: null,
+        },
+      },
+    });
+
+    expect(await screen.findByText("Working Mem")).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: "Settings" })
+        .getAttribute("href")
+        ?.split("?")[0],
+    ).toBe("/app/workspace/apps/working-mem/settings");
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    error: "There was an error loading the working mem! Please try again!",
   });
 });
