@@ -1,11 +1,11 @@
-// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import { renderWithProviders } from "@jupiter/core/testing/render";
 import { locationOf } from "@jupiter/core/testing/route-cases";
 
-import { loader } from "~/routes/app/public/store/self-hosted-manage";
+import * as page from "~/routes/app/public/store/self-hosted-manage";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -31,7 +31,7 @@ describe("managing a self-hosted subscription", () => {
       login_url: "https://billing.stripe.example/login",
     } as never);
 
-    expect(locationOf(await loader(loaderArgs(PATH)))).toBe(
+    expect(locationOf(await page.loader(loaderArgs(PATH)))).toBe(
       "https://billing.stripe.example/login",
     );
   });
@@ -41,7 +41,9 @@ describe("managing a self-hosted subscription", () => {
       makeApiError(406),
     );
 
-    await expect(loader(loaderArgs(PATH))).rejects.toBeInstanceOf(Response);
+    await expect(page.loader(loaderArgs(PATH))).rejects.toBeInstanceOf(
+      Response,
+    );
   });
 
   describe("where nothing is sold", () => {
@@ -54,9 +56,17 @@ describe("managing a self-hosted subscription", () => {
     });
 
     it("is not there", async () => {
-      await expect(loader(loaderArgs(PATH))).rejects.toMatchObject({
+      await expect(page.loader(loaderArgs(PATH))).rejects.toMatchObject({
         status: 404,
       });
     });
+  });
+});
+
+describe("the route's page", () => {
+  it("draws nothing: the route only answers what posts to it", () => {
+    const { container } = renderWithProviders(<page.default />);
+
+    expect(container.textContent).toBe("");
   });
 });
