@@ -3,6 +3,8 @@
 [settings]
 python.uv_venv_auto = false
 lockfile = true
+# The npm registry takes more than the default 10s to list pnpm's many versions.
+fetch_remote_versions_timeout = "60s"
 
 [tools]
 gcloud = "latest"
