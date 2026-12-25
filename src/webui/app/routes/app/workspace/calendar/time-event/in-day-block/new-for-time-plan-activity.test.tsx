@@ -1,4 +1,4 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   makeApiError,
@@ -6,12 +6,11 @@ import {
 } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "@jupiter/core/testing/route-args";
+import { renderRoute } from "@jupiter/core/testing/render";
+import { itExplainsLoadErrors } from "@jupiter/core/testing/route-page";
 import { expectPost } from "@jupiter/core/testing/route-cases";
 
-import {
-  action,
-  loader,
-} from "~/routes/app/workspace/calendar/time-event/in-day-block/new-for-time-plan-activity";
+import * as page from "~/routes/app/workspace/calendar/time-event/in-day-block/new-for-time-plan-activity";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -43,7 +42,7 @@ describe("the page that puts a time plan activity in the calendar", () => {
       target_habit: { ref_id: "h" },
     } as never);
 
-    expect(await loader(loaderArgs(PATH))).toMatchObject({
+    expect(await page.loader(loaderArgs(PATH))).toMatchObject({
       date: "2026-06-15",
       timePlanActivity: { ref_id: "a" },
       targetHabit: { ref_id: "h" },
@@ -52,7 +51,7 @@ describe("the page that puts a time plan activity in the calendar", () => {
 
   it("needs the time plan and the activity", async () => {
     await expect(
-      loader(
+      page.loader(
         loaderArgs(
           "/app/workspace/calendar/time-event/in-day-block/new-for-time-plan-activity?timePlanRefId=tp",
         ),
@@ -65,7 +64,7 @@ describe("the page that puts a time plan activity in the calendar", () => {
       time_plan_activity: { ref_id: "a", target: "InboxTask:std:t" },
     } as never);
 
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: FORM,
       calls: "timeEvents.timeEventInDayBlockCreateForTimePlanActivity",
@@ -94,7 +93,7 @@ describe("the page that puts a time plan activity in the calendar", () => {
       {} as never,
     );
 
-    await action(actionArgs(PATH, FORM));
+    await page.action(actionArgs(PATH, FORM));
 
     const made =
       apiClient.timeEvents.timeEventInDayBlockCreateForTimePlanActivity.mock.calls.map(
@@ -108,8 +107,44 @@ describe("the page that puts a time plan activity in the calendar", () => {
       makeApiError(422, validationErrorBody("body", "Archived")),
     );
 
-    expect(await action(actionArgs(PATH, FORM))).toMatchObject({
+    expect(await page.action(actionArgs(PATH, FORM))).toMatchObject({
       theType: "some-error-no-data",
     });
+  });
+});
+
+describe("the page that puts a time plan activity in the calendar, shown", () => {
+  const BASE =
+    "/app/workspace/calendar/time-event/in-day-block/new-for-time-plan-activity";
+
+  it("names the block for what the activity is for", async () => {
+    renderRoute(page, {
+      path: PATH,
+      pattern: BASE,
+      loaderData: {
+        date: "2026-06-15",
+        timePlanActivity: { ref_id: "a", archived: false },
+        targetChoreStack: { ref_id: "s", name: "Morning chores" },
+      },
+    });
+
+    expect(await screen.findByDisplayValue(/Morning chores/u)).toBeTruthy();
+  });
+
+  it("loads the chore stack an activity is for", async () => {
+    apiClient.timePlans.timePlanActivityLoadTarget.mockResolvedValue({
+      time_plan_activity: { ref_id: "a" },
+      target_chore_stack: { ref_id: "s" },
+    } as never);
+
+    expect(await page.loader(loaderArgs(PATH))).toMatchObject({
+      targetChoreStack: { ref_id: "s" },
+    });
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    pattern: BASE,
+    error: "There was an error creating the event in day! Please try again!",
   });
 });
