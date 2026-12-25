@@ -54,6 +54,17 @@ export function aChore(
   };
 }
 
+/** A chore of a period other than daily. */
+export function aChoreOf(
+  refId: string,
+  name: string,
+  period: RecurringTaskPeriod,
+  overrides: Partial<Chore> = {},
+): Chore {
+  const chore = aChore(refId, name, overrides);
+  return { ...chore, gen_params: { ...chore.gen_params, period } };
+}
+
 /** A stack of chores of a period, under the root aspect, 1. */
 export function aChoreStack(
   refId: string,

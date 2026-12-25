@@ -465,31 +465,9 @@ export default function Chore() {
 
   const cardActionFetcher = useFetcher();
 
-  function handleCardMarkDone(it: InboxTask) {
-    if (!inputsEnabled) {
-      return;
-    }
+  function markCard(it: InboxTask, status: InboxTaskStatus) {
     cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
-
-  function handleCardMarkNotDone(it: InboxTask) {
-    if (!inputsEnabled) {
-      return;
-    }
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.NOT_DONE,
-      },
+      { id: it.ref_id, status },
       {
         method: "post",
         action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
@@ -663,9 +641,15 @@ export default function Chore() {
               totalCnt: loaderData.inboxTasksTotalCnt,
               pageSize: loaderData.inboxTasksPageSize,
             }}
-            onCardMarkDone={inputsEnabled ? handleCardMarkDone : undefined}
+            onCardMarkDone={
+              inputsEnabled
+                ? (it) => markCard(it, InboxTaskStatus.DONE)
+                : undefined
+            }
             onCardMarkNotDone={
-              inputsEnabled ? handleCardMarkNotDone : undefined
+              inputsEnabled
+                ? (it) => markCard(it, InboxTaskStatus.NOT_DONE)
+                : undefined
             }
           />
         )}
