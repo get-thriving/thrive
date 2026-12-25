@@ -63,6 +63,23 @@ import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 
 const ParamsSchema = z.object({});
 
+// The periods a life plan may be evaluated over, each with the field that
+// says how many days ahead its eval task is made.
+const IN_ADVANCE_DAYS_FIELD = {
+  [RecurringTaskPeriod.MONTHLY]: "evalTaskGenerationInAdvanceDaysForMonthly",
+  [RecurringTaskPeriod.QUARTERLY]:
+    "evalTaskGenerationInAdvanceDaysForQuarterly",
+  [RecurringTaskPeriod.YEARLY]: "evalTaskGenerationInAdvanceDaysForYearly",
+} as const;
+
+type EvalPeriod = keyof typeof IN_ADVANCE_DAYS_FIELD;
+
+const ALLOWED_EVAL_PERIODS = Object.keys(IN_ADVANCE_DAYS_FIELD) as EvalPeriod[];
+
+function isEvalPeriod(period: RecurringTaskPeriod): period is EvalPeriod {
+  return period in IN_ADVANCE_DAYS_FIELD;
+}
+
 const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("update"),
@@ -73,8 +90,6 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
     intent: z.literal("update-eval-settings"),
     evalPeriods: selectZod(z.nativeEnum(RecurringTaskPeriod)),
     evalApproach: z.nativeEnum(LifePlanEvalApproach),
-    evalTaskGenerationInAdvanceDaysForDaily: z.coerce.number().optional(),
-    evalTaskGenerationInAdvanceDaysForWeekly: z.coerce.number().optional(),
     evalTaskGenerationInAdvanceDaysForMonthly: z.coerce.number().optional(),
     evalTaskGenerationInAdvanceDaysForQuarterly: z.coerce.number().optional(),
     evalTaskGenerationInAdvanceDaysForYearly: z.coerce.number().optional(),
@@ -86,12 +101,6 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
     intent: z.literal("regen"),
   }),
 ]);
-
-const ALLOWED_EVAL_PERIODS: RecurringTaskPeriod[] = [
-  RecurringTaskPeriod.MONTHLY,
-  RecurringTaskPeriod.QUARTERLY,
-  RecurringTaskPeriod.YEARLY,
-];
 
 export const handle = {
   displayType: DisplayType.BRANCH,
@@ -143,25 +152,11 @@ export async function action({ request }: ActionFunctionArgs) {
 
       case "update-eval-settings": {
         const evalTaskGenerationInAdvanceDays: Record<string, number> = {};
-        if (form.evalTaskGenerationInAdvanceDaysForDaily !== undefined) {
-          evalTaskGenerationInAdvanceDays[RecurringTaskPeriod.DAILY] =
-            form.evalTaskGenerationInAdvanceDaysForDaily;
-        }
-        if (form.evalTaskGenerationInAdvanceDaysForWeekly !== undefined) {
-          evalTaskGenerationInAdvanceDays[RecurringTaskPeriod.WEEKLY] =
-            form.evalTaskGenerationInAdvanceDaysForWeekly;
-        }
-        if (form.evalTaskGenerationInAdvanceDaysForMonthly !== undefined) {
-          evalTaskGenerationInAdvanceDays[RecurringTaskPeriod.MONTHLY] =
-            form.evalTaskGenerationInAdvanceDaysForMonthly;
-        }
-        if (form.evalTaskGenerationInAdvanceDaysForQuarterly !== undefined) {
-          evalTaskGenerationInAdvanceDays[RecurringTaskPeriod.QUARTERLY] =
-            form.evalTaskGenerationInAdvanceDaysForQuarterly;
-        }
-        if (form.evalTaskGenerationInAdvanceDaysForYearly !== undefined) {
-          evalTaskGenerationInAdvanceDays[RecurringTaskPeriod.YEARLY] =
-            form.evalTaskGenerationInAdvanceDaysForYearly;
+        for (const period of ALLOWED_EVAL_PERIODS) {
+          const days = form[IN_ADVANCE_DAYS_FIELD[period]];
+          if (days !== undefined) {
+            evalTaskGenerationInAdvanceDays[period] = days;
+          }
         }
 
         await apiClient.lifePlan.lifePlanUpdateEvalSettings({
@@ -217,20 +212,14 @@ export default function LifePlanSettings() {
   const inputsEnabled = navigation.state === "idle";
 
   const [evalPeriods, setEvalPeriods] = useState<RecurringTaskPeriod[]>(
-    loaderData.evalPeriods.filter((period) =>
-      ALLOWED_EVAL_PERIODS.includes(period),
-    ),
+    loaderData.evalPeriods.filter(isEvalPeriod),
   );
   const [evalApproach, setEvalApproach] = useState<LifePlanEvalApproach>(
     loaderData.evalApproach,
   );
 
   useEffect(() => {
-    setEvalPeriods(
-      loaderData.evalPeriods.filter((period) =>
-        ALLOWED_EVAL_PERIODS.includes(period),
-      ),
-    );
+    setEvalPeriods(loaderData.evalPeriods.filter(isEvalPeriod));
     setEvalApproach(loaderData.evalApproach);
   }, [loaderData]);
 
@@ -435,17 +424,15 @@ export default function LifePlanSettings() {
                         return null;
                       }
 
+                      const field = IN_ADVANCE_DAYS_FIELD[period];
                       return (
                         <FormControl fullWidth key={period}>
-                          <InputLabel
-                            htmlFor={`${`evalTaskGenerationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}-input`}
-                            id={`evalTaskGenerationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}
-                          >
+                          <InputLabel htmlFor={`${field}-input`} id={field}>
                             For {periodName(period)}
                           </InputLabel>
                           <OutlinedInput
-                            id={`${`evalTaskGenerationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}-input`}
-                            name={`evalTaskGenerationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}
+                            id={`${field}-input`}
+                            name={field}
                             label={`For ${periodName(period)}`}
                             disabled={!inputsEnabled}
                             defaultValue={

@@ -5,6 +5,7 @@ import type {
   ChoreFindResultEntry,
   GoalSummary,
   Habit,
+  RecurringTaskPeriod,
   HabitFindResultEntry,
   AspectSummary,
 } from "@jupiter/webapi-client";
@@ -138,6 +139,20 @@ export default function LifePlanHistoryOfWork() {
   const allHabits = loaderData.habitEntries.map((e) => e.habit);
   const allChores = loaderData.choreEntries.map((e) => e.chore);
 
+  function workOf(aspectRefId: string, goalRefId: string | null) {
+    const isUnder = (work: {
+      aspect_ref_id: string;
+      goal_ref_id?: string | null;
+    }) =>
+      work.aspect_ref_id === aspectRefId &&
+      (work.goal_ref_id ?? null) === goalRefId;
+    return {
+      habits: allHabits.filter(isUnder),
+      chores: allChores.filter(isUnder),
+      bigPlans: allBigPlans.filter(isUnder),
+    };
+  }
+
   return (
     <EntityPanel
       kind="branch"
@@ -175,257 +190,31 @@ export default function LifePlanHistoryOfWork() {
               <StandardDivider title={String(aspect.name)} size="large" />
 
               {(showGoals ? aspectGoals : []).map((goal) => {
-                const goalHabits = allHabits.filter(
-                  (h: Habit) =>
-                    h.aspect_ref_id === aspect.ref_id &&
-                    (h.goal_ref_id ?? null) === goal.ref_id,
-                );
-                const goalChores = allChores.filter(
-                  (c: Chore) =>
-                    c.aspect_ref_id === aspect.ref_id &&
-                    (c.goal_ref_id ?? null) === goal.ref_id,
-                );
-                const goalBigPlans = allBigPlans.filter(
-                  (bp) =>
-                    bp.aspect_ref_id === aspect.ref_id &&
-                    (bp.goal_ref_id ?? null) === goal.ref_id,
-                );
-
+                const work = workOf(aspect.ref_id, goal.ref_id);
                 if (
-                  goalHabits.length === 0 &&
-                  goalChores.length === 0 &&
-                  goalBigPlans.length === 0
+                  work.habits.length === 0 &&
+                  work.chores.length === 0 &&
+                  work.bigPlans.length === 0
                 ) {
                   return null;
                 }
 
-                const bigPlansByYear = new Map<number, BigPlan[]>();
-                for (const bp of goalBigPlans) {
-                  const year = computeStartedYear(bp);
-                  bigPlansByYear.set(
-                    year,
-                    (bigPlansByYear.get(year) ?? []).concat(bp),
-                  );
-                }
-                const years = [...bigPlansByYear.keys()].sort((a, b) => b - a);
-
                 return (
-                  <Box key={`aspect-${aspect.ref_id}-goal-${goal.ref_id}`}>
-                    <StandardDivider
-                      title={`🎯 ${fullGoalName(goal, goalsByRefId)}`}
-                      size="medium"
-                    />
-
-                    {goalHabits.length > 0 && (
-                      <>
-                        <StandardDivider title="💪 Habits" size="small" />
-                        <DenseLinksContainer>
-                          {goalHabits.map((h) => (
-                            <DenseLinksItem key={`habit-${h.ref_id}`}>
-                              <DenseSingleLineLink
-                                to={`/app/workspace/apps/habits/habits/${h.ref_id}`}
-                              >
-                                <span style={{ flexShrink: 0 }}>
-                                  <PeriodTag period={h.gen_params.period} />
-                                </span>
-                                <Box
-                                  sx={{
-                                    overflow: "hidden",
-                                    textOverflow: "ellipsis",
-                                    whiteSpace: "nowrap",
-                                    minWidth: 0,
-                                  }}
-                                >
-                                  <EntityNameComponent name={h.name} />
-                                </Box>
-                              </DenseSingleLineLink>
-                            </DenseLinksItem>
-                          ))}
-                        </DenseLinksContainer>
-                      </>
-                    )}
-
-                    {goalChores.length > 0 && (
-                      <>
-                        <StandardDivider title="♻️ Chores" size="small" />
-                        <DenseLinksContainer>
-                          {goalChores.map((c) => (
-                            <DenseLinksItem key={`chore-${c.ref_id}`}>
-                              <DenseSingleLineLink
-                                to={`/app/workspace/apps/chores/chores/${c.ref_id}`}
-                              >
-                                <span style={{ flexShrink: 0 }}>
-                                  <PeriodTag period={c.gen_params.period} />
-                                </span>
-                                <Box
-                                  sx={{
-                                    overflow: "hidden",
-                                    textOverflow: "ellipsis",
-                                    whiteSpace: "nowrap",
-                                    minWidth: 0,
-                                  }}
-                                >
-                                  <EntityNameComponent name={c.name} />
-                                </Box>
-                              </DenseSingleLineLink>
-                            </DenseLinksItem>
-                          ))}
-                        </DenseLinksContainer>
-                      </>
-                    )}
-
-                    {years.length > 0 &&
-                      years.map((year) => (
-                        <Box
-                          key={`aspect-${aspect.ref_id}-goal-${goal.ref_id}-year-${year}`}
-                        >
-                          <StandardDivider
-                            title={`🌍 Big Plans in ${String(year)}`}
-                            size="small"
-                          />
-                          <DenseLinksContainer>
-                            {(bigPlansByYear.get(year) ?? []).map((bp) => (
-                              <DenseLinksItem key={`big-plan-${bp.ref_id}`}>
-                                <DenseSingleLineLink
-                                  to={`/app/workspace/apps/big-plans/${bp.ref_id}`}
-                                >
-                                  <BigPlanStatusTag
-                                    status={bp.status}
-                                    format="icon"
-                                  />
-                                  <EntityNameComponent name={bp.name} />
-                                </DenseSingleLineLink>
-                              </DenseLinksItem>
-                            ))}
-                          </DenseLinksContainer>
-                        </Box>
-                      ))}
-                  </Box>
+                  <WorkUnder
+                    key={`aspect-${aspect.ref_id}-goal-${goal.ref_id}`}
+                    title={`🎯 ${fullGoalName(goal, goalsByRefId)}`}
+                    {...work}
+                  />
                 );
               })}
 
               {/* Always show a last "No Goal" entry */}
-              {showNoGoal &&
-                (() => {
-                  const noGoalHabits = allHabits.filter(
-                    (h: Habit) =>
-                      h.aspect_ref_id === aspect.ref_id &&
-                      (h.goal_ref_id ?? null) === null,
-                  );
-                  const noGoalChores = allChores.filter(
-                    (c: Chore) =>
-                      c.aspect_ref_id === aspect.ref_id &&
-                      (c.goal_ref_id ?? null) === null,
-                  );
-                  const noGoalBigPlans = allBigPlans.filter(
-                    (bp) =>
-                      bp.aspect_ref_id === aspect.ref_id &&
-                      (bp.goal_ref_id ?? null) === null,
-                  );
-
-                  const bigPlansByYear = new Map<number, BigPlan[]>();
-                  for (const bp of noGoalBigPlans) {
-                    const year = computeStartedYear(bp);
-                    bigPlansByYear.set(
-                      year,
-                      (bigPlansByYear.get(year) ?? []).concat(bp),
-                    );
-                  }
-                  const years = [...bigPlansByYear.keys()].sort(
-                    (a, b) => b - a,
-                  );
-
-                  return (
-                    <Box key={`aspect-${aspect.ref_id}-goal-none`}>
-                      <StandardDivider title="🚫 No Goal" size="medium" />
-
-                      {noGoalHabits.length > 0 && (
-                        <>
-                          <StandardDivider title="💪 Habits" size="small" />
-                          <DenseLinksContainer>
-                            {noGoalHabits.map((h) => (
-                              <DenseLinksItem key={`habit-${h.ref_id}`}>
-                                <DenseSingleLineLink
-                                  to={`/app/workspace/apps/habits/habits/${h.ref_id}`}
-                                >
-                                  <span style={{ flexShrink: 0 }}>
-                                    <PeriodTag period={h.gen_params.period} />
-                                  </span>
-                                  <Box
-                                    sx={{
-                                      overflow: "hidden",
-                                      textOverflow: "ellipsis",
-                                      whiteSpace: "nowrap",
-                                      minWidth: 0,
-                                    }}
-                                  >
-                                    <EntityNameComponent name={h.name} />
-                                  </Box>
-                                </DenseSingleLineLink>
-                              </DenseLinksItem>
-                            ))}
-                          </DenseLinksContainer>
-                        </>
-                      )}
-
-                      {noGoalChores.length > 0 && (
-                        <>
-                          <StandardDivider title="♻️ Chores" size="small" />
-                          <DenseLinksContainer>
-                            {noGoalChores.map((c) => (
-                              <DenseLinksItem key={`chore-${c.ref_id}`}>
-                                <DenseSingleLineLink
-                                  to={`/app/workspace/apps/chores/chores/${c.ref_id}`}
-                                >
-                                  <span style={{ flexShrink: 0 }}>
-                                    <PeriodTag period={c.gen_params.period} />
-                                  </span>
-                                  <Box
-                                    sx={{
-                                      overflow: "hidden",
-                                      textOverflow: "ellipsis",
-                                      whiteSpace: "nowrap",
-                                      minWidth: 0,
-                                    }}
-                                  >
-                                    <EntityNameComponent name={c.name} />
-                                  </Box>
-                                </DenseSingleLineLink>
-                              </DenseLinksItem>
-                            ))}
-                          </DenseLinksContainer>
-                        </>
-                      )}
-
-                      {years.length > 0 &&
-                        years.map((year) => (
-                          <Box
-                            key={`aspect-${aspect.ref_id}-goal-none-year-${year}`}
-                          >
-                            <StandardDivider
-                              title={`🌍 Big Plans in ${String(year)}`}
-                              size="small"
-                            />
-                            <DenseLinksContainer>
-                              {(bigPlansByYear.get(year) ?? []).map((bp) => (
-                                <DenseLinksItem key={`big-plan-${bp.ref_id}`}>
-                                  <DenseSingleLineLink
-                                    to={`/app/workspace/apps/big-plans/${bp.ref_id}`}
-                                  >
-                                    <BigPlanStatusTag
-                                      status={bp.status}
-                                      format="icon"
-                                    />
-                                    <EntityNameComponent name={bp.name} />
-                                  </DenseSingleLineLink>
-                                </DenseLinksItem>
-                              ))}
-                            </DenseLinksContainer>
-                          </Box>
-                        ))}
-                    </Box>
-                  );
-                })()}
+              {showNoGoal && (
+                <WorkUnder
+                  title="🚫 No Goal"
+                  {...workOf(aspect.ref_id, null)}
+                />
+              )}
             </Box>
           );
         })}
@@ -443,6 +232,107 @@ export const ErrorBoundary = makeBranchErrorBoundary(
       `There was an error loading the history of work! Please try again!`,
   },
 );
+
+// The work under a goal, or under none: its habits, its chores, and its
+// big plans by the year they started, the latest first.
+function WorkUnder(props: {
+  title: string;
+  habits: Habit[];
+  chores: Chore[];
+  bigPlans: BigPlan[];
+}) {
+  const bigPlansByYear = new Map<number, BigPlan[]>();
+  for (const bp of props.bigPlans) {
+    const year = computeStartedYear(bp);
+    bigPlansByYear.set(year, (bigPlansByYear.get(year) ?? []).concat(bp));
+  }
+  const years = [...bigPlansByYear.keys()].sort((a, b) => b - a);
+
+  return (
+    <Box>
+      <StandardDivider title={props.title} size="medium" />
+
+      {props.habits.length > 0 && (
+        <>
+          <StandardDivider title="💪 Habits" size="small" />
+          <DenseLinksContainer>
+            {props.habits.map((h) => (
+              <PeriodicWorkLink
+                key={`habit-${h.ref_id}`}
+                to={`/app/workspace/apps/habits/habits/${h.ref_id}`}
+                period={h.gen_params.period}
+                name={h.name}
+              />
+            ))}
+          </DenseLinksContainer>
+        </>
+      )}
+
+      {props.chores.length > 0 && (
+        <>
+          <StandardDivider title="♻️ Chores" size="small" />
+          <DenseLinksContainer>
+            {props.chores.map((c) => (
+              <PeriodicWorkLink
+                key={`chore-${c.ref_id}`}
+                to={`/app/workspace/apps/chores/chores/${c.ref_id}`}
+                period={c.gen_params.period}
+                name={c.name}
+              />
+            ))}
+          </DenseLinksContainer>
+        </>
+      )}
+
+      {years.map((year) => (
+        <Box key={`year-${year}`}>
+          <StandardDivider
+            title={`🌍 Big Plans in ${String(year)}`}
+            size="small"
+          />
+          <DenseLinksContainer>
+            {bigPlansByYear.get(year)!.map((bp) => (
+              <DenseLinksItem key={`big-plan-${bp.ref_id}`}>
+                <DenseSingleLineLink
+                  to={`/app/workspace/apps/big-plans/${bp.ref_id}`}
+                >
+                  <BigPlanStatusTag status={bp.status} format="icon" />
+                  <EntityNameComponent name={bp.name} />
+                </DenseSingleLineLink>
+              </DenseLinksItem>
+            ))}
+          </DenseLinksContainer>
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+function PeriodicWorkLink(props: {
+  to: string;
+  period: RecurringTaskPeriod;
+  name: string;
+}) {
+  return (
+    <DenseLinksItem>
+      <DenseSingleLineLink to={props.to}>
+        <span style={{ flexShrink: 0 }}>
+          <PeriodTag period={props.period} />
+        </span>
+        <Box
+          sx={{
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            minWidth: 0,
+          }}
+        >
+          <EntityNameComponent name={props.name} />
+        </Box>
+      </DenseSingleLineLink>
+    </DenseLinksItem>
+  );
+}
 
 function computeStartedYear(bp: BigPlan): number {
   const ts = bp.working_time ?? bp.actionable_date ?? bp.created_time;

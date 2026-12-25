@@ -1,4 +1,4 @@
-// @vitest-environment node
+import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   Difficulty,
@@ -6,16 +6,19 @@ import {
   LifePlanEvalApproach,
   RecurringTaskPeriod,
   Schedulability,
+  WorkspaceFeature,
 } from "@jupiter/webapi-client";
 
 import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { expectPost, withSummaries } from "#/core/testing/route-cases";
-import {
-  action,
-  loader,
-} from "#/core/apps/life_plan/routes/life-plan/settings";
+import { aLifePlan } from "#/core/apps/life_plan/testing/life-plan";
+import { anInboxTask } from "#/core/common/sub/inbox_tasks/testing/inbox-task";
+import { aWorkspace } from "#/core/workspaces/testing/workspace";
+import * as page from "#/core/apps/life_plan/routes/life-plan/settings";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -36,7 +39,7 @@ describe("the life plan settings' loader", () => {
       eval_tasks: [],
     } as never);
 
-    expect(await loader(loaderArgs(PATH))).toEqual({
+    expect(await page.loader(loaderArgs(PATH))).toEqual({
       lifePlan: { ref_id: "lp" },
       evalPeriods: [RecurringTaskPeriod.YEARLY],
       evalApproach: LifePlanEvalApproach.NONE,
@@ -50,7 +53,7 @@ describe("the life plan settings' loader", () => {
 
 describe("the life plan settings' action", () => {
   it("saves the birthday and the year of birth", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: { intent: "update", birthday: "12 Mar", birthYear: "1990" },
       calls: "lifePlan.lifePlanUpdate",
@@ -63,7 +66,7 @@ describe("the life plan settings' action", () => {
   });
 
   it("saves how the life plan is evaluated, with only the days given", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: {
         intent: "update-eval-settings",
@@ -106,7 +109,7 @@ describe("the life plan settings' action", () => {
   });
 
   it("makes the evaluation tasks again", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: { intent: "regen" },
       calls: "lifePlan.lifePlanRegen",
@@ -121,7 +124,7 @@ describe("the life plan settings' action", () => {
     );
 
     expect(
-      await action(
+      await page.action(
         actionArgs(PATH, {
           intent: "update",
           birthday: "x",
@@ -129,5 +132,125 @@ describe("the life plan settings' action", () => {
         }),
       ),
     ).toMatchObject({ theType: "some-error-no-data" });
+  });
+});
+
+function field(name: string): HTMLInputElement {
+  return document.querySelector(`input[name="${name}"]`) as HTMLInputElement;
+}
+
+// Evaluated each year, eleven days ahead, by an eval task.
+const LOADED = {
+  lifePlan: aLifePlan(),
+  evalPeriods: [RecurringTaskPeriod.YEARLY, RecurringTaskPeriod.WEEKLY],
+  evalApproach: LifePlanEvalApproach.TASK,
+  evalTaskGenParams: null,
+  evalTaskSchedulingParams: null,
+  evalTaskGenerationInAdvanceDays: { [RecurringTaskPeriod.YEARLY]: 11 },
+  evalTasks: [anInboxTask("1", { name: "Look back on the year" } as never)],
+};
+
+function show(
+  options: {
+    loaded?: object;
+    without?: WorkspaceFeature[];
+    phone?: boolean;
+  } = {},
+) {
+  const posts = recordPosts();
+  const rendered = renderRoute(page, {
+    path: PATH,
+    phone: options.phone,
+    loaderData: { ...LOADED, ...options.loaded },
+    action: posts.action,
+    topLevelInfo:
+      options.without === undefined
+        ? {}
+        : { workspace: aWorkspace(options.without) },
+  });
+  return { ...rendered, posts };
+}
+
+describe("the life plan settings page", () => {
+  it("shows the birthday, how the plan is evaluated and its tasks", async () => {
+    show();
+
+    expect(
+      (await screen.findAllByRole("button", { name: "Save" })).length,
+    ).toBe(2);
+    expect(field("birthYear")).toHaveValue("1990");
+    expect(field("evalApproach")).toHaveValue(LifePlanEvalApproach.TASK);
+    expect(field("evalTaskGenerationInAdvanceDaysForYearly")).toHaveValue("11");
+    expect(field("evalTaskGenerationInAdvanceDaysForMonthly")).toBeNull();
+    expect(field("evalTaskEisen")).toHaveValue(Eisen.IMPORTANT);
+    expect(field("evalTaskDifficulty")).toHaveValue(Difficulty.EASY);
+    expect(screen.getByText("Look back on the year")).toBeTruthy();
+  });
+
+  it("starts the eval tasks from how they are made now", async () => {
+    show({
+      loaded: {
+        evalTaskGenParams: { eisen: Eisen.URGENT, difficulty: Difficulty.HARD },
+      },
+    });
+
+    await screen.findByText("Eval Task Properties");
+    expect(field("evalTaskEisen")).toHaveValue(Eisen.URGENT);
+    expect(field("evalTaskDifficulty")).toHaveValue(Difficulty.HARD);
+  });
+
+  it("asks for the days ahead of a period once it is evaluated", async () => {
+    const { user } = show();
+
+    await user.click(await screen.findByRole("button", { name: "Monthly" }));
+
+    expect(field("evalTaskGenerationInAdvanceDaysForMonthly")).toHaveValue("1");
+  });
+
+  it("asks nothing of the tasks when none are made", async () => {
+    const { user, posts } = show();
+
+    await screen.findByText("Eval Task Properties");
+    await user.click(document.getElementById("approach-none") as HTMLElement);
+
+    await waitFor(() =>
+      expect(screen.queryByText("Eval Task Properties")).toBeNull(),
+    );
+    expect(field("evalPeriods")).toBeNull();
+    await user.click(screen.getAllByRole("button", { name: "Save" })[1]);
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({
+        intent: "update-eval-settings",
+        evalApproach: LifePlanEvalApproach.NONE,
+      });
+  });
+
+  it("makes the eval tasks again", async () => {
+    const { user, posts } = show();
+
+    await user.click(await screen.findByRole("button", { name: "Regen" }));
+
+    await expect.poll(() => posts.last()?.intent).toBe("regen");
+  });
+
+  it("stacks the fields on a phone", async () => {
+    show({ phone: true });
+
+    expect(await screen.findByText("Eval Task Properties")).toBeTruthy();
+  });
+
+  it("shows nothing without the life plan", async () => {
+    show({ without: [WorkspaceFeature.LIFE_PLAN] });
+
+    await screen.findByRole("link", { name: "Close" });
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    notFound: "Could not find the life plan settings!",
+    error:
+      "There was an error loading the life plan settings! Please try again!",
   });
 });

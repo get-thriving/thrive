@@ -1,19 +1,19 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import {
   expectPost,
   locationOf,
   withSummaries,
 } from "#/core/testing/route-cases";
 import { CREATE_AND_ANOTHER_INTENT } from "#/core/infra/create-and-another";
-import {
-  action,
-  loader,
-} from "#/core/apps/life_plan/routes/life-plan/goals/new";
+import { aGoal, anAspect } from "#/core/apps/life_plan/testing/life-plan";
+import * as page from "#/core/apps/life_plan/routes/life-plan/goals/new";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -33,13 +33,13 @@ describe("the new goal page", () => {
       aspects: [{ ref_id: "1" }, { ref_id: "2" }],
     });
 
-    expect(await loader(loaderArgs(PATH))).toMatchObject({
+    expect(await page.loader(loaderArgs(PATH))).toMatchObject({
       allAspects: [{ ref_id: "1" }, { ref_id: "2" }],
     });
   });
 
   it("makes the goal and opens it", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: FORM,
       calls: "lifePlan.goalCreate",
@@ -58,7 +58,7 @@ describe("the new goal page", () => {
       new_goal: { ref_id: "9" },
     } as never);
 
-    const result = await action(
+    const result = await page.action(
       actionArgs(PATH, { ...FORM, intent: CREATE_AND_ANOTHER_INTENT }),
     );
 
@@ -70,8 +70,57 @@ describe("the new goal page", () => {
       makeApiError(422, validationErrorBody("name", "Too long")),
     );
 
-    expect(await action(actionArgs(PATH, FORM))).toMatchObject({
+    expect(await page.action(actionArgs(PATH, FORM))).toMatchObject({
       theType: "some-error-no-data",
     });
+  });
+});
+
+describe("the new goal page, shown", () => {
+  const LOADED = {
+    rootAspect: anAspect("1", "Life", null),
+    allAspects: [
+      anAspect("1", "Life", null, ["2"]),
+      anAspect("2", "Health", "1"),
+    ],
+    allGoals: [aGoal("g", "Run", "2")],
+  };
+
+  it("posts the goal to make, under what it starts from", async () => {
+    const posts = recordPosts();
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: LOADED,
+      action: posts.action,
+    });
+
+    await user.type(await screen.findByLabelText("Name"), "Fresh");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create", name: "Fresh", aspect: "1" });
+  });
+
+  it("says what is wrong with what was filled in", async () => {
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: LOADED,
+      action: recordPosts({
+        theType: "some-error-no-data",
+        globalError: "Something is off.",
+        fieldErrors: {},
+      }).action,
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Create" }));
+
+    expect(await screen.findByText("Something is off.")).toBeTruthy();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    notFound: "Could not create the goal!",
+    error: "There was an error creating the goal! Please try again!",
   });
 });
