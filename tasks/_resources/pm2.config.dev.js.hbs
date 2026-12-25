@@ -49,8 +49,11 @@ module.exports = {
       name   : "{{../instance}}:webapi:{{folder}}",
       cwd: "src/webapi/{{folder}}",
       interpreter: "none",
-      script: "python",
-      args: "-m watchfiles {{module}}.sync_main . ../../core ../../alib/py/framework",
+      // Only the WebAPI migrates the database, and it serves once it has: a
+      // cron waits for it, or its first run finds a fresh database with no
+      // tables (as the self-hosted compose file does with depends_on).
+      script: "bash",
+      args: ["-c", "until curl -sf http://localhost:{{../webapiPort}}/healthz > /dev/null; do sleep 1; done; exec python -m watchfiles {{module}}.sync_main . ../../core ../../alib/py/framework"],
       log_file: "{{logFile}}",
       env: {
         INSTANCE: "{{../instance}}",
