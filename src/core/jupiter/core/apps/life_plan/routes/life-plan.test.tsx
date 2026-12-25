@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
@@ -194,7 +194,7 @@ describe("the life plan page, shown", () => {
   });
 
   it("highlights a milestone while the pointer is on it", async () => {
-    const { user } = show({
+    show({
       milestones: [
         {
           milestone: aMilestone("m", "First race", "2", "2020-05-01"),
@@ -204,10 +204,13 @@ describe("the life plan page, shown", () => {
     });
 
     const link = await screen.findByRole("link", { name: /First race/u });
-    await user.hover(link);
-    await user.unhover(link);
+    const plain = link.className;
+    fireEvent.mouseEnter(link);
+    const highlighted = link.className;
+    fireEvent.mouseLeave(link);
 
-    expect(link).toBeTruthy();
+    expect(highlighted).not.toBe(plain);
+    expect(link.className).toBe(plain);
   });
 
   it.each([

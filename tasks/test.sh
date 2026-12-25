@@ -44,6 +44,9 @@ source tasks/_common.sh
 
 OUT=.build-cache/test
 BLOBS="$OUT/blob"
+# vitest's default of 5s a test is too short for the tests that render a whole
+# page on a busy machine, such as a CI runner, though they do not hang.
+TS_TEST_TIMEOUT=15000
 
 if [[ -n "$usage_shard" && -n "$usage_merge" ]]; then
     log error "Run a shard of the tests or merge the shards, not both"
@@ -87,6 +90,7 @@ if [[ "$usage_lang" == "all" || "$usage_lang" == "ts" ]]; then
         if ! npx vitest run \
             --config tasks/_resources/test/vitest.config.ts \
             --coverage \
+            --testTimeout="$TS_TEST_TIMEOUT" \
             --shard="$usage_shard" \
             --reporter=default \
             --reporter=blob \
@@ -107,7 +111,8 @@ if [[ "$usage_lang" == "all" || "$usage_lang" == "ts" ]]; then
         log info "Running the TypeScript unit tests"
         if ! npx vitest run \
             --config tasks/_resources/test/vitest.config.ts \
-            --coverage; then
+            --coverage \
+            --testTimeout="$TS_TEST_TIMEOUT"; then
             failed+=("typescript")
         fi
     fi

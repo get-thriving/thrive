@@ -31,13 +31,12 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2
+      - uses: ./.github/actions/setup
         with:
-          version: 2025.9.19
-          install: true
-          cache: true
-          experimental: true
+          name: linter
       - name: Install dependencies
+        # Every package and tool the checks run, the convention checks among
+        # them (ADR 0027).
         run: mise run --jobs=1 install
       - name: Compile the API client
         # The one step of `mise run prepare` the checks need; the others set up
@@ -62,9 +61,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup-unit-tests
+      - uses: ./.github/actions/setup
         with:
-          lang: python
+          name: unit-tests-python
+          tools: python uv postgres
+          python: true
       - name: Unit tests
         run: mise run test --lang python --storage ${{ matrix.storage }} --no-files
 
@@ -81,9 +82,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup-unit-tests
+      - uses: ./.github/actions/setup
         with:
-          lang: ts
+          name: unit-tests-ts
+          tools: python node github:pnpm/pnpm
+          typescript: true
       - name: Unit tests
         run: mise run test --shard ${{ matrix.shard }}/4
       - name: Keep the results for the report
@@ -106,9 +109,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup-unit-tests
+      - uses: ./.github/actions/setup
         with:
-          lang: ts
+          name: unit-tests-ts
+          tools: python node github:pnpm/pnpm
+          typescript: true
       - uses: actions/download-artifact@v4
         with:
           pattern: unit-tests-ts-blob-*
@@ -134,26 +139,16 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2
+      - uses: ./.github/actions/setup
         with:
-          version: 2025.9.19
-          install: true
-          install_args: node github:pnpm/pnpm
-          cache: true
-          # Its two tools are cached on their own, apart from the Linter's.
-          cache_key_prefix: mise-v0-web-source-maps
-          experimental: true
-      - name: Install what the web apps build with
-        # The same packages as their Dockerfiles install.
-        run: >-
-          pnpm install --frozen-lockfile
-          --filter @jupiter/webui...
-          --filter @jupiter/published...
-          --filter jupiter
-      - name: Compile the API client
-        run: pnpm --dir gen/ts/webapi-client exec tsc
-      - name: Make the secrets the tasks read
-        run: mkdir -p secrets && touch secrets/Config.secrets
+          name: web-source-maps
+          tools: node github:pnpm/pnpm
+          typescript: true
+          # The same packages as the web apps' Dockerfiles install.
+          pnpm-filters: >-
+            --filter @jupiter/webui...
+            --filter @jupiter/published...
+            --filter jupiter
       - name: Build the web apps with their source maps
         run: mise run build:web-source-maps
       - name: Send the source maps to Sentry
