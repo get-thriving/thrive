@@ -161,11 +161,7 @@ export default function NewMetric() {
   );
 
   function handleChangeCollectionPeriod(event: SelectChangeEvent) {
-    if (event.target.value === "none") {
-      setShowCollectionParams(false);
-    } else {
-      setShowCollectionParams(true);
-    }
+    setShowCollectionParams(event.target.value !== "none");
   }
 
   return (

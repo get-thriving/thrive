@@ -133,7 +133,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
     return {
       metric: response.metric,
-      note: response.note,
+      note: response.note ?? null,
       tags: response.tags,
       collectionTasks: response.collection_tasks,
       collectionTasksTotalCnt: response.collection_tasks_total_cnt,
@@ -294,33 +294,16 @@ export default function MetricDetails() {
     !loaderData.metric.archived &&
     accessStatusAllowsWriterOrAbove(loaderData.accessStatus);
 
-  const sortedCollectionTasks = loaderData.collectionTasks
-    ? sortInboxTasksNaturally(loaderData.collectionTasks, {
-        dueDateAscending: false,
-      })
-    : undefined;
+  const sortedCollectionTasks = sortInboxTasksNaturally(
+    loaderData.collectionTasks,
+    { dueDateAscending: false },
+  );
 
   const cardActionFetcher = useFetcher();
 
-  function handleCardMarkDone(it: InboxTask) {
+  function markCard(it: InboxTask, status: InboxTaskStatus) {
     cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
-
-  function handleCardMarkNotDone(it: InboxTask) {
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.NOT_DONE,
-      },
+      { id: it.ref_id, status },
       {
         method: "post",
         action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
@@ -495,29 +478,27 @@ export default function MetricDetails() {
 
       <StrataSection
         id="metric-collection-tasks"
-        items={sortedCollectionTasks?.length ?? 0}
+        items={sortedCollectionTasks.length}
         split={{ size: 2 }}
         title="Collection Tasks"
       >
-        {sortedCollectionTasks && (
-          <InboxTaskStack
-            topLevelInfo={topLevelInfo}
-            showOptions={{
-              showStatus: true,
-              showDueDate: true,
-              showHandleMarkDone: true,
-              showHandleMarkNotDone: true,
-            }}
-            inboxTasks={sortedCollectionTasks}
-            withPages={{
-              retrieveOffsetParamName: "collectionTasksRetrieveOffset",
-              totalCnt: loaderData.collectionTasksTotalCnt,
-              pageSize: loaderData.collectionTasksPageSize,
-            }}
-            onCardMarkDone={handleCardMarkDone}
-            onCardMarkNotDone={handleCardMarkNotDone}
-          />
-        )}
+        <InboxTaskStack
+          topLevelInfo={topLevelInfo}
+          showOptions={{
+            showStatus: true,
+            showDueDate: true,
+            showHandleMarkDone: true,
+            showHandleMarkNotDone: true,
+          }}
+          inboxTasks={sortedCollectionTasks}
+          withPages={{
+            retrieveOffsetParamName: "collectionTasksRetrieveOffset",
+            totalCnt: loaderData.collectionTasksTotalCnt,
+            pageSize: loaderData.collectionTasksPageSize,
+          }}
+          onCardMarkDone={(it) => markCard(it, InboxTaskStatus.DONE)}
+          onCardMarkNotDone={(it) => markCard(it, InboxTaskStatus.NOT_DONE)}
+        />
       </StrataSection>
     </EntityPanel>
   );

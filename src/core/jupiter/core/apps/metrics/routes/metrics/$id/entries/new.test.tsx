@@ -1,15 +1,15 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { expectPost, locationOf } from "#/core/testing/route-cases";
 import { CREATE_AND_ANOTHER_INTENT } from "#/core/infra/create-and-another";
-import {
-  action,
-  loader,
-} from "#/core/apps/metrics/routes/metrics/$id/entries/new";
+import { aMetric } from "#/core/apps/metrics/testing/metric";
+import * as page from "#/core/apps/metrics/routes/metrics/$id/entries/new";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -25,13 +25,13 @@ describe("the new metric entry page", () => {
       metric: { ref_id: "1" },
     } as never);
 
-    expect(await loader(loaderArgs(PATH, PARAMS))).toEqual({
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toEqual({
       metric: { ref_id: "1" },
     });
   });
 
   it("adds the entry, its value a number, and opens it", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { collectionTime: "2026-06-15", value: "72.5" },
@@ -51,7 +51,7 @@ describe("the new metric entry page", () => {
       new_metric_entry: { ref_id: "5" },
     } as never);
 
-    const result = await action(
+    const result = await page.action(
       actionArgs(
         PATH,
         {
@@ -72,9 +72,40 @@ describe("the new metric entry page", () => {
     );
 
     expect(
-      await action(
+      await page.action(
         actionArgs(PATH, { collectionTime: "2026-06-15", value: "x" }, PARAMS),
       ),
     ).toMatchObject({ theType: "some-error-no-data" });
+  });
+});
+
+describe("the new metric entry page, shown", () => {
+  const PATTERN = "/app/workspace/apps/metrics/:id/entries/new";
+
+  it("adds an entry collected today", async () => {
+    const posts = recordPosts();
+    const { user } = renderRoute(page, {
+      path: PATH,
+      pattern: PATTERN,
+      loaderData: { metric: aMetric("1") },
+      action: posts.action,
+    });
+
+    await user.type(await screen.findByLabelText("Value"), "71");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({
+        intent: "create",
+        collectionTime: "2026-06-15",
+        value: "71",
+      });
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    pattern: PATTERN,
+    error: "There was an error creating the metric entry! Please try again!",
   });
 });

@@ -97,7 +97,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
     return {
       metricEntry: result.metric_entry,
-      note: result.note,
+      note: result.note ?? null,
       tags: result.tags,
       contacts: result.contacts,
       allTags: allTags.tags as Array<Tag>,

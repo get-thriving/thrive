@@ -1,4 +1,4 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   Difficulty,
@@ -10,9 +10,11 @@ import {
 
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { expectPost, locationOf } from "#/core/testing/route-cases";
 import { CREATE_AND_ANOTHER_INTENT } from "#/core/infra/create-and-another";
-import { action } from "#/core/apps/metrics/routes/metrics/new";
+import * as page from "#/core/apps/metrics/routes/metrics/new";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -23,7 +25,7 @@ const PATH = "/app/workspace/apps/metrics/new";
 
 describe("the new metric page", () => {
   it("makes a metric collected every week", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: {
         name: "Weight",
@@ -59,7 +61,7 @@ describe("the new metric page", () => {
   });
 
   it("makes a metric that is not collected, dropping the collection's fields", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: {
         name: "Weight",
@@ -85,7 +87,7 @@ describe("the new metric page", () => {
       new_metric: { ref_id: "1" },
     } as never);
 
-    const result = await action(
+    const result = await page.action(
       actionArgs(PATH, {
         intent: CREATE_AND_ANOTHER_INTENT,
         name: "Weight",
@@ -95,5 +97,47 @@ describe("the new metric page", () => {
     );
 
     expect(locationOf(result)).toMatch(/metrics\/new\?/u);
+  });
+});
+
+describe("the new metric page, shown", () => {
+  function show() {
+    const posts = recordPosts();
+    const rendered = renderRoute(page, {
+      path: PATH,
+      loaderData: {},
+      action: posts.action,
+    });
+    return { ...rendered, posts };
+  }
+
+  it("makes a metric that is not collected", async () => {
+    const { user, posts } = show();
+
+    await user.type(await screen.findByLabelText("Name"), "Weight");
+    expect(screen.queryByLabelText(/^Due At Day/u)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({
+        intent: "create",
+        name: "Weight",
+        collectionPeriod: "none",
+      });
+  });
+
+  it("asks how a metric collected every week is collected", async () => {
+    const { user } = show();
+
+    await user.click(await screen.findByLabelText("Collection Period"));
+    await user.click(await screen.findByRole("option", { name: "Weekly" }));
+
+    expect(await screen.findByLabelText(/^Due At Day/u)).toBeTruthy();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    error: "There was an error creating the metric! Please try again!",
   });
 });

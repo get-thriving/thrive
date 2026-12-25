@@ -10,7 +10,6 @@ import {
   useNavigation,
   useParams,
 } from "react-router";
-import { DateTime } from "luxon";
 import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
@@ -146,9 +145,7 @@ export default function NewMetricEntry() {
             type="date"
             notched
             label="Collection Time"
-            defaultValue={DateTime.local({
-              zone: topLevelInfo.user.timezone,
-            }).toFormat("yyyy-MM-dd")}
+            defaultValue={topLevelInfo.today}
             name="collectionTime"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}

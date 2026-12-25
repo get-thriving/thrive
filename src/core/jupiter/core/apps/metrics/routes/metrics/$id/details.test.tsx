@@ -1,11 +1,21 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { MetricDirection, RecurringTaskPeriod } from "@jupiter/webapi-client";
+import {
+  AccessLevel,
+  InboxTaskStatus,
+  MetricDirection,
+  RecurringTaskPeriod,
+} from "@jupiter/webapi-client";
 
 import { apiClient } from "#/core/testing/fake-api-client";
 import { loaderArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { expectPost } from "#/core/testing/route-cases";
-import { action, loader } from "#/core/apps/metrics/routes/metrics/$id/details";
+import { aMetric } from "#/core/apps/metrics/testing/metric";
+import { anAccessStatus } from "#/core/common/sub/access/testing/access-status";
+import { anInboxTask } from "#/core/common/sub/inbox_tasks/testing/inbox-task";
+import * as page from "#/core/apps/metrics/routes/metrics/$id/details";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -26,7 +36,7 @@ describe("the metric details", () => {
       collection_tasks_page_size: 10,
     } as never);
 
-    const data = await loader(
+    const data = await page.loader(
       loaderArgs(`${PATH}?collectionTasksRetrieveOffset=10`, PARAMS),
     );
 
@@ -44,7 +54,7 @@ describe("the metric details", () => {
   });
 
   it("saves the metric, its collection left off", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: {
@@ -67,7 +77,7 @@ describe("the metric details", () => {
   });
 
   it("saves when the metric is collected", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: {
@@ -92,7 +102,7 @@ describe("the metric details", () => {
   });
 
   it("makes the collection tasks again", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "regen" },
@@ -103,7 +113,7 @@ describe("the metric details", () => {
   });
 
   it("adds a note and stays on the details", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "create-note" },
@@ -114,7 +124,7 @@ describe("the metric details", () => {
   });
 
   it("archives the metric and goes to it", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "archive" },
@@ -125,7 +135,7 @@ describe("the metric details", () => {
   });
 
   it("removes the metric and goes back to the metrics", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "remove" },
@@ -133,5 +143,87 @@ describe("the metric details", () => {
       with: { ref_id: "1" },
       to: "/app/workspace/apps/metrics",
     });
+  });
+});
+
+describe("the metric details, shown", () => {
+  const PATTERN = "/app/workspace/apps/metrics/:id/details";
+
+  function show(loaded: object = {}) {
+    const posts = recordPosts();
+    const rendered = renderRoute(page, {
+      path: PATH,
+      pattern: PATTERN,
+      loaderData: {
+        metric: aMetric("1"),
+        note: null,
+        tags: [],
+        collectionTasks: [anInboxTask("5", { name: "Weigh in" } as never)],
+        collectionTasksTotalCnt: 1,
+        collectionTasksPageSize: 10,
+        allTags: [],
+        owner: { ref_id: "1", name: "Ada" },
+        accessStatus: anAccessStatus("Metric:1"),
+        ...loaded,
+      },
+      action: posts.action,
+      routes: [
+        {
+          path: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
+          action: posts.action,
+        },
+      ],
+    });
+    return { ...rendered, posts };
+  }
+
+  it("saves the metric's name", async () => {
+    const { user, posts } = show();
+
+    const name = await screen.findByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "Body weight");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "update", name: "Body weight" });
+  });
+
+  it("adds a note when there is none", async () => {
+    const { user, posts } = show();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Create Note" }),
+    );
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create-note" });
+  });
+
+  it("marks a collection task done", async () => {
+    const { user, posts } = show();
+
+    expect(await screen.findByText("Weigh in")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Mark done" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ id: "5", status: InboxTaskStatus.DONE });
+  });
+
+  it("changes nothing for a reader", async () => {
+    show({ accessStatus: anAccessStatus("Metric:1", AccessLevel.READER) });
+
+    expect(await screen.findByLabelText("Name")).toBeDisabled();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    pattern: PATTERN,
+    notFound: "Could not find metric details for #1!",
+    error:
+      "There was an error loading metric details for #1! Please try again!",
   });
 });
