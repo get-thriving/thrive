@@ -1,15 +1,41 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import { renderRoute } from "@jupiter/core/testing/render";
+import {
+  itExplainsLoadErrors,
+  recordPosts,
+} from "@jupiter/core/testing/route-page";
 import { aWorkspace } from "@jupiter/core/workspaces/testing/workspace";
 import {
   RecurringTaskPeriod,
   WidgetType,
   WorkspaceFeature,
+  HomeTabTarget,
+  InboxTaskStatus,
+  WidgetDimension,
 } from "@jupiter/webapi-client";
+import { aHabitOf, aHabitTask } from "@jupiter/core/apps/habits/testing/habit";
+import {
+  anInvite,
+  aRequest,
+} from "@jupiter/core/common/sub/access/testing/collaboration";
+import {
+  aBigScreenTab,
+  aSmallScreenTab,
+  aWidget,
+  widgetConstraintsOf,
+} from "@jupiter/core/home/testing/home-tab";
+import type { ADate, HomeTab, HomeWidget } from "@jupiter/webapi-client";
+import {
+  aChapter,
+  aLifePlan,
+} from "@jupiter/core/apps/life_plan/testing/life-plan";
+import { calendarEntriesOf } from "@jupiter/core/apps/calendar/testing/calendar";
+import { aScoreOverview } from "@jupiter/core/gamification/testing/score";
 
-import { loader } from "~/routes/app/workspace/index";
+import * as page from "~/routes/app/workspace/index";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -47,7 +73,7 @@ describe("the home page", () => {
   it("loads only the home's tabs when they show no widgets", async () => {
     withWidgets([]);
 
-    const result = await loader(loaderArgs(PATH));
+    const result = await page.loader(loaderArgs(PATH));
 
     expect(result).toMatchObject({
       homeConfig: { config: { ref_id: "h" }, widgets: [] },
@@ -90,7 +116,7 @@ describe("the home page", () => {
       user_score_history: { h: 1 },
     } as never);
 
-    expect(await loader(loaderArgs(PATH))).toMatchObject({
+    expect(await page.loader(loaderArgs(PATH))).toMatchObject({
       motd: { quote: "Hi" },
       habitInboxTasks: [{ ref_id: "i" }],
       choreInboxTasks: undefined,
@@ -131,7 +157,7 @@ describe("the home page", () => {
       ],
     } as never);
 
-    expect(await loader(loaderArgs(PATH))).toMatchObject({
+    expect(await page.loader(loaderArgs(PATH))).toMatchObject({
       keyHabitResults: [
         {
           habit: { ref_id: "h1" },
@@ -157,7 +183,7 @@ describe("the home page", () => {
       }),
     ]);
 
-    expect(await loader(loaderArgs(PATH))).toMatchObject({
+    expect(await page.loader(loaderArgs(PATH))).toMatchObject({
       keyHabitResults: [],
     });
     expect(apiClient.habits.habitFindStreaks).not.toHaveBeenCalled();
@@ -178,7 +204,7 @@ describe("the home page", () => {
       [WorkspaceFeature.HABITS, WorkspaceFeature.BIG_PLANS],
     );
 
-    expect(await loader(loaderArgs(PATH))).toMatchObject({
+    expect(await page.loader(loaderArgs(PATH))).toMatchObject({
       keyHabitResults: undefined,
       keyBigPlansResults: undefined,
     });
@@ -200,7 +226,7 @@ describe("the home page", () => {
       ],
     } as never);
 
-    expect(await loader(loaderArgs(PATH))).toMatchObject({
+    expect(await page.loader(loaderArgs(PATH))).toMatchObject({
       keyBigPlansResults: [
         { bigPlan: { ref_id: "b1" }, stats: { done: 1 }, milestones: [] },
       ],
@@ -226,7 +252,7 @@ describe("the home page", () => {
       activities: [],
     } as never);
 
-    const result = await loader(loaderArgs(PATH));
+    const result = await page.loader(loaderArgs(PATH));
 
     expect(result.timePlanForToday).toEqual({
       timePlan: { ref_id: "today" },
@@ -250,7 +276,7 @@ describe("the home page", () => {
       vision: { ref_id: "v" },
     } as never);
 
-    expect((await loader(loaderArgs(PATH))).activeVision).toBeUndefined();
+    expect((await page.loader(loaderArgs(PATH))).activeVision).toBeUndefined();
     expect(apiClient.application.getSummaries).toHaveBeenCalledWith(
       expect.objectContaining({
         include_life_plan: true,
@@ -267,10 +293,427 @@ describe("the home page", () => {
       outgoing_requests: [{ ref_id: "o" }],
     } as never);
 
-    expect(await loader(loaderArgs(PATH))).toMatchObject({
+    expect(await page.loader(loaderArgs(PATH))).toMatchObject({
       collaborationInvites: [{ ref_id: "i" }],
       collaborationIncomingRequests: [],
       collaborationOutgoingRequests: [{ ref_id: "o" }],
     });
+  });
+});
+
+describe("the home page, shown", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-06-15T09:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const SIZES = {
+    big: [WidgetDimension.DIM_1X1],
+    small: [WidgetDimension.DIM_1X1],
+  };
+  const CONSTRAINTS = {
+    ...widgetConstraintsOf({
+      [WidgetType.MOTD]: SIZES,
+      [WidgetType.HABIT_INBOX_TASKS]: SIZES,
+      [WidgetType.COLLABORATION]: SIZES,
+    }),
+    [WidgetType.RANDOM_CHORE]: {
+      allowed_dimensions: {
+        [HomeTabTarget.BIG_SCREEN]: SIZES.big,
+        [HomeTabTarget.SMALL_SCREEN]: SIZES.small,
+      },
+      only_for_workspace_features: [WorkspaceFeature.CHORES],
+    },
+  };
+  const MOTD = aWidget("motd", WidgetType.MOTD, WidgetDimension.DIM_1X1);
+  const HABITS = aWidget(
+    "habits",
+    WidgetType.HABIT_INBOX_TASKS,
+    WidgetDimension.DIM_2X1,
+  );
+  const COLLABORATION = aWidget(
+    "collab",
+    WidgetType.COLLABORATION,
+    WidgetDimension.DIM_1X1,
+  );
+
+  function show(
+    tabs: HomeTab[],
+    widgets: HomeWidget[],
+    options: {
+      path?: string;
+      phone?: boolean;
+      data?: Record<string, unknown>;
+      closed?: WorkspaceFeature[];
+    } = {},
+  ) {
+    const posts = recordPosts();
+    const order = (target: HomeTabTarget) =>
+      tabs.filter((t) => t.target === target).map((t) => t.ref_id);
+    const rendered = renderRoute(page, {
+      path: options.path ?? PATH,
+      phone: options.phone,
+      loaderData: {
+        homeConfig: {
+          config: {
+            order_of_tabs: {
+              [HomeTabTarget.BIG_SCREEN]: order(HomeTabTarget.BIG_SCREEN),
+              [HomeTabTarget.SMALL_SCREEN]: order(HomeTabTarget.SMALL_SCREEN),
+            },
+          },
+          tabs,
+          widgets,
+          widgetConstraints: CONSTRAINTS,
+        },
+        motd: {
+          quote: "Well begun is half done.",
+          author: "Aristotle",
+          wikiquote_link: "https://en.wikiquote.org/wiki/Aristotle",
+        },
+        timePlanForToday: undefined,
+        timePlanForWeek: undefined,
+        collaborationInvites: [],
+        collaborationIncomingRequests: [],
+        collaborationOutgoingRequests: [],
+        ...options.data,
+      },
+      topLevelInfo: options.closed
+        ? { workspace: aWorkspace(options.closed) }
+        : undefined,
+      routes: [
+        {
+          path: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
+          action: posts.action,
+        },
+        {
+          path: "/app/workspace/core/access/:what",
+          action: posts.action,
+        },
+      ],
+    });
+    return { posts, ...rendered };
+  }
+
+  it("says to make a tab when there is none for the screen", async () => {
+    show([], []);
+
+    expect(
+      await screen.findByText(
+        "There are no tabs to show for the big screen. You can create a new tab.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("shows the first tab, links to the others, and says when one is empty", async () => {
+    const first = { ...aBigScreenTab("t1", [["motd"]]), name: "Main" };
+    const second = { ...aBigScreenTab("t2", [[null]]), name: "Empty" };
+
+    show([first, second] as HomeTab[], [MOTD]);
+
+    expect(await screen.findByText(/Well begun is half done/)).toBeTruthy();
+    expect(
+      screen.getByRole("tab", { name: "Empty" }).getAttribute("href"),
+    ).toBe("/app/workspace?tabRefId=t2");
+  });
+
+  it("shows the tab the address names", async () => {
+    show(
+      [aBigScreenTab("t1", [["motd"]]), aBigScreenTab("t2", [[null]])],
+      [MOTD],
+      { path: `${PATH}?tabRefId=t2` },
+    );
+
+    expect(
+      await screen.findByText(
+        "There are no widgets to show. You can create a new widget.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Well begun is half done/)).toBeNull();
+  });
+
+  it("says which widgets cannot be shown, and why", async () => {
+    show(
+      [aBigScreenTab("t1", [["chore", "odd"]])],
+      [
+        aWidget("chore", WidgetType.RANDOM_CHORE, WidgetDimension.DIM_1X1),
+        aWidget("odd", WidgetType.LIFE_WEEKS, WidgetDimension.DIM_1X1, 1),
+      ],
+      { closed: [WorkspaceFeature.CHORES] },
+    );
+
+    expect(await screen.findByText("Not implemented")).toBeTruthy();
+    expect(screen.getByText(/Not Available$/)).toBeTruthy();
+  });
+
+  it("marks a habit's task done from its widget, at once", async () => {
+    const habit = aHabitOf("h", "Run", RecurringTaskPeriod.DAILY);
+    const { posts, user } = show(
+      [
+        aBigScreenTab("t1", [
+          ["habits", "habits"],
+          ["motd", null],
+        ]),
+      ],
+      [
+        HABITS,
+        {
+          ...MOTD,
+          geometry: { row: 0, col: 1, dimension: WidgetDimension.DIM_1X1 },
+        },
+      ],
+      {
+        data: {
+          habitInboxTasks: [
+            {
+              inbox_task: aHabitTask("7", { due_date: "2026-06-15" as ADate }),
+              habit,
+              owner: { ref_id: "1", name: "Ada" },
+            },
+          ],
+          keyHabitResults: [],
+        },
+      },
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Mark done" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({
+        id: "7",
+        status: InboxTaskStatus.DONE,
+      });
+  });
+
+  it("acknowledges an invite, and stops showing it", async () => {
+    const { posts, user } = show(
+      [aBigScreenTab("t1", [["collab"]])],
+      [COLLABORATION],
+      { data: { collaborationInvites: [anInvite("40")] } },
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Mark done" }));
+
+    await expect.poll(() => posts.last()).toEqual({ accessInviteRefId: "40" });
+    expect(await screen.findByText("No Collaboration Activity")).toBeTruthy();
+  });
+
+  it("lays a phone tab out a widget a row", async () => {
+    show(
+      [
+        aSmallScreenTab("p1", ["motd", "motd", null]),
+        aSmallScreenTab("p2", [null]),
+        aBigScreenTab("t1", [[null]]),
+      ],
+      [MOTD],
+      { phone: true },
+    );
+
+    expect(await screen.findAllByText(/Well begun is half done/)).toHaveLength(
+      1,
+    );
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+  });
+
+  it("says when a phone tab is empty, or there is none", async () => {
+    show([aSmallScreenTab("p1", [null])], [], { phone: true });
+    expect(
+      await screen.findByText(
+        "There are no widgets to show. You can create a new widget.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("says to make a phone tab when there is none", async () => {
+    show([aBigScreenTab("t1", [[null]])], [], { phone: true });
+    expect(
+      await screen.findByText(
+        "There are no tabs to show for the small screen. You can create a new tab.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("marks a habit's task not done from its widget", async () => {
+    const { posts, user } = show(
+      [aBigScreenTab("t1", [["habits"]])],
+      [HABITS],
+      {
+        data: {
+          habitInboxTasks: [
+            {
+              inbox_task: aHabitTask("7", { due_date: "2026-06-15" as ADate }),
+              habit: aHabitOf("h", "Run", RecurringTaskPeriod.DAILY),
+              owner: { ref_id: "1", name: "Ada" },
+            },
+          ],
+        },
+      },
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "Mark not done" }),
+    );
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({
+        id: "7",
+        status: InboxTaskStatus.NOT_DONE,
+      });
+  });
+
+  it.each([
+    [0, "acknowledge-invite", { accessInviteRefId: "40" }],
+    [1, "cancel-invite", { accessInviteRefId: "40" }],
+    [2, "accept-access", { accessRequestRefId: "50" }],
+    [3, "reject-access", { accessRequestRefId: "50" }],
+  ])(
+    "answers the collaboration its button %s is for, with %s",
+    async (index, what, sent) => {
+      const asked: string[] = [];
+      const posts = recordPosts();
+      const { user } = renderRoute(page, {
+        path: PATH,
+        loaderData: {
+          homeConfig: {
+            config: {
+              order_of_tabs: {
+                [HomeTabTarget.BIG_SCREEN]: ["t1"],
+                [HomeTabTarget.SMALL_SCREEN]: [],
+              },
+            },
+            tabs: [aBigScreenTab("t1", [["collab"]])],
+            widgets: [COLLABORATION],
+            widgetConstraints: CONSTRAINTS,
+          },
+          collaborationInvites: [anInvite("40")],
+          collaborationIncomingRequests: [aRequest("50")],
+          collaborationOutgoingRequests: [],
+        },
+        routes: [
+          {
+            path: "/app/workspace/core/access/:what",
+            action: (args) => {
+              asked.push(args.params.what!);
+              return posts.action(args);
+            },
+          },
+        ],
+      });
+
+      await screen.findByText("Invites");
+      const buttons = screen
+        .getAllByRole("button")
+        .filter((b) =>
+          /^Mark (not )?done$/.test(b.getAttribute("aria-label") ?? ""),
+        );
+      await user.click(buttons[index]);
+
+      await expect.poll(() => posts.last()).toEqual(sent);
+      expect(asked).toEqual([what]);
+    },
+  );
+
+  it("shows each kind of widget, with what it needs loaded", async () => {
+    const types = Object.values(WidgetType);
+    const constraints = widgetConstraintsOf(
+      Object.fromEntries(types.map((t) => [t, SIZES])),
+    );
+    const widgets = types.map((t, row) =>
+      aWidget(`w${row}`, t, WidgetDimension.DIM_1X1, row),
+    );
+    renderRoute(page, {
+      path: PATH,
+      loaderData: {
+        homeConfig: {
+          config: {
+            order_of_tabs: {
+              [HomeTabTarget.BIG_SCREEN]: ["t1"],
+              [HomeTabTarget.SMALL_SCREEN]: [],
+            },
+          },
+          tabs: [aBigScreenTab("t1", [widgets.map((w) => w.ref_id)])],
+          widgets,
+          widgetConstraints: constraints,
+        },
+        collaborationInvites: [],
+        collaborationIncomingRequests: [],
+        collaborationOutgoingRequests: [],
+        motd: {
+          quote: "Well begun is half done.",
+          author: "Aristotle",
+          wikiquote_link: "https://en.wikiquote.org/wiki/Aristotle",
+        },
+        lifePlan: aLifePlan(),
+        allChapters: [
+          aChapter("1", "Now", "a", "absolute-year 2025", "absolute-year 2030"),
+          aChapter(
+            "2",
+            "Past",
+            "a",
+            "absolute-year 2015",
+            "absolute-year 2020",
+          ),
+          aChapter("3", "Broken", "a", "not a date", "present"),
+        ],
+        allAspects: [],
+        allMilestones: [],
+        keyHabitResults: [],
+        keyBigPlansResults: [],
+        habitInboxTasks: [],
+        choreInboxTasks: [],
+        todoInboxTasks: [],
+        personInboxTasks: [],
+        calendarEntriesForToday: calendarEntriesOf(),
+        gamificationOverview: aScoreOverview(),
+        gamificationHistory: {
+          daily_scores: [],
+          weekly_scores: [],
+          monthly_scores: [],
+          quarterly_scores: [],
+        },
+      },
+    });
+
+    expect(await screen.findByText(/Now$/)).toBeTruthy();
+    expect(screen.queryByText(/Past$/)).toBeNull();
+    expect(screen.queryByText(/Broken$/)).toBeNull();
+    expect(screen.queryByText("Not implemented")).toBeNull();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    error: "There was an error loading the workspace! Please try again!",
+  });
+});
+
+describe("the home page's revalidation", () => {
+  const args = (from: string, to: string) =>
+    ({
+      currentUrl: new URL(`http://localhost${from}`),
+      nextUrl: new URL(`http://localhost${to}`),
+      defaultShouldRevalidate: true,
+      currentParams: {},
+      nextParams: {},
+    }) as never;
+
+  it("keeps what it loaded when only the tab changes", () => {
+    expect(page.shouldRevalidate(args(PATH, `${PATH}?tabRefId=t2`))).toBe(
+      false,
+    );
+  });
+
+  it("loads again once something elsewhere has posted", () => {
+    expect(
+      page.shouldRevalidate({
+        ...(args(`${PATH}/home/settings`, PATH) as object),
+        formMethod: "POST",
+        formAction: `${PATH}/home/settings`,
+      } as never),
+    ).toBe(true);
   });
 });

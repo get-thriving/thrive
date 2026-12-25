@@ -10,6 +10,7 @@ import {
   BigScreenHomeTabWidgetPlacement,
   ChapterSummary,
   HabitFindStreaksResult,
+  InboxTaskFindResultEntry,
   HomeTab,
   HomeTabTarget,
   HomeWidget,
@@ -30,7 +31,7 @@ import {
   DocsHelpSubject,
   AspectSummary,
 } from "@jupiter/webapi-client";
-import { Fragment, useContext, useEffect, useState } from "react";
+import { Fragment, useContext, useState } from "react";
 import { DateTime } from "luxon";
 import TuneIcon from "@mui/icons-material/Tune";
 import { z } from "zod";
@@ -430,76 +431,10 @@ export default function WorkspaceHome() {
   const inputsEnabled = navigation.state === "loading" ? false : true;
   const isBigScreen = useBigScreen();
 
-  const sortedHabitInboxTasks = loaderData.habitInboxTasks
-    ? sortInboxTasksNaturally(
-        loaderData.habitInboxTasks.map((e) => e.inbox_task),
-      )
-    : undefined;
-  const habitInboxTasksByRefId: { [key: string]: InboxTask } = {};
-  if (loaderData.habitInboxTasks) {
-    for (const entry of loaderData.habitInboxTasks) {
-      habitInboxTasksByRefId[entry.inbox_task.ref_id] = entry.inbox_task;
-    }
-  }
-  const habitEntriesByRefId: { [key: string]: InboxTaskParent } = {};
-  if (loaderData.habitInboxTasks) {
-    for (const entry of loaderData.habitInboxTasks) {
-      habitEntriesByRefId[entry.inbox_task.ref_id] =
-        inboxTaskFindEntryToParent(entry);
-    }
-  }
-
-  const sortedChoreInboxTasks = loaderData.choreInboxTasks
-    ? sortInboxTasksNaturally(
-        loaderData.choreInboxTasks.map((e) => e.inbox_task),
-      )
-    : undefined;
-  const choreInboxTasksByRefId: { [key: string]: InboxTask } = {};
-  if (loaderData.choreInboxTasks) {
-    for (const entry of loaderData.choreInboxTasks) {
-      choreInboxTasksByRefId[entry.inbox_task.ref_id] = entry.inbox_task;
-    }
-  }
-  const choreEntriesByRefId: { [key: string]: InboxTaskParent } = {};
-  if (loaderData.choreInboxTasks) {
-    for (const entry of loaderData.choreInboxTasks) {
-      choreEntriesByRefId[entry.inbox_task.ref_id] =
-        inboxTaskFindEntryToParent(entry);
-    }
-  }
-
-  const sortedTodoInboxTasks = loaderData.todoInboxTasks
-    ? sortInboxTasksNaturally(
-        loaderData.todoInboxTasks.map((e) => e.inbox_task),
-      )
-    : undefined;
-  const todoEntriesByRefId: { [key: string]: InboxTaskParent } = {};
-  if (loaderData.todoInboxTasks) {
-    for (const entry of loaderData.todoInboxTasks) {
-      todoEntriesByRefId[entry.inbox_task.ref_id] =
-        inboxTaskFindEntryToParent(entry);
-    }
-  }
-
-  const sortedPersonInboxTasks = loaderData.personInboxTasks
-    ? sortInboxTasksNaturally(
-        loaderData.personInboxTasks.map((e) => e.inbox_task),
-      )
-    : undefined;
-  const personInboxTasksByRefId: { [key: string]: InboxTask } = {};
-  if (loaderData.personInboxTasks) {
-    for (const entry of loaderData.personInboxTasks) {
-      personInboxTasksByRefId[entry.inbox_task.ref_id] = entry.inbox_task;
-    }
-  }
-
-  const personEntriesByRefId: { [key: string]: InboxTaskParent } = {};
-  if (loaderData.personInboxTasks) {
-    for (const entry of loaderData.personInboxTasks) {
-      personEntriesByRefId[entry.inbox_task.ref_id] =
-        inboxTaskFindEntryToParent(entry);
-    }
-  }
+  const habitTasks = tasksOf(loaderData.habitInboxTasks);
+  const choreTasks = tasksOf(loaderData.choreInboxTasks);
+  const todoTasks = tasksOf(loaderData.todoInboxTasks);
+  const personTasks = tasksOf(loaderData.personInboxTasks);
 
   const [optimisticUpdates, setOptimisticUpdates] = useState<{
     [key: string]: InboxTaskOptimisticState;
@@ -529,12 +464,12 @@ export default function WorkspaceHome() {
     loaderData.homeConfig.widgets.map((w) => [w.ref_id, w]),
   );
 
-  function handleCardMarkDone(it: InboxTask) {
+  function markCard(it: InboxTask, status: InboxTaskStatus) {
     setOptimisticUpdates((oldOptimisticUpdates) => {
       return {
         ...oldOptimisticUpdates,
         [it.ref_id]: {
-          status: InboxTaskStatus.DONE,
+          status,
           eisen: oldOptimisticUpdates[it.ref_id]?.eisen ?? it.eisen,
         },
       };
@@ -542,10 +477,7 @@ export default function WorkspaceHome() {
 
     setTimeout(() => {
       kanbanBoardMoveFetcher.submit(
-        {
-          id: it.ref_id,
-          status: InboxTaskStatus.DONE,
-        },
+        { id: it.ref_id, status },
         {
           method: "post",
           action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
@@ -554,30 +486,12 @@ export default function WorkspaceHome() {
     }, 0);
   }
 
-  function handleCardMarkNotDone(it: InboxTask) {
-    setOptimisticUpdates((oldOptimisticUpdates) => {
-      return {
-        ...oldOptimisticUpdates,
-        [it.ref_id]: {
-          status: InboxTaskStatus.NOT_DONE,
-          eisen: oldOptimisticUpdates[it.ref_id]?.eisen ?? it.eisen,
-        },
-      };
-    });
-
-    setTimeout(() => {
-      kanbanBoardMoveFetcher.submit(
-        {
-          id: it.ref_id,
-          status: InboxTaskStatus.NOT_DONE,
-        },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    }, 0);
-  }
+  const cardMarks = {
+    optimisticUpdates,
+    onCardMarkDone: (it: InboxTask) => markCard(it, InboxTaskStatus.DONE),
+    onCardMarkNotDone: (it: InboxTask) =>
+      markCard(it, InboxTaskStatus.NOT_DONE),
+  };
 
   function dismissCollaborationId(refId: string) {
     setDismissedCollaborationIds((old) => {
@@ -660,41 +574,33 @@ export default function WorkspaceHome() {
     timezone: topLevelInfo.user.timezone,
     topLevelInfo,
     motd: loaderData.motd,
-    habitTasks: loaderData.habitInboxTasks
+    habitTasks: habitTasks
       ? {
           habits: loaderData.keyHabitResults?.map((h) => h.habit) ?? [],
-          habitInboxTasks: sortedHabitInboxTasks!,
-          habitEntriesByRefId: habitEntriesByRefId!,
-          optimisticUpdates,
-          onCardMarkDone: handleCardMarkDone,
-          onCardMarkNotDone: handleCardMarkNotDone,
+          habitInboxTasks: habitTasks.sorted,
+          habitEntriesByRefId: habitTasks.entriesByRefId,
+          ...cardMarks,
         }
       : undefined,
-    choreTasks: loaderData.choreInboxTasks
+    choreTasks: choreTasks
       ? {
-          choreInboxTasks: sortedChoreInboxTasks!,
-          choreEntriesByRefId: choreEntriesByRefId!,
-          optimisticUpdates,
-          onCardMarkDone: handleCardMarkDone,
-          onCardMarkNotDone: handleCardMarkNotDone,
+          choreInboxTasks: choreTasks.sorted,
+          choreEntriesByRefId: choreTasks.entriesByRefId,
+          ...cardMarks,
         }
       : undefined,
-    todoTasks: loaderData.todoInboxTasks
+    todoTasks: todoTasks
       ? {
-          todoInboxTasks: sortedTodoInboxTasks!,
-          todoEntriesByRefId: todoEntriesByRefId!,
-          optimisticUpdates,
-          onCardMarkDone: handleCardMarkDone,
-          onCardMarkNotDone: handleCardMarkNotDone,
+          todoInboxTasks: todoTasks.sorted,
+          todoEntriesByRefId: todoTasks.entriesByRefId,
+          ...cardMarks,
         }
       : undefined,
-    personTasks: loaderData.personInboxTasks
+    personTasks: personTasks
       ? {
-          personInboxTasks: sortedPersonInboxTasks!,
-          personEntriesByRefId: personEntriesByRefId!,
-          optimisticUpdates,
-          onCardMarkDone: handleCardMarkDone,
-          onCardMarkNotDone: handleCardMarkNotDone,
+          personInboxTasks: personTasks.sorted,
+          personEntriesByRefId: personTasks.entriesByRefId,
+          ...cardMarks,
         }
       : undefined,
     habitStreak: loaderData.keyHabitResults
@@ -845,13 +751,7 @@ interface BigScreenTabsProps {
 function BigScreenTabs(props: BigScreenTabsProps) {
   const [query] = useSearchParams();
   const { tabRefId } = parseQuery(query, QuerySchema);
-  const [bigScreenTab, setBigScreenTab] = useState<string>(
-    inferCurrentTabs(props.bigScreenTabs, tabRefId),
-  );
-
-  useEffect(() => {
-    setBigScreenTab(inferCurrentTabs(props.bigScreenTabs, tabRefId));
-  }, [tabRefId, props.bigScreenTabs]);
+  const bigScreenTab = inferCurrentTabs(props.bigScreenTabs, tabRefId);
 
   return (
     <>
@@ -999,13 +899,7 @@ interface SmallScreenTabsProps {
 function SmallScreenTabs(props: SmallScreenTabsProps) {
   const [query] = useSearchParams();
   const { tabRefId } = parseQuery(query, QuerySchema);
-  const [mobileTab, setMobileTab] = useState<string>(
-    inferCurrentTabs(props.smallScreenTabs, tabRefId),
-  );
-
-  useEffect(() => {
-    setMobileTab(inferCurrentTabs(props.smallScreenTabs, tabRefId));
-  }, [tabRefId, props.smallScreenTabs]);
+  const mobileTab = inferCurrentTabs(props.smallScreenTabs, tabRefId);
 
   return (
     <>
@@ -1183,6 +1077,19 @@ function ActualWidgetItself({ widget, widgetProps }: ActualWidgetItselfProps) {
     case WidgetType.COLLABORATION:
       return <CollaborationWidget {...widgetPropsWithGeometry} />;
   }
+}
+
+// The tasks a widget shows, in their natural order, and what each one is for.
+function tasksOf(entries: InboxTaskFindResultEntry[] | null | undefined) {
+  if (!entries) {
+    return undefined;
+  }
+  return {
+    sorted: sortInboxTasksNaturally(entries.map((e) => e.inbox_task)),
+    entriesByRefId: Object.fromEntries(
+      entries.map((e) => [e.inbox_task.ref_id, inboxTaskFindEntryToParent(e)]),
+    ) as { [key: string]: InboxTaskParent },
+  };
 }
 
 function inferCurrentTabs(tabs: HomeTab[], tabRefId?: string): string {
