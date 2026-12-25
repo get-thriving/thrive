@@ -116,15 +116,12 @@ export default function Journals() {
     FILTERS,
   );
 
-  const entries = loaderData.entries.filter((entry) => {
-    if (selectedTagsRefId.length === 0) {
-      return true;
-    }
-    return entry.tags?.some((tag: Tag) =>
-      selectedTagsRefId.includes(tag.ref_id),
-    );
-  });
   const filtered = selectedTagsRefId.length > 0;
+  const entries = filtered
+    ? loaderData.entries.filter((entry) =>
+        entry.tags?.some((tag: Tag) => selectedTagsRefId.includes(tag.ref_id)),
+      )
+    : loaderData.entries;
   const items = entries.map((entry) => ({
     entity: entry,
     period: entry.journal.period,

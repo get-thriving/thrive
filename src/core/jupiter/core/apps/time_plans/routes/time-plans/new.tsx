@@ -29,7 +29,7 @@ import { useContext, useMemo, useState } from "react";
 import { z } from "zod";
 import { CheckboxAsString, parseForm, parseQuery } from "zodix";
 
-import { sortQuestionsByOrder } from "#/core/apps/time_plans/sub/question/root";
+import { sortQuestionsByOrder } from "#/core/common/question-order";
 import { EntityNameComponent } from "#/core/common/component/entity-name";
 import { PeriodSelect } from "#/core/common/component/period-select";
 import { EntityCard, EntityLink } from "#/core/infra/component/entity-card";

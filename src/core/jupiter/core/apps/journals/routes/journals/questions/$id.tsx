@@ -127,9 +127,9 @@ export default function JournalQuestionDetail() {
   const loaderData = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
-  const inputsEnabled = navigation.state === "idle";
-
   const journalQuestion = loaderData.journalQuestion;
+  const inputsEnabled =
+    navigation.state === "idle" && !journalQuestion.archived;
 
   return (
     <EntityPanel

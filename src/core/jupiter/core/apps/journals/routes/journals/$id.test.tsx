@@ -1,13 +1,21 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import type { EntityName } from "@jupiter/webapi-client";
 import { RecurringTaskPeriod, WorkspaceFeature } from "@jupiter/webapi-client";
 
 import { makeApiError } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { loaderArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { expectPost, publishPosts } from "#/core/testing/route-cases";
-import { action, loader } from "#/core/apps/journals/routes/journals/$id";
+import { aJournal } from "#/core/apps/journals/testing/journal";
+import { aReport } from "#/core/report/testing/report";
+import { aTimePlan } from "#/core/apps/time_plans/testing/time-plan";
+import { anAccessStatus } from "#/core/common/sub/access/testing/access-status";
+import { aNote } from "#/core/common/sub/notes/testing/note";
 import { aWorkspace } from "#/core/workspaces/testing/workspace";
+import * as page from "#/core/apps/journals/routes/journals/$id";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -44,7 +52,7 @@ describe("the journal page", () => {
       sub_period_time_plans: [{ ref_id: "8" }],
     } as never);
 
-    const data = await loader(loaderArgs(PATH, PARAMS));
+    const data = await page.loader(loaderArgs(PATH, PARAMS));
 
     expect(
       apiClient.timePlans.timePlanLoadForTimeDateAndPeriod,
@@ -68,7 +76,7 @@ describe("the journal page", () => {
   it("has no time plans when the workspace has none", async () => {
     withJournal([WorkspaceFeature.TIME_PLANS]);
 
-    const data = await loader(loaderArgs(PATH, PARAMS));
+    const data = await page.loader(loaderArgs(PATH, PARAMS));
 
     expect(
       apiClient.timePlans.timePlanLoadForTimeDateAndPeriod,
@@ -80,13 +88,13 @@ describe("the journal page", () => {
     withJournal([]);
     apiClient.journals.journalLoad.mockRejectedValue(makeApiError(404));
 
-    await expect(loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
+    await expect(page.loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
   });
 
   it("moves the journal to another time", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: {
@@ -109,7 +117,7 @@ describe("the journal page", () => {
     ["archive", "journalArchive", "/app/workspace/apps/journals"],
     ["remove", "journalRemove", "/app/workspace/apps/journals"],
   ])("does %s", async (intent, method, to) => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent },
@@ -120,6 +128,108 @@ describe("the journal page", () => {
   });
 
   it.each(publishPosts(PATH, PARAMS))("does %s", async (_, post) => {
-    await expectPost(action, post);
+    await expectPost(page.action, post);
+  });
+});
+
+describe("the journal page, shown", () => {
+  const PATTERN = "/app/workspace/apps/journals/:id";
+
+  function show(
+    options: { loaded?: object; without?: WorkspaceFeature[] } = {},
+  ) {
+    const posts = recordPosts();
+    const rendered = renderRoute(page, {
+      path: PATH,
+      pattern: PATTERN,
+      loaderData: {
+        allAspects: [],
+        allGoals: [],
+        journal: aJournal("1"),
+        journalStats: { report: aReport() },
+        note: aNote(),
+        writingTask: null,
+        subPeriodJournals: [
+          aJournal("2", {
+            period: RecurringTaskPeriod.DAILY,
+            name: "Daily journal" as EntityName,
+          }),
+        ],
+        timePlan: aTimePlan("5"),
+        subTimePlans: [],
+        tags: [],
+        allTags: [],
+        publishEntity: null,
+        owner: { ref_id: "1", name: "Ada" },
+        accessStatus: anAccessStatus("Journal:std:1"),
+        ...options.loaded,
+      },
+      action: posts.action,
+      topLevelInfo:
+        options.without === undefined
+          ? {}
+          : { workspace: aWorkspace(options.without) },
+    });
+    return { ...rendered, posts };
+  }
+
+  it("shows the journal, its report, the others of its period and its time plan", async () => {
+    show();
+
+    expect(await screen.findByText("Report")).toBeTruthy();
+    expect(screen.getByText("Other Journals in this Period")).toBeTruthy();
+    expect(screen.getByText(/Daily journal/u)).toBeTruthy();
+    expect(screen.getByText("Time Plans in this Period")).toBeTruthy();
+    expect(screen.getByText(/Weekly plan for 2026 W25/u)).toBeTruthy();
+  });
+
+  it("shows the time plans of the period with none for the period itself", async () => {
+    show({
+      loaded: {
+        timePlan: undefined,
+        subTimePlans: [
+          aTimePlan("6", {
+            period: RecurringTaskPeriod.DAILY,
+            name: "Daily plan" as EntityName,
+          }),
+        ],
+      },
+    });
+
+    expect(await screen.findByText(/Daily plan/u)).toBeTruthy();
+  });
+
+  it("leaves out the time plans when the workspace has none", async () => {
+    show({ without: [WorkspaceFeature.TIME_PLANS] });
+
+    await screen.findByText("Report");
+    expect(screen.queryByText("Time Plans in this Period")).toBeNull();
+  });
+
+  it("moves the journal to another time", async () => {
+    const { user, posts } = show();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Change Time Config" }),
+    );
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "change-time-config" });
+  });
+
+  it("changes nothing for someone who may only read it", async () => {
+    show({ loaded: { accessStatus: null } });
+
+    expect(
+      await screen.findByRole("button", { name: "Change Time Config" }),
+    ).toBeDisabled();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    pattern: PATTERN,
+    notFound: "Could not find journal #1!",
+    error: "There was an error loading journal #1! Please try again!",
   });
 });

@@ -305,10 +305,9 @@ export default function Journal() {
         topLevelInfo.workspace,
         WorkspaceFeature.TIME_PLANS,
       ) &&
-        loaderData.timePlan &&
-        sortedTimePlans.length > 0 && (
+        (loaderData.timePlan || sortedTimePlans.length > 0) && (
           <StrataSection
-            items={1}
+            items={(loaderData.timePlan ? 1 : 0) + sortedTimePlans.length}
             id="sub-time-plans"
             title="Time Plans in this Period"
           >

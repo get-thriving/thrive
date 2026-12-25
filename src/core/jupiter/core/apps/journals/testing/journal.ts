@@ -4,6 +4,7 @@ import type {
   EntityId,
   EntityName,
   Journal,
+  JournalQuestion,
   JournalStats,
   Timestamp,
 } from "@jupiter/webapi-client";
@@ -53,4 +54,22 @@ export function someJournalStats(
             },
     },
   } as unknown as JournalStats;
+}
+
+/** A weekly question of the user's journals. */
+export function aJournalQuestion(
+  refId: string,
+  name: string,
+  period: RecurringTaskPeriod = RecurringTaskPeriod.WEEKLY,
+): JournalQuestion {
+  return {
+    ref_id: refId as EntityId,
+    version: 1,
+    archived: false,
+    created_time: "2026-06-01T09:00:00Z" as Timestamp,
+    last_modified_time: "2026-06-01T09:00:00Z" as Timestamp,
+    name: name as EntityName,
+    journal_collection_ref_id: "1",
+    period,
+  };
 }

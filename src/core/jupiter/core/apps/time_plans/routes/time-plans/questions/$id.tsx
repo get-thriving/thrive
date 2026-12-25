@@ -127,9 +127,9 @@ export default function TimePlanQuestionDetail() {
   const loaderData = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
-  const inputsEnabled = navigation.state === "idle";
-
   const timePlanQuestion = loaderData.timePlanQuestion;
+  const inputsEnabled =
+    navigation.state === "idle" && !timePlanQuestion.archived;
 
   return (
     <EntityPanel

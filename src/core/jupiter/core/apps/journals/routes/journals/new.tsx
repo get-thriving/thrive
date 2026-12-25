@@ -19,11 +19,11 @@ import {
   useNavigation,
   useSearchParams,
 } from "react-router";
-import { useContext, useMemo, useState } from "react";
+import { useContext, useState } from "react";
 import { z } from "zod";
 import { CheckboxAsString, parseForm, parseQuery } from "zodix";
 
-import { sortQuestionsByOrder } from "#/core/apps/journals/sub/question/root";
+import { sortQuestionsByOrder } from "#/core/common/question-order";
 import {
   periodAllowsAspectsInNote,
   periodAllowsGoalsInNote,
@@ -141,14 +141,14 @@ export default function NewJournal() {
   const initialPeriod = query.initialPeriod || RecurringTaskPeriod.WEEKLY;
   const [period, setPeriod] = useState<RecurringTaskPeriod>(initialPeriod);
 
-  const questionsForPeriod = useMemo(
-    () =>
-      sortQuestionsByOrder(
-        loaderData.questions.filter((question) => question.period === period),
-        loaderData.orderOfQuestions[period] ?? [],
-      ),
-    [loaderData.orderOfQuestions, loaderData.questions, period],
-  );
+  // The questions asked in a journal of the period, in their order.
+  function questionsOf(of: RecurringTaskPeriod) {
+    return sortQuestionsByOrder(
+      loaderData.questions.filter((question) => question.period === of),
+      loaderData.orderOfQuestions[of] ?? [],
+    );
+  }
+  const questionsForPeriod = questionsOf(period);
   const [selectedQuestionRefIds, setSelectedQuestionRefIds] = useState<
     Set<string>
   >(() => new Set(questionsForPeriod.map((question) => question.ref_id)));
@@ -222,12 +222,7 @@ export default function NewJournal() {
                 setPeriod(newPeriod);
                 setSelectedQuestionRefIds(
                   new Set(
-                    sortQuestionsByOrder(
-                      loaderData.questions.filter(
-                        (question) => question.period === newPeriod,
-                      ),
-                      loaderData.orderOfQuestions[newPeriod] ?? [],
-                    ).map((question) => question.ref_id),
+                    questionsOf(newPeriod).map((question) => question.ref_id),
                   ),
                 );
               }
