@@ -116,10 +116,9 @@ export default function NewLocation() {
   const addressLineRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const form = addressLineRef.current?.form;
-    if (!form) {
-      return;
-    }
+    // The box is in the card's form, whose reset puts back what the address
+    // gave.
+    const form = addressLineRef.current!.form!;
     const handleReset = () => {
       setAddressLine(defaultAddressLine);
       setCountry(defaultCountry);

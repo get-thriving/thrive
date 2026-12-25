@@ -8,7 +8,7 @@ import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { actionArgs } from "@jupiter/core/testing/route-args";
 import { expectPost } from "@jupiter/core/testing/route-cases";
 
-import { action } from "~/routes/app/workspace/core/locations/create-from-candidate";
+import * as page from "~/routes/app/workspace/core/locations/create-from-candidate";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -20,7 +20,7 @@ const PATH = "/app/workspace/core/locations/create-from-candidate";
 describe("making a location from a search result", () => {
   it("sends the place and gives back the location", async () => {
     expect(
-      await expectPost(action, {
+      await expectPost(page.action, {
         path: PATH,
         form: {
           name: " Cafe ",
@@ -47,7 +47,7 @@ describe("making a location from a search result", () => {
   });
 
   it("sends no position and nothing for the blank fields", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: { name: "Cafe", addressLine: " ", latitude: "", longitude: "" },
       calls: "locations.locationCreate",
@@ -68,8 +68,19 @@ describe("making a location from a search result", () => {
       makeApiError(422, validationErrorBody("name", "Needed")),
     );
 
-    expect(await action(actionArgs(PATH, {}))).toMatchObject({
+    expect(await page.action(actionArgs(PATH, {}))).toMatchObject({
       theType: "some-error-no-data",
+    });
+  });
+
+  it("asks for the longitude too", async () => {
+    const result = await page.action(
+      actionArgs(PATH, { name: "Cafe", latitude: "44.43", longitude: "" }),
+    );
+
+    expect(result).toMatchObject({
+      theType: "some-error-no-data",
+      fieldErrors: { "/gps/longitude": expect.any(String) },
     });
   });
 });
