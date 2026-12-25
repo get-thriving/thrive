@@ -1,5 +1,5 @@
-import type { EntityId } from "@jupiter/webapi-client";
-import { screen, within } from "@testing-library/react";
+import type { Contact, EntityId } from "@jupiter/webapi-client";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { SearchWidget } from "#/core/common/sub/search/components/search-widget";
@@ -8,6 +8,8 @@ import {
   aSearchResult,
 } from "#/core/common/sub/search/testing/search-match";
 import { aGlobalError, noErrorSomeData } from "#/core/infra/action-result";
+import { locationRoutes } from "#/core/common/sub/locations/testing/location-routes";
+import { aTag } from "#/core/common/sub/tags/testing/tag";
 import { renderWithProviders } from "#/core/testing/render";
 
 const screenSize = vi.hoisted(() => ({ big: true }));
@@ -31,6 +33,21 @@ function searchRoutes() {
           if (params.query === "boom") {
             return aGlobalError("Search is down");
           }
+          if (params.query === "many") {
+            // A page of 30, of 45 matches in all.
+            return noErrorSomeData({
+              ...params,
+              result: aSearchResult(
+                Array.from({ length: 30 }, (_, i) =>
+                  aSearchMatch({
+                    ref_id: String(100 + i) as EntityId,
+                    name: `Habit ${i}` as never,
+                  }),
+                ),
+                45,
+              ),
+            });
+          }
           const matches =
             params.query === "w"
               ? [
@@ -48,6 +65,7 @@ function searchRoutes() {
         path: "/app/workspace/apps/habits/habits/:id",
         Component: () => <p>The habit</p>,
       },
+      ...locationRoutes().routes,
     ],
   };
 }
@@ -188,6 +206,194 @@ describe("SearchWidget", () => {
 
       expect(getComputedStyle(smallClose.parentElement!).display).toBe(
         big ? "none" : "flex",
+      );
+    } finally {
+      screenSize.big = true;
+    }
+  });
+
+  function lastAsked(server: ReturnType<typeof searchRoutes>) {
+    return server.asked[server.asked.length - 1];
+  }
+
+  function shown(role: string, name: string): HTMLElement {
+    // Both layouts are drawn, and only the big screen's is shown.
+    return within(screen.getByRole("dialog")).getByRole(role, { name });
+  }
+
+  it("searches by every filter chosen", async () => {
+    const server = searchRoutes();
+    const { user } = renderWithProviders(
+      <SearchWidget
+        allTags={[aTag("t1", "health")]}
+        allContacts={[{ ref_id: "c1", name: "Grace" } as Contact]}
+        open
+      />,
+      { routes: server.routes },
+    );
+
+    await screen.findByRole("dialog");
+    await user.type(query(), "w");
+    await user.click(shown("combobox", "Tags"));
+    await user.click(await screen.findByRole("option", { name: "health" }));
+    await user.click(shown("combobox", "Contacts"));
+    await user.click(await screen.findByRole("option", { name: "Grace" }));
+    await user.type(shown("combobox", "Locations"), "gy");
+    await user.click(await screen.findByRole("option", { name: "Gym" }));
+
+    await user.click(shown("button", "Search filters"));
+    const limit = await screen.findByRole("spinbutton");
+    await user.clear(limit);
+    await user.type(limit, "5");
+    await user.click(screen.getByRole("switch", { name: "Include Archived" }));
+    await user.click(screen.getByRole("combobox", { name: "Filter Entities" }));
+    await user.click(
+      within(screen.getByRole("listbox")).getByRole("option", {
+        name: "Habit",
+      }),
+    );
+    await user.keyboard("{Escape}");
+    const dates = {
+      filterCreatedTimeAfter: "2026-01-01",
+      filterCreatedTimeBefore: "2026-02-01",
+      filterLastModifiedTimeAfter: "2026-03-01",
+      filterLastModifiedTimeBefore: "2026-04-01",
+      filterArchivedTimeAfter: "2026-05-01",
+      filterArchivedTimeBefore: "2026-06-01",
+    };
+    for (const [name, value] of Object.entries(dates)) {
+      fireEvent.change(
+        document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!,
+        { target: { value } },
+      );
+    }
+
+    await vi.waitFor(() =>
+      expect(lastAsked(server)).toEqual({
+        query: "w",
+        limit: "5",
+        includeArchived: "on",
+        filterEntityTags: "Habit",
+        filterTagRefIds: "t1",
+        filterContactRefIds: "c1",
+        filterLocationRefIds: "2",
+        ...dates,
+      }),
+    );
+  });
+
+  it("goes back to the first page when what is searched for changes", async () => {
+    const server = searchRoutes();
+    const { user } = renderWithProviders(
+      <SearchWidget allTags={[]} allContacts={[]} open />,
+      { routes: server.routes },
+    );
+
+    await screen.findByRole("dialog");
+    await user.type(query(), "many");
+    await user.click(await screen.findByRole("button", { name: "2" }));
+    await vi.waitFor(() =>
+      expect(lastAsked(server)).toEqual({ query: "many", offset: "30" }),
+    );
+
+    await user.click(shown("button", "Search filters"));
+    await user.click(
+      await screen.findByRole("switch", { name: "Include Archived" }),
+    );
+    await vi.waitFor(() =>
+      expect(lastAsked(server)).toEqual({
+        query: "many",
+        includeArchived: "on",
+      }),
+    );
+  });
+
+  it("opens the result with the focus, by its key", async () => {
+    const server = searchRoutes();
+    const { user } = renderWithProviders(
+      <SearchWidget allTags={[]} allContacts={[]} open />,
+      { routes: server.routes },
+    );
+
+    await screen.findByRole("dialog");
+    await user.type(query(), "w");
+    await screen.findByText("Showing 1–2 of 2 matches");
+    await user.keyboard("{ArrowDown}{Enter}");
+
+    expect(await screen.findByText("The habit")).toBeTruthy();
+  });
+
+  it("goes back to the query from any result, by the key of find", async () => {
+    const server = searchRoutes();
+    const { user } = renderWithProviders(
+      <SearchWidget allTags={[]} allContacts={[]} open />,
+      { routes: server.routes },
+    );
+
+    await screen.findByRole("dialog");
+    await user.type(query(), "w");
+    await screen.findByText("Showing 1–2 of 2 matches");
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    expect(document.activeElement).toBe(
+      screen.getByRole("link", { name: /Run/u }),
+    );
+    await user.keyboard("f");
+
+    expect((document.activeElement as HTMLElement).dataset.searchQuery).toBe(
+      "true",
+    );
+  });
+
+  it("leaves the keys of a filter to the filter", async () => {
+    const server = searchRoutes();
+    const { user } = renderWithProviders(
+      <SearchWidget allTags={[aTag("t1", "health")]} allContacts={[]} open />,
+      { routes: server.routes },
+    );
+
+    await screen.findByRole("dialog");
+    await user.type(query(), "w");
+    await screen.findByText("Showing 1–2 of 2 matches");
+    const tags = shown("combobox", "Tags");
+    await user.click(tags);
+    await user.keyboard("{ArrowDown}");
+
+    expect(document.activeElement).toBe(tags);
+  });
+
+  it("leaves the keys of a word being composed to the query", async () => {
+    const server = searchRoutes();
+    const { user } = renderWithProviders(
+      <SearchWidget allTags={[]} allContacts={[]} open />,
+      { routes: server.routes },
+    );
+
+    await screen.findByRole("dialog");
+    await user.type(query(), "w");
+    await screen.findByText("Showing 1–2 of 2 matches");
+    fireEvent.keyDown(query(), { key: "Enter", isComposing: true });
+
+    expect(document.activeElement).toBe(query());
+  });
+
+  it("opens its filters on a small screen too", async () => {
+    screenSize.big = false;
+    try {
+      const server = searchRoutes();
+      const { user } = renderWithProviders(
+        <SearchWidget allTags={[]} allContacts={[]} open />,
+        { routes: server.routes },
+      );
+
+      await screen.findByRole("dialog");
+      await user.click(
+        document.getElementById("instant-search-filters-small")!,
+      );
+
+      // The filters open with an animation; a switch's own box is never
+      // drawn, so its label is what shows.
+      await vi.waitFor(() =>
+        expect(screen.getByText("Include Archived")).toBeVisible(),
       );
     } finally {
       screenSize.big = true;

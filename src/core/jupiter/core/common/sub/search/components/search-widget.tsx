@@ -23,6 +23,7 @@ import {
   Stack,
   TextField,
 } from "@mui/material";
+import type { SxProps, Theme } from "@mui/material";
 import { useFetcher } from "react-router";
 import { useContext, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -214,6 +215,14 @@ export function SearchWidget({
     };
   }, [open]);
 
+  // Changing what is searched for goes back to the first page of results.
+  function onFirstPage<T>(set: (value: T) => void): (value: T) => void {
+    return (value) => {
+      setSearchOffset(0);
+      set(value);
+    };
+  }
+
   const handleClose = () => {
     setOpen(false);
     setFiltersOpen(false);
@@ -221,8 +230,7 @@ export function SearchWidget({
   };
 
   const handleClearQuery = () => {
-    setSearchOffset(0);
-    setSearchQuery("");
+    onFirstPage(setSearchQuery)("");
     focusQuery();
   };
 
@@ -382,34 +390,9 @@ export function SearchWidget({
                 mb: 1,
               }}
             >
-              <TextField
-                fullWidth
-                size="small"
-                label="Query"
-                placeholder="Search…"
+              <SearchQueryField
                 value={searchQuery}
-                onChange={(e) => {
-                  setSearchOffset(0);
-                  setSearchQuery(e.target.value);
-                }}
-                slotProps={{
-                  input: {
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <SearchIcon fontSize="small" color="action" />
-                      </InputAdornment>
-                    ),
-                  },
-                  htmlInput: {
-                    "data-search-query": "true",
-                    // The browser's own list of suggestions (addresses and the
-                    // like) would take `↓` and `↵` before the results do.
-                    autoComplete: "off",
-                    autoCorrect: "off",
-                    autoCapitalize: "off",
-                    spellCheck: false,
-                  },
-                }}
+                onChange={onFirstPage(setSearchQuery)}
               />
               <IconButton
                 id="instant-search-clear-query-small"
@@ -438,44 +421,20 @@ export function SearchWidget({
                 flexWrap: "wrap",
               }}
             >
-              <Box sx={{ flex: "1 1 auto", minWidth: 0 }}>
-                <TagsFilterPicker
-                  allTags={allTags}
-                  value={searchFilterTagRefIds}
-                  onChange={(next) => {
-                    setSearchOffset(0);
-                    setSearchFilterTagRefIds(next);
-                  }}
-                  inputsEnabled={inputsEnabled}
-                  label="Tags"
-                  size="small"
-                />
-              </Box>
-              <Box sx={{ flex: "1 1 auto", minWidth: 0 }}>
-                <ContactsFilterPicker
-                  allContacts={allContacts}
-                  value={searchFilterContactRefIds}
-                  onChange={(next) => {
-                    setSearchOffset(0);
-                    setSearchFilterContactRefIds(next);
-                  }}
-                  inputsEnabled={inputsEnabled}
-                  label="Contacts"
-                  size="small"
-                />
-              </Box>
-              <Box sx={{ flex: "1 1 auto", minWidth: 0 }}>
-                <LocationsFilterPicker
-                  value={searchFilterLocations}
-                  onChange={(next) => {
-                    setSearchOffset(0);
-                    setSearchFilterLocations(next);
-                  }}
-                  inputsEnabled={inputsEnabled}
-                  label="Locations"
-                  size="small"
-                />
-              </Box>
+              <SearchFilterPickers
+                slotSx={{ flex: "1 1 auto", minWidth: 0 }}
+                allTags={allTags}
+                allContacts={allContacts}
+                tagRefIds={searchFilterTagRefIds}
+                onTagRefIdsChange={onFirstPage(setSearchFilterTagRefIds)}
+                contactRefIds={searchFilterContactRefIds}
+                onContactRefIdsChange={onFirstPage(
+                  setSearchFilterContactRefIds,
+                )}
+                locations={searchFilterLocations}
+                onLocationsChange={onFirstPage(setSearchFilterLocations)}
+                inputsEnabled={inputsEnabled}
+              />
               <IconButton
                 id="instant-search-filters-small"
                 aria-label="Search filters"
@@ -495,91 +454,24 @@ export function SearchWidget({
                 display: isBigScreen ? "flex" : "none",
               }}
             >
-              <TextField
-                fullWidth
-                size="small"
-                label="Query"
-                placeholder="Search…"
+              <SearchQueryField
                 value={searchQuery}
-                onChange={(e) => {
-                  setSearchOffset(0);
-                  setSearchQuery(e.target.value);
-                }}
-                slotProps={{
-                  input: {
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <SearchIcon fontSize="small" color="action" />
-                      </InputAdornment>
-                    ),
-                  },
-                  htmlInput: {
-                    "data-search-query": "true",
-                    // The browser's own list of suggestions (addresses and the
-                    // like) would take `↓` and `↵` before the results do.
-                    autoComplete: "off",
-                    autoCorrect: "off",
-                    autoCapitalize: "off",
-                    spellCheck: false,
-                  },
-                }}
+                onChange={onFirstPage(setSearchQuery)}
               />
-              <Box
-                sx={{
-                  minWidth: 140,
-                  maxWidth: 220,
-                  flex: "1 1 auto",
-                }}
-              >
-                <TagsFilterPicker
-                  allTags={allTags}
-                  value={searchFilterTagRefIds}
-                  onChange={(next) => {
-                    setSearchOffset(0);
-                    setSearchFilterTagRefIds(next);
-                  }}
-                  inputsEnabled={inputsEnabled}
-                  label="Tags"
-                  size="small"
-                />
-              </Box>
-              <Box
-                sx={{
-                  minWidth: 140,
-                  maxWidth: 220,
-                  flex: "1 1 auto",
-                }}
-              >
-                <ContactsFilterPicker
-                  allContacts={allContacts}
-                  value={searchFilterContactRefIds}
-                  onChange={(next) => {
-                    setSearchOffset(0);
-                    setSearchFilterContactRefIds(next);
-                  }}
-                  inputsEnabled={inputsEnabled}
-                  label="Contacts"
-                  size="small"
-                />
-              </Box>
-              <Box
-                sx={{
-                  minWidth: 140,
-                  maxWidth: 220,
-                  flex: "1 1 auto",
-                }}
-              >
-                <LocationsFilterPicker
-                  value={searchFilterLocations}
-                  onChange={(next) => {
-                    setSearchOffset(0);
-                    setSearchFilterLocations(next);
-                  }}
-                  inputsEnabled={inputsEnabled}
-                  label="Locations"
-                  size="small"
-                />
-              </Box>
+              <SearchFilterPickers
+                slotSx={{ minWidth: 140, maxWidth: 220, flex: "1 1 auto" }}
+                allTags={allTags}
+                allContacts={allContacts}
+                tagRefIds={searchFilterTagRefIds}
+                onTagRefIdsChange={onFirstPage(setSearchFilterTagRefIds)}
+                contactRefIds={searchFilterContactRefIds}
+                onContactRefIdsChange={onFirstPage(
+                  setSearchFilterContactRefIds,
+                )}
+                locations={searchFilterLocations}
+                onLocationsChange={onFirstPage(setSearchFilterLocations)}
+                inputsEnabled={inputsEnabled}
+              />
               <IconButton
                 id="instant-search-filters"
                 aria-label="Search filters"
@@ -616,54 +508,41 @@ export function SearchWidget({
                 inputsEnabled={inputsEnabled}
                 actionResult={instantAction}
                 searchLimit={searchLimit}
-                setSearchLimit={(v) => {
-                  setSearchOffset(0);
-                  setSearchLimit(v);
-                }}
+                setSearchLimit={onFirstPage(setSearchLimit)}
                 searchIncludeArchived={searchIncludeArchived}
-                setSearchIncludeArchived={(v) => {
-                  setSearchOffset(0);
-                  setSearchIncludeArchived(v);
-                }}
+                setSearchIncludeArchived={onFirstPage(setSearchIncludeArchived)}
                 searchFilterEntityTags={searchFilterEntityTags}
-                setSearchFilterEntityTags={(v) => {
-                  setSearchOffset(0);
-                  setSearchFilterEntityTags(v);
-                }}
+                setSearchFilterEntityTags={onFirstPage(
+                  setSearchFilterEntityTags,
+                )}
                 searchFilterCreatedTimeAfter={searchFilterCreatedTimeAfter}
-                setSearchFilterCreatedTimeAfter={(v) => {
-                  setSearchOffset(0);
-                  setSearchFilterCreatedTimeAfter(v);
-                }}
+                setSearchFilterCreatedTimeAfter={onFirstPage(
+                  setSearchFilterCreatedTimeAfter,
+                )}
                 searchFilterCreatedTimeBefore={searchFilterCreatedTimeBefore}
-                setSearchFilterCreatedTimeBefore={(v) => {
-                  setSearchOffset(0);
-                  setSearchFilterCreatedTimeBefore(v);
-                }}
+                setSearchFilterCreatedTimeBefore={onFirstPage(
+                  setSearchFilterCreatedTimeBefore,
+                )}
                 searchFilterLastModifiedTimeAfter={
                   searchFilterLastModifiedTimeAfter
                 }
-                setSearchFilterLastModifiedTimeAfter={(v) => {
-                  setSearchOffset(0);
-                  setSearchFilterLastModifiedTimeAfter(v);
-                }}
+                setSearchFilterLastModifiedTimeAfter={onFirstPage(
+                  setSearchFilterLastModifiedTimeAfter,
+                )}
                 searchFilterLastModifiedTimeBefore={
                   searchFilterLastModifiedTimeBefore
                 }
-                setSearchFilterLastModifiedTimeBefore={(v) => {
-                  setSearchOffset(0);
-                  setSearchFilterLastModifiedTimeBefore(v);
-                }}
+                setSearchFilterLastModifiedTimeBefore={onFirstPage(
+                  setSearchFilterLastModifiedTimeBefore,
+                )}
                 searchFilterArchivedTimeAfter={searchFilterArchivedTimeAfter}
-                setSearchFilterArchivedTimeAfter={(v) => {
-                  setSearchOffset(0);
-                  setSearchFilterArchivedTimeAfter(v);
-                }}
+                setSearchFilterArchivedTimeAfter={onFirstPage(
+                  setSearchFilterArchivedTimeAfter,
+                )}
                 searchFilterArchivedTimeBefore={searchFilterArchivedTimeBefore}
-                setSearchFilterArchivedTimeBefore={(v) => {
-                  setSearchOffset(0);
-                  setSearchFilterArchivedTimeBefore(v);
-                }}
+                setSearchFilterArchivedTimeBefore={onFirstPage(
+                  setSearchFilterArchivedTimeBefore,
+                )}
               />
             </Box>
           </Collapse>
@@ -700,6 +579,89 @@ export function SearchWidget({
           </Box>
         </Box>
       </Dialog>
+    </>
+  );
+}
+
+/** The query, as each of the dialog's two layouts shows it. */
+function SearchQueryField(props: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <TextField
+      fullWidth
+      size="small"
+      label="Query"
+      placeholder="Search…"
+      value={props.value}
+      onChange={(e) => props.onChange(e.target.value)}
+      slotProps={{
+        input: {
+          startAdornment: (
+            <InputAdornment position="start">
+              <SearchIcon fontSize="small" color="action" />
+            </InputAdornment>
+          ),
+        },
+        htmlInput: {
+          "data-search-query": "true",
+          // The browser's own list of suggestions (addresses and the
+          // like) would take `↓` and `↵` before the results do.
+          autoComplete: "off",
+          autoCorrect: "off",
+          autoCapitalize: "off",
+          spellCheck: false,
+        },
+      }}
+    />
+  );
+}
+
+/** The pickers of tags, contacts and places, in a layout's slots. */
+function SearchFilterPickers(props: {
+  slotSx: SxProps<Theme>;
+  allTags: Array<Tag>;
+  allContacts: Array<Contact>;
+  tagRefIds: EntityId[];
+  onTagRefIdsChange: (value: EntityId[]) => void;
+  contactRefIds: EntityId[];
+  onContactRefIdsChange: (value: EntityId[]) => void;
+  locations: Location[];
+  onLocationsChange: (value: Location[]) => void;
+  inputsEnabled: boolean;
+}) {
+  return (
+    <>
+      <Box sx={props.slotSx}>
+        <TagsFilterPicker
+          allTags={props.allTags}
+          value={props.tagRefIds}
+          onChange={props.onTagRefIdsChange}
+          inputsEnabled={props.inputsEnabled}
+          label="Tags"
+          size="small"
+        />
+      </Box>
+      <Box sx={props.slotSx}>
+        <ContactsFilterPicker
+          allContacts={props.allContacts}
+          value={props.contactRefIds}
+          onChange={props.onContactRefIdsChange}
+          inputsEnabled={props.inputsEnabled}
+          label="Contacts"
+          size="small"
+        />
+      </Box>
+      <Box sx={props.slotSx}>
+        <LocationsFilterPicker
+          value={props.locations}
+          onChange={props.onLocationsChange}
+          inputsEnabled={props.inputsEnabled}
+          label="Locations"
+          size="small"
+        />
+      </Box>
     </>
   );
 }
