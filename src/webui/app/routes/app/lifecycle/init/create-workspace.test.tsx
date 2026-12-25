@@ -1,4 +1,4 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   makeApiError,
@@ -6,11 +6,26 @@ import {
 } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "@jupiter/core/testing/route-args";
+import { renderRoute } from "@jupiter/core/testing/render";
+import {
+  itExplainsLoadErrors,
+  recordPosts,
+} from "@jupiter/core/testing/route-page";
 import { expectPost, locationOf } from "@jupiter/core/testing/route-cases";
-import { WorkspaceFeature } from "@jupiter/webapi-client";
+import { WorkspaceFeature, FeatureControl } from "@jupiter/webapi-client";
+import { saveRecoveryToken } from "@jupiter/core/auth/recovery-token.server";
 
-import { action, loader } from "~/routes/app/lifecycle/init/create-workspace";
+import * as page from "~/routes/app/lifecycle/init/create-workspace";
 
+// Under the DOM the tests run in, a response hides its Set-Cookie, so the
+// cookie is checked where it is made.
+vi.mock("@jupiter/core/auth/recovery-token.server", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("@jupiter/core/auth/recovery-token.server")
+    >();
+  return { ...actual, saveRecoveryToken: vi.fn(actual.saveRecoveryToken) };
+});
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
   () => import("@jupiter/core/testing/fake-api-clients-server"),
@@ -53,7 +68,7 @@ describe("the page that makes the first workspace", () => {
       default_workspace_feature_flags: { chores: true },
     });
 
-    expect(await loader(loaderArgs(PATH))).toEqual({
+    expect(await page.loader(loaderArgs(PATH))).toEqual({
       defaultWorkspaceName: "Work",
       defaultRootAspectName: "Life",
       defaultFirstScheduleStreamName: "Main",
@@ -77,11 +92,11 @@ describe("the page that makes the first workspace", () => {
   ])("sends %s elsewhere", async (_, info, to) => {
     topLevel(info);
 
-    expect(locationOf(await loader(loaderArgs(PATH)))).toMatch(to);
+    expect(locationOf(await page.loader(loaderArgs(PATH)))).toMatch(to);
   });
 
   it("makes the workspace and shows the recovery token, out of the address", async () => {
-    const result = (await expectPost(action, {
+    const result = (await expectPost(page.action, {
       path: PATH,
       form: FORM,
       calls: "application.initCreateWorkspace",
@@ -98,15 +113,14 @@ describe("the page that makes the first workspace", () => {
       to: "/app/lifecycle/util/local/show-recovery-token",
     })) as Response;
 
-    expect(result.headers.get("Set-Cookie")).toMatch(
-      /^_jupiter_recovery_token=/u,
-    );
+    expect(result.headers.get("Location")).not.toContain("rt-secret");
+    expect(saveRecoveryToken).toHaveBeenCalledWith("rt-secret", true);
   });
 
   it.each([[[WorkspaceFeature.TODO_TASK]], [[]]])(
     "makes a workspace with only the features %j",
     async (flags) => {
-      await expectPost(action, {
+      await expectPost(page.action, {
         path: PATH,
         form: { ...FORM, workspaceFeatureFlags: flags },
         calls: "application.initCreateWorkspace",
@@ -118,7 +132,7 @@ describe("the page that makes the first workspace", () => {
   );
 
   it("goes straight to the workspace for one who signed up without a password", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: FORM,
       calls: "application.initCreateWorkspace",
@@ -133,8 +147,71 @@ describe("the page that makes the first workspace", () => {
       makeApiError(422, validationErrorBody("name", "Too long")),
     );
 
-    expect(await action(actionArgs(PATH, FORM))).toMatchObject({
+    expect(await page.action(actionArgs(PATH, FORM))).toMatchObject({
       theType: "some-error-no-data",
     });
+  });
+});
+
+describe("the page that makes the first workspace, shown", () => {
+  const LOADED = {
+    defaultWorkspaceName: "Work",
+    defaultRootAspectName: "Life",
+    defaultFirstScheduleStreamName: "Main",
+    workspaceFeatureFlagControls: {
+      controls: {
+        ...Object.fromEntries(
+          Object.values(WorkspaceFeature).map((f) => [f, FeatureControl.USER]),
+        ),
+      },
+    },
+    defaultWorkspaceFeatureFlags: Object.fromEntries(
+      Object.values(WorkspaceFeature).map((f) => [
+        f,
+        f === WorkspaceFeature.CHORES,
+      ]),
+    ),
+  };
+
+  it("starts from the names and features it is given, and posts them", async () => {
+    const posts = recordPosts();
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: LOADED,
+      action: posts.action,
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Create" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({
+        intent: "create",
+        workspaceName: "Work",
+        workspaceRootAspectName: "Life",
+        workspaceFirstScheduleStreamName: "Main",
+        workspaceFeatureFlags: WorkspaceFeature.CHORES,
+      });
+  });
+
+  it("says what is wrong with what was filled in", async () => {
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: LOADED,
+      action: recordPosts({
+        theType: "some-error-no-data",
+        globalError: "Something is off.",
+        fieldErrors: {},
+      }).action,
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Create" }));
+
+    expect(await screen.findByText("Something is off.")).toBeTruthy();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    error: "There was an error creating the workspace! Please try again!",
   });
 });
