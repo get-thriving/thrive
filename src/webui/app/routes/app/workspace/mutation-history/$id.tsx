@@ -50,12 +50,7 @@ export default function MutationDetail() {
   const { mutationName, entries, users } =
     useLoaderDataSafeForAnimation<typeof loader>();
 
-  const usersById = Object.fromEntries(
-    (users as Array<{ ref_id: string; name: string }>).map((u) => [
-      u.ref_id,
-      u,
-    ]),
-  );
+  const usersById = Object.fromEntries(users.map((u) => [u.ref_id, u]));
 
   const mutationLabel = mutationName.replace(/UseCase$/, "");
 
@@ -69,27 +64,7 @@ export default function MutationDetail() {
     >
       <Stack spacing={2}>
         <EntityEventList
-          entries={(
-            entries as Array<{
-              entity_name: string;
-              event_kind: string;
-              event_name: string;
-              timestamp: string;
-              source: string;
-              user_ref_id: string;
-              entity_version: number;
-              data: string;
-            }>
-          ).map((e) => ({
-            entity_name: e.entity_name,
-            event_kind: e.event_kind,
-            event_name: e.event_name,
-            timestamp: e.timestamp,
-            source: e.source,
-            user_ref_id: e.user_ref_id,
-            entity_version: e.entity_version,
-            data: e.data,
-          }))}
+          entries={entries}
           usersById={usersById}
           emptyMessage="No entity events found for this mutation."
         />
