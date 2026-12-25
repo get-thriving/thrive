@@ -7,8 +7,9 @@ name: Develop
       - 'develop'
       - 'feature/**'
       - 'bugfix/**'
-      # The branches Claude Code works on; their pull requests show the runs.
-      - 'claude/**'
+      # The branches Claude Code works on (claude/**) are left out: a run takes
+      # about 17 minutes of the account's Actions minutes, and those branches
+      # are pushed often. Run one by hand when it is worth it.
   # Any branch, by hand, from the Actions tab.
   workflow_dispatch:
 
