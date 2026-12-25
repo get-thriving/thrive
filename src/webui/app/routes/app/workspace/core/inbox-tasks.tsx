@@ -178,6 +178,17 @@ export default function InboxTasks() {
     string | undefined
   >(undefined);
 
+  // A task whose parent only its owner may change stays where it is for
+  // anyone else.
+  function canChange(refId: string): boolean {
+    const parent = entriesByRefId[refId];
+    return !(
+      parent?.writeRequiresOwner === true &&
+      parent.owner !== undefined &&
+      parent.owner.ref_id !== topLevelInfo.user.ref_id
+    );
+  }
+
   function onDragStart(start: DragStart) {
     setDraggedInboxTaskId(start.draggableId);
   }
@@ -189,12 +200,7 @@ export default function InboxTasks() {
       return null;
     }
 
-    const parent = entriesByRefId[result.draggableId];
-    if (
-      parent?.writeRequiresOwner === true &&
-      parent.owner !== undefined &&
-      parent.owner.ref_id !== topLevelInfo.user.ref_id
-    ) {
+    if (!canChange(result.draggableId)) {
       return null;
     }
 
@@ -220,12 +226,7 @@ export default function InboxTasks() {
   }
 
   function handleCardMark(it: InboxTask, status: InboxTaskStatus) {
-    const parent = entriesByRefId[it.ref_id];
-    if (
-      parent?.writeRequiresOwner === true &&
-      parent.owner !== undefined &&
-      parent.owner.ref_id !== topLevelInfo.user.ref_id
-    ) {
+    if (!canChange(it.ref_id)) {
       return;
     }
 
