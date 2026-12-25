@@ -59,6 +59,7 @@ import { PeriodTag } from "#/core/common/component/period-tag";
 import { AspectTag } from "#/core/apps/life_plan/sub/aspects/component/tag";
 import {
   computeAspectHierarchicalNameFromRoot,
+  withForeignAspects,
   sortAspectsByTreeOrder,
 } from "#/core/apps/life_plan/sub/aspects/root";
 import {
@@ -286,31 +287,11 @@ export default function Habits() {
     return tagsOk && contactsOk;
   });
 
-  // Shared habits may reference aspects from another workspace. Include
-  // those for grouping/display, detached from foreign parent chains.
-  const viewerAspects = loaderData.allAspects || [];
-  const viewerAspectRefIds = new Set(viewerAspects.map((a) => a.ref_id));
-  const foreignAspects: AspectSummary[] = [];
-  const seenForeignAspectRefIds = new Set<string>();
-  for (const entry of loaderData.habits as Array<HabitFindResultEntry>) {
-    const aspect = entry.aspect;
-    if (
-      aspect === undefined ||
-      aspect === null ||
-      viewerAspectRefIds.has(aspect.ref_id) ||
-      seenForeignAspectRefIds.has(aspect.ref_id)
-    ) {
-      continue;
-    }
-    seenForeignAspectRefIds.add(aspect.ref_id);
-    foreignAspects.push({
-      ref_id: aspect.ref_id,
-      parent_aspect_ref_id: null,
-      name: aspect.name,
-      order_of_child_aspects: [],
-    });
-  }
-  const aspectsForGrouping = [...viewerAspects, ...foreignAspects];
+  // Shared habits may be under aspects of another workspace.
+  const aspectsForGrouping = withForeignAspects(
+    loaderData.allAspects || [],
+    loaderData.habits.map((entry) => entry.aspect),
+  );
   const sortedAspects = sortAspectsByTreeOrder(aspectsForGrouping);
   const allAspectsByRefId = new Map(
     aspectsForGrouping.map((p) => [p.ref_id, p]),

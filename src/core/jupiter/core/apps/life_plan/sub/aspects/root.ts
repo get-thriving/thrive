@@ -129,3 +129,31 @@ export function shiftAspectDownInListOfChildren(
   newOrderOfChildAspects[index + 1] = orderOfChildAspects[index];
   return newOrderOfChildAspects;
 }
+
+/**
+ * The aspects to group a list by: the viewer's own, and after them the
+ * aspects of what was shared from another workspace, as roots of their own,
+ * each once, since their parents are not the viewer's to see.
+ */
+export function withForeignAspects(
+  viewerAspects: ReadonlyArray<AspectSummary>,
+  aspectsOfEntries: ReadonlyArray<
+    Pick<AspectSummary, "ref_id" | "name"> | null | undefined
+  >,
+): Array<AspectSummary> {
+  const known = new Set(viewerAspects.map((aspect) => aspect.ref_id));
+  const foreign: Array<AspectSummary> = [];
+  for (const aspect of aspectsOfEntries) {
+    if (!aspect || known.has(aspect.ref_id)) {
+      continue;
+    }
+    known.add(aspect.ref_id);
+    foreign.push({
+      ref_id: aspect.ref_id,
+      parent_aspect_ref_id: null,
+      name: aspect.name,
+      order_of_child_aspects: [],
+    });
+  }
+  return [...viewerAspects, ...foreign];
+}

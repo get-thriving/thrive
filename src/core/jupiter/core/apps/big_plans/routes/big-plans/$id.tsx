@@ -587,22 +587,13 @@ export default function BigPlan() {
     });
   }
 
-  function handleCardMarkDone(it: InboxTask) {
-    if (!inputsEnabled) {
-      return;
-    }
+  function markCard(it: InboxTask, status: InboxTaskStatus) {
     setOptimisticUpdates((prev) => ({
       ...prev,
-      [it.ref_id]: {
-        status: InboxTaskStatus.DONE,
-        eisen: prev[it.ref_id]?.eisen ?? it.eisen,
-      },
+      [it.ref_id]: { status, eisen: prev[it.ref_id]?.eisen ?? it.eisen },
     }));
     cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.DONE,
-      },
+      { id: it.ref_id, status },
       {
         method: "post",
         action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
@@ -610,28 +601,16 @@ export default function BigPlan() {
     );
   }
 
-  function handleCardMarkNotDone(it: InboxTask) {
-    if (!inputsEnabled) {
-      return;
-    }
-    setOptimisticUpdates((prev) => ({
-      ...prev,
-      [it.ref_id]: {
-        status: InboxTaskStatus.NOT_DONE,
-        eisen: prev[it.ref_id]?.eisen ?? it.eisen,
-      },
-    }));
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.NOT_DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
+  // Only someone who may change the big plan gets to mark its tasks.
+  const cardMarks = inputsEnabled
+    ? {
+        onCardMarkDone: (it: InboxTask) => markCard(it, InboxTaskStatus.DONE),
+        onCardMarkNotDone: (it: InboxTask) =>
+          markCard(it, InboxTaskStatus.NOT_DONE),
+      }
+    : {};
+  const taskLink = (it: InboxTask) =>
+    `/app/workspace/apps/big-plans/${loaderData.bigPlan.ref_id}/inbox-tasks/${it.ref_id}`;
 
   return (
     <EntityPanel
@@ -799,9 +778,7 @@ export default function BigPlan() {
                           allowEisen={e}
                           draggedInboxTaskId={draggedInboxTaskId}
                           allowMove={inputsEnabled}
-                          cardLinkResolver={(it) =>
-                            `/app/workspace/apps/big-plans/${loaderData.bigPlan.ref_id}/inbox-tasks/${it.ref_id}`
-                          }
+                          cardLinkResolver={taskLink}
                         />
                       </Fragment>
                     ))}
@@ -815,16 +792,9 @@ export default function BigPlan() {
                   optimisticUpdates={optimisticUpdates}
                   moreInfoByRefId={moreInfoByRefId}
                   actionableTime={ActionableTime.NOW}
-                  onCardMarkDone={
-                    inputsEnabled ? handleCardMarkDone : undefined
-                  }
-                  onCardMarkNotDone={
-                    inputsEnabled ? handleCardMarkNotDone : undefined
-                  }
+                  {...cardMarks}
                   emptyParent="inbox task"
-                  cardLinkResolver={(it) =>
-                    `/app/workspace/apps/big-plans/${loaderData.bigPlan.ref_id}/inbox-tasks/${it.ref_id}`
-                  }
+                  cardLinkResolver={taskLink}
                 />
               )}
             </>
@@ -846,9 +816,7 @@ export default function BigPlan() {
                     actionableTime={ActionableTime.NOW}
                     draggedInboxTaskId={draggedInboxTaskId}
                     allowMove={inputsEnabled}
-                    cardLinkResolver={(it) =>
-                      `/app/workspace/apps/big-plans/${loaderData.bigPlan.ref_id}/inbox-tasks/${it.ref_id}`
-                    }
+                    cardLinkResolver={taskLink}
                   />
                 </DragDropContext>
               )}
@@ -859,16 +827,9 @@ export default function BigPlan() {
                   optimisticUpdates={optimisticUpdates}
                   moreInfoByRefId={moreInfoByRefId}
                   actionableTime={ActionableTime.NOW}
-                  onCardMarkDone={
-                    inputsEnabled ? handleCardMarkDone : undefined
-                  }
-                  onCardMarkNotDone={
-                    inputsEnabled ? handleCardMarkNotDone : undefined
-                  }
+                  {...cardMarks}
                   emptyParent="inbox task"
-                  cardLinkResolver={(it) =>
-                    `/app/workspace/apps/big-plans/${loaderData.bigPlan.ref_id}/inbox-tasks/${it.ref_id}`
-                  }
+                  cardLinkResolver={taskLink}
                 />
               )}
             </>
@@ -889,13 +850,8 @@ export default function BigPlan() {
               inboxTasks={sortedInboxTasks}
               optimisticUpdates={optimisticUpdates}
               moreInfoByRefId={moreInfoByRefId}
-              cardLinkResolver={(it) =>
-                `/app/workspace/apps/big-plans/${loaderData.bigPlan.ref_id}/inbox-tasks/${it.ref_id}`
-              }
-              onCardMarkDone={inputsEnabled ? handleCardMarkDone : undefined}
-              onCardMarkNotDone={
-                inputsEnabled ? handleCardMarkNotDone : undefined
-              }
+              cardLinkResolver={taskLink}
+              {...cardMarks}
             />
           )}
         </StrataSection>

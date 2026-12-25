@@ -1,12 +1,14 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { expectPost, locationOf } from "#/core/testing/route-cases";
 import { CREATE_AND_ANOTHER_INTENT } from "#/core/infra/create-and-another";
-import { action } from "#/core/apps/big_plans/routes/big-plans/$id/milestones/new";
+import * as page from "#/core/apps/big_plans/routes/big-plans/$id/milestones/new";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -19,7 +21,7 @@ const FORM = { name: "Boxes packed", date: "2026-07-01" };
 
 describe("the new milestone page", () => {
   it("adds the milestone to the big plan and opens it", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: FORM,
@@ -35,7 +37,7 @@ describe("the new milestone page", () => {
       new_big_plan_milestone: { ref_id: "m1" },
     } as never);
 
-    const result = await action(
+    const result = await page.action(
       actionArgs(PATH, { intent: CREATE_AND_ANOTHER_INTENT, ...FORM }, PARAMS),
     );
 
@@ -47,8 +49,35 @@ describe("the new milestone page", () => {
       makeApiError(422, validationErrorBody("date", "After the plan")),
     );
 
-    expect(await action(actionArgs(PATH, FORM, PARAMS))).toMatchObject({
+    expect(await page.action(actionArgs(PATH, FORM, PARAMS))).toMatchObject({
       theType: "some-error-no-data",
     });
+  });
+});
+
+describe("the new milestone page, shown", () => {
+  const PATTERN = "/app/workspace/apps/big-plans/:id/milestones/new";
+
+  it("posts the milestone to add", async () => {
+    const posts = recordPosts();
+    const { user } = renderRoute(page, {
+      path: PATH,
+      pattern: PATTERN,
+      loaderData: {},
+      action: posts.action,
+    });
+
+    await user.type(await screen.findByLabelText("Name"), "Boxes packed");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create", name: "Boxes packed" });
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    pattern: PATTERN,
+    error: "There was an error creating the milestone! Please try again!",
   });
 });

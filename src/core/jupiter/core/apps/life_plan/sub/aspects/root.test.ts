@@ -8,6 +8,7 @@ import {
   shiftAspectDownInListOfChildren,
   shiftAspectUpInListOfChildren,
   sortAspectsByTreeOrder,
+  withForeignAspects,
 } from "#/core/apps/life_plan/sub/aspects/root";
 
 function aspect(
@@ -89,5 +90,29 @@ describe("aspects", () => {
     expect(() =>
       shiftAspectDownInListOfChildren(aspect("x", "X", "l"), order),
     ).toThrow("Invariant violation");
+  });
+});
+
+describe("withForeignAspects", () => {
+  const LIFE = aspect("1", "Life", null);
+
+  it("adds the aspects of shared entries after the viewer's, once, as roots", () => {
+    const shared = { ref_id: "9", name: "Their garden" };
+
+    expect(
+      withForeignAspects([LIFE], [LIFE, shared, null, undefined, shared]),
+    ).toEqual([
+      LIFE,
+      {
+        ref_id: "9",
+        parent_aspect_ref_id: null,
+        name: "Their garden",
+        order_of_child_aspects: [],
+      },
+    ]);
+  });
+
+  it("keeps the viewer's aspects when nothing is shared", () => {
+    expect(withForeignAspects([LIFE], [LIFE])).toEqual([LIFE]);
   });
 });

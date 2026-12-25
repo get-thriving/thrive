@@ -2,9 +2,6 @@ import { DateTime } from "luxon";
 import { Difficulty, Eisen, InboxTaskStatus } from "@jupiter/webapi-client";
 import {
   Box,
-  Button,
-  ButtonGroup,
-  CardActions,
   FormControl,
   FormLabel,
   InputLabel,
@@ -31,6 +28,7 @@ import {
   getSuggestedDatesForInboxTaskDueDate,
 } from "#/core/common/suggested-date";
 import { DifficultySelect } from "#/core/common/component/difficulty-select";
+import { InboxTaskStatusActions } from "#/core/common/sub/inbox_tasks/component/status-actions";
 import { EisenhowerSelect } from "#/core/common/component/eisenhower-select";
 import { InboxTaskStatusBigTag } from "#/core/common/sub/inbox_tasks/component/status-big-tag";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
@@ -434,193 +432,11 @@ export default function BigPlanInboxTaskEdit() {
           </FormControl>
         </Stack>
 
-        <CardActions sx={{ paddingLeft: "0px", paddingRight: "0px" }}>
-          <Stack direction="column" spacing={1} sx={{ width: "100%" }}>
-            {inboxTask.status === InboxTaskStatus.NOT_STARTED && (
-              <ButtonGroup fullWidth>
-                <Button
-                  size="small"
-                  variant="contained"
-                  disabled={!inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value="mark-done"
-                >
-                  Mark Done
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value="mark-not-done"
-                >
-                  Mark Not Done
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value="start"
-                >
-                  Start
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value="block"
-                >
-                  Block
-                </Button>
-              </ButtonGroup>
-            )}
-
-            {inboxTask.status === InboxTaskStatus.IN_PROGRESS && (
-              <ButtonGroup fullWidth>
-                <Button
-                  size="small"
-                  variant="contained"
-                  disabled={!inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value="mark-done"
-                >
-                  Mark Done
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value="mark-not-done"
-                >
-                  Mark Not Done
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value="block"
-                >
-                  Block
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value="stop"
-                >
-                  Stop
-                </Button>
-              </ButtonGroup>
-            )}
-
-            {inboxTask.status === InboxTaskStatus.BLOCKED && (
-              <ButtonGroup fullWidth>
-                <Button
-                  size="small"
-                  variant="contained"
-                  disabled={!inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value="mark-done"
-                >
-                  Mark Done
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value="mark-not-done"
-                >
-                  Mark Not Done
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value="restart"
-                >
-                  Restart
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value="stop"
-                >
-                  Stop
-                </Button>
-              </ButtonGroup>
-            )}
-
-            {(inboxTask.status === InboxTaskStatus.DONE ||
-              inboxTask.status === InboxTaskStatus.NOT_DONE) && (
-              <ButtonGroup fullWidth>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value="reactivate"
-                >
-                  Reactivate
-                </Button>
-              </ButtonGroup>
-            )}
-
-            <ButtonGroup fullWidth>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!inputsEnabled}
-                type="submit"
-                name="intent"
-                value="delay-1-day"
-              >
-                Delay by 1 Day
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!inputsEnabled}
-                type="submit"
-                name="intent"
-                value="delay-1-week"
-              >
-                Delay by 1 Week
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!inputsEnabled}
-                type="submit"
-                name="intent"
-                value="delay-1-month"
-              >
-                Delay by 1 Month
-              </Button>
-            </ButtonGroup>
-          </Stack>
-        </CardActions>
+        <InboxTaskStatusActions
+          status={inboxTask.status}
+          inputsEnabled={inputsEnabled}
+          canDelay={true}
+        />
       </StrataSection>
     </EntityPanel>
   );

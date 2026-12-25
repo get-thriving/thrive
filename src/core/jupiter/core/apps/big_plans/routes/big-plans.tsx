@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type {
   AspectSummary,
+  BigPlan,
   BigPlanFindResultEntry,
   Contact,
   Goal,
@@ -23,6 +24,7 @@ import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import {
   computeAspectHierarchicalNameFromRoot,
   sortAspectsByTreeOrder,
+  withForeignAspects,
 } from "#/core/apps/life_plan/sub/aspects/root";
 import {
   bigPlanFindEntryToParent,
@@ -99,6 +101,27 @@ enum View {
   LIST = "list",
 }
 
+enum Grouping {
+  BY_ASPECT_AND_GOAL = "by-aspect-and-goal",
+  BY_ASPECT = "by-aspect",
+  FLAT = "flat",
+}
+
+const VIEW_LAYOUT: Record<View, { grouping: Grouping; timeline: boolean }> = {
+  [View.TIMELINE_BY_ASPECT_AND_GOAL]: {
+    grouping: Grouping.BY_ASPECT_AND_GOAL,
+    timeline: true,
+  },
+  [View.TIMELINE_BY_ASPECT]: { grouping: Grouping.BY_ASPECT, timeline: true },
+  [View.TIMELINE]: { grouping: Grouping.FLAT, timeline: true },
+  [View.LIST_BY_ASPECT_AND_GOAL]: {
+    grouping: Grouping.BY_ASPECT_AND_GOAL,
+    timeline: false,
+  },
+  [View.LIST_BY_ASPECT]: { grouping: Grouping.BY_ASPECT, timeline: false },
+  [View.LIST]: { grouping: Grouping.FLAT, timeline: false },
+};
+
 const PANEL_ID = "big-plans";
 
 const FILTERS = z.object({
@@ -115,10 +138,11 @@ export default function BigPlans() {
 
   const topLevelInfo = useContext(TopLevelInfoContext);
 
-  const initialView = isWorkspaceFeatureAvailable(
+  const lifePlanAvailable = isWorkspaceFeatureAvailable(
     topLevelInfo.workspace,
     WorkspaceFeature.LIFE_PLAN,
-  )
+  );
+  const initialView = lifePlanAvailable
     ? View.TIMELINE_BY_ASPECT
     : View.TIMELINE;
 
@@ -157,31 +181,13 @@ export default function BigPlans() {
     "year",
   );
 
-  // Shared big plans may reference aspects from another workspace. Include
-  // those for grouping/display, detached from foreign parent chains.
-  const viewerAspects = loaderData.allAspects || [];
-  const viewerAspectRefIds = new Set(viewerAspects.map((a) => a.ref_id));
-  const foreignAspects: AspectSummary[] = [];
-  const seenForeignAspectRefIds = new Set<string>();
-  for (const entry of loaderData.bigPlans as Array<BigPlanFindResultEntry>) {
-    const aspect = entry.aspect;
-    if (
-      aspect === undefined ||
-      aspect === null ||
-      viewerAspectRefIds.has(aspect.ref_id) ||
-      seenForeignAspectRefIds.has(aspect.ref_id)
-    ) {
-      continue;
-    }
-    seenForeignAspectRefIds.add(aspect.ref_id);
-    foreignAspects.push({
-      ref_id: aspect.ref_id,
-      parent_aspect_ref_id: null,
-      name: aspect.name,
-      order_of_child_aspects: [],
-    });
-  }
-  const aspectsForGrouping = [...viewerAspects, ...foreignAspects];
+  // Shared big plans may be under aspects of another workspace.
+  const aspectsForGrouping = withForeignAspects(
+    loaderData.allAspects || [],
+    (loaderData.bigPlans as Array<BigPlanFindResultEntry>).map(
+      (entry) => entry.aspect,
+    ),
+  );
   const sortedAspects = sortAspectsByTreeOrder(aspectsForGrouping);
   const allAspectsByRefId = new Map(
     aspectsForGrouping.map((aspect) => [aspect.ref_id, aspect]),
@@ -204,6 +210,24 @@ export default function BigPlans() {
       b.owner,
     ]),
   );
+
+  const layout = VIEW_LAYOUT[selectedView];
+  // Without a life plan there are no aspects to group by.
+  const grouping = lifePlanAvailable ? layout.grouping : Grouping.FLAT;
+  const shown: ShownProps = {
+    timeline: layout.timeline,
+    isBigScreen,
+    topLevelInfo,
+    thisYear,
+    bigPlanMilestonesByRefId,
+    bigPlanStatsByRefId,
+    entriesByRefId,
+    ownersByBigPlanRefId,
+  };
+  const plansUnder = (aspect: AspectSummary) =>
+    sortedBigPlans.filter(
+      (bp) => entriesByRefId.get(bp.ref_id)?.aspect?.ref_id === aspect.ref_id,
+    );
 
   return (
     <EntityPanel
@@ -291,421 +315,62 @@ export default function BigPlans() {
           />
         )}
 
-        {sortedBigPlans.length > 0 &&
-          isWorkspaceFeatureAvailable(
-            topLevelInfo.workspace,
-            WorkspaceFeature.LIFE_PLAN,
-          ) &&
-          selectedView === View.TIMELINE_BY_ASPECT_AND_GOAL && (
-            <>
-              {sortedAspects.map((p) => {
-                const aspectBigPlans = sortedBigPlans.filter(
-                  (se) =>
-                    entriesByRefId.get(se.ref_id)?.aspect?.ref_id === p.ref_id,
-                );
-
-                if (aspectBigPlans.length === 0) {
-                  return null;
-                }
-
-                const fullAspectName = computeAspectHierarchicalNameFromRoot(
-                  p,
-                  allAspectsByRefId,
-                );
-
-                const goalsByRefId = new Map<string, Goal>();
-                for (const bp of aspectBigPlans) {
-                  const goal = entriesByRefId.get(bp.ref_id)?.goal;
-                  if (goal) {
-                    goalsByRefId.set(goal.ref_id, goal);
-                  }
-                }
-                const sortedGoals = Array.from(goalsByRefId.values()).sort(
-                  (a, b) => a.name.localeCompare(b.name),
-                );
-                const noGoalPlans = aspectBigPlans.filter(
-                  (bp) => !entriesByRefId.get(bp.ref_id)?.goal,
-                );
-
-                return (
-                  <Fragment key={p.ref_id}>
-                    <StandardDivider title={fullAspectName} size="large" />
-                    {sortedGoals.map((goal) => {
-                      const goalBigPlans = aspectBigPlans.filter(
-                        (bp) =>
-                          entriesByRefId.get(bp.ref_id)?.goal?.ref_id ===
-                          goal.ref_id,
-                      );
-                      return (
-                        <Fragment key={goal.ref_id}>
-                          <StandardDivider title={goal.name} size="medium" />
-                          {isBigScreen && (
-                            <BigPlanTimelineBigScreen
-                              today={topLevelInfo.today}
-                              thisYear={thisYear}
-                              bigPlans={goalBigPlans}
-                              bigPlanMilestonesByRefId={
-                                bigPlanMilestonesByRefId
-                              }
-                              bigPlanStatsByRefId={bigPlanStatsByRefId}
-                              entriesByRefId={entriesByRefId}
-                              ownersByBigPlanRefId={ownersByBigPlanRefId}
-                              currentUserRefId={topLevelInfo.user.ref_id}
-                              dateMarkers={[
-                                {
-                                  date: topLevelInfo.today,
-                                  color: "red",
-                                  label: "Today",
-                                },
-                              ]}
-                            />
-                          )}
-                          {!isBigScreen && (
-                            <BigPlanTimelineSmallScreen
-                              today={topLevelInfo.today}
-                              thisYear={thisYear}
-                              bigPlans={goalBigPlans}
-                              bigPlanMilestonesByRefId={
-                                bigPlanMilestonesByRefId
-                              }
-                              bigPlanStatsByRefId={bigPlanStatsByRefId}
-                              ownersByBigPlanRefId={ownersByBigPlanRefId}
-                              currentUserRefId={topLevelInfo.user.ref_id}
-                              dateMarkers={[
-                                {
-                                  date: topLevelInfo.today,
-                                  color: "red",
-                                  label: "Today",
-                                },
-                              ]}
-                            />
-                          )}
-                        </Fragment>
-                      );
-                    })}
-                    {noGoalPlans.length > 0 && (
-                      <Fragment>
-                        <StandardDivider title="No Goal" size="medium" />
-                        {isBigScreen && (
-                          <BigPlanTimelineBigScreen
-                            today={topLevelInfo.today}
-                            thisYear={thisYear}
-                            bigPlans={noGoalPlans}
-                            bigPlanMilestonesByRefId={bigPlanMilestonesByRefId}
-                            bigPlanStatsByRefId={bigPlanStatsByRefId}
-                            entriesByRefId={entriesByRefId}
-                            ownersByBigPlanRefId={ownersByBigPlanRefId}
-                            currentUserRefId={topLevelInfo.user.ref_id}
-                            dateMarkers={[
-                              {
-                                date: topLevelInfo.today,
-                                color: "red",
-                                label: "Today",
-                              },
-                            ]}
-                          />
-                        )}
-                        {!isBigScreen && (
-                          <BigPlanTimelineSmallScreen
-                            today={topLevelInfo.today}
-                            thisYear={thisYear}
-                            bigPlans={noGoalPlans}
-                            bigPlanMilestonesByRefId={bigPlanMilestonesByRefId}
-                            bigPlanStatsByRefId={bigPlanStatsByRefId}
-                            ownersByBigPlanRefId={ownersByBigPlanRefId}
-                            currentUserRefId={topLevelInfo.user.ref_id}
-                            dateMarkers={[
-                              {
-                                date: topLevelInfo.today,
-                                color: "red",
-                                label: "Today",
-                              },
-                            ]}
-                          />
-                        )}
-                      </Fragment>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </>
-          )}
-
-        {sortedBigPlans.length > 0 &&
-          isWorkspaceFeatureAvailable(
-            topLevelInfo.workspace,
-            WorkspaceFeature.LIFE_PLAN,
-          ) &&
-          selectedView === View.TIMELINE_BY_ASPECT && (
-            <>
-              {sortedAspects.map((p) => {
-                const theBigPlans = sortedBigPlans.filter(
-                  (se) =>
-                    entriesByRefId.get(se.ref_id)?.aspect?.ref_id === p.ref_id,
-                );
-
-                if (theBigPlans.length === 0) {
-                  return null;
-                }
-
-                const fullAspectName = computeAspectHierarchicalNameFromRoot(
-                  p,
-                  allAspectsByRefId,
-                );
-
-                return (
-                  <Fragment key={p.ref_id}>
-                    <StandardDivider title={fullAspectName} size="large" />
-                    <>
-                      {isBigScreen && (
-                        <BigPlanTimelineBigScreen
-                          today={topLevelInfo.today}
-                          thisYear={thisYear}
-                          bigPlans={theBigPlans}
-                          bigPlanMilestonesByRefId={bigPlanMilestonesByRefId}
-                          bigPlanStatsByRefId={bigPlanStatsByRefId}
-                          entriesByRefId={entriesByRefId}
-                          ownersByBigPlanRefId={ownersByBigPlanRefId}
-                          currentUserRefId={topLevelInfo.user.ref_id}
-                          dateMarkers={[
-                            {
-                              date: topLevelInfo.today,
-                              color: "red",
-                              label: "Today",
-                            },
-                          ]}
-                        />
-                      )}
-                      {!isBigScreen && (
-                        <BigPlanTimelineSmallScreen
-                          today={topLevelInfo.today}
-                          thisYear={thisYear}
-                          bigPlans={theBigPlans}
-                          bigPlanMilestonesByRefId={bigPlanMilestonesByRefId}
-                          bigPlanStatsByRefId={bigPlanStatsByRefId}
-                          ownersByBigPlanRefId={ownersByBigPlanRefId}
-                          currentUserRefId={topLevelInfo.user.ref_id}
-                          dateMarkers={[
-                            {
-                              date: topLevelInfo.today,
-                              color: "red",
-                              label: "Today",
-                            },
-                          ]}
-                        />
-                      )}
-                    </>
-                  </Fragment>
-                );
-              })}
-            </>
-          )}
-
-        {sortedBigPlans.length > 0 && selectedView === View.TIMELINE && (
-          <>
-            {isBigScreen && (
-              <BigPlanTimelineBigScreen
-                today={topLevelInfo.today}
-                thisYear={thisYear}
-                bigPlans={sortedBigPlans}
-                bigPlanMilestonesByRefId={bigPlanMilestonesByRefId}
-                bigPlanStatsByRefId={bigPlanStatsByRefId}
-                entriesByRefId={entriesByRefId}
-                ownersByBigPlanRefId={ownersByBigPlanRefId}
-                currentUserRefId={topLevelInfo.user.ref_id}
-                dateMarkers={[
-                  {
-                    date: topLevelInfo.today,
-                    color: "red",
-                    label: "Today",
-                  },
-                ]}
-              />
-            )}
-            {!isBigScreen && (
-              <BigPlanTimelineSmallScreen
-                today={topLevelInfo.today}
-                thisYear={thisYear}
-                bigPlans={sortedBigPlans}
-                bigPlanMilestonesByRefId={bigPlanMilestonesByRefId}
-                bigPlanStatsByRefId={bigPlanStatsByRefId}
-                ownersByBigPlanRefId={ownersByBigPlanRefId}
-                currentUserRefId={topLevelInfo.user.ref_id}
-                dateMarkers={[
-                  {
-                    date: topLevelInfo.today,
-                    color: "red",
-                    label: "Today",
-                  },
-                ]}
-              />
-            )}
-          </>
+        {sortedBigPlans.length > 0 && grouping === Grouping.FLAT && (
+          <BigPlansShown {...shown} bigPlans={sortedBigPlans} />
         )}
 
         {sortedBigPlans.length > 0 &&
-          isWorkspaceFeatureAvailable(
-            topLevelInfo.workspace,
-            WorkspaceFeature.LIFE_PLAN,
-          ) &&
-          selectedView === View.LIST_BY_ASPECT_AND_GOAL && (
-            <>
-              {sortedAspects.map((p) => {
-                const aspectBigPlans = sortedBigPlans.filter(
-                  (se) =>
-                    entriesByRefId.get(se.ref_id)?.aspect?.ref_id === p.ref_id,
-                );
-
-                if (aspectBigPlans.length === 0) {
-                  return null;
-                }
-
-                const fullAspectName = computeAspectHierarchicalNameFromRoot(
-                  p,
-                  allAspectsByRefId,
-                );
-
-                const goalsByRefId = new Map<string, Goal>();
-                for (const bp of aspectBigPlans) {
-                  const goal = entriesByRefId.get(bp.ref_id)?.goal;
-                  if (goal) {
-                    goalsByRefId.set(goal.ref_id, goal);
-                  }
-                }
-                const sortedGoals = Array.from(goalsByRefId.values()).sort(
-                  (a, b) => a.name.localeCompare(b.name),
-                );
-                const noGoalPlans = aspectBigPlans.filter(
-                  (bp) => !entriesByRefId.get(bp.ref_id)?.goal,
-                );
-
-                return (
-                  <Fragment key={p.ref_id}>
-                    <StandardDivider title={fullAspectName} size="large" />
-                    {sortedGoals.map((goal) => {
-                      const goalBigPlans = aspectBigPlans.filter(
-                        (bp) =>
-                          entriesByRefId.get(bp.ref_id)?.goal?.ref_id ===
-                          goal.ref_id,
-                      );
-                      return (
-                        <BigPlanStack
-                          key={goal.ref_id}
-                          topLevelInfo={topLevelInfo}
-                          label={goal.name}
-                          bigPlans={goalBigPlans}
-                          bigPlanMilestonesByRefId={bigPlanMilestonesByRefId}
-                          bigPlanStatsByRefId={bigPlanStatsByRefId}
-                          entriesByRefId={entriesByRefId}
-                          showOptions={{
-                            showDonePct: true,
-                            showMilestonesLeft: true,
-                            showLifePlan: true,
-                            showEisen: true,
-                            showDifficulty: true,
-                            showActionableDate: true,
-                            showDueDate: true,
-                            showHandleMarkDone: false,
-                            showHandleMarkNotDone: false,
-                          }}
-                        />
-                      );
-                    })}
-                    {noGoalPlans.length > 0 && (
-                      <BigPlanStack
-                        topLevelInfo={topLevelInfo}
-                        label="No Goal"
-                        bigPlans={noGoalPlans}
-                        bigPlanMilestonesByRefId={bigPlanMilestonesByRefId}
-                        bigPlanStatsByRefId={bigPlanStatsByRefId}
-                        entriesByRefId={entriesByRefId}
-                        showOptions={{
-                          showDonePct: true,
-                          showMilestonesLeft: true,
-                          showLifePlan: true,
-                          showEisen: true,
-                          showDifficulty: true,
-                          showActionableDate: true,
-                          showDueDate: true,
-                          showHandleMarkDone: false,
-                          showHandleMarkNotDone: false,
-                        }}
-                      />
-                    )}
-                  </Fragment>
-                );
-              })}
-            </>
-          )}
+          grouping === Grouping.BY_ASPECT &&
+          sortedAspects.map((aspect) => {
+            const aspectBigPlans = plansUnder(aspect);
+            if (aspectBigPlans.length === 0) {
+              return null;
+            }
+            return (
+              <BigPlansShown
+                key={aspect.ref_id}
+                {...shown}
+                label={{
+                  title: computeAspectHierarchicalNameFromRoot(
+                    aspect,
+                    allAspectsByRefId,
+                  ),
+                  size: "large",
+                }}
+                bigPlans={aspectBigPlans}
+              />
+            );
+          })}
 
         {sortedBigPlans.length > 0 &&
-          isWorkspaceFeatureAvailable(
-            topLevelInfo.workspace,
-            WorkspaceFeature.LIFE_PLAN,
-          ) &&
-          selectedView === View.LIST_BY_ASPECT && (
-            <>
-              {sortedAspects.map((p) => {
-                const theBigPlans = sortedBigPlans.filter(
-                  (se) =>
-                    entriesByRefId.get(se.ref_id)?.aspect?.ref_id === p.ref_id,
-                );
-
-                if (theBigPlans.length === 0) {
-                  return null;
-                }
-
-                const fullAspectName = computeAspectHierarchicalNameFromRoot(
-                  p,
-                  allAspectsByRefId,
-                );
-
-                return (
-                  <BigPlanStack
-                    key={p.ref_id}
-                    topLevelInfo={topLevelInfo}
-                    label={fullAspectName}
-                    bigPlans={theBigPlans}
-                    bigPlanMilestonesByRefId={bigPlanMilestonesByRefId}
-                    bigPlanStatsByRefId={bigPlanStatsByRefId}
-                    entriesByRefId={entriesByRefId}
-                    showOptions={{
-                      showDonePct: true,
-                      showMilestonesLeft: true,
-                      showLifePlan: true,
-                      showEisen: true,
-                      showDifficulty: true,
-                      showActionableDate: true,
-                      showDueDate: true,
-                      showHandleMarkDone: false,
-                      showHandleMarkNotDone: false,
-                    }}
-                  />
-                );
-              })}
-            </>
-          )}
-
-        {sortedBigPlans.length > 0 && selectedView === View.LIST && (
-          <BigPlanStack
-            topLevelInfo={topLevelInfo}
-            bigPlans={sortedBigPlans}
-            bigPlanMilestonesByRefId={bigPlanMilestonesByRefId}
-            bigPlanStatsByRefId={bigPlanStatsByRefId}
-            entriesByRefId={entriesByRefId}
-            showOptions={{
-              showDonePct: true,
-              showMilestonesLeft: true,
-              showLifePlan: true,
-              showEisen: true,
-              showDifficulty: true,
-              showActionableDate: true,
-              showDueDate: true,
-              showHandleMarkDone: false,
-              showHandleMarkNotDone: false,
-            }}
-          />
-        )}
+          grouping === Grouping.BY_ASPECT_AND_GOAL &&
+          sortedAspects.map((aspect) => {
+            const aspectBigPlans = plansUnder(aspect);
+            if (aspectBigPlans.length === 0) {
+              return null;
+            }
+            return (
+              <Fragment key={aspect.ref_id}>
+                <StandardDivider
+                  title={computeAspectHierarchicalNameFromRoot(
+                    aspect,
+                    allAspectsByRefId,
+                  )}
+                  size="large"
+                />
+                {byGoal(aspectBigPlans, entriesByRefId).map(
+                  ({ goal, bigPlans }) => (
+                    <BigPlansShown
+                      key={goal?.ref_id ?? "no-goal"}
+                      {...shown}
+                      label={{ title: goal?.name ?? "No Goal", size: "medium" }}
+                      bigPlans={bigPlans}
+                    />
+                  ),
+                )}
+              </Fragment>
+            );
+          })}
       </NestingAwareBlock>
 
       <NestedOutlet />
@@ -716,3 +381,102 @@ export default function BigPlans() {
 export const ErrorBoundary = makeTrunkErrorBoundary("/app/workspace", {
   error: () => `There was an error loading the big plans! Please try again!`,
 });
+
+/** The big plans under each of their goals, by name, then those under none. */
+function byGoal(
+  bigPlans: Array<BigPlan>,
+  entriesByRefId: Map<string, BigPlanParent>,
+): Array<{ goal: Goal | null; bigPlans: Array<BigPlan> }> {
+  const goalsByRefId = new Map<string, Goal>();
+  for (const bp of bigPlans) {
+    const goal = entriesByRefId.get(bp.ref_id)?.goal;
+    if (goal) {
+      goalsByRefId.set(goal.ref_id, goal);
+    }
+  }
+  const goalOf = (bp: BigPlan) => entriesByRefId.get(bp.ref_id)?.goal;
+  const groups: Array<{ goal: Goal | null; bigPlans: Array<BigPlan> }> =
+    Array.from(goalsByRefId.values())
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((goal) => ({
+        goal,
+        bigPlans: bigPlans.filter((bp) => goalOf(bp)?.ref_id === goal.ref_id),
+      }));
+  const noGoal = bigPlans.filter((bp) => !goalOf(bp));
+  if (noGoal.length > 0) {
+    groups.push({ goal: null, bigPlans: noGoal });
+  }
+  return groups;
+}
+
+interface ShownProps {
+  timeline: boolean;
+  isBigScreen: boolean;
+  topLevelInfo: React.ContextType<typeof TopLevelInfoContext>;
+  thisYear: DateTime;
+  bigPlanMilestonesByRefId: Map<string, Array<BigPlanMilestone>>;
+  bigPlanStatsByRefId: Map<string, BigPlanStats>;
+  entriesByRefId: Map<string, BigPlanParent>;
+  ownersByBigPlanRefId: Map<string, UserLight>;
+}
+
+interface BigPlansShownProps extends ShownProps {
+  bigPlans: Array<BigPlan>;
+  label?: { title: string; size: "large" | "medium" };
+}
+
+/** Some big plans, on a timeline or as a list, under a label if given. */
+function BigPlansShown(props: BigPlansShownProps) {
+  if (!props.timeline) {
+    // A list's label is always a large one.
+    return (
+      <BigPlanStack
+        topLevelInfo={props.topLevelInfo}
+        label={props.label?.title}
+        bigPlans={props.bigPlans}
+        bigPlanMilestonesByRefId={props.bigPlanMilestonesByRefId}
+        bigPlanStatsByRefId={props.bigPlanStatsByRefId}
+        entriesByRefId={props.entriesByRefId}
+        showOptions={{
+          showDonePct: true,
+          showMilestonesLeft: true,
+          showLifePlan: true,
+          showEisen: true,
+          showDifficulty: true,
+          showActionableDate: true,
+          showDueDate: true,
+          showHandleMarkDone: false,
+          showHandleMarkNotDone: false,
+        }}
+      />
+    );
+  }
+
+  const timeline = {
+    today: props.topLevelInfo.today,
+    thisYear: props.thisYear,
+    bigPlans: props.bigPlans,
+    bigPlanMilestonesByRefId: props.bigPlanMilestonesByRefId,
+    bigPlanStatsByRefId: props.bigPlanStatsByRefId,
+    ownersByBigPlanRefId: props.ownersByBigPlanRefId,
+    currentUserRefId: props.topLevelInfo.user.ref_id,
+    dateMarkers: [
+      { date: props.topLevelInfo.today, color: "red", label: "Today" },
+    ],
+  };
+  return (
+    <>
+      {props.label && (
+        <StandardDivider title={props.label.title} size={props.label.size} />
+      )}
+      {props.isBigScreen ? (
+        <BigPlanTimelineBigScreen
+          {...timeline}
+          entriesByRefId={props.entriesByRefId}
+        />
+      ) : (
+        <BigPlanTimelineSmallScreen {...timeline} />
+      )}
+    </>
+  );
+}

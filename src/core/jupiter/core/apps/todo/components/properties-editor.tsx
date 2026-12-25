@@ -17,14 +17,10 @@ import type {
 import {
   Difficulty,
   Eisen,
-  InboxTaskStatus,
   NamedEntityTag,
   WorkspaceFeature,
 } from "@jupiter/webapi-client";
 import {
-  Button,
-  ButtonGroup,
-  CardActions,
   FormControl,
   FormLabel,
   InputLabel,
@@ -35,6 +31,7 @@ import { useMemo, useState } from "react";
 import { Launch as LaunchIcon } from "@mui/icons-material";
 
 import { aDateToDate } from "#/core/common/adate";
+import { InboxTaskStatusActions } from "#/core/common/sub/inbox_tasks/component/status-actions";
 import { DifficultySelect } from "#/core/common/component/difficulty-select";
 import { EisenhowerSelect } from "#/core/common/component/eisenhower-select";
 import { IsKeySelect } from "#/core/common/component/is-key-select";
@@ -389,202 +386,12 @@ export function TodoTaskPropertiesEditor(props: TodoTaskPropertiesEditorProps) {
           actionData={props.actionData}
         />
 
-        <CardActions sx={{ paddingLeft: "0px", paddingRight: "0px" }}>
-          <Stack direction="column" spacing={1} sx={{ width: "100%" }}>
-            {props.inboxTask.status === InboxTaskStatus.NOT_STARTED && (
-              <ButtonGroup fullWidth>
-                <Button
-                  size="small"
-                  variant="contained"
-                  disabled={!props.inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value={constructIntentName(props.intentPrefix, "mark-done")}
-                >
-                  Mark Done
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!props.inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value={constructIntentName(
-                    props.intentPrefix,
-                    "mark-not-done",
-                  )}
-                >
-                  Mark Not Done
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!props.inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value={constructIntentName(props.intentPrefix, "start")}
-                >
-                  Start
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!props.inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value={constructIntentName(props.intentPrefix, "block")}
-                >
-                  Block
-                </Button>
-              </ButtonGroup>
-            )}
-
-            {props.inboxTask.status === InboxTaskStatus.IN_PROGRESS && (
-              <ButtonGroup fullWidth>
-                <Button
-                  size="small"
-                  variant="contained"
-                  disabled={!props.inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value={constructIntentName(props.intentPrefix, "mark-done")}
-                >
-                  Mark Done
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!props.inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value={constructIntentName(
-                    props.intentPrefix,
-                    "mark-not-done",
-                  )}
-                >
-                  Mark Not Done
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!props.inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value={constructIntentName(props.intentPrefix, "block")}
-                >
-                  Block
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!props.inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value={constructIntentName(props.intentPrefix, "stop")}
-                >
-                  Stop
-                </Button>
-              </ButtonGroup>
-            )}
-
-            {props.inboxTask.status === InboxTaskStatus.BLOCKED && (
-              <ButtonGroup fullWidth>
-                <Button
-                  size="small"
-                  variant="contained"
-                  disabled={!props.inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value={constructIntentName(props.intentPrefix, "mark-done")}
-                >
-                  Mark Done
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!props.inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value={constructIntentName(
-                    props.intentPrefix,
-                    "mark-not-done",
-                  )}
-                >
-                  Mark Not Done
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!props.inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value={constructIntentName(props.intentPrefix, "restart")}
-                >
-                  Restart
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!props.inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value={constructIntentName(props.intentPrefix, "stop")}
-                >
-                  Stop
-                </Button>
-              </ButtonGroup>
-            )}
-
-            {(props.inboxTask.status === InboxTaskStatus.DONE ||
-              props.inboxTask.status === InboxTaskStatus.NOT_DONE) && (
-              <ButtonGroup fullWidth>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={!props.inputsEnabled}
-                  type="submit"
-                  name="intent"
-                  value={constructIntentName(props.intentPrefix, "reactivate")}
-                >
-                  Reactivate
-                </Button>
-              </ButtonGroup>
-            )}
-
-            <ButtonGroup fullWidth>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "delay-1-day")}
-              >
-                Delay by 1 Day
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "delay-1-week")}
-              >
-                Delay by 1 Week
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "delay-1-month")}
-              >
-                Delay by 1 Month
-              </Button>
-            </ButtonGroup>
-          </Stack>
-        </CardActions>
+        <InboxTaskStatusActions
+          status={props.inboxTask.status}
+          inputsEnabled={props.inputsEnabled}
+          canDelay={true}
+          intentPrefix={props.intentPrefix}
+        />
       </StrataSection>
       <EntityLocationMapSection location={props.location} />
     </>
