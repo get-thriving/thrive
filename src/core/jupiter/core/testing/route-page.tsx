@@ -84,6 +84,11 @@ export function recordPosts(
   };
 }
 
+// How long the page must stay as it is to count as settled: longer than a
+// page waits before it acts on its query (a calendar slot, a tenth of a
+// second in), so that what it does then is waited for too.
+const QUIET_MS = 250;
+
 /**
  * Waits until React Router is done moving the page shown, and stays done: a
  * page that writes to its own query (where a calendar slot starts, say) can
@@ -92,17 +97,22 @@ export function recordPosts(
  */
 export async function untilSettled(search?: string): Promise<void> {
   let last = "";
+  let since = performance.now();
   await expect
     .poll(
       () => {
         const state = routeState();
         const now = JSON.stringify(state);
-        const settled =
+        if (now !== last) {
+          last = now;
+          since = performance.now();
+          return false;
+        }
+        return (
           state.navigation === "idle" &&
           (search === undefined || state.search.includes(search)) &&
-          now === last;
-        last = now;
-        return settled;
+          performance.now() - since >= QUIET_MS
+        );
       },
       { interval: 50 },
     )

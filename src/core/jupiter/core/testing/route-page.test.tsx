@@ -76,6 +76,20 @@ function WritesItsQuery() {
   return <p>Step {query.get("step") ?? "0"}</p>;
 }
 
+// Takes its slot a tenth of a second after it is shown, as a calendar's
+// event page does.
+function WritesItsQueryLater() {
+  const [query, setQuery] = useSearchParams();
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setQuery({ slot: "9" }, { replace: true }),
+      100,
+    );
+    return () => clearTimeout(timer);
+  }, [setQuery]);
+  return <p>Slot {query.get("slot") ?? "none"}</p>;
+}
+
 describe("untilSettled", () => {
   it("waits for a page to be done writing its query", async () => {
     renderRoute(
@@ -91,6 +105,18 @@ describe("untilSettled", () => {
       navigation: "idle",
     });
     expect(screen.getByText("Step 2")).toBeTruthy();
+  });
+
+  it("waits for what a page does a moment after it is shown", async () => {
+    renderRoute(
+      { default: WritesItsQueryLater },
+      { path: "/slots", loader: () => null },
+    );
+
+    await untilSettled();
+
+    expect(routeState().search).toBe("?slot=9");
+    expect(screen.getByText("Slot 9")).toBeTruthy();
   });
 
   it("waits for a page that does not move", async () => {

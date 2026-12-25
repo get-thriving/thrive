@@ -246,6 +246,7 @@ function TabList(props: TabListProps) {
                 size="medium"
                 type="submit"
                 name="intent"
+                aria-label={`Move ${tab.name} up`}
                 value={makeIntent(props.reorderIntent, {
                   refId: props.homeConfigRefId,
                   newOrderOfTabs: shiftTabUpInListOfTabs(
@@ -261,6 +262,7 @@ function TabList(props: TabListProps) {
                 size="medium"
                 type="submit"
                 name="intent"
+                aria-label={`Move ${tab.name} down`}
                 value={makeIntent(props.reorderIntent, {
                   refId: props.homeConfigRefId,
                   newOrderOfTabs: shiftTabDownInListOfTabs(

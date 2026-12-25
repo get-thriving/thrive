@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import type { ComponentType, ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -566,8 +566,6 @@ describe("the in-day time block page, shown", () => {
     });
 
     await untilSettled("sourceDurationMins");
-    // A tenth of a second in, the page takes the slot the calendar holds.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
     expect(screen.getByDisplayValue("Run")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "60m" }));
     await untilSettled("sourceDurationMins=60");
