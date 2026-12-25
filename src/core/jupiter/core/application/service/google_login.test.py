@@ -117,7 +117,10 @@ async def test_signing_in_again_is_the_same_user(make_world: MakeWorld) -> None:
     async with make_world(global_properties=oauth_properties()) as world:
         bob = await _sign_in(world, _bob())
 
-        again = await _sign_in(world, _bob(refresh_token="google-refresh-2"))
+        again = await _sign_in(
+            world,
+            _bob(refresh_token="google-refresh-2"),  # nosec B106 - not a real secret
+        )  # nosec B106 - not a real secret
         assert again.ref_id == bob.ref_id
         auth = await _auth_of(world, bob)
         assert google_refresh_token_plain(auth.refresh_token) == "google-refresh-2"
@@ -145,7 +148,12 @@ async def test_a_closed_account_cannot_sign_in(make_world: MakeWorld) -> None:
             )
 
         with pytest.raises(UserAlreadyExistsButIsArchivedError):
-            await _sign_in(world, _bob(refresh_token="google-refresh-2"))
+            await _sign_in(
+                world,
+                _bob(
+                    refresh_token="google-refresh-2"
+                ),  # nosec B106 - not a real secret
+            )  # nosec B106 - not a real secret
 
         # What the account holds stays as it was closed.
         auth = await _auth_of(world, bob)

@@ -348,7 +348,7 @@ def test_resources_and_tools_call_the_webapi_as_the_caller_from_the_mcp() -> Non
 
     for item in (resource, tool):
         client = item.get_authenticated_client(ports, trace_id, "the-token")
-        assert client.token == "the-token"
+        assert client.token == "the-token"  # nosec B105 - not a real secret
         assert client._base_url == "http://webapi.test"
         assert client._headers[FRONTDOOR_HEADER].endswith(":mcp:mcp:mcp")
         assert client._headers[TRACE_ID_HEADER] == trace_id.the_trace_id
@@ -357,7 +357,9 @@ def test_resources_and_tools_call_the_webapi_as_the_caller_from_the_mcp() -> Non
 async def test_an_mcp_key_is_exchanged_for_a_token() -> None:
     def _answer(request: httpx2.Request) -> httpx2.Response:
         assert request.url.path == "/mcp-key-exchange"
-        return httpx2.Response(200, json={"auth_token_ext": "a-token"})
+        return httpx2.Response(
+            200, json={"auth_token_ext": "a-token"}  # nosec B105 - not a real secret
+        )  # nosec B105 - not a real secret
 
     assert await _jupiter_service(_answer)._do_key_exchange("k") == "a-token"
 
@@ -369,7 +371,11 @@ async def test_a_key_the_webapi_refuses_gives_no_token() -> None:
     assert await _jupiter_service(_answer)._do_key_exchange("k") is None
 
 
-_TOKENS = {"auth_token_ext": "access", "refresh_token": "or_1.s", "expires_in_secs": 60}
+_TOKENS = {
+    "auth_token_ext": "access",
+    "refresh_token": "or_1.s",
+    "expires_in_secs": 60,
+}  # nosec B105 - not a real secret
 
 
 async def test_a_code_is_exchanged_for_tokens() -> None:
@@ -382,7 +388,9 @@ async def test_a_code_is_exchanged_for_tokens() -> None:
     )
 
     assert tokens == OAuthTokens(
-        access_token="access", refresh_token="or_1.s", expires_in=60
+        access_token="access",
+        refresh_token="or_1.s",
+        expires_in=60,  # nosec B106 - not a real secret
     )
 
 
@@ -393,7 +401,7 @@ async def test_a_refresh_token_is_exchanged_for_tokens() -> None:
 
     tokens = await _jupiter_service(_answer)._do_refresh("or_1.s", "client")
 
-    assert tokens.access_token == "access"
+    assert tokens.access_token == "access"  # nosec B105 - not a real secret
 
 
 @pytest.mark.parametrize(

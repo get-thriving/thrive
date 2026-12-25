@@ -160,7 +160,9 @@ async def test_a_closed_account_is_left_alone(make_world: MakeWorld) -> None:
         global_properties=oauth_properties(), apple_oauth_client=client
     ) as world:
         bob, _ = await world.sign_up(EmailAddress("bob@example.com"), name="Bob")
-        await link_apple(world, bob, subject="s-bob", refresh_token="t-closed")
+        await link_apple(
+            world, bob, subject="s-bob", refresh_token="t-closed"
+        )  # nosec B106 - not a real secret
         await world.execute(CloseAccountUseCase, CloseAccountArgs(), as_user=bob)
 
         await _sync(world)

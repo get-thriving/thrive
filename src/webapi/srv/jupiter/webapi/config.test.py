@@ -48,7 +48,7 @@ from jupiter.webapi.config import (
 )
 from starlette.requests import Request
 
-_ENV = {
+_ENV = {  # nosec B104, B105 - values the tests read back, no real secrets
     "HOST": "0.0.0.0",  # nosec B104 - a value the test reads back
     "PORT": "8010",
     "DOCS_INIT_WORKSPACE_URL": "https://docs.test/init",

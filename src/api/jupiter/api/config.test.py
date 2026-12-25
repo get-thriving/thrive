@@ -168,7 +168,7 @@ def test_the_gateway_calls_the_webapi_as_the_caller_from_the_api() -> None:
 
     client = _gateway().get_authenticated_client(trace_id, "the-token")
 
-    assert client.token == "the-token"
+    assert client.token == "the-token"  # nosec B105 - not a real secret
     assert client._base_url == "http://webapi.test"
     assert client._headers[FRONTDOOR_HEADER].endswith(":api:api:api")
     assert client._headers[TRACE_ID_HEADER] == trace_id.the_trace_id
@@ -177,7 +177,9 @@ def test_the_gateway_calls_the_webapi_as_the_caller_from_the_api() -> None:
 async def test_an_api_key_is_exchanged_for_a_token() -> None:
     def _answer(request: httpx2.Request) -> httpx2.Response:
         assert request.url.path == "/api-key-exchange"
-        return httpx2.Response(200, json={"auth_token_ext": "a-token"})
+        return httpx2.Response(
+            200, json={"auth_token_ext": "a-token"}  # nosec B105 - not a real secret
+        )  # nosec B105 - not a real secret
 
     assert await _gateway(httpx2.MockTransport(_answer))._do_key_exchange("k") == (
         "a-token"

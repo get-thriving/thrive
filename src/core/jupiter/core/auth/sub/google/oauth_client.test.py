@@ -303,7 +303,10 @@ async def test_a_refresh_token_gets_the_profile_of_now_and_any_new_token() -> No
     """The profile comes from userinfo; a rotated refresh token is kept encrypted."""
     client = _answering(
         _google(
-            {"access_token": _ACCESS_TOKEN, "refresh_token": "1//rotated"},
+            {
+                "access_token": _ACCESS_TOKEN,
+                "refresh_token": "1//rotated",
+            },  # nosec B105 - not a real secret
             httpx2.Response(200, json=_PROFILE),
         )
     )
@@ -321,7 +324,10 @@ async def test_an_empty_new_refresh_token_is_none() -> None:
     """The one the user has stays the one to use."""
     client = _answering(
         _google(
-            {"access_token": _ACCESS_TOKEN, "refresh_token": ""},
+            {
+                "access_token": _ACCESS_TOKEN,
+                "refresh_token": "",
+            },  # nosec B105 - not a real secret
             httpx2.Response(200, json=_PROFILE),
         )
     )

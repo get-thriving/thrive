@@ -66,7 +66,9 @@ async def test_apple_is_removed_and_its_token_revoked(make_world: MakeWorld) -> 
     async with make_world(
         global_properties=oauth_properties(), apple_oauth_client=apple
     ) as world:
-        await link_apple(world, refresh_token="apple-refresh-7")
+        await link_apple(
+            world, refresh_token="apple-refresh-7"
+        )  # nosec B106 - not a real secret
 
         await _unlink(world, UserAuthMethod.APPLE)
 

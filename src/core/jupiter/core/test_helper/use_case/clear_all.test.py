@@ -150,7 +150,10 @@ async def test_another_users_things_stay(world: World) -> None:
 async def test_a_wrong_current_password_is_refused(world: World) -> None:
     """It is checked as a change of password is."""
     with pytest.raises(IncorrectPasswordError):
-        await world.execute(ClearAllUseCase, _args(current_password="Wrong-1!"))
+        await world.execute(
+            ClearAllUseCase,
+            _args(current_password="Wrong-1!"),  # nosec B106 - not a real secret
+        )  # nosec B106 - not a real secret
 
 
 async def test_a_user_without_a_password_keeps_none(world: World) -> None:
@@ -161,7 +164,10 @@ async def test_a_user_without_a_password_keeps_none(world: World) -> None:
             dataclasses.replace(user, auth_sign_up_method=UserAuthMethod.GOOGLE)
         )
 
-    await world.execute(ClearAllUseCase, _args(current_password="Wrong-1!"))
+    await world.execute(
+        ClearAllUseCase,
+        _args(current_password="Wrong-1!"),  # nosec B106 - not a real secret
+    )  # nosec B106 - not a real secret
 
     assert (await world.workspace()).name == WorkspaceName("Fresh")
 

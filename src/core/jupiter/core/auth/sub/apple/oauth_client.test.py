@@ -247,8 +247,8 @@ def _tokens(audience: str = _SERVICES_ID, **extra: object) -> httpx2.Response:
     return httpx2.Response(
         200,
         json={
-            "access_token": "access",
-            "token_type": "Bearer",
+            "access_token": "access",  # nosec B105 - not a real secret
+            "token_type": "Bearer",  # nosec B105 - not a real secret
             "id_token": _id_token(audience),
             **extra,
         },
@@ -272,7 +272,9 @@ async def test_a_code_is_exchanged_for_who_signed_in(
     seen: list[tuple[str, dict[str, list[str]]]] = []
     client = _client(
         realm_codec_registry,
-        lambda url, form: _tokens(refresh_token="refresh"),
+        lambda url, form: _tokens(
+            refresh_token="refresh"
+        ),  # nosec B106 - not a real secret
         seen=seen,
     )
 
@@ -318,7 +320,11 @@ async def test_an_answer_with_no_id_token_is_refused(
     client = _client(
         realm_codec_registry,
         lambda url, form: httpx2.Response(
-            200, json={"access_token": "a", "token_type": "Bearer"}
+            200,
+            json={
+                "access_token": "a",
+                "token_type": "Bearer",
+            },  # nosec B105 - not a real secret
         ),
     )
 
@@ -372,11 +378,16 @@ async def test_a_refresh_token_apple_still_takes_is_kept_or_rotated(
     """
     rotating = _client(
         realm_codec_registry,
-        _refresh_answer(**{_WEB: _tokens(refresh_token="rotated")}),
+        _refresh_answer(
+            **{_WEB: _tokens(refresh_token="rotated")}  # nosec B106 - not a real secret
+        ),  # nosec B106 - not a real secret
     )
     keeping = _client(realm_codec_registry, _refresh_answer(**{_WEB: _tokens()}))
     emptying = _client(
-        realm_codec_registry, _refresh_answer(**{_WEB: _tokens(refresh_token="")})
+        realm_codec_registry,
+        _refresh_answer(
+            **{_WEB: _tokens(refresh_token="")}  # nosec B106 - not a real secret
+        ),  # nosec B106 - not a real secret
     )
 
     assert _plain(await rotating.validate_refresh_token(_refresh_token())) == "rotated"
@@ -391,7 +402,12 @@ async def test_a_refresh_token_of_the_app_is_tried_as_the_app(
     client = _client(
         realm_codec_registry,
         _refresh_answer(
-            **{_WEB: _GRANT_REVOKED, _APP: _tokens(refresh_token="rotated")}
+            **{
+                _WEB: _GRANT_REVOKED,
+                _APP: _tokens(
+                    refresh_token="rotated"
+                ),  # nosec B106 - not a real secret
+            }  # nosec B106 - not a real secret
         ),
     )
 
