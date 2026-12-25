@@ -38,6 +38,7 @@ import { CheckboxAsString, parseForm, parseParams } from "zodix";
 import ViewKanbanIcon from "@mui/icons-material/ViewKanban";
 import ViewListIcon from "@mui/icons-material/ViewList";
 
+import { kanbanMoveOf } from "#/core/common/sub/inbox_tasks/kanban-move";
 import { eisenIcon, eisenName } from "#/core/common/eisen";
 import { InboxTaskKanbanBoard } from "#/core/common/sub/inbox_tasks/component/kanban-board";
 import {
@@ -48,11 +49,9 @@ import { StandardDivider } from "#/core/infra/component/standard-divider";
 import { ActionableTime } from "#/core/infra/actionable-time";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import {
-  isInboxTaskCoreFieldEditable,
   type InboxTaskOptimisticState,
   type InboxTaskParent,
 } from "#/core/common/sub/inbox_tasks/root";
-import { parentLinkNamespaceFromEntityLinkWire } from "#/core/common/sub/inbox_tasks/parent-link-namespace";
 import type { SomeErrorNoData } from "#/core/infra/action-result";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import {
@@ -574,58 +573,23 @@ export default function BigPlan() {
       return null;
     }
 
-    const destination = result.destination.droppableId.split(":");
-
-    const eisenSchema = z
-      .nativeEnum(Eisen)
-      .or(z.literal("undefined").transform((_) => undefined));
-    const statusSchema = z.nativeEnum(InboxTaskStatus);
-
-    const eisen = eisenSchema.parse(destination[1]);
-    const status = statusSchema.parse(destination[2]);
-
-    const inboxTask = inboxTasksByRefId[result.draggableId];
-
-    if (
-      !isInboxTaskCoreFieldEditable(
-        parentLinkNamespaceFromEntityLinkWire(inboxTask.owner),
-      )
-    ) {
-      if (eisen && inboxTask.eisen !== eisen) {
-        return null;
-      }
+    const move = kanbanMoveOf(
+      inboxTasksByRefId[result.draggableId],
+      result.destination.droppableId,
+    );
+    if (move === null) {
+      return null;
     }
 
     setOptimisticUpdates((prev) => ({
       ...prev,
-      [result.draggableId]: { status, eisen },
+      [result.draggableId]: { status: move.status, eisen: move.eisen },
     }));
 
-    if (
-      isInboxTaskCoreFieldEditable(
-        parentLinkNamespaceFromEntityLinkWire(inboxTask.owner),
-      )
-    ) {
-      kanbanMoveFetcher.submit(
-        {
-          id: result.draggableId,
-          eisen: eisen?.toString() || "no-go",
-          status,
-        },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    } else {
-      kanbanMoveFetcher.submit(
-        { id: result.draggableId, eisen: "no-go", status },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    }
+    kanbanMoveFetcher.submit(move.form, {
+      method: "post",
+      action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
+    });
   }
 
   function handleCardMarkDone(it: InboxTask) {
