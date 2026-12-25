@@ -12,7 +12,9 @@ node = "22.23.3"
 python = "3.13.0"
 rust = "latest"
 uv = "latest"
-pnpm = "latest"
+# From npm, at the version the Dockerfiles install: pnpm's own downloads changed
+# shape with 11, and mise's registry for them no longer finds one to install.
+"npm:pnpm" = "11.0.9"
 postgres = "18.3"
 terraform = "latest"
 ruby = "3.2.10"
