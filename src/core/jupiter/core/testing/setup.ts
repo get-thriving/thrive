@@ -13,15 +13,17 @@
 //
 // A whole page can take more than the second Testing Library waits by default
 // to show, the first time a test file renders it and with the other files
-// running at the same time; `findBy...` and `waitFor` wait up to three, short
-// of the five a test may take.
+// running at the same time, and a save and the reload after it more than three
+// on a busy CI runner; `findBy...` and `waitFor` wait up to ten, short of the
+// fifteen a test may take (`TS_TEST_TIMEOUT` in `tasks/test.sh`). Waiting
+// longer costs a test nothing unless it is failing anyway.
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, configure } from "@testing-library/react";
 import { MotionGlobalConfig } from "framer-motion";
 import { afterEach, vi } from "vitest";
 
-configure({ asyncUtilTimeout: 3000 });
+configure({ asyncUtilTimeout: 10000 });
 
 MotionGlobalConfig.skipAnimations = true;
 if (typeof Element !== "undefined") {
