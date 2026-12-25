@@ -238,13 +238,13 @@ export function ChoreCreateForm(props: ChoreCreateFormProps) {
 
         <FormControl fullWidth>
           <InputLabel htmlFor="startAtDate-input" id="startAtDate" shrink>
-            Start At date [Optional]
+            Start At Date [Optional]
           </InputLabel>
           <OutlinedInput
             id="startAtDate-input"
             type="date"
             notched
-            label="startAtDate"
+            label="Start At Date [Optional]"
             name="startAtDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
@@ -260,7 +260,7 @@ export function ChoreCreateForm(props: ChoreCreateFormProps) {
             id="endAtDate-input"
             type="date"
             notched
-            label="endAtDate"
+            label="End At Date [Optional]"
             name="endAtDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}

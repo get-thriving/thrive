@@ -131,7 +131,7 @@ export default function NewVacation() {
             id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
@@ -147,7 +147,7 @@ export default function NewVacation() {
             id="endDate-input"
             type="date"
             notched
-            label="endDate"
+            label="End Date"
             name="endDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}

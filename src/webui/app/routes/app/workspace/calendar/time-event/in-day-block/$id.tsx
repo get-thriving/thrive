@@ -1033,7 +1033,7 @@ export default function TimeEventInDayBlockViewOne() {
             </InputLabel>
             <OutlinedInput
               id="name-input"
-              label="name"
+              label="Name"
               name="name"
               readOnly={true}
               defaultValue={name}
@@ -1057,7 +1057,7 @@ export default function TimeEventInDayBlockViewOne() {
             id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
             readOnly={!(inputsEnabled && corePropertyEditable)}
             disabled={!(inputsEnabled && corePropertyEditable)}
@@ -1080,7 +1080,7 @@ export default function TimeEventInDayBlockViewOne() {
           <OutlinedInput
             id="startTimeInDay-input"
             type="time"
-            label="startTimeInDay"
+            label="Start Time"
             name="startTimeInDay"
             readOnly={!(inputsEnabled && corePropertyEditable)}
             disabled={!(inputsEnabled && corePropertyEditable)}

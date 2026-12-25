@@ -393,7 +393,7 @@ export default function BigPlanInboxTaskEdit() {
             </InputLabel>
             <DateInputWithSuggestions
               name="actionableDate"
-              label="actionableDate"
+              label="Actionable From [Optional]"
               inputsEnabled={inputsEnabled}
               defaultValue={inboxTask.actionable_date}
               suggestedDates={getSuggestedDatesForInboxTaskActionableDate(
@@ -420,7 +420,7 @@ export default function BigPlanInboxTaskEdit() {
             </InputLabel>
             <DateInputWithSuggestions
               name="dueDate"
-              label="dueDate"
+              label="Due At [Optional]"
               inputsEnabled={inputsEnabled}
               defaultValue={inboxTask.due_date}
               suggestedDates={getSuggestedDatesForInboxTaskDueDate(

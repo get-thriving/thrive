@@ -238,7 +238,7 @@ export default function NewTimePlan() {
             id="rightNow-input"
             type="date"
             notched
-            label="rightNow"
+            label="The Date"
             name="rightNow"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}

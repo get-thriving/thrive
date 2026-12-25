@@ -63,7 +63,7 @@ export function VacationEditor(props: VacationEditorProps) {
             </InputLabel>
             <OutlinedInput
               id="name-input"
-              label="name"
+              label="Name"
               name="name"
               readOnly={!props.inputsEnabled}
               disabled={!props.inputsEnabled}
@@ -120,7 +120,7 @@ export function VacationEditor(props: VacationEditorProps) {
             id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             defaultValue={aDateToDate(vacation.start_date).toFormat(
               "yyyy-MM-dd",
             )}
@@ -143,7 +143,7 @@ export function VacationEditor(props: VacationEditorProps) {
             id="endDate-input"
             type="date"
             notched
-            label="endDate"
+            label="End Date"
             defaultValue={aDateToDate(vacation.end_date).toFormat("yyyy-MM-dd")}
             name="endDate"
             readOnly={!props.inputsEnabled}

@@ -209,7 +209,7 @@ export default function MilestoneView() {
             </InputLabel>
             <OutlinedInput
               id="name-input"
-              label="name"
+              label="Name"
               name="name"
               readOnly={!inputsEnabled}
               disabled={!inputsEnabled}
@@ -252,7 +252,7 @@ export default function MilestoneView() {
           </InputLabel>
           <DateInputWithSuggestions
             name="date"
-            label="date"
+            label="Date"
             inputsEnabled={inputsEnabled}
             defaultValue={loaderData.milestone.date}
             suggestedDates={getSuggestedDatesForBigPlanMilestoneDate(

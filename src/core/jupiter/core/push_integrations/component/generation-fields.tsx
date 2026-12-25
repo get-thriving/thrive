@@ -104,7 +104,7 @@ export function PushGenerationFields(props: PushGenerationFieldsProps) {
           id="generationActionableDate-input"
           type="date"
           notched
-          label="generationActionableDate"
+          label="Generation Actionable From"
           readOnly={!inputsEnabled}
           disabled={!inputsEnabled}
           defaultValue={extraInfo.actionable_date ?? undefined}
@@ -128,7 +128,7 @@ export function PushGenerationFields(props: PushGenerationFieldsProps) {
           id="generationDueDate-input"
           type="date"
           notched
-          label="generationDueDate"
+          label="Generation Due At"
           readOnly={!inputsEnabled}
           disabled={!inputsEnabled}
           defaultValue={extraInfo.due_date ?? undefined}

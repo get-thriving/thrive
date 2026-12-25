@@ -145,7 +145,7 @@ export default function NewMetricEntry() {
             id="collectionTime-input"
             type="date"
             notched
-            label="collectionTime"
+            label="Collection Time"
             defaultValue={DateTime.local({
               zone: topLevelInfo.user.timezone,
             }).toFormat("yyyy-MM-dd")}

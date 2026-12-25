@@ -140,7 +140,7 @@ export default function TimeEventFullDaysBlockViewOne() {
             </InputLabel>
             <OutlinedInput
               id="name-input"
-              label="name"
+              label="Name"
               name="name"
               readOnly={true}
               defaultValue={name}
@@ -170,7 +170,7 @@ export default function TimeEventFullDaysBlockViewOne() {
             id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
             readOnly
             disabled

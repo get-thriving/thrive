@@ -494,7 +494,7 @@ function TimeEventInDayProperties({
           </InputLabel>
           <OutlinedInput
             id="name-input"
-            label="name"
+            label="Name"
             name="name"
             readOnly={true}
             defaultValue={name}
@@ -516,7 +516,7 @@ function TimeEventInDayProperties({
           id="startDate-input"
           type="date"
           notched
-          label="startDate"
+          label="Start Date"
           name="startDate"
           readOnly={true}
           disabled={true}
@@ -536,7 +536,7 @@ function TimeEventInDayProperties({
         <OutlinedInput
           id="startTimeInDay-input"
           type="time"
-          label="startTimeInDay"
+          label="Start Time"
           name="startTimeInDay"
           readOnly={true}
           defaultValue={local.startTimeInDay}
@@ -593,7 +593,7 @@ function TimeEventFullDaysProperties({
           </InputLabel>
           <OutlinedInput
             id="name-input"
-            label="name"
+            label="Name"
             name="name"
             readOnly={true}
             defaultValue={name}
@@ -618,7 +618,7 @@ function TimeEventFullDaysProperties({
           id="startDate-input"
           type="date"
           notched
-          label="startDate"
+          label="Start Date"
           name="startDate"
           readOnly={true}
           disabled={true}

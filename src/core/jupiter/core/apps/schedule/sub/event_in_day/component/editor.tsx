@@ -151,7 +151,7 @@ export function ScheduleEventInDayEditor(props: ScheduleEventInDayEditorProps) {
           </InputLabel>
           <OutlinedInput
             id="name-input"
-            label="name"
+            label="Name"
             name="name"
             readOnly={!editable}
             disabled={!editable}
@@ -232,7 +232,7 @@ export function ScheduleEventInDayEditor(props: ScheduleEventInDayEditorProps) {
               id="startDate-input"
               type="date"
               notched
-              label="startDate"
+              label="Start Date"
               name="startDate"
               readOnly={!editable}
               disabled={!editable}
@@ -258,7 +258,7 @@ export function ScheduleEventInDayEditor(props: ScheduleEventInDayEditorProps) {
             <OutlinedInput
               id="startTimeInDay-input"
               type="time"
-              label="startTimeInDay"
+              label="Start Time"
               name="startTimeInDay"
               readOnly={!editable}
               disabled={!editable}

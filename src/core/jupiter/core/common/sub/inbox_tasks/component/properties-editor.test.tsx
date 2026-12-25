@@ -80,7 +80,9 @@ describe("InboxTaskPropertiesEditor", () => {
     expect(input("eisen").value).toBe(Eisen.URGENT);
     expect(input("difficulty").value).toBe(Difficulty.MEDIUM);
     expect(input("dueDate").value).toBe("2026-06-20");
-    expect(screen.getByText(/Due At \[Optional\]/u)).toBeTruthy();
+    expect(
+      screen.getByText(/Due At \[Optional\]/u, { selector: "label" }),
+    ).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Todo Task" }).getAttribute("href"),
     ).toBe("/app/workspace/apps/todos/1");
@@ -136,7 +138,9 @@ describe("InboxTaskPropertiesEditor", () => {
     expect(input("name").disabled).toBe(true);
     expect(sentInstead("name")).toBe("Task 1");
     expect(screen.getByRole("button", { name: "Urgent" })).toBeDisabled();
-    expect(screen.queryByText(/\[Optional\]/u)).toBeNull();
+    expect(
+      screen.queryByText(/\[Optional\]/u, { selector: "label" }),
+    ).toBeNull();
     expect(screen.queryByRole("button", { name: "Delay by 1 Day" })).toBeNull();
     expect(screen.getByText("Mornings")).toBeTruthy();
     expect(

@@ -75,7 +75,7 @@ export function TravelWishEditor(props: TravelWishEditorProps) {
             </InputLabel>
             <OutlinedInput
               id="name-input"
-              label="name"
+              label="Name"
               name="name"
               readOnly={!props.inputsEnabled}
               disabled={!props.inputsEnabled}

@@ -77,7 +77,7 @@ export function JournalEditor(props: JournalEditorProps) {
             id="rightNow-input"
             type="date"
             notched
-            label="rightNow"
+            label="The Date"
             name="rightNow"
             readOnly={!timeConfigEditable}
             defaultValue={journal.right_now}

@@ -148,7 +148,7 @@ export function BigPlanInboxTaskCreateForm(
           </InputLabel>
           <DateInputWithSuggestions
             name="actionableDate"
-            label="actionableDate"
+            label="Actionable From [Optional]"
             inputsEnabled={inputsEnabled}
             defaultValue={
               props.timePlan !== null
@@ -174,7 +174,7 @@ export function BigPlanInboxTaskCreateForm(
           </InputLabel>
           <DateInputWithSuggestions
             name="dueDate"
-            label="dueDate"
+            label="Due At [Optional]"
             inputsEnabled={inputsEnabled}
             defaultValue={
               props.timePlan !== null

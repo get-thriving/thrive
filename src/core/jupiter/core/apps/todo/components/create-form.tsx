@@ -234,7 +234,7 @@ export function TodoTaskCreateForm(props: TodoTaskCreateFormProps) {
           </InputLabel>
           <DateInputWithSuggestions
             name="actionableDate"
-            label="actionableDate"
+            label="Actionable From [Optional]"
             inputsEnabled={inputsEnabled}
             defaultValue={initialActionableDate}
             suggestedDates={getSuggestedDatesForTodoTaskActionableDate(
@@ -260,7 +260,7 @@ export function TodoTaskCreateForm(props: TodoTaskCreateFormProps) {
           </InputLabel>
           <DateInputWithSuggestions
             name="dueDate"
-            label="dueDate"
+            label="Due Date [Optional]"
             inputsEnabled={inputsEnabled}
             defaultValue={initialDueDate}
             suggestedDates={getSuggestedDatesForTodoTaskDueDate(

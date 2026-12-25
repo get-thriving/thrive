@@ -162,7 +162,7 @@ export default function NewMilestone() {
           </InputLabel>
           <DateInputWithSuggestions
             name="date"
-            label="date"
+            label="Date"
             inputsEnabled={inputsEnabled}
             defaultValue={topLevelInfo.today}
             suggestedDates={getSuggestedDatesForBigPlanMilestoneDate(

@@ -425,7 +425,7 @@ export function BigPlanPropertiesEditor(props: BigPlanPropertiesEditorProps) {
             </InputLabel>
             <DateInputWithSuggestions
               name={constructFieldName(props.namePrefix, "actionableDate")}
-              label="actionableDate"
+              label="Actionable From [Optional]"
               inputsEnabled={props.inputsEnabled}
               defaultValue={props.bigPlan.actionable_date}
               suggestedDates={getSuggestedDatesForBigPlanActionableDate(
@@ -453,7 +453,7 @@ export function BigPlanPropertiesEditor(props: BigPlanPropertiesEditorProps) {
             </InputLabel>
             <DateInputWithSuggestions
               name={constructFieldName(props.namePrefix, "dueDate")}
-              label="dueDate"
+              label="Due At [Optional]"
               inputsEnabled={props.inputsEnabled}
               defaultValue={props.bigPlan.due_date}
               suggestedDates={getSuggestedDatesForBigPlanDueDate(

@@ -148,7 +148,7 @@ export function ScheduleEventFullDaysEditor(
             </InputLabel>
             <OutlinedInput
               id="name-input"
-              label="name"
+              label="Name"
               name="name"
               readOnly={!editable}
               disabled={!editable}
@@ -223,7 +223,7 @@ export function ScheduleEventFullDaysEditor(
             id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
             readOnly={!editable}
             disabled={!editable}

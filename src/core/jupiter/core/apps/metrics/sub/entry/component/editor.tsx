@@ -101,7 +101,7 @@ export function MetricEntryEditor(props: MetricEntryEditorProps) {
           id="collectionTime-input"
           type="date"
           notched
-          label="collectionTime"
+          label="Collection Time"
           defaultValue={
             metricEntry.collection_time
               ? aDateToDate(metricEntry.collection_time).toFormat("yyyy-MM-dd")

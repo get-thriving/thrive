@@ -99,7 +99,7 @@ export function InDayBlockCreatePanel(props: InDayBlockCreatePanelProps) {
           </InputLabel>
           <OutlinedInput
             id="name-input"
-            label="name"
+            label="Name"
             name="name"
             defaultValue={props.name}
             readOnly={true}
@@ -119,7 +119,7 @@ export function InDayBlockCreatePanel(props: InDayBlockCreatePanelProps) {
             id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
@@ -142,7 +142,7 @@ export function InDayBlockCreatePanel(props: InDayBlockCreatePanelProps) {
           <OutlinedInput
             id="startTimeInDay-input"
             type="time"
-            label="startTimeInDay"
+            label="Start Time"
             name="startTimeInDay"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}

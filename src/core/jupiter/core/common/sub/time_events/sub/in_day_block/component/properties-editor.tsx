@@ -112,7 +112,7 @@ export function TimeEventInDayBlockPropertiesEditor(
           </InputLabel>
           <OutlinedInput
             id="name-input"
-            label="name"
+            label="Name"
             name="name"
             readOnly={true}
             defaultValue={props.name}
@@ -132,7 +132,7 @@ export function TimeEventInDayBlockPropertiesEditor(
             id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
             readOnly={!props.inputsEnabled}
             disabled={!props.inputsEnabled}
@@ -155,7 +155,7 @@ export function TimeEventInDayBlockPropertiesEditor(
           <OutlinedInput
             id="startTimeInDay-input"
             type="time"
-            label="startTimeInDay"
+            label="Start Time"
             name="startTimeInDay"
             readOnly={!props.inputsEnabled}
             disabled={!props.inputsEnabled}

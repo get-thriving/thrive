@@ -113,7 +113,7 @@ export default function ScheduleStreamNew() {
           </InputLabel>
           <OutlinedInput
             id="sourceIcalUrl-input"
-            label="sourceIcalUrl"
+            label="Source iCal URL"
             name="sourceIcalUrl"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}

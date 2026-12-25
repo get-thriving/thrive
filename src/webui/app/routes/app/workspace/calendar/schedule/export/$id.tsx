@@ -235,7 +235,7 @@ export default function ScheduleExportViewOne() {
             </InputLabel>
             <OutlinedInput
               id="name-input"
-              label="name"
+              label="Name"
               name="name"
               readOnly={!inputsEnabled}
               disabled={!inputsEnabled}

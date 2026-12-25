@@ -288,7 +288,7 @@ export default function ScheduleStreamViewOne() {
             </InputLabel>
             <OutlinedInput
               id="sourceIcalUrl-input"
-              label="sourceIcalUrl"
+              label="Source iCal URL"
               name="sourceIcalUrl"
               defaultValue={loaderData.scheduleStream.source_ical_url!}
               readOnly={true}
@@ -307,7 +307,7 @@ export default function ScheduleStreamViewOne() {
             </InputLabel>
             <OutlinedInput
               id="name-input"
-              label="name"
+              label="Name"
               name="name"
               readOnly={!inputsEnabled || !corePropertyEditable}
               disabled={!inputsEnabled || !corePropertyEditable}

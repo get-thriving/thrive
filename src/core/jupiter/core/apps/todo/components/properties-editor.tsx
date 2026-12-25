@@ -185,7 +185,7 @@ export function TodoTaskPropertiesEditor(props: TodoTaskPropertiesEditorProps) {
               </InputLabel>
               <OutlinedInput
                 id={`${constructFieldName(props.namePrefix, "name")}-input`}
-                label="name"
+                label="Name"
                 name={constructFieldName(props.namePrefix, "name")}
                 readOnly={!props.inputsEnabled}
                 disabled={!props.inputsEnabled}
@@ -347,7 +347,7 @@ export function TodoTaskPropertiesEditor(props: TodoTaskPropertiesEditorProps) {
             </InputLabel>
             <DateInputWithSuggestions
               name={constructFieldName(props.namePrefix, "actionableDate")}
-              label="actionableDate"
+              label="Actionable From [Optional]"
               inputsEnabled={props.inputsEnabled}
               defaultValue={props.inboxTask.actionable_date ?? undefined}
               suggestedDates={getSuggestedDatesForTodoTaskActionableDate(
@@ -371,7 +371,7 @@ export function TodoTaskPropertiesEditor(props: TodoTaskPropertiesEditorProps) {
             </InputLabel>
             <DateInputWithSuggestions
               name={constructFieldName(props.namePrefix, "dueDate")}
-              label="dueDate"
+              label="Due Date [Optional]"
               inputsEnabled={props.inputsEnabled}
               defaultValue={props.inboxTask.due_date ?? undefined}
               suggestedDates={getSuggestedDatesForTodoTaskDueDate(

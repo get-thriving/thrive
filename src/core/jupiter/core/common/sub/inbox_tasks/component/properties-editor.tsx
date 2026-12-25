@@ -230,7 +230,7 @@ export function InboxTaskPropertiesEditor(
           </InputLabel>
           <DateInputWithSuggestions
             name={constructFieldName(props.namePrefix, "actionableDate")}
-            label="actionableDate"
+            label={`Actionable From${corePropertyEditable ? " [Optional]" : ""}`}
             inputsEnabled={props.inputsEnabled && corePropertyEditable}
             defaultValue={props.inboxTask.actionable_date}
             suggestedDates={getSuggestedDatesForInboxTaskActionableDate(
@@ -260,7 +260,7 @@ export function InboxTaskPropertiesEditor(
           </InputLabel>
           <DateInputWithSuggestions
             name={constructFieldName(props.namePrefix, "dueDate")}
-            label="dueDate"
+            label={`Due At${corePropertyEditable ? " [Optional]" : ""}`}
             inputsEnabled={props.inputsEnabled && corePropertyEditable}
             defaultValue={props.inboxTask.due_date}
             suggestedDates={getSuggestedDatesForInboxTaskDueDate(

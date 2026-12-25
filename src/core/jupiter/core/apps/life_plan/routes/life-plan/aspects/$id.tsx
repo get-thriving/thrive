@@ -228,7 +228,7 @@ export default function Aspect() {
             </InputLabel>
             <OutlinedInput
               id="name-input"
-              label="name"
+              label="Name"
               name="name"
               readOnly={!fieldsEnabled}
               disabled={!fieldsEnabled}

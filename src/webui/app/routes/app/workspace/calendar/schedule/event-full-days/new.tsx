@@ -172,7 +172,7 @@ export default function ScheduleEventFullDaysNew() {
           </InputLabel>
           <OutlinedInput
             id="name-input"
-            label="name"
+            label="Name"
             name="name"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
@@ -193,7 +193,7 @@ export default function ScheduleEventFullDaysNew() {
             id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}

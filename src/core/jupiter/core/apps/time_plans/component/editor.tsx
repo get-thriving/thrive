@@ -124,7 +124,7 @@ export function TimePlanEditor(props: TimePlanEditorProps) {
             id="rightNow-input"
             type="date"
             notched
-            label="rightNow"
+            label="The Date"
             name="rightNow"
             readOnly={!timeConfigEditable}
             disabled={!timeConfigEditable}

@@ -183,7 +183,7 @@ export default function BigPlanMilestoneView() {
           </InputLabel>
           <DateInputWithSuggestions
             name="date"
-            label="date"
+            label="Date"
             inputsEnabled={inputsEnabled}
             defaultValue={milestone.date}
             suggestedDates={getSuggestedDatesForBigPlanMilestoneDate(

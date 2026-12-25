@@ -171,7 +171,7 @@ export default function NewVacationFromWish() {
             id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
@@ -187,7 +187,7 @@ export default function NewVacationFromWish() {
             id="endDate-input"
             type="date"
             notched
-            label="endDate"
+            label="End Date"
             name="endDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}

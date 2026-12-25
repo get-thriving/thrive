@@ -410,7 +410,7 @@ export function ChorePropertiesEditor(props: ChorePropertiesEditorProps) {
               id={`${constructFieldName(props.namePrefix, "startAtDate")}-input`}
               type="date"
               notched
-              label="startAtDate"
+              label="Start At Date [Optional]"
               name={constructFieldName(props.namePrefix, "startAtDate")}
               readOnly={!props.inputsEnabled}
               disabled={!props.inputsEnabled}
@@ -440,7 +440,7 @@ export function ChorePropertiesEditor(props: ChorePropertiesEditorProps) {
               id={`${constructFieldName(props.namePrefix, "endAtDate")}-input`}
               type="date"
               notched
-              label="endAtDate"
+              label="End At Date [Optional]"
               name={constructFieldName(props.namePrefix, "endAtDate")}
               readOnly={!props.inputsEnabled}
               disabled={!props.inputsEnabled}

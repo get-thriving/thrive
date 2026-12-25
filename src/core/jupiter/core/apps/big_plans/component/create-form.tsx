@@ -239,7 +239,7 @@ export function BigPlanCreateForm(props: BigPlanCreateFormProps) {
           </InputLabel>
           <DateInputWithSuggestions
             name="actionableDate"
-            label="actionableDate"
+            label="Actionable From [Optional]"
             inputsEnabled={inputsEnabled}
             defaultValue={props.timePlan?.start_date}
             suggestedDates={getSuggestedDatesForBigPlanActionableDate(
@@ -265,7 +265,7 @@ export function BigPlanCreateForm(props: BigPlanCreateFormProps) {
           </InputLabel>
           <DateInputWithSuggestions
             name="dueDate"
-            label="dueDate"
+            label="Due Date [Optional]"
             inputsEnabled={inputsEnabled}
             defaultValue={props.timePlan?.end_date}
             suggestedDates={getSuggestedDatesForBigPlanDueDate(

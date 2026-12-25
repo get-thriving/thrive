@@ -198,7 +198,7 @@ export default function TimePlanActivityTimeEventNew() {
           </InputLabel>
           <OutlinedInput
             id="name-input"
-            label="name"
+            label="Name"
             name="name"
             defaultValue={timePlanActivityTargetNameForEvent(
               activity.targetInboxTask,
@@ -227,7 +227,7 @@ export default function TimePlanActivityTimeEventNew() {
             id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
@@ -253,7 +253,7 @@ export default function TimePlanActivityTimeEventNew() {
           <OutlinedInput
             id="startTimeInDay-input"
             type="time"
-            label="startTimeInDay"
+            label="Start Time"
             name="startTimeInDay"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
