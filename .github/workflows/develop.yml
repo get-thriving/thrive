@@ -7,6 +7,8 @@ name: Develop
       - 'develop'
       - 'feature/**'
       - 'bugfix/**'
+      # The branches Claude Code works on; their pull requests show the runs.
+      - 'claude/**'
   # Any branch, by hand, from the Actions tab.
   workflow_dispatch:
 
