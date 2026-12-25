@@ -320,7 +320,7 @@ export const ErrorBoundary = makeBranchErrorBoundary(
   ParamsSchema,
   {
     error: () =>
-      `There was an error creating the event in day! Please try again!`,
+      `There was an error loading the calendar settings! Please try again!`,
   },
 );
 

@@ -86,9 +86,6 @@ export async function action({ request }: ActionFunctionArgs) {
           updated_schedule_event_in_day: null,
         });
       }
-
-      default:
-        throw new Response("Bad Kind", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
