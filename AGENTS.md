@@ -193,7 +193,10 @@ screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
   code: one test file per source file, testing only that file (no `tests/` folders).
   Their configs (pytest, coverage, vitest) are in `tasks/_resources/test`.
 - The Python code is at full coverage of lines and branches, and `mise run test` fails
-  when a Python file falls short (ADR 0027). Delete code no test can reach, or make it
+  when a Python file falls short (ADR 0027). The TypeScript code is held to a floor
+  on the share of its lines that ran (`TS_LINES_FLOOR` in
+  `tasks/_resources/test/report.py`), which is raised as the code gets there and
+  never lowered to let a change in. Delete code no test can reach, or make it
   an `assert` that says why; only the end of an exhaustive `match` or `if` chain on an
   enum is left out of coverage, by ending on `assert_never(...)`.
 - Read ADR 0027 before writing a unit test. Python use cases, services and repositories
@@ -202,7 +205,8 @@ screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
   licensing, commerce, auth), keeps the builders and fakes for its test data in its own
   `testing` package (e.g. `jupiter.core.apps.chores.testing.builders`), which
   production never imports. React components render with `renderWithProviders`
-  from `#/core/testing/render`. Python tests are plain functions, and they are
+  from `#/core/testing/render`, and a route module's page with `renderRoute`, in
+  the same test file as its loader and action. Python tests are plain functions, and they are
   type-checked by the packages' mypy lint tasks.
 - The report at the end of `mise run test` says how many source files still lack a test
   file; the list is in `.build-cache/test/one-to-one.txt`. A file that only wires a

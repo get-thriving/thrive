@@ -70,9 +70,14 @@ describe("useRevalidateOnReturn", () => {
       { default: () => <Probe pending={pending} /> },
       { loader: () => ++loads },
     );
-    await screen.findByText("Loaded 1 times");
+    await screen.findByText("Loaded 1 times", {}, RELOAD);
     return result;
   }
+
+  // A reload goes through the router and renders the page again, which can
+  // take more than the second Testing Library waits by default when the whole
+  // suite runs at once.
+  const RELOAD = { timeout: 5000 };
 
   function goTo(state: DocumentVisibilityState, at: number) {
     now = at;
@@ -88,7 +93,7 @@ describe("useRevalidateOnReturn", () => {
     goTo("hidden", 0);
     goTo("visible", 1000);
 
-    expect(await screen.findByText("Loaded 2 times")).toBeTruthy();
+    expect(await screen.findByText("Loaded 2 times", {}, RELOAD)).toBeTruthy();
   });
 
   it("doesn't reload after a short look elsewhere", async () => {
@@ -118,7 +123,7 @@ describe("useRevalidateOnReturn", () => {
 
     goTo("visible", 2000);
 
-    expect(await screen.findByText("Loaded 2 times")).toBeTruthy();
+    expect(await screen.findByText("Loaded 2 times", {}, RELOAD)).toBeTruthy();
   });
 
   it("doesn't reload on being shown without having been hidden", async () => {

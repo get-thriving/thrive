@@ -12,6 +12,9 @@ left in `.build-cache/test` and prints, for the whole code base:
 
 The Python code is held at full coverage, of lines and of branches (ADR 0027): when
 the Python tests ran and a file falls short, the report names it and exits with 1.
+The TypeScript code is held to a floor on the share of its lines that ran
+(`TS_LINES_FLOOR`): when the TypeScript tests ran and fall below it, the report
+exits with 1 too.
 
 Coverage is given for lines, branches and functions. Lines alone flatter Python: a
 module's imports and its `def` and `class` lines run as soon as it is imported, and
@@ -458,6 +461,25 @@ def print_one_to_one(out: Path) -> None:
     )
 
 
+# The share of the TypeScript lines the tests must run (ADR 0027). It sits a
+# little under where the code is, so that a change leaving a few lines out
+# passes and one leaving a page or a component untested does not. Raise it as
+# the code gets there; never lower it to let a change in.
+TS_LINES_FLOOR = 94.5
+
+
+def typescript_below_floor(by_file: dict[str, Coverage]) -> float | None:
+    """The share of the TypeScript lines that ran, when it is below the floor."""
+    lines = Ratio()
+    for cov in by_file.values():
+        lines += cov.lines
+    if lines.total == 0:
+        # The TypeScript tests did not run.
+        return None
+    pct = 100.0 * lines.covered / lines.total
+    return pct if pct < TS_LINES_FLOOR else None
+
+
 def python_short_of_full(by_file: dict[str, Coverage]) -> list[str]:
     """The Python files some line or branch of which no test ran."""
     return sorted(
@@ -469,7 +491,7 @@ def python_short_of_full(by_file: dict[str, Coverage]) -> list[str]:
 
 
 def main() -> None:
-    """Print the report, and exit with 1 if the Python code is short of full coverage."""
+    """Print the report, and exit with 1 if the code is short of its coverage."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--out", default=".build-cache/test", help="Where the runs left their reports"
@@ -502,12 +524,25 @@ def main() -> None:
     print(f"  {out}/python-junit.xml, {out}/ts-junit.xml")
     print(f"  {out}/one-to-one.txt   (the source files with no test file yet)")
 
+    failed = False
     short = python_short_of_full(coverage["python"])
     if short:
         print()
         print(_bold("Python files short of full coverage (ADR 0027):"))
         for name in short:
             print(f"  {name}")
+        failed = True
+    below = typescript_below_floor(coverage["typescript"])
+    if below is not None:
+        print()
+        print(
+            _bold(
+                f"The TypeScript tests ran {below:.1f}% of its lines, "
+                f"below the floor of {TS_LINES_FLOOR:.1f}% (ADR 0027)"
+            )
+        )
+        failed = True
+    if failed:
         sys.exit(1)
 
 

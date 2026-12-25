@@ -70,9 +70,10 @@ if [[ "$usage_lang" == "all" || "$usage_lang" == "ts" ]]; then
     fi
 fi
 
-# The report fails when the Python code is short of full coverage (ADR 0027).
+# The report fails when the Python code is short of full coverage, or the
+# TypeScript code below its floor (ADR 0027).
 if ! python tasks/_resources/test/report.py --out "$OUT" ${usage_no_files:+--no-files}; then
-    failed+=("python coverage")
+    failed+=("coverage")
 fi
 
 if [[ ${#failed[@]} -gt 0 ]]; then
