@@ -157,7 +157,7 @@ export default function AccountPassword() {
             New Password
           </InputLabel>
           <Password
-            label="newPassword"
+            label="New Password"
             name="newPassword"
             autoComplete="new-password"
             inputsEnabled={inputsEnabled}

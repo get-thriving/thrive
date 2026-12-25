@@ -1,20 +1,44 @@
-// @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   makeApiError,
   validationErrorBody,
 } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "@jupiter/core/testing/route-args";
+import { renderRoute } from "@jupiter/core/testing/render";
+import {
+  itExplainsLoadErrors,
+  recordPosts,
+} from "@jupiter/core/testing/route-page";
 import { expectPost, locationOf } from "@jupiter/core/testing/route-cases";
 import {
   ColorScheme,
   KeyboardAction,
   UserAuthMethod,
   UserFeature,
+  Hosting,
+  JupiterAuthProvider,
+  UserRole,
 } from "@jupiter/webapi-client";
+import type { NativeSignInHandlers } from "@jupiter/core/auth/component/lifecycle-oauth-provider-buttons";
+import { GlobalPropertiesContext } from "@jupiter/core/config-client";
+import { aUser } from "@jupiter/core/users/testing/user";
+import { aWebUiSettings } from "@jupiter/core/users/testing/web-ui-settings";
+import type { EntityId } from "@jupiter/webapi-client";
+import { useContext, type ReactNode } from "react";
 
-import { action, loader } from "~/routes/app/workspace/account";
+import * as page from "~/routes/app/workspace/account";
+
+const oauth = vi.hoisted(() => ({
+  props: { disabled: false } as {
+    disabled: boolean;
+    nativeSignIn?: NativeSignInHandlers;
+  },
+}));
+vi.mock("~/logic/native-sign-in", () => ({
+  useOAuthProviderButtonProps: () => oauth.props,
+}));
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -35,7 +59,7 @@ describe("the account page's loader", () => {
       web_ui_settings: { color_scheme: ColorScheme.DARK },
     } as never);
 
-    expect(await loader(loaderArgs(PATH))).toEqual({
+    expect(await page.loader(loaderArgs(PATH))).toEqual({
       user: { ref_id: "ada" },
       avatarUrl: "/images/a",
       webUiSettings: { color_scheme: ColorScheme.DARK },
@@ -45,7 +69,7 @@ describe("the account page's loader", () => {
 
 describe("the account page's action", () => {
   it("saves the name and the time zone", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: { intent: "update", name: "Ada", timezone: "Europe/Bucharest" },
       calls: "users.userUpdate",
@@ -61,7 +85,7 @@ describe("the account page's action", () => {
     [[UserFeature.GAMIFICATION], [UserFeature.GAMIFICATION]],
     [[], []],
   ])("turns on the features %j", async (flags, wire) => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: { intent: "change-feature-flags", featureFlags: flags },
       calls: "users.userChangeFeatureFlags",
@@ -71,7 +95,7 @@ describe("the account page's action", () => {
   });
 
   it("changes how the app looks and reloads the whole page", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: {
         intent: "update-appearance",
@@ -89,7 +113,7 @@ describe("the account page's action", () => {
   });
 
   it("keeps the rail open or shut without leaving the page", async () => {
-    const result = await expectPost(action, {
+    const result = await expectPost(page.action, {
       path: PATH,
       form: { intent: "set-expanded-rail", useExpandedRail: "false" },
       calls: "users.webUiSettingsUpdate",
@@ -105,7 +129,7 @@ describe("the account page's action", () => {
   });
 
   it("saves the key bindings", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: {
         intent: "set-key-bindings",
@@ -123,7 +147,7 @@ describe("the account page's action", () => {
 
   it("refuses key bindings that are not a map of keys", async () => {
     await expect(
-      action(
+      page.action(
         actionArgs(PATH, { intent: "set-key-bindings", keyBindings: "[1]" }),
       ),
     ).rejects.toBeDefined();
@@ -131,7 +155,7 @@ describe("the account page's action", () => {
   });
 
   it("puts every key binding back", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: { intent: "reset-key-bindings" },
       calls: "users.webUiSettingsResetKeyBindings",
@@ -150,7 +174,7 @@ describe("the account page's action", () => {
       },
     } as never);
 
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: {
         intent: "reset-key-binding",
@@ -183,7 +207,7 @@ describe("the account page's action", () => {
     const args = actionArgs(PATH, {});
     const request = new Request(args.request.url, { method: "POST", body });
 
-    const result = await action({ ...args, request });
+    const result = await page.action({ ...args, request });
 
     expect(apiClient.users.userAvatarUpload).toHaveBeenCalledWith({
       image_base64: "AQID",
@@ -193,14 +217,14 @@ describe("the account page's action", () => {
 
   it("refuses an upload with no picture", async () => {
     await expect(
-      action(
+      page.action(
         actionArgs(PATH, { intent: "upload-avatar", picture: "not a file" }),
       ),
     ).rejects.toMatchObject({ status: 400 });
   });
 
   it("takes the picture off", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: { intent: "clear-avatar" },
       calls: "users.userAvatarClear",
@@ -214,7 +238,7 @@ describe("the account page's action", () => {
     ["unlink-google", UserAuthMethod.GOOGLE],
     ["unlink-apple", UserAuthMethod.APPLE],
   ])("does %s", async (intent, method) => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: { intent },
       calls: "application.unlinkAuthMethod",
@@ -224,7 +248,7 @@ describe("the account page's action", () => {
   });
 
   it("closes the account and leaves the app", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: { intent: "close-account" },
       calls: "application.closeAccount",
@@ -242,9 +266,250 @@ describe("the account page's action", () => {
     );
 
     expect(
-      await action(actionArgs(PATH, { intent: "unlink-local" })),
+      await page.action(actionArgs(PATH, { intent: "unlink-local" })),
     ).toMatchObject({
       theType: "some-error-no-data",
     });
+  });
+});
+
+describe("the account page, shown", () => {
+  function withGlobals(overrides: {
+    authProvider?: JupiterAuthProvider;
+    hosting?: Hosting;
+  }) {
+    return function Globals({ children }: { children: ReactNode }) {
+      const defaults = useContext(GlobalPropertiesContext);
+      return (
+        <GlobalPropertiesContext.Provider value={{ ...defaults, ...overrides }}>
+          {children}
+        </GlobalPropertiesContext.Provider>
+      );
+    };
+  }
+
+  function show(
+    options: {
+      user?: Parameters<typeof aUser>[0];
+      linked?: UserAuthMethod[];
+      providers?: boolean;
+      hosting?: Hosting;
+      query?: string;
+    } = {},
+  ) {
+    const posts = recordPosts();
+    const natively = recordPosts();
+    const user = aUser(options.user);
+    const rendered = renderRoute(page, {
+      path: `${PATH}${options.query ?? ""}`,
+      loaderData: {
+        user,
+        avatarUrl: null,
+        webUiSettings: aWebUiSettings(),
+      },
+      action: posts.action,
+      routes: [
+        { path: "/app/lifecycle/link/:method/native", action: natively.action },
+      ],
+      topLevelInfo: {
+        user,
+        userLinkedAuthMethods: options.linked ?? [UserAuthMethod.LOCAL],
+      },
+      wrapper: withGlobals({
+        authProvider: options.providers
+          ? JupiterAuthProvider.LOCAL_GOOGLE_APPLE
+          : JupiterAuthProvider.LOCAL,
+        hosting: options.hosting ?? Hosting.LOCAL,
+      }),
+    });
+    return { posts, natively, ...rendered };
+  }
+
+  function method(name: string) {
+    return within(
+      screen.getByText(new RegExp(`^${name}`)).parentElement as HTMLElement,
+    );
+  }
+
+  afterEach(() => {
+    oauth.props = { disabled: false };
+  });
+
+  it("saves the user's name", async () => {
+    const { posts, user } = show();
+
+    expect(await screen.findByLabelText("Your Email Address")).toBeDisabled();
+    const name = screen.getByLabelText("Your Name");
+    await user.clear(name);
+    await user.type(name, "Ann");
+    await user.click(screen.getAllByRole("button", { name: "Save" })[0]);
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({
+        intent: "update",
+        name: "Ann",
+      });
+  });
+
+  it("offers to take the picture off only when there is one", async () => {
+    show();
+    await screen.findByLabelText("Your Name");
+    expect(screen.queryByRole("button", { name: "Remove picture" })).toBeNull();
+  });
+
+  it("takes the picture off", async () => {
+    const { posts, user } = show({
+      user: { avatar_image_ref_id: "i" as EntityId },
+    });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Remove picture" }),
+    );
+
+    await expect.poll(() => posts.last()).toEqual({ intent: "clear-avatar" });
+  });
+
+  it("keeps the one way to sign in, and changes its password", async () => {
+    show();
+
+    await screen.findByLabelText("Your Name");
+    const local = method("Email and password");
+    expect(local.getByRole("button", { name: "Unlink" })).toBeDisabled();
+    expect(
+      local.getByRole("link", { name: "Change Password" }).getAttribute("href"),
+    ).toBe(`${PATH}/password`);
+    expect(screen.queryByText(/^Google/)).toBeNull();
+  });
+
+  it("links and unlinks Google and Apple where they are open", async () => {
+    const { posts, user } = show({
+      providers: true,
+      linked: [UserAuthMethod.LOCAL, UserAuthMethod.GOOGLE],
+    });
+
+    await screen.findByLabelText("Your Name");
+    expect(
+      method("Apple").getByRole("link", { name: "Link" }).getAttribute("href"),
+    ).toBe("/app/lifecycle/link/apple/prepare");
+    await user.click(method("Google").getByRole("button", { name: "Unlink" }));
+
+    await expect.poll(() => posts.last()).toEqual({ intent: "unlink-google" });
+  });
+
+  it("links a password to an account without one", async () => {
+    show({ providers: true, linked: [UserAuthMethod.GOOGLE] });
+
+    await screen.findByLabelText("Your Name");
+    expect(
+      method("Email and password")
+        .getByRole("link", { name: "Link" })
+        .getAttribute("href"),
+    ).toBe(`${PATH}/password`);
+    expect(
+      method("Google").getByRole("button", { name: "Unlink" }),
+    ).toBeDisabled();
+  });
+
+  it("says why linking failed", async () => {
+    show({ providers: true, query: "?linkError=Already%20linked" });
+
+    expect(await screen.findByText("Already linked")).toBeTruthy();
+  });
+
+  it("offers no links in a mobile app that cannot sign in", async () => {
+    oauth.props = { disabled: true };
+    show({ providers: true });
+
+    await screen.findByLabelText("Your Name");
+    expect(method("Google").queryByRole("link", { name: "Link" })).toBeNull();
+    expect(method("Google").queryByRole("button", { name: "Link" })).toBeNull();
+  });
+
+  it.each([
+    ["Google", { code: "c", userJson: null }, { code: "c" }],
+    [
+      "Apple",
+      { code: "d", userJson: '{"name":"Ann"}' },
+      { code: "d", user: '{"name":"Ann"}' },
+    ],
+  ])(
+    "links %s through the mobile app's own sign in",
+    async (name, signedIn, sent) => {
+      oauth.props = {
+        disabled: false,
+        nativeSignIn: {
+          signInWithGoogle: () => Promise.resolve(signedIn),
+          signInWithApple: () => Promise.resolve(signedIn),
+        },
+      };
+      const { natively, user } = show({ providers: true });
+
+      await screen.findByLabelText("Your Name");
+      await user.click(method(name).getByRole("button", { name: "Link" }));
+
+      await expect.poll(() => natively.last()).toEqual(sent);
+    },
+  );
+
+  it("links nothing when the sheet is dismissed, and says when it fails", async () => {
+    const signInWithGoogle = vi
+      .fn<NativeSignInHandlers["signInWithGoogle"]>()
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error("No network"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    oauth.props = {
+      disabled: false,
+      nativeSignIn: { signInWithGoogle, signInWithApple: null },
+    };
+    const { natively, user } = show({ providers: true });
+
+    await screen.findByLabelText("Your Name");
+    const link = method("Google").getByRole("button", { name: "Link" });
+    expect(method("Apple").queryByRole("button", { name: "Link" })).toBeNull();
+    await user.click(link);
+    await user.click(link);
+
+    expect(
+      await screen.findByText("Could not link. Please try again."),
+    ).toBeTruthy();
+    expect(natively.last()).toBeUndefined();
+  });
+
+  it("closes the account once asked if that is sure", async () => {
+    const { posts, user } = show();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Close Account" }),
+    );
+    expect(await screen.findByText("Are You Sure?")).toBeTruthy();
+    // The dialog is in the page, not a portal, so MUI hides the rest from
+    // the accessibility tree, the dialog's own ancestors included.
+    const dialog = within(
+      screen
+        .getByText("Are You Sure?")
+        .closest(".MuiDialog-root") as HTMLElement,
+    );
+    await user.click(
+      dialog.getByRole("button", { name: "Close Account", hidden: true }),
+    );
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "close-account" });
+  });
+
+  it("does not let an admin close their account", async () => {
+    show({ user: { role: UserRole.ADMIN }, hosting: Hosting.SELF_HOSTED });
+
+    expect(
+      await screen.findByText(/admins can't close their account/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Close Account" })).toBeNull();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    error: "There was an error updating the account! Please try again!",
   });
 });

@@ -1,4 +1,4 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   makeApiError,
@@ -6,10 +6,28 @@ import {
 } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { actionArgs } from "@jupiter/core/testing/route-args";
+import { renderRoute } from "@jupiter/core/testing/render";
+import {
+  itExplainsLoadErrors,
+  recordPosts,
+} from "@jupiter/core/testing/route-page";
 import { expectPost } from "@jupiter/core/testing/route-cases";
+import { aUser } from "@jupiter/core/users/testing/user";
+import { UserAuthMethod } from "@jupiter/webapi-client";
+import { saveRecoveryToken } from "@jupiter/core/auth/recovery-token.server";
 
-import { action } from "~/routes/app/workspace/account/password";
+import { SERVICE_PROPERTIES } from "~/logic/config.server";
+import * as page from "~/routes/app/workspace/account/password";
 
+// Under happy-dom a Response hides its Set-Cookie, so the cookie is checked
+// where it is made.
+vi.mock("@jupiter/core/auth/recovery-token.server", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("@jupiter/core/auth/recovery-token.server")
+    >();
+  return { ...actual, saveRecoveryToken: vi.fn(actual.saveRecoveryToken) };
+});
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
   () => import("@jupiter/core/testing/fake-api-clients-server"),
@@ -25,7 +43,7 @@ const PATH = "/app/workspace/account/password";
 
 describe("the password page", () => {
   it("changes the password and goes back to the account", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: {
         intent: "change-password",
@@ -44,7 +62,7 @@ describe("the password page", () => {
   });
 
   it("adds a password and shows the new recovery token without putting it in the address", async () => {
-    const result = (await expectPost(action, {
+    const result = (await expectPost(page.action, {
       path: PATH,
       form: {
         intent: "add-password",
@@ -57,8 +75,9 @@ describe("the password page", () => {
       to: "/app/lifecycle/util/local/show-recovery-token",
     })) as Response;
 
-    expect(result.headers.get("Set-Cookie")).toMatch(
-      /^_jupiter_recovery_token=/u,
+    expect(saveRecoveryToken).toHaveBeenCalledWith(
+      "rt-secret",
+      SERVICE_PROPERTIES.sessionCookieSecure,
     );
     expect(result.headers.get("Location")).not.toContain("rt-secret");
   });
@@ -69,7 +88,7 @@ describe("the password page", () => {
     );
 
     expect(
-      await action(
+      await page.action(
         actionArgs(PATH, {
           intent: "change-password",
           currentPassword: "bad",
@@ -78,5 +97,72 @@ describe("the password page", () => {
         }),
       ),
     ).toMatchObject({ theType: "some-error-no-data" });
+  });
+});
+
+describe("the password page, shown", () => {
+  function show(linked: UserAuthMethod[], verified = true) {
+    const posts = recordPosts();
+    const rendered = renderRoute(page, {
+      path: PATH,
+      loaderData: null,
+      action: posts.action,
+      topLevelInfo: {
+        user: aUser({ verified }),
+        userLinkedAuthMethods: linked,
+      },
+    });
+    return { posts, ...rendered };
+  }
+
+  it("changes the password, given the one there is", async () => {
+    const { posts, user } = show([UserAuthMethod.LOCAL]);
+
+    await user.type(await screen.findByLabelText("Current Password"), "old");
+    await user.type(screen.getByLabelText("New Password"), "new1");
+    await user.type(screen.getByLabelText("New Password Repeat"), "new1");
+    await user.click(screen.getByRole("button", { name: "Change Password" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({
+        intent: "change-password",
+        currentPassword: "old",
+        newPassword: "new1",
+        newPasswordRepeat: "new1",
+      });
+  });
+
+  it("adds a password to an account that signs in otherwise", async () => {
+    const { posts, user } = show([UserAuthMethod.GOOGLE]);
+
+    await user.type(await screen.findByLabelText("New Password"), "new1");
+    await user.type(screen.getByLabelText("New Password Repeat"), "new1");
+    expect(screen.queryByLabelText("Current Password")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Add Password" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({
+        intent: "add-password",
+        newPassword: "new1",
+        newPasswordRepeat: "new1",
+      });
+  });
+
+  it("asks to verify the email address before adding a password", async () => {
+    show([UserAuthMethod.GOOGLE], false);
+
+    expect(
+      await screen.findByText(
+        "Verify your email address before adding a password.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add Password" })).toBeDisabled();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    error: "There was an error changing the password! Please try again!",
   });
 });
