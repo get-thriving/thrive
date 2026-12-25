@@ -27,6 +27,7 @@ describe("the metric entry page", () => {
     noTagsOrContacts();
     apiClient.metrics.metricEntryLoad.mockResolvedValue({
       metric_entry: { ref_id: "5" },
+      contacts: [],
       note: null,
       tags: [],
     } as never);

@@ -256,12 +256,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       inboxTasksTotalCnt: result.inbox_tasks_total_cnt,
       inboxTasksPageSize: result.inbox_tasks_page_size,
       tags: result.tags,
-      contacts:
-        (
-          result as {
-            contacts?: Array<Contact>;
-          }
-        ).contacts ?? [],
+      contacts: result.contacts,
       location: result.location ?? null,
       note: result.note,
       timeEventBlocks: result.time_event_blocks,

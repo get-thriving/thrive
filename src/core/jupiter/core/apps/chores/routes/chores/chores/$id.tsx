@@ -220,12 +220,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       allMilestones:
         summaryResponse.milestones as Array<MilestoneSummary> | null,
       allTags: allTags.tags as Array<Tag>,
-      contacts:
-        (
-          result as {
-            contacts?: Array<Contact>;
-          }
-        ).contacts ?? [],
+      contacts: result.contacts,
       location: result.location ?? null,
       allContacts: allContacts.contacts as Array<Contact>,
       allStacks: mergeCurrentStack(

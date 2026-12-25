@@ -245,12 +245,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       allMilestones:
         summaryResponse.milestones as Array<MilestoneSummary> | null,
       allTags: allTags.tags,
-      contacts:
-        (
-          result as {
-            contacts?: Array<Contact>;
-          }
-        ).contacts ?? [],
+      contacts: result.contacts,
       location: result.location ?? null,
       allContacts: allContacts.contacts as Array<Contact>,
       allStacks: mergeCurrentStack(
@@ -499,31 +494,9 @@ export default function Habit() {
 
   const cardActionFetcher = useFetcher();
 
-  function handleCardMarkDone(it: InboxTask) {
-    if (!inputsEnabled) {
-      return;
-    }
+  function markCard(it: InboxTask, status: InboxTaskStatus) {
     cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
-
-  function handleCardMarkNotDone(it: InboxTask) {
-    if (!inputsEnabled) {
-      return;
-    }
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.NOT_DONE,
-      },
+      { id: it.ref_id, status },
       {
         method: "post",
         action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
@@ -757,9 +730,15 @@ export default function Habit() {
                 totalCnt: loaderData.inboxTasksTotalCnt,
                 pageSize: loaderData.inboxTasksPageSize,
               }}
-              onCardMarkDone={inputsEnabled ? handleCardMarkDone : undefined}
+              onCardMarkDone={
+                inputsEnabled
+                  ? (it) => markCard(it, InboxTaskStatus.DONE)
+                  : undefined
+              }
               onCardMarkNotDone={
-                inputsEnabled ? handleCardMarkNotDone : undefined
+                inputsEnabled
+                  ? (it) => markCard(it, InboxTaskStatus.NOT_DONE)
+                  : undefined
               }
             />
           )}

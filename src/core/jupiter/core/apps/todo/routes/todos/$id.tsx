@@ -181,12 +181,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       owner: result.owner,
       accessStatus: result.access_status ?? null,
       tags: result.tags ?? [],
-      contacts:
-        (
-          result as {
-            contacts?: Array<Contact>;
-          }
-        ).contacts ?? [],
+      contacts: result.contacts,
       location: result.location ?? null,
       timeEventBlocks: result.time_event_blocks,
       lifePlan: summaryResponse.life_plan as LifePlan | null,

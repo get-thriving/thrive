@@ -72,7 +72,10 @@ import { IsKeyTag } from "#/core/common/component/is-key-tag";
 import { IsSuspendedTag } from "#/core/common/component/is-suspended-tag";
 import { GoalTag } from "#/core/apps/life_plan/sub/goals/components/tag";
 import { ChapterTag } from "#/core/apps/life_plan/sub/chapters/components/tag";
-import { sortGoalsNaturally } from "#/core/apps/life_plan/sub/goals/root";
+import {
+  computeGoalHierarchicalNameFromRoot,
+  sortGoalsNaturally,
+} from "#/core/apps/life_plan/sub/goals/root";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import { periodName } from "#/core/common/recurring-task-period";
 import { TagTag } from "#/core/common/sub/tags/component/tag-tag";
@@ -663,31 +666,6 @@ function ChoreRow(props: ChoreRowProps) {
   );
 }
 
-function fullGoalName(
-  goal: GoalSummary,
-  goalsByRefId: Map<string, GoalSummary>,
-): string {
-  const visited = new Set<string>();
-  const parts: string[] = [String(goal.name)];
-
-  let current: GoalSummary | undefined = goal;
-  while (current?.parent_goal_ref_id) {
-    const parentRefId = String(current.parent_goal_ref_id);
-    if (visited.has(parentRefId)) {
-      break;
-    }
-    visited.add(parentRefId);
-    const parent = goalsByRefId.get(parentRefId);
-    if (!parent) {
-      break;
-    }
-    parts.unshift(String(parent.name));
-    current = parent;
-  }
-
-  return parts.join(" / ");
-}
-
 interface ChoresFlatStackProps {
   chores: Array<ChoreFindResultEntry["chore"]>;
   entriesByRefId: Map<string, ChoreFindResultEntry>;
@@ -985,7 +963,7 @@ function ChoresByAspectAndGoalStack(props: ChoresByAspectAndGoalStackProps) {
               return (
                 <Fragment key={`aspect-${aspect.ref_id}-goal-${goal.ref_id}`}>
                   <StandardDivider
-                    title={`🎯 ${fullGoalName(goal, props.allGoalsByRefId)}`}
+                    title={`🎯 ${computeGoalHierarchicalNameFromRoot(goal, props.allGoalsByRefId)}`}
                     size="medium"
                   />
                   {goalChores.length === 0 && <EmptyChoresHint />}

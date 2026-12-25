@@ -24,6 +24,7 @@ import {
   filterActivitiesForAspect,
   goalRefIdForActivity as resolveGoalRefIdForActivity,
 } from "#/core/apps/time_plans/sub/activity/group-by-parent";
+import { computeGoalHierarchicalNameFromRoot } from "#/core/apps/life_plan/sub/goals/root";
 import { StandardDivider } from "#/core/infra/component/standard-divider";
 import { TimePlanTimelineActivityBars } from "#/core/apps/time_plans/sub/activity/component/timeline";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
@@ -77,28 +78,6 @@ export function TimePlanTimelineByAspectAndGoalActivities(
       props.targetHabitStacksByRefId,
       props.targetChoreStacksByRefId,
     );
-  }
-
-  function fullGoalName(goal: GoalSummary): string {
-    const visited = new Set<EntityId>();
-    const parts: string[] = [String(goal.name)];
-
-    let current: GoalSummary | undefined = goal;
-    while (current?.parent_goal_ref_id) {
-      const parentGoalRefId = current.parent_goal_ref_id as EntityId;
-      if (visited.has(parentGoalRefId)) {
-        break;
-      }
-      visited.add(parentGoalRefId);
-      const parent = props.goalsByRefId.get(parentGoalRefId);
-      if (!parent) {
-        break;
-      }
-      parts.unshift(String(parent.name));
-      current = parent;
-    }
-
-    return parts.join(" / ");
   }
 
   return (
@@ -177,7 +156,13 @@ export function TimePlanTimelineByAspectAndGoalActivities(
 
               return (
                 <Fragment key={`aspect-${aspect.ref_id}-goal-${goal.ref_id}`}>
-                  <StandardDivider title={fullGoalName(goal)} size="medium" />
+                  <StandardDivider
+                    title={computeGoalHierarchicalNameFromRoot(
+                      goal,
+                      props.goalsByRefId,
+                    )}
+                    size="medium"
+                  />
                   <TimePlanTimelineActivityBars
                     timePlan={props.timePlan}
                     activities={goalActivities ?? []}

@@ -52,6 +52,7 @@ describe("the todo page's loader", () => {
     } as never);
     apiClient.todo.todoTaskLoad.mockResolvedValue({
       todo_task: { ref_id: "4" },
+      contacts: [],
       inbox_task: { ref_id: "40" },
       time_event_blocks: [],
     } as never);

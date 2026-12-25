@@ -21,7 +21,10 @@ import { z } from "zod";
 import { Box, styled } from "@mui/material";
 
 import { sortAspectsByTreeOrder } from "#/core/apps/life_plan/sub/aspects/root";
-import { sortGoalsNaturally } from "#/core/apps/life_plan/sub/goals/root";
+import {
+  computeGoalHierarchicalNameFromRoot,
+  sortGoalsNaturally,
+} from "#/core/apps/life_plan/sub/goals/root";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import { BigPlanStatusTag } from "#/core/apps/big_plans/component/status-tag";
 import { EntityNameComponent } from "#/core/common/component/entity-name";
@@ -202,7 +205,7 @@ export default function LifePlanHistoryOfWork() {
                 return (
                   <WorkUnder
                     key={`aspect-${aspect.ref_id}-goal-${goal.ref_id}`}
-                    title={`🎯 ${fullGoalName(goal, goalsByRefId)}`}
+                    title={`🎯 ${computeGoalHierarchicalNameFromRoot(goal, goalsByRefId)}`}
                     {...work}
                   />
                 );
@@ -341,31 +344,6 @@ function computeStartedYear(bp: BigPlan): number {
     throw new Error(`Invalid date: ${ts}`);
   }
   return dt.year;
-}
-
-function fullGoalName(
-  goal: GoalSummary,
-  goalsByRefId: Map<string, GoalSummary>,
-) {
-  const visited = new Set<string>();
-  const parts: string[] = [String(goal.name)];
-
-  let current: GoalSummary | undefined = goal;
-  while (current?.parent_goal_ref_id) {
-    const parentRefId = String(current.parent_goal_ref_id);
-    if (visited.has(parentRefId)) {
-      break;
-    }
-    visited.add(parentRefId);
-    const parent = goalsByRefId.get(parentRefId);
-    if (!parent) {
-      break;
-    }
-    parts.unshift(String(parent.name));
-    current = parent;
-  }
-
-  return parts.join(" / ");
 }
 
 function DenseLinksContainer(props: PropsWithChildren) {

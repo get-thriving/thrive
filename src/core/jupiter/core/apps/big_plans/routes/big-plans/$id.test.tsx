@@ -42,6 +42,7 @@ function withBigPlan(closed: WorkspaceFeature[]) {
   noTagsOrContacts();
   apiClient.bigPlans.bigPlanLoad.mockResolvedValue({
     big_plan: { ref_id: "3" },
+    contacts: [],
     stats: {},
     milestones: [],
     inbox_tasks: [],

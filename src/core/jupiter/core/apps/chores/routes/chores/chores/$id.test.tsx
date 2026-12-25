@@ -29,6 +29,7 @@ function withChore(closed: WorkspaceFeature[], stack: unknown = null) {
   } as never);
   apiClient.chores.choreLoad.mockResolvedValue({
     chore: { ref_id: "1" },
+    contacts: [],
     inbox_tasks: [],
     inbox_tasks_total_cnt: 0,
     inbox_tasks_page_size: 10,

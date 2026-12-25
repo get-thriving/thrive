@@ -99,12 +99,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       metricEntry: result.metric_entry,
       note: result.note,
       tags: result.tags,
-      contacts:
-        (
-          result as {
-            contacts?: Array<Contact>;
-          }
-        ).contacts ?? [],
+      contacts: result.contacts,
       allTags: allTags.tags as Array<Tag>,
       allContacts: allContacts.contacts as Array<Contact>,
       publishEntity: result.publish_entity ?? null,

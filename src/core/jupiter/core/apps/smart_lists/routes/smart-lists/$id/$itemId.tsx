@@ -103,12 +103,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     return {
       item: result.item,
       genericTags: result.generic_tags as Array<Tag>,
-      contacts:
-        (
-          result as {
-            contacts?: Array<Contact>;
-          }
-        ).contacts ?? [],
+      contacts: result.contacts,
       location: result.location ?? null,
       allTags: allTags.tags as Array<Tag>,
       allContacts: allContacts.contacts as Array<Contact>,

@@ -28,6 +28,7 @@ describe("the smart list item page", () => {
     noTagsOrContacts();
     apiClient.smartLists.smartListItemLoad.mockResolvedValue({
       item: { ref_id: "5" },
+      contacts: [],
       generic_tags: [],
       note: { ref_id: "6" },
     } as never);

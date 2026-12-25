@@ -61,7 +61,10 @@ import {
   computeAspectHierarchicalNameFromRoot,
   sortAspectsByTreeOrder,
 } from "#/core/apps/life_plan/sub/aspects/root";
-import { sortGoalsNaturally } from "#/core/apps/life_plan/sub/goals/root";
+import {
+  computeGoalHierarchicalNameFromRoot,
+  sortGoalsNaturally,
+} from "#/core/apps/life_plan/sub/goals/root";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
 import { IsKeyTag } from "#/core/common/component/is-key-tag";
 import { IsSuspendedTag } from "#/core/common/component/is-suspended-tag";
@@ -218,36 +221,14 @@ export default function Habits() {
       inboxTaskFindEntryToParent(entry);
   }
 
-  function handleCardMarkDone(it: InboxTask) {
+  function markCard(it: InboxTask, status: InboxTaskStatus) {
     setOptimisticUpdates((old) => ({
       ...old,
-      [it.ref_id]: {
-        status: InboxTaskStatus.DONE,
-        eisen: old[it.ref_id]?.eisen ?? it.eisen,
-      },
+      [it.ref_id]: { status, eisen: old[it.ref_id]?.eisen ?? it.eisen },
     }));
     setTimeout(() => {
       kanbanBoardMoveFetcher.submit(
-        { id: it.ref_id, status: InboxTaskStatus.DONE },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    }, 0);
-  }
-
-  function handleCardMarkNotDone(it: InboxTask) {
-    setOptimisticUpdates((old) => ({
-      ...old,
-      [it.ref_id]: {
-        status: InboxTaskStatus.NOT_DONE,
-        eisen: old[it.ref_id]?.eisen ?? it.eisen,
-      },
-    }));
-    setTimeout(() => {
-      kanbanBoardMoveFetcher.submit(
-        { id: it.ref_id, status: InboxTaskStatus.NOT_DONE },
+        { id: it.ref_id, status },
         {
           method: "post",
           action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
@@ -381,14 +362,26 @@ export default function Habits() {
       habitInboxTasks: sortedHabitInboxTasks,
       habitEntriesByRefId,
       optimisticUpdates,
-      onCardMarkDone: handleCardMarkDone,
-      onCardMarkNotDone: handleCardMarkNotDone,
+      onCardMarkDone: (it) => markCard(it, InboxTaskStatus.DONE),
+      onCardMarkNotDone: (it) => markCard(it, InboxTaskStatus.NOT_DONE),
     },
     geometry: {
       row: 0,
       col: 0,
       dimension: WidgetDimension.DIM_1X3,
     },
+  };
+
+  const groupedHabitsProps = {
+    grouping: selectedGrouping,
+    habits: sortedHabits,
+    showEmptyGroups: selectedGroupVisibility === GroupVisibility.SHOW_ALL,
+    sortedAspects,
+    allAspectsByRefId,
+    sortedGoals,
+    allGoalsByRefId,
+    entriesByRefId,
+    topLevelInfo,
   };
 
   return (
@@ -512,62 +505,12 @@ export default function Habits() {
 
             <Box sx={{ display: "flex", gap: 2, alignItems: "flex-start" }}>
               <Box sx={{ flex: 1, minWidth: 0 }}>
-                {selectedGrouping === Grouping.FLAT &&
-                  selectedPeriodBreakdown === PeriodBreakdown.BY_PERIOD && (
-                    <HabitsByPeriodsStack
-                      habits={sortedHabits}
-                      renderStack={(subset) => (
-                        <HabitsFlatStack
-                          habits={subset}
-                          entriesByRefId={entriesByRefId}
-                          topLevelInfo={topLevelInfo}
-                          showPeriodTag={false}
-                        />
-                      )}
-                    />
-                  )}
-
-                {selectedGrouping === Grouping.FLAT &&
-                  selectedPeriodBreakdown !== PeriodBreakdown.BY_PERIOD && (
-                    <HabitsFlatStack
-                      habits={sortedHabits}
-                      entriesByRefId={entriesByRefId}
-                      topLevelInfo={topLevelInfo}
-                      showPeriodTag={true}
-                    />
-                  )}
-
-                {selectedGrouping === Grouping.BY_ASPECT && (
-                  <HabitsByAspectStack
-                    habits={sortedHabits}
-                    isBigScreen={isBigScreen}
-                    selectedPeriodBreakdown={selectedPeriodBreakdown}
-                    showEmptyGroups={
-                      selectedGroupVisibility === GroupVisibility.SHOW_ALL
-                    }
-                    sortedAspects={sortedAspects}
-                    allAspectsByRefId={allAspectsByRefId}
-                    entriesByRefId={entriesByRefId}
-                    topLevelInfo={topLevelInfo}
-                  />
-                )}
-
-                {selectedGrouping === Grouping.BY_ASPECT_AND_GOAL && (
-                  <HabitsByAspectAndGoalStack
-                    habits={sortedHabits}
-                    isBigScreen={isBigScreen}
-                    selectedPeriodBreakdown={selectedPeriodBreakdown}
-                    showEmptyGroups={
-                      selectedGroupVisibility === GroupVisibility.SHOW_ALL
-                    }
-                    sortedAspects={sortedAspects}
-                    allAspectsByRefId={allAspectsByRefId}
-                    sortedGoals={sortedGoals}
-                    allGoalsByRefId={allGoalsByRefId}
-                    entriesByRefId={entriesByRefId}
-                    topLevelInfo={topLevelInfo}
-                  />
-                )}
+                <GroupedHabits
+                  {...groupedHabitsProps}
+                  byPeriods={
+                    selectedPeriodBreakdown === PeriodBreakdown.BY_PERIOD
+                  }
+                />
               </Box>
 
               <Box
@@ -627,46 +570,7 @@ export default function Habits() {
                   />
                 )}
 
-                {selectedGrouping === Grouping.FLAT && (
-                  <HabitsFlatStack
-                    habits={sortedHabits}
-                    entriesByRefId={entriesByRefId}
-                    topLevelInfo={topLevelInfo}
-                    showPeriodTag={true}
-                  />
-                )}
-
-                {selectedGrouping === Grouping.BY_ASPECT && (
-                  <HabitsByAspectStack
-                    habits={sortedHabits}
-                    isBigScreen={isBigScreen}
-                    selectedPeriodBreakdown={selectedPeriodBreakdown}
-                    showEmptyGroups={
-                      selectedGroupVisibility === GroupVisibility.SHOW_ALL
-                    }
-                    sortedAspects={sortedAspects}
-                    allAspectsByRefId={allAspectsByRefId}
-                    entriesByRefId={entriesByRefId}
-                    topLevelInfo={topLevelInfo}
-                  />
-                )}
-
-                {selectedGrouping === Grouping.BY_ASPECT_AND_GOAL && (
-                  <HabitsByAspectAndGoalStack
-                    habits={sortedHabits}
-                    isBigScreen={isBigScreen}
-                    selectedPeriodBreakdown={selectedPeriodBreakdown}
-                    showEmptyGroups={
-                      selectedGroupVisibility === GroupVisibility.SHOW_ALL
-                    }
-                    sortedAspects={sortedAspects}
-                    allAspectsByRefId={allAspectsByRefId}
-                    sortedGoals={sortedGoals}
-                    allGoalsByRefId={allGoalsByRefId}
-                    entriesByRefId={entriesByRefId}
-                    topLevelInfo={topLevelInfo}
-                  />
-                )}
+                <GroupedHabits {...groupedHabitsProps} byPeriods={false} />
               </>
             )}
 
@@ -750,31 +654,6 @@ function HabitRow(props: HabitRowProps) {
       </EntityLink>
     </EntityCard>
   );
-}
-
-function fullGoalName(
-  goal: GoalSummary,
-  goalsByRefId: Map<string, GoalSummary>,
-): string {
-  const visited = new Set<string>();
-  const parts: string[] = [String(goal.name)];
-
-  let current: GoalSummary | undefined = goal;
-  while (current?.parent_goal_ref_id) {
-    const parentRefId = String(current.parent_goal_ref_id);
-    if (visited.has(parentRefId)) {
-      break;
-    }
-    visited.add(parentRefId);
-    const parent = goalsByRefId.get(parentRefId);
-    if (!parent) {
-      break;
-    }
-    parts.unshift(String(parent.name));
-    current = parent;
-  }
-
-  return parts.join(" / ");
 }
 
 interface HabitsFlatStackProps {
@@ -926,21 +805,74 @@ function groupHabitsIntoStackBlocks(
   return blocks;
 }
 
-interface HabitsByAspectStackProps {
+interface GroupedHabitsProps {
+  grouping: Grouping;
   habits: Array<HabitFindResultEntry["habit"]>;
-  isBigScreen: boolean;
-  selectedPeriodBreakdown: PeriodBreakdown;
+  byPeriods: boolean;
   showEmptyGroups: boolean;
   sortedAspects: Array<AspectSummary>;
   allAspectsByRefId: Map<string, AspectSummary>;
+  sortedGoals: Array<GoalSummary>;
+  allGoalsByRefId: Map<string, GoalSummary>;
   entriesByRefId: Map<string, HabitFindResultEntry>;
   topLevelInfo: React.ContextType<typeof TopLevelInfoContext>;
 }
 
-function HabitsByAspectStack(props: HabitsByAspectStackProps) {
-  const showPeriodTag =
-    props.selectedPeriodBreakdown !== PeriodBreakdown.BY_PERIOD;
+function GroupedHabits(props: GroupedHabitsProps) {
+  switch (props.grouping) {
+    case Grouping.FLAT:
+      return (
+        <HabitsList
+          habits={props.habits}
+          byPeriods={props.byPeriods}
+          entriesByRefId={props.entriesByRefId}
+          topLevelInfo={props.topLevelInfo}
+          showAspectTag
+          showGoalTag
+        />
+      );
+    case Grouping.BY_ASPECT:
+      return <HabitsByAspectStack {...props} />;
+    case Grouping.BY_ASPECT_AND_GOAL:
+      return <HabitsByAspectAndGoalStack {...props} />;
+  }
+}
 
+// Some habits, in a column for each period or in one list with their periods.
+function HabitsList(props: {
+  habits: Array<HabitFindResultEntry["habit"]>;
+  byPeriods: boolean;
+  entriesByRefId: Map<string, HabitFindResultEntry>;
+  topLevelInfo: React.ContextType<typeof TopLevelInfoContext>;
+  showAspectTag: boolean;
+  showGoalTag: boolean;
+}) {
+  const stack = (
+    habits: Array<HabitFindResultEntry["habit"]>,
+    showPeriodTag: boolean,
+  ) => (
+    <HabitsFlatStack
+      habits={habits}
+      entriesByRefId={props.entriesByRefId}
+      topLevelInfo={props.topLevelInfo}
+      showAspectTag={props.showAspectTag}
+      showGoalTag={props.showGoalTag}
+      showPeriodTag={showPeriodTag}
+    />
+  );
+
+  if (props.byPeriods) {
+    return (
+      <HabitsByPeriodsStack
+        habits={props.habits}
+        renderStack={(subset) => stack(subset, false)}
+      />
+    );
+  }
+  return stack(props.habits, true);
+}
+
+function HabitsByAspectStack(props: GroupedHabitsProps) {
   return (
     <>
       {props.sortedAspects.map((aspect) => {
@@ -951,47 +883,27 @@ function HabitsByAspectStack(props: HabitsByAspectStackProps) {
           return null;
         }
 
-        const fullAspectName = computeAspectHierarchicalNameFromRoot(
-          aspect,
-          props.allAspectsByRefId,
-        );
-
         return (
           <Fragment key={`aspect-${aspect.ref_id}`}>
-            <StandardDivider title={fullAspectName} size="large" />
-            {aspectHabits.length === 0 && <EmptyHabitsHint />}
-
-            {aspectHabits.length > 0 &&
-              props.isBigScreen &&
-              props.selectedPeriodBreakdown === PeriodBreakdown.BY_PERIOD && (
-                <HabitsByPeriodsStack
-                  habits={aspectHabits}
-                  renderStack={(subset) => (
-                    <HabitsFlatStack
-                      habits={subset}
-                      entriesByRefId={props.entriesByRefId}
-                      topLevelInfo={props.topLevelInfo}
-                      showAspectTag={false}
-                      showGoalTag={true}
-                      showPeriodTag={false}
-                    />
-                  )}
-                />
+            <StandardDivider
+              title={computeAspectHierarchicalNameFromRoot(
+                aspect,
+                props.allAspectsByRefId,
               )}
-
-            {aspectHabits.length > 0 &&
-              (!props.isBigScreen ||
-                props.selectedPeriodBreakdown !==
-                  PeriodBreakdown.BY_PERIOD) && (
-                <HabitsFlatStack
-                  habits={aspectHabits}
-                  entriesByRefId={props.entriesByRefId}
-                  topLevelInfo={props.topLevelInfo}
-                  showAspectTag={false}
-                  showGoalTag={true}
-                  showPeriodTag={showPeriodTag}
-                />
-              )}
+              size="large"
+            />
+            {aspectHabits.length === 0 ? (
+              <EmptyHabitsHint />
+            ) : (
+              <HabitsList
+                habits={aspectHabits}
+                byPeriods={props.byPeriods}
+                entriesByRefId={props.entriesByRefId}
+                topLevelInfo={props.topLevelInfo}
+                showAspectTag={false}
+                showGoalTag
+              />
+            )}
           </Fragment>
         );
       })}
@@ -999,23 +911,7 @@ function HabitsByAspectStack(props: HabitsByAspectStackProps) {
   );
 }
 
-interface HabitsByAspectAndGoalStackProps {
-  habits: Array<HabitFindResultEntry["habit"]>;
-  isBigScreen: boolean;
-  selectedPeriodBreakdown: PeriodBreakdown;
-  showEmptyGroups: boolean;
-  sortedAspects: Array<AspectSummary>;
-  allAspectsByRefId: Map<string, AspectSummary>;
-  sortedGoals: Array<GoalSummary>;
-  allGoalsByRefId: Map<string, GoalSummary>;
-  entriesByRefId: Map<string, HabitFindResultEntry>;
-  topLevelInfo: React.ContextType<typeof TopLevelInfoContext>;
-}
-
-function HabitsByAspectAndGoalStack(props: HabitsByAspectAndGoalStackProps) {
-  const showPeriodTag =
-    props.selectedPeriodBreakdown !== PeriodBreakdown.BY_PERIOD;
-
+function HabitsByAspectAndGoalStack(props: GroupedHabitsProps) {
   return (
     <>
       {props.sortedAspects.map((aspect) => {
@@ -1059,9 +955,16 @@ function HabitsByAspectAndGoalStack(props: HabitsByAspectAndGoalStackProps) {
             (g) => props.showEmptyGroups || habitsByGoalRefId.has(g.ref_id),
           );
 
-        const shouldShowByPeriods =
-          props.isBigScreen &&
-          props.selectedPeriodBreakdown === PeriodBreakdown.BY_PERIOD;
+        const list = (habits: typeof aspectHabits) => (
+          <HabitsList
+            habits={habits}
+            byPeriods={props.byPeriods}
+            entriesByRefId={props.entriesByRefId}
+            topLevelInfo={props.topLevelInfo}
+            showAspectTag={false}
+            showGoalTag={false}
+          />
+        );
 
         return (
           <Fragment key={`aspect-${aspect.ref_id}`}>
@@ -1069,41 +972,16 @@ function HabitsByAspectAndGoalStack(props: HabitsByAspectAndGoalStackProps) {
 
             {aspectGoals.map((goal) => {
               const goalHabits = habitsByGoalRefId.get(goal.ref_id) ?? [];
-              if (goalHabits.length === 0 && !props.showEmptyGroups) {
-                return null;
-              }
-
               return (
                 <Fragment key={`aspect-${aspect.ref_id}-goal-${goal.ref_id}`}>
                   <StandardDivider
-                    title={`🎯 ${fullGoalName(goal, props.allGoalsByRefId)}`}
+                    title={`🎯 ${computeGoalHierarchicalNameFromRoot(goal, props.allGoalsByRefId)}`}
                     size="medium"
                   />
-                  {goalHabits.length === 0 && <EmptyHabitsHint />}
-                  {goalHabits.length > 0 && shouldShowByPeriods && (
-                    <HabitsByPeriodsStack
-                      habits={goalHabits}
-                      renderStack={(subset) => (
-                        <HabitsFlatStack
-                          habits={subset}
-                          entriesByRefId={props.entriesByRefId}
-                          topLevelInfo={props.topLevelInfo}
-                          showAspectTag={false}
-                          showGoalTag={false}
-                          showPeriodTag={false}
-                        />
-                      )}
-                    />
-                  )}
-                  {goalHabits.length > 0 && !shouldShowByPeriods && (
-                    <HabitsFlatStack
-                      habits={goalHabits}
-                      entriesByRefId={props.entriesByRefId}
-                      topLevelInfo={props.topLevelInfo}
-                      showAspectTag={false}
-                      showGoalTag={false}
-                      showPeriodTag={showPeriodTag}
-                    />
+                  {goalHabits.length === 0 ? (
+                    <EmptyHabitsHint />
+                  ) : (
+                    list(goalHabits)
                   )}
                 </Fragment>
               );
@@ -1112,32 +990,7 @@ function HabitsByAspectAndGoalStack(props: HabitsByAspectAndGoalStackProps) {
             {noGoalHabits.length > 0 && (
               <>
                 <StandardDivider title="🚫 No Goal" size="medium" />
-                {shouldShowByPeriods && (
-                  <HabitsByPeriodsStack
-                    habits={noGoalHabits}
-                    renderStack={(subset) => (
-                      <HabitsFlatStack
-                        habits={subset}
-                        entriesByRefId={props.entriesByRefId}
-                        topLevelInfo={props.topLevelInfo}
-                        showAspectTag={false}
-                        showGoalTag={false}
-                        showPeriodTag={false}
-                      />
-                    )}
-                  />
-                )}
-
-                {!shouldShowByPeriods && (
-                  <HabitsFlatStack
-                    habits={noGoalHabits}
-                    entriesByRefId={props.entriesByRefId}
-                    topLevelInfo={props.topLevelInfo}
-                    showAspectTag={false}
-                    showGoalTag={false}
-                    showPeriodTag={showPeriodTag}
-                  />
-                )}
+                {list(noGoalHabits)}
               </>
             )}
           </Fragment>
