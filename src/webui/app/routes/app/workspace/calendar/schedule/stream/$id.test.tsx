@@ -1,4 +1,4 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   makeApiError,
@@ -6,17 +6,27 @@ import {
 } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "@jupiter/core/testing/route-args";
+import { renderRoute } from "@jupiter/core/testing/render";
+import {
+  itExplainsLoadErrors,
+  recordPosts,
+} from "@jupiter/core/testing/route-page";
 import {
   ARCHIVE_AND_REMOVE_INTENTS,
   expectPost,
   publishPosts,
 } from "@jupiter/core/testing/route-cases";
-import { NamedEntityTag, ScheduleStreamColor } from "@jupiter/webapi-client";
-
 import {
-  action,
-  loader,
-} from "~/routes/app/workspace/calendar/schedule/stream/$id";
+  NamedEntityTag,
+  ScheduleStreamColor,
+  ScheduleStreamSource,
+} from "@jupiter/webapi-client";
+import { aStream } from "@jupiter/core/apps/schedule/testing/schedule";
+import { anAccessStatus } from "@jupiter/core/common/sub/access/testing/access-status";
+import { aNote } from "@jupiter/core/common/sub/notes/testing/note";
+import { aTag } from "@jupiter/core/common/sub/tags/testing/tag";
+
+import * as page from "~/routes/app/workspace/calendar/schedule/stream/$id";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -39,7 +49,7 @@ describe("the schedule stream page", () => {
       tags: [{ ref_id: "t2" }],
     } as never);
 
-    expect(await loader(loaderArgs(PATH, PARAMS))).toEqual({
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toEqual({
       scheduleStream: { ref_id: "s" },
       note: { ref_id: "n" },
       tags: [{ ref_id: "t" }],
@@ -53,13 +63,13 @@ describe("the schedule stream page", () => {
   it("is not found for a stream that is not there", async () => {
     apiClient.schedule.scheduleStreamLoad.mockRejectedValue(makeApiError(404));
 
-    await expect(loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
+    await expect(page.loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
   });
 
   it("saves the stream and goes back to the list", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "update", name: "Gym", color: ScheduleStreamColor.RED },
@@ -74,7 +84,7 @@ describe("the schedule stream page", () => {
   });
 
   it("adds a note and stays on the stream", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "create-note" },
@@ -85,7 +95,7 @@ describe("the schedule stream page", () => {
   });
 
   it("syncs the stream from its calendar now, and stays on it", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "sync" },
@@ -101,7 +111,7 @@ describe("the schedule stream page", () => {
   it.each(ARCHIVE_AND_REMOVE_INTENTS)(
     "does %s and goes back to the list",
     async (intent, verb) => {
-      await expectPost(action, {
+      await expectPost(page.action, {
         path: PATH,
         params: PARAMS,
         form: { intent },
@@ -115,7 +125,7 @@ describe("the schedule stream page", () => {
   it.each(publishPosts(PATH, PARAMS))(
     "does %s and stays on the stream",
     async (_, post) => {
-      await expectPost(action, post);
+      await expectPost(page.action, post);
     },
   );
 
@@ -125,7 +135,112 @@ describe("the schedule stream page", () => {
     );
 
     expect(
-      await action(actionArgs(PATH, { intent: "sync" }, PARAMS)),
+      await page.action(actionArgs(PATH, { intent: "sync" }, PARAMS)),
     ).toMatchObject({ theType: "some-error-no-data" });
+  });
+});
+
+describe("the schedule stream page, shown", () => {
+  const PATTERN = "/app/workspace/calendar/schedule/stream/:id";
+  const STREAM = { ...aStream("s", "Personal"), archived: false };
+  const EXTERNAL = {
+    ...STREAM,
+    name: "Office",
+    source: ScheduleStreamSource.EXTERNAL_ICAL,
+    source_ical_url: "https://calendar.example/work.ics",
+  };
+
+  function show(data: Record<string, unknown> = {}, phone = false) {
+    const posts = recordPosts();
+    const rendered = renderRoute(page, {
+      path: PATH,
+      pattern: PATTERN,
+      loaderData: {
+        scheduleStream: STREAM,
+        note: null,
+        tags: [],
+        allTags: [],
+        publishEntity: null,
+        owner: { ref_id: "1" },
+        accessStatus: anAccessStatus("ScheduleStream:std:s"),
+        ...data,
+      },
+      action: posts.action,
+      phone,
+    });
+    return { posts, ...rendered };
+  }
+
+  it("edits one's own stream, and saves it", async () => {
+    const { posts, user } = show();
+
+    expect(await screen.findByDisplayValue("Personal")).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Sync" })).toBeDisabled();
+    expect(screen.queryByDisplayValue(/calendar.example/u)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({
+        intent: "update",
+        name: "Personal",
+      });
+  });
+
+  it("syncs a stream read from an outside calendar, which it names", async () => {
+    const { posts, user } = show({ scheduleStream: EXTERNAL });
+
+    expect(
+      await screen.findByDisplayValue("https://calendar.example/work.ics"),
+    ).toBeTruthy();
+    expect(screen.getByDisplayValue("Office")).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Sync" }));
+
+    await expect.poll(() => posts.last()).toMatchObject({ intent: "sync" });
+  });
+
+  it("adds a note when there is none", async () => {
+    const { posts, user } = show();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Create Note" }),
+    );
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create-note" });
+  });
+
+  it("shows the note there is, and offers no other", async () => {
+    show({ note: aNote({ owner: "ScheduleStream:std:s" as never }) });
+
+    expect(
+      await screen.findByRole("button", { name: "Create Note" }),
+    ).toBeDisabled();
+  });
+
+  it("shows its tags, one under another on a phone", async () => {
+    show(
+      { tags: [aTag("t1", "Office")], allTags: [aTag("t1", "Office")] },
+      true,
+    );
+
+    expect(await screen.findAllByText("Office")).not.toHaveLength(0);
+  });
+
+  it.each([
+    ["an archived stream", { scheduleStream: { ...STREAM, archived: true } }],
+    ["a stream one may only read", { accessStatus: null }],
+  ])("only shows %s", async (_, data) => {
+    show(data);
+
+    expect(await screen.findByDisplayValue("Personal")).toBeDisabled();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    pattern: PATTERN,
+    notFound: "Could not find stream #s!",
+    error: "There was an error loading stream #s! Please try again!",
   });
 });

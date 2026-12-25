@@ -1,4 +1,4 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   makeApiError,
@@ -6,10 +6,15 @@ import {
 } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { actionArgs } from "@jupiter/core/testing/route-args";
+import { renderRoute } from "@jupiter/core/testing/render";
+import {
+  itExplainsLoadErrors,
+  recordPosts,
+} from "@jupiter/core/testing/route-page";
 import { expectPost } from "@jupiter/core/testing/route-cases";
 import { ScheduleStreamColor } from "@jupiter/webapi-client";
 
-import { action } from "~/routes/app/workspace/calendar/schedule/stream/new-external";
+import * as page from "~/routes/app/workspace/calendar/schedule/stream/new-external";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -25,7 +30,7 @@ const FORM = {
 
 describe("the page that follows an outside calendar", () => {
   it("makes the stream from the calendar's address and opens it", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       form: FORM,
       calls: "schedule.scheduleStreamCreateForExternalIcal",
@@ -46,8 +51,44 @@ describe("the page that follows an outside calendar", () => {
       ),
     );
 
-    expect(await action(actionArgs(PATH, FORM))).toMatchObject({
+    expect(await page.action(actionArgs(PATH, FORM))).toMatchObject({
       theType: "some-error-no-data",
     });
+  });
+});
+
+describe("the new external schedule stream page, shown", () => {
+  const NEW = "/app/workspace/calendar/schedule/stream/new-external";
+
+  it("reads a stream from the iCal link one gives", async () => {
+    const posts = recordPosts();
+    const { user } = renderRoute(page, {
+      path: PATH,
+      pattern: NEW,
+      loaderData: null,
+      action: posts.action,
+    });
+
+    expect(
+      await screen.findByText(/secret address in iCal format/u),
+    ).toBeTruthy();
+    await user.type(
+      screen.getByRole("textbox", { name: "Source iCal URL" }),
+      "https://calendar.example/work.ics",
+    );
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({
+        intent: "create",
+        sourceIcalUrl: "https://calendar.example/work.ics",
+      });
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    pattern: NEW,
+    error: "There was an error creating the schedule stream! Please try again!",
   });
 });

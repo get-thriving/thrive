@@ -1,10 +1,12 @@
-// Schedule streams and events for a test, as the WebAPI sends them (ADR 0027).
+// Schedule streams, events and exports for a test, as the WebAPI sends them (ADR 0027).
 import type {
   EntityId,
   ScheduleEventFullDays,
   ScheduleEventFullDaysName,
   ScheduleEventInDay,
   ScheduleEventInDayName,
+  ScheduleExport,
+  ScheduleExportName,
   ScheduleStreamName,
   ScheduleStreamSummary,
   Timestamp,
@@ -65,6 +67,25 @@ export function anInDayEvent(
     schedule_domain_ref_id: "1",
     schedule_stream_ref_id: "1" as EntityId,
     source: ScheduleStreamSource.USER,
+    ...overrides,
+  };
+}
+
+/** An export of the user's streams 1 and 2, read from a link of its own. */
+export function anExport(
+  refId: string,
+  overrides: Partial<ScheduleExport> = {},
+): ScheduleExport {
+  return {
+    ref_id: refId as EntityId,
+    version: 1,
+    archived: false,
+    created_time: CREATED,
+    last_modified_time: CREATED,
+    name: "Work calendar" as ScheduleExportName,
+    schedule_domain_ref_id: "1",
+    external_id: "f00d",
+    schedule_stream_ref_ids: ["1" as EntityId, "2" as EntityId],
     ...overrides,
   };
 }

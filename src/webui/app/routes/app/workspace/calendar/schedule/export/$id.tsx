@@ -186,9 +186,7 @@ export default function ScheduleExportViewOne() {
 
   const inputsEnabled =
     navigation.state === "idle" && !loaderData.scheduleExport.archived;
-  const externalId =
-    (loaderData.scheduleExport as { external_id?: string }).external_id ?? "";
-  const externalCalendarUrl = `${serviceProperties.webUiUrl}${PUBLIC_SCHEDULE_EXPORT_PATH}/${externalId}`;
+  const externalCalendarUrl = `${serviceProperties.webUiUrl}${PUBLIC_SCHEDULE_EXPORT_PATH}/${loaderData.scheduleExport.external_id}`;
 
   async function copyExternalCalendarUrl() {
     await navigator.clipboard.writeText(externalCalendarUrl);

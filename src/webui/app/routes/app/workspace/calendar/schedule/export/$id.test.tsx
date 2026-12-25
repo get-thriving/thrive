@@ -1,4 +1,4 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   makeApiError,
@@ -6,17 +6,25 @@ import {
 } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "@jupiter/core/testing/route-args";
+import { renderRoute } from "@jupiter/core/testing/render";
+import {
+  itExplainsLoadErrors,
+  recordPosts,
+} from "@jupiter/core/testing/route-page";
 import {
   ARCHIVE_AND_REMOVE_INTENTS,
   expectPost,
   noTagsOrContacts,
 } from "@jupiter/core/testing/route-cases";
 import { NamedEntityTag } from "@jupiter/webapi-client";
-
 import {
-  action,
-  loader,
-} from "~/routes/app/workspace/calendar/schedule/export/$id";
+  anExport,
+  aStream,
+} from "@jupiter/core/apps/schedule/testing/schedule";
+import { aTag } from "@jupiter/core/common/sub/tags/testing/tag";
+import { aNote } from "@jupiter/core/common/sub/notes/testing/note";
+
+import * as page from "~/routes/app/workspace/calendar/schedule/export/$id";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -41,7 +49,7 @@ describe("the schedule export page", () => {
       entries: [{ schedule_stream: { ref_id: "s" } }],
     } as never);
 
-    expect(await loader(loaderArgs(PATH, PARAMS))).toEqual({
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toEqual({
       scheduleExport: { ref_id: "x" },
       note: { ref_id: "n" },
       tags: [{ ref_id: "t" }],
@@ -61,7 +69,7 @@ describe("the schedule export page", () => {
       entries: [],
     } as never);
 
-    await expect(loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
+    await expect(page.loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
   });
@@ -72,7 +80,7 @@ describe("the schedule export page", () => {
   ])(
     "saves the export with streams %j and goes back to the list",
     async (streams, ids) => {
-      await expectPost(action, {
+      await expectPost(page.action, {
         path: PATH,
         params: PARAMS,
         form: { intent: "update", name: "Work", scheduleStreamRefIds: streams },
@@ -88,7 +96,7 @@ describe("the schedule export page", () => {
   );
 
   it("adds a note and stays on the export", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "create-note" },
@@ -101,7 +109,7 @@ describe("the schedule export page", () => {
   it.each(ARCHIVE_AND_REMOVE_INTENTS)(
     "does %s and goes back to the list",
     async (intent, verb) => {
-      await expectPost(action, {
+      await expectPost(page.action, {
         path: PATH,
         params: PARAMS,
         form: { intent },
@@ -118,7 +126,101 @@ describe("the schedule export page", () => {
     );
 
     expect(
-      await action(actionArgs(PATH, { intent: "archive" }, PARAMS)),
+      await page.action(actionArgs(PATH, { intent: "archive" }, PARAMS)),
     ).toMatchObject({ theType: "some-error-no-data" });
+  });
+});
+
+describe("the schedule export page, shown", () => {
+  const PATTERN = "/app/workspace/calendar/schedule/export/:id";
+
+  function show(data: Record<string, unknown> = {}, phone = false) {
+    const posts = recordPosts();
+    const rendered = renderRoute(page, {
+      path: PATH,
+      pattern: PATTERN,
+      loaderData: {
+        scheduleExport: anExport("x"),
+        note: null,
+        tags: [],
+        allTags: [],
+        allScheduleStreams: [aStream("1", "Personal"), aStream("2", "Work")],
+        ...data,
+      },
+      action: posts.action,
+      phone,
+    });
+    return { posts, ...rendered };
+  }
+
+  it("edits the export, and saves it", async () => {
+    const { posts, user } = show();
+
+    expect(await screen.findByDisplayValue("Work calendar")).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({
+        intent: "update",
+        name: "Work calendar",
+        scheduleStreamRefIds: "1,2",
+      });
+  });
+
+  it("gives the link to read the export from, and copies it", async () => {
+    const { user } = show();
+    const url = "FAKE-FAKE/app/public/schedule/export/f00d";
+    expect(await screen.findByDisplayValue(url)).toBeTruthy();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+
+    await user.click(screen.getByRole("button", { name: "Copy" }));
+
+    expect(writeText).toHaveBeenCalledWith(url);
+    expect(
+      await screen.findByRole("button", { name: "Copied" }),
+    ).toBeDisabled();
+  });
+
+  it("adds a note when there is none", async () => {
+    const { posts, user } = show();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Create Note" }),
+    );
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create-note" });
+  });
+
+  it("shows the note there is, and offers no other", async () => {
+    show({ note: aNote({ owner: "ScheduleExport:std:x" as never }) });
+
+    expect(
+      await screen.findByRole("button", { name: "Create Note" }),
+    ).toBeDisabled();
+  });
+
+  it("shows its tags, one under another on a phone", async () => {
+    show(
+      { tags: [aTag("t1", "Office")], allTags: [aTag("t1", "Office")] },
+      true,
+    );
+
+    expect(await screen.findAllByText("Office")).not.toHaveLength(0);
+  });
+
+  it("only shows an archived export", async () => {
+    show({ scheduleExport: anExport("x", { archived: true }) });
+
+    expect(await screen.findByDisplayValue("Work calendar")).toBeDisabled();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    pattern: PATTERN,
+    notFound: "Could not find export #x!",
+    error: "There was an error loading export #x! Please try again!",
   });
 });
