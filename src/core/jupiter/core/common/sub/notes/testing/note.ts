@@ -8,7 +8,9 @@ import type {
   Note,
   Timestamp,
 } from "@jupiter/webapi-client";
-import { ParagraphBlock } from "@jupiter/webapi-client";
+import { NamedEntityTag, ParagraphBlock } from "@jupiter/webapi-client";
+
+import { noteStdOwner } from "#/core/common/sub/notes/note-std-owner";
 
 export function aNote(overrides: Partial<Note> = {}): Note {
   return {
@@ -19,7 +21,7 @@ export function aNote(overrides: Partial<Note> = {}): Note {
     last_modified_time: "2026-01-01T09:00:00Z" as Timestamp,
     name: "Note" as EntityName,
     note_collection_ref_id: "1",
-    owner: "habit:3" as EntityLink,
+    owner: noteStdOwner(NamedEntityTag.HABIT, "3") as EntityLink,
     content: [
       {
         correlation_id: "c1" as CorrelationId,

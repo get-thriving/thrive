@@ -10,16 +10,9 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { PublishPanel } from "#/core/common/sub/publish/components/publish-panel";
+import { aPublishEntity } from "#/core/common/sub/publish/testing/publish-entity";
 import { makeTopLevelInfo } from "#/core/testing/top-level-info";
 import { renderWithProviders } from "#/core/testing/render";
-
-function aPublishEntity(status: PublishEntityStatus): PublishEntity {
-  return {
-    ref_id: "9",
-    external_id: "abc123",
-    status,
-  } as unknown as PublishEntity;
-}
 
 function hidden(name: string): string | null {
   return (
@@ -70,7 +63,9 @@ describe("PublishPanel", () => {
   });
 
   it("shows the public link of what is published, to copy and to view", async () => {
-    const { user } = show(aPublishEntity(PublishEntityStatus.ACTIVE));
+    const { user } = show(
+      aPublishEntity({ status: PublishEntityStatus.ACTIVE }),
+    );
 
     expect(await screen.findByText("active")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Move to Draft" })).toBeTruthy();
@@ -92,7 +87,7 @@ describe("PublishPanel", () => {
   });
 
   it("offers to make a draft active, with nothing to share yet", async () => {
-    show(aPublishEntity(PublishEntityStatus.DRAFT));
+    show(aPublishEntity({ status: PublishEntityStatus.DRAFT }));
 
     expect(
       await screen.findByRole("button", { name: "Move to Active" }),
