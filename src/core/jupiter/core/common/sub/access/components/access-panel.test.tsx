@@ -116,6 +116,14 @@ describe("AccessPanel", () => {
 
     await user.click(await screen.findByRole("button", { name: "Reader" }));
     await screen.findByText("Bob (bob@example.com)");
+    // The grant's buttons are off until its change is saved.
+    await waitUntil(() => server.sent.update.length === 1);
+    await waitUntil(
+      () =>
+        !screen.getByRole<HTMLButtonElement>("button", {
+          name: "Remove access",
+        }).disabled,
+    );
     await user.click(screen.getByRole("button", { name: "Remove access" }));
     await waitUntil(() => server.sent.remove.length === 1);
 
