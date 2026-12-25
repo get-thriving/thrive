@@ -6,23 +6,16 @@ import type {
   ShouldRevalidateFunction,
 } from "react-router";
 import { Outlet } from "react-router";
-import { useContext, useMemo } from "react";
+import { useContext } from "react";
 import { z } from "zod";
+import { SmartListItemStack } from "@jupiter/core/apps/smart_lists/sub/item/component/stack";
+import { smartListItemsWith } from "@jupiter/core/apps/smart_lists/sub/item/shown";
 import { parseParams } from "zodix";
-import Check from "@jupiter/core/infra/component/check";
-import { EntityNameComponent } from "@jupiter/core/common/component/entity-name";
 import { EntityNoNothingCard } from "@jupiter/core/infra/component/entity-no-nothing-card";
-import {
-  EntityCard,
-  EntityLink,
-} from "@jupiter/core/infra/component/entity-card";
-import { EntityStack } from "@jupiter/core/infra/component/entity-stack";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { NestingAwareBlock } from "@jupiter/core/infra/component/layout/nesting-aware-block";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
-import { TagTag } from "@jupiter/core/common/sub/tags/component/tag-tag";
-import { ContactTag } from "@jupiter/core/common/sub/contacts/component/contact-tag";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import {
   FilterManyOptions,
@@ -134,35 +127,14 @@ export default function PublishedSmartList() {
     setFilters,
   ] = useSectionFilters(PANEL_ID, FILTERS);
 
-  const filteredSmartListItems = useMemo(
-    () =>
-      loaderData.smartListItems.filter((item) => {
-        const doneOk =
-          selectedDoneness.length === 0 ||
-          selectedDoneness.includes(item.is_done);
-
-        const tags = loaderData.genericTagsByItemRefId[item.ref_id] ?? [];
-        const tagsOk =
-          selectedTagsRefId.length === 0 ||
-          tags.some((tag) => selectedTagsRefId.includes(tag.ref_id));
-
-        const contacts = loaderData.contactsByItemRefId[item.ref_id] ?? [];
-        const contactsOk =
-          selectedContactsRefId.length === 0 ||
-          contacts.some((contact: Contact) =>
-            selectedContactsRefId.includes(contact.ref_id),
-          );
-
-        return doneOk && tagsOk && contactsOk;
-      }),
-    [
-      loaderData.smartListItems,
-      loaderData.genericTagsByItemRefId,
-      loaderData.contactsByItemRefId,
-      selectedDoneness,
-      selectedTagsRefId,
-      selectedContactsRefId,
-    ],
+  const filteredSmartListItems = smartListItemsWith(
+    loaderData.smartListItems,
+    loaderData,
+    {
+      done: selectedDoneness,
+      tags: selectedTagsRefId,
+      contacts: selectedContactsRefId,
+    },
   );
 
   return (
@@ -222,31 +194,14 @@ export default function PublishedSmartList() {
             />
           )}
 
-          <EntityStack>
-            {filteredSmartListItems.map((item) => (
-              <EntityCard
-                key={`smart-list-item-${item.ref_id}`}
-                entityId={`smart-list-item-${item.ref_id}`}
-              >
-                <EntityLink
-                  to={`/smart-list/${loaderData.externalId}/${item.ref_id}`}
-                >
-                  <EntityNameComponent name={item.name} />
-                  <Check isDone={item.is_done} />
-                  {(loaderData.genericTagsByItemRefId[item.ref_id] ?? []).map(
-                    (tag) => (
-                      <TagTag key={tag.ref_id} tag={tag} />
-                    ),
-                  )}
-                  {(loaderData.contactsByItemRefId[item.ref_id] ?? []).map(
-                    (contact: Contact) => (
-                      <ContactTag key={contact.ref_id} contact={contact} />
-                    ),
-                  )}
-                </EntityLink>
-              </EntityCard>
-            ))}
-          </EntityStack>
+          <SmartListItemStack
+            items={filteredSmartListItems}
+            linkOf={(item) =>
+              `/smart-list/${loaderData.externalId}/${item.ref_id}`
+            }
+            genericTagsByItemRefId={loaderData.genericTagsByItemRefId}
+            contactsByItemRefId={loaderData.contactsByItemRefId}
+          />
         </SectionCard>
       </NestingAwareBlock>
 

@@ -1,13 +1,15 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { AccessLevel } from "@jupiter/webapi-client";
 
 import { apiClient } from "#/core/testing/fake-api-client";
 import { loaderArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { expectPost } from "#/core/testing/route-cases";
-import {
-  action,
-  loader,
-} from "#/core/apps/smart_lists/routes/smart-lists/$id/details";
+import { aSmartList } from "#/core/apps/smart_lists/testing/smart-list";
+import { anAccessStatus } from "#/core/common/sub/access/testing/access-status";
+import * as page from "#/core/apps/smart_lists/routes/smart-lists/$id/details";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -27,7 +29,7 @@ describe("the smart list details", () => {
     } as never);
     apiClient.tags.tagFind.mockResolvedValue({ tags: [] } as never);
 
-    expect(await loader(loaderArgs(PATH, PARAMS))).toMatchObject({
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toMatchObject({
       smartList: { ref_id: "1" },
       tags: [],
       allTags: [],
@@ -36,7 +38,7 @@ describe("the smart list details", () => {
   });
 
   it("saves the name and icon", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "update", name: "Books", icon: "📚" },
@@ -51,7 +53,7 @@ describe("the smart list details", () => {
   });
 
   it("adds a note to the list", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "create-note" },
@@ -62,7 +64,7 @@ describe("the smart list details", () => {
   });
 
   it("archives the list and stays on it", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "archive" },
@@ -73,7 +75,7 @@ describe("the smart list details", () => {
   });
 
   it("removes the list and goes back to the lists", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "remove" },
@@ -81,5 +83,66 @@ describe("the smart list details", () => {
       with: { ref_id: "1" },
       to: "/app/workspace/apps/smart-lists",
     });
+  });
+});
+
+describe("the smart list details, shown", () => {
+  const PATTERN = "/app/workspace/apps/smart-lists/:id/details";
+
+  function show(accessStatus = anAccessStatus("SmartList:1")) {
+    const posts = recordPosts();
+    const rendered = renderRoute(page, {
+      path: PATH,
+      pattern: PATTERN,
+      loaderData: {
+        smartList: aSmartList("1"),
+        note: null,
+        tags: [],
+        allTags: [],
+        owner: { ref_id: "1", name: "Ada" },
+        accessStatus,
+      },
+      action: posts.action,
+    });
+    return { ...rendered, posts };
+  }
+
+  it("saves the smart list's name", async () => {
+    const { user, posts } = show();
+
+    const name = await screen.findByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "Novels");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "update", name: "Novels" });
+  });
+
+  it("adds a note when there is none", async () => {
+    const { user, posts } = show();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Create Note" }),
+    );
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create-note" });
+  });
+
+  it("changes nothing for a reader", async () => {
+    show(anAccessStatus("SmartList:1", AccessLevel.READER));
+
+    expect(await screen.findByLabelText("Name")).toBeDisabled();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    pattern: PATTERN,
+    notFound: "Could not find smart list details for #1!",
+    error:
+      "There was an error loading smart list details for #1! Please try again!",
   });
 });

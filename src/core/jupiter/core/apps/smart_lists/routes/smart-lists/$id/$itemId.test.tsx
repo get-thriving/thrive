@@ -1,18 +1,18 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import {
   expectPost,
   noTagsOrContacts,
   publishPosts,
 } from "#/core/testing/route-cases";
-import {
-  action,
-  loader,
-} from "#/core/apps/smart_lists/routes/smart-lists/$id/$itemId";
+import { aSmartListItem } from "#/core/apps/smart_lists/testing/smart-list-item";
+import * as page from "#/core/apps/smart_lists/routes/smart-lists/$id/$itemId";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -33,7 +33,7 @@ describe("the smart list item page", () => {
       note: { ref_id: "6" },
     } as never);
 
-    expect(await loader(loaderArgs(PATH, PARAMS))).toMatchObject({
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toMatchObject({
       item: { ref_id: "5" },
       note: { ref_id: "6" },
       contacts: [],
@@ -47,7 +47,7 @@ describe("the smart list item page", () => {
   });
 
   it("saves the item and goes back to the list", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "update", name: "Dune", url: "" },
@@ -63,7 +63,7 @@ describe("the smart list item page", () => {
   });
 
   it("adds a note to the item", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "create-note" },
@@ -77,7 +77,7 @@ describe("the smart list item page", () => {
     ["archive", "smartListItemArchive"],
     ["remove", "smartListItemRemove"],
   ])("does %s and goes back to the list", async (intent, method) => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent },
@@ -88,7 +88,7 @@ describe("the smart list item page", () => {
   });
 
   it.each(publishPosts(PATH, PARAMS))("does %s", async (_, post) => {
-    await expectPost(action, post);
+    await expectPost(page.action, post);
   });
 
   it("shows what the WebAPI refused", async () => {
@@ -97,9 +97,59 @@ describe("the smart list item page", () => {
     );
 
     expect(
-      await action(
+      await page.action(
         actionArgs(PATH, { intent: "update", name: "Dune" }, PARAMS),
       ),
     ).toMatchObject({ theType: "some-error-no-data" });
+  });
+});
+
+describe("the smart list item page, shown", () => {
+  const PATTERN = "/app/workspace/apps/smart-lists/:id/:itemId";
+
+  function show(archived = false) {
+    const posts = recordPosts();
+    const rendered = renderRoute(page, {
+      path: PATH,
+      pattern: PATTERN,
+      loaderData: {
+        item: aSmartListItem("5", { archived }),
+        genericTags: [],
+        contacts: [],
+        location: null,
+        allTags: [],
+        allContacts: [],
+        note: null,
+        publishEntity: null,
+      },
+      action: posts.action,
+    });
+    return { ...rendered, posts };
+  }
+
+  it("adds a note when there is none", async () => {
+    const { user, posts } = show();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Create Note" }),
+    );
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create-note" });
+  });
+
+  it("changes nothing of an archived item", async () => {
+    show(true);
+
+    expect(await screen.findByLabelText("Name")).toBeDisabled();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    pattern: PATTERN,
+    notFound: "Could not find item 5 in smart list 1!",
+    error:
+      "There was an error loading item 5 in smart list 1! Please try again!",
   });
 });

@@ -290,8 +290,8 @@ export const ErrorBoundary = makeLeafErrorBoundary(
   ParamsSchema,
   {
     notFound: (params) =>
-      `Could not find smart list item details for #${params.id}!`,
+      `Could not find smart list details for #${params.id}!`,
     error: (params) =>
-      `There was an error loading smart list item details for #${params.id}! Please try again!`,
+      `There was an error loading smart list details for #${params.id}! Please try again!`,
   },
 );
