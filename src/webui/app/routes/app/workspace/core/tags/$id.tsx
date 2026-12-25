@@ -10,7 +10,6 @@ import {
   useActionData,
   useLoaderData,
   useNavigation,
-  useParams,
 } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
@@ -121,7 +120,6 @@ export default function TagDetail() {
   const loaderData = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
-  const { id } = useParams();
   const inputsEnabled = navigation.state === "idle";
 
   const tag = loaderData.tag;
@@ -171,9 +169,6 @@ export default function TagDetail() {
           <FieldError actionResult={actionData} fieldName="/name/value" />
           <FieldError actionResult={actionData} fieldName="/name" />
         </FormControl>
-
-        {/* Helpful for actions coming from EntityPanel dialog as well */}
-        <input name="id" type="hidden" value={id ?? tag.ref_id} />
       </SectionCard>
     </EntityPanel>
   );

@@ -10,7 +10,6 @@ import {
   useActionData,
   useLoaderData,
   useNavigation,
-  useParams,
   useSearchParams,
 } from "react-router";
 import { useContext } from "react";
@@ -158,7 +157,6 @@ export default function LocationDetail() {
   const loaderData = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
-  const { id } = useParams();
   const [searchParams] = useSearchParams();
   const inputsEnabled = navigation.state === "idle";
 
@@ -288,8 +286,6 @@ export default function LocationDetail() {
             />
           </FormControl>
         </Stack>
-
-        <input name="id" type="hidden" value={id ?? location.ref_id} />
       </SectionCard>
 
       <EntityLocationMapSection locations={[location]} />

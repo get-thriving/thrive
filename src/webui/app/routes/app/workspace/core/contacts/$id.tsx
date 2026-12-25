@@ -10,7 +10,6 @@ import {
   useActionData,
   useLoaderData,
   useNavigation,
-  useParams,
 } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
@@ -121,7 +120,6 @@ export default function ContactDetail() {
   const loaderData = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
-  const { id } = useParams();
   const inputsEnabled = navigation.state === "idle";
 
   const contact = loaderData.contact;
@@ -170,9 +168,6 @@ export default function ContactDetail() {
           />
           <FieldError actionResult={actionData} fieldName="/name/value" />
         </FormControl>
-
-        {/* Helpful for actions coming from EntityPanel dialog as well */}
-        <input name="id" type="hidden" value={id ?? contact.ref_id} />
       </SectionCard>
     </EntityPanel>
   );
