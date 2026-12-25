@@ -90,6 +90,22 @@ class Entity(Concept):
         """Assign a ref id to the root."""
         return dataclasses.replace(self, ref_id=ref_id)
 
+    def assign_stored_version(self: _EntityT, version: int) -> _EntityT:
+        """Take the version the store gave the root, as an upsert onto a row does.
+
+        The events recorded so far move along with it, so that they still name the
+        versions of the root they happened at.
+        """
+        shift = version - self.version
+        return dataclasses.replace(
+            self,
+            version=version,
+            events=[
+                dataclasses.replace(event, entity_version=event.entity_version + shift)
+                for event in self.events
+            ],
+        )
+
     def mark_archived(
         self: _EntityT,
         ctx: DomainContext,
@@ -125,26 +141,11 @@ class Entity(Concept):
     @property
     def parent_ref_id(self) -> EntityId:
         """The parent of this entity."""
-        all_fields = dataclasses.fields(self)
-
-        found_cnt = 0
-        found = None
-
-        for field in all_fields:
-            if field.type is not ParentLink:
-                continue
-            found_cnt += 1
-            found = cast(ParentLink, getattr(self, field.name)).ref_id
-
-        if found_cnt == 0:
-            raise Exception(
-                f"Entity {self.__class__} needs to define a ParentLink field"
-            )
-        elif found_cnt >= 2:
-            raise Exception(f"Entity {self.__class__} has more than one ParentLink")
-
-        assert found is not None
-        return found
+        # `@entity` makes sure an entity with a parent has exactly one link to it.
+        for field in dataclasses.fields(self):
+            if field.type is ParentLink:
+                return cast(ParentLink, getattr(self, field.name)).ref_id
+        raise Exception(f"Entity {self.__class__} needs to define a ParentLink field")
 
     def get_archival_reason(
         self, the_type: type[_ArchivalReasonT]
@@ -297,8 +298,6 @@ class EntityLink(Generic[_EntityT]):
                 reified_filters[k] = None
             elif isinstance(v, Value):
                 reified_filters[k] = v
-            elif isinstance(v, EnumValue):
-                reified_filters[k] = v
             elif isinstance(v, IsParentLink):
                 reified_filters[k] = entity.parent_ref_id
             elif isinstance(v, IsRefId):
@@ -449,6 +448,10 @@ def update_entity_action(f: _UpdateEventT) -> _UpdateEventT:  # type: ignore
     def wrapper(self: Entity, ctx: DomainContext, *args: tuple[Any, ...], **kwargs: dict[str, Any]) -> Entity:  # type: ignore
         """The wrapper."""
         new_entity = f(self, ctx, *args, **kwargs)
+        if new_entity is self:
+            # Nothing changed, so there is no new version, and nothing happened
+            # to the entity to record.
+            return new_entity
         new_entity.events.append(
             _make_event_from_frame_args(
                 f,
@@ -469,7 +472,7 @@ def update_entity_action(f: _UpdateEventT) -> _UpdateEventT:  # type: ignore
 class RootEntity(Entity):
     """An entity without any parent."""
 
-    # example: workspace, user
+    # example: an account, a user
 
 
 @dataclass(frozen=True)
@@ -509,6 +512,17 @@ class CrownEntity(AboveGroundEntity):
 
     name: EntityName
 
+    @classmethod
+    def nested_under(cls) -> str | None:
+        """The field with the id of the entity of this type that this one is in.
+
+        Some crown entities make a tree among their own kind, like folders in
+        folders, besides the tree of parents every entity is in. Those name
+        the field that holds the id of the one they are in, or None at the top,
+        and removing one removes the ones in it first, the deepest first.
+        """
+        return None
+
 
 @dataclass(frozen=True)
 class BranchEntity(CrownEntity):
@@ -542,12 +556,9 @@ def _check_entity_has_parent_field(cls: type[_EntityT]) -> None:
     has_parent_type_name = hasattr(cls, "__parent_type_name__")
 
     if issubclass(cls, RootEntity):
+        # `@entity("X")` refuses a root, so a root has no parent type name.
         if found_cnt > 0:
             raise Exception(f"Entity {cls} has a ParentLink but is a RootEntity")
-        if has_parent_type_name:
-            raise Exception(
-                f"Entity {cls} is a RootEntity but was given a parent type name"
-            )
     else:
         if found_cnt == 0:
             raise Exception(f"Entity {cls} needs to define a ParentLink field")

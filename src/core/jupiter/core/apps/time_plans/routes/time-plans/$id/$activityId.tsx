@@ -156,7 +156,10 @@ import {
 } from "#/core/apps/time_plans/store/view";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "#/core/infra/top-level-context";
+import {
+  type TopLevelInfo,
+  TopLevelInfoContext,
+} from "#/core/infra/top-level-context";
 import { accessStatusAllowsWriterOrAbove } from "#/core/common/sub/access/access-level";
 import { handleLoaderApiError } from "#/core/infra/errors.server";
 import {
@@ -400,66 +403,47 @@ export default function TimePlanActivity() {
   // kept until the panel loads them itself.
   const { runForResult: runCreateNote } = useTimePlanMutation(CREATE_NOTE);
   const [createdNotes, setCreatedNotes] = useState<Record<string, Note>>({});
-  const targetBigPlanNote =
-    loaderData.targetBigPlanInfo?.note ??
-    (loaderData.targetBigPlan
-      ? createdNotes[
-          createdNoteKey(
-            NamedEntityTag.BIG_PLAN,
-            loaderData.targetBigPlan.ref_id,
-          )
-        ]
+  // A target's note, or the one just made here, until the panel loads it.
+  const noteOf = (
+    info: { note?: Note | null } | null | undefined,
+    target: { ref_id: string } | null | undefined,
+    ownerTag: NamedEntityTag,
+  ): Note | null =>
+    info?.note ??
+    (target
+      ? createdNotes[createdNoteKey(ownerTag, target.ref_id)]
       : undefined) ??
     null;
-  const targetTodoTaskNote =
-    loaderData.targetTodoTaskInfo?.note ??
-    (loaderData.targetTodoTask
-      ? createdNotes[
-          createdNoteKey(
-            NamedEntityTag.TODO_TASK,
-            loaderData.targetTodoTask.ref_id,
-          )
-        ]
-      : undefined) ??
-    null;
-  const targetHabitNote =
-    loaderData.targetHabitInfo?.note ??
-    (loaderData.targetHabit
-      ? createdNotes[
-          createdNoteKey(NamedEntityTag.HABIT, loaderData.targetHabit.ref_id)
-        ]
-      : undefined) ??
-    null;
-  const targetHabitStackNote =
-    loaderData.targetHabitStackInfo?.note ??
-    (loaderData.targetHabitStack
-      ? createdNotes[
-          createdNoteKey(
-            NamedEntityTag.HABIT_STACK,
-            loaderData.targetHabitStack.ref_id,
-          )
-        ]
-      : undefined) ??
-    null;
-  const targetChoreStackNote =
-    loaderData.targetChoreStackInfo?.note ??
-    (loaderData.targetChoreStack
-      ? createdNotes[
-          createdNoteKey(
-            NamedEntityTag.CHORE_STACK,
-            loaderData.targetChoreStack.ref_id,
-          )
-        ]
-      : undefined) ??
-    null;
-  const targetChoreNote =
-    loaderData.targetChoreInfo?.note ??
-    (loaderData.targetChore
-      ? createdNotes[
-          createdNoteKey(NamedEntityTag.CHORE, loaderData.targetChore.ref_id)
-        ]
-      : undefined) ??
-    null;
+  const targetBigPlanNote = noteOf(
+    loaderData.targetBigPlanInfo,
+    loaderData.targetBigPlan,
+    NamedEntityTag.BIG_PLAN,
+  );
+  const targetTodoTaskNote = noteOf(
+    loaderData.targetTodoTaskInfo,
+    loaderData.targetTodoTask,
+    NamedEntityTag.TODO_TASK,
+  );
+  const targetHabitNote = noteOf(
+    loaderData.targetHabitInfo,
+    loaderData.targetHabit,
+    NamedEntityTag.HABIT,
+  );
+  const targetHabitStackNote = noteOf(
+    loaderData.targetHabitStackInfo,
+    loaderData.targetHabitStack,
+    NamedEntityTag.HABIT_STACK,
+  );
+  const targetChoreStackNote = noteOf(
+    loaderData.targetChoreStackInfo,
+    loaderData.targetChoreStack,
+    NamedEntityTag.CHORE_STACK,
+  );
+  const targetChoreNote = noteOf(
+    loaderData.targetChoreInfo,
+    loaderData.targetChore,
+    NamedEntityTag.CHORE,
+  );
   const targetInboxTask = loaderData.targetInboxTask;
   const targetTodoTask = loaderData.targetTodoTask;
   const targetTodoInboxTask = loaderData.targetTodoTaskInfo?.inbox_task ?? null;
@@ -536,28 +520,25 @@ export default function TimePlanActivity() {
       }
     }
     const modifiedTime = () => new Date().toISOString();
-    handlers["target-habit-update"] = (formData) => {
-      const args = updateHabitArgsFromForm(
-        formData,
-        modifiedTime(),
-        "targetHabit",
-      );
-      const changesGeneration =
-        targetHabit !== null &&
-        targetHabit !== undefined &&
-        habitEditChangesGeneration(targetHabit, args);
-      void runUpdateHabit(args).then((result) => {
-        if (result !== null && changesGeneration) {
-          offerRegen("habit", args.refId, args.name);
-        }
-      });
-      navigate(timePlanLocation);
-    };
-    handlers["target-habit-gen"] = () => {
-      if (targetHabit) {
+    if (targetHabit) {
+      handlers["target-habit-update"] = (formData) => {
+        const args = updateHabitArgsFromForm(
+          formData,
+          modifiedTime(),
+          "targetHabit",
+        );
+        const changesGeneration = habitEditChangesGeneration(targetHabit, args);
+        void runUpdateHabit(args).then((result) => {
+          if (result !== null && changesGeneration) {
+            offerRegen("habit", args.refId, args.name);
+          }
+        });
+        navigate(timePlanLocation);
+      };
+      handlers["target-habit-gen"] = () => {
         void regen("habit", targetHabit.ref_id);
-      }
-    };
+      };
+    }
     handlers["target-habit-stack-update"] = (formData) => {
       runUpdateHabitStack(
         updateHabitStackArgsFromForm(
@@ -568,28 +549,25 @@ export default function TimePlanActivity() {
       );
       navigate(timePlanLocation);
     };
-    handlers["target-chore-update"] = (formData) => {
-      const args = updateChoreArgsFromForm(
-        formData,
-        modifiedTime(),
-        "targetChore",
-      );
-      const changesGeneration =
-        targetChore !== null &&
-        targetChore !== undefined &&
-        choreEditChangesGeneration(targetChore, args);
-      void runUpdateChore(args).then((result) => {
-        if (result !== null && changesGeneration) {
-          offerRegen("chore", args.refId, args.name);
-        }
-      });
-      navigate(timePlanLocation);
-    };
-    handlers["target-chore-gen"] = () => {
-      if (targetChore) {
+    if (targetChore) {
+      handlers["target-chore-update"] = (formData) => {
+        const args = updateChoreArgsFromForm(
+          formData,
+          modifiedTime(),
+          "targetChore",
+        );
+        const changesGeneration = choreEditChangesGeneration(targetChore, args);
+        void runUpdateChore(args).then((result) => {
+          if (result !== null && changesGeneration) {
+            offerRegen("chore", args.refId, args.name);
+          }
+        });
+        navigate(timePlanLocation);
+      };
+      handlers["target-chore-gen"] = () => {
         void regen("chore", targetChore.ref_id);
-      }
-    };
+      };
+    }
     handlers["target-chore-stack-update"] = (formData) => {
       runUpdateChoreStack(
         updateChoreStackArgsFromForm(
@@ -724,14 +702,14 @@ export default function TimePlanActivity() {
     loaderData.targetHabitStackInfo?.habits ?? [],
   );
   const sortedStackInboxTasks = sortInboxTasksNaturally(
-    loaderData.stackInboxTasks ?? [],
+    loaderData.stackInboxTasks,
     { dueDateAscending: false },
   );
   const sortedStackChores = sortChoresNaturally(
     loaderData.targetChoreStackInfo?.chores ?? [],
   );
   const sortedChoreStackInboxTasks = sortInboxTasksNaturally(
-    loaderData.choreStackInboxTasks ?? [],
+    loaderData.choreStackInboxTasks,
     { dueDateAscending: false },
   );
   const stackMoreInfoByRefId: { [key: string]: InboxTaskParent } = {};
@@ -742,7 +720,7 @@ export default function TimePlanActivity() {
         habit,
       ]),
     );
-    for (const inboxTask of loaderData.stackInboxTasks ?? []) {
+    for (const inboxTask of loaderData.stackInboxTasks) {
       const habit = stackHabitsByRefId.get(
         entityLinkRefIdFromWire(inboxTask.owner),
       );
@@ -764,7 +742,7 @@ export default function TimePlanActivity() {
         chore,
       ]),
     );
-    for (const inboxTask of loaderData.choreStackInboxTasks ?? []) {
+    for (const inboxTask of loaderData.choreStackInboxTasks) {
       const chore = stackChoresByRefId.get(
         entityLinkRefIdFromWire(inboxTask.owner),
       );
@@ -777,6 +755,10 @@ export default function TimePlanActivity() {
     }
   }
 
+  const markCardDone = (it: InboxTask) => markCard(it, InboxTaskStatus.DONE);
+  const markCardNotDone = (it: InboxTask) =>
+    markCard(it, InboxTaskStatus.NOT_DONE);
+
   function markCard(it: InboxTask, status: InboxTaskStatus) {
     runUpdateInboxTaskStatus({
       refId: it.ref_id,
@@ -786,73 +768,26 @@ export default function TimePlanActivity() {
     });
   }
 
-  function handleHabitCardMarkDone(it: InboxTask) {
-    markCard(it, InboxTaskStatus.DONE);
-  }
-
-  function handleChoreCardMarkDone(it: InboxTask) {
-    markCard(it, InboxTaskStatus.DONE);
-  }
-
-  function handleBigPlanCardMarkDone(it: InboxTask) {
-    markCard(it, InboxTaskStatus.DONE);
-  }
-
-  function handleBigPlanCardMarkNotDone(it: InboxTask) {
-    markCard(it, InboxTaskStatus.NOT_DONE);
-  }
-
-  function handleHabitCardMarkNotDone(it: InboxTask) {
-    markCard(it, InboxTaskStatus.NOT_DONE);
-  }
-
-  function handleChoreCardMarkNotDone(it: InboxTask) {
-    markCard(it, InboxTaskStatus.NOT_DONE);
-  }
-
-  const activityTimeEventBlocks = [
-    ...(loaderData.activityTimeEventBlocks || []),
+  // A stack's time events are its own and those of its members' activities.
+  const memberActivities = [
+    ...(loaderData.targetHabitStack && loaderData.targetHabitStackInfo
+      ? habitActivitiesForStackMembers(
+          parentLoaderData.activities,
+          loaderData.targetHabitStackInfo.habits,
+        )
+      : []),
+    ...(loaderData.targetChoreStack && loaderData.targetChoreStackInfo
+      ? choreActivitiesForStackMembers(
+          parentLoaderData.activities,
+          loaderData.targetChoreStackInfo.chores,
+        )
+      : []),
   ];
-  if (loaderData.targetHabitStack && loaderData.targetHabitStackInfo) {
-    const memberActivities = habitActivitiesForStackMembers(
-      parentLoaderData.activities ?? [],
-      loaderData.targetHabitStackInfo.habits,
-    );
-    const memberActivityRefIds = new Set(
-      memberActivities.map((activity) => activity.ref_id),
-    );
-    for (const block of parentLoaderData.activityTimeEventBlocks ?? []) {
-      const { refId } = parseEntityLinkStd(block.owner);
-      if (
-        memberActivityRefIds.has(refId) &&
-        !activityTimeEventBlocks.some(
-          (existing) => existing.ref_id === block.ref_id,
-        )
-      ) {
-        activityTimeEventBlocks.push(block);
-      }
-    }
-  }
-  if (loaderData.targetChoreStack && loaderData.targetChoreStackInfo) {
-    const memberActivities = choreActivitiesForStackMembers(
-      parentLoaderData.activities ?? [],
-      loaderData.targetChoreStackInfo.chores,
-    );
-    const memberActivityRefIds = new Set(
-      memberActivities.map((activity) => activity.ref_id),
-    );
-    for (const block of parentLoaderData.activityTimeEventBlocks ?? []) {
-      const { refId } = parseEntityLinkStd(block.owner);
-      if (
-        memberActivityRefIds.has(refId) &&
-        !activityTimeEventBlocks.some(
-          (existing) => existing.ref_id === block.ref_id,
-        )
-      ) {
-        activityTimeEventBlocks.push(block);
-      }
-    }
-  }
+  const activityTimeEventBlocks = withMemberBlocks(
+    loaderData.activityTimeEventBlocks,
+    memberActivities,
+    parentLoaderData.activityTimeEventBlocks,
+  );
   const activityTimeEventEntries = activityTimeEventBlocks.map((block) => ({
     time_event_in_tz: timeEventInDayBlockToTimezone(
       block,
@@ -994,9 +929,9 @@ export default function TimePlanActivity() {
               allGoals={loaderData.allGoals ?? []}
               allMilestones={loaderData.allMilestones ?? []}
               allBigPlans={loaderData.allBigPlans ?? []}
-              allTags={loaderData.allTags ?? []}
+              allTags={loaderData.allTags}
               tags={loaderData.targetBigPlanInfo.tags}
-              allContacts={loaderData.allContacts ?? []}
+              allContacts={loaderData.allContacts}
               contacts={loaderData.targetBigPlanInfo.contacts}
               location={loaderData.targetBigPlanInfo.location ?? null}
               inputsEnabled={
@@ -1008,35 +943,14 @@ export default function TimePlanActivity() {
               actionData={actionData}
             />
 
-            <StrataSection
+            <TargetNoteSection
               id="target-big-plan-note-section"
-              items={targetBigPlanNote ? 1 : 0}
-              title="Note"
-              actions={
-                <SectionActions
-                  id="target-big-plan-note"
-                  topLevelInfo={topLevelInfo}
-                  inputsEnabled={inputsEnabled}
-                  actions={[
-                    ActionSingle({
-                      text: "Create",
-                      value: "target-big-plan-create-note",
-                      highlight: false,
-                      disabled:
-                        targetBigPlanNote !== null &&
-                        targetBigPlanNote !== undefined,
-                    }),
-                  ]}
-                />
-              }
-            >
-              {targetBigPlanNote && (
-                <EntityNoteEditor
-                  initialNote={targetBigPlanNote}
-                  inputsEnabled={inputsEnabled}
-                />
-              )}
-            </StrataSection>
+              actionsId="target-big-plan-note"
+              createIntent="target-big-plan-create-note"
+              note={targetBigPlanNote}
+              topLevelInfo={topLevelInfo}
+              inputsEnabled={inputsEnabled}
+            />
 
             <StrataSection
               items={sortedBigPlanInboxTasks.length}
@@ -1092,8 +1006,8 @@ export default function TimePlanActivity() {
                     showHandleMarkNotDone: true,
                   }}
                   inboxTasks={sortedBigPlanInboxTasks}
-                  onCardMarkDone={handleBigPlanCardMarkDone}
-                  onCardMarkNotDone={handleBigPlanCardMarkNotDone}
+                  onCardMarkDone={markCardDone}
+                  onCardMarkNotDone={markCardNotDone}
                 />
               )}
             </StrataSection>
@@ -1121,9 +1035,9 @@ export default function TimePlanActivity() {
               aspect={loaderData.targetTodoTaskInfo.aspect}
               chapter={loaderData.targetTodoTaskInfo.chapter}
               goal={loaderData.targetTodoTaskInfo.goal}
-              allTags={loaderData.allTags ?? []}
+              allTags={loaderData.allTags}
               tags={loaderData.targetTodoTaskInfo.tags}
-              allContacts={loaderData.allContacts ?? []}
+              allContacts={loaderData.allContacts}
               contacts={loaderData.targetTodoTaskInfo.contacts}
               location={loaderData.targetTodoTaskInfo.location ?? null}
               inputsEnabled={
@@ -1135,35 +1049,14 @@ export default function TimePlanActivity() {
               actionData={actionData}
             />
 
-            <StrataSection
+            <TargetNoteSection
               id="target-todo-note-section"
-              items={targetTodoTaskNote ? 1 : 0}
-              title="Note"
-              actions={
-                <SectionActions
-                  id="target-todo-task-note"
-                  topLevelInfo={topLevelInfo}
-                  inputsEnabled={inputsEnabled}
-                  actions={[
-                    ActionSingle({
-                      text: "Create",
-                      value: "target-todo-task-create-note",
-                      highlight: false,
-                      disabled:
-                        targetTodoTaskNote !== null &&
-                        targetTodoTaskNote !== undefined,
-                    }),
-                  ]}
-                />
-              }
-            >
-              {targetTodoTaskNote && (
-                <EntityNoteEditor
-                  initialNote={targetTodoTaskNote}
-                  inputsEnabled={inputsEnabled}
-                />
-              )}
-            </StrataSection>
+              actionsId="target-todo-task-note"
+              createIntent="target-todo-task-create-note"
+              note={targetTodoTaskNote}
+              topLevelInfo={topLevelInfo}
+              inputsEnabled={inputsEnabled}
+            />
           </>
         )}
 
@@ -1186,9 +1079,9 @@ export default function TimePlanActivity() {
               allChapters={loaderData.allChapters ?? []}
               allGoals={loaderData.allGoals ?? []}
               allMilestones={loaderData.allMilestones ?? []}
-              allTags={loaderData.allTags ?? []}
+              allTags={loaderData.allTags}
               tags={loaderData.targetHabitInfo.tags}
-              allContacts={loaderData.allContacts ?? []}
+              allContacts={loaderData.allContacts}
               contacts={loaderData.targetHabitInfo.contacts}
               location={loaderData.targetHabitInfo.location ?? null}
               inputsEnabled={inputsEnabled && !loaderData.targetHabit.archived}
@@ -1201,35 +1094,14 @@ export default function TimePlanActivity() {
               actionData={actionData}
             />
 
-            <StrataSection
+            <TargetNoteSection
               id="target-habit-note-section"
-              items={targetHabitNote ? 1 : 0}
-              title="Note"
-              actions={
-                <SectionActions
-                  id="target-habit-note"
-                  topLevelInfo={topLevelInfo}
-                  inputsEnabled={inputsEnabled}
-                  actions={[
-                    ActionSingle({
-                      text: "Create",
-                      value: "target-habit-create-note",
-                      highlight: false,
-                      disabled:
-                        targetHabitNote !== null &&
-                        targetHabitNote !== undefined,
-                    }),
-                  ]}
-                />
-              }
-            >
-              {targetHabitNote && (
-                <EntityNoteEditor
-                  initialNote={targetHabitNote}
-                  inputsEnabled={inputsEnabled}
-                />
-              )}
-            </StrataSection>
+              actionsId="target-habit-note"
+              createIntent="target-habit-create-note"
+              note={targetHabitNote}
+              topLevelInfo={topLevelInfo}
+              inputsEnabled={inputsEnabled}
+            />
 
             <StrataSection
               items={sortedHabitInboxTasks.length}
@@ -1273,8 +1145,8 @@ export default function TimePlanActivity() {
                   inputsEnabled={inputsEnabled}
                   inboxTasks={sortedHabitInboxTasks}
                   moreInfoByRefId={habitMoreInfoByRefId}
-                  onCardMarkDone={handleHabitCardMarkDone}
-                  onCardMarkNotDone={handleHabitCardMarkNotDone}
+                  onCardMarkDone={markCardDone}
+                  onCardMarkNotDone={markCardNotDone}
                 />
               )}
             </StrataSection>
@@ -1301,9 +1173,9 @@ export default function TimePlanActivity() {
               allMilestones={loaderData.allMilestones ?? []}
               allHabits={loaderData.allHabits}
               habits={loaderData.targetHabitStackInfo.habits}
-              allTags={loaderData.allTags ?? []}
+              allTags={loaderData.allTags}
               tags={loaderData.targetHabitStackInfo.tags}
-              allContacts={loaderData.allContacts ?? []}
+              allContacts={loaderData.allContacts}
               contacts={loaderData.targetHabitStackInfo.contacts}
               location={loaderData.targetHabitStackInfo.location ?? null}
               inputsEnabled={
@@ -1340,35 +1212,14 @@ export default function TimePlanActivity() {
               </EntityStack>
             </StrataSection>
 
-            <StrataSection
+            <TargetNoteSection
               id="target-habit-stack-note-section"
-              items={targetHabitStackNote ? 1 : 0}
-              title="Note"
-              actions={
-                <SectionActions
-                  id="target-habit-stack-note"
-                  topLevelInfo={topLevelInfo}
-                  inputsEnabled={inputsEnabled}
-                  actions={[
-                    ActionSingle({
-                      text: "Create",
-                      value: "target-habit-stack-create-note",
-                      highlight: false,
-                      disabled:
-                        targetHabitStackNote !== null &&
-                        targetHabitStackNote !== undefined,
-                    }),
-                  ]}
-                />
-              }
-            >
-              {targetHabitStackNote && (
-                <EntityNoteEditor
-                  initialNote={targetHabitStackNote}
-                  inputsEnabled={inputsEnabled}
-                />
-              )}
-            </StrataSection>
+              actionsId="target-habit-stack-note"
+              createIntent="target-habit-stack-create-note"
+              note={targetHabitStackNote}
+              topLevelInfo={topLevelInfo}
+              inputsEnabled={inputsEnabled}
+            />
 
             <StrataSection
               items={sortedStackInboxTasks.length}
@@ -1388,8 +1239,8 @@ export default function TimePlanActivity() {
                   inputsEnabled={inputsEnabled}
                   inboxTasks={sortedStackInboxTasks}
                   moreInfoByRefId={stackMoreInfoByRefId}
-                  onCardMarkDone={handleHabitCardMarkDone}
-                  onCardMarkNotDone={handleHabitCardMarkNotDone}
+                  onCardMarkDone={markCardDone}
+                  onCardMarkNotDone={markCardNotDone}
                 />
               )}
             </StrataSection>
@@ -1416,9 +1267,9 @@ export default function TimePlanActivity() {
               allMilestones={loaderData.allMilestones ?? []}
               allChores={loaderData.allChores}
               chores={loaderData.targetChoreStackInfo.chores}
-              allTags={loaderData.allTags ?? []}
+              allTags={loaderData.allTags}
               tags={loaderData.targetChoreStackInfo.tags}
-              allContacts={loaderData.allContacts ?? []}
+              allContacts={loaderData.allContacts}
               contacts={loaderData.targetChoreStackInfo.contacts}
               location={loaderData.targetChoreStackInfo.location ?? null}
               inputsEnabled={
@@ -1455,35 +1306,14 @@ export default function TimePlanActivity() {
               </EntityStack>
             </StrataSection>
 
-            <StrataSection
+            <TargetNoteSection
               id="target-chore-stack-note-section"
-              items={targetChoreStackNote ? 1 : 0}
-              title="Note"
-              actions={
-                <SectionActions
-                  id="target-chore-stack-note"
-                  topLevelInfo={topLevelInfo}
-                  inputsEnabled={inputsEnabled}
-                  actions={[
-                    ActionSingle({
-                      text: "Create",
-                      value: "target-chore-stack-create-note",
-                      highlight: false,
-                      disabled:
-                        targetChoreStackNote !== null &&
-                        targetChoreStackNote !== undefined,
-                    }),
-                  ]}
-                />
-              }
-            >
-              {targetChoreStackNote && (
-                <EntityNoteEditor
-                  initialNote={targetChoreStackNote}
-                  inputsEnabled={inputsEnabled}
-                />
-              )}
-            </StrataSection>
+              actionsId="target-chore-stack-note"
+              createIntent="target-chore-stack-create-note"
+              note={targetChoreStackNote}
+              topLevelInfo={topLevelInfo}
+              inputsEnabled={inputsEnabled}
+            />
 
             <StrataSection
               items={sortedChoreStackInboxTasks.length}
@@ -1503,8 +1333,8 @@ export default function TimePlanActivity() {
                   inputsEnabled={inputsEnabled}
                   inboxTasks={sortedChoreStackInboxTasks}
                   moreInfoByRefId={choreStackMoreInfoByRefId}
-                  onCardMarkDone={handleChoreCardMarkDone}
-                  onCardMarkNotDone={handleChoreCardMarkNotDone}
+                  onCardMarkDone={markCardDone}
+                  onCardMarkNotDone={markCardNotDone}
                 />
               )}
             </StrataSection>
@@ -1530,9 +1360,9 @@ export default function TimePlanActivity() {
               allChapters={loaderData.allChapters ?? []}
               allGoals={loaderData.allGoals ?? []}
               allMilestones={loaderData.allMilestones ?? []}
-              allTags={loaderData.allTags ?? []}
+              allTags={loaderData.allTags}
               tags={loaderData.targetChoreInfo.tags}
-              allContacts={loaderData.allContacts ?? []}
+              allContacts={loaderData.allContacts}
               contacts={loaderData.targetChoreInfo.contacts}
               location={loaderData.targetChoreInfo.location ?? null}
               inputsEnabled={inputsEnabled && !loaderData.targetChore.archived}
@@ -1545,35 +1375,14 @@ export default function TimePlanActivity() {
               actionData={actionData}
             />
 
-            <StrataSection
+            <TargetNoteSection
               id="target-chore-note-section"
-              items={targetChoreNote ? 1 : 0}
-              title="Note"
-              actions={
-                <SectionActions
-                  id="target-chore-note"
-                  topLevelInfo={topLevelInfo}
-                  inputsEnabled={inputsEnabled}
-                  actions={[
-                    ActionSingle({
-                      text: "Create",
-                      value: "target-chore-create-note",
-                      highlight: false,
-                      disabled:
-                        targetChoreNote !== null &&
-                        targetChoreNote !== undefined,
-                    }),
-                  ]}
-                />
-              }
-            >
-              {targetChoreNote && (
-                <EntityNoteEditor
-                  initialNote={targetChoreNote}
-                  inputsEnabled={inputsEnabled}
-                />
-              )}
-            </StrataSection>
+              actionsId="target-chore-note"
+              createIntent="target-chore-create-note"
+              note={targetChoreNote}
+              topLevelInfo={topLevelInfo}
+              inputsEnabled={inputsEnabled}
+            />
 
             <StrataSection
               items={sortedChoreInboxTasks.length}
@@ -1616,8 +1425,8 @@ export default function TimePlanActivity() {
                   }}
                   inputsEnabled={inputsEnabled}
                   inboxTasks={sortedChoreInboxTasks}
-                  onCardMarkDone={handleChoreCardMarkDone}
-                  onCardMarkNotDone={handleChoreCardMarkNotDone}
+                  onCardMarkDone={markCardDone}
+                  onCardMarkNotDone={markCardNotDone}
                 />
               )}
             </StrataSection>
@@ -1659,6 +1468,71 @@ export default function TimePlanActivity() {
         />
       )}
     </EntityPanel>
+  );
+}
+
+/**
+ * The time events of an activity, and those of the activities of the members
+ * of the stack it is for, each once.
+ */
+function withMemberBlocks(
+  own: TimeEventInDayBlock[],
+  memberActivities: TimePlanActivity[],
+  planBlocks: TimeEventInDayBlock[],
+): TimeEventInDayBlock[] {
+  const memberActivityRefIds = new Set(
+    memberActivities.map((activity) => activity.ref_id),
+  );
+  const blocks = [...own];
+  for (const block of planBlocks) {
+    const { refId } = parseEntityLinkStd(block.owner);
+    if (
+      memberActivityRefIds.has(refId) &&
+      !blocks.some((existing) => existing.ref_id === block.ref_id)
+    ) {
+      blocks.push(block);
+    }
+  }
+  return blocks;
+}
+
+/** The note of what an activity is for, with a button to make one. */
+function TargetNoteSection(props: {
+  id: string;
+  actionsId: string;
+  createIntent: string;
+  note: Note | null;
+  topLevelInfo: TopLevelInfo;
+  inputsEnabled: boolean;
+}) {
+  return (
+    <StrataSection
+      id={props.id}
+      items={props.note ? 1 : 0}
+      title="Note"
+      actions={
+        <SectionActions
+          id={props.actionsId}
+          topLevelInfo={props.topLevelInfo}
+          inputsEnabled={props.inputsEnabled}
+          actions={[
+            ActionSingle({
+              text: "Create",
+              value: props.createIntent,
+              highlight: false,
+              disabled: props.note !== null,
+            }),
+          ]}
+        />
+      }
+    >
+      {props.note && (
+        <EntityNoteEditor
+          initialNote={props.note}
+          inputsEnabled={props.inputsEnabled}
+        />
+      )}
+    </StrataSection>
   );
 }
 

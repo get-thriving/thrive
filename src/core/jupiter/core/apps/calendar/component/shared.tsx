@@ -289,7 +289,7 @@ export function ViewAsCalendarEmptyCell(
     <Box
       sx={{
         minWidth: `${calendarTimeColumnsWidthRem(props.additionalTimezones)}rem`,
-        dispaly: "flex",
+        display: "flex",
         flexDirection: "column",
       }}
     >
@@ -828,12 +828,8 @@ export function ViewAsCalendarTimeEventInDayColumn(
     .diff(DateTime.fromISO(`${props.today}T00:00`, { zone: props.timezone }))
     .as("minutes");
 
-  function createNewFromDoubleClick(event: React.MouseEvent) {
-    if (wholeColumnRef.current === null) {
-      return;
-    }
-
-    const columnRect = wholeColumnRef.current.getBoundingClientRect();
+  function createNewFromDoubleClick(event: React.MouseEvent<HTMLElement>) {
+    const columnRect = event.currentTarget.getBoundingClientRect();
     const offsetY = event.clientY - columnRect.top;
     const minutes = calendarPxHeightToMinutes(
       offsetY,
@@ -843,44 +839,24 @@ export function ViewAsCalendarTimeEventInDayColumn(
     const newQuery = new URLSearchParams(query);
     newQuery.set("sourceStartDate", time.toFormat("yyyy-MM-dd"));
     newQuery.set("sourceStartTimeInDay", time.toFormat("HH:mm"));
-    if (timePlanPathIsAddingTimeEvent(location.pathname)) {
-      navigate(`${location.pathname}?${newQuery}`, {
-        replace: true,
-      });
-    } else if (
-      location.pathname === `/app/workspace/calendar/schedule/event-in-day/new`
-    ) {
-      navigate(
-        `/app/workspace/calendar/schedule/event-in-day/new?${newQuery}`,
-        {
-          replace: true,
-        },
-      );
-    } else if (
+    // A new event, or one being edited, takes the time where it is; from
+    // anywhere else a double click starts a new event.
+    if (
+      timePlanPathIsAddingTimeEvent(location.pathname) ||
       location.pathname.startsWith(
-        `/app/workspace/calendar/schedule/event-in-day/`,
+        "/app/workspace/calendar/schedule/event-in-day/",
+      ) ||
+      location.pathname.startsWith(
+        "/app/workspace/calendar/time-event/in-day-block/",
       )
     ) {
-      navigate(`${location.pathname}?${newQuery}`, {
-        replace: true,
-      });
-    } else if (
-      location.pathname.startsWith(
-        `/app/workspace/calendar/time-event/in-day-block/`,
-      )
-    ) {
-      navigate(`${location.pathname}?${newQuery}`, {
-        replace: true,
-      });
-    } else {
-      const newEventPath = calendarNavigation.newInDayEventPath(newQuery);
-      if (newEventPath === undefined) {
-        return;
-      }
+      navigate(`${location.pathname}?${newQuery}`, { replace: true });
+      return;
+    }
 
-      navigate(newEventPath, {
-        replace: true,
-      });
+    const newEventPath = calendarNavigation.newInDayEventPath(newQuery);
+    if (newEventPath !== undefined) {
+      navigate(newEventPath, { replace: true });
     }
   }
 
@@ -1316,7 +1292,6 @@ function ViewAsCalendarTimeEventInDayCellContent(
         titleWithTags(scheduleEntry.event.name, scheduleEntry.tags),
         CALENDAR_EVENT_NAME_FONT_PX,
         containerWidth,
-        minutesSinceStartOfDay,
         scheduleEntry.time_event.duration_mins,
       );
 
@@ -1405,7 +1380,6 @@ function ViewAsCalendarTimeEventInDayCellContent(
         nameWithStatus,
         CALENDAR_EVENT_NAME_FONT_PX,
         containerWidth,
-        minutesSinceStartOfDay,
         props.entry.time_event_in_tz.duration_mins,
       );
 
@@ -1492,7 +1466,6 @@ function ViewAsCalendarTimeEventInDayCellContent(
         nameWithStatus,
         CALENDAR_EVENT_NAME_FONT_PX,
         containerWidth,
-        minutesSinceStartOfDay,
         props.entry.time_event_in_tz.duration_mins,
       );
 
@@ -1576,7 +1549,6 @@ function ViewAsCalendarTimeEventInDayCellContent(
         nameWithStatus,
         CALENDAR_EVENT_NAME_FONT_PX,
         containerWidth,
-        minutesSinceStartOfDay,
         props.entry.time_event_in_tz.duration_mins,
       );
 
@@ -1660,7 +1632,6 @@ function ViewAsCalendarTimeEventInDayCellContent(
         nameWithStatus,
         CALENDAR_EVENT_NAME_FONT_PX,
         containerWidth,
-        minutesSinceStartOfDay,
         props.entry.time_event_in_tz.duration_mins,
       );
 
@@ -1744,7 +1715,6 @@ function ViewAsCalendarTimeEventInDayCellContent(
         nameWithStatus,
         CALENDAR_EVENT_NAME_FONT_PX,
         containerWidth,
-        minutesSinceStartOfDay,
         props.entry.time_event_in_tz.duration_mins,
       );
 

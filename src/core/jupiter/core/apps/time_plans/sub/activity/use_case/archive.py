@@ -9,8 +9,7 @@ from jupiter.core.apps.habits.sub.stack.root import HabitStack
 from jupiter.core.apps.time_plans.sub.activity.root import TimePlanActivity
 from jupiter.core.apps.todo.root import TodoTask
 from jupiter.core.archival_reason import JupiterArchivalReason
-from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
-from jupiter.core.common.sub.inbox_tasks.root import InboxTaskRepository
+from jupiter.core.common.sub.inbox_tasks.root import InboxTask, InboxTaskRepository
 from jupiter.core.config import (
     JupiterLoggedInMutationContext,
 )
@@ -19,9 +18,9 @@ from jupiter.core.crown_entity_support import (
     JupiterArchiveCrownEntityUseCase,
 )
 from jupiter.core.features import WorkspaceFeature
-from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
+from jupiter.framework.entity import CrownEntity
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.use_case import (
@@ -68,284 +67,78 @@ class TimePlanActivityArchiveUseCase(
     ) -> TimePlanActivityArchiveResult:
         """Execute the command's action."""
         archived_ref_ids: list[EntityId] = []
-        workspace = context.workspace
         activity = await self.load_entity(
             uow, context.user.ref_id, TimePlanActivity, args.ref_id
         )
 
-        if activity.is_target_big_plan:
-            await self.check_entity(
-                uow, context.user.ref_id, BigPlan, activity.target.ref_id
+        async def archive(ref_id: EntityId) -> None:
+            await generic_crown_archiver(
+                context.domain_context,
+                uow,
+                progress_reporter,
+                TimePlanActivity,
+                ref_id,
+                JupiterArchivalReason.USER,
             )
-            await uow.get_for(InboxTaskCollection).load_by_parent(workspace.ref_id)
+            archived_ref_ids.append(ref_id)
+
+        async def activities_in_the_plan(
+            targets: list[EntityLink],
+        ) -> list[TimePlanActivity]:
+            return await self.find_all_generic(
+                uow,
+                context.user.ref_id,
+                TimePlanActivity,
+                parent_ref_id=activity.parent_ref_id,
+                allow_archived=False,
+                target=targets,
+            )
+
+        async def archive_the_activities_of_the_tasks_of(owner: EntityLink) -> None:
             inbox_tasks = await uow.get(
                 InboxTaskRepository
-            ).find_all_for_owner_created_desc(
-                allow_archived=True,
-                owner=EntityLink.std(
-                    NamedEntityTag.BIG_PLAN.value, activity.target.ref_id
-                ),
-            )
-            if len(inbox_tasks) > 0:
-                inbox_task_activities = await self.find_all_generic(
-                    uow,
-                    context.user.ref_id,
-                    TimePlanActivity,
-                    parent_ref_id=activity.parent_ref_id,
-                    allow_archived=False,
-                    target=[
-                        EntityLink.std("InboxTask", it.ref_id) for it in inbox_tasks
-                    ],
-                )
-                for inbox_task_activity in inbox_task_activities:
-                    await generic_crown_archiver(
-                        context.domain_context,
-                        uow,
-                        progress_reporter,
-                        TimePlanActivity,
-                        inbox_task_activity.ref_id,
-                        JupiterArchivalReason.USER,
-                    )
-                    archived_ref_ids.append(inbox_task_activity.ref_id)
+            ).find_all_for_owner_created_desc(allow_archived=True, owner=owner)
+            for task_activity in await activities_in_the_plan(
+                [EntityLink.std(InboxTask.__name__, it.ref_id) for it in inbox_tasks]
+            ):
+                await archive(task_activity.ref_id)
 
-        if activity.is_target_todo_task:
-            await self.check_entity(
-                uow, context.user.ref_id, TodoTask, activity.target.ref_id
-            )
-            await uow.get_for(InboxTaskCollection).load_by_parent(workspace.ref_id)
-            inbox_tasks = await uow.get(
-                InboxTaskRepository
-            ).find_all_for_owner_created_desc(
-                allow_archived=True,
-                owner=EntityLink.std(
-                    NamedEntityTag.TODO_TASK.value, activity.target.ref_id
-                ),
-            )
-            if len(inbox_tasks) > 0:
-                inbox_task_activities = await self.find_all_generic(
-                    uow,
-                    context.user.ref_id,
-                    TimePlanActivity,
-                    parent_ref_id=activity.parent_ref_id,
-                    allow_archived=False,
-                    target=[
-                        EntityLink.std("InboxTask", it.ref_id) for it in inbox_tasks
-                    ],
+        # The activities in the plan of the tasks of what it is for go with it.
+        owners: list[tuple[bool, type[CrownEntity]]] = [
+            (activity.is_target_big_plan, BigPlan),
+            (activity.is_target_todo_task, TodoTask),
+            (activity.is_target_habit, Habit),
+            (activity.is_target_chore, Chore),
+        ]
+        for is_target, owner_class in owners:
+            if is_target:
+                await self.check_entity(
+                    uow, context.user.ref_id, owner_class, activity.target.ref_id
                 )
-                for inbox_task_activity in inbox_task_activities:
-                    await generic_crown_archiver(
-                        context.domain_context,
-                        uow,
-                        progress_reporter,
-                        TimePlanActivity,
-                        inbox_task_activity.ref_id,
-                        JupiterArchivalReason.USER,
-                    )
-                    archived_ref_ids.append(inbox_task_activity.ref_id)
+                await archive_the_activities_of_the_tasks_of(activity.target)
 
-        if activity.is_target_habit:
-            await self.check_entity(
-                uow, context.user.ref_id, Habit, activity.target.ref_id
-            )
-            await uow.get_for(InboxTaskCollection).load_by_parent(workspace.ref_id)
-            inbox_tasks = await uow.get(
-                InboxTaskRepository
-            ).find_all_for_owner_created_desc(
-                allow_archived=True,
-                owner=EntityLink.std(
-                    NamedEntityTag.HABIT.value, activity.target.ref_id
-                ),
-            )
-            if len(inbox_tasks) > 0:
-                inbox_task_activities = await self.find_all_generic(
-                    uow,
-                    context.user.ref_id,
-                    TimePlanActivity,
-                    parent_ref_id=activity.parent_ref_id,
-                    allow_archived=False,
-                    target=[
-                        EntityLink.std("InboxTask", it.ref_id) for it in inbox_tasks
-                    ],
+        # And so do those of the members of a stack, with those of their tasks.
+        stacks: list[tuple[bool, type[CrownEntity], type[Habit | Chore]]] = [
+            (activity.is_target_habit_stack, HabitStack, Habit),
+            (activity.is_target_chore_stack, ChoreStack, Chore),
+        ]
+        for is_target, stack_class, member_class in stacks:
+            if is_target:
+                await self.check_entity(
+                    uow, context.user.ref_id, stack_class, activity.target.ref_id
                 )
-                for inbox_task_activity in inbox_task_activities:
-                    await generic_crown_archiver(
-                        context.domain_context,
-                        uow,
-                        progress_reporter,
-                        TimePlanActivity,
-                        inbox_task_activity.ref_id,
-                        JupiterArchivalReason.USER,
-                    )
-                    archived_ref_ids.append(inbox_task_activity.ref_id)
-
-        if activity.is_target_habit_stack:
-            await self.check_entity(
-                uow, context.user.ref_id, HabitStack, activity.target.ref_id
-            )
-            member_habits = await uow.get_for(Habit).find_all_generic(
-                parent_ref_id=None,
-                allow_archived=True,
-                stack_ref_id=activity.target.ref_id,
-            )
-            if len(member_habits) > 0:
-                habit_activities = await self.find_all_generic(
-                    uow,
-                    context.user.ref_id,
-                    TimePlanActivity,
-                    parent_ref_id=activity.parent_ref_id,
-                    allow_archived=False,
-                    target=[
-                        EntityLink.std(NamedEntityTag.HABIT.value, habit.ref_id)
-                        for habit in member_habits
-                    ],
+                members = await uow.get_for(member_class).find_all_generic(
+                    parent_ref_id=None,
+                    allow_archived=True,
+                    stack_ref_id=activity.target.ref_id,
                 )
-                for habit_activity in habit_activities:
-                    inbox_tasks = await uow.get(
-                        InboxTaskRepository
-                    ).find_all_for_owner_created_desc(
-                        allow_archived=True,
-                        owner=EntityLink.std(
-                            NamedEntityTag.HABIT.value, habit_activity.target.ref_id
-                        ),
-                    )
-                    if len(inbox_tasks) > 0:
-                        inbox_task_activities = await self.find_all_generic(
-                            uow,
-                            context.user.ref_id,
-                            TimePlanActivity,
-                            parent_ref_id=activity.parent_ref_id,
-                            allow_archived=False,
-                            target=[
-                                EntityLink.std("InboxTask", it.ref_id)
-                                for it in inbox_tasks
-                            ],
-                        )
-                        for inbox_task_activity in inbox_task_activities:
-                            await generic_crown_archiver(
-                                context.domain_context,
-                                uow,
-                                progress_reporter,
-                                TimePlanActivity,
-                                inbox_task_activity.ref_id,
-                                JupiterArchivalReason.USER,
-                            )
-                            archived_ref_ids.append(inbox_task_activity.ref_id)
-                    await generic_crown_archiver(
-                        context.domain_context,
-                        uow,
-                        progress_reporter,
-                        TimePlanActivity,
-                        habit_activity.ref_id,
-                        JupiterArchivalReason.USER,
-                    )
-                    archived_ref_ids.append(habit_activity.ref_id)
+                for member_activity in await activities_in_the_plan(
+                    [EntityLink.std(member_class.__name__, m.ref_id) for m in members]
+                ):
+                    await archive_the_activities_of_the_tasks_of(member_activity.target)
+                    await archive(member_activity.ref_id)
 
-        if activity.is_target_chore_stack:
-            await self.check_entity(
-                uow, context.user.ref_id, ChoreStack, activity.target.ref_id
-            )
-            member_chores = await uow.get_for(Chore).find_all_generic(
-                parent_ref_id=None,
-                allow_archived=True,
-                stack_ref_id=activity.target.ref_id,
-            )
-            if len(member_chores) > 0:
-                chore_activities = await self.find_all_generic(
-                    uow,
-                    context.user.ref_id,
-                    TimePlanActivity,
-                    parent_ref_id=activity.parent_ref_id,
-                    allow_archived=False,
-                    target=[
-                        EntityLink.std(NamedEntityTag.CHORE.value, chore.ref_id)
-                        for chore in member_chores
-                    ],
-                )
-                for chore_activity in chore_activities:
-                    inbox_tasks = await uow.get(
-                        InboxTaskRepository
-                    ).find_all_for_owner_created_desc(
-                        allow_archived=True,
-                        owner=EntityLink.std(
-                            NamedEntityTag.CHORE.value, chore_activity.target.ref_id
-                        ),
-                    )
-                    if len(inbox_tasks) > 0:
-                        inbox_task_activities = await self.find_all_generic(
-                            uow,
-                            context.user.ref_id,
-                            TimePlanActivity,
-                            parent_ref_id=activity.parent_ref_id,
-                            allow_archived=False,
-                            target=[
-                                EntityLink.std("InboxTask", it.ref_id)
-                                for it in inbox_tasks
-                            ],
-                        )
-                        for inbox_task_activity in inbox_task_activities:
-                            await generic_crown_archiver(
-                                context.domain_context,
-                                uow,
-                                progress_reporter,
-                                TimePlanActivity,
-                                inbox_task_activity.ref_id,
-                                JupiterArchivalReason.USER,
-                            )
-                            archived_ref_ids.append(inbox_task_activity.ref_id)
-                    await generic_crown_archiver(
-                        context.domain_context,
-                        uow,
-                        progress_reporter,
-                        TimePlanActivity,
-                        chore_activity.ref_id,
-                        JupiterArchivalReason.USER,
-                    )
-                    archived_ref_ids.append(chore_activity.ref_id)
-
-        if activity.is_target_chore:
-            await self.check_entity(
-                uow, context.user.ref_id, Chore, activity.target.ref_id
-            )
-            await uow.get_for(InboxTaskCollection).load_by_parent(workspace.ref_id)
-            inbox_tasks = await uow.get(
-                InboxTaskRepository
-            ).find_all_for_owner_created_desc(
-                allow_archived=True,
-                owner=EntityLink.std(
-                    NamedEntityTag.CHORE.value, activity.target.ref_id
-                ),
-            )
-            if len(inbox_tasks) > 0:
-                inbox_task_activities = await self.find_all_generic(
-                    uow,
-                    context.user.ref_id,
-                    TimePlanActivity,
-                    parent_ref_id=activity.parent_ref_id,
-                    allow_archived=False,
-                    target=[
-                        EntityLink.std("InboxTask", it.ref_id) for it in inbox_tasks
-                    ],
-                )
-                for inbox_task_activity in inbox_task_activities:
-                    await generic_crown_archiver(
-                        context.domain_context,
-                        uow,
-                        progress_reporter,
-                        TimePlanActivity,
-                        inbox_task_activity.ref_id,
-                        JupiterArchivalReason.USER,
-                    )
-                    archived_ref_ids.append(inbox_task_activity.ref_id)
-
-        await generic_crown_archiver(
-            context.domain_context,
-            uow,
-            progress_reporter,
-            TimePlanActivity,
-            args.ref_id,
-            JupiterArchivalReason.USER,
-        )
-        archived_ref_ids.append(args.ref_id)
+        await archive(args.ref_id)
         return TimePlanActivityArchiveResult(
             archived_time_plan_activities=[
                 await uow.get_for(TimePlanActivity).load_by_id(

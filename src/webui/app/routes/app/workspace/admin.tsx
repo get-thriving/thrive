@@ -68,5 +68,6 @@ export default function Admin() {
 }
 
 export const ErrorBoundary = makeTrunkErrorBoundary("/app/workspace", {
+  notFound: () => `The admin pages are only for the admins of this instance!`,
   error: () => `There was an error loading the admin pages! Please try again!`,
 });

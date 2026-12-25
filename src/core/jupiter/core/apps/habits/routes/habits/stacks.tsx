@@ -104,10 +104,7 @@ export default function HabitStacks() {
         )}
         <EntityStack>
           {sortedStacks.map((stack) => {
-            const entry = entriesByRefId.get(stack.ref_id);
-            if (!entry) {
-              return null;
-            }
+            const entry = entriesByRefId.get(stack.ref_id)!;
             return (
               <EntityCard
                 key={`habit-stack-${stack.ref_id}`}

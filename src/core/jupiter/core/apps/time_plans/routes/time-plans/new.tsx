@@ -1,4 +1,10 @@
-import type { TimePlanQuestion } from "@jupiter/webapi-client";
+import type {
+  AspectSummary,
+  ChapterSummary,
+  GoalSummary,
+  MilestoneSummary,
+  TimePlanQuestion,
+} from "@jupiter/webapi-client";
 import { RecurringTaskPeriod, WorkspaceFeature } from "@jupiter/webapi-client";
 import {
   FormControl,
@@ -23,7 +29,7 @@ import { useContext, useMemo, useState } from "react";
 import { z } from "zod";
 import { CheckboxAsString, parseForm, parseQuery } from "zodix";
 
-import { sortQuestionsByOrder } from "#/core/apps/time_plans/sub/question/root";
+import { sortQuestionsByOrder } from "#/core/common/question-order";
 import { EntityNameComponent } from "#/core/common/component/entity-name";
 import { PeriodSelect } from "#/core/common/component/period-select";
 import { EntityCard, EntityLink } from "#/core/infra/component/entity-card";
@@ -40,6 +46,7 @@ import {
   SectionCard,
 } from "#/core/infra/component/section-card";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
+import { toggled } from "#/core/infra/toggled";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import { AspectMultiSelect } from "#/core/apps/life_plan/sub/aspects/component/multi-select";
@@ -65,7 +72,7 @@ import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 const ParamsSchema = z.object({});
 
 const QuerySchema = z.object({
-  initialToday: z.string().optional(),
+  initialRightNow: z.string().optional(),
   initialPeriod: z.nativeEnum(RecurringTaskPeriod).optional(),
 });
 
@@ -80,6 +87,20 @@ const CreateFormSchema = z.object({
   includeAspects: CheckboxAsString,
   includeGoals: CheckboxAsString,
 });
+
+/** The questions asked of a plan of the period, in the order set for it. */
+function questionsOfPeriod(
+  loaded: {
+    questions: Array<TimePlanQuestion>;
+    orderOfQuestions: Record<string, Array<string>>;
+  },
+  period: RecurringTaskPeriod,
+): Array<TimePlanQuestion> {
+  return sortQuestionsByOrder(
+    loaded.questions.filter((question) => question.period === period),
+    loaded.orderOfQuestions[period] ?? [],
+  );
+}
 
 export const handle = {
   displayType: DisplayType.LEAF,
@@ -105,10 +126,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
     ]);
   return {
     lifePlan: summaryResponse.life_plan ?? undefined,
-    allAspects: summaryResponse.aspects,
-    allChapters: summaryResponse.chapters,
-    allGoals: summaryResponse.goals,
-    allMilestones: summaryResponse.milestones,
+    // Asked for above, so they are there with the life plan on, the only
+    // time the page shows them.
+    allAspects: summaryResponse.aspects as Array<AspectSummary>,
+    allChapters: summaryResponse.chapters as Array<ChapterSummary>,
+    allGoals: summaryResponse.goals as Array<GoalSummary>,
+    allMilestones: summaryResponse.milestones as Array<MilestoneSummary>,
     questions: questionsResponse.questions as Array<TimePlanQuestion>,
     orderOfQuestions: questionsResponse.order_of_questions,
     includeAspectsInNote: settingsResponse.include_aspects_in_note,
@@ -156,17 +179,13 @@ export default function NewTimePlan() {
   const inputsEnabled = navigation.state === "idle";
 
   const query = parseQuery(queryRaw, QuerySchema);
-  const initialToday = query.initialToday || topLevelInfo.today;
+  const initialRightNow = query.initialRightNow || topLevelInfo.today;
   const initialPeriod = query.initialPeriod || RecurringTaskPeriod.WEEKLY;
   const [period, setPeriod] = useState<RecurringTaskPeriod>(initialPeriod);
 
   const questionsForPeriod = useMemo(
-    () =>
-      sortQuestionsByOrder(
-        loaderData.questions.filter((question) => question.period === period),
-        loaderData.orderOfQuestions[period] ?? [],
-      ),
-    [loaderData.orderOfQuestions, loaderData.questions, period],
+    () => questionsOfPeriod(loaderData, period),
+    [loaderData, period],
   );
   const [selectedQuestionRefIds, setSelectedQuestionRefIds] = useState<
     Set<string>
@@ -176,7 +195,7 @@ export default function NewTimePlan() {
     <EntityPanel
       kind="leaf"
       key="time-plans/new"
-      fakeKey={`time-plans-${initialToday}-${initialPeriod}/new`}
+      fakeKey={`time-plans-${initialRightNow}-${initialPeriod}/new`}
       returnLocation="/app/workspace/apps/time-plans"
       inputsEnabled={inputsEnabled}
     >
@@ -207,17 +226,23 @@ export default function NewTimePlan() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="rightNow" shrink margin="dense">
+          <InputLabel
+            htmlFor="rightNow-input"
+            id="rightNow"
+            shrink
+            margin="dense"
+          >
             The Date
           </InputLabel>
           <OutlinedInput
+            id="rightNow-input"
             type="date"
             notched
-            label="rightNow"
+            label="The Date"
             name="rightNow"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
-            defaultValue={initialToday}
+            defaultValue={initialRightNow}
           />
 
           <FieldError actionResult={actionData} fieldName="/rightNow" />
@@ -232,19 +257,16 @@ export default function NewTimePlan() {
             inputsEnabled={inputsEnabled}
             value={period}
             onChange={(newPeriod) => {
-              if (newPeriod !== "none" && !Array.isArray(newPeriod)) {
-                setPeriod(newPeriod);
-                setSelectedQuestionRefIds(
-                  new Set(
-                    sortQuestionsByOrder(
-                      loaderData.questions.filter(
-                        (question) => question.period === newPeriod,
-                      ),
-                      loaderData.orderOfQuestions[newPeriod] ?? [],
-                    ).map((question) => question.ref_id),
+              // The select picks one period, and never none.
+              const picked = newPeriod as RecurringTaskPeriod;
+              setPeriod(picked);
+              setSelectedQuestionRefIds(
+                new Set(
+                  questionsOfPeriod(loaderData, picked).map(
+                    (question) => question.ref_id,
                   ),
-                );
-              }
+                ),
+              );
             }}
           />
           <FieldError actionResult={actionData} fieldName="/period" />
@@ -265,17 +287,11 @@ export default function NewTimePlan() {
                   entityId={`time-plan-new-question-${question.ref_id}`}
                   allowSelect
                   selected={selectedQuestionRefIds.has(question.ref_id)}
-                  onClick={() => {
-                    setSelectedQuestionRefIds((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(question.ref_id)) {
-                        next.delete(question.ref_id);
-                      } else {
-                        next.add(question.ref_id);
-                      }
-                      return next;
-                    });
-                  }}
+                  onClick={() =>
+                    setSelectedQuestionRefIds((prev) =>
+                      toggled(prev, question.ref_id),
+                    )
+                  }
                 >
                   <EntityLink
                     to={`/app/workspace/apps/time-plans/questions/${question.ref_id}`}
@@ -305,7 +321,7 @@ export default function NewTimePlan() {
                   label="Aspect"
                   inputsEnabled={inputsEnabled}
                   disabled={false}
-                  allAspects={loaderData.allAspects ?? []}
+                  allAspects={loaderData.allAspects}
                   maxSelections={
                     loaderData.lifePlan.time_plan_max_life_plan_links
                   }
@@ -323,15 +339,15 @@ export default function NewTimePlan() {
                   label="Chapter"
                   inputsEnabled={inputsEnabled}
                   disabled={false}
-                  allChapters={loaderData.allChapters ?? []}
+                  allChapters={loaderData.allChapters}
                   maxSelections={
                     loaderData.lifePlan.time_plan_max_life_plan_links
                   }
                   defaultValue={undefined}
                   birthday={lifePlanBirthdayDate(loaderData.lifePlan)}
                   today={aDateToDate(topLevelInfo.today)}
-                  allMilestones={loaderData.allMilestones ?? []}
-                  allAspects={loaderData.allAspects ?? []}
+                  allMilestones={loaderData.allMilestones}
+                  allAspects={loaderData.allAspects}
                 />
                 <FieldError
                   actionResult={actionData}
@@ -345,7 +361,7 @@ export default function NewTimePlan() {
                   label="Goal"
                   inputsEnabled={inputsEnabled}
                   disabled={false}
-                  allGoals={loaderData.allGoals ?? []}
+                  allGoals={loaderData.allGoals}
                   maxSelections={
                     loaderData.lifePlan.time_plan_max_life_plan_links
                   }

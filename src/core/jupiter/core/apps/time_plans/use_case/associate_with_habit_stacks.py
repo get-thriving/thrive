@@ -110,8 +110,8 @@ class TimePlanAssociateWithHabitStacksUseCase(
         )
         habits_by_stack_ref_id: dict[EntityId, list[Habit]] = {}
         for habit in member_habits:
-            if habit.stack_ref_id is None:
-                continue
+            # Found by their stack, so they have one.
+            assert habit.stack_ref_id is not None
             habits_by_stack_ref_id.setdefault(habit.stack_ref_id, []).append(habit)
 
         new_time_plan_activities = []

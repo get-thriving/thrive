@@ -85,17 +85,21 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     const parentDirAccessible =
       dirLoad.dir.parent_dir_ref_id == null ||
       dirLoad.parent_dir_access_status != null;
-    if (
-      dirLoad.parent_dir != null &&
-      !allDirsByRefId.has(dirLoad.parent_dir.ref_id)
-    ) {
-      allDirsByRefId.set(dirLoad.parent_dir.ref_id, {
-        ...dirLoad.parent_dir,
-        name: parentDirAccessible
-          ? dirLoad.parent_dir.name
-          : "Folder (no access)",
-        parent_dir_ref_id: null,
-      });
+    // The parent comes back only when it can be read. One out of reach is
+    // shown by its id alone, so the current parent still has its option.
+    const parentDirRefId = dirLoad.dir.parent_dir_ref_id;
+    if (parentDirRefId != null && !allDirsByRefId.has(parentDirRefId)) {
+      allDirsByRefId.set(
+        parentDirRefId,
+        dirLoad.parent_dir != null
+          ? { ...dirLoad.parent_dir, parent_dir_ref_id: null }
+          : {
+              ...dirLoad.dir,
+              ref_id: parentDirRefId,
+              name: "Folder (no access)",
+              parent_dir_ref_id: null,
+            },
+      );
     }
 
     return {
@@ -150,9 +154,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/apps/docs/${dirId}`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -221,16 +222,24 @@ export default function DirFolderSettings() {
             </Typography>
           )}
           <FormControl fullWidth>
-            <InputLabel id="docs-dir-settings-name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="docs-dir-settings-name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="Name"
               name="name"
               defaultValue={loaderData.dir.name}
               readOnly={!inputsEnabled || isRoot}
+              disabled={!inputsEnabled || isRoot}
               inputProps={{
                 "aria-labelledby": "docs-dir-settings-name",
               }}
             />
+            {(!inputsEnabled || isRoot) && (
+              // A disabled box is not sent, and the save needs the name.
+              <input type="hidden" name="name" value={loaderData.dir.name} />
+            )}
             <FieldError actionResult={actionData} fieldName="/name" />
           </FormControl>
 

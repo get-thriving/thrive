@@ -228,9 +228,6 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
           `/app/workspace/calendar/schedule/event-full-days/${id}?${url.searchParams}`,
         );
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -329,7 +326,7 @@ export default function ScheduleEventFullDaysViewOne() {
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  "/app/workspace/calendar",
+  (_params, searchParams) => calendarLeafReturnLocation(searchParams),
   ParamsSchema,
   {
     notFound: (params) =>

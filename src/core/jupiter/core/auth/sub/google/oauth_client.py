@@ -2,10 +2,14 @@
 
 from typing import Final, cast
 
-import httpx
+import httpx2
 import jwt
 from authlib.integrations.base_client.errors import OAuthError
 from authlib.integrations.httpx_client import AsyncOAuth2Client
+from jupiter.core.auth.oauth_redirect_state_signature import (
+    sign_oauth_redirect_state,
+    verified_oauth_redirect_state,
+)
 from jupiter.core.auth.sub.google.google_auth_code import GoogleAuthCode
 from jupiter.core.auth.sub.google.google_oauth_redirect_state import (
     GoogleOauthRedirectState,
@@ -58,8 +62,9 @@ class GoogleOauthClient:
         client_secret: str,
         refresh_token_encryption_key: str,
         realm_codec_registry: RealmCodecRegistry,
+        transport: httpx2.AsyncBaseTransport | None = None,
     ) -> None:
-        """Initialize the oauth client."""
+        """Initialize the oauth client; the ``transport`` is for tests."""
         self._client_id = client_id
         self._client_secret = client_secret
         self._refresh_token_encryption_key = refresh_token_encryption_key
@@ -67,6 +72,7 @@ class GoogleOauthClient:
         self._client = AsyncOAuth2Client(
             client_id=self._client_id,
             client_secret=self._client_secret,
+            transport=transport,
         )
 
     def get_authorisation_url(
@@ -76,7 +82,7 @@ class GoogleOauthClient:
         callback_failure_url: SystemUrl,
     ) -> tuple[URL, str]:
         """Get the authorisation url and OAuth state."""
-        state = cast(
+        payload = cast(
             str,
             self._realm_codec_registry.get_encoder(
                 GoogleOauthRedirectState, WebRealm
@@ -87,6 +93,7 @@ class GoogleOauthClient:
                 )
             ),
         )
+        state = sign_oauth_redirect_state(payload, self._redirect_state_secret())
         authorisation_url, _ = self._client.create_authorization_url(
             _GOOGLE_AUTHORISATION_URL,
             scope="openid email profile",
@@ -96,6 +103,27 @@ class GoogleOauthClient:
             state=state,
         )
         return URL(authorisation_url), state
+
+    def check_redirect_state(self, state: str) -> GoogleOauthRedirectState:
+        """The redirect state, if this deployment's Google client signed it.
+
+        The ready route follows the callbacks in it, so a state someone wrote
+        themselves would send the user's code wherever they wanted. ADR 0028.
+        """
+        payload = verified_oauth_redirect_state(state, self._redirect_state_secret())
+        if payload is None:
+            raise InputValidationError("The Google sign in state is not ours")
+        try:
+            return self._realm_codec_registry.get_decoder(
+                GoogleOauthRedirectState, WebRealm
+            ).decode(payload)
+        except RealmDecodingError as err:
+            raise InputValidationError("The Google sign in state is invalid") from err
+
+    def _redirect_state_secret(self) -> str:
+        # Every deployment that sends sign ins through the hosted ready route
+        # shares this Google client, so they share its secret too.
+        return self._client_secret
 
     async def get_user_info(
         self,
@@ -168,7 +196,7 @@ class GoogleOauthClient:
 
     async def close(self) -> None:
         """Close the underlying HTTP client."""
-        await cast(httpx.AsyncClient, self._client).aclose()
+        await cast(httpx2.AsyncClient, self._client).aclose()
 
     async def _exchange_refresh_token(
         self, refresh_token: GoogleRefreshTokenPlain
@@ -198,16 +226,17 @@ class GoogleOauthClient:
         self, access_token: GoogleAuthCode
     ) -> GoogleUserInfo:
         """Fetch OpenID userinfo for an access token."""
-        async with httpx.AsyncClient() as http:
-            resp = await http.get(
-                _GOOGLE_USERINFO_URL,
-                headers={"Authorization": f"Bearer {access_token.code_raw}"},
+        resp = await self._client.request(
+            "GET",
+            _GOOGLE_USERINFO_URL,
+            headers={"Authorization": f"Bearer {access_token.code_raw}"},
+            withhold_token=True,
+        )
+        if resp.status_code != 200:
+            raise InputValidationError(
+                f"Google userinfo request failed with status {resp.status_code}"
             )
-            if resp.status_code != 200:
-                raise InputValidationError(
-                    f"Google userinfo request failed with status {resp.status_code}"
-                )
-            profile = resp.json()
+        profile = resp.json()
 
         try:
             claims = self._realm_codec_registry.get_decoder(

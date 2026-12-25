@@ -7,7 +7,6 @@ import {
   InboxTask,
   InboxTaskStatus,
   Eisen,
-  TodoTask,
   TodoTaskFindResultEntry,
   DocsHelpSubject,
 } from "@jupiter/webapi-client";
@@ -87,6 +86,7 @@ import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
+import { passesFilter } from "#/core/infra/section-filters";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 import { strataTrunkLabel } from "#/core/infra/strata/strata-trunk-label";
 
@@ -192,12 +192,7 @@ export default function Todos() {
   const entries = loaderData.entries as Array<TodoTaskFindResultEntry>;
 
   function matchesSelectedContacts(entry: TodoTaskFindResultEntry): boolean {
-    return (
-      selectedContactsRefId.length === 0 ||
-      entry.contacts?.some((contact: Contact) =>
-        selectedContactsRefId.includes(contact.ref_id),
-      )
-    );
+    return passesFilter(selectedContactsRefId, entry.contacts);
   }
 
   const filteredEntries = entries.filter(matchesSelectedContacts);
@@ -205,9 +200,9 @@ export default function Todos() {
     loaderData.archivedEntries as Array<TodoTaskFindResultEntry>
   ).filter(matchesSelectedContacts);
 
-  const sortedTodoTasks: Array<TodoTask> = [...filteredEntries]
-    .sort((a, b) => a.todo_task.name.localeCompare(b.todo_task.name))
-    .map((e) => e.todo_task);
+  const sortedEntries = [...filteredEntries].sort((a, b) =>
+    a.todo_task.name.localeCompare(b.todo_task.name),
+  );
 
   const todoInboxEntries = filteredEntries.filter(
     (entry) => entry.inbox_task !== undefined && entry.inbox_task !== null,
@@ -221,12 +216,7 @@ export default function Todos() {
   for (const entry of todoInboxEntries) {
     const inboxTask = entry.inbox_task as InboxTask;
     inboxTasksByRefId[inboxTask.ref_id] = inboxTask;
-    moreInfoByRefId[inboxTask.ref_id] = {
-      todoTask: entry.todo_task,
-      owner: entry.owner,
-      accessStatus: entry.access_status,
-      location: entry.location ?? undefined,
-    };
+    moreInfoByRefId[inboxTask.ref_id] = parentOf(entry);
   }
 
   const archivedInboxTasks = filteredArchivedEntries.map(
@@ -236,30 +226,31 @@ export default function Todos() {
     ...moreInfoByRefId,
   };
   for (const entry of filteredArchivedEntries) {
-    boardMoreInfoByRefId[(entry.inbox_task as InboxTask).ref_id] = {
-      todoTask: entry.todo_task,
-      owner: entry.owner,
-      accessStatus: entry.access_status,
-      location: entry.location ?? undefined,
-    };
+    boardMoreInfoByRefId[(entry.inbox_task as InboxTask).ref_id] =
+      parentOf(entry);
+  }
+
+  function showMoved(refId: string, status: InboxTaskStatus, eisen?: Eisen) {
+    setOptimisticUpdates((oldOptimisticUpdates) => ({
+      ...oldOptimisticUpdates,
+      [refId]: { status, eisen },
+    }));
+  }
+
+  function postMove(fields: Record<string, string>) {
+    kanbanBoardMoveFetcher.submit(fields, {
+      method: "post",
+      action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
+    });
   }
 
   function handleBoardMove(it: InboxTask, status: InboxTaskStatus) {
-    setOptimisticUpdates((oldOptimisticUpdates) => ({
-      ...oldOptimisticUpdates,
-      [it.ref_id]: {
-        status,
-        eisen: oldOptimisticUpdates[it.ref_id]?.eisen ?? it.eisen,
-      },
-    }));
-
-    kanbanBoardMoveFetcher.submit(
-      { id: it.ref_id, status },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
+    showMoved(
+      it.ref_id,
+      status,
+      optimisticUpdates[it.ref_id]?.eisen ?? it.eisen,
     );
+    postMove({ id: it.ref_id, status });
   }
 
   function onDragStart(start: DragStart) {
@@ -280,110 +271,43 @@ export default function Todos() {
       droppableEisen === "undefined" ? undefined : (droppableEisen as Eisen);
 
     const inboxTask = inboxTasksByRefId[result.draggableId];
-    if (!inboxTask) {
+    // The Eisenhower box of a task whose core fields its source keeps (a
+    // habit's, a chore's) does not change: it moves between columns only.
+    const coreEditable = isInboxTaskCoreFieldEditable(
+      parentLinkNamespaceFromEntityLinkWire(inboxTask.owner),
+    );
+    if (!coreEditable && eisen && inboxTask.eisen !== eisen) {
       return;
     }
 
-    if (
-      !isInboxTaskCoreFieldEditable(
-        parentLinkNamespaceFromEntityLinkWire(inboxTask.owner),
-      )
-    ) {
-      if (eisen && inboxTask.eisen !== eisen) {
-        return;
-      }
-    }
-
-    setOptimisticUpdates((oldOptimisticUpdates) => ({
-      ...oldOptimisticUpdates,
-      [result.draggableId]: {
-        status,
-        eisen,
-      },
-    }));
-
-    if (
-      isInboxTaskCoreFieldEditable(
-        parentLinkNamespaceFromEntityLinkWire(inboxTask.owner),
-      )
-    ) {
-      kanbanBoardMoveFetcher.submit(
-        {
-          id: result.draggableId,
-          eisen: eisen?.toString() || "no-go",
-          status,
-        },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    } else {
-      kanbanBoardMoveFetcher.submit(
-        {
-          id: result.draggableId,
-          eisen: "no-go",
-          status,
-        },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    }
+    showMoved(result.draggableId, status, eisen);
+    postMove({
+      id: result.draggableId,
+      eisen: (coreEditable && eisen?.toString()) || "no-go",
+      status,
+    });
   }
 
-  function handleCardMarkDone(it: InboxTask) {
-    setOptimisticUpdates((oldOptimisticUpdates) => ({
-      ...oldOptimisticUpdates,
-      [it.ref_id]: {
-        status: InboxTaskStatus.DONE,
-        eisen: oldOptimisticUpdates[it.ref_id]?.eisen ?? it.eisen,
-      },
-    }));
-
-    setTimeout(() => {
-      kanbanBoardMoveFetcher.submit(
-        {
-          id: it.ref_id,
-          status: InboxTaskStatus.DONE,
-        },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    }, 0);
+  function markCard(it: InboxTask, status: InboxTaskStatus) {
+    showMoved(
+      it.ref_id,
+      status,
+      optimisticUpdates[it.ref_id]?.eisen ?? it.eisen,
+    );
+    // After the card has shown its new state.
+    setTimeout(() => postMove({ id: it.ref_id, status }), 0);
   }
 
-  function handleCardMarkNotDone(it: InboxTask) {
-    setOptimisticUpdates((oldOptimisticUpdates) => ({
-      ...oldOptimisticUpdates,
-      [it.ref_id]: {
-        status: InboxTaskStatus.NOT_DONE,
-        eisen: oldOptimisticUpdates[it.ref_id]?.eisen ?? it.eisen,
-      },
-    }));
-
-    setTimeout(() => {
-      kanbanBoardMoveFetcher.submit(
-        {
-          id: it.ref_id,
-          status: InboxTaskStatus.NOT_DONE,
-        },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    }, 0);
-  }
+  const handleCardMarkDone = (it: InboxTask) =>
+    markCard(it, InboxTaskStatus.DONE);
+  const handleCardMarkNotDone = (it: InboxTask) =>
+    markCard(it, InboxTaskStatus.NOT_DONE);
 
   return (
     <EntityPanel
       kind="trunk"
       key={"todos"}
-      count={sortedTodoTasks.length}
+      count={sortedEntries.length}
       returnLocation="/app/workspace"
       actions={
         <SectionActions
@@ -475,7 +399,7 @@ export default function Todos() {
         />
 
         {/* Display a single "no entries" card at the very top, depending on selectedView */}
-        {sortedTodoTasks.length === 0 && (
+        {sortedEntries.length === 0 && (
           <EntityNoNothingCard
             helpSubject={DocsHelpSubject.TODOS}
             title="You Have To Start Somewhere"
@@ -485,51 +409,41 @@ export default function Todos() {
         )}
 
         {/* Main view rendering */}
-        {selectedView === View.LIST && sortedTodoTasks.length > 0 && (
+        {selectedView === View.LIST && sortedEntries.length > 0 && (
           <EntityStack>
-            {sortedTodoTasks.map((todoTask) => {
-              const entry = filteredEntries.find(
-                (e) => e.todo_task.ref_id === todoTask.ref_id,
-              );
-              const inboxTask = entry?.inbox_task ?? undefined;
+            {sortedEntries.map((entry) => {
+              const todoTask = entry.todo_task;
+              const inboxTask = entry.inbox_task ?? undefined;
               return (
                 <EntityCard
                   entityId={`todo-task-${todoTask.ref_id}`}
                   key={`todo-task-${todoTask.ref_id}`}
-                  allowMarkDone={inboxTask !== undefined}
-                  allowMarkNotDone={inboxTask !== undefined}
-                  onMarkDone={() => {
-                    if (inboxTask) {
-                      handleCardMarkDone(inboxTask);
-                    }
-                  }}
-                  onMarkNotDone={() => {
-                    if (inboxTask) {
-                      handleCardMarkNotDone(inboxTask);
-                    }
-                  }}
+                  {...(inboxTask && {
+                    allowMarkDone: true,
+                    allowMarkNotDone: true,
+                    onMarkDone: () => handleCardMarkDone(inboxTask),
+                    onMarkNotDone: () => handleCardMarkNotDone(inboxTask),
+                  })}
                 >
-                  {entry && (
-                    <UserLightChip
-                      user={entry.owner}
-                      currentUserRefId={topLevelInfo.user.ref_id}
-                    />
-                  )}
+                  <UserLightChip
+                    user={entry.owner}
+                    currentUserRefId={topLevelInfo.user.ref_id}
+                  />
                   <EntityLink
                     to={`/app/workspace/apps/todos/${todoTask.ref_id}`}
                   >
                     <EntityNameComponent name={todoTask.name} />
-                    {entry?.aspect && (
+                    {entry.aspect && (
                       <AspectTag aspect={entry.aspect as Aspect} />
                     )}
-                    {entry?.chapter && (
+                    {entry.chapter && (
                       <ChapterTag chapter={entry.chapter as Chapter} />
                     )}
-                    {entry?.goal && <GoalTag goal={entry.goal as Goal} />}
-                    {entry?.contacts?.map((contact) => (
+                    {entry.goal && <GoalTag goal={entry.goal as Goal} />}
+                    {entry.contacts?.map((contact) => (
                       <ContactTag key={contact.ref_id} contact={contact} />
                     ))}
-                    {entry?.location && (
+                    {entry.location && (
                       <LocationTag location={entry.location} />
                     )}
                     {inboxTask && (
@@ -616,11 +530,7 @@ export default function Todos() {
                     showDifficulty: true,
                     showDueDate: true,
                   }}
-                  cardLinkResolver={(inboxTask, parent) =>
-                    parent?.todoTask
-                      ? `/app/workspace/apps/todos/${parent.todoTask.ref_id}`
-                      : `/app/workspace/core/inbox-tasks/${inboxTask.ref_id}`
-                  }
+                  cardLinkResolver={todoCardLink}
                 />
               </DragDropContext>
             </>
@@ -652,11 +562,7 @@ export default function Todos() {
                         showDifficulty: true,
                         showDueDate: true,
                       }}
-                      cardLinkResolver={(inboxTask, parent) =>
-                        parent?.todoTask
-                          ? `/app/workspace/apps/todos/${parent.todoTask.ref_id}`
-                          : `/app/workspace/core/inbox-tasks/${inboxTask.ref_id}`
-                      }
+                      cardLinkResolver={todoCardLink}
                     />
                   </Fragment>
                 ))}
@@ -679,11 +585,7 @@ export default function Todos() {
                 emptyParent="todo task"
                 emptyParentLabel="New Todo Task"
                 emptyParentNewLocations="/app/workspace/apps/todos/new"
-                cardLinkResolver={(inboxTask, parent) =>
-                  parent?.todoTask
-                    ? `/app/workspace/apps/todos/${parent.todoTask.ref_id}`
-                    : `/app/workspace/core/inbox-tasks/${inboxTask.ref_id}`
-                }
+                cardLinkResolver={todoCardLink}
               />
             </>
           )}
@@ -703,11 +605,7 @@ export default function Todos() {
                 emptyParent="todo task"
                 emptyParentLabel="New Todo Task"
                 emptyParentNewLocations="/app/workspace/apps/todos/new"
-                cardLinkResolver={(inboxTask, parent) =>
-                  parent?.todoTask
-                    ? `/app/workspace/apps/todos/${parent.todoTask.ref_id}`
-                    : `/app/workspace/core/inbox-tasks/${inboxTask.ref_id}`
-                }
+                cardLinkResolver={todoCardLink}
               />
             </>
           )}
@@ -745,25 +643,13 @@ function TodoSwiftView(props: TodoSwiftViewProps) {
     props.topLevelInfo.user.timezone,
   );
 
-  const dueToday = filterInboxTasksForDisplay(
-    props.inboxTasks,
-    props.moreInfoByRefId,
-    props.optimisticUpdates,
-    {
-      allowArchived: false,
-      allowStatuses: [
-        InboxTaskStatus.NOT_STARTED,
-        InboxTaskStatus.IN_PROGRESS,
-        InboxTaskStatus.BLOCKED,
-      ],
-      includeIfNoActionableDate: true,
-      actionableDateEnd: actionableDate,
-      dueDateEnd: endOfToday,
-    },
-  );
-
-  const dueThisWeek = excludeInboxTasksAlreadyShown(
-    filterInboxTasksForDisplay(
+  // Open tasks actionable by the date picked and due between the two dates.
+  function due(options: {
+    start?: DateTime;
+    end?: DateTime;
+    includeIfNoDueDate?: boolean;
+  }) {
+    return filterInboxTasksForDisplay(
       props.inboxTasks,
       props.moreInfoByRefId,
       props.optimisticUpdates,
@@ -776,67 +662,45 @@ function TodoSwiftView(props: TodoSwiftViewProps) {
         ],
         includeIfNoActionableDate: true,
         actionableDateEnd: actionableDate,
-        dueDateStart: startOfTomorrow,
-        dueDateEnd: endOfWeek,
+        includeIfNoDueDate: options.includeIfNoDueDate,
+        dueDateStart: options.start,
+        dueDateEnd: options.end,
       },
-    ),
+    );
+  }
+
+  const dueToday = due({ end: endOfToday });
+  const dueThisWeek = excludeInboxTasksAlreadyShown(
+    due({ start: startOfTomorrow, end: endOfWeek }),
     dueToday,
   );
-
   const dueThisMonth = excludeInboxTasksAlreadyShown(
-    filterInboxTasksForDisplay(
-      props.inboxTasks,
-      props.moreInfoByRefId,
-      props.optimisticUpdates,
-      {
-        allowArchived: false,
-        allowStatuses: [
-          InboxTaskStatus.NOT_STARTED,
-          InboxTaskStatus.IN_PROGRESS,
-          InboxTaskStatus.BLOCKED,
-        ],
-        includeIfNoActionableDate: true,
-        actionableDateEnd: actionableDate,
-        dueDateStart: startAfterWeek,
-        dueDateEnd: endOfMonth,
-      },
-    ),
+    due({ start: startAfterWeek, end: endOfMonth }),
     [...dueToday, ...dueThisWeek],
   );
-
   const dueLater = excludeInboxTasksAlreadyShown(
-    filterInboxTasksForDisplay(
-      props.inboxTasks,
-      props.moreInfoByRefId,
-      props.optimisticUpdates,
-      {
-        allowArchived: false,
-        allowStatuses: [
-          InboxTaskStatus.NOT_STARTED,
-          InboxTaskStatus.IN_PROGRESS,
-          InboxTaskStatus.BLOCKED,
-        ],
-        includeIfNoActionableDate: true,
-        actionableDateEnd: actionableDate,
-        includeIfNoDueDate: true,
-        dueDateStart: startAfterMonth,
-      },
-    ),
+    due({ start: startAfterMonth, includeIfNoDueDate: true }),
     [...dueToday, ...dueThisWeek, ...dueThisMonth],
   );
 
-  let initialSelectedTab = 0;
-  if (dueToday.length > 0) {
-    initialSelectedTab = 0;
-  } else if (dueThisWeek.length > 0) {
-    initialSelectedTab = 1;
-  } else if (dueThisMonth.length > 0) {
-    initialSelectedTab = 2;
-  } else if (dueLater.length > 0) {
-    initialSelectedTab = 3;
-  }
+  const buckets: Array<{
+    label: string;
+    tasks: Array<InboxTask>;
+    initialDueDate: "day" | "week" | "month" | "year";
+  }> = [
+    { label: "Due today", tasks: dueToday, initialDueDate: "day" },
+    { label: "Due this week", tasks: dueThisWeek, initialDueDate: "week" },
+    { label: "Due this month", tasks: dueThisMonth, initialDueDate: "month" },
+    { label: "Due later", tasks: dueLater, initialDueDate: "year" },
+  ];
 
-  const [selectedTab, setSelectedTab] = useState(initialSelectedTab);
+  // A phone opens on the first bucket with something in it.
+  const [selectedTab, setSelectedTab] = useState(
+    Math.max(
+      0,
+      buckets.findIndex((bucket) => bucket.tasks.length > 0),
+    ),
+  );
 
   const sharedProps = {
     topLevelInfo: props.topLevelInfo,
@@ -854,39 +718,28 @@ function TodoSwiftView(props: TodoSwiftViewProps) {
     moreInfoByRefId: props.moreInfoByRefId,
     onCardMarkDone: props.onCardMarkDone,
     onCardMarkNotDone: props.onCardMarkNotDone,
-    cardLinkResolver: (inboxTask: InboxTask, parent?: InboxTaskParent) =>
-      parent?.todoTask
-        ? `/app/workspace/apps/todos/${parent.todoTask.ref_id}`
-        : `/app/workspace/core/inbox-tasks/${inboxTask.ref_id}`,
+    cardLinkResolver: todoCardLink,
   };
 
   function renderBucket(
-    label: string,
-    tasks: InboxTask[],
-    options?: {
-      showHeading?: boolean;
-      initialDueDate?: "day" | "week" | "month" | "year";
-    },
+    bucket: (typeof buckets)[number],
+    showHeading: boolean,
   ) {
-    const showHeading = options?.showHeading ?? true;
-    const newEntityLocation = options?.initialDueDate
-      ? `/app/workspace/apps/todos/new?initialDueDate=${options.initialDueDate}`
-      : "/app/workspace/apps/todos/new";
     return (
       <>
         {showHeading && (
           <Typography variant="h6" sx={{ mb: 1 }}>
-            {label}
+            {bucket.label}
           </Typography>
         )}
-        {tasks.length > 0 ? (
-          <InboxTaskStack {...sharedProps} inboxTasks={tasks} />
+        {bucket.tasks.length > 0 ? (
+          <InboxTaskStack {...sharedProps} inboxTasks={bucket.tasks} />
         ) : (
           <EntityNoNothingCard
             helpSubject={DocsHelpSubject.TODOS}
             title="Nothing In This Bucket"
             message="No todo tasks match this due-date bucket and actionable filter."
-            newEntityLocations={newEntityLocation}
+            newEntityLocations={`/app/workspace/apps/todos/new?initialDueDate=${bucket.initialDueDate}`}
           />
         )}
       </>
@@ -896,42 +749,11 @@ function TodoSwiftView(props: TodoSwiftViewProps) {
   if (props.isBigScreen) {
     return (
       <Grid container spacing={2}>
-        <Grid
-          size={{
-            xs: 12,
-            md: 3,
-          }}
-        >
-          {renderBucket("Due today", dueToday, { initialDueDate: "day" })}
-        </Grid>
-        <Grid
-          size={{
-            xs: 12,
-            md: 3,
-          }}
-        >
-          {renderBucket("Due this week", dueThisWeek, {
-            initialDueDate: "week",
-          })}
-        </Grid>
-        <Grid
-          size={{
-            xs: 12,
-            md: 3,
-          }}
-        >
-          {renderBucket("Due this month", dueThisMonth, {
-            initialDueDate: "month",
-          })}
-        </Grid>
-        <Grid
-          size={{
-            xs: 12,
-            md: 3,
-          }}
-        >
-          {renderBucket("Due later", dueLater, { initialDueDate: "year" })}
-        </Grid>
+        {buckets.map((bucket) => (
+          <Grid key={bucket.label} size={{ xs: 12, md: 3 }}>
+            {renderBucket(bucket, true)}
+          </Grid>
+        ))}
       </Grid>
     );
   }
@@ -943,37 +765,34 @@ function TodoSwiftView(props: TodoSwiftViewProps) {
         variant="fullWidth"
         onChange={(_, newValue) => setSelectedTab(newValue)}
       >
-        <Tab label="Due today" />
-        <Tab label="Due this week" />
-        <Tab label="Due this month" />
-        <Tab label="Due later" />
+        {buckets.map((bucket) => (
+          <Tab key={bucket.label} label={bucket.label} />
+        ))}
       </Tabs>
-      <TabPanel value={selectedTab} index={0}>
-        {renderBucket("Due today", dueToday, {
-          showHeading: false,
-          initialDueDate: "day",
-        })}
-      </TabPanel>
-      <TabPanel value={selectedTab} index={1}>
-        {renderBucket("Due this week", dueThisWeek, {
-          showHeading: false,
-          initialDueDate: "week",
-        })}
-      </TabPanel>
-      <TabPanel value={selectedTab} index={2}>
-        {renderBucket("Due this month", dueThisMonth, {
-          showHeading: false,
-          initialDueDate: "month",
-        })}
-      </TabPanel>
-      <TabPanel value={selectedTab} index={3}>
-        {renderBucket("Due later", dueLater, {
-          showHeading: false,
-          initialDueDate: "year",
-        })}
-      </TabPanel>
+      {buckets.map((bucket, index) => (
+        <TabPanel key={bucket.label} value={selectedTab} index={index}>
+          {renderBucket(bucket, false)}
+        </TabPanel>
+      ))}
     </>
   );
+}
+
+/** Where a card of a todo's task leads: to the todo. */
+function todoCardLink(inboxTask: InboxTask, parent?: InboxTaskParent): string {
+  return parent?.todoTask
+    ? `/app/workspace/apps/todos/${parent.todoTask.ref_id}`
+    : `/app/workspace/core/inbox-tasks/${inboxTask.ref_id}`;
+}
+
+/** What a card of a todo's task shows of the todo. */
+function parentOf(entry: TodoTaskFindResultEntry): InboxTaskParent {
+  return {
+    todoTask: entry.todo_task,
+    owner: entry.owner,
+    accessStatus: entry.access_status,
+    location: entry.location ?? undefined,
+  };
 }
 
 export const ErrorBoundary = makeTrunkErrorBoundary("/app/workspace", {

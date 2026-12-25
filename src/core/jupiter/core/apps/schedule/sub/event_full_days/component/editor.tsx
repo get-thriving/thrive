@@ -143,9 +143,12 @@ export function ScheduleEventFullDaysEditor(
           useFlexGap
         >
           <FormControl fullWidth={!isBigScreen} sx={{ flexGrow: 1 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
-              label="name"
+              id="name-input"
+              label="Name"
               name="name"
               readOnly={!editable}
               disabled={!editable}
@@ -208,13 +211,19 @@ export function ScheduleEventFullDaysEditor(
         </Stack>
 
         <FormControl fullWidth>
-          <InputLabel id="startDate" shrink margin="dense">
+          <InputLabel
+            htmlFor="startDate-input"
+            id="startDate"
+            shrink
+            margin="dense"
+          >
             Start Date
           </InputLabel>
           <OutlinedInput
+            id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
             readOnly={!editable}
             disabled={!editable}
@@ -234,7 +243,7 @@ export function ScheduleEventFullDaysEditor(
               variant={durationDays === 1 ? "contained" : "outlined"}
               onClick={() => props.onDurationDaysChange?.(1)}
             >
-              1D
+              1d
             </Button>
             <Button
               disabled={!editable}
@@ -253,14 +262,21 @@ export function ScheduleEventFullDaysEditor(
           </ButtonGroup>
 
           <FormControl fullWidth>
-            <InputLabel id="durationDays" shrink margin="dense">
+            <InputLabel
+              htmlFor="durationDays-input"
+              id="durationDays"
+              shrink
+              margin="dense"
+            >
               Duration (Days)
             </InputLabel>
             <OutlinedInput
+              id="durationDays-input"
               type="number"
               label="Duration (Days)"
               name="durationDays"
               readOnly={!editable}
+              disabled={!editable}
               value={durationDays}
               onChange={(e) =>
                 props.onDurationDaysChange?.(parseInt(e.target.value, 10))

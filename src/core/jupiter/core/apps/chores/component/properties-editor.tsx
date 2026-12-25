@@ -54,6 +54,12 @@ import type { TopLevelInfo } from "#/core/infra/top-level-context";
 import { LifePlanAssociations } from "#/core/apps/life_plan/components/life-plan-associations";
 import { lifePlanBirthdayDate } from "#/core/apps/life_plan/root";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
+import {
+  linkedOnly,
+  mergeForeignAspectSummaries,
+  mergeForeignChapterSummaries,
+  mergeForeignGoalSummaries,
+} from "#/core/apps/life_plan/foreign-summaries";
 
 interface ChorePropertiesEditorProps {
   title: string;
@@ -105,28 +111,25 @@ export function ChorePropertiesEditor(props: ChorePropertiesEditorProps) {
   );
   const allAspects = useMemo(
     () =>
-      mergeForeignAspectSummary(
+      mergeForeignAspectSummaries(
         props.allAspects,
-        props.aspect,
-        props.chore.aspect_ref_id,
+        linkedOnly(props.aspect, props.chore.aspect_ref_id),
       ),
     [props.allAspects, props.aspect, props.chore.aspect_ref_id],
   );
   const allChapters = useMemo(
     () =>
-      mergeForeignChapterSummary(
+      mergeForeignChapterSummaries(
         props.allChapters,
-        props.chapter,
-        props.chore.chapter_ref_id,
+        linkedOnly(props.chapter, props.chore.chapter_ref_id),
       ),
     [props.allChapters, props.chapter, props.chore.chapter_ref_id],
   );
   const allGoals = useMemo(
     () =>
-      mergeForeignGoalSummary(
+      mergeForeignGoalSummaries(
         props.allGoals,
-        props.goal,
-        props.chore.goal_ref_id,
+        linkedOnly(props.goal, props.chore.goal_ref_id),
       ),
     [props.allGoals, props.goal, props.chore.goal_ref_id],
   );
@@ -186,8 +189,14 @@ export function ChorePropertiesEditor(props: ChorePropertiesEditorProps) {
           sx={{ flexWrap: "nowrap" }}
         >
           <FormControl sx={{ flex: "1 1 0", minWidth: 0 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel
+              htmlFor={`${constructFieldName(props.namePrefix, "name")}-input`}
+              id="name"
+            >
+              Name
+            </InputLabel>
             <OutlinedInput
+              id={`${constructFieldName(props.namePrefix, "name")}-input`}
               label="Name"
               name={constructFieldName(props.namePrefix, "name")}
               readOnly={!props.inputsEnabled}
@@ -207,8 +216,9 @@ export function ChorePropertiesEditor(props: ChorePropertiesEditorProps) {
               allStacks={(props.allStacks ?? []).filter(
                 (stack) => stack.period === selectedPeriod,
               )}
+              // The state starts at the chore's stack. A default as well
+              // would come back when the stack is cleared.
               value={selectedStackRefId}
-              defaultValue={props.chore.stack_ref_id}
               inputsEnabled={props.inputsEnabled}
               onChange={(value) => setSelectedStackRefId(value)}
             />
@@ -279,44 +289,45 @@ export function ChorePropertiesEditor(props: ChorePropertiesEditorProps) {
           </FormControl>
         </Stack>
 
-        {isWorkspaceFeatureAvailable(
-          props.topLevelInfo.workspace,
-          WorkspaceFeature.LIFE_PLAN,
-        ) && (
-          <FormControl fullWidth>
-            <LifePlanAssociations
-              inputsEnabled={
-                props.inputsEnabled && lifePlanAssociationsInWorkspace
-              }
-              aspectName={constructFieldName(props.namePrefix, "aspect")}
-              chapterName={constructFieldName(props.namePrefix, "chapter")}
-              goalName={constructFieldName(props.namePrefix, "goal")}
-              allAspects={allAspects}
-              aspectValue={selectedAspectRefId}
-              onAspectChange={setSelectedAspectRefId}
-              aspectDefaultValue={props.chore.aspect_ref_id}
-              allChapters={allChapters}
-              chapterDefaultValue={props.chore.chapter_ref_id}
-              allGoals={allGoals}
-              goalDefaultValue={props.chore.goal_ref_id}
-              birthday={birthdayDate!}
-              today={aDateToDate(props.topLevelInfo.today)}
-              allMilestones={props.allMilestones}
-            />
-            <FieldError
-              actionResult={props.actionData}
-              fieldName="/aspect_ref_id"
-            />
-            <FieldError
-              actionResult={props.actionData}
-              fieldName="/chapter_ref_id"
-            />
-            <FieldError
-              actionResult={props.actionData}
-              fieldName="/goal_ref_id"
-            />
-          </FormControl>
-        )}
+        {birthdayDate !== null &&
+          isWorkspaceFeatureAvailable(
+            props.topLevelInfo.workspace,
+            WorkspaceFeature.LIFE_PLAN,
+          ) && (
+            <FormControl fullWidth>
+              <LifePlanAssociations
+                inputsEnabled={
+                  props.inputsEnabled && lifePlanAssociationsInWorkspace
+                }
+                aspectName={constructFieldName(props.namePrefix, "aspect")}
+                chapterName={constructFieldName(props.namePrefix, "chapter")}
+                goalName={constructFieldName(props.namePrefix, "goal")}
+                allAspects={allAspects}
+                aspectValue={selectedAspectRefId}
+                onAspectChange={setSelectedAspectRefId}
+                aspectDefaultValue={props.chore.aspect_ref_id}
+                allChapters={allChapters}
+                chapterDefaultValue={props.chore.chapter_ref_id}
+                allGoals={allGoals}
+                goalDefaultValue={props.chore.goal_ref_id}
+                birthday={birthdayDate}
+                today={aDateToDate(props.topLevelInfo.today)}
+                allMilestones={props.allMilestones}
+              />
+              <FieldError
+                actionResult={props.actionData}
+                fieldName="/aspect_ref_id"
+              />
+              <FieldError
+                actionResult={props.actionData}
+                fieldName="/chapter_ref_id"
+              />
+              <FieldError
+                actionResult={props.actionData}
+                fieldName="/goal_ref_id"
+              />
+            </FormControl>
+          )}
 
         <RecurringTaskGenParamsBlock
           inputsEnabled={props.inputsEnabled}
@@ -388,13 +399,18 @@ export function ChorePropertiesEditor(props: ChorePropertiesEditorProps) {
 
         <Stack spacing={1.25} direction={isBigScreen ? "row" : "column"}>
           <FormControl fullWidth>
-            <InputLabel id="startAtDate" shrink>
+            <InputLabel
+              htmlFor={`${constructFieldName(props.namePrefix, "startAtDate")}-input`}
+              id="startAtDate"
+              shrink
+            >
               Start At Date [Optional]
             </InputLabel>
             <OutlinedInput
+              id={`${constructFieldName(props.namePrefix, "startAtDate")}-input`}
               type="date"
               notched
-              label="startAtDate"
+              label="Start At Date [Optional]"
               name={constructFieldName(props.namePrefix, "startAtDate")}
               readOnly={!props.inputsEnabled}
               disabled={!props.inputsEnabled}
@@ -413,13 +429,18 @@ export function ChorePropertiesEditor(props: ChorePropertiesEditorProps) {
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel id="endAtDate" shrink>
+            <InputLabel
+              htmlFor={`${constructFieldName(props.namePrefix, "endAtDate")}-input`}
+              id="endAtDate"
+              shrink
+            >
               End At Date [Optional]
             </InputLabel>
             <OutlinedInput
+              id={`${constructFieldName(props.namePrefix, "endAtDate")}-input`}
               type="date"
               notched
-              label="endAtDate"
+              label="End At Date [Optional]"
               name={constructFieldName(props.namePrefix, "endAtDate")}
               readOnly={!props.inputsEnabled}
               disabled={!props.inputsEnabled}
@@ -449,88 +470,4 @@ function constructIntentName(
     return intent;
   }
   return `${intentPrefix}-${intent}`;
-}
-
-function mergeForeignAspectSummary(
-  allAspects: AspectSummary[],
-  aspect: Aspect | null | undefined,
-  aspectRefId: string,
-): AspectSummary[] {
-  if (allAspects.some((entry) => entry.ref_id === aspectRefId)) {
-    return allAspects;
-  }
-  if (
-    aspect === undefined ||
-    aspect === null ||
-    aspect.ref_id !== aspectRefId
-  ) {
-    return allAspects;
-  }
-  // Detach from the foreign parent chain so tree helpers can still render it.
-  return [
-    ...allAspects,
-    {
-      ref_id: aspect.ref_id,
-      parent_aspect_ref_id: null,
-      name: aspect.name,
-      order_of_child_aspects: [],
-    },
-  ];
-}
-
-function mergeForeignChapterSummary(
-  allChapters: ChapterSummary[],
-  chapter: Chapter | null | undefined,
-  chapterRefId: string | null | undefined,
-): ChapterSummary[] {
-  if (
-    chapterRefId === undefined ||
-    chapterRefId === null ||
-    allChapters.some((entry) => entry.ref_id === chapterRefId)
-  ) {
-    return allChapters;
-  }
-  if (
-    chapter === undefined ||
-    chapter === null ||
-    chapter.ref_id !== chapterRefId
-  ) {
-    return allChapters;
-  }
-  return [
-    ...allChapters,
-    {
-      ref_id: chapter.ref_id,
-      name: chapter.name,
-      start_date: chapter.start_date,
-      end_date: chapter.end_date,
-      aspect_ref_id: chapter.aspect_ref_id,
-    },
-  ];
-}
-
-function mergeForeignGoalSummary(
-  allGoals: GoalSummary[],
-  goal: Goal | null | undefined,
-  goalRefId: string | null | undefined,
-): GoalSummary[] {
-  if (
-    goalRefId === undefined ||
-    goalRefId === null ||
-    allGoals.some((entry) => entry.ref_id === goalRefId)
-  ) {
-    return allGoals;
-  }
-  if (goal === undefined || goal === null || goal.ref_id !== goalRefId) {
-    return allGoals;
-  }
-  return [
-    ...allGoals,
-    {
-      ref_id: goal.ref_id,
-      name: goal.name,
-      aspect_ref_id: goal.aspect_ref_id,
-      parent_goal_ref_id: goal.parent_goal_ref_id,
-    },
-  ];
 }

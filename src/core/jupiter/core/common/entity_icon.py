@@ -3,8 +3,8 @@
 from typing import cast
 
 import emoji
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.primitive import Primitive
-from jupiter.framework.realm.realm import RealmDecodingError
 from jupiter.framework.realm.standard import (
     PrimitiveAtomicValueDatabaseDecoder,
     PrimitiveAtomicValueDatabaseEncoder,
@@ -17,6 +17,11 @@ class EntityIcon(AtomicValue[str]):
     """The icon for an entity."""
 
     the_icon: str
+
+    def _validate(self) -> None:
+        """Validate that this is one emoji."""
+        if not emoji.is_emoji(self.the_icon):
+            raise InputValidationError(f"Expected an icon, but got {self.the_icon!r}")
 
     def __str__(self) -> str:
         """Transform this to a string version."""
@@ -39,11 +44,7 @@ class EntityIconDatabaseDecoder(PrimitiveAtomicValueDatabaseDecoder[EntityIcon])
         entity_icon = value.strip()
 
         if not emoji.is_emoji(entity_icon):
-            entity_icon_try2 = cast(str, emoji.emojize(entity_icon)).strip()
-
-            if not emoji.is_emoji(entity_icon_try2):
-                raise RealmDecodingError("Expected an icon")
-
-            return EntityIcon(entity_icon_try2)
+            # An emoji can be given by its name, as in `:rocket:`.
+            entity_icon = cast(str, emoji.emojize(entity_icon)).strip()
 
         return EntityIcon(entity_icon)

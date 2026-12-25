@@ -72,28 +72,26 @@ export default function App() {
   }, [loaderData.serviceProperties.frontDoorInfo]);
 
   useEffect(() => {
-    async function setupBackButton() {
-      const backHandler = await CapacitorApp.addListener("backButton", () => {
-        if (window.history.state?.idx > 0) {
-          navigate(-1);
-        } else {
-          CapacitorApp.exitApp();
-        }
-      });
-
-      return () => {
-        backHandler.remove();
-      };
-    }
-
     if (
-      loaderData.serviceProperties.frontDoorInfo.appPlatform ===
-        AppPlatform.MOBILE_ANDROID ||
-      loaderData.serviceProperties.frontDoorInfo.appPlatform ===
+      loaderData.serviceProperties.frontDoorInfo.appPlatform !==
+        AppPlatform.MOBILE_ANDROID &&
+      loaderData.serviceProperties.frontDoorInfo.appPlatform !==
         AppPlatform.TABLET_ANDROID
     ) {
-      setupBackButton();
+      return;
     }
+
+    const backHandler = CapacitorApp.addListener("backButton", () => {
+      if (window.history.state?.idx > 0) {
+        navigate(-1);
+      } else {
+        CapacitorApp.exitApp();
+      }
+    });
+
+    return () => {
+      backHandler.then((handler) => handler.remove());
+    };
   }, [loaderData.serviceProperties.frontDoorInfo, navigate]);
 
   useEffect(() => {

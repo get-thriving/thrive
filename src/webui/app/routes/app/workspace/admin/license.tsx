@@ -82,9 +82,6 @@ export async function action({ request }: ActionFunctionArgs) {
         // top level info.
         return redirect("/app/workspace/admin/license?invalidateTopLevel=true");
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);

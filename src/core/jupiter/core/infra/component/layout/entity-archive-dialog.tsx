@@ -101,9 +101,14 @@ export function EntityArchiveDialog(props: EntityArchiveDialogProps) {
   // What it asks is what it was opened with: archiving makes the entity
   // archived while the dialog is still on its way out, and it must not turn
   // into the question about removing it for good, nor submit that.
+  // It is taken as the dialog opens, and kept until it opens again.
   const [archived, setArchived] = useState(props.archived);
-  if (!props.open && archived !== props.archived) {
-    setArchived(props.archived);
+  const [wasOpen, setWasOpen] = useState(props.open);
+  if (props.open !== wasOpen) {
+    setWasOpen(props.open);
+    if (props.open) {
+      setArchived(props.archived);
+    }
   }
   const confirmId = `${props.idPrefix}-entity-archive-confirm`;
   useConfirmKeys(props.open, confirmId, props.confirmDisabled, props.onClose);

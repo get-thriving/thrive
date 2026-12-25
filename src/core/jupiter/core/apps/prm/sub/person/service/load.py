@@ -40,7 +40,6 @@ from jupiter.core.users.user_light import UserLight
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.entity import NoFilter
-from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.use_case_io import UseCaseResultBase, use_case_result
 
@@ -94,15 +93,17 @@ class PersonLoadService:
         contact_link = await uow.get(ContactLinkRepository).load_optional_for_owner(
             EntityLink.std(NamedEntityTag.PERSON.value, person.ref_id),
         )
-        if contact_link is None or len(contact_link.contacts_ref_ids) == 0:
-            raise InputValidationError("Person does not have a linked contact")
+        # A person has its one contact, made with it and kept with it.
+        assert contact_link is not None
+        [contact_ref_id] = contact_link.contacts_ref_ids
+        # It can be archived once the person is.
         contact = await uow.get_for(Contact).load_by_id(
-            contact_link.contacts_ref_ids[0]
+            contact_ref_id, allow_archived=True
         )
 
         occasions = await uow.get_for(Occasion).find_all_generic(
             parent_ref_id=person.ref_id,
-            allow_archived=False,
+            allow_archived=allow_archived,
             ref_id=NoFilter(),
         )
 

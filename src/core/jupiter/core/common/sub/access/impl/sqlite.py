@@ -1,6 +1,5 @@
 """SQLite repositories for the access control domain."""
 
-from sqlite3 import IntegrityError
 from typing import Final, Mapping, cast
 
 from jupiter.core.common.sub.access.access_level import AccessLevel
@@ -57,6 +56,7 @@ from sqlalchemy import (
 )
 from sqlalchemy import table as sql_table
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 # Keep ``IN`` lookups under asyncpg/SQLite practical bind-parameter limits for

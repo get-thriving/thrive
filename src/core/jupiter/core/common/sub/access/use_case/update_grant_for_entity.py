@@ -2,18 +2,14 @@
 
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.shareable import (
-    ALLOWED_SHARED_ACCESS_OWNER_TYPES,
     refresh_domain_specific_access_for_entity,
+    shareable_entity_class,
 )
-from jupiter.core.common.sub.access.sub.grant.root import (
-    AccessGrant,
-)
+from jupiter.core.common.sub.access.sub.grant.root import AccessGrant
 from jupiter.core.common.sub.access.sub.grant.service.update_grant_for_entity import (
     UpdateGrantForEntityService,
 )
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterCreateCrownEntityArgs,
     JupiterCreateCrownEntityUseCase,
@@ -21,8 +17,6 @@ from jupiter.core.crown_entity_support import (
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
-from jupiter.framework.concepts.registry import ConceptNotFoundError
-from jupiter.framework.entity import CrownEntity
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
@@ -68,24 +62,9 @@ class UpdateGrantForEntityUseCase(
         args: UpdateGrantForEntityArgs,
     ) -> UpdateGrantForEntityResult:
         """Execute the command's action."""
-        if args.entity_type.value not in ALLOWED_SHARED_ACCESS_OWNER_TYPES:
-            raise InputValidationError(
-                f"Entity type {args.entity_type.value} does not support shared access"
-            )
-
-        try:
-            entity_cls = self._concept_registry.get_entity_by_name(
-                args.entity_type.value,
-            )
-        except ConceptNotFoundError as err:
-            raise InputValidationError(
-                f"Unknown entity type {args.entity_type.value!r}"
-            ) from err
-
-        if not issubclass(entity_cls, CrownEntity):
-            raise InputValidationError(
-                f"Entity type {args.entity_type.value} is not a crown entity"
-            )
+        entity_cls = shareable_entity_class(
+            self._concept_registry, args.entity_type.value
+        )
 
         await self.check_can_share(
             uow,

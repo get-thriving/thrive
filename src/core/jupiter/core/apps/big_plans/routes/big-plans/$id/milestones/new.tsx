@@ -120,18 +120,26 @@ export default function BigPlanMilestoneNew() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
-          <OutlinedInput label="Name" name="name" readOnly={!inputsEnabled} />
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
+          <OutlinedInput
+            id="name-input"
+            label="Name"
+            name="name"
+            readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
+          />
           <FieldError actionResult={actionData} fieldName="/name" />
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="date" shrink margin="dense">
+          <InputLabel htmlFor="date-input" id="date" shrink margin="dense">
             Date
           </InputLabel>
           <DateInputWithSuggestions
             name="date"
-            label="date"
+            label="Date"
             inputsEnabled={inputsEnabled}
             defaultValue={topLevelInfo.today}
             suggestedDates={getSuggestedDatesForBigPlanMilestoneDate(

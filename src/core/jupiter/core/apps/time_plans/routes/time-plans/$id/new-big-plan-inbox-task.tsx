@@ -2,19 +2,16 @@ import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import { useNavigation, useParams, useSearchParams } from "react-router";
-import { useContext, useMemo } from "react";
+import { useSearchParams } from "react-router";
 import { z } from "zod";
 import { parseParams, parseQuery } from "zodix";
 
 import { BigPlanInboxTaskCreateForm } from "#/core/apps/big_plans/component/inbox-task-create-form";
-import { useTimePlanCreateIntents } from "#/core/apps/time_plans/store/create-intents";
+import { CreateInPlanPanel } from "#/core/apps/time_plans/component/create-in-plan-panel";
 import { CREATE_BIG_PLAN_INBOX_TASK } from "#/core/apps/time_plans/store/mutations/create-entities";
 import { withTimePlanView } from "#/core/apps/time_plans/view-mode";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
-import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
@@ -71,49 +68,17 @@ export const shouldRevalidate: ShouldRevalidateFunction =
 // it goes back to the big plan's activity.
 export default function TimePlanNewBigPlanInboxTask() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
-  const { id } = useParams();
   const [query] = useSearchParams();
-  const navigation = useNavigation();
-  const topLevelInfo = useContext(TopLevelInfoContext);
-
-  const bigPlanRefId = loaderData.bigPlan.ref_id;
-  const parentActivityRefId = query.get("parentActivityRefId") ?? undefined;
-  const extraFields = useMemo(() => ({ bigPlanRefId }), [bigPlanRefId]);
-  const { intentHandlers, inFlight, error, formKey } = useTimePlanCreateIntents(
-    CREATE_BIG_PLAN_INBOX_TASK,
-    {
-      timePlanRefId: id as string,
-      timePlanView: query,
-      extraFields,
-      activityRefIdAfterCreate: parentActivityRefId,
-    },
-  );
-
-  const inputsEnabled = navigation.state === "idle" && !inFlight;
 
   return (
-    <EntityPanel
-      kind="leaf"
-      key={`time-plan-${id}/new-big-plan-inbox-task`}
-      fakeKey={`time-plan-${id}/new-big-plan-inbox-task`}
-      returnLocation={withTimePlanView(
-        parentActivityRefId === undefined
-          ? `/app/workspace/apps/time-plans/${id}`
-          : `/app/workspace/apps/time-plans/${id}/${parentActivityRefId}`,
-        query,
-      )}
-      inputsEnabled={inputsEnabled}
-      intentHandlers={intentHandlers}
-      freshFormKey={formKey}
+    <CreateInPlanPanel
+      page="new-big-plan-inbox-task"
+      mutation={CREATE_BIG_PLAN_INBOX_TASK}
+      extraFields={{ bigPlanRefId: loaderData.bigPlan.ref_id }}
+      parentActivityRefId={query.get("parentActivityRefId") ?? undefined}
     >
-      <BigPlanInboxTaskCreateForm
-        key={formKey}
-        {...loaderData}
-        topLevelInfo={topLevelInfo}
-        inputsEnabled={inputsEnabled}
-        actionResult={error ?? undefined}
-      />
-    </EntityPanel>
+      {(form) => <BigPlanInboxTaskCreateForm {...loaderData} {...form} />}
+    </CreateInPlanPanel>
   );
 }
 

@@ -1,12 +1,5 @@
 import type { ScheduleStreamSummary } from "@jupiter/webapi-client";
-import {
-  Button,
-  ButtonGroup,
-  FormControl,
-  InputLabel,
-  OutlinedInput,
-  Stack,
-} from "@mui/material";
+import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -21,6 +14,7 @@ import {
 import { DateTime } from "luxon";
 import { useContext, useEffect, useState } from "react";
 import { z } from "zod";
+import { aDateSchema } from "@jupiter/core/common/adate-schema";
 import { parseForm, parseQuery } from "zodix";
 import {
   parseTimeEventBufferMins,
@@ -52,18 +46,13 @@ import {
 import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import { DurationMinsSelect } from "@jupiter/core/common/component/duration-mins-select";
 
 const ParamsSchema = z.object({});
 
 const QuerySchema = z.object({
-  date: z
-    .string()
-    .regex(/[0-9][0-9][0-9][0-9][-][0-9][0-9][-][0-9][0-9]/)
-    .optional(),
-  initialStartDate: z
-    .string()
-    .regex(/[0-9][0-9][0-9][0-9][-][0-9][0-9][-][0-9][0-9]/)
-    .optional(),
+  date: aDateSchema.optional(),
+  initialStartDate: aDateSchema.optional(),
   initialStartTimeInDay: z.string().optional(),
 });
 
@@ -220,19 +209,33 @@ export default function ScheduleEventInDayNew() {
           />
         </FormControl>
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
-          <OutlinedInput label="name" name="name" readOnly={!inputsEnabled} />
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
+          <OutlinedInput
+            id="name-input"
+            label="Name"
+            name="name"
+            readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
+          />
           <FieldError actionResult={actionData} fieldName="/name" />
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="startDate" shrink margin="dense">
+          <InputLabel
+            htmlFor="startDate-input"
+            id="startDate"
+            shrink
+            margin="dense"
+          >
             Start Date
           </InputLabel>
           <OutlinedInput
+            id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
@@ -244,14 +247,21 @@ export default function ScheduleEventInDayNew() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="startTimeInDay" shrink margin="dense">
+          <InputLabel
+            htmlFor="startTimeInDay-input"
+            id="startTimeInDay"
+            shrink
+            margin="dense"
+          >
             Start Time
           </InputLabel>
           <OutlinedInput
+            id="startTimeInDay-input"
             type="time"
-            label="startTimeInDay"
+            label="Start Time"
             name="startTimeInDay"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             value={startTimeInDay}
             onChange={(e) => setStartTimeInDay(e.target.value)}
           />
@@ -262,55 +272,14 @@ export default function ScheduleEventInDayNew() {
           />
         </FormControl>
 
-        <Stack spacing={1.25} direction="row">
-          <ButtonGroup variant="outlined" disabled={!inputsEnabled}>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 15 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(15)}
-            >
-              15m
-            </Button>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 30 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(30)}
-            >
-              30m
-            </Button>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 60 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(60)}
-            >
-              60m
-            </Button>
-          </ButtonGroup>
-
-          <FormControl fullWidth>
-            <InputLabel id="durationMins" shrink margin="dense">
-              Duration (Mins)
-            </InputLabel>
-            <OutlinedInput
-              type="number"
-              label="Duration (Mins)"
-              name="durationMins"
-              readOnly={!inputsEnabled}
-              value={durationMins}
-              onChange={(e) => {
-                if (Number.isNaN(parseInt(e.target.value, 10))) {
-                  setDurationMins(0);
-                  e.preventDefault();
-                  return;
-                }
-
-                return setDurationMins(parseInt(e.target.value, 10));
-              }}
-            />
-
-            <FieldError actionResult={actionData} fieldName="/duration_mins" />
-          </FormControl>
-        </Stack>
+        <DurationMinsSelect
+          name="durationMins"
+          inputsEnabled={inputsEnabled}
+          value={durationMins}
+          onChange={(mins) => setDurationMins(mins ?? 0)}
+          actionData={actionData}
+          fieldName="/duration_mins"
+        />
 
         <TimeEventBuffersEditor
           inputsEnabled={inputsEnabled}

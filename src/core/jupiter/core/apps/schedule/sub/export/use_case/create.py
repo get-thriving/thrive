@@ -4,9 +4,7 @@ from jupiter.core.apps.schedule.domain import ScheduleDomain
 from jupiter.core.apps.schedule.sub.export.name import ScheduleExportName
 from jupiter.core.apps.schedule.sub.export.root import ScheduleExport
 from jupiter.core.apps.schedule.sub.stream.root import ScheduleStream
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterCreateCrownEntityArgs,
     JupiterCreateCrownEntityUseCase,
@@ -16,9 +14,7 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -79,6 +75,18 @@ class ScheduleExportCreateUseCase(
         if missing_stream_ref_ids:
             raise InputValidationError(
                 f"The following schedule streams are not found or are archived: {missing_stream_ref_ids}"
+            )
+        # An export is a public link to the workspace's own calendar: someone
+        # else's stream, shared with the user, is not theirs to publish.
+        foreign_streams = [
+            str(stream.name)
+            for stream in schedule_streams
+            if stream.schedule_domain.ref_id != schedule_domain.ref_id
+        ]
+        if foreign_streams:
+            raise InputValidationError(
+                f"The schedule streams {', '.join(foreign_streams)} are not in the "
+                "workspace of the export"
             )
         schedule_export = ScheduleExport.new_schedule_export(
             context.domain_context,

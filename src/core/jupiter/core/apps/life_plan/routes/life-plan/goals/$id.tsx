@@ -160,9 +160,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/apps/life-plan/goals`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -229,9 +226,12 @@ export default function GoalView() {
       >
         <Stack direction={isBigScreen ? "row" : "column"} spacing={1}>
           <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
-              label="name"
+              id="name-input"
+              label="Name"
               name="name"
               readOnly={!inputsEnabled}
               disabled={!inputsEnabled}

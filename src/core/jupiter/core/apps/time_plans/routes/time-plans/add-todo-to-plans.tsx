@@ -2,7 +2,6 @@ import {
   TimePlanActivityFeasability,
   TimePlanActivityKind,
 } from "@jupiter/webapi-client";
-import { FormControl, FormLabel, Stack } from "@mui/material";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import {
   redirect,
@@ -10,28 +9,12 @@ import {
   useNavigation,
   useSearchParams,
 } from "react-router";
-import { useContext, useState } from "react";
 import { z } from "zod";
 import { parseForm, parseQuery } from "zodix";
 
-import {
-  findTimePlansThatAreActive,
-  sortTimePlansNaturally,
-} from "#/core/apps/time_plans/root";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "#/core/infra/component/errors";
-import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
-import {
-  ActionSingle,
-  SectionActions,
-} from "#/core/infra/component/section-actions";
-import { SectionCard } from "#/core/infra/component/section-card";
-import { TimePlanActivityFeasabilitySelect } from "#/core/apps/time_plans/sub/activity/component/feasability-select";
-import { TimePlanActivitKindSelect } from "#/core/apps/time_plans/sub/activity/component/kind-select";
-import { useBigScreen } from "#/core/infra/component/use-big-screen";
-import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
-import { TimePlanStack } from "#/core/apps/time_plans/component/stack";
+import { AddToPlansPanel } from "#/core/apps/time_plans/component/add-to-plans-panel";
 import { handleActionApiError } from "#/core/infra/errors.server";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
@@ -105,9 +88,6 @@ export async function action({ request }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/apps/todos/${query.todoTaskRefId}`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -118,130 +98,18 @@ export default function AddTodoToPlans() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
-  const topLevelInfo = useContext(TopLevelInfoContext);
-  const isBigScreen = useBigScreen();
   const [searchParams] = useSearchParams();
 
-  const inputsEnabled = navigation.state === "idle";
-
-  const alreadyIncludedTimePlanRefIds = new Set(
-    loaderData.timePlanActivities.map((tpa) => tpa.time_plan.ref_id),
-  );
-
-  const [targetTimePlanRefIds, setTargetTimePlanRefIds] = useState(
-    new Set<string>(),
-  );
-
-  const activeTimePlans = sortTimePlansNaturally(
-    findTimePlansThatAreActive(
-      loaderData.timePlans.map((t) => t.time_plan),
-      topLevelInfo.today,
-    ),
-  );
-  const allTimePlans = sortTimePlansNaturally(
-    loaderData.timePlans.map((t) => t.time_plan),
-  );
-
   return (
-    <EntityPanel
-      kind="leaf"
-      key="add-todo-to-plans"
-      fakeKey={`add-todo-to-plans/${searchParams.get("todoTaskRefId")}`}
+    <AddToPlansPanel
+      id="add-todo-to-plans"
+      targetRefId={searchParams.get("todoTaskRefId")}
       returnLocation={`/app/workspace/apps/todos/${searchParams.get("todoTaskRefId")}`}
-      inputsEnabled={inputsEnabled}
-    >
-      <GlobalError actionResult={actionData} />
-
-      <SectionCard
-        id="add-todo-to-plans"
-        title="Add to Time Plans"
-        actions={
-          <SectionActions
-            id="add-todo-to-plans"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                text: "Add",
-                value: "add",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
-        <Stack
-          spacing={1.25}
-          useFlexGap
-          direction={isBigScreen ? "row" : "column"}
-        >
-          <FormControl fullWidth>
-            <FormLabel id="kind">Kind</FormLabel>
-            <TimePlanActivitKindSelect
-              name="kind"
-              defaultValue={TimePlanActivityKind.FINISH}
-              inputsEnabled={inputsEnabled}
-            />
-            <FieldError actionResult={actionData} fieldName="/kind" />
-          </FormControl>
-
-          <FormControl fullWidth>
-            <FormLabel id="feasability">Feasability</FormLabel>
-            <TimePlanActivityFeasabilitySelect
-              name="feasability"
-              defaultValue={TimePlanActivityFeasability.MUST_DO}
-              inputsEnabled={inputsEnabled}
-            />
-            <FieldError actionResult={actionData} fieldName="/feasability" />
-          </FormControl>
-        </Stack>
-
-        <TimePlanStack
-          label="Active Time Plans"
-          topLevelInfo={topLevelInfo}
-          timePlans={activeTimePlans}
-          allowSelect
-          selectedPredicate={(timePlan) =>
-            targetTimePlanRefIds.has(timePlan.ref_id) ||
-            alreadyIncludedTimePlanRefIds.has(timePlan.ref_id)
-          }
-          onClick={(timePlan) => {
-            if (alreadyIncludedTimePlanRefIds.has(timePlan.ref_id)) {
-              return;
-            }
-            return setTargetTimePlanRefIds((tpri) =>
-              toggleTimePlanRefIds(tpri, timePlan.ref_id),
-            );
-          }}
-        />
-
-        <TimePlanStack
-          id="all-time-plans"
-          label="All Time Plans"
-          topLevelInfo={topLevelInfo}
-          timePlans={allTimePlans}
-          allowSelect
-          selectedPredicate={(timePlan) =>
-            targetTimePlanRefIds.has(timePlan.ref_id) ||
-            alreadyIncludedTimePlanRefIds.has(timePlan.ref_id)
-          }
-          onClick={(timePlan) => {
-            if (alreadyIncludedTimePlanRefIds.has(timePlan.ref_id)) {
-              return;
-            }
-            return setTargetTimePlanRefIds((tpri) =>
-              toggleTimePlanRefIds(tpri, timePlan.ref_id),
-            );
-          }}
-        />
-
-        <input
-          name="targetTimePlanRefIds"
-          type="hidden"
-          value={Array.from(targetTimePlanRefIds).join(",")}
-        />
-      </SectionCard>
-    </EntityPanel>
+      inputsEnabled={navigation.state === "idle"}
+      actionData={actionData}
+      timePlans={loaderData.timePlans}
+      timePlanActivities={loaderData.timePlanActivities}
+    />
   );
 }
 
@@ -254,16 +122,3 @@ export const ErrorBoundary = makeLeafErrorBoundary(
       `There was an error adding the todo to time plans! Please try again!`,
   },
 );
-
-function toggleTimePlanRefIds(
-  timePlanRefIds: Set<string>,
-  refId: string,
-): Set<string> {
-  const newTimePlanRefIds = new Set(timePlanRefIds);
-  if (newTimePlanRefIds.has(refId)) {
-    newTimePlanRefIds.delete(refId);
-  } else {
-    newTimePlanRefIds.add(refId);
-  }
-  return newTimePlanRefIds;
-}

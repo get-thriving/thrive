@@ -10,19 +10,15 @@ import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import { useNavigation, useParams, useSearchParams } from "react-router";
-import { useContext } from "react";
 import { z } from "zod";
 import { parseParams } from "zodix";
 
 import { BigPlanCreateForm } from "#/core/apps/big_plans/component/create-form";
-import { useTimePlanCreateIntents } from "#/core/apps/time_plans/store/create-intents";
+import { CreateInPlanPanel } from "#/core/apps/time_plans/component/create-in-plan-panel";
 import { CREATE_BIG_PLAN } from "#/core/apps/time_plans/store/mutations/create-entities";
 import { withTimePlanView } from "#/core/apps/time_plans/view-mode";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
-import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
@@ -76,39 +72,11 @@ export const shouldRevalidate: ShouldRevalidateFunction =
 // a trip to its app: making it doesn't reload the plan.
 export default function TimePlanNewBigPlan() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
-  const { id } = useParams();
-  const [query] = useSearchParams();
-  const navigation = useNavigation();
-  const topLevelInfo = useContext(TopLevelInfoContext);
-
-  const { intentHandlers, inFlight, error, formKey } = useTimePlanCreateIntents(
-    CREATE_BIG_PLAN,
-    { timePlanRefId: id as string, timePlanView: query },
-  );
-
-  const inputsEnabled = navigation.state === "idle" && !inFlight;
 
   return (
-    <EntityPanel
-      kind="leaf"
-      key={`time-plan-${id}/new-big-plan`}
-      fakeKey={`time-plan-${id}/new-big-plan`}
-      returnLocation={withTimePlanView(
-        `/app/workspace/apps/time-plans/${id}`,
-        query,
-      )}
-      inputsEnabled={inputsEnabled}
-      intentHandlers={intentHandlers}
-      freshFormKey={formKey}
-    >
-      <BigPlanCreateForm
-        key={formKey}
-        {...loaderData}
-        topLevelInfo={topLevelInfo}
-        inputsEnabled={inputsEnabled}
-        actionResult={error ?? undefined}
-      />
-    </EntityPanel>
+    <CreateInPlanPanel page="new-big-plan" mutation={CREATE_BIG_PLAN}>
+      {(form) => <BigPlanCreateForm {...loaderData} {...form} />}
+    </CreateInPlanPanel>
   );
 }
 

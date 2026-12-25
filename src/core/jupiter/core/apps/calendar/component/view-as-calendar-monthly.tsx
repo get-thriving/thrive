@@ -1,6 +1,8 @@
 import { Box, Typography } from "@mui/material";
 import { DateTime } from "luxon";
+import { RecurringTaskPeriod } from "@jupiter/webapi-client";
 
+import { statsForSubperiod } from "#/core/apps/calendar/stats-for-subperiod";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import type { ViewAsProps } from "#/core/apps/calendar/component/shared";
 import { ViewAsCalendarStatsCell } from "#/core/apps/calendar/component/shared";
@@ -8,7 +10,8 @@ import { ViewAsCalendarStatsCell } from "#/core/apps/calendar/component/shared";
 export function ViewAsCalendarMonthly(props: ViewAsProps) {
   const isBigScreen = useBigScreen();
 
-  if (props.stats === undefined) {
+  const stats = props.stats;
+  if (stats === undefined) {
     throw new Error("Stats are required");
   }
 
@@ -46,10 +49,14 @@ export function ViewAsCalendarMonthly(props: ViewAsProps) {
 
         {days.map((day, idx) => {
           const weekDay = day.weekday;
-          const weekNumber = day.weekNumber;
-          const monthStartWeekNumber =
-            periodStartDate.startOf("month").weekNumber;
-          const weekOffset = weekNumber - monthStartWeekNumber;
+          // How many weeks, Monday to Sunday, the day is past the first of
+          // the month. Not by ISO week numbers: they start again from 1 in
+          // the last days of a December, and the first days of a January can
+          // be in week 52 or 53 of the year before.
+          const monthStartWeekday = periodStartDate.startOf("month").weekday;
+          const weekOffset = Math.floor(
+            (day.day - 1 + monthStartWeekday - 1) / 7,
+          );
 
           return (
             <Box
@@ -63,9 +70,11 @@ export function ViewAsCalendarMonthly(props: ViewAsProps) {
                 label={day.toFormat("d")}
                 forceColumn={isBigScreen}
                 showCompact={!isBigScreen}
-                stats={props.stats!.per_subperiod.find(
-                  (s) => s.period_start_date === day.toISODate(),
-                )!}
+                stats={statsForSubperiod(
+                  stats,
+                  RecurringTaskPeriod.DAILY,
+                  day.toISODate()!,
+                )}
                 calendarLocation={props.calendarLocation}
               />
             </Box>

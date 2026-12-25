@@ -4,10 +4,6 @@ from jupiter.core.apps.life_plan.root import LifePlan
 from jupiter.core.apps.life_plan.sub.aspects.root import Aspect
 from jupiter.core.apps.life_plan.sub.goals.name import GoalName
 from jupiter.core.apps.life_plan.sub.goals.root import MAX_GOAL_DEPTH_FROM_ROOT, Goal
-from jupiter.core.apps.life_plan.sub.goals.service.check_cycles import (
-    GoalCheckCyclesService,
-    GoalTreeHasCyclesError,
-)
 from jupiter.core.apps.life_plan.sub.goals.service.compute_depth_from_root import (
     GoalComputeDepthFromRootService,
 )
@@ -99,9 +95,5 @@ class GoalCreateUseCase(
             new_goal,
         )
 
-        try:
-            await GoalCheckCyclesService().check_for_cycles(uow, new_goal)
-        except GoalTreeHasCyclesError as err:
-            raise InputValidationError("The goal tree has cycles.") from err
-
+        # A new goal has no children, so it makes no cycle.
         return GoalCreateResult(new_goal=new_goal)

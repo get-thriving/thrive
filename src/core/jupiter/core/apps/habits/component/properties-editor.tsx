@@ -56,6 +56,12 @@ import type { TopLevelInfo } from "#/core/infra/top-level-context";
 import { LifePlanAssociations } from "#/core/apps/life_plan/components/life-plan-associations";
 import { lifePlanBirthdayDate } from "#/core/apps/life_plan/root";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
+import {
+  linkedOnly,
+  mergeForeignAspectSummaries,
+  mergeForeignChapterSummaries,
+  mergeForeignGoalSummaries,
+} from "#/core/apps/life_plan/foreign-summaries";
 
 interface HabitPropertiesEditorProps {
   title: string;
@@ -110,28 +116,25 @@ export function HabitPropertiesEditor(props: HabitPropertiesEditorProps) {
   );
   const allAspects = useMemo(
     () =>
-      mergeForeignAspectSummary(
+      mergeForeignAspectSummaries(
         props.allAspects,
-        props.aspect,
-        props.habit.aspect_ref_id,
+        linkedOnly(props.aspect, props.habit.aspect_ref_id),
       ),
     [props.allAspects, props.aspect, props.habit.aspect_ref_id],
   );
   const allChapters = useMemo(
     () =>
-      mergeForeignChapterSummary(
+      mergeForeignChapterSummaries(
         props.allChapters,
-        props.chapter,
-        props.habit.chapter_ref_id,
+        linkedOnly(props.chapter, props.habit.chapter_ref_id),
       ),
     [props.allChapters, props.chapter, props.habit.chapter_ref_id],
   );
   const allGoals = useMemo(
     () =>
-      mergeForeignGoalSummary(
+      mergeForeignGoalSummaries(
         props.allGoals,
-        props.goal,
-        props.habit.goal_ref_id,
+        linkedOnly(props.goal, props.habit.goal_ref_id),
       ),
     [props.allGoals, props.goal, props.habit.goal_ref_id],
   );
@@ -191,8 +194,14 @@ export function HabitPropertiesEditor(props: HabitPropertiesEditorProps) {
           sx={{ flexWrap: "nowrap" }}
         >
           <FormControl sx={{ flex: "1 1 0", minWidth: 0 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel
+              htmlFor={`${constructFieldName(props.namePrefix, "name")}-input`}
+              id="name"
+            >
+              Name
+            </InputLabel>
             <OutlinedInput
+              id={`${constructFieldName(props.namePrefix, "name")}-input`}
               label="Name"
               name={constructFieldName(props.namePrefix, "name")}
               readOnly={!props.inputsEnabled}
@@ -212,8 +221,9 @@ export function HabitPropertiesEditor(props: HabitPropertiesEditorProps) {
               allStacks={(props.allStacks ?? []).filter(
                 (stack) => stack.period === selectedPeriod,
               )}
+              // The state starts at the habit's stack. A default as well
+              // would come back when the stack is cleared.
               value={selectedStackRefId}
-              defaultValue={props.habit.stack_ref_id}
               inputsEnabled={props.inputsEnabled}
               onChange={(value) => setSelectedStackRefId(value)}
             />
@@ -381,10 +391,20 @@ export function HabitPropertiesEditor(props: HabitPropertiesEditorProps) {
 
             {selectedRepeatsStrategy !== "none" && (
               <FormControl sx={{ flexGrow: 1 }}>
-                <InputLabel id="repeatsInPeriodCount">
+                <InputLabel
+                  htmlFor={`${constructFieldName(
+                    props.namePrefix,
+                    "repeatsInPeriodCount",
+                  )}-input`}
+                  id="repeatsInPeriodCount"
+                >
                   Repeats In Period [Optional]
                 </InputLabel>
                 <OutlinedInput
+                  id={`${constructFieldName(
+                    props.namePrefix,
+                    "repeatsInPeriodCount",
+                  )}-input`}
                   label="Repeats In Period"
                   name={constructFieldName(
                     props.namePrefix,
@@ -432,88 +452,4 @@ function constructIntentName(
     return intent;
   }
   return `${intentPrefix}-${intent}`;
-}
-
-function mergeForeignAspectSummary(
-  allAspects: AspectSummary[],
-  aspect: Aspect | null | undefined,
-  aspectRefId: string,
-): AspectSummary[] {
-  if (allAspects.some((entry) => entry.ref_id === aspectRefId)) {
-    return allAspects;
-  }
-  if (
-    aspect === undefined ||
-    aspect === null ||
-    aspect.ref_id !== aspectRefId
-  ) {
-    return allAspects;
-  }
-  // Detach from the foreign parent chain so tree helpers can still render it.
-  return [
-    ...allAspects,
-    {
-      ref_id: aspect.ref_id,
-      parent_aspect_ref_id: null,
-      name: aspect.name,
-      order_of_child_aspects: [],
-    },
-  ];
-}
-
-function mergeForeignChapterSummary(
-  allChapters: ChapterSummary[],
-  chapter: Chapter | null | undefined,
-  chapterRefId: string | null | undefined,
-): ChapterSummary[] {
-  if (
-    chapterRefId === undefined ||
-    chapterRefId === null ||
-    allChapters.some((entry) => entry.ref_id === chapterRefId)
-  ) {
-    return allChapters;
-  }
-  if (
-    chapter === undefined ||
-    chapter === null ||
-    chapter.ref_id !== chapterRefId
-  ) {
-    return allChapters;
-  }
-  return [
-    ...allChapters,
-    {
-      ref_id: chapter.ref_id,
-      name: chapter.name,
-      start_date: chapter.start_date,
-      end_date: chapter.end_date,
-      aspect_ref_id: chapter.aspect_ref_id,
-    },
-  ];
-}
-
-function mergeForeignGoalSummary(
-  allGoals: GoalSummary[],
-  goal: Goal | null | undefined,
-  goalRefId: string | null | undefined,
-): GoalSummary[] {
-  if (
-    goalRefId === undefined ||
-    goalRefId === null ||
-    allGoals.some((entry) => entry.ref_id === goalRefId)
-  ) {
-    return allGoals;
-  }
-  if (goal === undefined || goal === null || goal.ref_id !== goalRefId) {
-    return allGoals;
-  }
-  return [
-    ...allGoals,
-    {
-      ref_id: goal.ref_id,
-      name: goal.name,
-      aspect_ref_id: goal.aspect_ref_id,
-      parent_goal_ref_id: goal.parent_goal_ref_id,
-    },
-  ];
 }

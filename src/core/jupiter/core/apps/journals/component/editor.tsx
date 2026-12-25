@@ -65,13 +65,19 @@ export function JournalEditor(props: JournalEditorProps) {
         useFlexGap
       >
         <FormControl fullWidth>
-          <InputLabel id="rightNow" shrink margin="dense">
+          <InputLabel
+            htmlFor="rightNow-input"
+            id="rightNow"
+            shrink
+            margin="dense"
+          >
             The Date
           </InputLabel>
           <OutlinedInput
+            id="rightNow-input"
             type="date"
             notched
-            label="rightNow"
+            label="The Date"
             name="rightNow"
             readOnly={!timeConfigEditable}
             defaultValue={journal.right_now}
@@ -92,7 +98,7 @@ export function JournalEditor(props: JournalEditorProps) {
             inputsEnabled={timeConfigEditable}
             defaultValue={journal.period}
           />
-          <FieldError actionResult={props.actionResult} fieldName="/status" />
+          <FieldError actionResult={props.actionResult} fieldName="/period" />
         </FormControl>
 
         <FormControl fullWidth sx={{ minWidth: 0 }}>

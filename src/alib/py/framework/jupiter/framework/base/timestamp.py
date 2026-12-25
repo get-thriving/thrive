@@ -115,7 +115,8 @@ class TimestampDatabaseDecoder(RealmDecoder[Timestamp, DatabaseRealm]):
             return Timestamp.from_date_and_time(value)
         elif isinstance(value, datetime.datetime):
             return Timestamp(pendulum.instance(value).in_timezone(UTC))
-        elif isinstance(value, datetime.date):
+        else:
+            # A plain date, the one type left.
             return Timestamp(
                 pendulum.datetime(value.year, value.month, value.day, tz=UTC)
             )

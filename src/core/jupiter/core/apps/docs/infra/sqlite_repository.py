@@ -49,7 +49,6 @@ class SqliteDirRepository(SqliteLeafEntityRepository[Dir], DirRepository):
             parent_dir_ref_id=None,
         )
 
-        if len(dirs) == 0:
-            raise Exception("Root directory not found.")
-
+        # Every doc collection is made with its root directory.
+        assert dirs, "Root directory not found."
         return dirs[0]

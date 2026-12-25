@@ -61,6 +61,11 @@ dev = [
     "pylibyear>=0.3.4,<0.4",
     "pytest-retry>=1.7.0",
     "matplotlib>=3.10.0,<4",
+    "pytest-cov>=7.1.0,<8",
+    "hypothesis>=6.100,<7",
+    "pytest-xdist>=3.6,<4",
+    "respx>=0.22,<0.23",
+    "pytest-asyncio>=1.0,<2",
 ]
 
 [tool.uv]

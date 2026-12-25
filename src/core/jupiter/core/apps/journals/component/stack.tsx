@@ -78,10 +78,15 @@ export function JournalStack(props: JournalStackProps) {
                     report={journalStats.report}
                   />
                 )}
-              {journalStats &&
-                journalStats.report.global_inbox_tasks_summary.done
-                  .total_cnt}{" "}
-              tasks done
+              {journalStats && (
+                <>
+                  {
+                    journalStats.report.global_inbox_tasks_summary.done
+                      .total_cnt
+                  }{" "}
+                  tasks done
+                </>
+              )}
               {isWorkspaceFeatureAvailable(
                 props.topLevelInfo.workspace,
                 WorkspaceFeature.BIG_PLANS,

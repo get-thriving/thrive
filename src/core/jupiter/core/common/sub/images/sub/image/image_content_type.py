@@ -1,5 +1,7 @@
 """The content type of a stored image."""
 
+from typing import assert_never
+
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.value import EnumValue, enum_value
 
@@ -17,9 +19,11 @@ class ImageContentType(EnumValue):
     @property
     def file_extension(self) -> str:
         """The file extension used for this content type, without the dot."""
-        if self == ImageContentType.WEBP:
-            return "webp"
-        raise Exception(f"Unexpected content type {self}")
+        match self:
+            case ImageContentType.WEBP:
+                return "webp"
+            case _:
+                assert_never(self)
 
     @staticmethod
     def from_file_extension(file_extension: str) -> "ImageContentType":

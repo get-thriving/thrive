@@ -44,7 +44,7 @@ class Webhook(ABC, Generic[_PortsT, _GlobalPropertiesT, _ServicePropertiesT]):
     @property
     @abstractmethod
     def path(self) -> str:
-        """The path of the webhook, like `/commerce/stripe-webhook`."""
+        """The path of the webhook, like `/payments/provider-webhook`."""
 
     @abstractmethod
     async def receive(self, delivery: WebhookDelivery) -> WebhookResult:

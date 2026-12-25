@@ -56,6 +56,16 @@ description = "Check src/mobile module"
 depends = ["package:src:mobile:lint:*"]
 run = "true"
 
+["package:src:mobile:test:vitest"]
+hide = true
+sources = ["src/mobile/**/*.js"]
+run = "cd src/mobile && npx vitest run"
+
+["package:src:mobile:test"]
+description = "Run tests"
+depends = ["package:src:mobile:test:*"]
+run = "true"
+
 ["package:src:mobile:audit:pnpm-audit"]
 hide = true
 run = "cd src/mobile && pnpm audit"

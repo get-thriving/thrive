@@ -1,11 +1,8 @@
 import type { InboxTask, InboxTaskLoadResult } from "@jupiter/webapi-client";
-import { InboxTaskStatus, WorkspaceFeature } from "@jupiter/webapi-client";
+import { WorkspaceFeature } from "@jupiter/webapi-client";
 import { Launch as LaunchIcon } from "@mui/icons-material";
 import {
   Box,
-  Button,
-  ButtonGroup,
-  CardActions,
   FormControl,
   FormLabel,
   InputLabel,
@@ -15,6 +12,7 @@ import {
 
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import { isInboxTaskCoreFieldEditable } from "#/core/common/sub/inbox_tasks/root";
+import { InboxTaskStatusActions } from "#/core/common/sub/inbox_tasks/component/status-actions";
 import {
   getSuggestedDatesForInboxTaskActionableDate,
   getSuggestedDatesForInboxTaskDueDate,
@@ -108,13 +106,28 @@ export function InboxTaskPropertiesEditor(
             value={props.inboxTask.ref_id}
           />
           <FormControl sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel
+              htmlFor={`${constructFieldName(props.namePrefix, "name")}-input`}
+              id="name"
+            >
+              Name
+            </InputLabel>
             <OutlinedInput
+              id={`${constructFieldName(props.namePrefix, "name")}-input`}
               label="Name"
               name={constructFieldName(props.namePrefix, "name")}
               readOnly={!props.inputsEnabled || !corePropertyEditable}
+              disabled={!props.inputsEnabled || !corePropertyEditable}
               defaultValue={props.inboxTask.name}
             />
+            {(!props.inputsEnabled || !corePropertyEditable) && (
+              // A disabled box is not sent, and the save needs the name.
+              <input
+                type="hidden"
+                name={constructFieldName(props.namePrefix, "name")}
+                value={props.inboxTask.name}
+              />
+            )}
             <FieldError
               actionResult={props.actionData}
               fieldName={constructFieldErrorName(props.fieldsPrefix, "name")}
@@ -155,10 +168,11 @@ export function InboxTaskPropertiesEditor(
           ) &&
             ownerPln === BIG_PLAN && (
               <FormControl fullWidth>
-                <InputLabel id="bigPlan" shrink>
+                <InputLabel id="bigPlan" htmlFor="bigPlan-input" shrink>
                   Big Plan
                 </InputLabel>
                 <OutlinedInput
+                  id="bigPlan-input"
                   label="Big Plan"
                   readOnly
                   value={props.inboxTaskInfo.big_plan?.name ?? "Unknown"}
@@ -205,12 +219,16 @@ export function InboxTaskPropertiesEditor(
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="actionableDate" shrink>
+          <InputLabel
+            htmlFor={`${constructFieldName(props.namePrefix, "actionableDate")}-input`}
+            id="actionableDate"
+            shrink
+          >
             Actionable From {corePropertyEditable ? "[Optional]" : ""}
           </InputLabel>
           <DateInputWithSuggestions
             name={constructFieldName(props.namePrefix, "actionableDate")}
-            label="actionableDate"
+            label={`Actionable From${corePropertyEditable ? " [Optional]" : ""}`}
             inputsEnabled={props.inputsEnabled && corePropertyEditable}
             defaultValue={props.inboxTask.actionable_date}
             suggestedDates={getSuggestedDatesForInboxTaskActionableDate(
@@ -230,12 +248,17 @@ export function InboxTaskPropertiesEditor(
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="dueDate" shrink margin="dense">
+          <InputLabel
+            htmlFor={`${constructFieldName(props.namePrefix, "dueDate")}-input`}
+            id="dueDate"
+            shrink
+            margin="dense"
+          >
             Due At {corePropertyEditable ? "[Optional]" : ""}
           </InputLabel>
           <DateInputWithSuggestions
             name={constructFieldName(props.namePrefix, "dueDate")}
-            label="dueDate"
+            label={`Due At${corePropertyEditable ? " [Optional]" : ""}`}
             inputsEnabled={props.inputsEnabled && corePropertyEditable}
             defaultValue={props.inboxTask.due_date}
             suggestedDates={getSuggestedDatesForInboxTaskDueDate(
@@ -252,195 +275,12 @@ export function InboxTaskPropertiesEditor(
         </FormControl>
       </Stack>
 
-      <CardActions sx={{ paddingLeft: "0px", paddingRight: "0px" }}>
-        <Stack direction="column" spacing={1} sx={{ width: "100%" }}>
-          {props.inboxTask.status === InboxTaskStatus.NOT_STARTED && (
-            <ButtonGroup fullWidth>
-              <Button
-                size="small"
-                variant="contained"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "mark-done")}
-              >
-                Mark Done
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "mark-not-done")}
-              >
-                Mark Not Done
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "start")}
-              >
-                Start
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "block")}
-              >
-                Block
-              </Button>
-            </ButtonGroup>
-          )}
-
-          {props.inboxTask.status === InboxTaskStatus.IN_PROGRESS && (
-            <ButtonGroup fullWidth>
-              <Button
-                size="small"
-                variant="contained"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "mark-done")}
-              >
-                Mark Done
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "mark-not-done")}
-              >
-                Mark Not Done
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "block")}
-              >
-                Block
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "stop")}
-              >
-                Stop
-              </Button>
-            </ButtonGroup>
-          )}
-
-          {props.inboxTask.status === InboxTaskStatus.BLOCKED && (
-            <ButtonGroup fullWidth>
-              <Button
-                size="small"
-                variant="contained"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "mark-done")}
-              >
-                Mark Done
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "mark-not-done")}
-              >
-                Mark Not Done
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "restart")}
-              >
-                Restart
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "stop")}
-              >
-                Stop
-              </Button>
-            </ButtonGroup>
-          )}
-
-          {(props.inboxTask.status === InboxTaskStatus.DONE ||
-            props.inboxTask.status === InboxTaskStatus.NOT_DONE) && (
-            <ButtonGroup fullWidth>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "reactivate")}
-              >
-                Reactivate
-              </Button>
-            </ButtonGroup>
-          )}
-
-          {corePropertyEditable && (
-            <ButtonGroup fullWidth>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "delay-1-day")}
-              >
-                Delay by 1 Day
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "delay-1-week")}
-              >
-                Delay by 1 Week
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!props.inputsEnabled}
-                type="submit"
-                name="intent"
-                value={constructIntentName(props.intentPrefix, "delay-1-month")}
-              >
-                Delay by 1 Month
-              </Button>
-            </ButtonGroup>
-          )}
-        </Stack>
-      </CardActions>
+      <InboxTaskStatusActions
+        status={props.inboxTask.status}
+        inputsEnabled={props.inputsEnabled}
+        canDelay={corePropertyEditable}
+        intentPrefix={props.intentPrefix}
+      />
     </StrataSection>
   );
 }

@@ -148,10 +148,6 @@ class UseCase(
         """Wether this use case's invocation is permitted globally."""
         return True
 
-    def is_allowed_for_component(self, session: _SessionT) -> bool:
-        """Whether this use case's invocation is permitted under in the component."""
-        return True
-
     @abc.abstractmethod
     async def execute(
         self,
@@ -1211,7 +1207,7 @@ def mutation_use_case(  # type: ignore
     """A decorator for use cases that scopes them to a feature."""
 
     def decorator(cls: type[_MutationUseCaseT]) -> type[_MutationUseCaseT]:  # type: ignore
-        cls.get_only_for_use_case_context = lambda *args: only_for_use_case_context  # type: ignore
+        cls.get_only_for_use_case_context = lambda *args: list(only_for_use_case_context)  # type: ignore
         cls.get_only_for_component = lambda *args: only_for_component  # type: ignore
         cls.get_excluded_component = lambda *args: exclude_component  # type: ignore
         cls.get_only_for_globally = lambda *args: only_for_globally  # type: ignore
@@ -1234,7 +1230,7 @@ def readonly_use_case(  # type: ignore
     """A decorator for use cases that scopes them to a feature."""
 
     def decorator(cls: type[_ReadonlyUseCaseT]) -> type[_ReadonlyUseCaseT]:  # type: ignore
-        cls.get_only_for_use_case_context = lambda *args: only_for_use_case_context  # type: ignore
+        cls.get_only_for_use_case_context = lambda *args: list(only_for_use_case_context)  # type: ignore
         cls.get_only_for_component = lambda *args: only_for_component  # type: ignore
         cls.get_excluded_component = lambda *args: exclude_component  # type: ignore
         cls.get_only_for_globally = lambda *args: only_for_globally  # type: ignore

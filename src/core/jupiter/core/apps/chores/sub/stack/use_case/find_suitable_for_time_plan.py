@@ -102,8 +102,8 @@ class ChoreStackFindSuitableForTimePlanUseCase(
         )
         chores_by_stack_ref_id: dict[EntityId, list[Chore]] = {}
         for chore in member_chores:
-            if chore.stack_ref_id is None:
-                continue
+            # Found by their stacks, so they have one.
+            assert chore.stack_ref_id is not None
             chores_by_stack_ref_id.setdefault(chore.stack_ref_id, []).append(chore)
 
         chore_owner_links = [

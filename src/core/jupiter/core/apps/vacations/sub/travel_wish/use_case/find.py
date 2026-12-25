@@ -1,7 +1,5 @@
 """The command for finding travel wishes."""
 
-from typing import cast
-
 from jupiter.core.apps.vacations.sub.travel_wish.root import TravelWish
 from jupiter.core.common.sub.access.sub.status.root import (
     AccessStatus,
@@ -14,7 +12,7 @@ from jupiter.core.common.sub.contacts.sub.contact.root import Contact
 from jupiter.core.common.sub.contacts.sub.link.root import ContactLink
 from jupiter.core.common.sub.locations.sub.link.root import LocationLink
 from jupiter.core.common.sub.locations.sub.location.root import Location
-from jupiter.core.common.sub.tags.sub.link.root import TagLinkRepository
+from jupiter.core.common.sub.tags.sub.link.service.load_tags_of import load_tags_of
 from jupiter.core.common.sub.tags.sub.tag.root import Tag
 from jupiter.core.config import (
     JupiterLoggedInReadonlyContext,
@@ -100,28 +98,11 @@ class TravelWishFindUseCase(
             for travel_wish in travel_wishes
         ]
 
-        if include_tags:
-            tag_links = await uow.get(TagLinkRepository).find_all_generic(
-                allow_archived=False,
-                owner=travel_wish_owner_links,
-            )
-            tag_links_by_travel_wish_ref_id = {
-                cast(EntityId, tl.owner.ref_id): tl for tl in tag_links
-            }
-            all_tag_ref_ids: list[EntityId] = []
-            for tl in tag_links:
-                all_tag_ref_ids.extend(tl.ref_ids)
-            if all_tag_ref_ids:
-                all_tags = await uow.get_for(Tag).find_all_generic(
-                    allow_archived=False,
-                    ref_id=list(set(all_tag_ref_ids)),
-                )
-                all_tags_by_ref_id = {t.ref_id: t for t in all_tags}
-            else:
-                all_tags_by_ref_id = {}
-        else:
-            all_tags_by_ref_id = {}
-            tag_links_by_travel_wish_ref_id = {}
+        tag_links_by_travel_wish_ref_id, all_tags_by_ref_id = (
+            await load_tags_of(uow, travel_wish_owner_links)
+            if include_tags
+            else ({}, {})
+        )
 
         contact_links = await uow.get_for(ContactLink).find_all_generic(
             allow_archived=False,
@@ -151,12 +132,10 @@ class TravelWishFindUseCase(
         all_travel_wish_location_ref_ids = []
         for location_ref_ids in travel_wish_locations_ref_ids.values():
             all_travel_wish_location_ref_ids.extend(location_ref_ids)
-        locations = []
-        if all_travel_wish_location_ref_ids:
-            locations = await uow.get_for(Location).find_all_generic(
-                allow_archived=False,
-                ref_id=list(set(all_travel_wish_location_ref_ids)),
-            )
+        locations = await uow.get_for(Location).find_all_generic(
+            allow_archived=False,
+            ref_id=list(set(all_travel_wish_location_ref_ids)),
+        )
         locations_by_ref_id = {loc.ref_id: loc for loc in locations}
 
         owner_ref_ids_by_travel_wish_ref_id = (

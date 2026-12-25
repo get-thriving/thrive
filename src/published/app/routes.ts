@@ -16,10 +16,6 @@ export default [
       "routes/publish/schedule-event-in-day/$externalId.tsx",
     ),
     route(
-      "doc/dir/:externalId/dir/:dirId",
-      "routes/publish/doc/dir/$externalId.dir/$dirId.tsx",
-    ),
-    route(
       "doc/dirtree/:externalId/:dirId",
       "routes/publish/doc/dirtree/$externalId/$dirId.tsx",
       [

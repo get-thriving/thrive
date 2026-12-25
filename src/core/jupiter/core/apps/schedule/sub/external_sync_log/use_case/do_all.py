@@ -11,9 +11,7 @@ from jupiter.core.config import (
 )
 from jupiter.core.crown_entity_writer import AclCrownEntityWriter
 from jupiter.core.licensing.service.resolve_access import ResolveAccessService
-from jupiter.core.user_workspace_link.user_workspace_link import (
-    UserWorkspaceLink,
-)
+from jupiter.core.user_workspace_link.user_workspace_link import UserWorkspaceLink
 from jupiter.core.users.root import User
 from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
@@ -65,6 +63,7 @@ class ScheduleExternalSyncDoAllUseCase(
         )
         access_service = ResolveAccessService(self._global_properties.hosting)
         processed = 0
+        failed = 0
         skipped = 0
 
         for workspace in workspaces:
@@ -73,34 +72,46 @@ class ScheduleExternalSyncDoAllUseCase(
                 workspace.ref_id.as_int(),
             )
             user = users_by_id[users_id_by_workspace_id[workspace.ref_id]]
-            async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-                access = await access_service.do_it(
-                    uow, user, context.domain_context.action_timestamp
+            try:
+                async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+                    access = await access_service.do_it(
+                        uow, user, context.domain_context.action_timestamp
+                    )
+                if access.is_read_only:
+                    skipped += 1
+                    LOGGER.info(
+                        "schedule_external_sync_do_all skipping read-only workspace "
+                        "ref_id=%s",
+                        workspace.ref_id,
+                    )
+                    continue
+                progress_reporter = self._progress_reporter_factory.new_reporter(
+                    "nothing"
                 )
-            if access.is_read_only:
-                skipped += 1
-                LOGGER.info(
-                    "schedule_external_sync_do_all skipping read-only workspace "
-                    "ref_id=%s",
+                await sync_service.do_it(
+                    ctx=context.domain_context,
+                    progress_reporter=progress_reporter,
+                    workspace=workspace,
+                    user=user,
+                    today=self._time_provider.get_current_date(),
+                    sync_even_if_not_modified=False,
+                    filter_schedule_stream_ref_id=None,
+                )
+            except Exception:
+                failed += 1
+                LOGGER.exception(
+                    "schedule_external_sync_do_all failed for workspace ref_id=%s; "
+                    "skipping and continuing with remaining workspaces",
                     workspace.ref_id,
                 )
                 continue
-            progress_reporter = self._progress_reporter_factory.new_reporter("nothing")
-            await sync_service.do_it(
-                ctx=context.domain_context,
-                progress_reporter=progress_reporter,
-                workspace=workspace,
-                user=user,
-                today=self._time_provider.get_current_date(),
-                sync_even_if_not_modified=False,
-                filter_schedule_stream_ref_id=None,
-            )
             processed += 1
 
         LOGGER.info(
             "schedule_external_sync_do_all finished workspace_count=%d processed=%d "
-            "skipped=%d",
+            "failed=%d skipped=%d",
             len(workspaces),
             processed,
+            failed,
             skipped,
         )

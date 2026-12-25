@@ -16,7 +16,6 @@ from jupiter.core.config import (
 )
 from jupiter.core.crown_entity_reader import UnrestrictedCrownEntityReader
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
 
@@ -53,16 +52,9 @@ class TimePlanLoadPublicUseCase(
                 raise InputValidationError(
                     "The publish entity does not refer to a time plan."
                 )
-            if publish_entity.owner.purpose != "std":
-                raise InputValidationError(
-                    "The publish entity owner link purpose must be 'std'."
-                )
 
             publish_domain = await uow.get_for(PublishDomain).load_by_id(
                 publish_entity.publish_domain.ref_id
-            )
-            workspace = await uow.get_for(Workspace).load_by_id(
-                publish_domain.workspace.ref_id
             )
             time_plan_domain = await uow.get_for(TimePlanDomain).load_by_parent(
                 publish_domain.workspace.ref_id
@@ -78,7 +70,6 @@ class TimePlanLoadPublicUseCase(
 
             return await TimePlanLoadService().do_it(
                 uow,
-                workspace,
                 time_plan,
                 crown_entity_reader=UnrestrictedCrownEntityReader(uow),
                 allow_archived=False,

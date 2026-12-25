@@ -32,6 +32,11 @@ import { ChapterMultiSelect } from "#/core/apps/life_plan/sub/chapters/component
 import { AspectMultiSelect } from "#/core/apps/life_plan/sub/aspects/component/multi-select";
 import { lifePlanBirthdayDate } from "#/core/apps/life_plan/root";
 import { GoalMultiSelect } from "#/core/apps/life_plan/sub/goals/components/multi-select";
+import {
+  mergeForeignAspectSummaries,
+  mergeForeignChapterSummaries,
+  mergeForeignGoalSummaries,
+} from "#/core/apps/life_plan/foreign-summaries";
 
 interface TimePlanEditorProps {
   timePlan: TimePlan;
@@ -107,13 +112,19 @@ export function TimePlanEditor(props: TimePlanEditorProps) {
         useFlexGap
       >
         <FormControl fullWidth={!isBigScreen}>
-          <InputLabel id="rightNow" shrink margin="dense">
+          <InputLabel
+            htmlFor="rightNow-input"
+            id="rightNow"
+            shrink
+            margin="dense"
+          >
             The Date
           </InputLabel>
           <OutlinedInput
+            id="rightNow-input"
             type="date"
             notched
-            label="rightNow"
+            label="The Date"
             name="rightNow"
             readOnly={!timeConfigEditable}
             disabled={!timeConfigEditable}
@@ -133,7 +144,6 @@ export function TimePlanEditor(props: TimePlanEditorProps) {
             compact
           />
           <FieldError actionResult={props.actionResult} fieldName="/period" />
-          <FieldError actionResult={props.actionResult} fieldName="/status" />
         </FormControl>
 
         <FormControl fullWidth={!isBigScreen} sx={{ minWidth: 0 }}>
@@ -218,71 +228,4 @@ export function TimePlanEditor(props: TimePlanEditorProps) {
       </Stack>
     </StrataSection>
   );
-}
-
-function mergeForeignAspectSummaries(
-  allAspects: AspectSummary[],
-  aspects: Aspect[],
-): AspectSummary[] {
-  let result = allAspects;
-  for (const aspect of aspects) {
-    if (result.some((entry) => entry.ref_id === aspect.ref_id)) {
-      continue;
-    }
-    result = [
-      ...result,
-      {
-        ref_id: aspect.ref_id,
-        parent_aspect_ref_id: null,
-        name: aspect.name,
-        order_of_child_aspects: [],
-      },
-    ];
-  }
-  return result;
-}
-
-function mergeForeignChapterSummaries(
-  allChapters: ChapterSummary[],
-  chapters: Chapter[],
-): ChapterSummary[] {
-  let result = allChapters;
-  for (const chapter of chapters) {
-    if (result.some((entry) => entry.ref_id === chapter.ref_id)) {
-      continue;
-    }
-    result = [
-      ...result,
-      {
-        ref_id: chapter.ref_id,
-        name: chapter.name,
-        start_date: chapter.start_date,
-        end_date: chapter.end_date,
-        aspect_ref_id: chapter.aspect_ref_id,
-      },
-    ];
-  }
-  return result;
-}
-
-function mergeForeignGoalSummaries(
-  allGoals: GoalSummary[],
-  goals: Goal[],
-): GoalSummary[] {
-  let result = allGoals;
-  for (const goal of goals) {
-    if (result.some((entry) => entry.ref_id === goal.ref_id)) {
-      continue;
-    }
-    result = [
-      ...result,
-      {
-        ref_id: goal.ref_id,
-        name: goal.name,
-        aspect_ref_id: goal.aspect_ref_id,
-        parent_goal_ref_id: goal.parent_goal_ref_id,
-      },
-    ];
-  }
-  return result;
 }

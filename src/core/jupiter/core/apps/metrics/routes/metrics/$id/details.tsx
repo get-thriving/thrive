@@ -1,4 +1,3 @@
-import type { InboxTask } from "@jupiter/webapi-client";
 import {
   NamedEntityTag,
   Difficulty,
@@ -22,7 +21,6 @@ import type {
 import {
   redirect,
   useActionData,
-  useFetcher,
   useNavigation,
   useParams,
 } from "react-router";
@@ -31,6 +29,7 @@ import { z } from "zod";
 import { CheckboxAsString, parseForm, parseParams, parseQuery } from "zodix";
 
 import { sortInboxTasksNaturally } from "#/core/common/sub/inbox_tasks/root";
+import { useMarkInboxTask } from "#/core/common/sub/inbox_tasks/use-mark-inbox-task";
 import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
 import { IconSelector } from "#/core/infra/component/icon-selector";
 import { MetricDirectionSelect } from "#/core/apps/metrics/component/direction-select";
@@ -133,7 +132,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
     return {
       metric: response.metric,
-      note: response.note,
+      note: response.note ?? null,
       tags: response.tags,
       collectionTasks: response.collection_tasks,
       collectionTasksTotalCnt: response.collection_tasks_total_cnt,
@@ -167,7 +166,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           },
           icon: {
             should_change: true,
-            value: form.icon,
+            value: form.icon ?? null,
           },
           metric_direction: {
             should_change: true,
@@ -177,61 +176,61 @@ export async function action({ request, params }: ActionFunctionArgs) {
             should_change: true,
             value:
               form.collectionPeriod === "none"
-                ? undefined
-                : (form.collectionPeriod as RecurringTaskPeriod),
+                ? null
+                : (form.collectionPeriod ?? null),
           },
           collection_eisen: {
             should_change: true,
             value:
               form.collectionPeriod === "none"
-                ? undefined
-                : (form.collectionEisen as Eisen),
+                ? null
+                : (form.collectionEisen ?? null),
           },
           collection_difficulty: {
             should_change: true,
             value:
               form.collectionPeriod === "none"
-                ? undefined
-                : (form.collectionDifficulty as Difficulty),
+                ? null
+                : (form.collectionDifficulty ?? null),
           },
           collection_actionable_from_day: {
             should_change: true,
             value:
               form.collectionPeriod === "none"
-                ? undefined
+                ? null
                 : form.collectionActionableFromDay === undefined ||
                     form.collectionActionableFromDay === ""
-                  ? undefined
+                  ? null
                   : parseInt(form.collectionActionableFromDay),
           },
           collection_actionable_from_month: {
             should_change: true,
             value:
               form.collectionPeriod === "none"
-                ? undefined
+                ? null
                 : form.collectionActionableFromMonth === undefined ||
                     form.collectionActionableFromMonth === ""
-                  ? undefined
+                  ? null
                   : parseInt(form.collectionActionableFromMonth),
           },
           collection_due_at_day: {
             should_change: true,
             value:
               form.collectionPeriod === "none"
-                ? undefined
+                ? null
                 : form.collectionDueAtDay === undefined ||
                     form.collectionDueAtDay === ""
-                  ? undefined
+                  ? null
                   : parseInt(form.collectionDueAtDay),
           },
           collection_due_at_month: {
             should_change: true,
             value:
               form.collectionPeriod === "none"
-                ? undefined
+                ? null
                 : form.collectionDueAtMonth === undefined ||
                     form.collectionDueAtMonth === ""
-                  ? undefined
+                  ? null
                   : parseInt(form.collectionDueAtMonth),
           },
           ...schedulingParamsUpdateArgs(form),
@@ -270,11 +269,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
           content: [],
         });
 
-        return redirect(`/app/workspace/apps/metrics/${id}/archive`);
+        return redirect(`/app/workspace/apps/metrics/${id}/details`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -297,39 +293,12 @@ export default function MetricDetails() {
     !loaderData.metric.archived &&
     accessStatusAllowsWriterOrAbove(loaderData.accessStatus);
 
-  const sortedCollectionTasks = loaderData.collectionTasks
-    ? sortInboxTasksNaturally(loaderData.collectionTasks, {
-        dueDateAscending: false,
-      })
-    : undefined;
+  const sortedCollectionTasks = sortInboxTasksNaturally(
+    loaderData.collectionTasks,
+    { dueDateAscending: false },
+  );
 
-  const cardActionFetcher = useFetcher();
-
-  function handleCardMarkDone(it: InboxTask) {
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
-
-  function handleCardMarkNotDone(it: InboxTask) {
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.NOT_DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
+  const markCard = useMarkInboxTask();
 
   return (
     <EntityPanel
@@ -376,8 +345,11 @@ export default function MetricDetails() {
       >
         <Stack direction={isBigScreen ? "row" : "column"} spacing={1.25}>
           <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="Name"
               name="name"
               readOnly={!inputsEnabled}
@@ -414,7 +386,9 @@ export default function MetricDetails() {
         </Stack>
 
         <FormControl fullWidth>
-          <InputLabel id="icon">Icon</InputLabel>
+          <InputLabel htmlFor="icon-input" id="icon">
+            Icon
+          </InputLabel>
           <IconSelector
             readOnly={!inputsEnabled}
             defaultIcon={loaderData.metric.icon}
@@ -493,29 +467,27 @@ export default function MetricDetails() {
 
       <StrataSection
         id="metric-collection-tasks"
-        items={sortedCollectionTasks?.length ?? 0}
+        items={sortedCollectionTasks.length}
         split={{ size: 2 }}
         title="Collection Tasks"
       >
-        {sortedCollectionTasks && (
-          <InboxTaskStack
-            topLevelInfo={topLevelInfo}
-            showOptions={{
-              showStatus: true,
-              showDueDate: true,
-              showHandleMarkDone: true,
-              showHandleMarkNotDone: true,
-            }}
-            inboxTasks={sortedCollectionTasks}
-            withPages={{
-              retrieveOffsetParamName: "collectionTasksRetrieveOffset",
-              totalCnt: loaderData.collectionTasksTotalCnt,
-              pageSize: loaderData.collectionTasksPageSize,
-            }}
-            onCardMarkDone={handleCardMarkDone}
-            onCardMarkNotDone={handleCardMarkNotDone}
-          />
-        )}
+        <InboxTaskStack
+          topLevelInfo={topLevelInfo}
+          showOptions={{
+            showStatus: true,
+            showDueDate: true,
+            showHandleMarkDone: true,
+            showHandleMarkNotDone: true,
+          }}
+          inboxTasks={sortedCollectionTasks}
+          withPages={{
+            retrieveOffsetParamName: "collectionTasksRetrieveOffset",
+            totalCnt: loaderData.collectionTasksTotalCnt,
+            pageSize: loaderData.collectionTasksPageSize,
+          }}
+          onCardMarkDone={(it) => markCard(it, InboxTaskStatus.DONE)}
+          onCardMarkNotDone={(it) => markCard(it, InboxTaskStatus.NOT_DONE)}
+        />
       </StrataSection>
     </EntityPanel>
   );

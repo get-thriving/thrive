@@ -8,7 +8,7 @@ export function ReadOnlyField(props: {
 }) {
   return (
     <FormControl fullWidth>
-      <InputLabel id={`${props.id}-label`} shrink>
+      <InputLabel id={`${props.id}-label`} htmlFor={props.id} shrink>
         {props.label}
       </InputLabel>
       <OutlinedInput

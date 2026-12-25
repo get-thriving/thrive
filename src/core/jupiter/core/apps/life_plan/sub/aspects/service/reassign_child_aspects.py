@@ -2,10 +2,6 @@
 
 from jupiter.core.apps.life_plan.root import LifePlan
 from jupiter.core.apps.life_plan.sub.aspects.root import Aspect
-from jupiter.core.apps.life_plan.sub.aspects.service.check_cycles import (
-    AspectCheckCyclesService,
-    AspectTreeHasCyclesError,
-)
 from jupiter.framework.context import DomainContext
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
@@ -45,10 +41,36 @@ class AspectReassignChildAspectsService:
                 parent_aspect_ref_id=UpdateAction.change_to(new_parent_aspect_ref_id),
             )
 
+            # Moving up to the grandparent cannot make a cycle in a tree.
             await uow.get_for(Aspect).save(child_aspect)
             await progress_reporter.mark_updated(child_aspect)
 
-            try:
-                await AspectCheckCyclesService().check_for_cycles(uow, child_aspect)
-            except AspectTreeHasCyclesError as err:
-                raise InputValidationError("The aspect tree has cycles.") from err
+        # The live children take the place of the aspect among its parent's.
+        live_child_ref_ids = {
+            child_aspect.ref_id
+            for child_aspect in child_aspects
+            if not child_aspect.archived
+        }
+        moved_ref_ids = [
+            ref_id
+            for ref_id in old_aspect.order_of_child_aspects
+            if ref_id in live_child_ref_ids
+        ] + sorted(
+            live_child_ref_ids - set(old_aspect.order_of_child_aspects),
+            key=lambda ref_id: ref_id.as_int(),
+        )
+        new_parent = await uow.get_for(Aspect).load_by_id(new_parent_aspect_ref_id)
+        # An order from before orders were kept may not have the aspect: its
+        # children then go last.
+        order = new_parent.order_of_child_aspects
+        at = (
+            order.index(old_aspect.ref_id) if old_aspect.ref_id in order else len(order)
+        )
+        new_order = [
+            *(ref_id for ref_id in order[:at] if ref_id not in live_child_ref_ids),
+            *moved_ref_ids,
+            *(ref_id for ref_id in order[at + 1 :] if ref_id not in live_child_ref_ids),
+        ]
+        new_parent = new_parent.reorder_child_aspects(ctx, new_order)
+        await uow.get_for(Aspect).save(new_parent)
+        await progress_reporter.mark_updated(new_parent)

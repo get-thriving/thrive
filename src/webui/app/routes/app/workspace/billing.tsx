@@ -113,9 +113,6 @@ export async function action({ request }: ActionFunctionArgs) {
 
         return redirectDocument(result.url);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);

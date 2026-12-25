@@ -178,20 +178,26 @@ export default function Login() {
           />
 
           <FormControl fullWidth>
-            <InputLabel id="emailAddress">Email Address</InputLabel>
+            <InputLabel htmlFor="emailAddress-input" id="emailAddress">
+              Email Address
+            </InputLabel>
             <OutlinedInput
+              id="emailAddress-input"
               label="Email Address"
               name="emailAddress"
               type="email"
               autoComplete="email"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               defaultValue={""}
             />
             <FieldError actionResult={actionData} fieldName="/email_address" />
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel id="password">Password</InputLabel>
+            <InputLabel htmlFor="password" id="password">
+              Password
+            </InputLabel>
             <Password
               label="Password"
               name="password"

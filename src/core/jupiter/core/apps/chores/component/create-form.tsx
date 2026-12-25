@@ -117,11 +117,15 @@ export function ChoreCreateForm(props: ChoreCreateFormProps) {
       >
         <Stack direction="row" useFlexGap spacing={1}>
           <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="Name"
               name="name"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               defaultValue={""}
             />
             <FieldError actionResult={actionResult} fieldName="/name" />
@@ -154,33 +158,37 @@ export function ChoreCreateForm(props: ChoreCreateFormProps) {
           </FormControl>
         </Stack>
 
-        {isWorkspaceFeatureAvailable(
-          topLevelInfo.workspace,
-          WorkspaceFeature.LIFE_PLAN,
-        ) && (
-          <FormControl fullWidth>
-            <LifePlanAssociations
-              inputsEnabled={inputsEnabled}
-              allAspects={props.allAspects ?? []}
-              aspectValue={selectedAspect}
-              onAspectChange={setSelectedAspect}
-              allChapters={props.allChapters ?? []}
-              allGoals={props.allGoals ?? []}
-              birthday={birthdayDate!}
-              today={aDateToDate(topLevelInfo.today)}
-              allMilestones={props.allMilestones ?? []}
-            />
-            <FieldError
-              actionResult={actionResult}
-              fieldName="/aspect_ref_id"
-            />
-            <FieldError
-              actionResult={actionResult}
-              fieldName="/chapter_ref_id"
-            />
-            <FieldError actionResult={actionResult} fieldName="/goal_ref_id" />
-          </FormControl>
-        )}
+        {birthdayDate !== null &&
+          isWorkspaceFeatureAvailable(
+            topLevelInfo.workspace,
+            WorkspaceFeature.LIFE_PLAN,
+          ) && (
+            <FormControl fullWidth>
+              <LifePlanAssociations
+                inputsEnabled={inputsEnabled}
+                allAspects={props.allAspects ?? []}
+                aspectValue={selectedAspect}
+                onAspectChange={setSelectedAspect}
+                allChapters={props.allChapters ?? []}
+                allGoals={props.allGoals ?? []}
+                birthday={birthdayDate}
+                today={aDateToDate(topLevelInfo.today)}
+                allMilestones={props.allMilestones ?? []}
+              />
+              <FieldError
+                actionResult={actionResult}
+                fieldName="/aspect_ref_id"
+              />
+              <FieldError
+                actionResult={actionResult}
+                fieldName="/chapter_ref_id"
+              />
+              <FieldError
+                actionResult={actionResult}
+                fieldName="/goal_ref_id"
+              />
+            </FormControl>
+          )}
 
         <RecurringTaskGenParamsBlock
           inputsEnabled={inputsEnabled}
@@ -216,20 +224,27 @@ export function ChoreCreateForm(props: ChoreCreateFormProps) {
 
         <FormControl fullWidth>
           <FormControlLabel
-            control={<Switch name="mustDo" readOnly={!inputsEnabled} />}
+            control={
+              <Switch
+                name="mustDo"
+                readOnly={!inputsEnabled}
+                disabled={!inputsEnabled}
+              />
+            }
             label="Must Do In Vacation"
           />
           <FieldError actionResult={actionResult} fieldName="/must_do" />
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="startAtDate" shrink>
-            Start At date [Optional]
+          <InputLabel htmlFor="startAtDate-input" id="startAtDate" shrink>
+            Start At Date [Optional]
           </InputLabel>
           <OutlinedInput
+            id="startAtDate-input"
             type="date"
             notched
-            label="startAtDate"
+            label="Start At Date [Optional]"
             name="startAtDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
@@ -238,13 +253,14 @@ export function ChoreCreateForm(props: ChoreCreateFormProps) {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="endAtDate" shrink>
+          <InputLabel htmlFor="endAtDate-input" id="endAtDate" shrink>
             End At Date [Optional]
           </InputLabel>
           <OutlinedInput
+            id="endAtDate-input"
             type="date"
             notched
-            label="endAtDate"
+            label="End At Date [Optional]"
             name="endAtDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
@@ -257,6 +273,7 @@ export function ChoreCreateForm(props: ChoreCreateFormProps) {
             <FormControl fullWidth>
               <InputLabel id="timePlanActivityKind">Activity Kind</InputLabel>
               <TimePlanActivitKindSelect
+                labelId="timePlanActivityKind"
                 name="timePlanActivityKind"
                 defaultValue={TimePlanActivityKind.FINISH}
                 inputsEnabled={inputsEnabled}
@@ -272,6 +289,7 @@ export function ChoreCreateForm(props: ChoreCreateFormProps) {
                 Activity Feasability
               </InputLabel>
               <TimePlanActivityFeasabilitySelect
+                labelId="timePlanActivityFeasability"
                 name="timePlanActivityFeasability"
                 defaultValue={TimePlanActivityFeasability.NICE_TO_HAVE}
                 inputsEnabled={inputsEnabled}

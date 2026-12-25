@@ -3,17 +3,14 @@
 import abc
 import textwrap
 from collections.abc import Iterable
-from typing import ClassVar, Final
+from typing import ClassVar, Final, assert_never
 
 from jupiter.core.apps.prm.sub.person.sub.occasion.kind import OccasionKind
 from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.email_address import EmailAddress
-from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.common.sub.access.shareable import (
-    ALLOWED_SHARED_ACCESS_OWNER_TYPES,
-)
+from jupiter.core.common.sub.access.shareable import ALLOWED_SHARED_ACCESS_OWNER_TYPES
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
 from jupiter.core.common.sub.inbox_tasks.name import InboxTaskName
 from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
@@ -22,18 +19,10 @@ from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
 )
 from jupiter.core.common.sub.inbox_tasks.status import InboxTaskStatus
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.push_integrations.extra_info import (
-    PushGenerationExtraInfo,
-)
-from jupiter.core.push_integrations.sub.email.user_name import (
-    EmailUserName,
-)
-from jupiter.core.push_integrations.sub.slack.channel_name import (
-    SlackChannelName,
-)
-from jupiter.core.push_integrations.sub.slack.user_name import (
-    SlackUserName,
-)
+from jupiter.core.push_integrations.extra_info import PushGenerationExtraInfo
+from jupiter.core.push_integrations.sub.email.user_name import EmailUserName
+from jupiter.core.push_integrations.sub.slack.channel_name import SlackChannelName
+from jupiter.core.push_integrations.sub.slack.user_name import SlackUserName
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
@@ -53,7 +42,7 @@ from jupiter.framework.storage.repository import LeafEntityRepository
 from jupiter.framework.update_action import UpdateAction
 
 
-class CannotModifyGeneratedTaskError(Exception):
+class CannotModifyGeneratedTaskError(InputValidationError):
     """Exception raised when you're trying to modify a generated task."""
 
     field: str
@@ -576,27 +565,9 @@ class InboxTask(LeafSupportEntity):
 
         the_name = name.or_else(self.name)
 
-        the_status = self.status
-        the_working_time = self.working_time
-        the_completed_time = self.completed_time
-        if status.should_change:
-            if (
-                not self.status.is_working_or_more
-                and status.just_the_value.is_working_or_more
-            ):
-                the_working_time = ctx.action_timestamp
-            elif (
-                self.status.is_working_or_more
-                and not status.just_the_value.is_working_or_more
-            ):
-                the_working_time = None
-
-            if not self.status.is_completed and status.just_the_value.is_completed:
-                the_completed_time = ctx.action_timestamp
-            elif self.status.is_completed and not status.just_the_value.is_completed:
-                the_completed_time = None
-
-            the_status = status.just_the_value
+        the_status, the_working_time, the_completed_time = self._status_change(
+            ctx, status
+        )
 
         the_is_key = is_key.or_else(self.is_key)
 
@@ -645,28 +616,9 @@ class InboxTask(LeafSupportEntity):
 
         the_name = name.or_else(self.name)
 
-        the_status = self.status
-        the_working_time = self.working_time
-        the_completed_time = self.completed_time
-        if status.should_change:
-
-            if (
-                not self.status.is_working_or_more
-                and status.just_the_value.is_working_or_more
-            ):
-                the_working_time = ctx.action_timestamp
-            elif (
-                self.status.is_working_or_more
-                and not status.just_the_value.is_working_or_more
-            ):
-                the_working_time = None
-
-            if not self.status.is_completed and status.just_the_value.is_completed:
-                the_completed_time = ctx.action_timestamp
-            elif self.status.is_completed and not status.just_the_value.is_completed:
-                the_completed_time = None
-
-            the_status = status.just_the_value
+        the_status, the_working_time, the_completed_time = self._status_change(
+            ctx, status
+        )
 
         the_is_key = is_key.or_else(self.is_key)
 
@@ -1031,27 +983,9 @@ class InboxTask(LeafSupportEntity):
         else:
             the_name = self.name
 
-        the_status = self.status
-        the_working_time = self.working_time
-        the_completed_time = self.completed_time
-        if status.should_change:
-            if (
-                not self.status.is_working_or_more
-                and status.just_the_value.is_working_or_more
-            ):
-                the_working_time = ctx.action_timestamp
-            elif (
-                self.status.is_working_or_more
-                and not status.just_the_value.is_working_or_more
-            ):
-                the_working_time = None
-
-            if not self.status.is_completed and status.just_the_value.is_completed:
-                the_completed_time = ctx.action_timestamp
-            elif self.status.is_completed and not status.just_the_value.is_completed:
-                the_completed_time = None
-
-            the_status = status.just_the_value
+        the_status, the_working_time, the_completed_time = self._status_change(
+            ctx, status
+        )
 
         if is_key.should_change:
             if not parent_link_namespace_allows_user_field_edits(
@@ -1150,20 +1084,31 @@ class InboxTask(LeafSupportEntity):
         """Whether this task is complete or not."""
         return self.status.is_completed
 
-    @staticmethod
-    def _build_name_for_working_mem_cleanup(
-        recurring_task_timeline: str,
-    ) -> InboxTaskName:
-        return InboxTaskName(f"Clean up working memory for [{recurring_task_timeline}]")
+    def _status_change(
+        self, ctx: DomainContext, status: UpdateAction[InboxTaskStatus]
+    ) -> tuple[InboxTaskStatus, Timestamp | None, Timestamp | None]:
+        """The status, and when work on the task started and ended, after a change.
 
-    @staticmethod
-    def _build_name_for_time_plan(
-        period: RecurringTaskPeriod,
-        recurring_task_timeline: str,
-    ) -> InboxTaskName:
-        return InboxTaskName(
-            f"Make {period.value} plan for [{recurring_task_timeline}]"
-        )
+        A task is stamped when it gets to working or to done, and unstamped when
+        it goes back from there.
+        """
+        if not status.should_change:
+            return self.status, self.working_time, self.completed_time
+        new_status = status.just_the_value
+
+        the_working_time = self.working_time
+        if new_status.is_working_or_more != self.status.is_working_or_more:
+            the_working_time = (
+                ctx.action_timestamp if new_status.is_working_or_more else None
+            )
+
+        the_completed_time = self.completed_time
+        if new_status.is_completed != self.status.is_completed:
+            the_completed_time = (
+                ctx.action_timestamp if new_status.is_completed else None
+            )
+
+        return new_status, the_working_time, the_completed_time
 
     @staticmethod
     def _build_name_for_habit(
@@ -1203,6 +1148,8 @@ class InboxTask(LeafSupportEntity):
                 )
             case OccasionKind.OTHER:
                 return InboxTaskName(f"Wish {occasion_person_name}'s on their {name}")
+            case _:
+                assert_never(occasion_kind)
 
     @staticmethod
     def _build_name_for_slack_task(

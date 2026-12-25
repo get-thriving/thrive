@@ -57,10 +57,6 @@ class ScheduleEventInDayLoadPublicUseCase(
                 raise InputValidationError(
                     "The publish entity does not refer to a schedule event in day."
                 )
-            if publish_entity.owner.purpose != "std":
-                raise InputValidationError(
-                    "The publish entity owner link purpose must be 'std'."
-                )
 
             publish_domain = await uow.get_for(PublishDomain).load_by_id(
                 publish_entity.publish_domain.ref_id

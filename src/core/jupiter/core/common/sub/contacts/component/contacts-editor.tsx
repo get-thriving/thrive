@@ -8,7 +8,7 @@ import {
 } from "@mui/material";
 import { useFetcher } from "react-router";
 import type { ReactNode } from "react";
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 
 import {
   entityLinkAutocompleteSx,
@@ -18,6 +18,7 @@ import {
 import { entityOwnedByCurrentUser } from "#/core/common/sub/access/access-level";
 import type { SomeErrorNoData } from "#/core/infra/action-result";
 import { FieldError, GlobalError } from "#/core/infra/component/errors";
+import { useAutoSave } from "#/core/infra/component/use-auto-save";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 
 interface Props {
@@ -86,13 +87,7 @@ export function ContactsEditor({
   const [contactsHiddenValue, setContactsHiddenValue] = useState(
     initialDefaultValue.join(","),
   );
-  const [dataModified, setDataModified] = useState(false);
-  const [shouldAct, setShouldAct] = useState(false);
-  const [isActing, setIsActing] = useState(false);
-  const [hasActed, setHasActed] = useState(false);
-
-  const act = useCallback(() => {
-    setIsActing(true);
+  const autoSave = useAutoSave(cardActionFetcher.state, () => {
     cardActionFetcher.submit(
       {
         owner,
@@ -103,37 +98,7 @@ export function ContactsEditor({
         action: "/app/workspace/core/contacts/upsert-contacts",
       },
     );
-    setDataModified(false);
-  }, [cardActionFetcher, owner, contactsHiddenValue]);
-
-  useEffect(() => {
-    if (dataModified && editable) {
-      if (!isActing) {
-        act();
-      } else {
-        setShouldAct(true);
-      }
-    }
-  }, [act, dataModified, editable, isActing]);
-
-  useEffect(() => {
-    if (
-      isActing &&
-      cardActionFetcher.state === "idle" &&
-      cardActionFetcher.data
-    ) {
-      setIsActing(false);
-      if (shouldAct) {
-        act();
-        setShouldAct(false);
-      } else {
-        setHasActed(true);
-        setTimeout(() => {
-          setHasActed(false);
-        }, 1000);
-      }
-    }
-  }, [act, isActing, cardActionFetcher, shouldAct]);
+  });
 
   return (
     <Box sx={entityLinkSelectRootSx}>
@@ -142,7 +107,7 @@ export function ContactsEditor({
         actionResult={cardActionFetcher.data}
         fieldName="/contact_names"
       />
-      {isActing && (
+      {autoSave.saving && (
         <Box
           sx={{
             position: "absolute",
@@ -155,7 +120,7 @@ export function ContactsEditor({
           Saving...
         </Box>
       )}
-      {hasActed && (
+      {autoSave.saved && (
         <Box
           sx={{
             position: "absolute",
@@ -178,7 +143,7 @@ export function ContactsEditor({
             return;
           }
           setContactsHiddenValue(newValue.join(","));
-          setDataModified(true);
+          autoSave.changed();
         }}
         options={allContactsAsOptions}
         readOnly={!editable}

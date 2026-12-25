@@ -389,7 +389,8 @@ function compareInboxTaskActivityEarliness(
       leftInboxTask?.actionable_date,
       rightInboxTask?.actionable_date,
     ) ||
-    left.ref_id.localeCompare(right.ref_id)
+    // Ids are numbers, so "9" comes before "10".
+    left.ref_id.localeCompare(right.ref_id, undefined, { numeric: true })
   );
 }
 

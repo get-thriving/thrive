@@ -7,13 +7,9 @@ from jupiter.core.config import (
     JupiterBackgroundMutationUseCase,
 )
 from jupiter.core.gen.service.gen import GenService
-from jupiter.core.infer_sync_targets import (
-    infer_sync_targets_for_enabled_features,
-)
+from jupiter.core.infer_sync_targets import infer_sync_targets_for_enabled_features
 from jupiter.core.licensing.service.resolve_access import ResolveAccessService
-from jupiter.core.user_workspace_link.user_workspace_link import (
-    UserWorkspaceLink,
-)
+from jupiter.core.user_workspace_link.user_workspace_link import UserWorkspaceLink
 from jupiter.core.users.root import User
 from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
@@ -67,21 +63,25 @@ class GenDoAllUseCase(JupiterBackgroundMutationUseCase[GenDoAllArgs, None]):
                 workspace.ref_id.as_int(),
             )
             user = users_by_id[users_id_by_workspace_id[workspace.ref_id]]
-            async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-                access = await access_service.do_it(
-                    uow, user, context.domain_context.action_timestamp
-                )
-            if access.is_read_only:
-                skipped += 1
-                LOGGER.info(
-                    "gen_do_all skipping read-only workspace ref_id=%s",
-                    workspace.ref_id,
-                )
-                continue
-            progress_reporter = self._progress_reporter_factory.new_reporter("nothing")
-            gen_targets = infer_sync_targets_for_enabled_features(user, workspace, None)
-
             try:
+                async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+                    access = await access_service.do_it(
+                        uow, user, context.domain_context.action_timestamp
+                    )
+                if access.is_read_only:
+                    skipped += 1
+                    LOGGER.info(
+                        "gen_do_all skipping read-only workspace ref_id=%s",
+                        workspace.ref_id,
+                    )
+                    continue
+                progress_reporter = self._progress_reporter_factory.new_reporter(
+                    "nothing"
+                )
+                gen_targets = infer_sync_targets_for_enabled_features(
+                    user, workspace, None
+                )
+
                 await gen_service.do_it(
                     ctx=context.domain_context,
                     user=user,

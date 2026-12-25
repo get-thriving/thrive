@@ -2,19 +2,11 @@
 
 import abc
 
-from jupiter.core.apps.schedule.sub.event_full_days.root import (
-    ScheduleEventFullDays,
-)
-from jupiter.core.apps.schedule.sub.event_in_day.root import (
-    ScheduleEventInDay,
-)
-from jupiter.core.apps.schedule.sub.stream.color import (
-    ScheduleStreamColor,
-)
+from jupiter.core.apps.schedule.sub.event_full_days.root import ScheduleEventFullDays
+from jupiter.core.apps.schedule.sub.event_in_day.root import ScheduleEventInDay
+from jupiter.core.apps.schedule.sub.stream.color import ScheduleStreamColor
 from jupiter.core.apps.schedule.sub.stream.name import ScheduleStreamName
-from jupiter.core.apps.schedule.sub.stream.source import (
-    ScheduleStreamSource,
-)
+from jupiter.core.apps.schedule.sub.stream.source import ScheduleStreamSource
 from jupiter.core.common.sub.notes.root import Note
 from jupiter.core.common.sub.publish.sub.entity.root import PublishEntity
 from jupiter.core.common.sub.tags.sub.link.root import TagLink
@@ -35,10 +27,6 @@ from jupiter.framework.entity import (
 )
 from jupiter.framework.storage.repository import LeafEntityRepository
 from jupiter.framework.update_action import UpdateAction
-
-
-class CannotModifyScheduleStreamError(Exception):
-    """Cannot modify the schedule stream."""
 
 
 @entity("ScheduleDomain")

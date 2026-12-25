@@ -103,8 +103,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       note: result.note,
       timeEventBlock: result.time_event_block,
       tags: result.tags,
-      contacts: result.contacts ?? [],
-      locations: result.locations ?? [],
+      contacts: result.contacts,
+      locations: result.locations,
       publishEntity: result.publish_entity ?? null,
       owner: result.owner,
       accessStatus: result.access_status ?? null,
@@ -189,9 +189,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/apps/vacations/vacation/${id}`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);

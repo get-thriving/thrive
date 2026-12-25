@@ -94,9 +94,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
         await apiClient.admin.adminRevokeInvite({ ref_id: id });
         return redirect(`/app/workspace/admin/users/invites/${id}`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -193,7 +190,7 @@ export default function AdminInvite() {
             </Typography>
 
             <FormControl fullWidth sx={{ marginTop: "0.5rem" }}>
-              <InputLabel id="invite-link-label" shrink>
+              <InputLabel htmlFor="invite-link" id="invite-link-label" shrink>
                 Invite link
               </InputLabel>
               <OutlinedInput

@@ -5,9 +5,7 @@ from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.status.service.check_for_acl import (
     CheckForAclService,
 )
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -17,9 +15,7 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import use_case_args
 
 
@@ -53,7 +49,11 @@ class AspectReorderChildrenUseCase(
         )
 
         child_aspect_ref_ids = {child.ref_id for child in child_aspects}
-        if set(args.new_order_of_child_aspects) != child_aspect_ref_ids:
+        if (
+            len(args.new_order_of_child_aspects)
+            != len(set(args.new_order_of_child_aspects))
+            or set(args.new_order_of_child_aspects) != child_aspect_ref_ids
+        ):
             raise InputValidationError(
                 "The new order of child aspects does not match the actual child aspects."
             )

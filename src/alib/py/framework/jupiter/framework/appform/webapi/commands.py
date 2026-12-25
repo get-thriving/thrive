@@ -2,7 +2,6 @@
 
 import abc
 import functools
-import importlib
 import sys
 import types
 from typing import (
@@ -12,7 +11,6 @@ from typing import (
     Mapping,
     TypeVar,
     cast,
-    get_args,
 )
 
 import inflection
@@ -21,8 +19,6 @@ from jupiter.framework.global_properties import GlobalProperties
 from jupiter.framework.realm.realm import RealmCodecRegistry, WebRealm
 from jupiter.framework.service_properties import ServiceProperties
 from jupiter.framework.use_case import (
-    BackgroundMutationUseCase,
-    EmptySession,
     GuestMutationContext,
     GuestMutationUseCase,
     GuestReadonlyContext,
@@ -36,6 +32,7 @@ from jupiter.framework.use_case import (
     UseCase,
 )
 from jupiter.framework.use_case_io import UseCaseArgsBase, UseCaseResultBase
+from jupiter.framework.utils.type_args import first_type_args
 
 _UseCaseT = TypeVar("_UseCaseT", bound=UseCase[Any, Any, Any, Any, Any, Any, Any])
 _GlobalPropertiesT = TypeVar("_GlobalPropertiesT", bound=GlobalProperties)
@@ -65,10 +62,6 @@ _LoggedInReadonlyContextT = TypeVar(
 _LoggedInReadonlyUseCaseT = TypeVar(
     "_LoggedInReadonlyUseCaseT",
     bound=LoggedInReadonlyUseCase[Any, Any, Any, Any, Any, Any, Any],
-)
-_BackgroundMutationUseCaseT = TypeVar(
-    "_BackgroundMutationUseCaseT",
-    bound=BackgroundMutationUseCase[Any, Any, Any, Any, Any, Any],
 )
 _UseCaseResultT = TypeVar("_UseCaseResultT", bound=UseCaseResultBase | None)
 
@@ -113,25 +106,17 @@ class UseCaseCommand(
 
     @staticmethod
     def _infer_args_class(use_case: _UseCaseT) -> type[UseCaseArgsBase]:
-        use_case_type = use_case.__class__
-        if not hasattr(use_case_type, "__orig_bases__"):
+        args = first_type_args(use_case.__class__)
+        if len(args) <= 0:
             raise Exception("No args class found")
-        for base in use_case_type.__orig_bases__:  # type: ignore
-            args = get_args(base)
-            if len(args) > 0:
-                return cast(type[UseCaseArgsBase], args[0])
-        raise Exception("No args class found")
+        return cast(type[UseCaseArgsBase], args[0])
 
     @staticmethod
     def _infer_result_class(use_case: _UseCaseT) -> type[UseCaseResultBase | None]:
-        use_case_type = use_case.__class__
-        if not hasattr(use_case_type, "__orig_bases__"):
+        args = first_type_args(use_case.__class__)
+        if len(args) <= 1:
             raise Exception("No result class found")
-        for base in use_case_type.__orig_bases__:  # type: ignore
-            args = get_args(base)
-            if len(args) > 1:
-                return cast(type[UseCaseResultBase | None], args[1])
-        raise Exception("No result class found")
+        return cast(type[UseCaseResultBase | None], args[1])
 
     def _build_http_name(self) -> str:
         return inflection.dasherize(
@@ -152,49 +137,15 @@ class UseCaseCommand(
     @functools.cached_property
     def _build_tag(self) -> str:
         def _find_slice_pkg() -> types.ModuleType | None:
-            # Walk up from the use_case module to its parents to find a package
-            # whose __init__.py defines SLICE_TAG. Stops at self._root_module.
-            use_mod_name = (
-                self._use_case.__module__
-            )  # e.g. "app.feature.subfeature.use_case"
-            root_name = self._root_module.__name__  # e.g. "app"
-
-            # Ensure the leaf module is imported
-            try:
-                mod = importlib.import_module(use_mod_name)
-            except ImportError:
-                return None
-
-            # Derive the starting package name
-            # - If `mod` is a package, start with itself.
-            # - If it's a module, start with its __package__ (the containing package).
-            if getattr(mod, "__path__", None) is not None:  # it's a package
-                pkg_name = mod.__name__
-            else:
-                pkg_name = cast(str, getattr(mod, "__package__", None))
-            if not pkg_name:
-                return None
-
-            # Walk upward: "a.b.c" -> "a.b" -> "a"
-            while True:
-                try:
-                    pkg_mod = sys.modules.get(pkg_name) or importlib.import_module(
-                        pkg_name
-                    )
-                except ImportError:
-                    pkg_mod = None
-
-                if pkg_mod and hasattr(pkg_mod, "SLICE_TAG"):
+            # The first of the use case's module and the packages above it, up to
+            # the root module, that says a SLICE_TAG. They are all imported, as the
+            # use case is.
+            parts = self._use_case.__module__.split(".")
+            root_depth = self._root_module.__name__.count(".") + 1
+            for end in range(len(parts), root_depth - 1, -1):
+                pkg_mod = sys.modules[".".join(parts[:end])]
+                if hasattr(pkg_mod, "SLICE_TAG"):
                     return pkg_mod
-
-                if pkg_name == root_name:
-                    break
-
-                if "." not in pkg_name:
-                    break
-
-                pkg_name = pkg_name.rsplit(".", 1)[0]
-
             return None
 
         if (slice_pkg := _find_slice_pkg()) is not None:
@@ -409,26 +360,3 @@ class LoggedInReadonlyCommand(
     @abc.abstractmethod
     def _build_session(self, request: Request) -> _LoggedInSessionT:
         """Build the session."""
-
-
-class CronCommand(
-    UseCaseCommand[
-        _GlobalPropertiesT, _ServicePropertiesT, _BackgroundMutationUseCaseT
-    ],
-    abc.ABC,
-    Generic[
-        _BackgroundMutationUseCaseT,
-        _GlobalPropertiesT,
-        _ServicePropertiesT,
-        _UseCaseResultT,
-    ],
-):
-    """Base class for commands which just read and present data."""
-
-    async def execute(self) -> None:
-        """Execute the command."""
-        await self._use_case.execute(EmptySession(), self._args_type())
-
-    def attach_route(self, app: FastAPI) -> None:
-        """Attach the route to the app."""
-        raise Exception("Cron commands should not be attached to the app.")

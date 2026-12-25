@@ -102,9 +102,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
         });
 
         return redirect(`/app/workspace/home/settings`);
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -165,7 +162,9 @@ export default function HomeTabDetails() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="icon">Icon</InputLabel>
+          <InputLabel htmlFor="icon-input" id="icon">
+            Icon
+          </InputLabel>
           <IconSelector
             readOnly={!inputsEnabled}
             defaultIcon={loaderData.tab.icon}
@@ -178,7 +177,7 @@ export default function HomeTabDetails() {
 }
 
 export const ErrorBoundary = makeBranchErrorBoundary(
-  "/app/workspace/home/settings/tabs",
+  "/app/workspace/home/settings",
   ParamsSchema,
   {
     notFound: (params) => `Could not find tab #${params.id}!`,

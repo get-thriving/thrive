@@ -26,7 +26,7 @@ def _submit_init_create_user(page: Page, user: TestUser) -> None:
     page.locator('input[name="authPassword"]').fill(user.password)
     page.locator('input[name="authPasswordRepeat"]').fill(user.password)
     page.get_by_role("button", name="Create").click()
-    page.wait_for_url("**/app/lifecycle/email-verification/verify?userId=*")
+    page.wait_for_url("**/app/lifecycle/email-verification/verify")
     expect(page.locator("body")).to_contain_text("Enter Verification Code")
 
 
@@ -57,7 +57,7 @@ def test_webui_lifecycle_email_verification_create_user_verify_and_workspace(
     _fill_verification_code(page, "424242")
     _click_verify(page)
 
-    page.wait_for_url("**/app/lifecycle/init/create-workspace?userId=*")
+    page.wait_for_url("**/app/lifecycle/init/create-workspace")
     _submit_init_create_workspace(page)
 
     page.get_by_role("link", name="To Workspace").click()
@@ -86,7 +86,7 @@ def test_webui_lifecycle_email_verification_returns_after_leaving_create_user(
     page.locator('input[name="password"]').fill(new_user.password)
     page.get_by_role("button", name="Login").click()
 
-    page.wait_for_url("**/app/lifecycle/email-verification/verify?userId=*")
+    page.wait_for_url("**/app/lifecycle/email-verification/verify")
     expect(page.locator("body")).to_contain_text("Enter Verification Code")
 
 
@@ -139,7 +139,9 @@ def test_webui_lifecycle_email_verification_too_many_resend_attempts(
     _goto_init_create_user(page)
     _submit_init_create_user(page, new_user)
 
-    for _ in range(6):
+    # Signing up sent the first code. Four more fit in the hour, and the fifth
+    # resend is refused (MAX_ATTEMPTS_PER_HOUR).
+    for _ in range(5):
         _click_resend(page)
 
     expect(page.locator("body")).to_contain_text(

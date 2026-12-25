@@ -1,18 +1,10 @@
-import { Typography } from "@mui/material";
 import { NamedEntityTag } from "@jupiter/webapi-client";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
-import { useContext, useMemo } from "react";
 import { z } from "zod";
 import { parseParams } from "zodix";
-import { timeEventInDayBlockParamsToTimezone } from "@jupiter/core/common/sub/time_events/time-event";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { EntityNoteEditor } from "@jupiter/core/infra/component/entity-note-editor";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
-import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-import { ScheduleEventInDayEditor } from "@jupiter/core/apps/schedule/sub/event_in_day/component/editor";
-import { isCorePropertyEditable } from "@jupiter/core/apps/schedule/sub/event_in_day/root";
 import { handleLoaderApiError } from "@jupiter/core/infra/errors.server";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
@@ -21,6 +13,7 @@ import {
   buildPublishedPageMeta,
   metaDescriptorsForPublishedPage,
 } from "~/rendering/published-meta";
+import { PublishedScheduleEventInDayView } from "~/rendering/published-schedule-event-in-day";
 
 const ParamsSchema = z.object({
   externalId: z.string(),
@@ -65,71 +58,25 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) =>
 
 export default function PublishedScheduleEventInDay() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
-  const topLevelInfo = useContext(TopLevelInfoContext);
-  const {
-    scheduleEventInDay,
-    timeEventInDayBlock,
-    scheduleStream,
-    note,
-    tags,
-    contacts,
-    location,
-  } = loaderData;
-
-  const blockParamsInTz = useMemo(
-    () =>
-      timeEventInDayBlockParamsToTimezone(
-        {
-          startDate: timeEventInDayBlock.start_date,
-          startTimeInDay: timeEventInDayBlock.start_time_in_day,
-        },
-        topLevelInfo.user.timezone,
-      ),
-    [timeEventInDayBlock, topLevelInfo.user.timezone],
-  );
 
   return (
     <EntityPanel
       kind="leaf"
-      key={`published-schedule-event-in-day-${scheduleEventInDay.ref_id}`}
-      fakeKey={`published-schedule-event-in-day-${scheduleEventInDay.ref_id}`}
+      key={`published-schedule-event-in-day-${loaderData.scheduleEventInDay.ref_id}`}
+      fakeKey={`published-schedule-event-in-day-${loaderData.scheduleEventInDay.ref_id}`}
       inputsEnabled={false}
       entityNotEditable={true}
       disabled={true}
     >
-      <ScheduleEventInDayEditor
-        scheduleEventInDay={scheduleEventInDay}
-        timeEventInDayBlock={timeEventInDayBlock}
-        allScheduleStreams={[scheduleStream]}
-        tags={tags}
-        contacts={contacts}
-        location={location}
-        allTags={tags}
-        allContacts={contacts}
-        inputsEnabled={false}
-        corePropertyEditable={isCorePropertyEditable(scheduleEventInDay)}
-        topLevelInfo={topLevelInfo}
-        startDate={blockParamsInTz.startDate}
-        startTimeInDay={blockParamsInTz.startTimeInDay!}
-        durationMins={timeEventInDayBlock.duration_mins}
-        bufferBeforeMins={timeEventInDayBlock.buffer_before_mins ?? null}
-        bufferAfterMins={timeEventInDayBlock.buffer_after_mins ?? null}
+      <PublishedScheduleEventInDayView
+        scheduleEventInDay={loaderData.scheduleEventInDay}
+        timeEventInDayBlock={loaderData.timeEventInDayBlock}
+        scheduleStream={loaderData.scheduleStream}
+        tags={loaderData.tags}
+        contacts={loaderData.contacts}
+        location={loaderData.location}
+        note={loaderData.note}
       />
-
-      <SectionCard title="Note">
-        {note ? (
-          <EntityNoteEditor initialNote={note} inputsEnabled={false} />
-        ) : (
-          <Typography
-            variant="body2"
-            sx={{
-              color: "text.secondary",
-            }}
-          >
-            No note.
-          </Typography>
-        )}
-      </SectionCard>
     </EntityPanel>
   );
 }

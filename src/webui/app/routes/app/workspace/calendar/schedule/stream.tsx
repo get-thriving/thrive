@@ -155,6 +155,6 @@ export const ErrorBoundary = makeBranchErrorBoundary(
   (_params, searchParams) => `/app/workspace/calendar?${searchParams}`,
   ParamsSchema,
   {
-    error: () => "There was an error loading time plan calendar streams!",
+    error: () => "There was an error loading calendar streams!",
   },
 );

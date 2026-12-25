@@ -434,10 +434,6 @@ export default [
       ]),
       route("account", "routes/app/workspace/account.tsx", [
         route("password", "routes/app/workspace/account/password.tsx"),
-        route("api-key/:id", "routes/app/workspace/account/api-key/$id.tsx"),
-        route("api-key/new", "routes/app/workspace/account/api-key/new.tsx"),
-        route("mcp-key/:id", "routes/app/workspace/account/mcp-key/$id.tsx"),
-        route("mcp-key/new", "routes/app/workspace/account/mcp-key/new.tsx"),
       ]),
       index("routes/app/workspace/index.tsx"),
       route("tools", "routes/app/workspace/tools.tsx", [

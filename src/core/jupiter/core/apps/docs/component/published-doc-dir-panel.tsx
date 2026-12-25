@@ -2,23 +2,17 @@ import { z } from "zod";
 import {
   DocsHelpSubject,
   type DirLoadResult,
-  type DirLoadResultEntry,
-  type DirLoadSubdirEntry,
   type Tag,
 } from "@jupiter/webapi-client";
-import { Box, Typography } from "@mui/material";
-import { styled } from "@mui/material/styles";
-import { useContext, useMemo } from "react";
+import { useContext } from "react";
 
-import { EntityNameOneLineComponent } from "#/core/common/component/entity-name";
-import { TimeDiffTag } from "#/core/common/component/time-diff-tag";
+import { DocsLinkRow, DocsRow } from "#/core/apps/docs/component/docs-row";
 import {
-  DEFAULT_NOTE_CONTENT_PREVIEW_MAX_CHARS,
-  noteContentPreviewPlainText,
-} from "#/core/common/sub/notes/note-content-plain-text";
-import { TagTag } from "#/core/common/sub/tags/component/tag-tag";
+  DOCS_SORT_OPTIONS,
+  DocsSortOrder,
+  sortDocsBy,
+} from "#/core/apps/docs/docs-sort-order";
 import { isDirRoot } from "#/core/apps/docs/sub/dir/root";
-import { EntityCard, EntityLink } from "#/core/infra/component/entity-card";
 import { EntityNoNothingCard } from "#/core/infra/component/entity-no-nothing-card";
 import { EntityStack } from "#/core/infra/component/entity-stack";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
@@ -30,18 +24,9 @@ import {
   FilterManyOptions,
   SectionActions,
 } from "#/core/infra/component/section-actions";
-import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
-
-enum DocsSortOrder {
-  CREATED_ASC = "created_asc",
-  CREATED_DESC = "created_desc",
-  MODIFIED_ASC = "modified_asc",
-  MODIFIED_DESC = "modified_desc",
-  NAME_ASC = "name_asc",
-  NAME_DESC = "name_desc",
-}
+import { passesFilter } from "#/core/infra/section-filters";
 
 interface PublishedDocDirPanelProps {
   externalId: string;
@@ -61,8 +46,6 @@ const FILTERS = z.object({
 
 export function PublishedDocDirPanel(props: PublishedDocDirPanelProps) {
   const topLevelInfo = useContext(TopLevelInfoContext);
-  const isBigScreen = useBigScreen();
-  const compactDocCardLayout = !isBigScreen;
 
   const { dirLoad, externalId, publishedRootDirRefId } = props;
   const dirId = dirLoad.dir.ref_id;
@@ -73,28 +56,20 @@ export function PublishedDocDirPanel(props: PublishedDocDirPanelProps) {
   const [{ tags: selectedTagsRefId, sort: sortOrder }, setFilters] =
     useSectionFilters(PANEL_ID, FILTERS);
 
-  const filteredSubdirs =
-    selectedTagsRefId.length === 0
-      ? dirLoad.subdirs
-      : dirLoad.subdirs.filter((entry) =>
-          entry.tags.some((tag: Tag) => selectedTagsRefId.includes(tag.ref_id)),
-        );
-
-  const filteredEntries =
-    selectedTagsRefId.length === 0
-      ? dirLoad.entries
-      : dirLoad.entries.filter((entry) =>
-          entry.tags.some((tag: Tag) => selectedTagsRefId.includes(tag.ref_id)),
-        );
-
-  const sortedFilteredSubdirs = useMemo(
-    () => sortSubdirEntries(filteredSubdirs, sortOrder),
-    [filteredSubdirs, sortOrder],
+  const sortedFilteredSubdirs = sortDocsBy(
+    dirLoad.subdirs.filter((entry) =>
+      passesFilter(selectedTagsRefId, entry.tags),
+    ),
+    sortOrder,
+    (entry) => entry.dir,
   );
 
-  const sortedFilteredEntries = useMemo(
-    () => sortDocEntries(filteredEntries, sortOrder),
-    [filteredEntries, sortOrder],
+  const sortedFilteredEntries = sortDocsBy(
+    dirLoad.entries.filter((entry) =>
+      passesFilter(selectedTagsRefId, entry.tags),
+    ),
+    sortOrder,
+    (entry) => entry.doc,
   );
 
   const showParentLink =
@@ -124,37 +99,14 @@ export function PublishedDocDirPanel(props: PublishedDocDirPanelProps) {
             <SectionActions
               id="published-docs-actions"
               topLevelInfo={topLevelInfo}
-              inputsEnabled={false}
+              // The only actions are the sort and the tags, which change what
+              // the reader sees and nothing of the folder: they are for anyone.
+              inputsEnabled={true}
               actions={[
                 FilterFewOptionsCompact(
                   "Sort",
                   sortOrder,
-                  [
-                    {
-                      value: DocsSortOrder.CREATED_ASC,
-                      text: "Creation date (oldest first)",
-                    },
-                    {
-                      value: DocsSortOrder.CREATED_DESC,
-                      text: "Creation date (newest first)",
-                    },
-                    {
-                      value: DocsSortOrder.MODIFIED_ASC,
-                      text: "Last modified (oldest first)",
-                    },
-                    {
-                      value: DocsSortOrder.MODIFIED_DESC,
-                      text: "Last modified (newest first)",
-                    },
-                    {
-                      value: DocsSortOrder.NAME_ASC,
-                      text: "Name (A–Z)",
-                    },
-                    {
-                      value: DocsSortOrder.NAME_DESC,
-                      text: "Name (Z–A)",
-                    },
-                  ],
+                  DOCS_SORT_OPTIONS,
                   (sort) => setFilters({ sort }),
                 ),
                 FilterManyOptions(
@@ -180,114 +132,27 @@ export function PublishedDocDirPanel(props: PublishedDocDirPanelProps) {
 
           <EntityStack>
             {showParentLink && (
-              <EntityCard key="docs-parent" entityId="docs-parent">
-                <EntityLink to={parentHref} singleLine>
-                  <DocCardRoot>
-                    <DocCardTitleRow>
-                      <DocCardTitleSlot>
-                        <Typography variant="body1" component="span">
-                          ..
-                        </Typography>
-                      </DocCardTitleSlot>
-                    </DocCardTitleRow>
-                  </DocCardRoot>
-                </EntityLink>
-              </EntityCard>
+              <DocsLinkRow entityId="docs-parent" to={parentHref} label=".." />
             )}
             {sortedFilteredSubdirs.map((entry) => (
-              <EntityCard
+              <DocsRow
                 key={`dir-${entry.dir.ref_id}`}
                 entityId={`dir-${entry.dir.ref_id}`}
-              >
-                <EntityLink to={`${basePath}/${entry.dir.ref_id}`} singleLine>
-                  <DocCardRoot>
-                    <DocCardTitleRow>
-                      <DocCardTitleSlot>
-                        <DocCardTitleTextWrap>
-                          <DirTitleWithFolderGlyph>
-                            <DirFolderGlyph aria-hidden>📁</DirFolderGlyph>
-                            <EntityNameOneLineComponent name={entry.dir.name} />
-                          </DirTitleWithFolderGlyph>
-                        </DocCardTitleTextWrap>
-                      </DocCardTitleSlot>
-                      {!compactDocCardLayout &&
-                        entry.tags.map((tag: Tag) => (
-                          <DocCardTitleAffix key={tag.ref_id}>
-                            <TagTag tag={tag} />
-                          </DocCardTitleAffix>
-                        ))}
-                      <DocCardTitleAffix>
-                        <TimeDiffTag
-                          today={topLevelInfo.today}
-                          labelPrefix="Last modified"
-                          collectionTime={entry.dir.last_modified_time}
-                          compact={compactDocCardLayout}
-                        />
-                      </DocCardTitleAffix>
-                    </DocCardTitleRow>
-                    {compactDocCardLayout && entry.tags.length > 0 && (
-                      <DocCardTagsRow>
-                        {entry.tags.map((tag: Tag) => (
-                          <TagTag key={tag.ref_id} tag={tag} />
-                        ))}
-                      </DocCardTagsRow>
-                    )}
-                  </DocCardRoot>
-                </EntityLink>
-              </EntityCard>
+                to={`${basePath}/${entry.dir.ref_id}`}
+                item={entry.dir}
+                isDir
+                tags={entry.tags}
+              />
             ))}
             {sortedFilteredEntries.map((entry) => (
-              <EntityCard
+              <DocsRow
                 key={`doc-${entry.doc.ref_id}`}
                 entityId={`doc-${entry.doc.ref_id}`}
-              >
-                <EntityLink
-                  to={`${basePath}/${dirId}/${entry.doc.ref_id}`}
-                  singleLine
-                >
-                  <DocCardRoot>
-                    <DocCardTitleRow>
-                      <DocCardTitleSlot>
-                        <DocCardTitleTextWrap>
-                          <EntityNameOneLineComponent name={entry.doc.name} />
-                        </DocCardTitleTextWrap>
-                      </DocCardTitleSlot>
-                      {!compactDocCardLayout &&
-                        entry.tags.map((tag: Tag) => (
-                          <DocCardTitleAffix key={tag.ref_id}>
-                            <TagTag tag={tag} />
-                          </DocCardTitleAffix>
-                        ))}
-                      <DocCardTitleAffix>
-                        <TimeDiffTag
-                          today={topLevelInfo.today}
-                          labelPrefix="Last modified"
-                          collectionTime={entry.doc.last_modified_time}
-                          compact={compactDocCardLayout}
-                        />
-                      </DocCardTitleAffix>
-                    </DocCardTitleRow>
-                    {compactDocCardLayout && entry.tags.length > 0 && (
-                      <DocCardTagsRow>
-                        {entry.tags.map((tag: Tag) => (
-                          <TagTag key={tag.ref_id} tag={tag} />
-                        ))}
-                      </DocCardTagsRow>
-                    )}
-                    {noteContentPreviewPlainText(
-                      entry.note,
-                      DEFAULT_NOTE_CONTENT_PREVIEW_MAX_CHARS,
-                    ) && (
-                      <DocCardPreview variant="body2">
-                        {noteContentPreviewPlainText(
-                          entry.note,
-                          DEFAULT_NOTE_CONTENT_PREVIEW_MAX_CHARS,
-                        )}
-                      </DocCardPreview>
-                    )}
-                  </DocCardRoot>
-                </EntityLink>
-              </EntityCard>
+                to={`${basePath}/${dirId}/${entry.doc.ref_id}`}
+                item={entry.doc}
+                tags={entry.tags}
+                note={entry.note}
+              />
             ))}
           </EntityStack>
         </SectionCard>
@@ -295,155 +160,4 @@ export function PublishedDocDirPanel(props: PublishedDocDirPanelProps) {
       <NestedOutlet />
     </EntityPanel>
   );
-}
-
-const DocCardRoot = styled(Box)(({ theme }) => ({
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "stretch",
-  flexGrow: 1,
-  flexBasis: 0,
-  minWidth: 0,
-  maxWidth: "100%",
-  width: "100%",
-  gap: theme.spacing(0.75),
-}));
-
-const DocCardTitleRow = styled(Box)(({ theme }) => ({
-  display: "flex",
-  flexDirection: "row",
-  flexWrap: "nowrap",
-  alignItems: "center",
-  gap: theme.spacing(0.5),
-  width: "100%",
-  maxWidth: "100%",
-  minWidth: 0,
-  overflow: "hidden",
-}));
-
-const DocCardTitleSlot = styled(Box)({
-  flex: "1 1 0%",
-  flexBasis: 0,
-  minWidth: 0,
-  maxWidth: "100%",
-  overflow: "hidden",
-});
-
-const DocCardTitleTextWrap = styled(Box)({
-  display: "block",
-  minWidth: 0,
-  maxWidth: "100%",
-  overflow: "hidden",
-  "& .MuiTypography-root": {
-    width: "100%",
-  },
-});
-
-const DirTitleWithFolderGlyph = styled(Box)(({ theme }) => ({
-  display: "flex",
-  flexDirection: "row",
-  alignItems: "center",
-  gap: theme.spacing(0.5),
-  minWidth: 0,
-  maxWidth: "100%",
-  overflow: "hidden",
-  "& .MuiTypography-root": {
-    width: "100%",
-  },
-}));
-
-const DirFolderGlyph = styled(Box)({
-  flexShrink: 0,
-  lineHeight: 1,
-});
-
-const DocCardTitleAffix = styled(Box)({
-  flexShrink: 0,
-});
-
-const DocCardTagsRow = styled(Box)(({ theme }) => ({
-  display: "flex",
-  flexWrap: "wrap",
-  alignItems: "center",
-  gap: theme.spacing(0.5),
-  width: "100%",
-}));
-
-const DocCardPreview = styled(Typography)(({ theme }) => ({
-  fontSize: "0.8rem",
-  lineHeight: 1.35,
-  display: "-webkit-box",
-  WebkitLineClamp: 2,
-  WebkitBoxOrient: "vertical",
-  overflow: "hidden",
-  width: "100%",
-  color: theme.palette.text.secondary,
-}));
-
-function sortDocEntries(
-  entries: DirLoadResultEntry[],
-  order: DocsSortOrder,
-): DirLoadResultEntry[] {
-  const sorted = [...entries];
-  const byCreatedAsc = (a: DirLoadResultEntry, b: DirLoadResultEntry) =>
-    a.doc.created_time.localeCompare(b.doc.created_time);
-  const byModifiedAsc = (a: DirLoadResultEntry, b: DirLoadResultEntry) =>
-    a.doc.last_modified_time.localeCompare(b.doc.last_modified_time);
-  const byNameAsc = (a: DirLoadResultEntry, b: DirLoadResultEntry) =>
-    a.doc.name.localeCompare(b.doc.name);
-  switch (order) {
-    case DocsSortOrder.CREATED_ASC:
-      sorted.sort(byCreatedAsc);
-      break;
-    case DocsSortOrder.CREATED_DESC:
-      sorted.sort((a, b) => byCreatedAsc(b, a));
-      break;
-    case DocsSortOrder.MODIFIED_ASC:
-      sorted.sort(byModifiedAsc);
-      break;
-    case DocsSortOrder.MODIFIED_DESC:
-      sorted.sort((a, b) => byModifiedAsc(b, a));
-      break;
-    case DocsSortOrder.NAME_ASC:
-      sorted.sort(byNameAsc);
-      break;
-    case DocsSortOrder.NAME_DESC:
-      sorted.sort((a, b) => byNameAsc(b, a));
-      break;
-  }
-  return sorted;
-}
-
-function sortSubdirEntries(
-  entries: DirLoadSubdirEntry[],
-  order: DocsSortOrder,
-): DirLoadSubdirEntry[] {
-  const sorted = [...entries];
-  const byCreatedAsc = (a: DirLoadSubdirEntry, b: DirLoadSubdirEntry) =>
-    a.dir.created_time.localeCompare(b.dir.created_time);
-  const byModifiedAsc = (a: DirLoadSubdirEntry, b: DirLoadSubdirEntry) =>
-    a.dir.last_modified_time.localeCompare(b.dir.last_modified_time);
-  const byNameAsc = (a: DirLoadSubdirEntry, b: DirLoadSubdirEntry) =>
-    a.dir.name.localeCompare(b.dir.name);
-  switch (order) {
-    case DocsSortOrder.CREATED_ASC:
-      sorted.sort(byCreatedAsc);
-      break;
-    case DocsSortOrder.CREATED_DESC:
-      sorted.sort((a, b) => byCreatedAsc(b, a));
-      break;
-    case DocsSortOrder.MODIFIED_ASC:
-      sorted.sort(byModifiedAsc);
-      break;
-    case DocsSortOrder.MODIFIED_DESC:
-      sorted.sort((a, b) => byModifiedAsc(b, a));
-      break;
-    case DocsSortOrder.NAME_ASC:
-      sorted.sort(byNameAsc);
-      break;
-    case DocsSortOrder.NAME_DESC:
-      sorted.sort((a, b) => byNameAsc(b, a));
-      break;
-  }
-  return sorted;
 }

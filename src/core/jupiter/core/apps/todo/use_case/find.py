@@ -1,7 +1,6 @@
 """The command for finding todo tasks."""
 
 from collections import defaultdict
-from typing import cast
 
 from jupiter.core.apps.life_plan.sub.aspects.root import Aspect
 from jupiter.core.apps.life_plan.sub.chapters.root import Chapter
@@ -24,7 +23,7 @@ from jupiter.core.common.sub.inbox_tasks.root import InboxTask, InboxTaskReposit
 from jupiter.core.common.sub.locations.sub.link.root import LocationLink
 from jupiter.core.common.sub.locations.sub.location.root import Location
 from jupiter.core.common.sub.notes.root import Note
-from jupiter.core.common.sub.tags.sub.link.root import TagLinkRepository
+from jupiter.core.common.sub.tags.sub.link.service.load_tags_of import load_tags_of
 from jupiter.core.common.sub.tags.sub.tag.root import Tag
 from jupiter.core.config import (
     JupiterLoggedInReadonlyContext,
@@ -341,29 +340,9 @@ class TodoTaskFindUseCase(
             for note in notes:
                 notes_by_todo_ref_id[note.owner.ref_id] = note
 
-        if include_tags:
-            tag_links = await uow.get(TagLinkRepository).find_all_generic(
-                allow_archived=False,
-                owner=todo_owner_links,
-            )
-            tag_links_by_todo_ref_id = {
-                cast(EntityId, tl.owner.ref_id): tl for tl in tag_links
-            }
-            all_tag_ref_ids: list[EntityId] = []
-            for tl in tag_links:
-                all_tag_ref_ids.extend(tl.ref_ids)
-            if all_tag_ref_ids:
-                all_tags = await uow.get_for(Tag).find_all_generic(
-                    allow_archived=False,
-                    ref_id=list(set(all_tag_ref_ids)),
-                )
-                all_tags_by_ref_id = {it.ref_id: it for it in all_tags}
-            else:
-                all_tags_by_ref_id = {}
-
-        else:
-            all_tags_by_ref_id = {}
-            tag_links_by_todo_ref_id = {}
+        tag_links_by_todo_ref_id, all_tags_by_ref_id = (
+            await load_tags_of(uow, todo_owner_links) if include_tags else ({}, {})
+        )
 
         if include_contacts:
             contact_links = await uow.get_for(ContactLink).find_all_generic(
@@ -376,13 +355,10 @@ class TodoTaskFindUseCase(
             all_contact_ref_ids: list[EntityId] = []
             for contact_ref_ids in todo_contacts_by_ref_id.values():
                 all_contact_ref_ids.extend(contact_ref_ids)
-            if all_contact_ref_ids:
-                contacts = await uow.get_for(Contact).find_all_generic(
-                    allow_archived=False,
-                    ref_id=list(set(all_contact_ref_ids)),
-                )
-            else:
-                contacts = []
+            contacts = await uow.get_for(Contact).find_all_generic(
+                allow_archived=False,
+                ref_id=list(set(all_contact_ref_ids)),
+            )
             contacts_by_ref_id = {it.ref_id: it for it in contacts}
         else:
             todo_contacts_by_ref_id = {}
@@ -398,13 +374,10 @@ class TodoTaskFindUseCase(
                 for link in location_links
                 if link.locations_ref_ids
             }
-            if todo_location_ref_id:
-                locations = await uow.get_for(Location).find_all_generic(
-                    allow_archived=False,
-                    ref_id=list(set(todo_location_ref_id.values())),
-                )
-            else:
-                locations = []
+            locations = await uow.get_for(Location).find_all_generic(
+                allow_archived=False,
+                ref_id=list(set(todo_location_ref_id.values())),
+            )
             locations_by_ref_id = {it.ref_id: it for it in locations}
         else:
             todo_location_ref_id = {}

@@ -62,7 +62,7 @@ class CreateEmailVerificationAttemptService:
             attempts_in_last_hour = [
                 attempt for attempt in attempts if attempt.created_time >= one_hour_ago
             ]
-            if len(attempts_in_last_hour) > MAX_ATTEMPTS_PER_HOUR:
+            if len(attempts_in_last_hour) >= MAX_ATTEMPTS_PER_HOUR:
                 raise TooManyEmailVerificationAttemptsError(
                     "Too many email verification attempts were created recently"
                 )

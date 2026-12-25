@@ -11,6 +11,7 @@ import {
 } from "react-router";
 import { useContext, useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { gpsFromForm } from "@jupiter/core/common/sub/locations/gps-from-form";
 import { CheckboxAsString, parseForm } from "zodix";
 import { IsKeySelect } from "@jupiter/core/common/component/is-key-select";
 import { LocationDedupedBanner } from "@jupiter/core/common/sub/locations/component/location-deduped-banner";
@@ -51,21 +52,6 @@ function emptyToNull(value: string | undefined): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
-function gpsFromForm(
-  latitude: string | undefined,
-  longitude: string | undefined,
-): { latitude: number; longitude: number } | null {
-  const lat = emptyToNull(latitude);
-  const lng = emptyToNull(longitude);
-  if (lat === null && lng === null) {
-    return null;
-  }
-  return {
-    latitude: lat === null ? Number.NaN : Number(lat),
-    longitude: lng === null ? Number.NaN : Number(lng),
-  };
-}
-
 export const handle = {
   displayType: DisplayType.LEAF,
   label: "New location",
@@ -75,13 +61,18 @@ export async function action({ request, url }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const form = await parseForm(request, CreateFormSchema);
 
+  const gps = gpsFromForm(form.latitude, form.longitude);
+  if (gps.kind === "error") {
+    return gps.error;
+  }
+
   try {
     const result = await apiClient.locations.locationCreate({
       name: emptyToNull(form.name),
       is_key: form.isKey,
       address_line: emptyToNull(form.addressLine),
       country: emptyToNull(form.country),
-      gps: gpsFromForm(form.latitude, form.longitude),
+      gps: gps.gps,
     });
 
     if (isCreateAndAnother(form.intent)) {
@@ -125,10 +116,9 @@ export default function NewLocation() {
   const addressLineRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const form = addressLineRef.current?.form;
-    if (!form) {
-      return;
-    }
+    // The box is in the card's form, whose reset puts back what the address
+    // gave.
+    const form = addressLineRef.current!.form!;
     const handleReset = () => {
       setAddressLine(defaultAddressLine);
       setCountry(defaultCountry);
@@ -197,53 +187,69 @@ export default function NewLocation() {
           </FormControl>
         </Stack>
         <FormControl fullWidth>
-          <InputLabel id="addressLine">Address</InputLabel>
+          <InputLabel htmlFor="addressLine-input" id="addressLine">
+            Address
+          </InputLabel>
           <OutlinedInput
+            id="addressLine-input"
             label="Address"
             name="addressLine"
             value={addressLine}
             onChange={(event) => setAddressLine(event.target.value)}
             inputRef={addressLineRef}
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
           />
           <FieldError actionResult={actionData} fieldName="/address_line" />
         </FormControl>
         <FormControl fullWidth>
-          <InputLabel id="country">Country</InputLabel>
+          <InputLabel htmlFor="country-input" id="country">
+            Country
+          </InputLabel>
           <OutlinedInput
+            id="country-input"
             label="Country"
             name="country"
             value={country}
             onChange={(event) => setCountry(event.target.value)}
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             inputProps={{ maxLength: 2 }}
           />
           <FieldError actionResult={actionData} fieldName="/country" />
         </FormControl>
         <Stack direction="row" spacing={1.25}>
           <FormControl fullWidth>
-            <InputLabel id="latitude">Latitude</InputLabel>
+            <InputLabel htmlFor="latitude-input" id="latitude">
+              Latitude
+            </InputLabel>
             <OutlinedInput
+              id="latitude-input"
               label="Latitude"
               name="latitude"
               type="number"
               value={latitude}
               onChange={(event) => setLatitude(event.target.value)}
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               inputProps={{ step: "any" }}
             />
             <FieldError actionResult={actionData} fieldName="/gps/latitude" />
             <FieldError actionResult={actionData} fieldName="/gps" />
           </FormControl>
           <FormControl fullWidth>
-            <InputLabel id="longitude">Longitude</InputLabel>
+            <InputLabel htmlFor="longitude-input" id="longitude">
+              Longitude
+            </InputLabel>
             <OutlinedInput
+              id="longitude-input"
               label="Longitude"
               name="longitude"
               type="number"
               value={longitude}
               onChange={(event) => setLongitude(event.target.value)}
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               inputProps={{ step: "any" }}
             />
             <FieldError actionResult={actionData} fieldName="/gps/longitude" />

@@ -13,6 +13,7 @@ from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.base.trace_id import TraceId
 from jupiter.framework.context import DomainContext
 from jupiter.framework.errors import InputValidationError
+from jupiter.framework.update_action import UpdateAction
 
 
 def _ctx() -> DomainContext:
@@ -82,3 +83,47 @@ def test_a_big_plan_cannot_own_a_full_days_block() -> None:
             1,
             ADate.from_str("2026-01-02"),
         )
+
+
+def test_a_schedule_event_lasts_a_day_at_least() -> None:
+    """When it is made, and when it is changed."""
+    with pytest.raises(InputValidationError, match="at least 1 day"):
+        TimeEventFullDaysBlock.new_time_event_for_schedule_event(
+            _ctx(),
+            time_event_domain_ref_id=EntityId("1"),
+            schedule_event_ref_id=EntityId("2"),
+            start_date=ADate.from_str("2026-01-01"),
+            duration_days=0,
+        )
+    block = TimeEventFullDaysBlock.new_time_event_for_schedule_event(
+        _ctx(),
+        time_event_domain_ref_id=EntityId("1"),
+        schedule_event_ref_id=EntityId("2"),
+        start_date=ADate.from_str("2026-01-01"),
+        duration_days=2,
+    )
+    with pytest.raises(InputValidationError, match="at least 1 day"):
+        block.update_for_schedule_event(
+            _ctx(),
+            start_date=UpdateAction.do_nothing(),
+            duration_days=UpdateAction.change_to(0),
+        )
+
+
+def test_a_vacation_block_covers_its_days_both_ends_included() -> None:
+    """When it is made, and when it is changed."""
+    block = TimeEventFullDaysBlock.new_time_event_for_vacation(
+        _ctx(),
+        time_event_domain_ref_id=EntityId("1"),
+        vacation_ref_id=EntityId("2"),
+        start_date=ADate.from_str("2026-01-01"),
+        end_date=ADate.from_str("2026-01-10"),
+    )
+    moved = block.update_for_vacation(
+        _ctx(),
+        start_date=ADate.from_str("2026-02-01"),
+        end_date=ADate.from_str("2026-02-03"),
+    )
+
+    assert block.duration_days == 10
+    assert (moved.start_date, moved.duration_days) == (ADate.from_str("2026-02-01"), 3)

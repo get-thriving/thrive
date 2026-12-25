@@ -35,6 +35,7 @@ def test_google_picture_hosts_are_acceptable(url: str) -> None:
         "https://googleusercontent.com.evil.example.com/a.png",
         "https://user:pw@lh3.googleusercontent.com/a",
         "https://lh3.googleusercontent.com:8443/a",
+        "https://lh3.googleusercontent.com:99999/a",
         "https://127.0.0.1/a",
         "file:///etc/passwd",
     ],

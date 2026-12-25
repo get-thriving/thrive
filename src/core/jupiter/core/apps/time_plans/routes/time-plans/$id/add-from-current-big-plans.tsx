@@ -77,6 +77,7 @@ import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
+import { toggled } from "#/core/infra/toggled";
 
 enum View {
   LIST_MERGED = "list-merged",
@@ -195,9 +196,6 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
 
         return redirect(timePlanLocation);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -359,9 +357,7 @@ export default function TimePlanAddFromCurrentBigPlans() {
               targetBigPlanRefIds={targetBigPlanRefIds}
               bigPlansByRefId={entriesByRefId}
               onSelected={(it) =>
-                setTargetBigPlanRefIds((itri) =>
-                  toggleBigPlanRefIds(itri, it.ref_id),
-                )
+                setTargetBigPlanRefIds((itri) => toggled(itri, it.ref_id))
               }
             />
           </Fragment>
@@ -393,9 +389,7 @@ export default function TimePlanAddFromCurrentBigPlans() {
                     targetBigPlanRefIds={targetBigPlanRefIds}
                     bigPlansByRefId={entriesByRefId}
                     onSelected={(it) =>
-                      setTargetBigPlanRefIds((itri) =>
-                        toggleBigPlanRefIds(itri, it.ref_id),
-                      )
+                      setTargetBigPlanRefIds((itri) => toggled(itri, it.ref_id))
                     }
                   />
                 </Fragment>
@@ -414,9 +408,7 @@ export default function TimePlanAddFromCurrentBigPlans() {
             bigPlans={sortedBigPlans}
             targetBigPlanRefIds={targetBigPlanRefIds}
             onSelected={(it) =>
-              setTargetBigPlanRefIds((itri) =>
-                toggleBigPlanRefIds(itri, it.ref_id),
-              )
+              setTargetBigPlanRefIds((itri) => toggled(itri, it.ref_id))
             }
           />
         )}
@@ -450,9 +442,7 @@ export default function TimePlanAddFromCurrentBigPlans() {
                     bigPlanStatsByRefId={bigPlanStatsByRefId}
                     targetBigPlanRefIds={targetBigPlanRefIds}
                     onSelected={(it) =>
-                      setTargetBigPlanRefIds((itri) =>
-                        toggleBigPlanRefIds(itri, it.ref_id),
-                      )
+                      setTargetBigPlanRefIds((itri) => toggled(itri, it.ref_id))
                     }
                   />
                 </Fragment>
@@ -581,29 +571,6 @@ function BigPlanTimeline(props: BigPlanTimelineProps) {
         }}
       />
     );
-  }
-}
-
-function toggleBigPlanRefIds(
-  bigPlanRefIds: Set<string>,
-  newRefId: string,
-): Set<string> {
-  if (bigPlanRefIds.has(newRefId)) {
-    const newBigPlanRefIds = new Set<string>();
-    for (const ri of bigPlanRefIds.values()) {
-      if (ri === newRefId) {
-        continue;
-      }
-      newBigPlanRefIds.add(ri);
-    }
-    return newBigPlanRefIds;
-  } else {
-    const newBigPlanRefIds = new Set<string>();
-    for (const ri of bigPlanRefIds.values()) {
-      newBigPlanRefIds.add(ri);
-    }
-    newBigPlanRefIds.add(newRefId);
-    return newBigPlanRefIds;
   }
 }
 

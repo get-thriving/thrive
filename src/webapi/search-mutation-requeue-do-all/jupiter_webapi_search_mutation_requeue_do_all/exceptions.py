@@ -7,10 +7,7 @@ from jupiter.core.application.use_case.login_local import (
 from jupiter.core.apps.big_plans.sub.milestones.root import (
     BigPlanMilestoneAlreadyExistsForDateError,
 )
-from jupiter.core.apps.journals.root import (
-    JournalExistsForDatePeriodCombinationError,
-)
-from jupiter.core.apps.life_plan.sub.aspects.errors import AspectInSignificantUseError
+from jupiter.core.apps.journals.root import JournalExistsForDatePeriodCombinationError
 from jupiter.core.apps.time_plans.root import (
     TimePlanExistsForDatePeriodCombinationError,
 )
@@ -30,9 +27,7 @@ from jupiter.core.users.root import (
 )
 from jupiter.core.workspaces.root import WorkspaceNotFoundError
 
-from jupiter_webapi_search_mutation_requeue_do_all.config import (
-    JupiterExceptionHandler,
-)
+from jupiter_webapi_search_mutation_requeue_do_all.config import JupiterExceptionHandler
 
 
 class UserAlreadyExistsHandler(JupiterExceptionHandler[UserAlreadyExistsError]):
@@ -51,12 +46,6 @@ class InvalidLoginMethodHandler(JupiterExceptionHandler[InvalidLoginMethodError]
 
 class InvalidAPIKeyErrorHandler(JupiterExceptionHandler[InvalidAPIKeyError]):
     """Handle invalid API key errors."""
-
-
-class AspectInSignificantUseHandler(
-    JupiterExceptionHandler[AspectInSignificantUseError]
-):
-    """Handle aspect in significant use errors."""
 
 
 class UserNotFoundHandler(JupiterExceptionHandler[UserNotFoundError]):

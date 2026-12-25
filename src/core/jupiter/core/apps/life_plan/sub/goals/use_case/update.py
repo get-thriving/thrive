@@ -10,9 +10,10 @@ from jupiter.core.apps.life_plan.sub.goals.service.check_cycles import (
 from jupiter.core.apps.life_plan.sub.goals.service.compute_depth_from_root import (
     GoalComputeDepthFromRootService,
 )
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
+from jupiter.core.apps.life_plan.sub.goals.service.compute_subtree_height import (
+    GoalComputeSubtreeHeightService,
 )
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -83,9 +84,10 @@ class GoalUpdateUseCase(
             parent_depth = await GoalComputeDepthFromRootService().do_it(
                 uow, parent_goal
             )
-            if parent_depth + 1 >= MAX_GOAL_DEPTH_FROM_ROOT:
+            height = await GoalComputeSubtreeHeightService().do_it(uow, goal)
+            if parent_depth + 1 + height >= MAX_GOAL_DEPTH_FROM_ROOT:
                 raise InputValidationError(
-                    f"Cannot move a goal deeper than {MAX_GOAL_DEPTH_FROM_ROOT} levels from the root."
+                    f"Cannot move a goal, with the goals under it, deeper than {MAX_GOAL_DEPTH_FROM_ROOT} levels from the root."
                 )
 
         goal = goal.update(

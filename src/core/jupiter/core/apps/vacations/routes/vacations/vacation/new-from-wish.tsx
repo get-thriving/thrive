@@ -1,4 +1,4 @@
-import { Contact, Location, Tag } from "@jupiter/webapi-client";
+import { Tag } from "@jupiter/webapi-client";
 import { FormControl, InputLabel, OutlinedInput, Stack } from "@mui/material";
 import type {
   ActionFunctionArgs,
@@ -61,8 +61,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return {
     travelWish: result.travel_wish,
     tags: result.tags as Array<Tag>,
-    contacts: (result.contacts ?? []) as Array<Contact>,
-    locations: (result.locations ?? []) as Array<Location>,
+    contacts: result.contacts,
+    locations: result.locations,
   };
 }
 
@@ -130,10 +130,11 @@ export default function NewVacationFromWish() {
         />
 
         <FormControl fullWidth>
-          <InputLabel id="name" shrink>
+          <InputLabel htmlFor="name-input" id="name" shrink>
             Name
           </InputLabel>
           <OutlinedInput
+            id="name-input"
             notched
             label="Name"
             name="name"
@@ -163,13 +164,14 @@ export default function NewVacationFromWish() {
         </Stack>
 
         <FormControl fullWidth>
-          <InputLabel id="startDate" shrink>
+          <InputLabel htmlFor="startDate-input" id="startDate" shrink>
             Start Date
           </InputLabel>
           <OutlinedInput
+            id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
@@ -178,13 +180,14 @@ export default function NewVacationFromWish() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="endDate" shrink>
+          <InputLabel htmlFor="endDate-input" id="endDate" shrink>
             End Date
           </InputLabel>
           <OutlinedInput
+            id="endDate-input"
             type="date"
             notched
-            label="endDate"
+            label="End Date"
             name="endDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}

@@ -5,6 +5,15 @@ from jupiter.core.apps.vacations.sub.travel_wish.root import TravelWish
 from jupiter.core.apps.vacations.sub.vacation.name import VacationName
 from jupiter.core.apps.vacations.sub.vacation.root import Vacation
 from jupiter.core.archival_reason import JupiterArchivalReason
+from jupiter.core.common.sub.access.sub.grant.service.get_access_level_for_entity import (
+    GetAccessLevelForEntityService,
+)
+from jupiter.core.common.sub.access.sub.grant.service.grant_rights_to_user import (
+    GrantRightsToUserService,
+)
+from jupiter.core.common.sub.access.sub.status.service.owner_user_ref_ids_for_entities import (
+    OwnerUserRefIdsForEntitiesService,
+)
 from jupiter.core.common.sub.contacts.root import ContactDomain
 from jupiter.core.common.sub.contacts.sub.link.root import (
     ContactLink,
@@ -21,9 +30,7 @@ from jupiter.core.common.sub.time_events.domain import TimeEventDomain
 from jupiter.core.common.sub.time_events.sub.full_days_block.root import (
     TimeEventFullDaysBlock,
 )
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterCreateCrownEntityArgs,
     JupiterCreateCrownEntityUseCase,
@@ -35,9 +42,7 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -100,16 +105,34 @@ class VacationCreateFromTravelWishUseCase(
             start_date=args.start_date,
             end_date=args.end_date,
         )
+        # The vacation goes where the wish was, so it is the wish's owner's,
+        # whoever turns it into one. A collaborator keeps the access the wish
+        # gave them. See ADR 0011.
+        wish_owners = await OwnerUserRefIdsForEntitiesService().do_it(
+            uow, [travel_wish_link]
+        )
+        owner_ref_id = wish_owners.get(travel_wish.ref_id, context.user.ref_id)
         new_vacation = await self.create_entity(
             context.domain_context,
             uow,
             progress_reporter,
-            context.user.ref_id,
+            owner_ref_id,
             new_vacation,
         )
         vacation_link = EntityLink.std(
             NamedEntityTag.VACATION.value, new_vacation.ref_id
         )
+        if owner_ref_id != context.user.ref_id:
+            makers_access = await GetAccessLevelForEntityService().do_it(
+                uow, travel_wish_link, context.user.ref_id
+            )
+            await GrantRightsToUserService(self._concept_registry).do_it(
+                context.domain_context,
+                uow,
+                vacation_link,
+                context.user.ref_id,
+                makers_access.access_level,
+            )
 
         new_time_event_block = TimeEventFullDaysBlock.new_time_event_for_vacation(
             context.domain_context,

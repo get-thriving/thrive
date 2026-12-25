@@ -1,8 +1,6 @@
 """The command for removing a home small screen tab."""
 
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterRemoveCrownEntityArgs,
     JupiterRemoveCrownEntityUseCase,
@@ -12,9 +10,7 @@ from jupiter.core.home.sub.tab.root import HomeTab
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import use_case_args
 from jupiter.framework.utils.generic_crown_remover import generic_crown_remover
 
@@ -40,8 +36,7 @@ class HomeTabRemoveUseCase(JupiterRemoveCrownEntityUseCase[HomeTabRemoveArgs, No
         """Execute the command's action."""
         tab = await self.load_entity(uow, context.user.ref_id, HomeTab, args.ref_id)
 
-        workspace = context.workspace
-        home_config = await uow.get_for(HomeConfig).load_by_parent(workspace.ref_id)
+        home_config = await uow.get_for(HomeConfig).load_by_id(tab.home_config.ref_id)
         home_config = home_config.remove_tab(
             context.domain_context, tab.target, tab.ref_id
         )

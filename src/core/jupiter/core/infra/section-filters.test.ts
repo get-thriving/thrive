@@ -12,6 +12,7 @@ import {
   sectionFilterParam,
   withSectionFiltersPreserved,
   writeSectionFilters,
+  passesFilter,
 } from "#/core/infra/section-filters";
 
 const BIG_PLANS = "/app/workspace/apps/big-plans";
@@ -310,5 +311,23 @@ describe("writeSectionFilters", () => {
         defaults,
       ).get("p[view]"),
     ).toBe("timeline");
+  });
+});
+
+describe("passesFilter", () => {
+  it("lets every entity through when nothing is picked", () => {
+    expect(passesFilter([], [])).toBe(true);
+    expect(passesFilter([], undefined)).toBe(true);
+  });
+
+  it("needs one of the picked among the items or their ref ids", () => {
+    expect(passesFilter(["t1", "t2"], [{ ref_id: "t2" }])).toBe(true);
+    expect(passesFilter(["t1"], [{ ref_id: "t2" }])).toBe(false);
+    expect(passesFilter(["c1"], ["c1", "c3"])).toBe(true);
+  });
+
+  it("lets nothing through without items once something is picked", () => {
+    expect(passesFilter(["t1"], undefined)).toBe(false);
+    expect(passesFilter(["t1"], null)).toBe(false);
   });
 });

@@ -58,7 +58,6 @@ const CommonParamsSchema = {
   name: z.string(),
   status: z.nativeEnum(InboxTaskStatus),
   isKey: CheckboxAsString,
-  bigPlan: z.string().optional(),
   eisen: z.nativeEnum(Eisen),
   difficulty: z.nativeEnum(Difficulty),
   actionableDate: z.string().optional(),
@@ -323,9 +322,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/core/inbox-tasks`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);

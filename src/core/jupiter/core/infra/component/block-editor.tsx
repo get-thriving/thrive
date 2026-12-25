@@ -200,6 +200,14 @@ export default function BlockEditor(props: BlockEditorProps) {
   );
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/gu, "&amp;")
+    .replace(/</gu, "&lt;")
+    .replace(/>/gu, "&gt;")
+    .replace(/"/gu, "&quot;");
+}
+
 type EditorJsListItem = {
   content: string;
   items: Array<EditorJsListItem>;
@@ -296,12 +304,26 @@ function transformContentBlocksToEditorJs(
             id: block.correlation_id,
             data: {},
           };
+        // The editor has no blocks of these kinds. They are drawn as the
+        // text the WebAPI reads them as (a paragraph), rather than leave a
+        // note made through the API or MCP with them in it unopenable; an edit
+        // keeps them as that paragraph.
         case LinkBlock.kind.LINK:
-          throw new Error("Link blocks are not supported right now");
+          return {
+            type: "paragraph",
+            id: block.correlation_id,
+            data: {
+              text: `<a href="${escapeHtml(block.url)}">${escapeHtml(block.url)}</a>`,
+            },
+          };
         case EntityReferenceBlock.kind.ENTITY_REFERENCE:
-          throw new Error(
-            "Entity reference blocks are not supported right now",
-          );
+          return {
+            type: "paragraph",
+            id: block.correlation_id,
+            data: {
+              text: escapeHtml(`${block.entity_tag} ${block.ref_id}`),
+            },
+          };
         default:
           throw new Error(`Unknown block kind: ${block}`);
       }

@@ -171,7 +171,12 @@ export function EntityCard(props: PropsWithChildren<EntityCardProps>) {
         >
           {props.extraControls}
           {isBigScreen && props.allowMarkDone && (
-            <IconButton size="medium" color="success" onClick={markDoneHandler}>
+            <IconButton
+              size="medium"
+              color="success"
+              aria-label="Mark done"
+              onClick={markDoneHandler}
+            >
               <CheckCircleIcon fontSize="medium" />
             </IconButton>
           )}
@@ -179,6 +184,7 @@ export function EntityCard(props: PropsWithChildren<EntityCardProps>) {
             <IconButton
               size="medium"
               color="warning"
+              aria-label="Mark not done"
               onClick={markNotDoneHandler}
             >
               <DeleteIcon fontSize="medium" />

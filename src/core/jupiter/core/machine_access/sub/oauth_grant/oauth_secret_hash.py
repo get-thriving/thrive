@@ -10,6 +10,7 @@ from jupiter.core.machine_access.sub.oauth_grant.oauth_secret_plain import (
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.realm.realm import (
     DatabaseRealm,
+    EventStoreRealm,
     RealmDecoder,
     RealmEncoder,
     RealmThing,
@@ -22,7 +23,7 @@ _HASHER = PasswordHasher.from_parameters(_PROFILE)
 
 
 @secret_value
-@only_in_realm(DatabaseRealm)
+@only_in_realm(DatabaseRealm, EventStoreRealm)
 class OAuthSecretHash(SecretValue):
     """The stored hash of an OAuth secret."""
 
@@ -73,3 +74,13 @@ class OAuthSecretHashDatabaseDecoder(RealmDecoder[OAuthSecretHash, DatabaseRealm
             )
 
         return OAuthSecretHash(value)
+
+
+class OAuthSecretHashEventStoreRealmEncoder(
+    RealmEncoder[OAuthSecretHash, EventStoreRealm]
+):
+    """Encode a o auth secret hash for the Event Store, without leaking it."""
+
+    def encode(self, value: OAuthSecretHash) -> RealmThing:
+        """Encode for the Event Store."""
+        return "*" * 32

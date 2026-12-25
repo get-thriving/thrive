@@ -7,7 +7,7 @@ from jupiter.core.config import (
     JupiterGuestMutationContext,
     JupiterGuestMutationUseCase,
 )
-from jupiter.framework.base.entity_id import EntityId
+from jupiter.core.users.service.load_session_user import LoadSessionUserService
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.secure import secure_class
 from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
@@ -15,9 +15,10 @@ from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
 
 @use_case_args
 class CreateEmailVerificationAttemptArgs(UseCaseArgsBase):
-    """Create email verification attempt args."""
+    """Create email verification attempt args.
 
-    user_id: EntityId
+    It is for the user signed in, who has just signed up.
+    """
 
 
 @secure_class
@@ -33,6 +34,8 @@ class CreateEmailVerificationAttemptUseCase(
         args: CreateEmailVerificationAttemptArgs,
     ) -> None:
         """Execute the command's action."""
+        async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+            user = await LoadSessionUserService().do_it(uow, context)
         await CreateEmailVerificationAttemptService(
             self._ports.domain_storage_engine,
             self._ports.email_sender,
@@ -40,5 +43,5 @@ class CreateEmailVerificationAttemptUseCase(
         ).do_it(
             ctx=context.domain_context,
             right_now=self._time_provider.get_current_time(),
-            user_id=args.user_id,
+            user_id=user.ref_id,
         )

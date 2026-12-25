@@ -12,3 +12,4 @@ export const FRONTDOOR_COOKIE_NAME = "_jupiter_frontdoor";
 export const GOOGLE_OAUTH_STATE_COOKIE_NAME = "_jupiter_google_oauth_state";
 export const APPLE_OAUTH_STATE_COOKIE_NAME = "_jupiter_apple_oauth_state";
 export const OS_COLOR_SCHEME_COOKIE_NAME = "_jupiter_os_color_scheme";
+export const RECOVERY_TOKEN_COOKIE_NAME = "_jupiter_recovery_token";

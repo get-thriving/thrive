@@ -23,9 +23,7 @@ from jupiter.core.common.sub.access.sub.status.service.check_for_acl import (
 )
 from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask, InboxTaskRepository
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -169,7 +167,14 @@ class BigPlanUpdateUseCase(
                     new_aspect_ref_id,
                 )
 
-                if chapter_changing and new_chapter_ref_id is not None:
+                if aspect_changing:
+                    await self.check_in_same_workspace(uow, big_plan, aspect)
+
+                # A chapter or goal that is kept must still be of the aspect it
+                # moves to.
+                if (
+                    aspect_changing or chapter_changing
+                ) and new_chapter_ref_id is not None:
                     chapter = await self.load_entity(
                         uow, context.user.ref_id, Chapter, new_chapter_ref_id
                     )
@@ -178,7 +183,7 @@ class BigPlanUpdateUseCase(
                             f"Chapter does not belong to aspect '{aspect.name}'"
                         )
 
-                if goal_changing and new_goal_ref_id is not None:
+                if (aspect_changing or goal_changing) and new_goal_ref_id is not None:
                     goal = await self.load_entity(
                         uow, context.user.ref_id, Goal, new_goal_ref_id
                     )

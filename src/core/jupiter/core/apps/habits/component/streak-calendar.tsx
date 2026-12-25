@@ -50,11 +50,12 @@ export function HabitStreakCalendar(props: HabitStreakCalendarProps) {
   const earliestDateAtWeekStart = aDateToDate(props.earliestDate).startOf(
     "week",
   );
-  const latestDateAtWeekStart = aDateToDate(props.latestDate);
+  const latestDateAtWeekStart = aDateToDate(props.latestDate).startOf("week");
 
   const weeksBetween = [];
   let currentDate = earliestDateAtWeekStart;
-  while (currentDate < latestDateAtWeekStart) {
+  // Every week from the earliest date's to the latest date's, both in.
+  while (currentDate <= latestDateAtWeekStart) {
     weeksBetween.push(currentDate);
     currentDate = currentDate.plus({ weeks: 1 });
   }

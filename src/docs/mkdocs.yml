@@ -62,6 +62,7 @@ nav:
           - 'Chores': 'concepts/chores.md'
           - 'Big Plans': 'concepts/big-plans.md'
           - 'Journals': 'concepts/journals.md'
+          - 'Docs': 'concepts/docs.md'
           - 'Vacations': 'concepts/vacations.md'
           - 'Life Plan':
                 - 'Overview': 'concepts/life-plan/overview.md'

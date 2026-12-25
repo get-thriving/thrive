@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 from collections.abc import Iterable
-from typing import Final
+from typing import Final, cast
 
 import pendulum
 from algoliasearch.search.client import SearchClient
@@ -193,8 +193,6 @@ class AlgoliaSearchRepository(SearchRepository):
             tag_ref_ids = [tag_ref_id.as_int() for tag_ref_id in filter_tag_ref_ids]
             if len(tag_ref_ids) == 0:
                 filter_parts.append("tag_ref_ids:-1")
-            elif len(tag_ref_ids) == 1:
-                filter_parts.append(f"tag_ref_ids:{tag_ref_ids[0]}")
             else:
                 filter_parts.extend(f"tag_ref_ids:{rid}" for rid in tag_ref_ids)
         if filter_contact_ref_ids is not None:
@@ -203,8 +201,6 @@ class AlgoliaSearchRepository(SearchRepository):
             ]
             if len(contact_ref_ids) == 0:
                 filter_parts.append("contact_ref_ids:-1")
-            elif len(contact_ref_ids) == 1:
-                filter_parts.append(f"contact_ref_ids:{contact_ref_ids[0]}")
             else:
                 filter_parts.extend(f"contact_ref_ids:{rid}" for rid in contact_ref_ids)
         if filter_location_ref_ids is not None:
@@ -213,8 +209,6 @@ class AlgoliaSearchRepository(SearchRepository):
             ]
             if len(location_ref_ids) == 0:
                 filter_parts.append("location_ref_ids:-1")
-            elif len(location_ref_ids) == 1:
-                filter_parts.append(f"location_ref_ids:{location_ref_ids[0]}")
             else:
                 filter_parts.extend(
                     f"location_ref_ids:{rid}" for rid in location_ref_ids
@@ -426,12 +420,11 @@ class AlgoliaSearchRepository(SearchRepository):
         return ts.the_ts.timestamp()
 
     def _unix_to_realm_thing(self, value: RealmThing) -> RealmThing:
-        if isinstance(value, (int, float)):
-            dt = pendulum.from_timestamp(float(value), tz=UTC)
-            return self._realm_codec_registry.get_encoder(
-                Timestamp, DatabaseRealm
-            ).encode(Timestamp.from_date_and_time(dt))
-        return value
+        # The times are saved as Unix timestamps.
+        dt = pendulum.from_timestamp(float(cast(float, value)), tz=UTC)
+        return self._realm_codec_registry.get_encoder(Timestamp, DatabaseRealm).encode(
+            Timestamp.from_date_and_time(dt)
+        )
 
     @staticmethod
     def _clean_query(query: SearchQuery) -> str:

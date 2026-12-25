@@ -13,9 +13,7 @@ from jupiter.core.apps.life_plan.sub.chapters.name import ChapterName
 from jupiter.core.apps.life_plan.sub.goals.name import GoalName
 from jupiter.core.apps.life_plan.sub.milestones.name import MilestoneName
 from jupiter.core.apps.metrics.name import MetricName
-from jupiter.core.apps.schedule.sub.stream.color import (
-    ScheduleStreamColor,
-)
+from jupiter.core.apps.schedule.sub.stream.color import ScheduleStreamColor
 from jupiter.core.apps.schedule.sub.stream.name import ScheduleStreamName
 from jupiter.core.apps.schedule.sub.stream.source import ScheduleStreamSource
 from jupiter.core.apps.smart_lists.name import SmartListName
@@ -23,14 +21,11 @@ from jupiter.core.apps.todo.name import TodoTaskName
 from jupiter.core.apps.vacations.sub.vacation.name import VacationName
 from jupiter.core.common.entity_icon import EntityIcon
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.common.sub.access.sub.grant.root import AccessGrant
 from jupiter.core.common.sub.access.sub.invite.root import AccessInvite
 from jupiter.core.common.sub.access.sub.request.root import AccessRequest
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
-from jupiter.core.common.sub.inbox_tasks.name import InboxTaskName
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
-from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.base.entity_name import EntityName
 from jupiter.framework.storage.repository import Repository
 from jupiter.framework.value import CompositeValue, value
@@ -102,14 +97,6 @@ class GoalSummary(CompositeValue):
     name: GoalName
     aspect_ref_id: EntityId
     parent_goal_ref_id: EntityId | None
-
-
-@value
-class InboxTaskSummary(CompositeValue):
-    """Summary information about an inbox task."""
-
-    ref_id: EntityId
-    name: InboxTaskName
 
 
 @value
@@ -247,15 +234,6 @@ class FastInfoRepository(Repository, abc.ABC):
         """Find all summaries about goals accessible to the user."""
 
     @abc.abstractmethod
-    async def find_all_inbox_task_summaries(
-        self,
-        parent_ref_id: EntityId,
-        user_ref_id: EntityId,
-        allow_archived: bool,
-    ) -> list[InboxTaskSummary]:
-        """Find all summaries about inbox tasks accessible to the user."""
-
-    @abc.abstractmethod
     async def find_all_todo_task_summaries(
         self,
         parent_ref_id: EntityId,
@@ -330,29 +308,10 @@ class FastInfoRepository(Repository, abc.ABC):
         """Find all summaries about persons accessible to the user."""
 
     @abc.abstractmethod
-    async def find_all_shared_with_me_grants(
-        self,
-        user_ref_id: EntityId,
-        filter_entity_types: Collection[str],
-        allow_archived: bool = False,
-    ) -> list[AccessGrant]:
-        """Find non-owner grants for the user on the given entity types."""
-
-    @abc.abstractmethod
-    async def find_all_owned_entity_links(
-        self,
-        user_ref_id: EntityId,
-        filter_entity_types: Collection[str],
-        allow_archived: bool = False,
-    ) -> list[EntityLink]:
-        """Find entity links the user owns among the given entity types."""
-
-    @abc.abstractmethod
     async def find_all_access_invites_for_user(
         self,
         user_ref_id: EntityId,
         filter_entity_types: Collection[str],
-        allow_archived: bool = False,
     ) -> list[AccessInvite]:
         """Find unacknowledged invites for non-owner grants held by the user."""
 
@@ -361,6 +320,5 @@ class FastInfoRepository(Repository, abc.ABC):
         self,
         user_ref_id: EntityId,
         filter_entity_types: Collection[str],
-        allow_archived: bool = False,
     ) -> list[AccessRequest]:
         """Find open access requests on entities the user owns."""

@@ -19,6 +19,7 @@ from jupiter.core.config import (
 )
 from jupiter.core.crown_entity_reader import AclCrownEntityReader
 from jupiter.core.crown_entity_writer import AclCrownEntityWriter
+from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
@@ -26,6 +27,7 @@ from jupiter.framework.entity import (
     CrownEntity,
     EntityLinkFilterCompiled,
 )
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.use_case_io import UseCaseArgsBase, UseCaseResultBase
@@ -570,6 +572,51 @@ class JupiterUpdateCrownEntityUseCase(
             entity,
             access_level,
         )
+
+    async def find_entity_workspace(
+        self,
+        uow: DomainUnitOfWork,
+        entity: AboveGroundEntity,
+    ) -> EntityId:
+        """Find the workspace an entity sits in by walking its parents."""
+        return await FindWorkspaceForEntityService(self._concept_registry).do_it(
+            uow, entity
+        )
+
+    async def load_entity_workspace(
+        self,
+        uow: DomainUnitOfWork,
+        own_workspace: Workspace,
+        entity: AboveGroundEntity,
+    ) -> Workspace:
+        """Load the workspace an entity sits in, which is where what is made for it goes.
+
+        That of the one asking when the entity is theirs, its owner's when it is
+        shared with them.
+        """
+        workspace_ref_id = await self.find_entity_workspace(uow, entity)
+        if workspace_ref_id == own_workspace.ref_id:
+            return own_workspace
+        return await uow.get_for(Workspace).load_by_id(workspace_ref_id)
+
+    async def check_in_same_workspace(
+        self,
+        uow: DomainUnitOfWork,
+        entity: AboveGroundEntity,
+        target: AboveGroundEntity,
+    ) -> None:
+        """Check an entity is linked only to a target in its own workspace.
+
+        A writer on a shared entity can reach entities of their own too, but
+        the shared one must not be linked into them.
+        """
+        if await self.find_entity_workspace(
+            uow, entity
+        ) != await self.find_entity_workspace(uow, target):
+            raise InputValidationError(
+                f"The {target.__class__.__name__} is not in the workspace of the "
+                f"{entity.__class__.__name__}"
+            )
 
 
 class JupiterArchiveCrownEntityArgs(UseCaseArgsBase):

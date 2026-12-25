@@ -95,12 +95,16 @@ export default function SelfHostedStore() {
         </Alert>
 
         <FormControl fullWidth>
-          <InputLabel id="licenseeName">Licensed to</InputLabel>
+          <InputLabel htmlFor="licenseeName-input" id="licenseeName">
+            Licensed to
+          </InputLabel>
           <OutlinedInput
+            id="licenseeName-input"
             label="Licensed to"
             name="licenseeName"
             autoComplete="organization"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={""}
           />
           <FieldError actionResult={actionData} fieldName="/licensee_name" />

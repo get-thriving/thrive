@@ -28,13 +28,32 @@ class SetUpUserLicensingService:
         license_domain = await uow.get_for(LicenseDomain).create(
             LicenseDomain.new_license_domain(ctx=ctx, user_ref_id=user_ref_id)
         )
+        await self.issue_initial_licenses(ctx, uow, license_domain.ref_id)
+        return license_domain
+
+    async def issue_initial_licenses(
+        self,
+        ctx: DomainContext,
+        uow: DomainUnitOfWork,
+        license_domain_ref_id: EntityId,
+    ) -> None:
+        """Give a license domain the licenses a new user starts with."""
         await uow.get_for(License).create(
             License.new_initial_license(
                 ctx=ctx,
-                license_domain_ref_id=license_domain.ref_id,
+                license_domain_ref_id=license_domain_ref_id,
                 holder_kind=LicenseHolderKind.USER,
             )
         )
+        await self._ensure_instance_license(ctx, uow, license_domain_ref_id)
+
+    async def _ensure_instance_license(
+        self,
+        ctx: DomainContext,
+        uow: DomainUnitOfWork,
+        license_domain_ref_id: EntityId,
+    ) -> None:
+        """Give the instance its initial license, in a domain, if it has none."""
         has_instance_license = (
             len(
                 await uow.get(LicenseRepository).find_all_for_holder(
@@ -47,8 +66,7 @@ class SetUpUserLicensingService:
             await uow.get_for(License).create(
                 License.new_initial_license(
                     ctx=ctx,
-                    license_domain_ref_id=license_domain.ref_id,
+                    license_domain_ref_id=license_domain_ref_id,
                     holder_kind=LicenseHolderKind.INSTANCE,
                 )
             )
-        return license_domain

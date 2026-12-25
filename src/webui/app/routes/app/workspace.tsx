@@ -19,7 +19,6 @@ import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import VpnKeyIcon from "@mui/icons-material/VpnKey";
 import SportsEsportsIcon from "@mui/icons-material/SportsEsports";
 import {
-  Avatar,
   Badge,
   Box,
   Divider,
@@ -36,7 +35,7 @@ import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import { Link, useOutlet } from "react-router";
+import { Form, Link, useOutlet } from "react-router";
 import { useAnimate } from "framer-motion";
 import { useContext, useEffect, useState } from "react";
 import {
@@ -61,6 +60,7 @@ import { SmartAppBar } from "@jupiter/core/infra/component/smart-appbar";
 import { ReleaseUpdateWidget } from "@jupiter/core/infra/component/release-update-widget";
 import { SearchWidget } from "@jupiter/core/common/sub/search/components/search-widget";
 import { LicenseBanner } from "@jupiter/core/licensing/components/license-banner";
+import { UserAvatar } from "@jupiter/core/users/components/user-avatar";
 import { NavigationProgress } from "@jupiter/core/infra/component/navigation-progress";
 import { StrataColumnsShell } from "@jupiter/core/infra/component/layout/strata-columns-shell";
 import { StrataRail } from "@jupiter/core/infra/component/shell/strata-rail";
@@ -113,21 +113,16 @@ export async function loader({ request }: LoaderFunctionArgs) {
     workspaceId: String(response.workspace.ref_id),
   });
 
-  const [
-    progressReporterTokenResponse,
-    allTagsResponse,
-    allContactsResponse,
-    summariesResponse,
-  ] = await Promise.all([
-    apiClient.application.loadProgressReporterToken({}),
-    apiClient.tags.tagFind({
-      allow_archived: false,
-    }),
-    apiClient.contacts.contactFind({
-      allow_archived: false,
-    }),
-    apiClient.application.getSummaries({}),
-  ]);
+  const [allTagsResponse, allContactsResponse, summariesResponse] =
+    await Promise.all([
+      apiClient.tags.tagFind({
+        allow_archived: false,
+      }),
+      apiClient.contacts.contactFind({
+        allow_archived: false,
+      }),
+      apiClient.application.getSummaries({}),
+    ]);
 
   return {
     userFeatureFlagControls: response.user_feature_flag_controls,
@@ -140,8 +135,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
     workspace: response.workspace,
     allTags: allTagsResponse.tags as Array<Tag>,
     allContacts: allContactsResponse.contacts as Array<Contact>,
-    progressReporterToken:
-      progressReporterTokenResponse.progress_reporter_token_ext,
     collaborationCount:
       summariesResponse.access_invites.length +
       summariesResponse.access_requests.length,
@@ -286,7 +279,9 @@ export default function Workspace() {
                 hideTrigger
               />
 
-              {/* <ProgressReporter token={loaderData.progressReporterToken} /> */}
+              {/* The progress reporter is off: to show it again, load its
+                  token here with loadProgressReporterToken, and render
+                  <ProgressReporter token={...} />. */}
 
               {strataPhone && (
                 <IconButton
@@ -317,6 +312,9 @@ export default function Workspace() {
 
               <IconButton
                 id="account-menu"
+                aria-label="Account menu"
+                aria-haspopup="menu"
+                aria-expanded={accountMenuOpen}
                 onClick={handleAccountMenuClick}
                 size="large"
                 color="inherit"
@@ -330,10 +328,10 @@ export default function Workspace() {
                   }
                   color="success"
                 >
-                  <Avatar
-                    sx={{ width: "1.75rem", height: "1.75rem" }}
-                    alt={loaderData.user.name}
-                    src={loaderData.userAvatarUrl}
+                  <UserAvatar
+                    name={loaderData.user.name}
+                    avatarUrl={loaderData.userAvatarUrl}
+                    size="1.75rem"
                   />
                 </Badge>
               </IconButton>
@@ -504,9 +502,10 @@ export default function Workspace() {
               <Divider />
               <MenuItem
                 id="logout"
-                component={Link}
-                to="/app/lifecycle/logout"
-                reloadDocument
+                component="button"
+                type="submit"
+                form="logout-form"
+                sx={{ width: "100%" }}
                 onClick={handleAccountMenuClose}
               >
                 <ListItemIcon>
@@ -515,6 +514,16 @@ export default function Workspace() {
                 <ListItemText>Logout</ListItemText>
               </MenuItem>
             </Menu>
+            {/* Signing out changes things, so it is a post (and so another
+                site can't sign a person out with a link). The form is out of
+                the menu, whose items have to be its own children. */}
+            <Form
+              id="logout-form"
+              method="post"
+              action="/app/lifecycle/logout"
+              reloadDocument
+              hidden
+            />
           </SmartAppBar>
 
           {showRail && (

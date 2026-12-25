@@ -144,7 +144,8 @@ class HabitLoadService:
             inbox_tasks_total_cnt = await uow.get(
                 InboxTaskRepository
             ).count_all_for_owner(
-                allow_archived=allow_archived,
+                # The page below takes archived tasks too, so they count.
+                allow_archived=True,
                 owner=owner_link,
             )
             inbox_tasks = await uow.get(

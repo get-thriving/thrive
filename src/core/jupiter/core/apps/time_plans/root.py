@@ -9,6 +9,7 @@ from jupiter.core.apps.time_plans.life_plan_links import (
 )
 from jupiter.core.apps.time_plans.source import TimePlanSource
 from jupiter.core.apps.time_plans.sub.activity.root import TimePlanActivity
+from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.common import schedules
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
@@ -33,6 +34,7 @@ from jupiter.framework.entity import (
     entity,
     update_entity_action,
 )
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.record import ContainsManyRecords
 from jupiter.framework.storage.repository import (
     EntityAlreadyExistsError,
@@ -41,7 +43,7 @@ from jupiter.framework.storage.repository import (
 from jupiter.framework.update_action import UpdateAction
 
 
-class CannotModifyGeneratedTimePlanError(Exception):
+class CannotModifyGeneratedTimePlanError(InputValidationError):
     """Exception raised when you're trying to modify a generated time plan."""
 
 
@@ -144,7 +146,9 @@ class TimePlan(LeafEntity):
     ) -> "TimePlan":
         """Update the time plan."""
         if not self.source.allow_user_changes:
-            raise CannotModifyGeneratedTimePlanError
+            raise CannotModifyGeneratedTimePlanError(
+                "Cannot change the date or period of a generated time plan"
+            )
         schedule = schedules.get_schedule(
             period=period.or_else(self.period),
             name=EntityName("Test"),
@@ -172,11 +176,18 @@ class TimePlan(LeafEntity):
         ctx: DomainContext,
         right_now: ADate,
     ) -> "TimePlan":
-        """Update the link to the time plan domain."""
+        """Follow the settings of the time plan domain, for a new day it is made on.
+
+        Only a generated time plan follows them. It keeps its period and so its
+        timeline and dates, and its name says the day it is made for.
+        """
         if self.source is not TimePlanSource.GENERATED:
-            raise CannotModifyGeneratedTimePlanError
+            raise InputValidationError(
+                "Only a generated time plan follows the time plan settings"
+            )
         return self._new_version(
             ctx,
+            name=TimePlan.build_name(right_now, self.period),
             right_now=right_now,
         )
 
@@ -206,7 +217,7 @@ class TimePlanRepository(LeafEntityRepository[TimePlan], abc.ABC):
     async def find_all_in_range(
         self,
         parent_ref_id: EntityId,
-        allow_archived: bool,
+        allow_archived: bool | JupiterArchivalReason | list[JupiterArchivalReason],
         filter_periods: list[RecurringTaskPeriod],
         filter_start_date: ADate,
         filter_end_date: ADate,

@@ -76,6 +76,7 @@ export function PartialDateSelect(props: PartialDateSelectProps) {
   );
 
   const bigStuff = useBigScreen();
+  const locked = !props.inputsEnabled || props.disabled === true;
 
   useEffect(() => {
     setPartialDate(
@@ -99,7 +100,7 @@ export function PartialDateSelect(props: PartialDateSelectProps) {
                     ? yearRelative
                     : decadeRelative,
               month,
-              day,
+              day: month === "N/A" ? "N/A" : day,
               milestoneRefId,
             },
       ),
@@ -123,6 +124,7 @@ export function PartialDateSelect(props: PartialDateSelectProps) {
           exclusive
           fullWidth
           value={grossType}
+          disabled={locked}
           onChange={(_, newGrossType) =>
             newGrossType !== null && setGrossType(newGrossType)
           }
@@ -171,7 +173,8 @@ export function PartialDateSelect(props: PartialDateSelectProps) {
                 name={`${props.name}-Day`}
                 value={day.toString()}
                 label="Day"
-                onChange={(event) => setDay(parseInt(event.target.value, 10))}
+                disabled={locked || month === "N/A"}
+                onChange={(event) => setDay(dayOrMonthOf(event.target.value))}
               >
                 <MenuItem value="N/A">N/A</MenuItem>
                 <MenuItem value={1}>1st</MenuItem>
@@ -220,7 +223,8 @@ export function PartialDateSelect(props: PartialDateSelectProps) {
                 name={`${props.name}-Month`}
                 value={month.toString()}
                 label="Month"
-                onChange={(event) => setMonth(parseInt(event.target.value, 10))}
+                disabled={locked}
+                onChange={(event) => setMonth(dayOrMonthOf(event.target.value))}
               >
                 <MenuItem value="N/A">N/A</MenuItem>
                 <MenuItem value={1}>Jan</MenuItem>
@@ -242,9 +246,13 @@ export function PartialDateSelect(props: PartialDateSelectProps) {
                 name={`${props.name}-Year`}
                 label="Year"
                 value={yearAbsolute}
-                inputsEnabled={props.inputsEnabled}
+                inputsEnabled={!locked}
                 allowNoneBirthYear={false}
-                onChange={(year) => setYearAbsolute(year)}
+                onChange={(year) => {
+                  if (year !== null) {
+                    setYearAbsolute(year);
+                  }
+                }}
               />
             </FormControl>
           </Stack>
@@ -256,6 +264,7 @@ export function PartialDateSelect(props: PartialDateSelectProps) {
               id={`${props.name}-relativeType`}
               exclusive
               value={relativeType}
+              disabled={locked}
               onChange={(_, newRelativeType) =>
                 newRelativeType !== null && setRelativeType(newRelativeType)
               }
@@ -277,6 +286,7 @@ export function PartialDateSelect(props: PartialDateSelectProps) {
                   name={`${props.name}-Year`}
                   value={yearRelative.toString()}
                   label="Year"
+                  disabled={locked}
                   onChange={(event) =>
                     setYearRelative(parseInt(event.target.value, 10))
                   }
@@ -304,11 +314,11 @@ export function PartialDateSelect(props: PartialDateSelectProps) {
                   name={`${props.name}-Decade`}
                   value={decadeRelative.toString()}
                   label="Decade"
+                  disabled={locked}
                   onChange={(event) =>
                     setDecadeRelative(parseInt(event.target.value, 10))
                   }
                 >
-                  <MenuItem value={0}>0s</MenuItem>
                   {Array.from(
                     { length: props.maxAge / 10 },
                     (_, i) => i * 10,
@@ -328,8 +338,8 @@ export function PartialDateSelect(props: PartialDateSelectProps) {
             <MilestoneSelect
               name={`${props.name}-Milestone`}
               label="Milestone"
-              inputsEnabled={props.inputsEnabled}
-              disabled={false}
+              inputsEnabled={!locked}
+              disabled={locked}
               allMilestones={props.allMilestones}
               defaultValue={milestoneRefId}
               value={milestoneRefId}
@@ -341,4 +351,8 @@ export function PartialDateSelect(props: PartialDateSelectProps) {
       <input type="hidden" name={props.name} value={partialDate} />
     </>
   );
+}
+
+function dayOrMonthOf(value: string): number | "N/A" {
+  return value === "N/A" ? "N/A" : parseInt(value, 10);
 }

@@ -108,11 +108,15 @@ export default function ScheduleStreamNew() {
         </Typography>
         <Divider />
         <FormControl fullWidth>
-          <InputLabel id="sourceIcalUrl">Source iCal URL</InputLabel>
+          <InputLabel htmlFor="sourceIcalUrl-input" id="sourceIcalUrl">
+            Source iCal URL
+          </InputLabel>
           <OutlinedInput
-            label="sourceIcalUrl"
+            id="sourceIcalUrl-input"
+            label="Source iCal URL"
             name="sourceIcalUrl"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
           />
           <FieldError actionResult={actionData} fieldName="/source_ical_url" />
         </FormControl>

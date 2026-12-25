@@ -20,8 +20,6 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.context import DomainContext
 from jupiter.framework.storage.repository import (
     DomainUnitOfWork,
-    EntityNotFoundError,
-    RecordNotFoundError,
 )
 
 
@@ -96,31 +94,19 @@ class RemoveAccessForWorkspaceAndUserService:
 
         status_repository = uow.get(AccessStatusRepository)
         for status in statuses:
-            try:
-                await status_repository.remove(status.raw_key)
-            except RecordNotFoundError:
-                continue
+            await status_repository.remove(status.raw_key)
 
         invite_repository = uow.get_for(AccessInvite)
         for invite in invites:
-            try:
-                await invite_repository.remove(ctx, invite.ref_id)
-            except EntityNotFoundError:
-                continue
+            await invite_repository.remove(ctx, invite.ref_id)
 
         request_repository = uow.get_for(AccessRequest)
         for request in requests:
-            try:
-                await request_repository.remove(ctx, request.ref_id)
-            except EntityNotFoundError:
-                continue
+            await request_repository.remove(ctx, request.ref_id)
 
         grant_repository = uow.get_for(AccessGrant)
         for grant in grants:
-            try:
-                await grant_repository.remove(ctx, grant.ref_id)
-            except EntityNotFoundError:
-                continue
+            await grant_repository.remove(ctx, grant.ref_id)
 
 
 def _unique_grants(grants: list[AccessGrant]) -> list[AccessGrant]:

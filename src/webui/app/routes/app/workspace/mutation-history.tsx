@@ -1,4 +1,5 @@
 import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
+import type { InvocationHistoryEntry, User } from "@jupiter/webapi-client";
 import {
   Box,
   Chip,
@@ -52,22 +53,6 @@ export async function loader({ request, url }: LoaderFunctionArgs) {
 export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
 
-interface InvocationEntry {
-  mutation_id: string;
-  mutation_name: string;
-  timestamp: string;
-  source: string;
-  user_ref_id: string;
-  result: string;
-  args_str: string;
-  error_str?: string | null;
-}
-
-interface InvocationUser {
-  ref_id: string;
-  name: string;
-}
-
 function stripUseCaseSuffix(name: string): string {
   return name.replace(/UseCase$/, "");
 }
@@ -88,9 +73,7 @@ export default function MutationHistory() {
     useLoaderDataSafeForAnimation<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const usersById = Object.fromEntries(
-    (users as InvocationUser[]).map((u) => [u.ref_id, u]),
-  );
+  const usersById = Object.fromEntries(users.map((u) => [u.ref_id, u]));
 
   const currentPage = Math.floor(
     parseInt(searchParams.get("offset") ?? "0", 10) / pageSize,
@@ -124,7 +107,7 @@ export default function MutationHistory() {
             onPageChange={handlePageChange}
           />
 
-          {(entries as InvocationEntry[]).length === 0 && (
+          {entries.length === 0 && (
             <Typography
               variant="body2"
               sx={{
@@ -135,7 +118,7 @@ export default function MutationHistory() {
             </Typography>
           )}
 
-          {(entries as InvocationEntry[]).map((entry, idx) => (
+          {entries.map((entry, idx) => (
             <InvocationRow
               key={idx}
               entry={entry}
@@ -143,7 +126,7 @@ export default function MutationHistory() {
             />
           ))}
 
-          {(entries as InvocationEntry[]).length > 0 && (
+          {entries.length > 0 && (
             <PaginationControls
               currentPage={currentPage}
               totalCnt={totalCnt}
@@ -165,8 +148,8 @@ function InvocationRow({
   entry,
   user,
 }: {
-  entry: InvocationEntry;
-  user: InvocationUser | undefined;
+  entry: InvocationHistoryEntry;
+  user: User | undefined;
 }) {
   const [showArgs, setShowArgs] = useState(false);
   const [showError, setShowError] = useState(false);
@@ -222,7 +205,12 @@ function InvocationRow({
         >
           {formattedTimestamp} &middot; {entry.source}
         </Typography>
-        <IconButton size="small" onClick={() => setShowArgs((s) => !s)}>
+        <IconButton
+          size="small"
+          aria-label={showArgs ? "Hide the arguments" : "Show the arguments"}
+          aria-expanded={showArgs}
+          onClick={() => setShowArgs((s) => !s)}
+        >
           <ExpandMoreIcon
             fontSize="small"
             sx={{
@@ -260,7 +248,12 @@ function InvocationRow({
             <Typography variant="caption" color="error">
               Error
             </Typography>
-            <IconButton size="small" onClick={() => setShowError((s) => !s)}>
+            <IconButton
+              size="small"
+              aria-label={showError ? "Hide the error" : "Show the error"}
+              aria-expanded={showError}
+              onClick={() => setShowError((s) => !s)}
+            >
               <ExpandMoreIcon
                 fontSize="small"
                 sx={{

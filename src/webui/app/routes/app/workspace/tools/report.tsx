@@ -15,10 +15,10 @@ import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import { useNavigation } from "react-router";
-import { DateTime } from "luxon";
+import { useNavigation, useSearchParams } from "react-router";
 import { useContext, useState } from "react";
 import { z } from "zod";
+import { aDateSchema } from "@jupiter/core/common/adate-schema";
 import { parseQuery } from "zodix";
 import { oneLessThanPeriod } from "@jupiter/core/common/recurring-task-period";
 import { makeToolErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
@@ -45,10 +45,7 @@ import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate"
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
 const QuerySchema = z.object({
-  today: z
-    .string()
-    .regex(/[0-9][0-9][0-9][0-9][-][0-9][0-9][-][0-9][0-9]/)
-    .optional(),
+  today: aDateSchema.optional(),
   period: z.nativeEnum(RecurringTaskPeriod).optional(),
   breakdownPeriod: z
     .union([z.nativeEnum(RecurringTaskPeriod), z.literal("none")])
@@ -110,37 +107,26 @@ export default function Report() {
   const topLevelInfo = useContext(TopLevelInfoContext);
   const isBigScreen = useBigScreen();
 
-  const [period, setPeriod] = useState(RecurringTaskPeriod.MONTHLY);
+  // A report that was run keeps the periods it was run with.
+  const [searchParams] = useSearchParams();
+  const query = parseQuery(searchParams, QuerySchema);
+  const [period, setPeriod] = useState(
+    query.period ?? RecurringTaskPeriod.MONTHLY,
+  );
   const [breakdownPeriod, setBreakdownPeriod] = useState<
     RecurringTaskPeriod | "none"
-  >(RecurringTaskPeriod.WEEKLY);
+  >(query.breakdownPeriod ?? RecurringTaskPeriod.WEEKLY);
 
   const inputsEnabled = navigation.state === "idle";
 
-  function handleChangePeriod(
-    newPeriod: RecurringTaskPeriod | RecurringTaskPeriod[] | "none",
-  ) {
-    if (newPeriod === "none") {
-      return;
-    }
-    if (Array.isArray(newPeriod)) {
-      newPeriod = newPeriod[0];
-    }
+  // The period offers neither "none" nor more than one.
+  function handleChangePeriod(newPeriod: RecurringTaskPeriod) {
     setPeriod(newPeriod);
-    if (newPeriod === RecurringTaskPeriod.DAILY) {
-      setBreakdownPeriod("none");
-    } else {
-      setBreakdownPeriod(oneLessThanPeriod(newPeriod));
-    }
-  }
-
-  function handleChangeBreakdownPeriod(
-    newPeriod: RecurringTaskPeriod | RecurringTaskPeriod[] | "none",
-  ) {
-    if (Array.isArray(newPeriod)) {
-      newPeriod = newPeriod[0];
-    }
-    setBreakdownPeriod(newPeriod);
+    setBreakdownPeriod(
+      newPeriod === RecurringTaskPeriod.DAILY
+        ? "none"
+        : oneLessThanPeriod(newPeriod),
+    );
   }
 
   return (
@@ -166,24 +152,16 @@ export default function Report() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="today" shrink>
+          <InputLabel htmlFor="today-input" id="today" shrink>
             Today
           </InputLabel>
           <OutlinedInput
+            id="today-input"
             type="date"
             notched
             label="Today"
             name="today"
-            defaultValue={
-              isNoErrorSomeData(loaderData)
-                ? (loaderData.data.report?.period_result.today ??
-                  DateTime.local({
-                    zone: topLevelInfo.user.timezone,
-                  }).toISODate())
-                : DateTime.local({
-                    zone: topLevelInfo.user.timezone,
-                  }).toISODate()
-            }
+            defaultValue={query.today ?? topLevelInfo.today}
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
           />
@@ -204,9 +182,9 @@ export default function Report() {
               name="period"
               inputsEnabled={inputsEnabled}
               value={period}
-              onChange={handleChangePeriod}
+              onChange={(p) => handleChangePeriod(p as RecurringTaskPeriod)}
             />
-            <FieldError actionResult={loaderData} fieldName="/status" />
+            <FieldError actionResult={loaderData} fieldName="/period" />
           </FormControl>
 
           <FormControl fullWidth>
@@ -218,7 +196,9 @@ export default function Report() {
               inputsEnabled={inputsEnabled}
               allowNonePeriod
               value={breakdownPeriod}
-              onChange={handleChangeBreakdownPeriod}
+              onChange={(p) =>
+                setBreakdownPeriod(p as RecurringTaskPeriod | "none")
+              }
             />
             <FieldError
               actionResult={loaderData}
@@ -233,7 +213,7 @@ export default function Report() {
         loaderData.data.report !== undefined && (
           <ShowReport
             topLevelInfo={topLevelInfo}
-            allAspects={loaderData.data.allAspects ?? []}
+            allAspects={loaderData.data.allAspects}
             allGoals={loaderData.data.allGoals ?? []}
             report={loaderData.data.report.period_result}
           />

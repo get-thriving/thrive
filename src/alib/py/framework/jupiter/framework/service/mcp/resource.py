@@ -19,10 +19,12 @@ from typing import (
 )
 
 import attr
+import httpx
 from jupiter.framework.base.trace_id import TraceId
 from jupiter.framework.global_properties import GlobalProperties
 from jupiter.framework.ports import Ports
 from jupiter.framework.service.mcp.service import McpItem
+from jupiter.framework.service.mcp.webapi_error import describe_webapi_error
 from jupiter.framework.service.rest.api_gateway_method import (
     WebApiClientCallable,
     WebApiClientErrorResponse,
@@ -32,7 +34,9 @@ from jupiter.framework.service.rest.api_gateway_method import (
     _resolve_attrs_hints,
 )
 from jupiter.framework.service_properties import ServiceProperties
+from jupiter.framework.utils.type_args import type_args_given_to
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ResourceError
 
 _PortsT = TypeVar("_PortsT", bound=Ports)
 _GlobalPropertiesT = TypeVar("_GlobalPropertiesT", bound=GlobalProperties)
@@ -73,9 +77,8 @@ def _to_primitive_type(tp: Any) -> Any:  # type: ignore[explicit-any]
         members = get_args(tp)
         has_none = type(None) in members
         non_none = [a for a in members if a is not type(None)]
-        if len(non_none) == 0:
-            return type(None)
-        elif len(non_none) == 1:
+        # A union of nothing but None is None itself, so has another member.
+        if len(non_none) == 1:
             prim = _to_primitive_type(non_none[0])
             return Optional[prim] if has_none else prim  # type: ignore
         else:
@@ -182,8 +185,6 @@ class McpApiGatewayResource(
             for field in attr.fields(self._args):
                 if field.name not in template_vars:
                     continue
-                if field.name == "additional_properties":
-                    continue
                 ft = hints.get(field.name)
                 if ft is None:
                     ft = str
@@ -205,21 +206,35 @@ class McpApiGatewayResource(
         async def resource_fn(**kwargs: Any) -> str:  # type: ignore[explicit-any]
             token = auth_token_var.get()
             if token is None:
-                return json.dumps({"error": "Not authenticated"})
+                raise ResourceError(
+                    "Not authenticated: the MCP key is missing or invalid."
+                )
 
             trace_id = TraceId.new()  # TODO: Extract trace id from the request
             client = get_client_fn(ports, trace_id, token)
 
             body: Any  # type: ignore[explicit-any]
             if args_type is not None:
-                body = args_type.from_dict(kwargs)
+                try:
+                    body = args_type.from_dict(kwargs)
+                except (KeyError, ValueError, TypeError) as err:
+                    raise ResourceError(f"Invalid arguments: {err}") from err
             else:
                 body = unset_marker_fn()
 
-            response: Any = await api_call(client=client, body=body)  # type: ignore[explicit-any]
+            try:
+                response: Any = await api_call(client=client, body=body)  # type: ignore[explicit-any]
+            except httpx.TransportError as err:
+                raise ResourceError(
+                    "Could not reach the Web API. Try again later."
+                ) from err
 
             if not response.status_code.is_success:
-                return json.dumps({"error": str(response.parsed)})
+                raise ResourceError(
+                    describe_webapi_error(
+                        int(response.status_code), response.parsed, response.content
+                    )
+                )
 
             parsed = response.parsed
             if hasattr(parsed, "to_dict"):
@@ -230,6 +245,12 @@ class McpApiGatewayResource(
             parameters=params,
             return_annotation=str,
         )
+        # The MCP server validates the parameters of a templated resource from
+        # its annotations, not its signature.
+        resource_fn.__annotations__ = {
+            **{p.name: p.annotation for p in params},
+            "return": str,
+        }
         # Derive a human-readable name from the URI (e.g. "jupiter://inbox-tasks" → "inbox_tasks")
         resource_fn.__name__ = (
             re.sub(r"^[^:]+://", "", self._uri).replace("/", "_").replace("-", "_")
@@ -245,12 +266,9 @@ class McpApiGatewayResource(
     @classmethod
     def unset_marker_type(cls) -> type[WebApiUnsetMarker]:  # type: ignore[explicit-any]
         """Extract the concrete ``_WebApiUnsetMarkerT`` from the class's Generic args."""
-        for klass in cls.__mro__:
-            for base in getattr(klass, "__orig_bases__", ()):
-                if get_origin(base) is McpApiGatewayResource:
-                    args = get_args(base)
-                    if len(args) > 4 and isinstance(args[4], type):
-                        return args[4]  # type: ignore[return-value]
+        args = type_args_given_to(cls, McpApiGatewayResource)
+        if len(args) > 4 and isinstance(args[4], type):
+            return args[4]  # type: ignore[return-value]
         raise TypeError(
             f"Cannot extract _WebApiUnsetMarkerT from {cls.__name__}; "
             "ensure the class parameterises McpApiGatewayResource with concrete types"
@@ -259,12 +277,9 @@ class McpApiGatewayResource(
     @classmethod
     def error_response_type(cls) -> type[WebApiClientErrorResponse]:  # type: ignore[explicit-any]
         """Extract the concrete ``_WebApiClientErrorResponseT`` from the class's Generic args."""
-        for klass in cls.__mro__:
-            for base in getattr(klass, "__orig_bases__", ()):
-                if get_origin(base) is McpApiGatewayResource:
-                    args = get_args(base)
-                    if len(args) > 5 and isinstance(args[5], type):
-                        return args[5]  # type: ignore[return-value]
+        args = type_args_given_to(cls, McpApiGatewayResource)
+        if len(args) > 5 and isinstance(args[5], type):
+            return args[5]  # type: ignore[return-value]
         raise TypeError(
             f"Cannot extract _WebApiClientErrorResponseT from {cls.__name__}; "
             "ensure the class parameterises McpApiGatewayResource with concrete types"

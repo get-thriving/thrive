@@ -44,17 +44,13 @@ class SmartListShow(
             smart_list_text.append(" ")
             smart_list_text.append(str(smart_list.name))
 
-            smart_list_info_text = Text("")
-
             if smart_list.archived:
                 smart_list_text.stylize("gray62")
-                smart_list_info_text.stylize("gray62")
 
             smart_list_tree = rich_tree.add(
                 smart_list_text,
                 guide_style="gray62" if smart_list.archived else "blue",
             )
-            smart_list_tree.add(smart_list_info_text)
 
             if smart_list_entry.smart_list_items is None:
                 continue
@@ -86,12 +82,12 @@ class SmartListShow(
                     smart_list_item_text.append(" #")
                     smart_list_item_text.append(str(tag.name))
 
-                if smart_list_item.url and str(smart_list_item.url) != "None":
+                if smart_list_item.url:
                     smart_list_item_text.append(" ")
                     smart_list_item_text.append(str(smart_list_item.url))
 
                 if smart_list_item.archived:
-                    smart_list_info_text.stylize("gray62")
+                    smart_list_item_text.stylize("gray62")
 
                 smart_list_tree.add(smart_list_item_text)
 

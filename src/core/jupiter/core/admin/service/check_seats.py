@@ -56,8 +56,8 @@ class CheckSeatsService:
                 "The license of this instance has ended, so there are no seats to "
                 "give. Upload a new license first."
             )
-        if access.seats is None:
-            return
+        # Only an instance that is read only has no license to give seats.
+        assert access.seats is not None
         used = await CountSeatsUsedService().do_it(uow, right_now)
         if used + taken_by_this > access.seats.the_seats:
             raise InputValidationError(

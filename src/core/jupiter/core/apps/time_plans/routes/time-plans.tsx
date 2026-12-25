@@ -43,6 +43,7 @@ import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { openDefaultBranch } from "#/core/infra/open-default-branch.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
+import { passesFilter } from "#/core/infra/section-filters";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 import { strataTrunkLabel } from "#/core/infra/strata/strata-trunk-label";
 
@@ -129,13 +130,7 @@ export default function TimePlans() {
   );
 
   const entries = loaderData.entries.filter((entry) => {
-    if (selectedTagsRefId.length === 0) {
-      return true;
-    }
-    return (
-      entry.tags?.some((tag: Tag) => selectedTagsRefId.includes(tag.ref_id)) ??
-      false
-    );
+    return passesFilter(selectedTagsRefId, entry.tags);
   });
   const filtered = selectedTagsRefId.length > 0;
   const items = entries.map((entry) => ({

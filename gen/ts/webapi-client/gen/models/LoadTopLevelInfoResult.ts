@@ -31,7 +31,7 @@ export type LoadTopLevelInfoResult = {
     needs_first_user: boolean;
     user_feature_flag_controls: UserFeatureFlagsControls;
     default_user_feature_flags: Record<string, boolean>;
-    deafult_workspace_name: WorkspaceName;
+    default_workspace_name: WorkspaceName;
     default_first_schedule_stream_name: ScheduleStreamName;
     default_root_aspect_name: AspectName;
     workspace_feature_flag_controls: WorkspaceFeatureFlagsControls;

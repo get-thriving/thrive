@@ -246,6 +246,7 @@ def test_api_habit_update(api_url: str, api_key: str, create_habit) -> None:
             "schedulability": {"should_change": False},
             "scheduling_event_duration_mins": {"should_change": False},
             "scheduling_event_count": {"should_change": False},
+            "suspended": {"should_change": False},
         },
         timeout=10,
     )
@@ -407,6 +408,7 @@ def _update_payload(ref_id: str, *, name: str | None = None) -> dict[str, object
         "schedulability": {"should_change": False},
         "scheduling_event_duration_mins": {"should_change": False},
         "scheduling_event_count": {"should_change": False},
+        "suspended": {"should_change": False},
     }
 
 
@@ -434,6 +436,7 @@ def _stack_update_payload(
         "schedulability": {"should_change": False},
         "scheduling_event_duration_mins": {"should_change": False},
         "scheduling_event_count": {"should_change": False},
+        "suspended": {"should_change": False},
     }
 
 
@@ -767,6 +770,7 @@ def test_api_habit_update_cannot_change_period(
             "schedulability": {"should_change": False},
             "scheduling_event_duration_mins": {"should_change": False},
             "scheduling_event_count": {"should_change": False},
+            "suspended": {"should_change": False},
         },
         timeout=10,
     )

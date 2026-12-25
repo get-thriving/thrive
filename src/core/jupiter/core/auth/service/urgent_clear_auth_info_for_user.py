@@ -8,7 +8,7 @@ from jupiter.core.auth.service.load_linked_auth_methods import (
     LoadLinkedAuthMethodsService,
 )
 from jupiter.core.auth.sub.apple.oauth_client import AppleOauthClient
-from jupiter.core.auth.sub.apple.root import AuthApple, AuthAppleNotFoundError
+from jupiter.core.auth.sub.apple.root import AuthApple
 from jupiter.core.users.root import User
 from jupiter.framework.context import DomainContext
 from jupiter.framework.storage.repository import DomainUnitOfWork
@@ -46,7 +46,7 @@ class UrgentClearAuthInfoForUser:
         ctx: DomainContext,
         user: User,
     ) -> None:
-        """Revoke the Apple refresh token.
+        """Revoke the Apple refresh token of a user who has Apple linked.
 
         Apple requires this when an account is deleted. A failed HTTP call is
         logged and does not stop the close, and the stored token is left as it
@@ -62,15 +62,8 @@ class UrgentClearAuthInfoForUser:
             )
             return
 
-        try:
-            auth_apple = await uow.get_for(AuthApple).load_by_parent(user.ref_id)
-        except AuthAppleNotFoundError:
-            LOGGER.error(
-                "urgent_clear_auth_info_for_user skipping Apple token revoke for "
-                "user ref_id=%s: no AuthApple record",
-                user.ref_id,
-            )
-            return
+        # Both callers checked Apple is linked.
+        auth_apple = await uow.get_for(AuthApple).load_by_parent(user.ref_id)
 
         if auth_apple.refresh_token_expired:
             return

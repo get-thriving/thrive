@@ -3,7 +3,7 @@
 from jupiter.core.common.sub.images.sub.image.root import Image
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.context import DomainContext
-from jupiter.framework.storage.repository import DomainUnitOfWork, EntityNotFoundError
+from jupiter.framework.storage.repository import DomainUnitOfWork
 
 
 class RemoveOwnerImageRowsService:
@@ -22,7 +22,4 @@ class RemoveOwnerImageRowsService:
             owner=owner, allow_archived=True
         )
         for image in images:
-            try:
-                await uow.get_for(Image).remove(ctx, image.ref_id)
-            except EntityNotFoundError:
-                continue
+            await uow.get_for(Image).remove(ctx, image.ref_id)

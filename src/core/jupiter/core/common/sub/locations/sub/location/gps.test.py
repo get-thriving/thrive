@@ -51,3 +51,12 @@ def test_bounding_box_lng_widens_away_from_equator() -> None:
     _, _, eq_lng_min, eq_lng_max = equator.bounding_box(50.0)
     _, _, north_lng_min, north_lng_max = north.bounding_box(50.0)
     assert (north_lng_max - north_lng_min) > (eq_lng_max - eq_lng_min)
+
+
+def test_bounding_box_at_a_pole_takes_every_longitude() -> None:
+    """Every meridian meets there."""
+    pole = GpsCoordinates(latitude=90.0, longitude=10.0)
+
+    _, lat_max, lng_min, lng_max = pole.bounding_box(50.0)
+
+    assert (lat_max, lng_min, lng_max) == (90.0, -180.0, 180.0)

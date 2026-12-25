@@ -1,5 +1,6 @@
 """A metric entry."""
 
+from jupiter.core.common.sub.contacts.sub.link.root import ContactLink
 from jupiter.core.common.sub.notes.root import Note
 from jupiter.core.common.sub.publish.sub.entity.root import PublishEntity
 from jupiter.core.common.sub.tags.sub.link.root import TagLink
@@ -30,6 +31,9 @@ class MetricEntry(LeafEntity):
 
     tag_link = OwnsAtMostOne(
         TagLink, owner=IsEntityLinkStd(NamedEntityTag.METRIC_ENTRY.value)
+    )
+    contact_link = OwnsAtMostOne(
+        ContactLink, owner=IsEntityLinkStd(NamedEntityTag.METRIC_ENTRY.value)
     )
     note = OwnsAtMostOne(Note, owner=IsEntityLinkStd(NamedEntityTag.METRIC_ENTRY.value))
     publish_entity = OwnsAtMostOne(

@@ -368,6 +368,10 @@ export function makeBranchErrorBoundary<K extends z.ZodRawShape>(
 export function makeTrunkErrorBoundary(
   returnLocation: string,
   labelsFor: {
+    // A trunk lists entities rather than showing one, so nothing in it can be
+    // missing. But the whole of it can be: a section that is not there for
+    // this user says so with this label, if it is given.
+    notFound?: () => string;
     error?: () => string;
   },
 ) {
@@ -385,8 +389,13 @@ export function makeTrunkErrorBoundary(
       case "session-expired":
         content = <SessionExpiredAlert />;
         break;
-      // A trunk lists entities rather than showing one, so nothing is missing.
       case "not-found":
+        content = labelsFor.notFound ? (
+          <NotFoundAlert label={labelsFor.notFound()} />
+        ) : (
+          <GenericErrorAlert label={errorLabel} error={error} />
+        );
+        break;
       case "error":
         content = <GenericErrorAlert label={errorLabel} error={error} />;
         break;

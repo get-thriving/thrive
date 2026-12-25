@@ -92,7 +92,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     return redirect(
       returnTo !== undefined && result.new_user.verified
         ? returnTo
-        : emailVerificationVerifyUrl(result.new_user.ref_id),
+        : emailVerificationVerifyUrl(),
       { headers },
     );
   } catch (error) {

@@ -40,7 +40,12 @@ Each collaborator has an **access level** on the shared entity:
   product allows writers, and similar mutations).
 * **Owner** — the person who created (or otherwise owns) the entity. Ownership
   is not transferred by inviting someone else. Only the owner can invite
-  others, change grants, or remove collaborators.
+  others, change grants, or remove collaborators. What a writer adds inside
+  an entity shared with them (an item to a smart list, an entry to a metric,
+  a doc to a folder) belongs to the owner of that entity, not to the writer,
+  who can still change it like the rest of what is shared. The same goes for
+  what you move into an entity someone shares with you, such as an event moved
+  to their schedule stream.
 
 ![The Access panel of a todo: its owner and the people who can read, comment on or write to it](../assets/collaboration-access.png "The Access panel of a todo: its owner and the people who can read, comment on or write to it")
 

@@ -1,9 +1,7 @@
 """A use case for refreshing stats for a big plan."""
 
 from jupiter.core.apps.big_plans.root import BigPlan
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -11,12 +9,11 @@ from jupiter.core.crown_entity_support import (
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.stats.service.stats import StatsService
 from jupiter.core.sync_target import SyncTarget
+from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import use_case_args
 
 
@@ -40,8 +37,29 @@ class BigPlanRefreshStatsUseCase(
         context: JupiterLoggedInMutationContext,
         args: BigPlanRefreshStatsArgs,
     ) -> None:
-        """Perform the mutation."""
-        await self.load_entity(uow, context.user.ref_id, BigPlan, args.ref_id)
+        """Check the user may change the big plan."""
+        await self.check_entity(uow, context.user.ref_id, BigPlan, args.ref_id)
+
+    async def _perform_post_transactional_mutation_work(
+        self,
+        progress_reporter: ProgressReporter,
+        context: JupiterLoggedInMutationContext,
+        args: BigPlanRefreshStatsArgs,
+        result: None,
+    ) -> None:
+        """Work the stats out again, once the transaction has let go of the database.
+
+        They are worked out in the workspace the big plan sits in, which for a
+        shared one is its owner's and not that of the one asking.
+        """
+        async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+            big_plan = await uow.get_for(BigPlan).load_by_id(args.ref_id)
+            workspace_ref_id = await self.find_entity_workspace(uow, big_plan)
+            workspace = (
+                context.workspace
+                if workspace_ref_id == context.workspace.ref_id
+                else await uow.get_for(Workspace).load_by_id(workspace_ref_id)
+            )
 
         stats_service = StatsService(
             domain_storage_engine=self._ports.domain_storage_engine,
@@ -51,7 +69,7 @@ class BigPlanRefreshStatsUseCase(
             ctx=context.domain_context,
             progress_reporter=progress_reporter,
             user=context.user,
-            workspace=context.workspace,
+            workspace=workspace,
             today=self._time_provider.get_current_date(),
             stats_targets=[SyncTarget.BIG_PLANS],
             filter_big_plan_ref_ids=[args.ref_id],

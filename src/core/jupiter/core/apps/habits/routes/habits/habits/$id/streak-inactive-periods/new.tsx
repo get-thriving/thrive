@@ -115,6 +115,7 @@ export default function StreakInactivePeriodNew() {
             label="Name"
             required
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
           />
           <FieldError actionResult={actionData} fieldName="/name" />
         </FormControl>
@@ -131,6 +132,7 @@ export default function StreakInactivePeriodNew() {
             notched
             required
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
           />
           <FieldError actionResult={actionData} fieldName="/start_date" />
         </FormControl>
@@ -147,6 +149,7 @@ export default function StreakInactivePeriodNew() {
             notched
             required
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
           />
           <FieldError actionResult={actionData} fieldName="/end_date" />
         </FormControl>

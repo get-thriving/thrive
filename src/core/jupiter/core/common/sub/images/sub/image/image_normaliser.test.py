@@ -40,6 +40,12 @@ def _open(content: bytes) -> Image.Image:
     return Image.open(io.BytesIO(content))
 
 
+def _pixel(image: Image.Image, xy: tuple[int, int]) -> tuple[int, ...]:
+    pixel = image.getpixel(xy)
+    assert isinstance(pixel, tuple)
+    return pixel
+
+
 def _close_to(pixel: tuple[int, ...], expected: tuple[int, int, int]) -> bool:
     return all(abs(a - b) <= 30 for a, b in zip(pixel[:3], expected, strict=True))
 
@@ -65,8 +71,8 @@ def test_the_crop_is_taken_from_the_middle() -> None:
     result = _normalise(_encode(_two_halves((600, 300), _RED, _BLUE), "PNG"))
 
     stored = _open(result.content).convert("RGB")
-    assert _close_to(stored.getpixel((10, 128)), _RED)
-    assert _close_to(stored.getpixel((245, 128)), _BLUE)
+    assert _close_to(_pixel(stored, (10, 128)), _RED)
+    assert _close_to(_pixel(stored, (245, 128)), _BLUE)
 
 
 def test_a_picture_is_never_scaled_up() -> None:
@@ -100,8 +106,8 @@ def test_the_camera_rotation_is_applied() -> None:
 
     shown = _open(result.content).convert("RGB")
     assert shown.size == (200, 200)
-    assert _close_to(shown.getpixel((190, 100)), _RED)
-    assert _close_to(shown.getpixel((10, 100)), _BLUE)
+    assert _close_to(_pixel(shown, (190, 100)), _RED)
+    assert _close_to(_pixel(shown, (10, 100)), _BLUE)
 
 
 def test_a_rotated_picture_is_judged_by_how_it_ends_up() -> None:
@@ -141,7 +147,7 @@ def test_a_colour_profile_is_applied_and_dropped() -> None:
 
     stored = _open(result.content)
     assert "icc_profile" not in stored.info
-    assert _close_to(stored.convert("RGB").getpixel((100, 100)), _RED)
+    assert _close_to(_pixel(stored.convert("RGB"), (100, 100)), _RED)
 
 
 def test_a_colour_profile_nobody_can_read_is_ignored() -> None:
@@ -149,7 +155,7 @@ def test_a_colour_profile_nobody_can_read_is_ignored() -> None:
 
     result = _normalise(photo)
 
-    assert _close_to(_open(result.content).convert("RGB").getpixel((100, 100)), _RED)
+    assert _close_to(_pixel(_open(result.content).convert("RGB"), (100, 100)), _RED)
 
 
 def test_transparency_is_kept() -> None:
@@ -159,7 +165,7 @@ def test_transparency_is_kept() -> None:
 
     stored = _open(result.content)
     assert stored.mode == "RGBA"
-    assert stored.getpixel((100, 100))[3] == 0
+    assert _pixel(stored, (100, 100))[3] == 0
 
 
 def test_a_palette_picture_with_transparency_keeps_it() -> None:
@@ -174,7 +180,7 @@ def test_a_palette_picture_with_transparency_keeps_it() -> None:
 def test_a_cmyk_photo_comes_out_as_ordinary_colours() -> None:
     result = _normalise(_encode(_solid((300, 300), _RED).convert("CMYK"), "JPEG"))
 
-    assert _open(result.content).convert("RGB").getpixel((100, 100))[0] > 150
+    assert _pixel(_open(result.content).convert("RGB"), (100, 100))[0] > 150
 
 
 def test_an_animated_picture_keeps_its_first_frame() -> None:
@@ -187,7 +193,7 @@ def test_an_animated_picture_keeps_its_first_frame() -> None:
 
     stored = _open(result.content)
     assert getattr(stored, "n_frames", 1) == 1
-    assert _close_to(stored.convert("RGB").getpixel((100, 100)), _RED)
+    assert _close_to(_pixel(stored.convert("RGB"), (100, 100)), _RED)
 
 
 def test_the_same_picture_always_gives_the_same_bytes() -> None:

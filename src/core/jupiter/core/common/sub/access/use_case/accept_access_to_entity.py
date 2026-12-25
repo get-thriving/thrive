@@ -1,24 +1,19 @@
 """Use case for accepting an access request to a shared entity."""
 
 from jupiter.core.common.sub.access.shareable import (
-    ALLOWED_SHARED_ACCESS_OWNER_TYPES,
     refresh_domain_specific_access_for_entity,
+    shareable_entity_class,
 )
 from jupiter.core.common.sub.access.sub.grant.service.grant_rights_to_user import (
     GrantRightsToUserService,
 )
 from jupiter.core.common.sub.access.sub.request.root import AccessRequest
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterCreateCrownEntityArgs,
     JupiterCreateCrownEntityUseCase,
 )
 from jupiter.framework.base.entity_id import EntityId
-from jupiter.framework.concepts.registry import ConceptNotFoundError
-from jupiter.framework.entity import CrownEntity
-from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.use_case import mutation_use_case
@@ -64,24 +59,9 @@ class AcceptAccessToEntityUseCase(
             allow_archived=False,
         )
 
-        if access_request.entity.the_type not in ALLOWED_SHARED_ACCESS_OWNER_TYPES:
-            raise InputValidationError(
-                f"Entity type {access_request.entity.the_type} does not support shared access"
-            )
-
-        try:
-            entity_cls = self._concept_registry.get_entity_by_name(
-                access_request.entity.the_type,
-            )
-        except ConceptNotFoundError as err:
-            raise InputValidationError(
-                f"Unknown entity type {access_request.entity.the_type!r}"
-            ) from err
-
-        if not issubclass(entity_cls, CrownEntity):
-            raise InputValidationError(
-                f"Entity type {access_request.entity.the_type} is not a crown entity"
-            )
+        entity_cls = shareable_entity_class(
+            self._concept_registry, access_request.entity.the_type
+        )
 
         await self.check_can_share(
             uow,

@@ -89,19 +89,24 @@ export default function AdminInviteSomeone() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="emailAddress">Their email address</InputLabel>
+          <InputLabel htmlFor="emailAddress" id="emailAddress">
+            Their email address
+          </InputLabel>
           <OutlinedInput
             id="emailAddress"
             type="email"
             label="Their email address"
             name="emailAddress"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
           />
           <FieldError actionResult={actionData} fieldName="/email_address" />
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="note">Note (optional)</InputLabel>
+          <InputLabel htmlFor="note" id="note">
+            Note (optional)
+          </InputLabel>
           <OutlinedInput
             id="note"
             label="Note (optional)"
@@ -109,6 +114,7 @@ export default function AdminInviteSomeone() {
             multiline
             minRows={2}
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
           />
           <FieldError actionResult={actionData} fieldName="/note" />
         </FormControl>

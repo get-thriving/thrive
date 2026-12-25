@@ -749,3 +749,35 @@ def test_contains_timestamp(right_now: Timestamp) -> None:
     assert not schedule.contains_timestamp(
         Timestamp.from_date_and_time(right_now.value.add(days=7))
     )
+
+
+@pytest.mark.parametrize(
+    ("day", "end_day"),
+    [("2023-01-31", "2023-03-31"), ("2023-08-31", "2023-09-30")],
+)
+def test_a_quarter_ends_on_the_last_day_of_its_last_month(
+    day: str, end_day: str
+) -> None:
+    """Whatever day of the month it was made on."""
+    the_day = ADate.from_str(day)
+    right_now = Timestamp.from_date_and_time(
+        pendulum.datetime(the_day.year, the_day.month, the_day.day, 12, 0)
+    )
+    schedule = get_schedule(
+        RecurringTaskPeriod.QUARTERLY, EntityName("Review"), right_now
+    )
+
+    assert schedule.end_day == ADate.from_str(end_day)
+
+
+def test_a_schedule_reads_as_its_period_days_and_timeline(
+    right_now: Timestamp,
+) -> None:
+    """For a person and in a log alike."""
+    schedule = get_schedule(RecurringTaskPeriod.DAILY, EntityName("Run"), right_now)
+
+    assert str(schedule) == repr(schedule)
+    assert str(schedule) == (
+        f"Schedule({schedule.period} {schedule.first_day} {schedule.end_day}"
+        f" {schedule.timeline})"
+    )

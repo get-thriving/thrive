@@ -7,7 +7,6 @@ from jupiter.core.apps.calendar.service.load_for_date_and_period import (
 from jupiter.core.apps.schedule.domain import ScheduleDomain
 from jupiter.core.apps.schedule.sub.stream.root import ScheduleStream
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.status.root import AccessStatusRepository
 from jupiter.core.common.sub.time_events.domain import TimeEventDomain
 from jupiter.core.config import (
@@ -71,19 +70,12 @@ class CalendarLoadForDateAndPeriodUseCase(
             NamedEntityTag.SCHEDULE_STREAM.value,
             context.user.ref_id,
         )
-        accessible_stream_ref_ids = [
-            status.entity.ref_id
-            for status in stream_statuses
-            if status.access_level.allows(AccessLevel.READER)
-        ]
-        if accessible_stream_ref_ids:
-            schedule_streams = await uow.get_for(ScheduleStream).find_all_generic(
-                parent_ref_id=None,
-                allow_archived=False,
-                ref_id=accessible_stream_ref_ids,
-            )
-        else:
-            schedule_streams = []
+        # Any access lets one read a stream.
+        schedule_streams = await uow.get_for(ScheduleStream).find_all_generic(
+            parent_ref_id=None,
+            allow_archived=False,
+            ref_id=[status.entity.ref_id for status in stream_statuses],
+        )
         schedule_streams_by_ref_id: dict[EntityId, ScheduleStream] = {
             ss.ref_id: ss for ss in schedule_streams
         }

@@ -11,6 +11,9 @@ from jupiter.core.auth.sub.email_verification.impl.resend import (
     EmailSendError,
     ResendEmailSender,
 )
+from jupiter.core.auth.sub.email_verification.verification_code_plain import (
+    VerificationCodePlain,
+)
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.common.email_attachment import EmailAttachment
 
@@ -89,3 +92,20 @@ def test_a_message_resend_refuses_is_an_error(
                 EmailAddress("buyer@example.com"), "Hello", "<p>Hi</p>", []
             )
         )
+
+
+def test_a_verification_email_carries_the_code(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    posted = _capture(monkeypatch)
+
+    asyncio.run(
+        _sender().send_email(
+            EmailAddress("new@example.com"), VerificationCodePlain("123-456")
+        )
+    )
+
+    payload = posted[0]["json"]
+    assert payload["to"] == ["new@example.com"]
+    assert payload["subject"] == "Verify your Thrive email address"
+    assert "<strong>123-456</strong>" in payload["html"]

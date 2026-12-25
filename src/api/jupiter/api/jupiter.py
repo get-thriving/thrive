@@ -1,5 +1,7 @@
 """The Jupiter external API."""
 
+# Wiring (ADR 0027): builds the API from its config and serves its routes.
+
 import asyncio
 
 from jupiter.api.config import (

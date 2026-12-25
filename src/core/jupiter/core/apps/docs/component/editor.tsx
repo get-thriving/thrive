@@ -3,7 +3,7 @@ import { Box, TextField } from "@mui/material";
 import { useFetcher } from "react-router";
 import { Buffer } from "buffer-polyfill";
 import type { ComponentType, ReactNode } from "react";
-import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 
 import type { OneOfNoteContentBlock } from "#/core/common/sub/notes/root";
 import { ClientOnly } from "#/core/infra/component/client-only";
@@ -14,6 +14,7 @@ import {
 } from "#/core/infra/action-result";
 import type { BlockEditorProps } from "#/core/infra/component/block-editor";
 import { FieldError, GlobalError } from "#/core/infra/component/errors";
+import { useAutoSave } from "#/core/infra/component/use-auto-save";
 import { useIdempotencyKey } from "#/core/infra/component/use-idempotency";
 
 const BlockEditor = lazy(() =>
@@ -42,9 +43,6 @@ export function DocEditor({
     SomeErrorNoData | NoErrorSomeData<DocCreateResult>
   >();
 
-  const [dataModified, setDataModified] = useState(false);
-  const [isActing, setIsActing] = useState(false);
-  const [shouldAct, setShouldAct] = useState(false);
   const [docId, setDocId] = useState(initialDoc ? initialDoc.ref_id : null);
   const [noteId, setNoteId] = useState(initialNote ? initialNote.ref_id : null);
   const [noteName, setNoteName] = useState<string>(
@@ -56,14 +54,14 @@ export function DocEditor({
 
   const { key, clear } = useIdempotencyKey("idempotency/doc-editor");
 
-  const act = useCallback(() => {
-    setIsActing(true);
+  // The first save makes the doc; the ones after it update that doc. A change
+  // made while the doc is being made waits for it, so it is never made twice.
+  const autoSave = useAutoSave(cardActionFetcher.state, () => {
     const base64Content = Buffer.from(
       JSON.stringify(noteContent),
       "utf-8",
     ).toString("base64");
     if (docId && noteId) {
-      // We already created this thing, we just need to update!
       cardActionFetcher.submit(
         {
           docId: docId,
@@ -90,46 +88,23 @@ export function DocEditor({
         },
       );
     }
-    setDataModified(false);
-  }, [
-    cardActionFetcher,
-    docId,
-    noteContent,
-    noteId,
-    noteName,
-    key,
-    parentDirRefId,
-  ]);
+  });
 
+  // Only the create's answer names a new doc: an update's names nothing. The
+  // ids are in before the save waiting on the create is sent.
+  const createdDoc =
+    cardActionFetcher.data !== undefined &&
+    isNoErrorSomeData(cardActionFetcher.data)
+      ? cardActionFetcher.data.data
+      : null;
   useEffect(() => {
-    if (dataModified) {
-      if (!isActing) {
-        act();
-      } else {
-        setShouldAct(true);
-      }
+    if (createdDoc === null) {
+      return;
     }
-  }, [dataModified, docId, noteId, noteName, noteContent, isActing, act]);
-
-  useEffect(() => {
-    if (
-      cardActionFetcher.formAction?.endsWith("/create-action") &&
-      cardActionFetcher.data &&
-      isNoErrorSomeData(cardActionFetcher.data)
-    ) {
-      setDocId(cardActionFetcher.data?.data.new_doc.ref_id);
-      setNoteId(cardActionFetcher.data?.data.new_note.ref_id);
-      clear();
-    }
-
-    if (cardActionFetcher.state === "idle" && cardActionFetcher.data !== null) {
-      setIsActing(false);
-      if (shouldAct) {
-        act();
-        setShouldAct(false);
-      }
-    }
-  }, [cardActionFetcher, act, shouldAct, clear]);
+    setDocId(createdDoc.new_doc.ref_id);
+    setNoteId(createdDoc.new_note.ref_id);
+    clear();
+  }, [createdDoc, clear]);
 
   return (
     <>
@@ -144,8 +119,8 @@ export function DocEditor({
           disabled={!inputsEnabled}
           defaultValue={noteName}
           onChange={(e) => {
-            setDataModified(true);
             setNoteName(e.target.value);
+            autoSave.changed();
           }}
           slotProps={{
             input: {
@@ -168,8 +143,8 @@ export function DocEditor({
               inputsEnabled={inputsEnabled}
               dataTestId="docs-doc-block-editor"
               onChange={(c) => {
-                setDataModified(true);
                 setNoteContent(c);
+                autoSave.changed();
               }}
             />
           </Suspense>

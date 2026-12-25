@@ -10,9 +10,7 @@ from jupiter.core.common.scheduling_params import (
     build_scheduling_params,
 )
 from jupiter.core.common.sub.inbox_tasks.root import OCCASION_TASK_DIFFICULTY
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterCreateCrownEntityArgs,
     JupiterCreateCrownEntityUseCase,
@@ -21,9 +19,7 @@ from jupiter.core.features import WorkspaceFeature
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -80,7 +76,14 @@ class OccasionCreateUseCase(
                 OCCASION_TASK_DIFFICULTY,
             ),
         )
-        new_occasion = await uow.get_for(Occasion).create(new_occasion)
-        await progress_reporter.mark_created(new_occasion)
+        # Through the ACL writer, so the occasion has the access of its person
+        # and belongs to the person's owner (ADR 0011).
+        new_occasion = await self.create_entity(
+            context.domain_context,
+            uow,
+            progress_reporter,
+            context.user.ref_id,
+            new_occasion,
+        )
 
         return OccasionCreateResult(new_occasion=new_occasion)

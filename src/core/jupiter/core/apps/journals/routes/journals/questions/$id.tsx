@@ -15,7 +15,6 @@ import {
   useActionData,
   useLoaderData,
   useNavigation,
-  useParams,
 } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
@@ -104,7 +103,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           ref_id: id,
         });
 
-        return redirect(`/app/workspace/apps/journals/questions/${id}`);
+        return redirect(`/app/workspace/apps/journals/questions`);
       }
 
       case "remove": {
@@ -114,9 +113,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/apps/journals/questions`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -131,10 +127,9 @@ export default function JournalQuestionDetail() {
   const loaderData = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
-  const { id } = useParams();
-  const inputsEnabled = navigation.state === "idle";
-
   const journalQuestion = loaderData.journalQuestion;
+  const inputsEnabled =
+    navigation.state === "idle" && !journalQuestion.archived;
 
   return (
     <EntityPanel
@@ -169,12 +164,16 @@ export default function JournalQuestionDetail() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
           <OutlinedInput
+            id="name-input"
             label="Name"
             name="name"
             defaultValue={journalQuestion.name}
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
           />
           <FieldError actionResult={actionData} fieldName="/name/value" />
           <FieldError actionResult={actionData} fieldName="/name" />
@@ -184,8 +183,6 @@ export default function JournalQuestionDetail() {
           <FormLabel id="period">Period</FormLabel>
           {periodName(journalQuestion.period)}
         </FormControl>
-
-        <input name="id" type="hidden" value={id ?? journalQuestion.ref_id} />
       </StrataSection>
     </EntityPanel>
   );

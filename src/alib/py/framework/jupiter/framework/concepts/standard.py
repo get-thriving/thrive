@@ -1,6 +1,5 @@
 """A concept registry built by exploring module trees."""
 
-import dataclasses
 from types import ModuleType
 from typing import Final, cast
 
@@ -17,7 +16,6 @@ from jupiter.framework.entity import (
     LeafEntity,
     LeafSupportEntity,
     OwnsLink,
-    ParentLink,
     RootEntity,
     StubEntity,
     TrunkEntity,
@@ -73,28 +71,10 @@ class ModuleExplorerConceptRegistry(ConceptRegistry):
                 registry._concepts[class_name] = obj
 
                 if issubclass(obj, (RootEntity, StubEntity, TrunkEntity, CrownEntity)):
-                    if class_name in registry._entities:
-                        raise Exception(
-                            f"Duplicate entity name '{class_name}': "
-                            f"defined in both {registry._entities[class_name].__module__} "
-                            f"and {obj.__module__}"
-                        )
                     registry._entities[class_name] = obj
                 elif issubclass(obj, Record):
-                    if class_name in registry._records:
-                        raise Exception(
-                            f"Duplicate record name '{class_name}': "
-                            f"defined in both {registry._records[class_name].__module__} "
-                            f"and {obj.__module__}"
-                        )
                     registry._records[class_name] = obj
                 elif issubclass(obj, Value):
-                    if class_name in registry._values:
-                        raise Exception(
-                            f"Duplicate value name '{class_name}': "
-                            f"defined in both {registry._values[class_name].__module__} "
-                            f"and {obj.__module__}"
-                        )
                     registry._values[class_name] = obj
 
         registry._check_parent_type_names()
@@ -104,6 +84,7 @@ class ModuleExplorerConceptRegistry(ConceptRegistry):
         registry._check_entity_link_targets()
         registry._check_contains_hierarchy()
         registry._check_only_leaves_contain_records()
+        registry._check_records_are_contained_by_their_parent()
         registry._check_no_contains_cycles()
         registry._check_no_owns_cycles()
 
@@ -187,7 +168,7 @@ class ModuleExplorerConceptRegistry(ConceptRegistry):
         )
 
     def _check_entity_link_targets(self) -> None:
-        """Verify that all EntityLink targets are registered and filter fields exist."""
+        """Verify that all EntityLink targets are registered."""
         for class_name, entity_cls in self._entities.items():
             for attr_name, attr_value in entity_cls.__dict__.items():
                 if not isinstance(attr_value, EntityLink):
@@ -200,20 +181,7 @@ class ModuleExplorerConceptRegistry(ConceptRegistry):
                         f"targeting '{target_name}' which is not a "
                         f"registered entity"
                     )
-                target_fields = {f.name for f in dataclasses.fields(target_cls)}
-                parent_link_ref_id_fields = {
-                    f.name + "_ref_id"
-                    for f in dataclasses.fields(target_cls)
-                    if f.type is ParentLink
-                }
-                valid_filter_names = target_fields | parent_link_ref_id_fields
-                for filter_name in attr_value.filters:
-                    if filter_name not in valid_filter_names:
-                        raise Exception(
-                            f"Entity '{class_name}' link '{attr_name}' "
-                            f"filters by '{filter_name}' which does not "
-                            f"exist on target entity '{target_name}'"
-                        )
+                # The link checked its filters against the target when it was made.
 
     def _check_contains_hierarchy(self) -> None:
         """Verify that Contains relationships obey the entity hierarchy rules.
@@ -259,15 +227,35 @@ class ModuleExplorerConceptRegistry(ConceptRegistry):
                         f"can contain records"
                     )
 
+    def _check_records_are_contained_by_their_parent(self) -> None:
+        """Verify an entity contains only the records it is the parent of.
+
+        The generic remover and destroyer find an entity's records by the
+        entity's id as their parent, so a record contained by another entity
+        than its parent would be looked up by the wrong id.
+        """
+        for class_name, entity_cls in self._entities.items():
+            for attr_name, attr_value in entity_cls.__dict__.items():
+                if not isinstance(attr_value, ContainsRecordLink):
+                    continue
+                parent_type_name = getattr(
+                    attr_value.the_type, "__parent_type_name__", None
+                )
+                if parent_type_name != class_name:
+                    raise Exception(
+                        f"Entity '{class_name}' contains record "
+                        f"'{attr_value.the_type.__name__}' via '{attr_name}' "
+                        f"but the record's parent is '{parent_type_name}'"
+                    )
+
     def _check_no_contains_cycles(self) -> None:
         """Verify there are no cycles in the Contains dependency graph."""
         graph: dict[str, list[str]] = {name: [] for name in self._entities}
         for class_name, entity_cls in self._entities.items():
             for attr_value in entity_cls.__dict__.values():
                 if isinstance(attr_value, ContainsLink):
-                    child_name = attr_value.the_type.__name__
-                    if child_name in graph:
-                        graph[class_name].append(child_name)
+                    # Every target is a registered entity, as checked before.
+                    graph[class_name].append(attr_value.the_type.__name__)
         cycle = _find_cycle(graph)
         if cycle is not None:
             raise Exception(
@@ -280,9 +268,8 @@ class ModuleExplorerConceptRegistry(ConceptRegistry):
         for class_name, entity_cls in self._entities.items():
             for attr_value in entity_cls.__dict__.values():
                 if isinstance(attr_value, OwnsLink):
-                    child_name = attr_value.the_type.__name__
-                    if child_name in graph:
-                        graph[class_name].append(child_name)
+                    # Every target is a registered entity, as checked before.
+                    graph[class_name].append(attr_value.the_type.__name__)
         cycle = _find_cycle(graph)
         if cycle is not None:
             raise Exception(

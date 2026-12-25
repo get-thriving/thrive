@@ -75,18 +75,13 @@ class HomeWidgetCreateUseCase(
 
         constraints = WIDGET_CONSTRAINTS[args.the_type]
         if not constraints.is_allowed_for(user.feature_flags, workspace.feature_flags):
-            the_feature: WorkspaceFeature | UserFeature | str = ""
-            if (
-                constraints.only_for_user_features is not None
-                and len(constraints.only_for_user_features) > 0
-            ):
-                the_feature = constraints.only_for_user_features[0]
-            elif (
-                constraints.only_for_workspace_features is not None
-                and len(constraints.only_for_workspace_features) > 0
-            ):
-                the_feature = constraints.only_for_workspace_features[0]
-            raise UnavailableForContextError(the_feature)
+            # Refused, so it asks for some feature: the first is named.
+            the_features: list[UserFeature] | list[WorkspaceFeature] | None = (
+                constraints.only_for_user_features
+                or constraints.only_for_workspace_features
+            )
+            assert the_features
+            raise UnavailableForContextError(the_features[0])
 
         home_tab = await self.load_entity(
             uow, context.user.ref_id, HomeTab, args.home_tab_ref_id

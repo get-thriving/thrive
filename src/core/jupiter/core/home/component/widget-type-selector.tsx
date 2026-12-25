@@ -14,6 +14,8 @@ import {
 } from "#/core/home/sub/widget/root";
 
 interface WidgetTypeSelectorProps {
+  /** The id of the label that names it. */
+  labelId?: string;
   user: User;
   workspace: Workspace;
   name: string;
@@ -33,10 +35,11 @@ export function WidgetTypeSelector(props: WidgetTypeSelectorProps) {
     setTheType(props.value || props.defaultValue || WidgetType.MOTD);
   }, [props.value, props.defaultValue]);
 
-  const allowedTypes = Object.values(WidgetType).filter((type) =>
-    props.widgetConstraints[type].allowed_dimensions[props.target].includes(
-      props.widgetConstraints[type].allowed_dimensions[props.target][0],
-    ),
+  // The types that come in some size for the target.
+  const allowedTypes = Object.values(WidgetType).filter(
+    (type) =>
+      (props.widgetConstraints[type]?.allowed_dimensions[props.target]
+        ?.length ?? 0) > 0,
   );
 
   if (allowedTypes.length === 0) {
@@ -46,6 +49,7 @@ export function WidgetTypeSelector(props: WidgetTypeSelectorProps) {
   return (
     <>
       <Select
+        labelId={props.labelId}
         name={props.name}
         value={theType}
         disabled={!props.inputsEnabled}

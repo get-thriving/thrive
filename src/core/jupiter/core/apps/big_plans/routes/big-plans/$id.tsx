@@ -38,6 +38,7 @@ import { CheckboxAsString, parseForm, parseParams } from "zodix";
 import ViewKanbanIcon from "@mui/icons-material/ViewKanban";
 import ViewListIcon from "@mui/icons-material/ViewList";
 
+import { kanbanMoveOf } from "#/core/common/sub/inbox_tasks/kanban-move";
 import { eisenIcon, eisenName } from "#/core/common/eisen";
 import { InboxTaskKanbanBoard } from "#/core/common/sub/inbox_tasks/component/kanban-board";
 import {
@@ -48,11 +49,9 @@ import { StandardDivider } from "#/core/infra/component/standard-divider";
 import { ActionableTime } from "#/core/infra/actionable-time";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import {
-  isInboxTaskCoreFieldEditable,
   type InboxTaskOptimisticState,
   type InboxTaskParent,
 } from "#/core/common/sub/inbox_tasks/root";
-import { parentLinkNamespaceFromEntityLinkWire } from "#/core/common/sub/inbox_tasks/parent-link-namespace";
 import type { SomeErrorNoData } from "#/core/infra/action-result";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import {
@@ -257,12 +256,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       inboxTasksTotalCnt: result.inbox_tasks_total_cnt,
       inboxTasksPageSize: result.inbox_tasks_page_size,
       tags: result.tags,
-      contacts:
-        (
-          result as {
-            contacts?: Array<Contact>;
-          }
-        ).contacts ?? [],
+      contacts: result.contacts,
       location: result.location ?? null,
       note: result.note,
       timeEventBlocks: result.time_event_blocks,
@@ -385,7 +379,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         });
 
         if (result.record_score_result) {
-          return redirect(`/app/workspace/apps/big-plans/${id}`, {
+          return redirect(`/app/workspace/apps/big-plans`, {
             headers: {
               "Set-Cookie": await saveScoreAction(result.record_score_result),
             },
@@ -453,9 +447,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/apps/big-plans/${id}`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -577,105 +568,49 @@ export default function BigPlan() {
       return null;
     }
 
-    const destination = result.destination.droppableId.split(":");
+    const move = kanbanMoveOf(
+      inboxTasksByRefId[result.draggableId],
+      result.destination.droppableId,
+    );
+    if (move === null) {
+      return null;
+    }
 
-    const eisenSchema = z
-      .nativeEnum(Eisen)
-      .or(z.literal("undefined").transform((_) => undefined));
-    const statusSchema = z.nativeEnum(InboxTaskStatus);
+    setOptimisticUpdates((prev) => ({
+      ...prev,
+      [result.draggableId]: { status: move.status, eisen: move.eisen },
+    }));
 
-    const eisen = eisenSchema.parse(destination[1]);
-    const status = statusSchema.parse(destination[2]);
+    kanbanMoveFetcher.submit(move.form, {
+      method: "post",
+      action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
+    });
+  }
 
-    const inboxTask = inboxTasksByRefId[result.draggableId];
+  function markCard(it: InboxTask, status: InboxTaskStatus) {
+    setOptimisticUpdates((prev) => ({
+      ...prev,
+      [it.ref_id]: { status, eisen: prev[it.ref_id]?.eisen ?? it.eisen },
+    }));
+    cardActionFetcher.submit(
+      { id: it.ref_id, status },
+      {
+        method: "post",
+        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
+      },
+    );
+  }
 
-    if (
-      !isInboxTaskCoreFieldEditable(
-        parentLinkNamespaceFromEntityLinkWire(inboxTask.owner),
-      )
-    ) {
-      if (eisen && inboxTask.eisen !== eisen) {
-        return null;
+  // Only someone who may change the big plan gets to mark its tasks.
+  const cardMarks = inputsEnabled
+    ? {
+        onCardMarkDone: (it: InboxTask) => markCard(it, InboxTaskStatus.DONE),
+        onCardMarkNotDone: (it: InboxTask) =>
+          markCard(it, InboxTaskStatus.NOT_DONE),
       }
-    }
-
-    setOptimisticUpdates((prev) => ({
-      ...prev,
-      [result.draggableId]: { status, eisen },
-    }));
-
-    if (
-      isInboxTaskCoreFieldEditable(
-        parentLinkNamespaceFromEntityLinkWire(inboxTask.owner),
-      )
-    ) {
-      kanbanMoveFetcher.submit(
-        {
-          id: result.draggableId,
-          eisen: eisen?.toString() || "no-go",
-          status,
-        },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    } else {
-      kanbanMoveFetcher.submit(
-        { id: result.draggableId, eisen: "no-go", status },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    }
-  }
-
-  function handleCardMarkDone(it: InboxTask) {
-    if (!inputsEnabled) {
-      return;
-    }
-    setOptimisticUpdates((prev) => ({
-      ...prev,
-      [it.ref_id]: {
-        status: InboxTaskStatus.DONE,
-        eisen: prev[it.ref_id]?.eisen ?? it.eisen,
-      },
-    }));
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
-
-  function handleCardMarkNotDone(it: InboxTask) {
-    if (!inputsEnabled) {
-      return;
-    }
-    setOptimisticUpdates((prev) => ({
-      ...prev,
-      [it.ref_id]: {
-        status: InboxTaskStatus.NOT_DONE,
-        eisen: prev[it.ref_id]?.eisen ?? it.eisen,
-      },
-    }));
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.NOT_DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
+    : {};
+  const taskLink = (it: InboxTask) =>
+    `/app/workspace/apps/big-plans/${loaderData.bigPlan.ref_id}/inbox-tasks/${it.ref_id}`;
 
   return (
     <EntityPanel
@@ -843,9 +778,7 @@ export default function BigPlan() {
                           allowEisen={e}
                           draggedInboxTaskId={draggedInboxTaskId}
                           allowMove={inputsEnabled}
-                          cardLinkResolver={(it) =>
-                            `/app/workspace/apps/big-plans/${loaderData.bigPlan.ref_id}/inbox-tasks/${it.ref_id}`
-                          }
+                          cardLinkResolver={taskLink}
                         />
                       </Fragment>
                     ))}
@@ -859,16 +792,9 @@ export default function BigPlan() {
                   optimisticUpdates={optimisticUpdates}
                   moreInfoByRefId={moreInfoByRefId}
                   actionableTime={ActionableTime.NOW}
-                  onCardMarkDone={
-                    inputsEnabled ? handleCardMarkDone : undefined
-                  }
-                  onCardMarkNotDone={
-                    inputsEnabled ? handleCardMarkNotDone : undefined
-                  }
+                  {...cardMarks}
                   emptyParent="inbox task"
-                  cardLinkResolver={(it) =>
-                    `/app/workspace/apps/big-plans/${loaderData.bigPlan.ref_id}/inbox-tasks/${it.ref_id}`
-                  }
+                  cardLinkResolver={taskLink}
                 />
               )}
             </>
@@ -890,9 +816,7 @@ export default function BigPlan() {
                     actionableTime={ActionableTime.NOW}
                     draggedInboxTaskId={draggedInboxTaskId}
                     allowMove={inputsEnabled}
-                    cardLinkResolver={(it) =>
-                      `/app/workspace/apps/big-plans/${loaderData.bigPlan.ref_id}/inbox-tasks/${it.ref_id}`
-                    }
+                    cardLinkResolver={taskLink}
                   />
                 </DragDropContext>
               )}
@@ -903,16 +827,9 @@ export default function BigPlan() {
                   optimisticUpdates={optimisticUpdates}
                   moreInfoByRefId={moreInfoByRefId}
                   actionableTime={ActionableTime.NOW}
-                  onCardMarkDone={
-                    inputsEnabled ? handleCardMarkDone : undefined
-                  }
-                  onCardMarkNotDone={
-                    inputsEnabled ? handleCardMarkNotDone : undefined
-                  }
+                  {...cardMarks}
                   emptyParent="inbox task"
-                  cardLinkResolver={(it) =>
-                    `/app/workspace/apps/big-plans/${loaderData.bigPlan.ref_id}/inbox-tasks/${it.ref_id}`
-                  }
+                  cardLinkResolver={taskLink}
                 />
               )}
             </>
@@ -933,13 +850,8 @@ export default function BigPlan() {
               inboxTasks={sortedInboxTasks}
               optimisticUpdates={optimisticUpdates}
               moreInfoByRefId={moreInfoByRefId}
-              cardLinkResolver={(it) =>
-                `/app/workspace/apps/big-plans/${loaderData.bigPlan.ref_id}/inbox-tasks/${it.ref_id}`
-              }
-              onCardMarkDone={inputsEnabled ? handleCardMarkDone : undefined}
-              onCardMarkNotDone={
-                inputsEnabled ? handleCardMarkNotDone : undefined
-              }
+              cardLinkResolver={taskLink}
+              {...cardMarks}
             />
           )}
         </StrataSection>

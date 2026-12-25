@@ -15,7 +15,6 @@ import {
   useActionData,
   useLoaderData,
   useNavigation,
-  useParams,
 } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
@@ -104,7 +103,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           ref_id: id,
         });
 
-        return redirect(`/app/workspace/apps/time-plans/questions/${id}`);
+        return redirect(`/app/workspace/apps/time-plans/questions`);
       }
 
       case "remove": {
@@ -114,9 +113,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/apps/time-plans/questions`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -131,10 +127,9 @@ export default function TimePlanQuestionDetail() {
   const loaderData = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
-  const { id } = useParams();
-  const inputsEnabled = navigation.state === "idle";
-
   const timePlanQuestion = loaderData.timePlanQuestion;
+  const inputsEnabled =
+    navigation.state === "idle" && !timePlanQuestion.archived;
 
   return (
     <EntityPanel
@@ -169,12 +164,16 @@ export default function TimePlanQuestionDetail() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
           <OutlinedInput
+            id="name-input"
             label="Name"
             name="name"
             defaultValue={timePlanQuestion.name}
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
           />
           <FieldError actionResult={actionData} fieldName="/name/value" />
           <FieldError actionResult={actionData} fieldName="/name" />
@@ -184,8 +183,6 @@ export default function TimePlanQuestionDetail() {
           <FormLabel id="period">Period</FormLabel>
           {periodName(timePlanQuestion.period)}
         </FormControl>
-
-        <input name="id" type="hidden" value={id ?? timePlanQuestion.ref_id} />
       </StrataSection>
     </EntityPanel>
   );

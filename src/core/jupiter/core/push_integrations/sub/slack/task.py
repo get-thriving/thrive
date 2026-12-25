@@ -3,15 +3,9 @@
 from jupiter.core.common.scheduling_params import SchedulingParams
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.push_integrations.extra_info import (
-    PushGenerationExtraInfo,
-)
-from jupiter.core.push_integrations.sub.slack.channel_name import (
-    SlackChannelName,
-)
-from jupiter.core.push_integrations.sub.slack.user_name import (
-    SlackUserName,
-)
+from jupiter.core.push_integrations.extra_info import PushGenerationExtraInfo
+from jupiter.core.push_integrations.sub.slack.channel_name import SlackChannelName
+from jupiter.core.push_integrations.sub.slack.user_name import SlackUserName
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_name import EntityName
 from jupiter.framework.context import DomainContext
@@ -109,4 +103,6 @@ class SlackTask(LeafEntity):
     @staticmethod
     def build_name(user: SlackUserName, channel: SlackChannelName | None) -> EntityName:
         """Construct a name."""
+        if channel is None:
+            return EntityName(f"Respond to {user}'s DM")
         return EntityName(f"Respond to {user} on channel {channel}")

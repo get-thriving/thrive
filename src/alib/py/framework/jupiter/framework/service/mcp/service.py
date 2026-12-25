@@ -68,56 +68,38 @@ class _McpKeyPathMiddleware:
         receive: Any,  # type: ignore[explicit-any]
         send: Any,  # type: ignore[explicit-any]
     ) -> None:
-        """Multiplex lifespan events to both the FastAPI and MCP ASGI apps."""
-        fastapi_receive_q: asyncio.Queue[Any] = asyncio.Queue()  # type: ignore[explicit-any]
-        mcp_receive_q: asyncio.Queue[Any] = asyncio.Queue()  # type: ignore[explicit-any]
+        """Multiplex lifespan events to both the FastAPI and MCP ASGI apps.
 
-        fastapi_startup_complete = asyncio.Event()
-        mcp_startup_complete = asyncio.Event()
-        fastapi_shutdown_complete = asyncio.Event()
-        mcp_shutdown_complete = asyncio.Event()
-
-        async def _fastapi_receive() -> Any:  # type: ignore[explicit-any]
-            return await fastapi_receive_q.get()
-
-        async def _mcp_receive() -> Any:  # type: ignore[explicit-any]
-            return await mcp_receive_q.get()
-
-        async def _fastapi_send(message: Any) -> None:  # type: ignore[explicit-any]
-            if message["type"] == "lifespan.startup.complete":
-                fastapi_startup_complete.set()
-            elif message["type"] == "lifespan.shutdown.complete":
-                fastapi_shutdown_complete.set()
-
-        async def _mcp_send(message: Any) -> None:  # type: ignore[explicit-any]
-            if message["type"] == "lifespan.startup.complete":
-                mcp_startup_complete.set()
-            elif message["type"] == "lifespan.shutdown.complete":
-                mcp_shutdown_complete.set()
+        The server is told the service started once both apps have, and stopped
+        once both have. If either fails to start, the other is stopped and the
+        server is told of the failure, so it exits instead of waiting for ever.
+        """
+        apps = [self._fastapi_asgi_app, self._mcp_asgi_app]
+        lifespans = [_AppLifespan(), _AppLifespan()]
 
         startup_event = await receive()
-        await fastapi_receive_q.put(startup_event)
-        await mcp_receive_q.put(startup_event)
+        for lifespan in lifespans:
+            lifespan.inbox.put_nowait(startup_event)
+        tasks = [
+            asyncio.create_task(app(scope, lifespan.receive, lifespan.send))
+            for app, lifespan in zip(apps, lifespans, strict=True)
+        ]
 
-        fastapi_task = asyncio.create_task(
-            self._fastapi_asgi_app(scope, _fastapi_receive, _fastapi_send)
-        )
-        mcp_task = asyncio.create_task(
-            self._mcp_asgi_app(scope, _mcp_receive, _mcp_send)
-        )
-
-        await fastapi_startup_complete.wait()
-        await mcp_startup_complete.wait()
+        await asyncio.gather(*(lifespan.started.wait() for lifespan in lifespans))
+        startup_failures = [lf.failure for lf in lifespans if lf.failure is not None]
+        if startup_failures:
+            await _stop(lifespans, tasks, {"type": "lifespan.shutdown"})
+            await send(startup_failures[0])
+            return
         await send({"type": "lifespan.startup.complete"})
 
-        shutdown_event = await receive()
-        await fastapi_receive_q.put(shutdown_event)
-        await mcp_receive_q.put(shutdown_event)
-
-        await fastapi_shutdown_complete.wait()
-        await mcp_shutdown_complete.wait()
-        await asyncio.gather(fastapi_task, mcp_task)
-        await send({"type": "lifespan.shutdown.complete"})
+        await _stop(lifespans, tasks, await receive())
+        shutdown_failures = [lf.failure for lf in lifespans if lf.failure is not None]
+        await send(
+            shutdown_failures[0]
+            if shutdown_failures
+            else {"type": "lifespan.shutdown.complete"}
+        )
 
     async def __call__(
         self,
@@ -129,45 +111,45 @@ class _McpKeyPathMiddleware:
         if scope["type"] == "lifespan":
             await self._handle_lifespan(scope, receive, send)
             return
-        if scope["type"] in ("http", "websocket"):
-            path: str = scope.get("path", "")
-            match = _MCP_KEY_PATH_RE.match(path)
-            if match:
-                mcp_key_str = match.group(1)
-                token: str | None = await self._key_exchange_fn(mcp_key_str)
-                if token is None:
-                    if scope["type"] == "http":
-                        await send(
-                            {
-                                "type": "http.response.start",
-                                "status": 401,
-                                "headers": [
-                                    [b"content-type", b"text/plain; charset=utf-8"]
-                                ],
-                            }
-                        )
-                        await send(
-                            {
-                                "type": "http.response.body",
-                                "body": b"Invalid or unknown MCP key",
-                                "more_body": False,
-                            }
-                        )
-                    return
-
-                ctx = self._auth_token_var.set(token)
-                # Rewrite path so MCPServer sees /mcp[/…]
-                suffix: str = match.group(2) or ""
-                new_path = "/mcp" + suffix
-                new_scope = dict(scope)
-                new_scope["path"] = new_path
-                if "raw_path" in new_scope:
-                    new_scope["raw_path"] = new_path.encode()
-                try:
-                    await self._mcp_asgi_app(new_scope, receive, send)
-                finally:
-                    self._auth_token_var.reset(ctx)
+        # What is left is an http or a websocket scope.
+        path: str = scope.get("path", "")
+        match = _MCP_KEY_PATH_RE.match(path)
+        if match:
+            mcp_key_str = match.group(1)
+            token: str | None = await self._key_exchange_fn(mcp_key_str)
+            if token is None:
+                if scope["type"] == "http":
+                    await send(
+                        {
+                            "type": "http.response.start",
+                            "status": 401,
+                            "headers": [
+                                [b"content-type", b"text/plain; charset=utf-8"]
+                            ],
+                        }
+                    )
+                    await send(
+                        {
+                            "type": "http.response.body",
+                            "body": b"Invalid or unknown MCP key",
+                            "more_body": False,
+                        }
+                    )
                 return
+
+            ctx = self._auth_token_var.set(token)
+            # Rewrite path so MCPServer sees /mcp[/…]
+            suffix: str = match.group(2) or ""
+            new_path = "/mcp" + suffix
+            new_scope = dict(scope)
+            new_scope["path"] = new_path
+            if "raw_path" in new_scope:
+                new_scope["raw_path"] = new_path.encode()
+            try:
+                await self._mcp_asgi_app(new_scope, receive, send)
+            finally:
+                self._auth_token_var.reset(ctx)
+            return
 
         if scope["type"] == "http" and _MCP_BEARER_PATH_RE.match(path):
             headers = {k.lower(): v for k, v in scope.get("headers", [])}
@@ -506,3 +488,48 @@ class McpService(
     @abstractmethod
     async def _do_refresh(self, refresh_token: str, client_id: str) -> OAuthTokens:
         """Exchange a refresh token for tokens, or raise ``OAuthTokenError``."""
+
+
+class _AppLifespan:
+    """The lifespan events of one of the apps the MCP service runs."""
+
+    inbox: Final[asyncio.Queue[Any]]  # type: ignore[explicit-any]
+    started: Final[asyncio.Event]
+    stopped: Final[asyncio.Event]
+    failure: dict[str, Any] | None  # type: ignore[explicit-any]
+
+    def __init__(self) -> None:
+        """Constructor."""
+        self.inbox = asyncio.Queue()
+        self.started = asyncio.Event()
+        self.stopped = asyncio.Event()
+        self.failure = None
+
+    async def receive(self) -> Any:  # type: ignore[explicit-any]
+        """What the server says to the app."""
+        return await self.inbox.get()
+
+    async def send(self, message: dict[str, Any]) -> None:  # type: ignore[explicit-any]
+        """What the app says to the server."""
+        if message["type"] == "lifespan.startup.complete":
+            self.started.set()
+        elif message["type"] == "lifespan.shutdown.complete":
+            self.stopped.set()
+        else:
+            # The startup or the shutdown failed, and the app says no more.
+            self.failure = message
+            self.started.set()
+            self.stopped.set()
+
+
+async def _stop(  # type: ignore[explicit-any]
+    lifespans: list[_AppLifespan],
+    tasks: list[asyncio.Task[Any]],
+    shutdown_event: dict[str, Any],
+) -> None:
+    """Tell every app to stop, and wait until they have."""
+    for lifespan in lifespans:
+        lifespan.inbox.put_nowait(shutdown_event)
+    await asyncio.gather(*(lifespan.stopped.wait() for lifespan in lifespans))
+    # An app that failed ends with the error it failed with, already said.
+    await asyncio.gather(*tasks, return_exceptions=True)

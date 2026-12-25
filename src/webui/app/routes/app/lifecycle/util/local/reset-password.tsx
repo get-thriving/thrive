@@ -1,10 +1,17 @@
-import { DocsHelpSubject } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
+import { DocsHelpSubject, JupiterAuthProvider } from "@jupiter/webapi-client";
+import {
+  FormControl,
+  InputLabel,
+  OutlinedInput,
+  Typography,
+} from "@mui/material";
+import { useContext } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { redirect, useActionData, useNavigation } from "react-router";
 import { z } from "zod";
 import { parseForm } from "zodix";
 import { useCanStartWorkspace } from "@jupiter/core/auth/use-can-start-workspace";
+import { GlobalPropertiesContext } from "@jupiter/core/config-client";
 import { CommunityLink } from "@jupiter/core/infra/component/community-link";
 import { DocsHelp } from "@jupiter/core/infra/component/docs-help";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
@@ -28,8 +35,13 @@ import {
 import { EMPTY_CONTEXT } from "@jupiter/core/infra/top-level-context";
 import { handleActionApiError } from "@jupiter/core/infra/errors.server";
 import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
+import {
+  SHOW_RECOVERY_TOKEN_PATH,
+  saveRecoveryToken,
+} from "@jupiter/core/auth/recovery-token.server";
 
 import { commitSession, getSession } from "~/sessions";
+import { SERVICE_PROPERTIES } from "~/logic/config.server";
 
 const RecoverAccountFormSchema = z.object({
   emailAddress: z.string(),
@@ -59,14 +71,16 @@ export async function action({ request }: LoaderFunctionArgs) {
 
     session.set(AUTH_TOKEN_NAME, loginResult.auth_token_ext);
 
-    return redirect(
-      `/app/lifecycle/util/local/show-recovery-token?recoveryToken=${resetPasswordResult.new_recovery_token}`,
-      {
-        headers: {
-          "Set-Cookie": await commitSession(session),
-        },
-      },
+    const headers = new Headers();
+    headers.append("Set-Cookie", await commitSession(session));
+    headers.append(
+      "Set-Cookie",
+      await saveRecoveryToken(
+        resetPasswordResult.new_recovery_token,
+        SERVICE_PROPERTIES.sessionCookieSecure,
+      ),
     );
+    return redirect(SHOW_RECOVERY_TOKEN_PATH, { headers });
   } catch (error) {
     return handleActionApiError(error);
   }
@@ -74,6 +88,9 @@ export async function action({ request }: LoaderFunctionArgs) {
 
 export default function ResetPassword() {
   const canStartWorkspace = useCanStartWorkspace();
+  const globalProperties = useContext(GlobalPropertiesContext);
+  const providersEnabled =
+    globalProperties.authProvider === JupiterAuthProvider.LOCAL_GOOGLE_APPLE;
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const inputsEnabled = navigation.state === "idle";
@@ -129,14 +146,23 @@ export default function ResetPassword() {
             />
           }
         >
+          {providersEnabled && (
+            <Typography variant="body2" color="text.secondary">
+              Signed up with Google or Apple? There is no password to reset:
+              sign in with them instead.
+            </Typography>
+          )}
+
           <FormControl fullWidth>
             <InputLabel htmlFor="emailAddress">Email Address</InputLabel>
             <OutlinedInput
+              id="emailAddress"
               label="Email Address"
               name="emailAddress"
               type="email"
               autoComplete="email"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               defaultValue={""}
             />
             <FieldError actionResult={actionData} fieldName="/email_address" />
@@ -145,11 +171,13 @@ export default function ResetPassword() {
           <FormControl fullWidth>
             <InputLabel htmlFor="recoveryToken">Recovery Token</InputLabel>
             <OutlinedInput
+              id="recoveryToken"
               label="Recovery Token"
               name="recoveryToken"
               type="text"
               autoComplete="off"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               defaultValue={""}
             />
             <FieldError actionResult={actionData} fieldName="/recovery_token" />

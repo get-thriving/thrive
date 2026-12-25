@@ -1,18 +1,11 @@
-import { Typography } from "@mui/material";
 import { NamedEntityTag } from "@jupiter/webapi-client";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useSearchParams } from "react-router";
-import { useContext } from "react";
 import { z } from "zod";
 import { parseParams } from "zodix";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { EntityNoteEditor } from "@jupiter/core/infra/component/entity-note-editor";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
-import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-import { ScheduleEventFullDaysEditor } from "@jupiter/core/apps/schedule/sub/event_full_days/component/editor";
-import { isCorePropertyEditable } from "@jupiter/core/apps/schedule/sub/event_full_days/root";
 import { handleLoaderApiError } from "@jupiter/core/infra/errors.server";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
@@ -21,6 +14,7 @@ import {
   buildPublishedPageMeta,
   metaDescriptorsForPublishedPage,
 } from "~/rendering/published-meta";
+import { PublishedScheduleEventFullDaysView } from "~/rendering/published-schedule-event-full-days";
 
 const ParamsSchema = z.object({
   externalId: z.string(),
@@ -71,7 +65,6 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) =>
 
 export default function PublishedScheduleStreamFullDaysEvent() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
-  const topLevelInfo = useContext(TopLevelInfoContext);
   const [query] = useSearchParams();
 
   return (
@@ -83,39 +76,15 @@ export default function PublishedScheduleStreamFullDaysEvent() {
       entityNotEditable={true}
       returnLocation={`/schedule-stream/${loaderData.externalId}?${query}`}
     >
-      <ScheduleEventFullDaysEditor
+      <PublishedScheduleEventFullDaysView
         scheduleEventFullDays={loaderData.scheduleEventFullDays}
         timeEventFullDaysBlock={loaderData.timeEventFullDaysBlock}
-        allScheduleStreams={[loaderData.scheduleStream]}
+        scheduleStream={loaderData.scheduleStream}
         tags={loaderData.tags}
         contacts={loaderData.contacts}
         location={loaderData.location}
-        allTags={loaderData.tags}
-        allContacts={loaderData.contacts}
-        inputsEnabled={false}
-        corePropertyEditable={isCorePropertyEditable(
-          loaderData.scheduleEventFullDays,
-        )}
-        topLevelInfo={topLevelInfo}
+        note={loaderData.note}
       />
-
-      <SectionCard title="Note">
-        {loaderData.note ? (
-          <EntityNoteEditor
-            initialNote={loaderData.note}
-            inputsEnabled={false}
-          />
-        ) : (
-          <Typography
-            variant="body2"
-            sx={{
-              color: "text.secondary",
-            }}
-          >
-            No note.
-          </Typography>
-        )}
-      </SectionCard>
     </EntityPanel>
   );
 }

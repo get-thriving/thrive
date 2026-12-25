@@ -20,7 +20,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router";
-import { useContext, useState, useEffect } from "react";
+import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams, parseQuery } from "zodix";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
@@ -213,9 +213,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
           ref_id: widgetId,
         });
         return redirect(`/app/workspace/home/settings/tabs/${id}`);
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -234,11 +231,7 @@ export default function Widget() {
   const inputsEnabled = navigation.state === "idle";
 
   const [searchParams] = useSearchParams();
-  const [query, setQuery] = useState(parseQuery(searchParams, QuerySchema));
-
-  useEffect(() => {
-    setQuery(parseQuery(searchParams, QuerySchema));
-  }, [searchParams]);
+  const query = parseQuery(searchParams, QuerySchema);
 
   return (
     <EntityPanel
@@ -274,6 +267,7 @@ export default function Widget() {
         <FormControl fullWidth disabled>
           <InputLabel id="type">Type</InputLabel>
           <WidgetTypeSelector
+            labelId="type"
             user={topLevelInfo.user}
             workspace={topLevelInfo.workspace}
             name="type"
@@ -301,6 +295,7 @@ export default function Widget() {
         <FormControl fullWidth disabled>
           <InputLabel id="dimension">Dimension</InputLabel>
           <WidgetDimensionSelector
+            labelId="dimension"
             name="widgetDimension"
             inputsEnabled={inputsEnabled}
             defaultValue={loaderData.widget.geometry.dimension}

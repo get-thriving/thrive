@@ -85,7 +85,7 @@ export async function action({ request }: ActionFunctionArgs) {
     switch (intent) {
       case "reorder-big-screen-tab": {
         if (!args?.refId || !args?.newOrderOfTabs) {
-          throw new Error("Missing required arguments!");
+          throw new Response("Missing required arguments", { status: 400 });
         }
 
         await apiClient.home.reorderTabs({
@@ -97,7 +97,7 @@ export async function action({ request }: ActionFunctionArgs) {
       }
       case "reorder-small-screen-tab": {
         if (!args?.refId || !args?.newOrderOfTabs) {
-          throw new Error("Missing required arguments!");
+          throw new Response("Missing required arguments", { status: 400 });
         }
 
         await apiClient.home.reorderTabs({
@@ -109,7 +109,7 @@ export async function action({ request }: ActionFunctionArgs) {
       }
 
       default:
-        throw new Response("Bad Intent", { status: 500 });
+        throw new Response("Bad Intent", { status: 400 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -209,7 +209,7 @@ export default function HomeSettings() {
 }
 
 export const ErrorBoundary = makeBranchErrorBoundary(
-  "/app/workspace/home",
+  "/app/workspace",
   ParamsSchema,
   {
     notFound: () => `Could not find the home settings!`,
@@ -246,6 +246,7 @@ function TabList(props: TabListProps) {
                 size="medium"
                 type="submit"
                 name="intent"
+                aria-label={`Move ${tab.name} up`}
                 value={makeIntent(props.reorderIntent, {
                   refId: props.homeConfigRefId,
                   newOrderOfTabs: shiftTabUpInListOfTabs(
@@ -261,6 +262,7 @@ function TabList(props: TabListProps) {
                 size="medium"
                 type="submit"
                 name="intent"
+                aria-label={`Move ${tab.name} down`}
                 value={makeIntent(props.reorderIntent, {
                   refId: props.homeConfigRefId,
                   newOrderOfTabs: shiftTabDownInListOfTabs(

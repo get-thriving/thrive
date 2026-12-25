@@ -5,13 +5,10 @@ from typing import cast
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
-    ContainsAtMostOne,
-    ContainsOne,
+    ContainsLink,
     CrownEntity,
     LeafSupportEntity,
-    OwnsAtMostOne,
     OwnsLink,
-    OwnsOne,
     RefsMany,
 )
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
@@ -22,7 +19,7 @@ from jupiter.framework.storage.repository import (
     EntityNotFoundError,
     RecordNotFoundError,
 )
-from jupiter.framework.utils.nested_dir_removal import remove_nested_dirs_first
+from jupiter.framework.utils.nested_removal import remove_nested_first
 
 
 async def generic_crown_remover(
@@ -35,13 +32,13 @@ async def generic_crown_remover(
     """Generic remover for entities."""
 
     async def _remover(entity: CrownEntity) -> None:
-        async def _recurse_into_child_dir(child: CrownEntity) -> None:
+        async def _recurse_into_nested(child: CrownEntity) -> None:
             await _remover(child)
 
-        await remove_nested_dirs_first(uow, entity, _recurse_into_child_dir)
+        await remove_nested_first(uow, entity, _recurse_into_nested)
 
         for field in entity.__class__.__dict__.values():
-            if isinstance(field, RefsMany | OwnsLink):
+            if isinstance(field, RefsMany | OwnsLink | ContainsLink):
                 filters = field.get_for_entity(entity)
                 # Same rules as generic_destroyer: skip peer id-list refs (tags/contacts on links).
                 if not filters:
@@ -64,14 +61,8 @@ async def generic_crown_remover(
                     **filters,
                 )
 
-                if isinstance(field, ContainsOne | OwnsOne):
-                    # Owned child may already be gone (e.g. clear_all removes
-                    # InboxTaskCollection before TodoDomain).
-                    if len(linked_entities) == 0:
-                        continue
-                elif isinstance(field, ContainsAtMostOne | OwnsAtMostOne):
-                    pass
-
+                # Even a child there is one of may be gone already, removed
+                # before the entity that holds it.
                 for linked_entity in linked_entities:
                     await _remover(linked_entity)
                 continue

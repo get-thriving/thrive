@@ -10,6 +10,7 @@ from jupiter.core.users.root import User
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.mutation_id import MutationId
 from jupiter.framework.base.timestamp import Timestamp
+from jupiter.framework.storage.repository import EntityNotFoundError
 from jupiter.framework.use_case import readonly_use_case
 from jupiter.framework.use_case_io import (
     UseCaseArgsBase,
@@ -64,14 +65,21 @@ class GetMutationEntityEventsUseCase(
         args: GetMutationEntityEventsArgs,
     ) -> GetMutationEntityEventsResult:
         """Execute the command's action."""
-        events = await self._invocation_reader.find_all_entity_events_for_mutation(
-            args.mutation_id,
-        )
-
         invocation_records = await self._invocation_reader.find_all_invocation_records(
             [args.mutation_id],
         )
-        mutation_name = invocation_records[0].name if invocation_records else "Unknown"
+        # Only the user who ran a mutation sees what it did, as only they see it
+        # in their history of mutations.
+        if not invocation_records or (
+            user_ref_id_from_mutation_context_str(invocation_records[0].context_str)
+            != context.user.ref_id
+        ):
+            raise EntityNotFoundError(f"Mutation {args.mutation_id} not found")
+        mutation_name = invocation_records[0].name
+
+        events = await self._invocation_reader.find_all_entity_events_for_mutation(
+            args.mutation_id,
+        )
 
         events.sort(key=lambda e: e.timestamp, reverse=True)
 

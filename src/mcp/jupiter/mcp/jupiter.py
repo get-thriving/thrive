@@ -1,5 +1,7 @@
 """The Jupiter MCP server."""
 
+# Wiring (ADR 0027): builds the MCP server from its config and serves its tools.
+
 import asyncio
 
 from jupiter.core.backend_blend import JupiterTelemetry

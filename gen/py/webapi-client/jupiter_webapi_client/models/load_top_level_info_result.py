@@ -46,7 +46,7 @@ class LoadTopLevelInfoResult:
         needs_first_user (bool):
         user_feature_flag_controls (UserFeatureFlagsControls): Feature settings controls for the user.
         default_user_feature_flags (LoadTopLevelInfoResultDefaultUserFeatureFlags):
-        deafult_workspace_name (str): The workspace name.
+        default_workspace_name (str): The workspace name.
         default_first_schedule_stream_name (str): The name of a schedule stream.
         default_root_aspect_name (str): The aspect name.
         workspace_feature_flag_controls (WorkspaceFeatureFlagsControls): Feature settings controls for the workspace.
@@ -71,7 +71,7 @@ class LoadTopLevelInfoResult:
     needs_first_user: bool
     user_feature_flag_controls: UserFeatureFlagsControls
     default_user_feature_flags: LoadTopLevelInfoResultDefaultUserFeatureFlags
-    deafult_workspace_name: str
+    default_workspace_name: str
     default_first_schedule_stream_name: str
     default_root_aspect_name: str
     workspace_feature_flag_controls: WorkspaceFeatureFlagsControls
@@ -107,7 +107,7 @@ class LoadTopLevelInfoResult:
 
         default_user_feature_flags = self.default_user_feature_flags.to_dict()
 
-        deafult_workspace_name = self.deafult_workspace_name
+        default_workspace_name = self.default_workspace_name
 
         default_first_schedule_stream_name = self.default_first_schedule_stream_name
 
@@ -219,7 +219,7 @@ class LoadTopLevelInfoResult:
                 "needs_first_user": needs_first_user,
                 "user_feature_flag_controls": user_feature_flag_controls,
                 "default_user_feature_flags": default_user_feature_flags,
-                "deafult_workspace_name": deafult_workspace_name,
+                "default_workspace_name": default_workspace_name,
                 "default_first_schedule_stream_name": default_first_schedule_stream_name,
                 "default_root_aspect_name": default_root_aspect_name,
                 "workspace_feature_flag_controls": workspace_feature_flag_controls,
@@ -281,7 +281,7 @@ class LoadTopLevelInfoResult:
             d.pop("default_user_feature_flags")
         )
 
-        deafult_workspace_name = d.pop("deafult_workspace_name")
+        default_workspace_name = d.pop("default_workspace_name")
 
         default_first_schedule_stream_name = d.pop("default_first_schedule_stream_name")
 
@@ -489,7 +489,7 @@ class LoadTopLevelInfoResult:
             needs_first_user=needs_first_user,
             user_feature_flag_controls=user_feature_flag_controls,
             default_user_feature_flags=default_user_feature_flags,
-            deafult_workspace_name=deafult_workspace_name,
+            default_workspace_name=default_workspace_name,
             default_first_schedule_stream_name=default_first_schedule_stream_name,
             default_root_aspect_name=default_root_aspect_name,
             workspace_feature_flag_controls=workspace_feature_flag_controls,

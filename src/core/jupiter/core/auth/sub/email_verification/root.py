@@ -120,7 +120,7 @@ class EmailVerificationAttempt(LeafSupportEntity):
             raise EmailAttemptVerificationExpiredError(
                 "Email verification attempt has expired"
             )
-        if self.retries > MAX_RETRIES:
+        if self.retries >= MAX_RETRIES:
             raise EmailAttemptVerificationExpiredError(
                 "Email verification attempt has exceeded the retry limit"
             )

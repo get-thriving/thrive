@@ -1,6 +1,5 @@
 """The SQLite repository for habits."""
 
-from sqlite3 import IntegrityError
 from typing import Final, Mapping, cast
 
 from jupiter.core.apps.habits.streak_mark import (
@@ -38,6 +37,7 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 
@@ -109,7 +109,7 @@ class SqliteHabitStreakMarkRepository(
         )
         if result.rowcount == 0:
             raise RecordNotFoundError(
-                f"Habit streak mark for habit {record.habit.ref_id} already exists",
+                f"Habit streak mark for habit {record.habit.ref_id} on {record.date} not found",
             )
         return record
 
@@ -125,7 +125,7 @@ class SqliteHabitStreakMarkRepository(
         )
         if result.rowcount == 0:
             raise RecordNotFoundError(
-                f"Habit streak mark for habit {key[0]} already exists",
+                f"Habit streak mark for habit {key[0]} on {key[1]} not found",
             )
 
     async def load_by_key_optional(

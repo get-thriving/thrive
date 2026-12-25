@@ -1,20 +1,14 @@
-import { Typography } from "@mui/material";
 import { NamedEntityTag } from "@jupiter/webapi-client";
 import type {
   LoaderFunctionArgs,
   MetaFunction,
   ShouldRevalidateFunction,
 } from "react-router";
-import { useContext } from "react";
 import { z } from "zod";
 import { parseParams } from "zodix";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { EntityNoteEditor } from "@jupiter/core/infra/component/entity-note-editor";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
-import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-import { SmartListItemEditor } from "@jupiter/core/apps/smart_lists/sub/item/component/editor";
 import { handleLoaderApiError } from "@jupiter/core/infra/errors.server";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
@@ -24,6 +18,7 @@ import {
   buildPublishedPageMeta,
   metaDescriptorsForPublishedPage,
 } from "~/rendering/published-meta";
+import { PublishedSmartListItemView } from "~/rendering/published-smart-list-item";
 
 const ParamsSchema = z.object({
   externalId: z.string(),
@@ -76,43 +71,23 @@ export const shouldRevalidate: ShouldRevalidateFunction =
 
 export default function PublishedSmartListItemFromList() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
-  const topLevelInfo = useContext(TopLevelInfoContext);
-  const { item, genericTags, contacts, location, note } = loaderData;
 
   return (
     <EntityPanel
       kind="leaflet"
-      key={`published-smart-list-item-${item.ref_id}`}
-      fakeKey={`published-smart-list-item-${item.ref_id}`}
+      key={`published-smart-list-loaderData.item-${loaderData.item.ref_id}`}
+      fakeKey={`published-smart-list-loaderData.item-${loaderData.item.ref_id}`}
       inputsEnabled={false}
       entityNotEditable={true}
       returnLocation={`/smart-list/${loaderData.externalId}`}
     >
-      <SmartListItemEditor
-        item={item}
-        genericTags={genericTags}
-        contacts={contacts}
-        location={location}
-        allTags={genericTags}
-        allContacts={contacts}
-        inputsEnabled={false}
-        topLevelInfo={topLevelInfo}
+      <PublishedSmartListItemView
+        item={loaderData.item}
+        genericTags={loaderData.genericTags}
+        contacts={loaderData.contacts}
+        location={loaderData.location}
+        note={loaderData.note}
       />
-
-      <SectionCard title="Note">
-        {note ? (
-          <EntityNoteEditor initialNote={note} inputsEnabled={false} />
-        ) : (
-          <Typography
-            variant="body2"
-            sx={{
-              color: "text.secondary",
-            }}
-          >
-            No note.
-          </Typography>
-        )}
-      </SectionCard>
     </EntityPanel>
   );
 }

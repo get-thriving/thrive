@@ -150,9 +150,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/apps/life-plan/milestones`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -207,9 +204,12 @@ export default function MilestoneView() {
       >
         <Stack direction={isBigScreen ? "row" : "column"} spacing={1}>
           <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
-              label="name"
+              id="name-input"
+              label="Name"
               name="name"
               readOnly={!inputsEnabled}
               disabled={!inputsEnabled}
@@ -247,12 +247,12 @@ export default function MilestoneView() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="date" shrink margin="dense">
+          <InputLabel htmlFor="date-input" id="date" shrink margin="dense">
             Date
           </InputLabel>
           <DateInputWithSuggestions
             name="date"
-            label="date"
+            label="Date"
             inputsEnabled={inputsEnabled}
             defaultValue={loaderData.milestone.date}
             suggestedDates={getSuggestedDatesForBigPlanMilestoneDate(

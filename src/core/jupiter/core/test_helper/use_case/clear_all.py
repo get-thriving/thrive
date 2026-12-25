@@ -7,28 +7,22 @@ from jupiter.core.apps.crm.root import (
 from jupiter.core.apps.docs.root import DocCollection
 from jupiter.core.apps.docs.sub.dir.root import Dir, DirRepository
 from jupiter.core.apps.journals.collection import JournalCollection
-from jupiter.core.apps.journals.generation_approach import (
-    JournalGenerationApproach,
-)
+from jupiter.core.apps.journals.generation_approach import JournalGenerationApproach
 from jupiter.core.apps.life_plan.root import LifePlan
 from jupiter.core.apps.life_plan.sub.aspects.name import AspectName
 from jupiter.core.apps.life_plan.sub.aspects.root import Aspect, AspectRepository
 from jupiter.core.apps.time_plans.domain import TimePlanDomain
-from jupiter.core.apps.time_plans.generation_approach import (
-    TimePlanGenerationApproach,
-)
+from jupiter.core.apps.time_plans.generation_approach import TimePlanGenerationApproach
 from jupiter.core.apps.working_mem.collection import WorkingMemCollection
 from jupiter.core.apps.working_mem.root import WorkingMem, WorkingMemRepository
 from jupiter.core.auth.auth_method import UserAuthMethod
 from jupiter.core.auth.sub.local.password_new_plain import PasswordNewPlain
 from jupiter.core.auth.sub.local.password_plain import PasswordPlain
-from jupiter.core.auth.sub.local.root import AuthLocal
+from jupiter.core.auth.sub.local.root import AuthLocal, IncorrectPasswordError
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.common.scheduling_params import (
-    SchedulingParams,
-)
+from jupiter.core.common.scheduling_params import SchedulingParams
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.grant.service.grant_rights_to_user import (
     GrantRightsToUserService,
@@ -37,7 +31,7 @@ from jupiter.core.common.sub.access.sub.grant.service.remove_access_for_workspac
     RemoveAccessForWorkspaceAndUserService,
 )
 from jupiter.core.common.sub.notes.collection import NoteCollection
-from jupiter.core.common.sub.notes.root import Note, NoteRepository
+from jupiter.core.common.sub.notes.root import Note
 from jupiter.core.common.sub.search.domain import SearchDomain
 from jupiter.core.common.timezone import Timezone
 from jupiter.core.config import (
@@ -48,23 +42,21 @@ from jupiter.core.env import Env
 from jupiter.core.features import UserFeature, WorkspaceFeature
 from jupiter.core.home.config import HomeConfig
 from jupiter.core.home.sub.tab.target import HomeTabTarget
-from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.user_workspace_link.user_workspace_link import (
-    UserWorkspaceLink,
-    UserWorkspaceLinkNotFoundError,
-    UserWorkspaceLinkRepository,
+from jupiter.core.licensing.domain import LicenseDomain
+from jupiter.core.licensing.service.set_up_user_licensing import (
+    SetUpUserLicensingService,
 )
+from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.users.name import UserName
 from jupiter.core.users.root import User
 from jupiter.core.utils.feature_flag_controls import infer_feature_flag_controls
 from jupiter.core.workspaces.name import WorkspaceName
 from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.base.entity_link import EntityLink
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.update_action import UpdateAction
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
 from jupiter.framework.utils.generic_root_remover import generic_root_remover
 
@@ -282,6 +274,15 @@ class ClearAllUseCase(JupiterLoggedInMutationUseCase[ClearAllArgs, None]):
                     workspace.ref_id,
                 )
 
+                # The licenses of the user went with the rest, and with them the
+                # instance's, if they were its first user. Give them the ones a
+                # new user starts with, or the workspace would be read-only.
+                license_domain = await uow.get_for(LicenseDomain).load_by_parent(
+                    user.ref_id
+                )
+                await SetUpUserLicensingService().issue_initial_licenses(
+                    context.domain_context, uow, license_domain.ref_id
+                )
                 # The access grants for the roots that survive clearing (the
                 # root aspect and the root doc dir, which are never safe to
                 # archive) were wiped alongside the rest of the access domain
@@ -310,29 +311,8 @@ class ClearAllUseCase(JupiterLoggedInMutationUseCase[ClearAllArgs, None]):
                     AccessLevel.OWNER,
                 )
 
-                try:
-                    user_workspace_link = await uow.get(
-                        UserWorkspaceLinkRepository
-                    ).load_by_user(user.ref_id)
-                except UserWorkspaceLinkNotFoundError:
-                    user_workspace_link = None
-
-                if (
-                    user_workspace_link is None
-                    or user_workspace_link.archived
-                    or user_workspace_link.workspace_ref_id != workspace.ref_id
-                ):
-                    if user_workspace_link is not None:
-                        await uow.get_for(UserWorkspaceLink).remove(
-                            context.domain_context,
-                            user_workspace_link.ref_id,
-                        )
-                    user_workspace_link = UserWorkspaceLink.new_user_workspace_link(
-                        ctx=context.domain_context,
-                        user_ref_id=user.ref_id,
-                        workspace_ref_id=workspace.ref_id,
-                    )
-                    await uow.get_for(UserWorkspaceLink).create(user_workspace_link)
+                # The user's link to the workspace stays: both do, and clearing
+                # what is in them leaves it be.
 
                 working_mem_collection = await uow.get_for(
                     WorkingMemCollection
@@ -350,17 +330,14 @@ class ClearAllUseCase(JupiterLoggedInMutationUseCase[ClearAllArgs, None]):
                 working_mem_owner = EntityLink.std(
                     NamedEntityTag.WORKING_MEM.value, working_mem.ref_id
                 )
-                working_mem_note = await uow.get(
-                    NoteRepository
-                ).load_optional_for_owner(working_mem_owner, allow_archived=True)
-                if working_mem_note is None:
-                    working_mem_note = Note.new_note(
-                        context.domain_context,
-                        note_collection_ref_id=note_collection.ref_id,
-                        owner=working_mem_owner,
-                        content=[],
-                    )
-                    await uow.get_for(Note).create(working_mem_note)
+                # Its note went with the rest of the workspace's.
+                working_mem_note = Note.new_note(
+                    context.domain_context,
+                    note_collection_ref_id=note_collection.ref_id,
+                    owner=working_mem_owner,
+                    content=[],
+                )
+                await uow.get_for(Note).create(working_mem_note)
 
             async with (
                 self._ports.crm_indexing_storage_engine.get_unit_of_work() as iuow
@@ -382,6 +359,10 @@ class ClearAllUseCase(JupiterLoggedInMutationUseCase[ClearAllArgs, None]):
                 "Clearing use case invocation records"
             ):
                 await self._invocation_recorder.clear_all(context.as_str())
+        except (InputValidationError, IncorrectPasswordError):
+            # What the caller got wrong, such as the current password, is theirs
+            # to see as it is.
+            raise
         except Exception as e:
             # Nothing should go wrong here, but if it does, it's kind of hard to debug.
             # So we raise this exception that should not be caught by the system.

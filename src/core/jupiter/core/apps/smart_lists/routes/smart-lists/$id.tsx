@@ -11,17 +11,13 @@ import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 import { useContext } from "react";
 
-import Check from "#/core/infra/component/check";
-import { EntityNameComponent } from "#/core/common/component/entity-name";
+import { SmartListItemStack } from "#/core/apps/smart_lists/sub/item/component/stack";
+import { smartListItemsWith } from "#/core/apps/smart_lists/sub/item/shown";
 import { EntityNoNothingCard } from "#/core/infra/component/entity-no-nothing-card";
-import { EntityCard, EntityLink } from "#/core/infra/component/entity-card";
-import { EntityStack } from "#/core/infra/component/entity-stack";
 import { makeBranchErrorBoundary } from "#/core/infra/component/error-boundary";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { NestedOutlet } from "#/core/infra/component/layout/nested-outlet";
 import { NestingAwareBlock } from "#/core/infra/component/layout/nesting-aware-block";
-import { TagTag } from "#/core/common/sub/tags/component/tag-tag";
-import { ContactTag } from "#/core/common/sub/contacts/component/contact-tag";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
 import {
@@ -163,9 +159,6 @@ export async function action({ request, params }: LoaderFunctionArgs) {
 
         return redirect(`/app/workspace/apps/smart-lists/${id}`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -203,24 +196,15 @@ export default function SmartListViewItems() {
     setFilters,
   ] = useSectionFilters(PANEL_ID, FILTERS);
 
-  const filteredSmartListItems = loaderData.smartListItems.filter((item) => {
-    const doneOk =
-      selectedDoneness.length === 0 || selectedDoneness.includes(item.is_done);
-
-    const tags = loaderData.genericTagsByItemRefId[item.ref_id] ?? [];
-    const tagsOk =
-      selectedTagsRefId.length === 0 ||
-      tags.some((tag) => selectedTagsRefId.includes(tag.ref_id));
-
-    const contacts = loaderData.contactsByItemRefId[item.ref_id] ?? [];
-    const contactsOk =
-      selectedContactsRefId.length === 0 ||
-      contacts.some((contact: Contact) =>
-        selectedContactsRefId.includes(contact.ref_id),
-      );
-
-    return doneOk && tagsOk && contactsOk;
-  });
+  const filteredSmartListItems = smartListItemsWith(
+    loaderData.smartListItems,
+    loaderData,
+    {
+      done: selectedDoneness,
+      tags: selectedTagsRefId,
+      contacts: selectedContactsRefId,
+    },
+  );
 
   return (
     <EntityPanel
@@ -306,31 +290,14 @@ export default function SmartListViewItems() {
           />
         )}
 
-        <EntityStack>
-          {filteredSmartListItems.map((item) => (
-            <EntityCard
-              key={`smart-list-item-${item.ref_id}`}
-              entityId={`smart-list-item-${item.ref_id}`}
-            >
-              <EntityLink
-                to={`/app/workspace/apps/smart-lists/${loaderData.smartList.ref_id}/${item.ref_id}`}
-              >
-                <EntityNameComponent name={item.name} />
-                <Check isDone={item.is_done} />
-                {(loaderData.genericTagsByItemRefId[item.ref_id] ?? []).map(
-                  (tag) => (
-                    <TagTag key={tag.ref_id} tag={tag} />
-                  ),
-                )}
-                {(loaderData.contactsByItemRefId[item.ref_id] ?? []).map(
-                  (contact: Contact) => (
-                    <ContactTag key={contact.ref_id} contact={contact} />
-                  ),
-                )}
-              </EntityLink>
-            </EntityCard>
-          ))}
-        </EntityStack>
+        <SmartListItemStack
+          items={filteredSmartListItems}
+          linkOf={(item) =>
+            `/app/workspace/apps/smart-lists/${loaderData.smartList.ref_id}/${item.ref_id}`
+          }
+          genericTagsByItemRefId={loaderData.genericTagsByItemRefId}
+          contactsByItemRefId={loaderData.contactsByItemRefId}
+        />
       </NestingAwareBlock>
 
       <NestedOutlet />

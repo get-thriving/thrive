@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { timePlanActivityKindName } from "#/core/apps/time_plans/sub/activity/kind";
 
 interface TimePlanActivityKindSelectProps {
+  /** The id of the label that names it. */
+  labelId?: string;
   name: string;
   defaultValue: TimePlanActivityKind;
   inputsEnabled: boolean;
@@ -23,6 +25,7 @@ export function TimePlanActivitKindSelect(
   return (
     <>
       <ToggleButtonGroup
+        aria-labelledby={props.labelId}
         size="small"
         fullWidth
         value={kind}

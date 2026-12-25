@@ -19,11 +19,11 @@ import {
   useNavigation,
   useSearchParams,
 } from "react-router";
-import { useContext, useMemo, useState } from "react";
+import { useContext, useState } from "react";
 import { z } from "zod";
 import { CheckboxAsString, parseForm, parseQuery } from "zodix";
 
-import { sortQuestionsByOrder } from "#/core/apps/journals/sub/question/root";
+import { sortQuestionsByOrder } from "#/core/common/question-order";
 import {
   periodAllowsAspectsInNote,
   periodAllowsGoalsInNote,
@@ -62,7 +62,7 @@ import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 const ParamsSchema = z.object({});
 
 const QuerySchema = z.object({
-  initialToday: z.string().optional(),
+  initialRightNow: z.string().optional(),
   initialPeriod: z.nativeEnum(RecurringTaskPeriod).optional(),
 });
 
@@ -137,18 +137,18 @@ export default function NewJournal() {
   const inputsEnabled = navigation.state === "idle";
 
   const query = parseQuery(queryRaw, QuerySchema);
-  const initialToday = query.initialToday || topLevelInfo.today;
+  const initialRightNow = query.initialRightNow || topLevelInfo.today;
   const initialPeriod = query.initialPeriod || RecurringTaskPeriod.WEEKLY;
   const [period, setPeriod] = useState<RecurringTaskPeriod>(initialPeriod);
 
-  const questionsForPeriod = useMemo(
-    () =>
-      sortQuestionsByOrder(
-        loaderData.questions.filter((question) => question.period === period),
-        loaderData.orderOfQuestions[period] ?? [],
-      ),
-    [loaderData.orderOfQuestions, loaderData.questions, period],
-  );
+  // The questions asked in a journal of the period, in their order.
+  function questionsOf(of: RecurringTaskPeriod) {
+    return sortQuestionsByOrder(
+      loaderData.questions.filter((question) => question.period === of),
+      loaderData.orderOfQuestions[of] ?? [],
+    );
+  }
+  const questionsForPeriod = questionsOf(period);
   const [selectedQuestionRefIds, setSelectedQuestionRefIds] = useState<
     Set<string>
   >(() => new Set(questionsForPeriod.map((question) => question.ref_id)));
@@ -157,7 +157,7 @@ export default function NewJournal() {
     <EntityPanel
       kind="leaf"
       key="journals/new"
-      fakeKey={`journals-${initialToday}-${initialPeriod}/new`}
+      fakeKey={`journals-${initialRightNow}-${initialPeriod}/new`}
       returnLocation="/app/workspace/apps/journals"
       inputsEnabled={inputsEnabled}
     >
@@ -187,17 +187,23 @@ export default function NewJournal() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="rightNow" shrink margin="dense">
+          <InputLabel
+            htmlFor="rightNow-input"
+            id="rightNow"
+            shrink
+            margin="dense"
+          >
             The Date
           </InputLabel>
           <OutlinedInput
+            id="rightNow-input"
             type="date"
             notched
-            label="rightNow"
+            label="The Date"
             name="rightNow"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
-            defaultValue={initialToday}
+            defaultValue={initialRightNow}
           />
 
           <FieldError actionResult={actionData} fieldName="/right_now" />
@@ -216,12 +222,7 @@ export default function NewJournal() {
                 setPeriod(newPeriod);
                 setSelectedQuestionRefIds(
                   new Set(
-                    sortQuestionsByOrder(
-                      loaderData.questions.filter(
-                        (question) => question.period === newPeriod,
-                      ),
-                      loaderData.orderOfQuestions[newPeriod] ?? [],
-                    ).map((question) => question.ref_id),
+                    questionsOf(newPeriod).map((question) => question.ref_id),
                   ),
                 );
               }

@@ -1,8 +1,6 @@
 """The command for updating a habit."""
 
-from jupiter.core.apps.habits.repeats_strategy import (
-    HabitRepeatsStrategy,
-)
+from jupiter.core.apps.habits.repeats_strategy import HabitRepeatsStrategy
 from jupiter.core.apps.habits.sub.habit.name import HabitName
 from jupiter.core.apps.habits.sub.habit.root import Habit
 from jupiter.core.apps.habits.sub.stack.root import HabitStack
@@ -12,18 +10,14 @@ from jupiter.core.apps.life_plan.sub.goals.root import Goal
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_due_at_day import RecurringTaskDueAtDay
-from jupiter.core.common.recurring_task_due_at_month import (
-    RecurringTaskDueAtMonth,
-)
+from jupiter.core.common.recurring_task_due_at_month import RecurringTaskDueAtMonth
 from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
 from jupiter.core.common.recurring_task_skip_rule import RecurringTaskSkipRule
 from jupiter.core.common.scheduling_params import (
     Schedulability,
     build_scheduling_params_update,
 )
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -170,8 +164,14 @@ class HabitUpdateUseCase(
                     Aspect,
                     new_aspect_ref_id,
                 )
+                if aspect_changing:
+                    await self.check_in_same_workspace(uow, habit, aspect)
 
-                if chapter_changing and new_chapter_ref_id is not None:
+                # A chapter or goal that is kept must still be of the aspect it
+                # moves to.
+                if (
+                    aspect_changing or chapter_changing
+                ) and new_chapter_ref_id is not None:
                     chapter = await self.load_entity(
                         uow, context.user.ref_id, Chapter, new_chapter_ref_id
                     )
@@ -180,7 +180,7 @@ class HabitUpdateUseCase(
                             f"Chapter does not belong to aspect '{aspect.name}'"
                         )
 
-                if goal_changing and new_goal_ref_id is not None:
+                if (aspect_changing or goal_changing) and new_goal_ref_id is not None:
                     goal = await self.load_entity(
                         uow, context.user.ref_id, Goal, new_goal_ref_id
                     )
@@ -197,6 +197,7 @@ class HabitUpdateUseCase(
             stack = await self.load_entity(
                 uow, context.user.ref_id, HabitStack, new_stack_ref_id
             )
+            await self.check_in_same_workspace(uow, habit, stack)
             if stack.period != habit.gen_params.period:
                 raise InputValidationError("Habit period must match the stack period")
 

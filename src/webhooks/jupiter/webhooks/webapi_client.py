@@ -1,5 +1,7 @@
 """The webapi client, as managed by the Jupiter webhooks service."""
 
+# Wiring (ADR 0027): the generated WebAPI client, as the webhooks service holds it.
+
 import httpx2
 from jupiter_webapi_client import Client
 

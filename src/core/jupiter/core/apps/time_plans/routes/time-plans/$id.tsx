@@ -2,6 +2,7 @@ import type {
   BigPlan,
   BigPlanStats,
   Contact,
+  EntityId,
   Habit,
   HabitStack,
   Chore,
@@ -170,7 +171,6 @@ import {
   latestEntities,
   selectTimePlanView,
 } from "#/core/apps/time_plans/store/view";
-import { fixSelectOutputEntityId, selectZod } from "#/core/common/select-form";
 import {
   handleActionApiError,
   handleLoaderApiError,
@@ -229,15 +229,19 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
     intent: z.literal("change-time-config"),
     rightNow: z.string(),
     period: z.nativeEnum(RecurringTaskPeriod),
-    chapterRefIds: selectZod(z.string()),
-    aspectRefIds: selectZod(z.string()),
-    goalRefIds: selectZod(z.string()),
+    // The editor posts these only with the life plan on, and then always:
+    // comma-separated, and empty for none.
+    chapterRefIds: z.string().optional(),
+    aspectRefIds: z.string().optional(),
+    goalRefIds: z.string().optional(),
   }),
   z.object({
     intent: z.literal("change-time-config-for-generated"),
-    chapterRefIds: selectZod(z.string()),
-    aspectRefIds: selectZod(z.string()),
-    goalRefIds: selectZod(z.string()),
+    // The editor posts these only with the life plan on, and then always:
+    // comma-separated, and empty for none.
+    chapterRefIds: z.string().optional(),
+    aspectRefIds: z.string().optional(),
+    goalRefIds: z.string().optional(),
   }),
   z.object({
     intent: z.literal("archive"),
@@ -258,6 +262,26 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
     publishEntityRefId: z.string(),
   }),
 ]);
+
+/**
+ * The change to the aspects, chapters or goals of the plan that a field of the
+ * form asks for: none when it is left out, and when it is empty, that they are
+ * all taken off.
+ */
+function lifePlanLinksUpdate(
+  raw: string | undefined,
+): { should_change: false } | { should_change: true; value: Array<EntityId> } {
+  if (raw === undefined) {
+    return { should_change: false };
+  }
+  return {
+    should_change: true,
+    value: raw
+      .split(",")
+      .map((refId) => refId.trim())
+      .filter((refId) => refId !== "") as Array<EntityId>,
+  };
+}
 
 export const handle = {
   displayType: DisplayType.BRANCH,
@@ -414,7 +438,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       >,
       completedNontargetInboxTasks:
         result.completed_nontarget_inbox_tasks as Array<InboxTask>,
-      completedNontargetBigPlans: result.completed_nottarget_big_plans,
+      completedNontargetBigPlans: result.completed_nontarget_big_plans,
       subPeriodTimePlans: result.sub_period_time_plans as Array<TimePlan>,
       higherTimePlan: result.higher_time_plan as TimePlan,
       previousTimePlan: result.previous_time_plan as TimePlan,
@@ -452,27 +476,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
             should_change: true,
             value: form.period,
           },
-          chapter_ref_ids:
-            form.chapterRefIds !== undefined
-              ? {
-                  should_change: true,
-                  value: fixSelectOutputEntityId(form.chapterRefIds) || [],
-                }
-              : { should_change: false },
-          aspect_ref_ids:
-            form.aspectRefIds !== undefined
-              ? {
-                  should_change: true,
-                  value: fixSelectOutputEntityId(form.aspectRefIds) || [],
-                }
-              : { should_change: false },
-          goal_ref_ids:
-            form.goalRefIds !== undefined
-              ? {
-                  should_change: true,
-                  value: fixSelectOutputEntityId(form.goalRefIds) || [],
-                }
-              : { should_change: false },
+          chapter_ref_ids: lifePlanLinksUpdate(form.chapterRefIds),
+          aspect_ref_ids: lifePlanLinksUpdate(form.aspectRefIds),
+          goal_ref_ids: lifePlanLinksUpdate(form.goalRefIds),
         });
         // Stays on the page: the way the plan is looked at is in its URL.
         return noErrorNoData();
@@ -487,27 +493,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
           period: {
             should_change: false,
           },
-          chapter_ref_ids:
-            form.chapterRefIds !== undefined
-              ? {
-                  should_change: true,
-                  value: fixSelectOutputEntityId(form.chapterRefIds) || [],
-                }
-              : { should_change: false },
-          aspect_ref_ids:
-            form.aspectRefIds !== undefined
-              ? {
-                  should_change: true,
-                  value: fixSelectOutputEntityId(form.aspectRefIds) || [],
-                }
-              : { should_change: false },
-          goal_ref_ids:
-            form.goalRefIds !== undefined
-              ? {
-                  should_change: true,
-                  value: fixSelectOutputEntityId(form.goalRefIds) || [],
-                }
-              : { should_change: false },
+          chapter_ref_ids: lifePlanLinksUpdate(form.chapterRefIds),
+          aspect_ref_ids: lifePlanLinksUpdate(form.aspectRefIds),
+          goal_ref_ids: lifePlanLinksUpdate(form.goalRefIds),
         });
         // Stays on the page: the way the plan is looked at is in its URL.
         return noErrorNoData();
@@ -555,9 +543,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
         // Stays on the page: the way the plan is looked at is in its URL.
         return noErrorNoData();
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -681,6 +666,13 @@ function TimePlanViewContent() {
       .map((a) => [entityLinkRefIdFromWire(a.target), a]),
   );
 
+  // A card on a board opens the activity for its task, when there is one.
+  const cardLinkOf = (it: InboxTask) =>
+    withTimePlanDisplay(
+      `/app/workspace/apps/time-plans/${loaderData.timePlan.ref_id}/${activityByInboxTaskRefId.get(it.ref_id)?.ref_id ?? it.ref_id}`,
+      query,
+    );
+
   const [draggedInboxTaskId, setDraggedInboxTaskId] = useState<
     string | undefined
   >(undefined);
@@ -746,40 +738,25 @@ function TimePlanViewContent() {
     loaderData.activities,
   );
   const targetBigPlansByRefId = new Map<string, BigPlan>(
-    loaderData.targetBigPlans
-      ? loaderData.targetBigPlans.map((bp) => [bp.ref_id, bp])
-      : [],
+    loaderData.targetBigPlans.map((bp) => [bp.ref_id, bp]),
   );
   const bigPlanStatsByRefId = new Map<string, BigPlanStats>(
-    (loaderData.bigPlanStats ?? []).map((stats) => [
-      stats.big_plan_ref_id,
-      stats,
-    ]),
+    loaderData.bigPlanStats.map((stats) => [stats.big_plan_ref_id, stats]),
   );
   const targetTodoTasksByRefId = new Map<string, TodoTask>(
-    loaderData.targetTodoTasks
-      ? loaderData.targetTodoTasks.map((tt) => [tt.ref_id, tt])
-      : [],
+    loaderData.targetTodoTasks.map((tt) => [tt.ref_id, tt]),
   );
   const targetHabitsByRefId = new Map<string, Habit>(
-    loaderData.targetHabits
-      ? loaderData.targetHabits.map((h) => [h.ref_id, h])
-      : [],
+    loaderData.targetHabits.map((h) => [h.ref_id, h]),
   );
   const targetHabitStacksByRefId = new Map<string, HabitStack>(
-    loaderData.targetHabitStacks
-      ? loaderData.targetHabitStacks.map((stack) => [stack.ref_id, stack])
-      : [],
+    loaderData.targetHabitStacks.map((stack) => [stack.ref_id, stack]),
   );
   const targetChoreStacksByRefId = new Map<string, ChoreStack>(
-    loaderData.targetChoreStacks
-      ? loaderData.targetChoreStacks.map((stack) => [stack.ref_id, stack])
-      : [],
+    loaderData.targetChoreStacks.map((stack) => [stack.ref_id, stack]),
   );
   const targetChoresByRefId = new Map<string, Chore>(
-    loaderData.targetChores
-      ? loaderData.targetChores.map((c) => [c.ref_id, c])
-      : [],
+    loaderData.targetChores.map((c) => [c.ref_id, c]),
   );
   const timeEventsByRefId = new Map();
   for (const e of loaderData.calendarEntries?.todo_task_entries ?? []) {
@@ -903,7 +880,7 @@ function TimePlanViewContent() {
     timePlanActivities: loaderData.activities,
     targetInboxTasksByRefId: targetInboxTasksByRefId,
     activityDoneness: loaderData.activityDoneness,
-    completedNontargetInboxTasks: loaderData.completedNontargetInboxTasks ?? [],
+    completedNontargetInboxTasks: loaderData.completedNontargetInboxTasks,
     targetBigPlansByRefId: targetBigPlansByRefId,
     targetHabitsByRefId: targetHabitsByRefId,
     targetChoresByRefId: targetChoresByRefId,
@@ -1044,9 +1021,9 @@ function TimePlanViewContent() {
         />
         <StrataSection
           id="time-plan-notes"
-          items={loaderData.note ? 1 : 0}
+          items={1}
           title="Notes"
-          summary={loaderData.note ? "written" : "none yet"}
+          summary="written"
         >
           <EntityNoteEditor
             initialNote={loaderData.note}
@@ -1469,12 +1446,7 @@ function TimePlanViewContent() {
                             actionableTime={ActionableTime.NOW}
                             allowEisen={e}
                             draggedInboxTaskId={draggedInboxTaskId}
-                            cardLinkResolver={(it) =>
-                              withTimePlanDisplay(
-                                `/app/workspace/apps/time-plans/${loaderData.timePlan.ref_id}/${activityByInboxTaskRefId.get(it.ref_id)?.ref_id ?? it.ref_id}`,
-                                query,
-                              )
-                            }
+                            cardLinkResolver={cardLinkOf}
                           />
                         </Fragment>
                       ))}
@@ -1489,12 +1461,7 @@ function TimePlanViewContent() {
                     moreInfoByRefId={{}}
                     actionableTime={ActionableTime.NOW}
                     emptyParent="inbox task"
-                    cardLinkResolver={(it) =>
-                      withTimePlanDisplay(
-                        `/app/workspace/apps/time-plans/${loaderData.timePlan.ref_id}/${activityByInboxTaskRefId.get(it.ref_id)?.ref_id ?? it.ref_id}`,
-                        query,
-                      )
-                    }
+                    cardLinkResolver={cardLinkOf}
                   />
                 )}
               </>
@@ -1516,12 +1483,7 @@ function TimePlanViewContent() {
                       moreInfoByRefId={{}}
                       actionableTime={ActionableTime.NOW}
                       draggedInboxTaskId={draggedInboxTaskId}
-                      cardLinkResolver={(it) =>
-                        withTimePlanDisplay(
-                          `/app/workspace/apps/time-plans/${loaderData.timePlan.ref_id}/${activityByInboxTaskRefId.get(it.ref_id)?.ref_id ?? it.ref_id}`,
-                          query,
-                        )
-                      }
+                      cardLinkResolver={cardLinkOf}
                     />
                   </DragDropContext>
                 )}
@@ -1533,12 +1495,7 @@ function TimePlanViewContent() {
                     moreInfoByRefId={{}}
                     actionableTime={ActionableTime.NOW}
                     emptyParent="inbox task"
-                    cardLinkResolver={(it) =>
-                      withTimePlanDisplay(
-                        `/app/workspace/apps/time-plans/${loaderData.timePlan.ref_id}/${activityByInboxTaskRefId.get(it.ref_id)?.ref_id ?? it.ref_id}`,
-                        query,
-                      )
-                    }
+                    cardLinkResolver={cardLinkOf}
                   />
                 )}
               </>
@@ -1672,7 +1629,7 @@ function TimePlanViewContent() {
           loaderData.completedNontargetBigPlans.length > 0 && (
             <StrataSection
               id="time-plan-untracked-big-plans"
-              items={loaderData.completedNontargetBigPlans?.length ?? 0}
+              items={loaderData.completedNontargetBigPlans.length}
               title="Completed & Untracked Big Plans"
             >
               <BigPlanStack

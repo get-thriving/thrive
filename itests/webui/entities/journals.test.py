@@ -309,8 +309,9 @@ def test_webui_journal_acl_writer_can_read_and_archive(
 
     click_entity_archive(page, "leaf")
     page.locator("button[id='leaf-entity-archive-confirm']").click()
+    page.wait_for_url(re.compile(r"/app/workspace/apps/journals(/\d+)?$"))
 
-    page.wait_for_url(re.compile(rf"/app/workspace/apps/journals/{journal.ref_id}"))
+    page.goto(f"/app/workspace/apps/journals/{journal.ref_id}")
     page.wait_for_selector("#leaf-panel")
 
     expect(page.locator('input[name="rightNow"]')).to_be_disabled()
@@ -521,8 +522,9 @@ def test_webui_journal_archive(page: Page, create_journal) -> None:
 
     click_entity_archive(page, "leaf")
     page.locator("button[id='leaf-entity-archive-confirm']").click()
+    page.wait_for_url(re.compile(r"/app/workspace/apps/journals(/\d+)?$"))
 
-    page.wait_for_url(re.compile(rf"/app/workspace/apps/journals/{journal.ref_id}"))
+    page.goto(f"/app/workspace/apps/journals/{journal.ref_id}")
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="rightNow"]')).to_be_disabled()
     expect(page.locator("button[id='journal-change-time-config']")).to_be_disabled()

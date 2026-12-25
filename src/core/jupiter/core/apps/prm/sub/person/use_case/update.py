@@ -11,10 +11,10 @@ from jupiter.core.common import schedules
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_due_at_day import RecurringTaskDueAtDay
-from jupiter.core.common.recurring_task_due_at_month import (
-    RecurringTaskDueAtMonth,
+from jupiter.core.common.recurring_task_due_at_month import RecurringTaskDueAtMonth
+from jupiter.core.common.recurring_task_gen_params import (
+    build_gen_params_update,
 )
-from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.scheduling_params import (
     Schedulability,
@@ -23,19 +23,12 @@ from jupiter.core.common.scheduling_params import (
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
 from jupiter.core.common.sub.contacts.sub.contact.root import Contact
 from jupiter.core.common.sub.contacts.sub.link.root import ContactLinkRepository
-from jupiter.core.common.sub.inbox_tasks.collection import (
-    InboxTaskCollection,
-)
 from jupiter.core.common.sub.inbox_tasks.root import (
     InboxTask,
     InboxTaskRepository,
 )
-from jupiter.core.common.sub.inbox_tasks.service.archive import (
-    InboxTaskArchiveService,
-)
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.common.sub.inbox_tasks.service.archive import InboxTaskArchiveService
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -51,9 +44,7 @@ from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.update_action import UpdateAction
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseResultBase,
     use_case_args,
@@ -103,20 +94,16 @@ class PersonUpdateUseCase(
         args: PersonUpdateArgs,
     ) -> PersonUpdateResult:
         """Execute the command's action."""
-        workspace = context.workspace
-
         person = await self.load_entity(uow, context.user.ref_id, Person, args.ref_id)
         # Circles and links live under the person's owning PRM, not the caller's.
         prm = await uow.get_for(PRM).load_by_id(person.parent_ref_id)
         contact_link = await uow.get(ContactLinkRepository).load_optional_for_owner(
             EntityLink.std(NamedEntityTag.PERSON.value, person.ref_id),
         )
-        if contact_link is None or len(contact_link.contacts_ref_ids) == 0:
-            raise InputValidationError("Person does not have a linked contact")
-
-        contact = await uow.get_for(Contact).load_by_id(
-            contact_link.contacts_ref_ids[0]
-        )
+        # A person has its one contact, made with it and kept with it.
+        assert contact_link is not None
+        [contact_ref_id] = contact_link.contacts_ref_ids
+        contact = await uow.get_for(Contact).load_by_id(contact_ref_id)
 
         if args.circle_ref_ids.should_change:
             desired_circle_ref_ids = set(args.circle_ref_ids.just_the_value)
@@ -171,93 +158,17 @@ class PersonUpdateUseCase(
                     await uow.get_for_record(PersonCircleLink).create(link)
 
         # Change the person.
-        catch_up_params: UpdateAction[RecurringTaskGenParams | None]
-        if (
-            args.catch_up_period.should_change
-            or args.catch_up_eisen.should_change
-            or args.catch_up_difficulty.should_change
-            or args.catch_up_actionable_from_day.should_change
-            or args.catch_up_actionable_from_month.should_change
-            or args.catch_up_due_at_day.should_change
-            or args.catch_up_due_at_month
-        ):
-            new_catch_up_period = None
-            if args.catch_up_period.should_change:
-                new_catch_up_period = args.catch_up_period.just_the_value
-            elif person.catch_up_params is not None:
-                new_catch_up_period = person.catch_up_params.period
-
-            if new_catch_up_period is not None:
-                new_catch_up_eisen = Eisen.REGULAR
-                if args.catch_up_eisen.should_change:
-                    new_catch_up_eisen = (
-                        args.catch_up_eisen.just_the_value or Eisen.REGULAR
-                    )
-                elif person.catch_up_params is not None:
-                    new_catch_up_eisen = person.catch_up_params.eisen
-
-                new_catch_up_difficulty = Difficulty.EASY
-                if args.catch_up_difficulty.should_change:
-                    new_catch_up_difficulty = (
-                        args.catch_up_difficulty.just_the_value or Difficulty.EASY
-                    )
-                elif person.catch_up_params is not None:
-                    new_catch_up_difficulty = person.catch_up_params.difficulty
-
-                new_catch_up_actionable_from_day = None
-                if args.catch_up_actionable_from_day.should_change:
-                    new_catch_up_actionable_from_day = (
-                        args.catch_up_actionable_from_day.just_the_value
-                    )
-                elif person.catch_up_params is not None:
-                    new_catch_up_actionable_from_day = (
-                        person.catch_up_params.actionable_from_day
-                    )
-
-                new_catch_up_actionable_from_month = None
-                if args.catch_up_actionable_from_month.should_change:
-                    new_catch_up_actionable_from_month = (
-                        args.catch_up_actionable_from_month.just_the_value
-                    )
-                elif person.catch_up_params is not None:
-                    new_catch_up_actionable_from_month = (
-                        person.catch_up_params.actionable_from_month
-                    )
-
-                new_catch_up_due_at_day = None
-                if args.catch_up_due_at_day.should_change:
-                    new_catch_up_due_at_day = args.catch_up_due_at_day.just_the_value
-                elif person.catch_up_params is not None:
-                    new_catch_up_due_at_day = person.catch_up_params.due_at_day
-
-                new_catch_up_due_at_month = None
-                if args.catch_up_due_at_month.should_change:
-                    new_catch_up_due_at_month = (
-                        args.catch_up_due_at_month.just_the_value
-                    )
-                elif person.catch_up_params is not None:
-                    new_catch_up_due_at_month = person.catch_up_params.due_at_month
-
-                catch_up_params = UpdateAction.change_to(
-                    RecurringTaskGenParams(
-                        period=new_catch_up_period,
-                        eisen=new_catch_up_eisen,
-                        difficulty=new_catch_up_difficulty,
-                        actionable_from_day=new_catch_up_actionable_from_day,
-                        actionable_from_month=new_catch_up_actionable_from_month,
-                        due_at_day=new_catch_up_due_at_day,
-                        due_at_month=new_catch_up_due_at_month,
-                        skip_rule=None,
-                    ),
-                )
-            else:
-                catch_up_params = UpdateAction.change_to(None)
-        else:
-            catch_up_params = UpdateAction.do_nothing()
-
-        await uow.get_for(InboxTaskCollection).load_by_parent(
-            workspace.ref_id,
+        catch_up_params = build_gen_params_update(
+            person.catch_up_params,
+            args.catch_up_period,
+            args.catch_up_eisen,
+            args.catch_up_difficulty,
+            args.catch_up_actionable_from_day,
+            args.catch_up_actionable_from_month,
+            args.catch_up_due_at_day,
+            args.catch_up_due_at_month,
         )
+
         person_catch_up_tasks = await uow.get(
             InboxTaskRepository
         ).find_all_for_owner_created_desc(
@@ -342,7 +253,15 @@ class PersonUpdateUseCase(
         args: PersonUpdateArgs,
         result: PersonUpdateResult,
     ) -> None:
-        """Execute the command's post-mutation work."""
+        """Generate the person's tasks, once the transaction has let go of the database.
+
+        They are generated in the workspace the person sits in, which for a
+        shared one is its owner's and not that of the one asking.
+        """
+        async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+            person = await uow.get_for(Person).load_by_id(args.ref_id)
+            workspace = await self.load_entity_workspace(uow, context.workspace, person)
+
         await GenService(
             self._ports.domain_storage_engine,
             self._concept_registry,
@@ -350,7 +269,7 @@ class PersonUpdateUseCase(
             context.domain_context,
             progress_reporter=progress_reporter,
             user=context.user,
-            workspace=context.workspace,
+            workspace=workspace,
             gen_even_if_not_modified=False,
             today=self._time_provider.get_current_date(),
             gen_targets=[SyncTarget.PERSONS],

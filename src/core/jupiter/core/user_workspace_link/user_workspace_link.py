@@ -41,3 +41,7 @@ class UserWorkspaceLinkRepository(RootEntityRepository[UserWorkspaceLink], abc.A
     @abc.abstractmethod
     async def load_by_user(self, user_ref_id: EntityId) -> UserWorkspaceLink:
         """Load the user workspace link for a particular user."""
+
+    @abc.abstractmethod
+    async def load_by_workspace(self, workspace_ref_id: EntityId) -> UserWorkspaceLink:
+        """Load the user workspace link for a particular workspace."""

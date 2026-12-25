@@ -9,12 +9,13 @@ from jupiter.core.apps.docs.sub.dir.root import Dir
 from jupiter.core.apps.docs.sub.doc.idempotency_key import DocIdempotencyKey
 from jupiter.core.apps.docs.sub.doc.name import DocName
 from jupiter.core.apps.docs.sub.doc.root import Doc, DocRepository
+from jupiter.core.common.sub.access.sub.status.service.owner_user_ref_ids_for_entities import (
+    OwnerUserRefIdsForEntitiesService,
+)
 from jupiter.core.common.sub.notes.collection import NoteCollection
 from jupiter.core.common.sub.notes.content_block import OneOfNoteContentBlock
 from jupiter.core.common.sub.notes.root import Note, NoteRepository
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterCreateCrownEntityArgs,
     JupiterCreateCrownEntityUseCase,
@@ -69,8 +70,13 @@ class DocCreateUseCase(JupiterCreateCrownEntityUseCase[DocCreateArgs, DocCreateR
         )
 
         # Docs belong with the directory they sit in, so a writer on a shared
-        # directory files the doc in the directory owner's workspace.
+        # directory files the doc in the directory owner's workspace, and the
+        # doc is the directory owner's. See ADR 0011.
         owner_workspace_ref_id = await self.find_entity_workspace(uow, parent_dir)
+        owners = await OwnerUserRefIdsForEntitiesService().do_it(
+            uow, [EntityLink.std(NamedEntityTag.DIR.value, parent_dir.ref_id)]
+        )
+        owner_ref_id = owners.get(parent_dir.ref_id, context.user.ref_id)
         doc_collection = await uow.get_for(DocCollection).load_by_parent(
             owner_workspace_ref_id
         )
@@ -90,7 +96,7 @@ class DocCreateUseCase(JupiterCreateCrownEntityUseCase[DocCreateArgs, DocCreateR
         if newly_created:
             await progress_reporter.mark_created(doc)
             await self.grant_access_after_create(
-                context.domain_context, uow, context.user.ref_id, doc
+                context.domain_context, uow, owner_ref_id, doc
             )
             await ReplicateDirHierarchyRightsService().replicate_for_entity(
                 context.domain_context, uow, doc

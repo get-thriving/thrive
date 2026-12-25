@@ -84,7 +84,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   ]);
 
   return {
-    scheduleStreams: summaryResponse.schedule_streams!,
+    scheduleStreams: summaryResponse.schedule_streams ?? [],
     entries: response.entries,
     additionalTimezones: settingsResponse.additional_timezones,
   };
@@ -206,7 +206,7 @@ export default function CalendarSettings() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="scheduleStreamRefId">Schedule Streams</InputLabel>
+          <InputLabel id="scheduleStreamRefIds">Schedule Streams</InputLabel>
           <ScheduleStreamMultiSelect
             labelId="scheduleStreamRefIds"
             label="Schedule Streams"
@@ -320,7 +320,7 @@ export const ErrorBoundary = makeBranchErrorBoundary(
   ParamsSchema,
   {
     error: () =>
-      `There was an error creating the event in day! Please try again!`,
+      `There was an error loading the calendar settings! Please try again!`,
   },
 );
 

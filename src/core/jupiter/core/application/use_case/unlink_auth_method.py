@@ -1,5 +1,7 @@
 """Use case for removing a way of signing in from the user's account."""
 
+from typing import assert_never
+
 from jupiter.core.auth.auth_method import UserAuthMethod
 from jupiter.core.auth.service.auth_link_errors import (
     AuthMethodNotLinkedError,
@@ -76,3 +78,5 @@ class UnlinkAuthMethodUseCase(
                     self._ports.apple_oauth_client
                 ).revoke_apple_refresh_token(uow, ctx, user)
                 await uow.get_for(AuthApple).remove_by_parent(ctx, user.ref_id)
+            case _:
+                assert_never(args.auth_method)

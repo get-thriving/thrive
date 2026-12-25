@@ -90,9 +90,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
         await apiClient.admin.promoteToAdmin({ ref_id: id });
         return redirect(`/app/workspace/admin/users/${id}`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -132,20 +129,18 @@ export default function AdminUser() {
       <SectionCard
         title="User"
         actions={
-          canRemove || canPromote ? (
+          // A user one can remove is a standard one, whom one can also make an
+          // admin: an admin has nothing to offer.
+          canPromote ? (
             <SectionActions
               id={`admin-user-${summary.ref_id}-actions`}
               topLevelInfo={topLevelInfo}
               inputsEnabled={inputsEnabled}
               actions={[
-                ...(canPromote
-                  ? [
-                      ButtonSingle({
-                        text: "Make admin",
-                        onClick: () => setConfirmPromote(true),
-                      }),
-                    ]
-                  : []),
+                ButtonSingle({
+                  text: "Make admin",
+                  onClick: () => setConfirmPromote(true),
+                }),
                 ...(canRemove
                   ? [
                       ButtonSingle({

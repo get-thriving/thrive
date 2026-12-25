@@ -32,7 +32,9 @@ export function ScheduleStreamMultiSelect(
           {selected.map((value) => (
             <Chip
               key={value}
-              label={allScheduleStreamsByRefId.get(value)!.name}
+              label={
+                allScheduleStreamsByRefId.get(value)?.name ?? "Unknown stream"
+              }
             />
           ))}
         </Box>

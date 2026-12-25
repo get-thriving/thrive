@@ -68,6 +68,7 @@ import { handleActionApiError } from "@jupiter/core/infra/errors.server";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import type { NativeSignInCode } from "@jupiter/core/auth/component/lifecycle-oauth-provider-buttons";
 
 import { useOAuthProviderButtonProps } from "~/logic/native-sign-in";
 
@@ -290,9 +291,6 @@ export async function action({ request }: ActionFunctionArgs) {
 
         return redirectDocument(`/app/lifecycle/init/local/create-user`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -341,20 +339,14 @@ export default function Account() {
     ? [UserAuthMethod.LOCAL, UserAuthMethod.GOOGLE, UserAuthMethod.APPLE]
     : [UserAuthMethod.LOCAL];
 
-  async function linkNatively(method: UserAuthMethod) {
-    if (nativeSignIn === undefined) {
-      return;
-    }
-
+  async function linkNatively(
+    method: UserAuthMethod,
+    signIn: () => Promise<NativeSignInCode | null>,
+  ) {
     setNativeError(null);
 
     try {
-      const signedIn =
-        method === UserAuthMethod.GOOGLE
-          ? await nativeSignIn.signInWithGoogle()
-          : nativeSignIn.signInWithApple === null
-            ? null
-            : await nativeSignIn.signInWithApple();
+      const signedIn = await signIn();
       if (signedIn !== null) {
         submit(
           signedIn.userJson === null
@@ -366,6 +358,18 @@ export default function Account() {
     } catch (err) {
       console.error(`Native ${method} link failed`, err);
       setNativeError("Could not link. Please try again.");
+    }
+  }
+
+  // The mobile app's own sign in for a method, when it has one.
+  function nativeSignInFor(method: UserAuthMethod) {
+    switch (method) {
+      case UserAuthMethod.GOOGLE:
+        return nativeSignIn?.signInWithGoogle ?? null;
+      case UserAuthMethod.APPLE:
+        return nativeSignIn?.signInWithApple ?? null;
+      default:
+        return null;
     }
   }
 
@@ -426,8 +430,11 @@ export default function Account() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="emailAddress">Your Email Address</InputLabel>
+          <InputLabel htmlFor="emailAddress-input" id="emailAddress">
+            Your Email Address
+          </InputLabel>
           <OutlinedInput
+            id="emailAddress-input"
             type="email"
             autoComplete="email"
             label="Your Email Address"
@@ -479,6 +486,7 @@ export default function Account() {
         {methods.map((method) => {
           const isLinked = linked.includes(method);
           const linkPath = LINK_PATHS[method];
+          const nativeSignInWith = nativeSignInFor(method);
           return (
             <Stack
               key={method}
@@ -521,12 +529,11 @@ export default function Account() {
               ) : linkPath !== undefined &&
                 canLinkProviders &&
                 nativeSignIn !== undefined ? (
-                (method === UserAuthMethod.GOOGLE ||
-                  nativeSignIn.signInWithApple !== null) && (
+                nativeSignInWith !== null && (
                   <Button
                     type="button"
                     disabled={!inputsEnabled}
-                    onClick={() => linkNatively(method)}
+                    onClick={() => linkNatively(method, nativeSignInWith)}
                   >
                     Link
                   </Button>

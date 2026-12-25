@@ -11,6 +11,7 @@ from jupiter.framework.base.mutation_id import MutationId
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.base.trace_id import TraceId
 from jupiter.framework.context import DomainContext
+from jupiter.framework.update_action import UpdateAction
 
 
 def _ctx() -> DomainContext:
@@ -82,3 +83,24 @@ def test_pick_duplicate_accepts_small_name_typo() -> None:
     )
     assert picked is not None
     assert picked.ref_id == existing.ref_id
+
+
+def test_pick_duplicate_passes_over_a_place_with_no_gps() -> None:
+    """It can't be said to be near."""
+    unplaced = _location("Paris Office", 48.8566, 2.3522, "10")
+    unplaced = unplaced.update(
+        ctx=_ctx(),
+        name=UpdateAction.do_nothing(),
+        is_key=UpdateAction.do_nothing(),
+        address_line=UpdateAction.do_nothing(),
+        country=UpdateAction.do_nothing(),
+        gps=UpdateAction.change_to(None),
+    )
+
+    picked = LocationCreateService()._pick_duplicate(
+        [unplaced],
+        LocationName("Paris Office"),
+        GpsCoordinates(latitude=48.8566, longitude=2.3522),
+    )
+
+    assert picked is None

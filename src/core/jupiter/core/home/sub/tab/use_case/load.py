@@ -62,7 +62,9 @@ class HomeTabLoadUseCase(
 
         widgets = await uow.get_for(HomeWidget).find_all(
             parent_ref_id=tab.ref_id,
-            allow_archived=True,
+            # A live tab shows its live widgets; an archived one, the widgets
+            # archived along with it.
+            allow_archived=tab.archived,
         )
 
         return HomeTabLoadResult(tab=tab, widgets=list(widgets))

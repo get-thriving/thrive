@@ -10,6 +10,9 @@ from jupiter.framework.errors import InputValidationError, MultiInputValidationE
 from jupiter.framework.realm.realm import CliRealm, DatabaseRealm, Realm, WebRealm
 from jupiter.framework.realm.standard import ModuleExplorerRealmCodecRegistry
 
+# A password the sign-up form accepts, made up for the test.
+_PASSWORD = "a-long-password"  # nosec B105
+
 
 @pytest.fixture(scope="module")
 def realm_codec_registry() -> ModuleExplorerRealmCodecRegistry:
@@ -61,7 +64,14 @@ def test_no_one_signs_up_with_an_address_that_cannot_exist(
             {
                 "user_email_address": "k@k.k",
                 "user_name": "Kay",
-                "auth_password": "a-long-password",
-                "auth_password_repeat": "a-long-password",
+                "auth_password": _PASSWORD,
+                "auth_password_repeat": _PASSWORD,
             }
         )
+
+
+def test_is_ordered_by_its_text() -> None:
+    """And is compared only with its own kind."""
+    assert EmailAddress("a@example.com") < EmailAddress("b@example.com")
+    with pytest.raises(Exception, match="Cannot compare"):
+        assert EmailAddress("a@example.com") < "b@example.com"

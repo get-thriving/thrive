@@ -1,9 +1,7 @@
 """A use case for regenerating tasks associated with chores."""
 
 from jupiter.core.apps.chores.root import Chore
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -14,9 +12,7 @@ from jupiter.core.sync_target import SyncTarget
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import use_case_args
 
 
@@ -48,7 +44,15 @@ class ChoreRegenUseCase(JupiterUpdateCrownEntityUseCase[ChoreRegenArgs, None]):
         args: ChoreRegenArgs,
         result: None,
     ) -> None:
-        """Execute the command's post-mutation work."""
+        """Generate the chore's tasks again, once the transaction has let go of the database.
+
+        They are generated in the workspace the chore sits in, which for a
+        shared one is its owner's and not that of the one asking.
+        """
+        async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+            chore = await uow.get_for(Chore).load_by_id(args.ref_id)
+            workspace = await self.load_entity_workspace(uow, context.workspace, chore)
+
         await GenService(
             self._ports.domain_storage_engine,
             self._concept_registry,
@@ -56,7 +60,7 @@ class ChoreRegenUseCase(JupiterUpdateCrownEntityUseCase[ChoreRegenArgs, None]):
             ctx=context.domain_context,
             progress_reporter=progress_reporter,
             user=context.user,
-            workspace=context.workspace,
+            workspace=workspace,
             gen_even_if_not_modified=True,
             today=self._time_provider.get_current_date(),
             gen_targets=[SyncTarget.CHORES],

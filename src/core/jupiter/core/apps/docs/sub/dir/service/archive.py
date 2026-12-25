@@ -4,12 +4,10 @@ from jupiter.core.apps.docs.sub.dir.root import Dir
 from jupiter.core.apps.docs.sub.doc.root import DocRepository
 from jupiter.core.apps.docs.sub.doc.service.archive import DocArchiveService
 from jupiter.core.archival_reason import JupiterArchivalReason
-from jupiter.core.common.sub.tags.sub.link.service.archive import TagLinkArchiveService
-from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.context import DomainContext
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
+from jupiter.framework.utils.generic_crown_archiver import generic_crown_archiver
 
 
 class DirArchiveService:
@@ -54,14 +52,7 @@ class DirArchiveService:
         for doc in docs:
             await doc_archive.do_it(ctx, uow, progress_reporter, doc, archival_reason)
 
-        dir_entity = dir_entity.mark_archived(ctx, archival_reason)
-        await uow.get_for(Dir).save(dir_entity)
-        await progress_reporter.mark_updated(dir_entity)
-
-        tag_link_archive_service = TagLinkArchiveService()
-        await tag_link_archive_service.archive_for_entity(
-            ctx,
-            uow,
-            EntityLink.std(NamedEntityTag.DIR.value, dir_entity.ref_id),
-            archival_reason,
+        # Its tag link and publishing go with it.
+        await generic_crown_archiver(
+            ctx, uow, progress_reporter, Dir, dir_entity.ref_id, archival_reason
         )

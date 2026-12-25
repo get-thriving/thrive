@@ -129,11 +129,15 @@ export default function NewMilestone() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
           <OutlinedInput
+            id="name-input"
             label="Name"
             name="name"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             type="text"
             placeholder="Milestone name"
           />
@@ -153,12 +157,12 @@ export default function NewMilestone() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="date" shrink margin="dense">
+          <InputLabel htmlFor="date-input" id="date" shrink margin="dense">
             Date
           </InputLabel>
           <DateInputWithSuggestions
             name="date"
-            label="date"
+            label="Date"
             inputsEnabled={inputsEnabled}
             defaultValue={topLevelInfo.today}
             suggestedDates={getSuggestedDatesForBigPlanMilestoneDate(

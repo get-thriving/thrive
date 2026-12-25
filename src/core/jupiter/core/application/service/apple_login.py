@@ -31,9 +31,7 @@ from jupiter.core.licensing.service.set_up_user_licensing import (
 )
 from jupiter.core.machine_access.domain import MachineAccessDomain
 from jupiter.core.users.root import User, UserAlreadyExistsButIsArchivedError
-from jupiter.core.users.service.decide_new_user_role import (
-    DecideNewUserRoleService,
-)
+from jupiter.core.users.service.decide_new_user_role import DecideNewUserRoleService
 from jupiter.core.users.sub.web_ui_settings.root import WebUiSettings
 from jupiter.core.utils.feature_flag_controls import infer_feature_flag_controls
 from jupiter.framework.auth.auth_token_ext import AuthTokenExt
@@ -105,17 +103,17 @@ class AppleLoginService:
                 user = await uow.get_for(User).load_by_id(
                     auth_apple.user.ref_id, allow_archived=True
                 )
+                # A closed account is refused before anything of it changes.
+                if user.archived:
+                    raise UserAlreadyExistsButIsArchivedError(
+                        "This account was previously closed and cannot be used to sign in again."
+                    )
                 if apple_user_info.encrypted_refresh_token is not None:
                     auth_apple = auth_apple.update_refresh_token(
                         context.domain_context,
                         apple_user_info.encrypted_refresh_token,
                     )
                     await uow.get_for(AuthApple).save(auth_apple)
-
-        if user.archived:
-            raise UserAlreadyExistsButIsArchivedError(
-                "This account was previously closed and cannot be used to sign in again."
-            )
 
         if is_new_user and not user.verified:
             await CreateEmailVerificationAttemptService(

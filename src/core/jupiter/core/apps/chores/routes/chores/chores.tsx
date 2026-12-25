@@ -64,6 +64,7 @@ import { PeriodTag } from "#/core/common/component/period-tag";
 import { AspectTag } from "#/core/apps/life_plan/sub/aspects/component/tag";
 import {
   computeAspectHierarchicalNameFromRoot,
+  withForeignAspects,
   sortAspectsByTreeOrder,
 } from "#/core/apps/life_plan/sub/aspects/root";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
@@ -72,7 +73,10 @@ import { IsKeyTag } from "#/core/common/component/is-key-tag";
 import { IsSuspendedTag } from "#/core/common/component/is-suspended-tag";
 import { GoalTag } from "#/core/apps/life_plan/sub/goals/components/tag";
 import { ChapterTag } from "#/core/apps/life_plan/sub/chapters/components/tag";
-import { sortGoalsNaturally } from "#/core/apps/life_plan/sub/goals/root";
+import {
+  computeGoalHierarchicalNameFromRoot,
+  sortGoalsNaturally,
+} from "#/core/apps/life_plan/sub/goals/root";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import { periodName } from "#/core/common/recurring-task-period";
 import { TagTag } from "#/core/common/sub/tags/component/tag-tag";
@@ -83,6 +87,7 @@ import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader
 import { basicShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
+import { passesFilter } from "#/core/infra/section-filters";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 import { strataTrunkLabel } from "#/core/infra/strata/strata-trunk-label";
 
@@ -213,36 +218,14 @@ export default function Chores() {
       inboxTaskFindEntryToParent(entry);
   }
 
-  function handleCardMarkDone(it: InboxTask) {
+  function markCard(it: InboxTask, status: InboxTaskStatus) {
     setOptimisticUpdates((old) => ({
       ...old,
-      [it.ref_id]: {
-        status: InboxTaskStatus.DONE,
-        eisen: old[it.ref_id]?.eisen ?? it.eisen,
-      },
+      [it.ref_id]: { status, eisen: old[it.ref_id]?.eisen ?? it.eisen },
     }));
     setTimeout(() => {
       kanbanBoardMoveFetcher.submit(
-        { id: it.ref_id, status: InboxTaskStatus.DONE },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    }, 0);
-  }
-
-  function handleCardMarkNotDone(it: InboxTask) {
-    setOptimisticUpdates((old) => ({
-      ...old,
-      [it.ref_id]: {
-        status: InboxTaskStatus.NOT_DONE,
-        eisen: old[it.ref_id]?.eisen ?? it.eisen,
-      },
-    }));
-    setTimeout(() => {
-      kanbanBoardMoveFetcher.submit(
-        { id: it.ref_id, status: InboxTaskStatus.NOT_DONE },
+        { id: it.ref_id, status },
         {
           method: "post",
           action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
@@ -261,8 +244,8 @@ export default function Chores() {
       choreInboxTasks: sortedChoreInboxTasks,
       choreEntriesByRefId,
       optimisticUpdates,
-      onCardMarkDone: handleCardMarkDone,
-      onCardMarkNotDone: handleCardMarkNotDone,
+      onCardMarkDone: (it) => markCard(it, InboxTaskStatus.DONE),
+      onCardMarkNotDone: (it) => markCard(it, InboxTaskStatus.NOT_DONE),
     },
     geometry: {
       row: 0,
@@ -275,42 +258,17 @@ export default function Chores() {
     (loaderData.chores as Array<ChoreFindResultEntry>).map((e) => e.chore),
   ).filter((chore) => {
     const entry = entriesByRefId.get(chore.ref_id);
-    const tagsOk =
-      selectedTagsRefId.length === 0 ||
-      entry?.tags?.some((tag: Tag) => selectedTagsRefId.includes(tag.ref_id));
-    const contactsOk =
-      selectedContactsRefId.length === 0 ||
-      entry?.contacts?.some((contact: Contact) =>
-        selectedContactsRefId.includes(contact.ref_id),
-      );
-    return tagsOk && contactsOk;
+    return (
+      passesFilter(selectedTagsRefId, entry?.tags) &&
+      passesFilter(selectedContactsRefId, entry?.contacts)
+    );
   });
 
-  // Shared chores may reference aspects from another workspace. Include
-  // those for grouping/display, detached from foreign parent chains.
-  const viewerAspects = loaderData.allAspects || [];
-  const viewerAspectRefIds = new Set(viewerAspects.map((a) => a.ref_id));
-  const foreignAspects: AspectSummary[] = [];
-  const seenForeignAspectRefIds = new Set<string>();
-  for (const entry of loaderData.chores as Array<ChoreFindResultEntry>) {
-    const aspect = entry.aspect;
-    if (
-      aspect === undefined ||
-      aspect === null ||
-      viewerAspectRefIds.has(aspect.ref_id) ||
-      seenForeignAspectRefIds.has(aspect.ref_id)
-    ) {
-      continue;
-    }
-    seenForeignAspectRefIds.add(aspect.ref_id);
-    foreignAspects.push({
-      ref_id: aspect.ref_id,
-      parent_aspect_ref_id: null,
-      name: aspect.name,
-      order_of_child_aspects: [],
-    });
-  }
-  const aspectsForGrouping = [...viewerAspects, ...foreignAspects];
+  // Shared chores may be under aspects of another workspace.
+  const aspectsForGrouping = withForeignAspects(
+    loaderData.allAspects || [],
+    loaderData.chores.map((entry) => entry.aspect),
+  );
   const sortedAspects = sortAspectsByTreeOrder(aspectsForGrouping);
   const allAspectsByRefId = new Map(
     aspectsForGrouping.map((p) => [p.ref_id, p]),
@@ -320,6 +278,18 @@ export default function Chores() {
   const allGoalsByRefId = new Map(
     loaderData.allGoals?.map((g) => [g.ref_id, g]),
   );
+
+  const groupedChoresProps = {
+    grouping: selectedGrouping,
+    chores: sortedChores,
+    showEmptyGroups: selectedGroupVisibility === GroupVisibility.SHOW_ALL,
+    sortedAspects,
+    allAspectsByRefId,
+    sortedGoals,
+    allGoalsByRefId,
+    entriesByRefId,
+    topLevelInfo,
+  };
 
   return (
     <EntityPanel
@@ -441,62 +411,12 @@ export default function Chores() {
                 />
               )}
 
-              {selectedGrouping === Grouping.FLAT &&
-                selectedPeriodBreakdown === PeriodBreakdown.BY_PERIOD && (
-                  <ChoresByPeriodsStack
-                    chores={sortedChores}
-                    renderStack={(subset) => (
-                      <ChoresFlatStack
-                        chores={subset}
-                        entriesByRefId={entriesByRefId}
-                        topLevelInfo={topLevelInfo}
-                        showPeriodTag={false}
-                      />
-                    )}
-                  />
-                )}
-
-              {selectedGrouping === Grouping.FLAT &&
-                selectedPeriodBreakdown !== PeriodBreakdown.BY_PERIOD && (
-                  <ChoresFlatStack
-                    chores={sortedChores}
-                    entriesByRefId={entriesByRefId}
-                    topLevelInfo={topLevelInfo}
-                    showPeriodTag={true}
-                  />
-                )}
-
-              {selectedGrouping === Grouping.BY_ASPECT && (
-                <ChoresByAspectStack
-                  chores={sortedChores}
-                  isBigScreen={isBigScreen}
-                  selectedPeriodBreakdown={selectedPeriodBreakdown}
-                  showEmptyGroups={
-                    selectedGroupVisibility === GroupVisibility.SHOW_ALL
-                  }
-                  sortedAspects={sortedAspects}
-                  allAspectsByRefId={allAspectsByRefId}
-                  entriesByRefId={entriesByRefId}
-                  topLevelInfo={topLevelInfo}
-                />
-              )}
-
-              {selectedGrouping === Grouping.BY_ASPECT_AND_GOAL && (
-                <ChoresByAspectAndGoalStack
-                  chores={sortedChores}
-                  isBigScreen={isBigScreen}
-                  selectedPeriodBreakdown={selectedPeriodBreakdown}
-                  showEmptyGroups={
-                    selectedGroupVisibility === GroupVisibility.SHOW_ALL
-                  }
-                  sortedAspects={sortedAspects}
-                  allAspectsByRefId={allAspectsByRefId}
-                  sortedGoals={sortedGoals}
-                  allGoalsByRefId={allGoalsByRefId}
-                  entriesByRefId={entriesByRefId}
-                  topLevelInfo={topLevelInfo}
-                />
-              )}
+              <GroupedChores
+                {...groupedChoresProps}
+                byPeriods={
+                  selectedPeriodBreakdown === PeriodBreakdown.BY_PERIOD
+                }
+              />
             </Box>
 
             <Box
@@ -538,46 +458,7 @@ export default function Chores() {
                   />
                 )}
 
-                {selectedGrouping === Grouping.FLAT && (
-                  <ChoresFlatStack
-                    chores={sortedChores}
-                    entriesByRefId={entriesByRefId}
-                    topLevelInfo={topLevelInfo}
-                    showPeriodTag={true}
-                  />
-                )}
-
-                {selectedGrouping === Grouping.BY_ASPECT && (
-                  <ChoresByAspectStack
-                    chores={sortedChores}
-                    isBigScreen={isBigScreen}
-                    selectedPeriodBreakdown={selectedPeriodBreakdown}
-                    showEmptyGroups={
-                      selectedGroupVisibility === GroupVisibility.SHOW_ALL
-                    }
-                    sortedAspects={sortedAspects}
-                    allAspectsByRefId={allAspectsByRefId}
-                    entriesByRefId={entriesByRefId}
-                    topLevelInfo={topLevelInfo}
-                  />
-                )}
-
-                {selectedGrouping === Grouping.BY_ASPECT_AND_GOAL && (
-                  <ChoresByAspectAndGoalStack
-                    chores={sortedChores}
-                    isBigScreen={isBigScreen}
-                    selectedPeriodBreakdown={selectedPeriodBreakdown}
-                    showEmptyGroups={
-                      selectedGroupVisibility === GroupVisibility.SHOW_ALL
-                    }
-                    sortedAspects={sortedAspects}
-                    allAspectsByRefId={allAspectsByRefId}
-                    sortedGoals={sortedGoals}
-                    allGoalsByRefId={allGoalsByRefId}
-                    entriesByRefId={entriesByRefId}
-                    topLevelInfo={topLevelInfo}
-                  />
-                )}
+                <GroupedChores {...groupedChoresProps} byPeriods={false} />
               </>
             )}
 
@@ -661,31 +542,6 @@ function ChoreRow(props: ChoreRowProps) {
       </EntityLink>
     </EntityCard>
   );
-}
-
-function fullGoalName(
-  goal: GoalSummary,
-  goalsByRefId: Map<string, GoalSummary>,
-): string {
-  const visited = new Set<string>();
-  const parts: string[] = [String(goal.name)];
-
-  let current: GoalSummary | undefined = goal;
-  while (current?.parent_goal_ref_id) {
-    const parentRefId = String(current.parent_goal_ref_id);
-    if (visited.has(parentRefId)) {
-      break;
-    }
-    visited.add(parentRefId);
-    const parent = goalsByRefId.get(parentRefId);
-    if (!parent) {
-      break;
-    }
-    parts.unshift(String(parent.name));
-    current = parent;
-  }
-
-  return parts.join(" / ");
 }
 
 interface ChoresFlatStackProps {
@@ -837,82 +693,10 @@ function groupChoresIntoStackBlocks(
   return blocks;
 }
 
-interface ChoresByAspectStackProps {
+interface GroupedChoresProps {
+  grouping: Grouping;
   chores: Array<ChoreFindResultEntry["chore"]>;
-  isBigScreen: boolean;
-  selectedPeriodBreakdown: PeriodBreakdown;
-  showEmptyGroups: boolean;
-  sortedAspects: Array<AspectSummary>;
-  allAspectsByRefId: Map<string, AspectSummary>;
-  entriesByRefId: Map<string, ChoreFindResultEntry>;
-  topLevelInfo: React.ContextType<typeof TopLevelInfoContext>;
-}
-
-function ChoresByAspectStack(props: ChoresByAspectStackProps) {
-  const showPeriodTag =
-    props.selectedPeriodBreakdown !== PeriodBreakdown.BY_PERIOD;
-  const shouldShowByPeriods =
-    props.isBigScreen &&
-    props.selectedPeriodBreakdown === PeriodBreakdown.BY_PERIOD;
-
-  return (
-    <>
-      {props.sortedAspects.map((aspect) => {
-        const aspectChores = props.chores.filter(
-          (c) => c.aspect_ref_id === aspect.ref_id,
-        );
-        if (aspectChores.length === 0 && !props.showEmptyGroups) {
-          return null;
-        }
-
-        const fullAspectName = computeAspectHierarchicalNameFromRoot(
-          aspect,
-          props.allAspectsByRefId,
-        );
-
-        return (
-          <Fragment key={`aspect-${aspect.ref_id}`}>
-            <StandardDivider title={fullAspectName} size="large" />
-
-            {aspectChores.length === 0 && <EmptyChoresHint />}
-
-            {aspectChores.length > 0 && shouldShowByPeriods && (
-              <ChoresByPeriodsStack
-                chores={aspectChores}
-                renderStack={(subset) => (
-                  <ChoresFlatStack
-                    chores={subset}
-                    entriesByRefId={props.entriesByRefId}
-                    topLevelInfo={props.topLevelInfo}
-                    showAspectTag={false}
-                    showGoalTag={true}
-                    showPeriodTag={false}
-                  />
-                )}
-              />
-            )}
-
-            {aspectChores.length > 0 && !shouldShowByPeriods && (
-              <ChoresFlatStack
-                chores={aspectChores}
-                entriesByRefId={props.entriesByRefId}
-                topLevelInfo={props.topLevelInfo}
-                showAspectTag={false}
-                showGoalTag={true}
-                showPeriodTag={showPeriodTag}
-              />
-            )}
-          </Fragment>
-        );
-      })}
-    </>
-  );
-}
-
-interface ChoresByAspectAndGoalStackProps {
-  chores: Array<ChoreFindResultEntry["chore"]>;
-  isBigScreen: boolean;
-  selectedPeriodBreakdown: PeriodBreakdown;
+  byPeriods: boolean;
   showEmptyGroups: boolean;
   sortedAspects: Array<AspectSummary>;
   allAspectsByRefId: Map<string, AspectSummary>;
@@ -922,18 +706,105 @@ interface ChoresByAspectAndGoalStackProps {
   topLevelInfo: React.ContextType<typeof TopLevelInfoContext>;
 }
 
-function ChoresByAspectAndGoalStack(props: ChoresByAspectAndGoalStackProps) {
-  const showPeriodTag =
-    props.selectedPeriodBreakdown !== PeriodBreakdown.BY_PERIOD;
-  const shouldShowByPeriods =
-    props.isBigScreen &&
-    props.selectedPeriodBreakdown === PeriodBreakdown.BY_PERIOD;
+function GroupedChores(props: GroupedChoresProps) {
+  switch (props.grouping) {
+    case Grouping.FLAT:
+      return (
+        <ChoresList
+          chores={props.chores}
+          byPeriods={props.byPeriods}
+          entriesByRefId={props.entriesByRefId}
+          topLevelInfo={props.topLevelInfo}
+          showAspectTag
+          showGoalTag
+        />
+      );
+    case Grouping.BY_ASPECT:
+      return <ChoresByAspectStack {...props} />;
+    case Grouping.BY_ASPECT_AND_GOAL:
+      return <ChoresByAspectAndGoalStack {...props} />;
+  }
+}
 
+// Some chores, in a column for each period or in one list with their periods.
+function ChoresList(props: {
+  chores: Array<ChoreFindResultEntry["chore"]>;
+  byPeriods: boolean;
+  entriesByRefId: Map<string, ChoreFindResultEntry>;
+  topLevelInfo: React.ContextType<typeof TopLevelInfoContext>;
+  showAspectTag: boolean;
+  showGoalTag: boolean;
+}) {
+  const stack = (
+    chores: Array<ChoreFindResultEntry["chore"]>,
+    showPeriodTag: boolean,
+  ) => (
+    <ChoresFlatStack
+      chores={chores}
+      entriesByRefId={props.entriesByRefId}
+      topLevelInfo={props.topLevelInfo}
+      showAspectTag={props.showAspectTag}
+      showGoalTag={props.showGoalTag}
+      showPeriodTag={showPeriodTag}
+    />
+  );
+
+  if (props.byPeriods) {
+    return (
+      <ChoresByPeriodsStack
+        chores={props.chores}
+        renderStack={(subset) => stack(subset, false)}
+      />
+    );
+  }
+  return stack(props.chores, true);
+}
+
+function ChoresByAspectStack(props: GroupedChoresProps) {
   return (
     <>
       {props.sortedAspects.map((aspect) => {
         const aspectChores = props.chores.filter(
-          (c) => c.aspect_ref_id === aspect.ref_id,
+          (h) => h.aspect_ref_id === aspect.ref_id,
+        );
+        if (aspectChores.length === 0 && !props.showEmptyGroups) {
+          return null;
+        }
+
+        return (
+          <Fragment key={`aspect-${aspect.ref_id}`}>
+            <StandardDivider
+              title={computeAspectHierarchicalNameFromRoot(
+                aspect,
+                props.allAspectsByRefId,
+              )}
+              size="large"
+            />
+            {aspectChores.length === 0 ? (
+              <EmptyChoresHint />
+            ) : (
+              <ChoresList
+                chores={aspectChores}
+                byPeriods={props.byPeriods}
+                entriesByRefId={props.entriesByRefId}
+                topLevelInfo={props.topLevelInfo}
+                showAspectTag={false}
+                showGoalTag
+              />
+            )}
+          </Fragment>
+        );
+      })}
+    </>
+  );
+}
+
+function ChoresByAspectAndGoalStack(props: GroupedChoresProps) {
+  return (
+    <>
+      {props.sortedAspects.map((aspect) => {
+        const aspectChores = props.chores.filter(
+          (h) => h.aspect_ref_id === aspect.ref_id,
         );
         if (aspectChores.length === 0 && !props.showEmptyGroups) {
           return null;
@@ -972,47 +843,33 @@ function ChoresByAspectAndGoalStack(props: ChoresByAspectAndGoalStackProps) {
             (g) => props.showEmptyGroups || choresByGoalRefId.has(g.ref_id),
           );
 
+        const list = (chores: typeof aspectChores) => (
+          <ChoresList
+            chores={chores}
+            byPeriods={props.byPeriods}
+            entriesByRefId={props.entriesByRefId}
+            topLevelInfo={props.topLevelInfo}
+            showAspectTag={false}
+            showGoalTag={false}
+          />
+        );
+
         return (
           <Fragment key={`aspect-${aspect.ref_id}`}>
             <StandardDivider title={fullAspectName} size="large" />
 
             {aspectGoals.map((goal) => {
               const goalChores = choresByGoalRefId.get(goal.ref_id) ?? [];
-              if (goalChores.length === 0 && !props.showEmptyGroups) {
-                return null;
-              }
-
               return (
                 <Fragment key={`aspect-${aspect.ref_id}-goal-${goal.ref_id}`}>
                   <StandardDivider
-                    title={`🎯 ${fullGoalName(goal, props.allGoalsByRefId)}`}
+                    title={`🎯 ${computeGoalHierarchicalNameFromRoot(goal, props.allGoalsByRefId)}`}
                     size="medium"
                   />
-                  {goalChores.length === 0 && <EmptyChoresHint />}
-                  {goalChores.length > 0 && shouldShowByPeriods && (
-                    <ChoresByPeriodsStack
-                      chores={goalChores}
-                      renderStack={(subset) => (
-                        <ChoresFlatStack
-                          chores={subset}
-                          entriesByRefId={props.entriesByRefId}
-                          topLevelInfo={props.topLevelInfo}
-                          showAspectTag={false}
-                          showGoalTag={false}
-                          showPeriodTag={false}
-                        />
-                      )}
-                    />
-                  )}
-                  {goalChores.length > 0 && !shouldShowByPeriods && (
-                    <ChoresFlatStack
-                      chores={goalChores}
-                      entriesByRefId={props.entriesByRefId}
-                      topLevelInfo={props.topLevelInfo}
-                      showAspectTag={false}
-                      showGoalTag={false}
-                      showPeriodTag={showPeriodTag}
-                    />
+                  {goalChores.length === 0 ? (
+                    <EmptyChoresHint />
+                  ) : (
+                    list(goalChores)
                   )}
                 </Fragment>
               );
@@ -1021,32 +878,7 @@ function ChoresByAspectAndGoalStack(props: ChoresByAspectAndGoalStackProps) {
             {noGoalChores.length > 0 && (
               <>
                 <StandardDivider title="🚫 No Goal" size="medium" />
-                {shouldShowByPeriods && (
-                  <ChoresByPeriodsStack
-                    chores={noGoalChores}
-                    renderStack={(subset) => (
-                      <ChoresFlatStack
-                        chores={subset}
-                        entriesByRefId={props.entriesByRefId}
-                        topLevelInfo={props.topLevelInfo}
-                        showAspectTag={false}
-                        showGoalTag={false}
-                        showPeriodTag={false}
-                      />
-                    )}
-                  />
-                )}
-
-                {!shouldShowByPeriods && (
-                  <ChoresFlatStack
-                    chores={noGoalChores}
-                    entriesByRefId={props.entriesByRefId}
-                    topLevelInfo={props.topLevelInfo}
-                    showAspectTag={false}
-                    showGoalTag={false}
-                    showPeriodTag={showPeriodTag}
-                  />
-                )}
+                {list(noGoalChores)}
               </>
             )}
           </Fragment>

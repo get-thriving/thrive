@@ -452,6 +452,16 @@
     "expected": { "3": "not-done" }
   },
   {
+    "name": "habit-make-progress-no-subs",
+    "time_plan": { "start_date": "2026-07-06", "end_date": "2026-07-12" },
+    "activities": [
+      { "ref_id": "3", "kind": "make-progress", "target": "Habit:std:300" }
+    ],
+    "inbox_tasks": [],
+    "habits": [{ "ref_id": "300", "stack_ref_id": null }],
+    "expected": { "3": "not-done" }
+  },
+  {
     "name": "habit-make-progress-majority-done",
     "time_plan": { "start_date": "2026-07-06", "end_date": "2026-07-12" },
     "activities": [

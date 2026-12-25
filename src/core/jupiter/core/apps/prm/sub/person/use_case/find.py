@@ -19,7 +19,7 @@ from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.locations.sub.link.root import LocationLink
 from jupiter.core.common.sub.locations.sub.location.root import Location
 from jupiter.core.common.sub.notes.root import Note
-from jupiter.core.common.sub.tags.sub.link.root import TagLinkRepository
+from jupiter.core.common.sub.tags.sub.link.service.load_tags_of import load_tags_of
 from jupiter.core.common.sub.tags.sub.tag.root import Tag
 from jupiter.core.common.sub.time_events.sub.full_days_block.root import (
     TimeEventFullDaysBlock,
@@ -37,7 +37,6 @@ from jupiter.core.users.root import UserRepository
 from jupiter.core.users.user_light import UserLight
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
-from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.use_case import (
     readonly_use_case,
@@ -135,18 +134,9 @@ class PersonFindUseCase(
         contact_link_by_person_ref_id = {
             link.owner.ref_id: link for link in contact_links
         }
-        contact_ref_ids = [
-            link.contacts_ref_ids[0]
-            for link in contact_links
-            if len(link.contacts_ref_ids) > 0
-        ]
-        contacts = (
-            await uow.get_for(Contact).find_all_generic(
-                allow_archived=True,
-                ref_id=contact_ref_ids,
-            )
-            if contact_ref_ids
-            else []
+        contacts = await uow.get_for(Contact).find_all_generic(
+            allow_archived=True,
+            ref_id=[rid for link in contact_links for rid in link.contacts_ref_ids],
         )
         contacts_by_ref_id = {contact.ref_id: contact for contact in contacts}
 
@@ -227,29 +217,9 @@ class PersonFindUseCase(
         else:
             birthday_inbox_tasks = None
 
-        if include_tags:
-            tag_links = await uow.get(TagLinkRepository).find_all_generic(
-                allow_archived=False,
-                owner=person_owner_links,
-            )
-            tag_links_by_person_ref_id = {
-                cast(EntityId, tl.owner.ref_id): tl for tl in tag_links
-            }
-            all_tag_ref_ids: list[EntityId] = []
-            for tl in tag_links:
-                all_tag_ref_ids.extend(tl.ref_ids)
-            if all_tag_ref_ids:
-                all_tags = await uow.get_for(Tag).find_all_generic(
-                    allow_archived=False,
-                    ref_id=list(set(all_tag_ref_ids)),
-                )
-                all_tags_by_ref_id = {t.ref_id: t for t in all_tags}
-            else:
-                all_tags_by_ref_id = {}
-
-        else:
-            all_tags_by_ref_id = {}
-            tag_links_by_person_ref_id = {}
+        tag_links_by_person_ref_id, all_tags_by_ref_id = (
+            await load_tags_of(uow, person_owner_links) if include_tags else ({}, {})
+        )
 
         location_links = await uow.get_for(LocationLink).find_all_generic(
             allow_archived=False,
@@ -288,18 +258,8 @@ class PersonFindUseCase(
 
         entries: list[PersonFindResultEntry] = []
         for p in persons:
-            if p.ref_id not in contact_link_by_person_ref_id:
-                raise InputValidationError(
-                    f"Person #{p.ref_id} does not have a linked contact"
-                )
-            contact_link = contact_link_by_person_ref_id[p.ref_id]
-            if len(contact_link.contacts_ref_ids) == 0:
-                raise InputValidationError(f"Person #{p.ref_id} contact link is empty")
-            contact_ref_id = contact_link.contacts_ref_ids[0]
-            if contact_ref_id not in contacts_by_ref_id:
-                raise InputValidationError(
-                    f"Person #{p.ref_id} linked contact could not be loaded"
-                )
+            # A person has its one contact, made with it and kept with it.
+            [contact_ref_id] = contact_link_by_person_ref_id[p.ref_id].contacts_ref_ids
 
             entries.append(
                 PersonFindResultEntry(

@@ -59,6 +59,7 @@ import { basicShouldRevalidate } from "#/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { strataEntityLabel } from "#/core/infra/strata/strata-entity-label";
+import { DurationMinsSelect } from "#/core/common/component/duration-mins-select";
 
 const ParamsSchema = z.object({
   id: z.string(),
@@ -124,6 +125,19 @@ type CalendarEventDetails =
       bigPlan?: BigPlan;
     };
 
+/**
+ * The user's calendars, and the one the event is on when it is not one of
+ * them, as a calendar shared with them.
+ */
+function streamsWith(
+  streams: Array<ScheduleStreamSummary>,
+  stream: ScheduleStreamSummary,
+): Array<ScheduleStreamSummary> {
+  return streams.some((other) => other.ref_id === stream.ref_id)
+    ? streams
+    : [...streams, stream];
+}
+
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id, kind, refId } = parseParams(params, ParamsSchema);
@@ -144,14 +158,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             apiClient.tags.tagFind({ allow_archived: false }),
             apiClient.contacts.contactFind({ allow_archived: false }),
           ]);
-        const summaryStreams =
-          (summaryResponse.schedule_streams as Array<ScheduleStreamSummary>) ??
-          [];
-        const allScheduleStreams = summaryStreams.some(
-          (stream) => stream.ref_id === response.schedule_stream.ref_id,
-        )
-          ? summaryStreams
-          : [...summaryStreams, response.schedule_stream];
+        const allScheduleStreams = streamsWith(
+          summaryResponse.schedule_streams as Array<ScheduleStreamSummary>,
+          response.schedule_stream,
+        );
         return {
           kind,
           refId,
@@ -184,14 +194,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             apiClient.tags.tagFind({ allow_archived: false }),
             apiClient.contacts.contactFind({ allow_archived: false }),
           ]);
-        const summaryStreams =
-          (summaryResponse.schedule_streams as Array<ScheduleStreamSummary>) ??
-          [];
-        const allScheduleStreams = summaryStreams.some(
-          (stream) => stream.ref_id === response.schedule_stream.ref_id,
-        )
-          ? summaryStreams
-          : [...summaryStreams, response.schedule_stream];
+        const allScheduleStreams = streamsWith(
+          summaryResponse.schedule_streams as Array<ScheduleStreamSummary>,
+          response.schedule_stream,
+        );
         return {
           kind,
           refId,
@@ -237,6 +243,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             activityResponse.target_habit,
             activityResponse.target_chore,
             activityResponse.target_habit_stack,
+            activityResponse.target_chore_stack,
           );
         }
         return {
@@ -482,9 +489,12 @@ function TimeEventInDayProperties({
     >
       <Box sx={{ display: "flex", flexDirection: "row", gap: "0.25rem" }}>
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
           <OutlinedInput
-            label="name"
+            id="name-input"
+            label="Name"
             name="name"
             readOnly={true}
             defaultValue={name}
@@ -494,13 +504,19 @@ function TimeEventInDayProperties({
       </Box>
 
       <FormControl fullWidth>
-        <InputLabel id="startDate" shrink margin="dense">
+        <InputLabel
+          htmlFor="startDate-input"
+          id="startDate"
+          shrink
+          margin="dense"
+        >
           Start Date
         </InputLabel>
         <OutlinedInput
+          id="startDate-input"
           type="date"
           notched
-          label="startDate"
+          label="Start Date"
           name="startDate"
           readOnly={true}
           disabled={true}
@@ -509,44 +525,30 @@ function TimeEventInDayProperties({
       </FormControl>
 
       <FormControl fullWidth>
-        <InputLabel id="startTimeInDay" shrink margin="dense">
+        <InputLabel
+          htmlFor="startTimeInDay-input"
+          id="startTimeInDay"
+          shrink
+          margin="dense"
+        >
           Start Time
         </InputLabel>
         <OutlinedInput
+          id="startTimeInDay-input"
           type="time"
-          label="startTimeInDay"
+          label="Start Time"
           name="startTimeInDay"
           readOnly={true}
           defaultValue={local.startTimeInDay}
         />
       </FormControl>
 
-      <Stack spacing={1.25} direction="row">
-        <ButtonGroup variant="outlined" disabled>
-          <Button variant={durationMins === 15 ? "contained" : "outlined"}>
-            15m
-          </Button>
-          <Button variant={durationMins === 30 ? "contained" : "outlined"}>
-            30m
-          </Button>
-          <Button variant={durationMins === 60 ? "contained" : "outlined"}>
-            60m
-          </Button>
-        </ButtonGroup>
-
-        <FormControl fullWidth>
-          <InputLabel id="durationMins" shrink margin="dense">
-            Duration (Mins)
-          </InputLabel>
-          <OutlinedInput
-            type="number"
-            label="Duration (Mins)"
-            name="durationMins"
-            readOnly={true}
-            defaultValue={durationMins}
-          />
-        </FormControl>
-      </Stack>
+      <DurationMinsSelect
+        name="durationMins"
+        inputsEnabled={false}
+        value={durationMins}
+        onChange={() => undefined}
+      />
 
       <TimeEventBuffersEditor
         inputsEnabled={false}
@@ -586,9 +588,12 @@ function TimeEventFullDaysProperties({
     >
       <Box sx={{ display: "flex", flexDirection: "row", gap: "0.25rem" }}>
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
           <OutlinedInput
-            label="name"
+            id="name-input"
+            label="Name"
             name="name"
             readOnly={true}
             defaultValue={name}
@@ -601,13 +606,19 @@ function TimeEventFullDaysProperties({
       </Box>
 
       <FormControl fullWidth>
-        <InputLabel id="startDate" shrink margin="dense">
+        <InputLabel
+          htmlFor="startDate-input"
+          id="startDate"
+          shrink
+          margin="dense"
+        >
           Start Date
         </InputLabel>
         <OutlinedInput
+          id="startDate-input"
           type="date"
           notched
-          label="startDate"
+          label="Start Date"
           name="startDate"
           readOnly={true}
           disabled={true}
@@ -618,7 +629,7 @@ function TimeEventFullDaysProperties({
       <Stack spacing={1.25} direction="row">
         <ButtonGroup variant="outlined" disabled>
           <Button variant={durationDays === 1 ? "contained" : "outlined"}>
-            1D
+            1d
           </Button>
           <Button variant={durationDays === 3 ? "contained" : "outlined"}>
             3d
@@ -629,10 +640,16 @@ function TimeEventFullDaysProperties({
         </ButtonGroup>
 
         <FormControl fullWidth>
-          <InputLabel id="durationDays" shrink margin="dense">
+          <InputLabel
+            htmlFor="durationDays-input"
+            id="durationDays"
+            shrink
+            margin="dense"
+          >
             Duration (Days)
           </InputLabel>
           <OutlinedInput
+            id="durationDays-input"
             type="number"
             label="Duration (Days)"
             name="durationDays"

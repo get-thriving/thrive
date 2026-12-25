@@ -1,3 +1,4 @@
+import { kanbanMoveOf } from "@jupiter/core/common/sub/inbox_tasks/kanban-move";
 import type { DragStart, DropResult } from "@hello-pangea/dnd";
 import { DragDropContext } from "@hello-pangea/dnd";
 import type {
@@ -24,7 +25,6 @@ import {
   TIME_PLAN,
   TODO_TASK,
   WORKING_MEM_CLEANUP,
-  parentLinkNamespaceFromEntityLinkWire,
 } from "@jupiter/core/common/sub/inbox_tasks/parent-link-namespace";
 import FlareIcon from "@mui/icons-material/Flare";
 import ViewKanbanIcon from "@mui/icons-material/ViewKanban";
@@ -46,7 +46,6 @@ import {
   excludeInboxTasksAlreadyShown,
   filterInboxTasksForDisplay,
   inboxTaskFindEntryToParent,
-  isInboxTaskCoreFieldEditable,
   sortInboxTasksByEisenAndDifficulty,
   sortInboxTasksByHabitStackThenEisenAndDifficulty,
   sortInboxTasksNaturally,
@@ -93,7 +92,7 @@ import { strataTrunkLabel } from "@jupiter/core/infra/strata/strata-trunk-label"
 import { useServiceProperties } from "~/logic/config";
 
 enum View {
-  SWIFTVIEW = "siwiftview",
+  SWIFTVIEW = "swiftview",
   KANBAN_BY_EISEN = "kanban-by-eisen",
   KANBAN = "kanban",
   LIST = "list",
@@ -127,8 +126,16 @@ export const shouldRevalidate: ShouldRevalidateFunction =
 
 const PANEL_ID = "inbox-tasks";
 
+// A link from before the view was spelled right still opens it.
+const MISSPELLED_SWIFTVIEW = "siwiftview";
+
 const FILTERS = z.object({
-  view: z.nativeEnum(View).default(View.SWIFTVIEW),
+  view: z
+    .union([
+      z.literal(MISSPELLED_SWIFTVIEW).transform(() => View.SWIFTVIEW),
+      z.nativeEnum(View),
+    ])
+    .default(View.SWIFTVIEW),
   actionableTime: z.nativeEnum(ActionableTime).default(ActionableTime.NOW),
 });
 
@@ -171,6 +178,17 @@ export default function InboxTasks() {
     string | undefined
   >(undefined);
 
+  // A task whose parent only its owner may change stays where it is for
+  // anyone else.
+  function canChange(refId: string): boolean {
+    const parent = entriesByRefId[refId];
+    return !(
+      parent?.writeRequiresOwner === true &&
+      parent.owner !== undefined &&
+      parent.owner.ref_id !== topLevelInfo.user.ref_id
+    );
+  }
+
   function onDragStart(start: DragStart) {
     setDraggedInboxTaskId(start.draggableId);
   }
@@ -182,80 +200,33 @@ export default function InboxTasks() {
       return null;
     }
 
-    const destination = result.destination.droppableId.split(":");
-
-    const eisenSchema = z
-      .nativeEnum(Eisen)
-      .or(z.literal("undefined").transform((_) => undefined));
-    const statusSchema = z.nativeEnum(InboxTaskStatus);
-
-    const eisen = eisenSchema.parse(destination[1]);
-    const status = statusSchema.parse(destination[2]);
-
-    const inboxTask = inboxTasksByRefId[result.draggableId];
-    const parent = entriesByRefId[result.draggableId];
-    if (
-      parent?.writeRequiresOwner === true &&
-      parent.owner !== undefined &&
-      parent.owner.ref_id !== topLevelInfo.user.ref_id
-    ) {
+    if (!canChange(result.draggableId)) {
       return null;
     }
 
-    if (
-      !isInboxTaskCoreFieldEditable(
-        parentLinkNamespaceFromEntityLinkWire(inboxTask.owner),
-      )
-    ) {
-      if (eisen && inboxTask.eisen !== eisen) {
-        return null;
-      }
+    const move = kanbanMoveOf(
+      inboxTasksByRefId[result.draggableId],
+      result.destination.droppableId,
+    );
+    if (move === null) {
+      return null;
     }
 
     setOptimisticUpdates((oldOptimisticUpdates) => {
       return {
         ...oldOptimisticUpdates,
-        [result.draggableId]: {
-          status: status,
-          eisen: eisen,
-        },
+        [result.draggableId]: { status: move.status, eisen: move.eisen },
       };
     });
 
-    if (
-      isInboxTaskCoreFieldEditable(
-        parentLinkNamespaceFromEntityLinkWire(inboxTask.owner),
-      )
-    ) {
-      kanbanBoardMoveFetcher.submit(
-        {
-          id: result.draggableId,
-          eisen: eisen?.toString() || "no-go",
-          status: status,
-        },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    } else {
-      kanbanBoardMoveFetcher.submit(
-        { id: result.draggableId, eisen: "no-go", status: status },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    }
+    kanbanBoardMoveFetcher.submit(move.form, {
+      method: "post",
+      action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
+    });
   }
 
-  function handleCardMarkDone(it: InboxTask) {
-    const parent = entriesByRefId[it.ref_id];
-    if (
-      parent?.writeRequiresOwner === true &&
-      parent.owner !== undefined &&
-      parent.owner.ref_id !== topLevelInfo.user.ref_id
-    ) {
+  function handleCardMark(it: InboxTask, status: InboxTaskStatus) {
+    if (!canChange(it.ref_id)) {
       return;
     }
 
@@ -263,7 +234,7 @@ export default function InboxTasks() {
       return {
         ...oldOptimisticUpdates,
         [it.ref_id]: {
-          status: InboxTaskStatus.DONE,
+          status: status,
           eisen: oldOptimisticUpdates[it.ref_id]?.eisen ?? it.eisen,
         },
       };
@@ -271,10 +242,7 @@ export default function InboxTasks() {
 
     setTimeout(() => {
       kanbanBoardMoveFetcher.submit(
-        {
-          id: it.ref_id,
-          status: InboxTaskStatus.DONE,
-        },
+        { id: it.ref_id, status: status },
         {
           method: "post",
           action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
@@ -283,39 +251,10 @@ export default function InboxTasks() {
     }, 0);
   }
 
-  function handleCardMarkNotDone(it: InboxTask) {
-    const parent = entriesByRefId[it.ref_id];
-    if (
-      parent?.writeRequiresOwner === true &&
-      parent.owner !== undefined &&
-      parent.owner.ref_id !== topLevelInfo.user.ref_id
-    ) {
-      return;
-    }
-
-    setOptimisticUpdates((oldOptimisticUpdates) => {
-      return {
-        ...oldOptimisticUpdates,
-        [it.ref_id]: {
-          status: InboxTaskStatus.NOT_DONE,
-          eisen: oldOptimisticUpdates[it.ref_id]?.eisen ?? it.eisen,
-        },
-      };
-    });
-
-    setTimeout(() => {
-      kanbanBoardMoveFetcher.submit(
-        {
-          id: it.ref_id,
-          status: InboxTaskStatus.NOT_DONE,
-        },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    }, 0);
-  }
+  const handleCardMarkDone = (it: InboxTask) =>
+    handleCardMark(it, InboxTaskStatus.DONE);
+  const handleCardMarkNotDone = (it: InboxTask) =>
+    handleCardMark(it, InboxTaskStatus.NOT_DONE);
 
   const shouldDoAGc = figureOutIfGcIsRecommended(
     entries,
@@ -1454,27 +1393,14 @@ function figureOutIfGcIsRecommended(
   optimisticUpdates: { [key: string]: InboxTaskOptimisticState },
   inboxTasksToAskForGC: number,
 ): boolean {
-  let finishedTasksCnt = 0;
-
-  for (const entry of entries) {
-    if (entry.inbox_task.ref_id in optimisticUpdates) {
-      if (
-        optimisticUpdates[entry.inbox_task.ref_id].status ===
-        InboxTaskStatus.DONE
-      ) {
-        finishedTasksCnt++;
-      } else if (
-        optimisticUpdates[entry.inbox_task.ref_id].status ===
-        InboxTaskStatus.NOT_DONE
-      ) {
-        finishedTasksCnt++;
-      }
-    } else if (entry.inbox_task.status === InboxTaskStatus.DONE) {
-      finishedTasksCnt++;
-    } else if (entry.inbox_task.status === InboxTaskStatus.NOT_DONE) {
-      finishedTasksCnt++;
-    }
-  }
+  const finishedTasksCnt = entries.filter((entry) => {
+    const status =
+      optimisticUpdates[entry.inbox_task.ref_id]?.status ??
+      entry.inbox_task.status;
+    return (
+      status === InboxTaskStatus.DONE || status === InboxTaskStatus.NOT_DONE
+    );
+  }).length;
 
   return finishedTasksCnt > inboxTasksToAskForGC;
 }

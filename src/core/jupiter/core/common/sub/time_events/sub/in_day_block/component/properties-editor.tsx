@@ -107,9 +107,12 @@ export function TimeEventInDayBlockPropertiesEditor(
         <input type="hidden" name="userTimezone" value={props.timezone} />
 
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
           <OutlinedInput
-            label="name"
+            id="name-input"
+            label="Name"
             name="name"
             readOnly={true}
             defaultValue={props.name}
@@ -117,13 +120,19 @@ export function TimeEventInDayBlockPropertiesEditor(
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="startDate" shrink margin="dense">
+          <InputLabel
+            htmlFor="startDate-input"
+            id="startDate"
+            shrink
+            margin="dense"
+          >
             Start Date
           </InputLabel>
           <OutlinedInput
+            id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
             readOnly={!props.inputsEnabled}
             disabled={!props.inputsEnabled}
@@ -135,14 +144,21 @@ export function TimeEventInDayBlockPropertiesEditor(
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="startTimeInDay" shrink margin="dense">
+          <InputLabel
+            htmlFor="startTimeInDay-input"
+            id="startTimeInDay"
+            shrink
+            margin="dense"
+          >
             Start Time
           </InputLabel>
           <OutlinedInput
+            id="startTimeInDay-input"
             type="time"
-            label="startTimeInDay"
+            label="Start Time"
             name="startTimeInDay"
             readOnly={!props.inputsEnabled}
+            disabled={!props.inputsEnabled}
             value={startTimeInDay}
             onChange={(e) => setStartTimeInDay(e.target.value)}
           />

@@ -3,6 +3,7 @@
 import abc
 from typing import Final
 
+from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.common.time_in_day import TimeInDay
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.adate import ADate
@@ -322,7 +323,9 @@ class TimeEventInDayBlockRepository(LeafEntityRepository[TimeEventInDayBlock], a
     async def load_for_owner(
         self,
         owner: EntityLink,
-        allow_archived: bool = False,
+        allow_archived: (
+            bool | JupiterArchivalReason | list[JupiterArchivalReason]
+        ) = False,
     ) -> TimeEventInDayBlock:
         """Load a time event in day block by its owner link."""
 
@@ -330,7 +333,9 @@ class TimeEventInDayBlockRepository(LeafEntityRepository[TimeEventInDayBlock], a
     async def find_for_owner(
         self,
         owner: EntityLink | list[EntityLink],
-        allow_archived: bool = False,
+        allow_archived: (
+            bool | JupiterArchivalReason | list[JupiterArchivalReason]
+        ) = False,
         start_date: ADate | None = None,
         end_date: ADate | None = None,
     ) -> list[TimeEventInDayBlock]:

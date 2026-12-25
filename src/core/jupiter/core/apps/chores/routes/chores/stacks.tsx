@@ -104,10 +104,7 @@ export default function ChoreStacks() {
         )}
         <EntityStack>
           {sortedStacks.map((stack) => {
-            const entry = entriesByRefId.get(stack.ref_id);
-            if (!entry) {
-              return null;
-            }
+            const entry = entriesByRefId.get(stack.ref_id)!;
             return (
               <EntityCard
                 key={`chore-stack-${stack.ref_id}`}

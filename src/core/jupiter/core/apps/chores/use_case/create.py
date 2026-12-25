@@ -12,12 +12,9 @@ from jupiter.core.apps.time_plans.root import TimePlan
 from jupiter.core.apps.time_plans.sub.activity.feasability import (
     TimePlanActivityFeasability,
 )
-from jupiter.core.apps.time_plans.sub.activity.kind import (
-    TimePlanActivityKind,
-)
+from jupiter.core.apps.time_plans.sub.activity.kind import TimePlanActivityKind
 from jupiter.core.apps.time_plans.sub.activity.root import (
     TimePlanActivity,
-    TimePlanAlreadyAssociatedWithTargetError,
 )
 from jupiter.core.apps.time_plans.use_case.associate_with_habits import (
     dates_in_inclusive_range,
@@ -26,9 +23,7 @@ from jupiter.core.apps.time_plans.use_case.associate_with_habits import (
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_due_at_day import RecurringTaskDueAtDay
-from jupiter.core.common.recurring_task_due_at_month import (
-    RecurringTaskDueAtMonth,
-)
+from jupiter.core.common.recurring_task_due_at_month import RecurringTaskDueAtMonth
 from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.recurring_task_skip_rule import RecurringTaskSkipRule
@@ -37,16 +32,12 @@ from jupiter.core.common.scheduling_params import (
     build_scheduling_params,
 )
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterCreateCrownEntityArgs,
     JupiterCreateCrownEntityUseCase,
 )
-from jupiter.core.features import (
-    WorkspaceFeature,
-)
+from jupiter.core.features import WorkspaceFeature
 from jupiter.core.gen.service.gen import GenService
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.sync_target import SyncTarget
@@ -120,13 +111,11 @@ class ChoreCreateUseCase(
         """Execute the command's action."""
         workspace = context.workspace
 
-        if not workspace.is_feature_available(WorkspaceFeature.LIFE_PLAN):
-            if args.aspect_ref_id is not None:
-                raise UnavailableForContextError(WorkspaceFeature.LIFE_PLAN)
-            if args.chapter_ref_id is not None:
-                raise UnavailableForContextError(WorkspaceFeature.LIFE_PLAN)
-            if args.goal_ref_id is not None:
-                raise UnavailableForContextError(WorkspaceFeature.LIFE_PLAN)
+        if not workspace.is_feature_available(WorkspaceFeature.LIFE_PLAN) and any(
+            ref_id is not None
+            for ref_id in (args.aspect_ref_id, args.chapter_ref_id, args.goal_ref_id)
+        ):
+            raise UnavailableForContextError(WorkspaceFeature.LIFE_PLAN)
 
         chore_collection = await uow.get_for(ChoreCollection).load_by_parent(
             workspace.ref_id,
@@ -177,6 +166,10 @@ class ChoreCreateUseCase(
             stack = await self.load_entity(
                 uow, context.user.ref_id, ChoreStack, stack_ref_id
             )
+            if stack.chore_collection.ref_id != chore_collection.ref_id:
+                raise InputValidationError(
+                    "The ChoreStack is not in the workspace of the Chore"
+                )
             if stack.period != args.period:
                 raise InputValidationError("Chore period must match the stack period")
 
@@ -284,8 +277,9 @@ class ChoreCreateUseCase(
 
             kind = args.time_plan_activity_kind
             feasability = args.time_plan_activity_feasability
-            if kind is None or feasability is None:
-                return
+            # Both were asked for when the activity was made.
+            assert kind is not None
+            assert feasability is not None
 
             async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
                 inbox_tasks = await uow.get_for(InboxTask).find_all_generic(
@@ -298,25 +292,21 @@ class ChoreCreateUseCase(
                 for inbox_task in inbox_tasks:
                     if not inbox_task_overlaps_time_plan(inbox_task, time_plan):
                         continue
-                    try:
-                        new_inbox_activity = (
-                            TimePlanActivity.new_activity_for_inbox_task(
-                                context.domain_context,
-                                time_plan_ref_id=time_plan.ref_id,
-                                inbox_task_ref_id=inbox_task.ref_id,
-                                kind=kind,
-                                feasability=feasability,
-                            )
-                        )
-                        await self.create_entity(
-                            context.domain_context,
-                            uow,
-                            progress_reporter,
-                            context.user.ref_id,
-                            new_inbox_activity,
-                        )
-                    except TimePlanAlreadyAssociatedWithTargetError:
-                        pass
+                    # The tasks are new: none is planned yet.
+                    new_inbox_activity = TimePlanActivity.new_activity_for_inbox_task(
+                        context.domain_context,
+                        time_plan_ref_id=time_plan.ref_id,
+                        inbox_task_ref_id=inbox_task.ref_id,
+                        kind=kind,
+                        feasability=feasability,
+                    )
+                    await self.create_entity(
+                        context.domain_context,
+                        uow,
+                        progress_reporter,
+                        context.user.ref_id,
+                        new_inbox_activity,
+                    )
         else:
             await gen_service.do_it(
                 context.domain_context,

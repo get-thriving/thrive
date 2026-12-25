@@ -10,6 +10,7 @@ from jupiter.core.common.sub.images.sub.image.image_content_type import ImageCon
 from jupiter.core.common.sub.images.sub.image.image_path import ImagePath
 from jupiter.core.common.sub.images.sub.image.image_purpose import ImagePurpose
 from jupiter.core.common.sub.images.sub.image.stored_image import StoredImage
+from jupiter.core.common.sub.images.sub.image.stored_image_info import StoredImageInfo
 from jupiter.core.instance import Instance
 
 _IMAGE = StoredImage(b"not really a webp", ImageContentType.WEBP)
@@ -89,7 +90,7 @@ def test_list_images_reports_size_and_time(tmp_path: Path) -> None:
     store = LocalImageStore(tmp_path, Instance("Main"))
     asyncio.run(store.put(ImagePurpose.AVATARS, ImagePath("one.webp"), _IMAGE))
 
-    async def collect() -> list:
+    async def collect() -> list[StoredImageInfo]:
         return [info async for info in store.list_images(ImagePurpose.AVATARS)]
 
     (info,) = asyncio.run(collect())
@@ -139,3 +140,36 @@ def test_serving_link_goes_through_the_webui(tmp_path: Path) -> None:
     assert str(link.url) == "/images/avatars/abc.webp"
     assert link.url.is_relative
     assert link.expires_at is None
+
+
+def test_a_put_that_fails_leaves_no_temp_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = LocalImageStore(tmp_path, Instance("Main"))
+
+    def failing_replace(self: Path, target: Path) -> Path:
+        raise OSError("The disk is full")
+
+    monkeypatch.setattr(Path, "replace", failing_replace)
+
+    with pytest.raises(OSError, match="disk is full"):
+        asyncio.run(store.put(ImagePurpose.AVATARS, ImagePath("abc.webp"), _IMAGE))
+    assert list((tmp_path / "avatars" / "Main").iterdir()) == []
+
+
+def test_an_image_removed_while_listing_is_left_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = LocalImageStore(tmp_path, Instance("Main"))
+    asyncio.run(store.put(ImagePurpose.AVATARS, ImagePath("gone.webp"), _IMAGE))
+    asyncio.run(store.put(ImagePurpose.AVATARS, ImagePath("kept.webp"), _IMAGE))
+    real_stat = Path.stat
+
+    def stat(self: Path, **kwargs: object) -> object:
+        if self.name == "gone.webp":
+            raise FileNotFoundError(self)
+        return real_stat(self, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(Path, "stat", stat)
+
+    assert _list_paths(store) == {"kept.webp"}

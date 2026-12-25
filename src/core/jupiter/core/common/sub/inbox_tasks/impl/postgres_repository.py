@@ -17,9 +17,8 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.entity import NO_FILTER, NoFilter
-from jupiter.framework.storage.postgres.repository import (
-    PostgresLeafEntityRepository,
-)
+from jupiter.framework.storage.archived_filter import archived_filter
+from jupiter.framework.storage.postgres.repository import PostgresLeafEntityRepository
 from sqlalchemy import func, or_, select
 
 
@@ -41,23 +40,7 @@ class PostgresInboxTaskRepository(
         query_stmt = select(func.count()).where(
             self._table.c.owner.in_(encoded_owners),
         )
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, JupiterArchivalReason):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
         results = await self._connection.execute(query_stmt)
         return cast(int, results.scalar_one())
 
@@ -95,23 +78,7 @@ class PostgresInboxTaskRepository(
             query_stmt = query_stmt.where(
                 self._table.c.completed_time.is_not(None)
             ).where(self._table.c.completed_time >= filter_completed_after.the_ts)
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, JupiterArchivalReason):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
         if retrieve_offset is not None and retrieve_limit is not None:
             query_stmt = query_stmt.offset(retrieve_offset).limit(retrieve_limit)
         query_stmt = query_stmt.order_by(self._table.c.created_time.desc())
@@ -152,23 +119,7 @@ class PostgresInboxTaskRepository(
             query_stmt = query_stmt.where(
                 self._table.c.completed_time.is_not(None)
             ).where(self._table.c.completed_time >= filter_completed_after.the_ts)
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, JupiterArchivalReason):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
         query_stmt = query_stmt.order_by(self._table.c.created_time.desc())
         results = await self._connection.execute(query_stmt)
         return [self._row_to_entity(row) for row in results]
@@ -188,23 +139,7 @@ class PostgresInboxTaskRepository(
         query_stmt = select(self._table).where(
             self._table.c.inbox_task_collection_ref_id == parent_ref_id.as_int(),
         )
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, JupiterArchivalReason):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
         if filter_ref_ids is not None:
             query_stmt = query_stmt.where(
                 self._table.c.ref_id.in_(fi.as_int() for fi in filter_ref_ids),
@@ -243,26 +178,14 @@ class PostgresInboxTaskRepository(
         filter_exclude_ref_ids: Iterable[EntityId] | None = None,
     ) -> list[InboxTask]:
         """Find all completed inbox tasks in a time range."""
+        # An iterable may be a generator, which is truthy even when empty.
+        include_parent_link_namespaces = list(filter_include_parent_link_namespaces)
+        if not include_parent_link_namespaces:
+            return []
         query_stmt = select(self._table).where(
             self._table.c.inbox_task_collection_ref_id == parent_ref_id.as_int(),
         )
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, JupiterArchivalReason):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
 
         start_completed_time = (
             filter_start_completed_date.to_timestamp_at_start_of_day()
@@ -271,7 +194,7 @@ class PostgresInboxTaskRepository(
 
         prefixes = [
             parent_link_as_owner_prefix(ns) + "%"
-            for ns in filter_include_parent_link_namespaces
+            for ns in include_parent_link_namespaces
         ]
         query_stmt = (
             query_stmt.where(

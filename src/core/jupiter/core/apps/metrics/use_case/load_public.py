@@ -52,10 +52,6 @@ class MetricLoadPublicUseCase(
                 raise InputValidationError(
                     "The publish entity does not refer to a metric."
                 )
-            if publish_entity.owner.purpose != "std":
-                raise InputValidationError(
-                    "The publish entity owner link purpose must be 'std'."
-                )
 
             publish_domain = await uow.get_for(PublishDomain).load_by_id(
                 publish_entity.publish_domain.ref_id
@@ -80,7 +76,7 @@ class MetricLoadPublicUseCase(
                 allow_archived_entries=False,
                 allow_archived_tags=False,
                 include_entry_tags_and_contacts=(
-                    args.include_entry_tags_and_contacts or True
+                    args.include_entry_tags_and_contacts is not False
                 ),
                 include_collection_tasks=False,
                 include_publish_entity=False,

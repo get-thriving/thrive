@@ -176,7 +176,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         await apiClient.journals.journalArchive({
           ref_id: id,
         });
-        return redirect(`/app/workspace/apps/journals/${id}`);
+        return redirect(`/app/workspace/apps/journals`);
       }
 
       case "remove": {
@@ -209,9 +209,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/apps/journals/${id}`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -308,10 +305,9 @@ export default function Journal() {
         topLevelInfo.workspace,
         WorkspaceFeature.TIME_PLANS,
       ) &&
-        loaderData.timePlan &&
-        sortedTimePlans.length > 0 && (
+        (loaderData.timePlan || sortedTimePlans.length > 0) && (
           <StrataSection
-            items={1}
+            items={(loaderData.timePlan ? 1 : 0) + sortedTimePlans.length}
             id="sub-time-plans"
             title="Time Plans in this Period"
           >

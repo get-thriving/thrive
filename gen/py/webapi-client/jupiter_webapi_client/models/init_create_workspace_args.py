@@ -15,18 +15,18 @@ T = TypeVar("T", bound="InitCreateWorkspaceArgs")
 class InitCreateWorkspaceArgs:
     """Init create workspace use case arguments.
 
-    Attributes:
-        user_id (str): A generic entity id.
-        timezone (str): A timezone in this domain.
-        birthday (str): The birthday of a person.
-        birth_year (int): The birth year of a person.
-        name (str): The workspace name.
-        first_schedule_stream_name (str): The name of a schedule stream.
-        root_aspect_name (str): The aspect name.
-        feature_flags (list[WorkspaceFeature]):
+    The workspace is for the user signed in, who has just signed up.
+
+        Attributes:
+            timezone (str): A timezone in this domain.
+            birthday (str): The birthday of a person.
+            birth_year (int): The birth year of a person.
+            name (str): The workspace name.
+            first_schedule_stream_name (str): The name of a schedule stream.
+            root_aspect_name (str): The aspect name.
+            feature_flags (list[WorkspaceFeature]):
     """
 
-    user_id: str
     timezone: str
     birthday: str
     birth_year: int
@@ -37,8 +37,6 @@ class InitCreateWorkspaceArgs:
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        user_id = self.user_id
-
         timezone = self.timezone
 
         birthday = self.birthday
@@ -60,7 +58,6 @@ class InitCreateWorkspaceArgs:
         field_dict.update(self.additional_properties)
         field_dict.update(
             {
-                "user_id": user_id,
                 "timezone": timezone,
                 "birthday": birthday,
                 "birth_year": birth_year,
@@ -76,8 +73,6 @@ class InitCreateWorkspaceArgs:
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
         d = dict(src_dict)
-        user_id = d.pop("user_id")
-
         timezone = d.pop("timezone")
 
         birthday = d.pop("birthday")
@@ -98,7 +93,6 @@ class InitCreateWorkspaceArgs:
             feature_flags.append(feature_flags_item)
 
         init_create_workspace_args = cls(
-            user_id=user_id,
             timezone=timezone,
             birthday=birthday,
             birth_year=birth_year,

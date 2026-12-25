@@ -3,6 +3,7 @@
 import abc
 from typing import Final
 
+from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
@@ -121,9 +122,8 @@ class TimeEventFullDaysBlock(LeafSupportEntity):
         end_date: ADate,
     ) -> "TimeEventFullDaysBlock":
         """Create a new time event."""
+        # A vacation ends after it starts, so this is a day at least.
         duration_days = end_date.days_since(start_date) + 1
-        if duration_days < 1:
-            raise InputValidationError("Duration must be at least 1 day.")
         return TimeEventFullDaysBlock._new_with_owner(
             ctx,
             time_event_domain_ref_id,
@@ -208,9 +208,8 @@ class TimeEventFullDaysBlock(LeafSupportEntity):
         end_date: ADate,
     ) -> "TimeEventFullDaysBlock":
         """Update the time event."""
+        # A vacation ends after it starts, so this is a day at least.
         duration_days = end_date.days_since(start_date) + 1
-        if duration_days < 1:
-            raise InputValidationError("Duration must be at least 1 day.")
         return self._new_version(
             ctx,
             start_date=start_date,
@@ -244,7 +243,9 @@ class TimeEventFullDaysBlockRepository(
     async def load_for_owner(
         self,
         owner: EntityLink,
-        allow_archived: bool = False,
+        allow_archived: (
+            bool | JupiterArchivalReason | list[JupiterArchivalReason]
+        ) = False,
     ) -> TimeEventFullDaysBlock:
         """Load when exactly one block exists for this owner (schedule event, vacation)."""
 
@@ -252,7 +253,9 @@ class TimeEventFullDaysBlockRepository(
     async def find_for_owner(
         self,
         owner: EntityLink | list[EntityLink],
-        allow_archived: bool = False,
+        allow_archived: (
+            bool | JupiterArchivalReason | list[JupiterArchivalReason]
+        ) = False,
         start_date: ADate | None = None,
         end_date: ADate | None = None,
     ) -> list[TimeEventFullDaysBlock]:

@@ -97,14 +97,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
     return {
       metricEntry: result.metric_entry,
-      note: result.note,
+      note: result.note ?? null,
       tags: result.tags,
-      contacts:
-        (
-          result as {
-            contacts?: Array<Contact>;
-          }
-        ).contacts ?? [],
+      contacts: result.contacts,
       allTags: allTags.tags as Array<Tag>,
       allContacts: allContacts.contacts as Array<Contact>,
       publishEntity: result.publish_entity ?? null,
@@ -185,9 +180,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/apps/metrics/${id}/entries/${entryId}`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);

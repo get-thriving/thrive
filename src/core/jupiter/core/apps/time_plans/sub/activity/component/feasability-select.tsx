@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { timePlanActivityFeasabilityName } from "#/core/apps/time_plans/sub/activity/feasability";
 
 interface TimePlanActivityFeasabilitySelectProps {
+  /** The id of the label that names it. */
+  labelId?: string;
   name: string;
   defaultValue: TimePlanActivityFeasability;
   inputsEnabled: boolean;
@@ -25,6 +27,7 @@ export function TimePlanActivityFeasabilitySelect(
   return (
     <>
       <ToggleButtonGroup
+        aria-labelledby={props.labelId}
         size="small"
         fullWidth
         value={feasability}

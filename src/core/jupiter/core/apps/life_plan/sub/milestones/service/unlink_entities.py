@@ -25,12 +25,12 @@ class MilestoneUnlinkEntitiesService:
         # Load all chapters
         chapters = await uow.get_for(Chapter).find_all_generic(
             parent_ref_id=life_plan.ref_id,
-            allow_archived=False,
+            allow_archived=True,
         )
 
         all_milestones = await uow.get_for(Milestone).find_all_generic(
             parent_ref_id=life_plan.ref_id,
-            allow_archived=False,
+            allow_archived=True,
         )
         milestone_dates_by_ref_id = {
             milestone.ref_id: milestone.date for milestone in all_milestones
@@ -38,6 +38,10 @@ class MilestoneUnlinkEntitiesService:
 
         # For each chapter, update the milestone
         for chapter in chapters:
+            if not chapter.start_date.contains_milestone(
+                milestone.ref_id
+            ) and not chapter.end_date.contains_milestone(milestone.ref_id):
+                continue
             if chapter.start_date.contains_milestone(milestone.ref_id):
                 chapter = chapter.update(
                     ctx,
@@ -60,7 +64,7 @@ class MilestoneUnlinkEntitiesService:
                     ctx,
                     birthday=life_plan.birthday_date,
                     milestone_dates_by_ref_id=milestone_dates_by_ref_id,
-                    aspect_ref_id=UpdateAction.change_to(chapter.aspect_ref_id),
+                    aspect_ref_id=UpdateAction.do_nothing(),
                     name=UpdateAction.do_nothing(),
                     start_date=UpdateAction.do_nothing(),
                     end_date=UpdateAction.change_to(

@@ -212,10 +212,13 @@ export function skipRuleShouldKeep(
 
   switch (period) {
     case RecurringTaskPeriod.DAILY: {
+      // Calendar days, as the server counts them, wherever the date was read.
       const epoch = DateTime.fromISO("1970-01-01", { zone: "utc" });
-      const daysSinceEpoch = Math.floor(
-        date.startOf("day").diff(epoch, "days").days,
+      const day = DateTime.fromObject(
+        { year: date.year, month: date.month, day: date.day },
+        { zone: "utc" },
       );
+      const daysSinceEpoch = Math.round(day.diff(epoch, "days").days);
       if (parsed.type === SkipRuleType.EVEN) {
         return daysSinceEpoch % 2 === 0;
       }

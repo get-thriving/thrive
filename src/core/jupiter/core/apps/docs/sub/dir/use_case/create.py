@@ -7,15 +7,18 @@ from jupiter.core.apps.docs.service.replicate_dir_hierarchy_rights import (
 )
 from jupiter.core.apps.docs.sub.dir.name import DirName
 from jupiter.core.apps.docs.sub.dir.root import Dir
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
+from jupiter.core.common.sub.access.sub.status.service.owner_user_ref_ids_for_entities import (
+    OwnerUserRefIdsForEntitiesService,
 )
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterCreateCrownEntityArgs,
     JupiterCreateCrownEntityUseCase,
 )
 from jupiter.core.features import WorkspaceFeature
+from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.use_case import mutation_use_case
@@ -53,14 +56,21 @@ class DirCreateUseCase(JupiterCreateCrownEntityUseCase[DirCreateArgs, DirCreateR
         args: DirCreateArgs,
     ) -> DirCreateResult:
         """Execute the command's action."""
-        workspace = context.workspace
-        doc_collection = await uow.get_for(DocCollection).load_by_parent(
-            workspace.ref_id
-        )
-
         parent_dir = await self.load_entity(
             uow, context.user.ref_id, Dir, args.parent_dir_ref_id
         )
+
+        # A directory belongs with the one it sits in: it is filed in that one's
+        # workspace and owned by its owner, whoever of those it is shared with
+        # makes it. See ADR 0011.
+        owner_workspace_ref_id = await self.find_entity_workspace(uow, parent_dir)
+        doc_collection = await uow.get_for(DocCollection).load_by_parent(
+            owner_workspace_ref_id
+        )
+        owners = await OwnerUserRefIdsForEntitiesService().do_it(
+            uow, [EntityLink.std(NamedEntityTag.DIR.value, parent_dir.ref_id)]
+        )
+        owner_ref_id = owners.get(parent_dir.ref_id, context.user.ref_id)
 
         new_dir = Dir.new_dir(
             ctx=context.domain_context,
@@ -72,7 +82,7 @@ class DirCreateUseCase(JupiterCreateCrownEntityUseCase[DirCreateArgs, DirCreateR
             context.domain_context,
             uow,
             progress_reporter,
-            context.user.ref_id,
+            owner_ref_id,
             new_dir,
         )
         await ReplicateDirHierarchyRightsService().replicate_for_entity(

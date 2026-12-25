@@ -1,8 +1,7 @@
 """A smart list item."""
 
-from jupiter.core.apps.smart_lists.sub.item.name import (
-    SmartListItemName,
-)
+from jupiter.core.apps.smart_lists.sub.item.name import SmartListItemName
+from jupiter.core.common.sub.contacts.sub.link.root import ContactLink
 from jupiter.core.common.sub.locations.sub.link.root import LocationLink
 from jupiter.core.common.sub.notes.root import Note
 from jupiter.core.common.sub.publish.sub.entity.root import PublishEntity
@@ -34,6 +33,10 @@ class SmartListItem(LeafEntity):
 
     tag_link = OwnsAtMostOne(
         TagLink,
+        owner=IsEntityLinkStd(NamedEntityTag.SMART_LIST_ITEM.value),
+    )
+    contact_link = OwnsAtMostOne(
+        ContactLink,
         owner=IsEntityLinkStd(NamedEntityTag.SMART_LIST_ITEM.value),
     )
     location_link = OwnsAtMostOne(

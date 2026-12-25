@@ -144,9 +144,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/apps/smart-lists`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -212,8 +209,11 @@ export default function SmartListDetails() {
           spacing={1}
         >
           <FormControl fullWidth sx={{ flexGrow: 1 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="Name"
               name="name"
               readOnly={!inputsEnabled}
@@ -240,7 +240,9 @@ export default function SmartListDetails() {
         </Stack>
 
         <FormControl fullWidth>
-          <InputLabel id="icon">Icon</InputLabel>
+          <InputLabel htmlFor="icon-input" id="icon">
+            Icon
+          </InputLabel>
           <IconSelector
             readOnly={!inputsEnabled}
             defaultIcon={loaderData.smartList.icon}
@@ -288,8 +290,8 @@ export const ErrorBoundary = makeLeafErrorBoundary(
   ParamsSchema,
   {
     notFound: (params) =>
-      `Could not find smart list item details for #${params.id}!`,
+      `Could not find smart list details for #${params.id}!`,
     error: (params) =>
-      `There was an error loading smart list item details for #${params.id}! Please try again!`,
+      `There was an error loading smart list details for #${params.id}! Please try again!`,
   },
 );

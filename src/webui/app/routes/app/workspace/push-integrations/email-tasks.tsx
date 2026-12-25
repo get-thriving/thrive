@@ -66,7 +66,7 @@ export default function EmailTasks() {
                 />
                 {entry.email_task.generation_extra_info.actionable_date && (
                   <ADateTag
-                    label="Actionabel From"
+                    label="Actionable From"
                     date={
                       entry.email_task.generation_extra_info.actionable_date
                     }

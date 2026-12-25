@@ -4,6 +4,7 @@ from cryptography.fernet import Fernet
 from jupiter.core.auth.sub.apple.refresh_token_plain import AppleRefreshTokenPlain
 from jupiter.framework.realm.realm import (
     DatabaseRealm,
+    EventStoreRealm,
     RealmDecoder,
     RealmDecodingError,
     RealmEncoder,
@@ -14,7 +15,7 @@ from jupiter.framework.value import SecretValue, secret_value
 
 
 @secret_value
-@only_in_realm(DatabaseRealm)
+@only_in_realm(DatabaseRealm, EventStoreRealm)
 class AppleRefreshTokenEncrypted(SecretValue):
     """An AES-encrypted Apple OAuth refresh token."""
 
@@ -54,3 +55,13 @@ class AppleRefreshTokenEncryptedDatabaseDecoder(
         if not isinstance(value, str):
             raise RealmDecodingError(f"Expected str, got {value}")
         return AppleRefreshTokenEncrypted(value)
+
+
+class AppleRefreshTokenEncryptedEventStoreRealmEncoder(
+    RealmEncoder[AppleRefreshTokenEncrypted, EventStoreRealm]
+):
+    """Encode a apple refresh token encrypted for the Event Store, without leaking it."""
+
+    def encode(self, value: AppleRefreshTokenEncrypted) -> RealmThing:
+        """Encode for the Event Store."""
+        return "*" * 32

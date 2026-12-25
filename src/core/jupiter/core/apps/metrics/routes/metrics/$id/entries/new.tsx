@@ -10,7 +10,6 @@ import {
   useNavigation,
   useParams,
 } from "react-router";
-import { DateTime } from "luxon";
 import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
@@ -138,16 +137,15 @@ export default function NewMetricEntry() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="collectionTime" shrink>
+          <InputLabel htmlFor="collectionTime-input" id="collectionTime" shrink>
             Collection Time
           </InputLabel>
           <OutlinedInput
+            id="collectionTime-input"
             type="date"
             notched
-            label="collectionTime"
-            defaultValue={DateTime.local({
-              zone: topLevelInfo.user.timezone,
-            }).toFormat("yyyy-MM-dd")}
+            label="Collection Time"
+            defaultValue={topLevelInfo.today}
             name="collectionTime"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
@@ -157,13 +155,17 @@ export default function NewMetricEntry() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="value">Value</InputLabel>
+          <InputLabel htmlFor="value-input" id="value">
+            Value
+          </InputLabel>
           <OutlinedInput
+            id="value-input"
             type="number"
             inputProps={{ step: "any" }}
             label="Value"
             name="value"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
           />
           <FieldError actionResult={actionData} fieldName="/value" />
         </FormControl>

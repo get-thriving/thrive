@@ -62,12 +62,9 @@ class APIKeyExchangeUseCase(
             ):
                 raise InvalidAPIKeyError("Invalid API key")
 
-            try:
-                machine_access_domain = await uow.get_for(
-                    MachineAccessDomain
-                ).load_by_id(api_key.machine_access_domain.ref_id)
-            except EntityNotFoundError as err:
-                raise InvalidAPIKeyError("Invalid API key - not found") from err
+            machine_access_domain = await uow.get_for(MachineAccessDomain).load_by_id(
+                api_key.machine_access_domain.ref_id
+            )
 
             auth_token = self._auth_token_stamper.stamp_for_general_short(
                 machine_access_domain.user.ref_id

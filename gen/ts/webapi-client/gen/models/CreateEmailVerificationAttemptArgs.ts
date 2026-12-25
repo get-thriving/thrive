@@ -2,11 +2,12 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
-import type { EntityId } from './EntityId';
 /**
  * Create email verification attempt args.
+ *
+ * It is for the user signed in, who has just signed up.
+ *
  */
 export type CreateEmailVerificationAttemptArgs = {
-    user_id: EntityId;
 };
 

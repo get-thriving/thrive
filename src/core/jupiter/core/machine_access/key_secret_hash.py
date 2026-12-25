@@ -6,6 +6,7 @@ from jupiter.core.machine_access.key_secret_plain import KeySecretPlain
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.realm.realm import (
     DatabaseRealm,
+    EventStoreRealm,
     RealmDecoder,
     RealmEncoder,
     RealmThing,
@@ -18,7 +19,7 @@ _SECRET_HASHER = PasswordHasher.from_parameters(_PROFILE)
 
 
 @secret_value
-@only_in_realm(DatabaseRealm)
+@only_in_realm(DatabaseRealm, EventStoreRealm)
 class KeySecretHash(SecretValue):
     """A hash of a secret for an API key."""
 
@@ -76,3 +77,11 @@ class KeySecretHashDatabaseDecoder(RealmDecoder[KeySecretHash, DatabaseRealm]):
                 f"Expected secret hash to be a string, got {value}"
             )
         return KeySecretHash.from_raw(value)
+
+
+class KeySecretHashEventStoreRealmEncoder(RealmEncoder[KeySecretHash, EventStoreRealm]):
+    """Encode a key secret hash for the Event Store, without leaking it."""
+
+    def encode(self, value: KeySecretHash) -> RealmThing:
+        """Encode for the Event Store."""
+        return "*" * 32

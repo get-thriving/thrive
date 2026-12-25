@@ -22,6 +22,7 @@ from jupiter.framework.entity import (
     entity,
     update_entity_action,
 )
+from jupiter.framework.errors import InputValidationError
 
 
 @entity("HomeTab")
@@ -48,15 +49,10 @@ class HomeWidget(LeafEntity):
         Without explicit properties the widget starts with the default ones for
         its type.
         """
-        constraints = WIDGET_CONSTRAINTS.get(the_type, None)
-        if constraints is None:
-            raise ValueError(f"Widget type {the_type} is not supported")
-        if home_tab_target not in constraints.allowed_dimensions:
-            raise ValueError(
-                f"Widget type {the_type} is not allowed for tab target {home_tab_target}"
-            )
+        # Every type has its constraints, for every kind of tab.
+        constraints = WIDGET_CONSTRAINTS[the_type]
         if geometry.dimension not in constraints.allowed_dimensions[home_tab_target]:
-            raise ValueError(
+            raise InputValidationError(
                 f"Dimension {geometry.dimension} is not allowed for widget type {the_type}"
             )
         if properties is None:
@@ -92,18 +88,12 @@ class HomeWidget(LeafEntity):
         dimension: WidgetDimension,
     ) -> "HomeWidget":
         """Move and resize a widget."""
-        constraints = WIDGET_CONSTRAINTS.get(self.the_type, None)
-        if constraints is None:
-            raise ValueError(f"Widget type {self.the_type} is not supported")
-        if home_tab_target_for_reference not in constraints.allowed_dimensions:
-            raise ValueError(
-                f"Widget type {self.the_type} is not allowed for tab target {home_tab_target_for_reference}"
-            )
+        constraints = WIDGET_CONSTRAINTS[self.the_type]
         if (
             dimension
             not in constraints.allowed_dimensions[home_tab_target_for_reference]
         ):
-            raise ValueError(
+            raise InputValidationError(
                 f"Dimension {dimension} is not allowed for widget type {self.the_type}"
             )
         return self._new_version(

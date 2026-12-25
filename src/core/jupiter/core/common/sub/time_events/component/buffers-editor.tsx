@@ -47,14 +47,21 @@ function TimeEventBufferField(props: TimeEventBufferFieldProps) {
       </ButtonGroup>
 
       <FormControl fullWidth>
-        <InputLabel id={props.name} shrink margin="dense">
+        <InputLabel
+          id={`${props.name}-label`}
+          htmlFor={props.name}
+          shrink
+          margin="dense"
+        >
           {props.label}
         </InputLabel>
         <OutlinedInput
+          id={props.name}
           type="number"
           label={props.label}
           name={props.name}
           readOnly={!props.inputsEnabled}
+          disabled={!props.inputsEnabled}
           value={props.bufferMins === null ? "" : props.bufferMins}
           onChange={(e) => {
             if (e.target.value === "") {

@@ -10,9 +10,7 @@ from jupiter.core.apps.habits.sub.habit.root import Habit
 from jupiter.core.apps.habits.sub.stack.root import HabitStack
 from jupiter.core.apps.life_plan.root import LifePlan
 from jupiter.core.apps.life_plan.sub.chapters.root import Chapter
-from jupiter.core.apps.time_plans.life_plan_links import (
-    TimePlanChapterLinkRepository,
-)
+from jupiter.core.apps.time_plans.life_plan_links import TimePlanChapterLinkRepository
 from jupiter.core.apps.todo.domain import TodoDomain
 from jupiter.core.apps.todo.root import TodoTask
 from jupiter.framework.context import DomainContext
@@ -32,7 +30,7 @@ class ChapterUnlinkEntitiesService:
         life_plan: LifePlan,
         chapter: Chapter,
     ) -> None:
-        """Unlink the chapter from associated big plans, chores, and habits."""
+        """Unlink the chapter from the todos, big plans, chores, habits and time plans."""
         # Unlink from TodoTasks
         todo_task_collection = await uow.get_for(TodoDomain).load_by_parent(
             life_plan.workspace.ref_id
@@ -52,6 +50,7 @@ class ChapterUnlinkEntitiesService:
                 scheduling_params=UpdateAction.do_nothing(),
             )
             await uow.get_for(TodoTask).save(updated_todo_task)
+            await progress_reporter.mark_updated(updated_todo_task)
 
         # Unlink from BigPlans
         big_plan_collection = await uow.get_for(BigPlanCollection).load_by_parent(

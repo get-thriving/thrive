@@ -178,9 +178,6 @@ export async function action({ request }: ActionFunctionArgs) {
         await apiClient.timePlans.timePlanRegen({});
         return redirect(`/app/workspace/apps/time-plans/settings`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -413,16 +410,15 @@ export default function TimePlansSettings() {
                     if (!periods.includes(period)) {
                       return null;
                     }
-
+                    const name = `generationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`;
                     return (
                       <FormControl fullWidth key={period}>
-                        <InputLabel
-                          id={`generationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}
-                        >
+                        <InputLabel htmlFor={`${name}-input`} id={name}>
                           For {periodName(period)}
                         </InputLabel>
                         <OutlinedInput
-                          name={`generationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`}
+                          id={`${name}-input`}
+                          name={name}
                           label={`For ${periodName(period)}`}
                           disabled={!inputsEnabled}
                           defaultValue={

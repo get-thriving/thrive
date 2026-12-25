@@ -235,7 +235,11 @@ export function OverlappingEventsPeekPanel(
               </Typography>
             </Box>
 
-            <IconButton size="small" onClick={props.peek.close}>
+            <IconButton
+              size="small"
+              aria-label="Close"
+              onClick={props.peek.close}
+            >
               <CloseIcon fontSize="small" />
             </IconButton>
           </Box>

@@ -100,6 +100,7 @@ export function InboxTaskNamespaceLink(props: InboxTaskNamespaceLinkProps) {
           size="small"
           component={Link}
           to={`/app/workspace/apps/big-plans/${props.inboxTaskResult.big_plan?.ref_id}`}
+          aria-label="Big Plan"
           sx={{
             flexGrow: 1,
             width: "2rem",
@@ -177,7 +178,7 @@ export function InboxTaskNamespaceLink(props: InboxTaskNamespaceLinkProps) {
           variant="outlined"
           size="small"
           component={Link}
-          to={`/app/workspace/push-integration/slack-tasks/${props.inboxTaskResult.slack_task?.ref_id}`}
+          to={`/app/workspace/push-integrations/slack-tasks/${props.inboxTaskResult.slack_task?.ref_id}`}
           sx={{ flexGrow: 1 }}
         >
           {isBigScreen ? "Slack Task" : "ST"}
@@ -192,7 +193,7 @@ export function InboxTaskNamespaceLink(props: InboxTaskNamespaceLinkProps) {
           variant="outlined"
           size="small"
           component={Link}
-          to={`/app/workspace/push-integration/email-tasks/${props.inboxTaskResult.email_task?.ref_id}`}
+          to={`/app/workspace/push-integrations/email-tasks/${props.inboxTaskResult.email_task?.ref_id}`}
           sx={{ flexGrow: 1 }}
         >
           {isBigScreen ? "Email Task" : "ET"}
@@ -225,7 +226,7 @@ export function InboxTaskNamespaceLink(props: InboxTaskNamespaceLinkProps) {
           variant="outlined"
           size="small"
           component={Link}
-          to={`/app/workspace/apps/life-plan}`}
+          to="/app/workspace/apps/life-plan"
         >
           {isBigScreen ? "Life Plan Eval" : "LPE"}
         </Button>

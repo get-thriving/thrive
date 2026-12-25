@@ -1,42 +1,20 @@
-import {
-  Button,
-  ButtonGroup,
-  FormControl,
-  InputLabel,
-  OutlinedInput,
-  Stack,
-} from "@mui/material";
+import { InDayBlockCreatePanel } from "@jupiter/core/apps/calendar/component/in-day-block-create-panel";
+import { calendarLeafReturnLocation } from "@jupiter/core/apps/calendar/component/calendar-navigation";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import {
-  redirect,
-  useActionData,
-  useNavigation,
-  useSearchParams,
-} from "react-router";
-import { DateTime } from "luxon";
-import { useContext, useEffect, useState } from "react";
+import { redirect } from "react-router";
 import { z } from "zod";
+import { aDateSchema } from "@jupiter/core/common/adate-schema";
 import { parseForm, parseQuery } from "zodix";
 import {
   parseTimeEventBufferMins,
   timeEventInDayBlockParamsToUtc,
 } from "@jupiter/core/common/sub/time_events/time-event";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
-import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
-import {
-  ActionSingle,
-  SectionActions,
-} from "@jupiter/core/infra/component/section-actions";
-import { SectionCard } from "@jupiter/core/infra/component/section-card";
-import { TimeEventBuffersEditor } from "@jupiter/core/common/sub/time_events/component/buffers-editor";
-import { TimeEventParamsSource } from "@jupiter/core/common/sub/time_events/component/params-source";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import { handleActionApiError } from "@jupiter/core/infra/errors.server";
 import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
@@ -49,10 +27,7 @@ const QuerySchema = z.object({
   timePlanReason: z.literal("for-time-plan").optional(),
   timePlanRefId: z.string().optional(),
   timePlanActivityRefId: z.string().optional(),
-  date: z
-    .string()
-    .regex(/[0-9][0-9][0-9][0-9][-][0-9][0-9][-][0-9][0-9]/)
-    .optional(),
+  date: aDateSchema.optional(),
 });
 
 const CreateFormSchema = z.object({
@@ -82,10 +57,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   if (timePlanReason === "for-time-plan") {
     if (!query.timePlanRefId) {
-      throw new Response("Missing Time Plan Ref Id", { status: 500 });
+      throw new Response("Missing Time Plan Ref Id", { status: 400 });
     }
     if (!query.timePlanActivityRefId) {
-      throw new Response("Missing Time Plan Activity Ref Id", { status: 500 });
+      throw new Response("Missing Time Plan Activity Ref Id", { status: 400 });
     }
   }
 
@@ -105,11 +80,11 @@ export async function action({ request }: ActionFunctionArgs) {
 
     if (timePlanReason === "for-time-plan") {
       if (!query.timePlanRefId) {
-        throw new Response("Missing Time Plan Ref Id", { status: 500 });
+        throw new Response("Missing Time Plan Ref Id", { status: 400 });
       }
       if (!query.timePlanActivityRefId) {
         throw new Response("Missing Time Plan Activity Ref Id", {
-          status: 500,
+          status: 400,
         });
       }
     }
@@ -148,184 +123,17 @@ export const shouldRevalidate: ShouldRevalidateFunction =
 
 export default function TimeEventInDayBlockCreateForHabitStack() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
-  const actionData = useActionData<typeof action>();
-  const topLevelInfo = useContext(TopLevelInfoContext);
-  const navigation = useNavigation();
-  const [query] = useSearchParams();
-
-  const inputsEnabled =
-    navigation.state === "idle" && !loaderData.habitStack.archived;
-
-  const rightNow = DateTime.local({ zone: topLevelInfo.user.timezone });
-
-  const [startDate, setStartDate] = useState(rightNow.toFormat("yyyy-MM-dd"));
-  const [startTimeInDay, setStartTimeInDay] = useState(
-    rightNow.toFormat("HH:mm"),
-  );
-  const [durationMins, setDurationMins] = useState(60);
-  const [bufferBeforeMins, setBufferBeforeMins] = useState<number | null>(null);
-  const [bufferAfterMins, setBufferAfterMins] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (query.get("sourceStartDate") && query.get("sourceStartTimeInDay")) {
-      setStartDate(query.get("sourceStartDate")!);
-      setStartTimeInDay(query.get("sourceStartTimeInDay")!);
-    }
-    if (query.get("sourceDurationMins")) {
-      setDurationMins(parseInt(query.get("sourceDurationMins")!, 10));
-    }
-  }, [query]);
 
   return (
-    <EntityPanel
-      kind="leaf"
-      key="time-event-in-day-block/new"
-      fakeKey="time-event-in-day-block/new"
-      returnLocation={`/app/workspace/calendar?${query}`}
-      inputsEnabled={inputsEnabled}
-    >
-      <TimeEventParamsSource
-        startDate={startDate}
-        startTimeInDay={startTimeInDay}
-        durationMins={durationMins}
-      />
-      <GlobalError actionResult={actionData} />
-      <SectionCard
-        id="time-event-in-day-block-properties"
-        title="Properties"
-        actions={
-          <SectionActions
-            id="time-event-in-day-block-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                text: "Create",
-                value: "create",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
-        <input
-          type="hidden"
-          name="userTimezone"
-          value={topLevelInfo.user.timezone}
-        />
-
-        <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
-          <OutlinedInput
-            label="name"
-            name="name"
-            defaultValue={loaderData.habitStack.name}
-            readOnly={true}
-          />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <InputLabel id="startDate" shrink margin="dense">
-            Start Date
-          </InputLabel>
-          <OutlinedInput
-            type="date"
-            notched
-            label="startDate"
-            name="startDate"
-            readOnly={!inputsEnabled}
-            disabled={!inputsEnabled}
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-          />
-
-          <FieldError actionResult={actionData} fieldName="/start_date" />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <InputLabel id="startTimeInDay" shrink margin="dense">
-            Start Time
-          </InputLabel>
-          <OutlinedInput
-            type="time"
-            label="startTimeInDay"
-            name="startTimeInDay"
-            readOnly={!inputsEnabled}
-            value={startTimeInDay}
-            onChange={(e) => setStartTimeInDay(e.target.value)}
-          />
-
-          <FieldError
-            actionResult={actionData}
-            fieldName="/start_time_in_day"
-          />
-        </FormControl>
-
-        <Stack spacing={1.25} direction="row">
-          <ButtonGroup variant="outlined" disabled={!inputsEnabled}>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 15 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(15)}
-            >
-              15m
-            </Button>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 30 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(30)}
-            >
-              30m
-            </Button>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 60 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(60)}
-            >
-              60m
-            </Button>
-          </ButtonGroup>
-
-          <FormControl fullWidth>
-            <InputLabel id="durationMins" shrink margin="dense">
-              Duration (Mins)
-            </InputLabel>
-            <OutlinedInput
-              type="number"
-              label="Duration (Mins)"
-              name="durationMins"
-              readOnly={!inputsEnabled}
-              value={durationMins}
-              onChange={(e) => {
-                if (Number.isNaN(parseInt(e.target.value, 10))) {
-                  setDurationMins(0);
-                  e.preventDefault();
-                  return;
-                }
-
-                return setDurationMins(parseInt(e.target.value, 10));
-              }}
-            />
-
-            <FieldError actionResult={actionData} fieldName="/duration_mins" />
-          </FormControl>
-        </Stack>
-
-        <TimeEventBuffersEditor
-          inputsEnabled={inputsEnabled}
-          bufferBeforeMins={bufferBeforeMins}
-          bufferAfterMins={bufferAfterMins}
-          onBufferBeforeMinsChange={setBufferBeforeMins}
-          onBufferAfterMinsChange={setBufferAfterMins}
-          actionResult={actionData}
-        />
-      </SectionCard>
-    </EntityPanel>
+    <InDayBlockCreatePanel
+      name={loaderData.habitStack.name}
+      archived={loaderData.habitStack.archived}
+    />
   );
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  (_params, searchParams) => `/app/workspace/calendar?${searchParams}`,
+  (_params, searchParams) => calendarLeafReturnLocation(searchParams),
   ParamsSchema,
   {
     error: () =>

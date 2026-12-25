@@ -44,9 +44,6 @@ from jupiter.framework.use_case_io import (
 
 def dates_in_inclusive_range(start_date: ADate, end_date: ADate) -> list[ADate]:
     """All the days between two dates, with both ends included."""
-    if end_date < start_date:
-        return []
-
     all_dates = []
     current_date = start_date
     while current_date <= end_date:

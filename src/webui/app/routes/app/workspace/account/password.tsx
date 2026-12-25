@@ -22,6 +22,12 @@ import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import { handleActionApiError } from "@jupiter/core/infra/errors.server";
 import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import {
+  SHOW_RECOVERY_TOKEN_PATH,
+  saveRecoveryToken,
+} from "@jupiter/core/auth/recovery-token.server";
+
+import { SERVICE_PROPERTIES } from "~/logic/config.server";
 
 const ParamsSchema = z.object({});
 
@@ -66,13 +72,15 @@ export async function action({ request }: ActionFunctionArgs) {
           new_password_repeat: form.newPasswordRepeat,
         });
 
-        return redirect(
-          `/app/lifecycle/util/local/show-recovery-token?recoveryToken=${result.new_recovery_token}`,
-        );
+        return redirect(SHOW_RECOVERY_TOKEN_PATH, {
+          headers: {
+            "Set-Cookie": await saveRecoveryToken(
+              result.new_recovery_token,
+              SERVICE_PROPERTIES.sessionCookieSecure,
+            ),
+          },
+        });
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -128,7 +136,9 @@ export default function AccountPassword() {
 
         {hasLocal && (
           <FormControl fullWidth>
-            <InputLabel id="currentPassword">Current Password</InputLabel>
+            <InputLabel htmlFor="currentPassword" id="currentPassword">
+              Current Password
+            </InputLabel>
             <Password
               label="Current Password"
               name="currentPassword"
@@ -143,9 +153,11 @@ export default function AccountPassword() {
         )}
 
         <FormControl fullWidth>
-          <InputLabel id="newPassword">New Password</InputLabel>
+          <InputLabel htmlFor="newPassword" id="newPassword">
+            New Password
+          </InputLabel>
           <Password
-            label="newPassword"
+            label="New Password"
             name="newPassword"
             autoComplete="new-password"
             inputsEnabled={inputsEnabled}
@@ -154,7 +166,9 @@ export default function AccountPassword() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="newPasswordRepeat">New Password Repeat</InputLabel>
+          <InputLabel htmlFor="newPasswordRepeat" id="newPasswordRepeat">
+            New Password Repeat
+          </InputLabel>
           <Password
             label="New Password Repeat"
             name="newPasswordRepeat"

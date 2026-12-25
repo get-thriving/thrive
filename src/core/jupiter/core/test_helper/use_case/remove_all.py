@@ -19,18 +19,18 @@ from jupiter.core.config import (
     JupiterLoggedInMutationUseCase,
 )
 from jupiter.core.env import Env
+from jupiter.core.licensing.service.keep_instance_licenses import (
+    KeepInstanceLicensesService,
+)
 from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLink,
-    UserWorkspaceLinkNotFoundError,
     UserWorkspaceLinkRepository,
 )
 from jupiter.core.users.root import User
 from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
 from jupiter.framework.utils.generic_destroyer import generic_destroyer
 from jupiter.framework.utils.generic_root_remover import generic_root_remover
@@ -88,18 +88,14 @@ class RemoveAllUseCase(JupiterLoggedInMutationUseCase[RemoveAllArgs, None]):
             )
 
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-            try:
-                user_workspace_link = await uow.get(
-                    UserWorkspaceLinkRepository
-                ).load_by_user(user.ref_id)
-            except UserWorkspaceLinkNotFoundError:
-                user_workspace_link = None
-
-            if user_workspace_link is not None:
-                await uow.get_for(UserWorkspaceLink).remove(
-                    context.domain_context,
-                    user_workspace_link.ref_id,
-                )
+            # A user who is logged in has a workspace.
+            user_workspace_link = await uow.get(
+                UserWorkspaceLinkRepository
+            ).load_by_user(user.ref_id)
+            await uow.get_for(UserWorkspaceLink).remove(
+                context.domain_context,
+                user_workspace_link.ref_id,
+            )
 
             async with progress_reporter.section("Removing access control data"):
                 access_cleanup = RemoveAccessForWorkspaceAndUserService()
@@ -118,6 +114,11 @@ class RemoveAllUseCase(JupiterLoggedInMutationUseCase[RemoveAllArgs, None]):
                 await RemoveOwnerImageRowsService().do_it(
                     context.domain_context, uow, owner
                 )
+            # The instance's licenses may be kept with this user, and the others
+            # must not lose them.
+            await KeepInstanceLicensesService().do_it(
+                context.domain_context, uow, user.ref_id
+            )
             await generic_destroyer(
                 context.domain_context, uow, Workspace, workspace.ref_id
             )

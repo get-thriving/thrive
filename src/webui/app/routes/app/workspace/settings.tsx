@@ -33,7 +33,12 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
   }),
   z.object({
     intent: z.literal("change-feature-flags"),
-    featureFlags: z.array(z.nativeEnum(WorkspaceFeature)),
+    // A form posts a field once for one value and not at all for none.
+    featureFlags: z
+      .nativeEnum(WorkspaceFeature)
+      .optional()
+      .or(z.array(z.nativeEnum(WorkspaceFeature)))
+      .transform((v) => (v ? (Array.isArray(v) ? v : [v]) : [])),
   }),
 ]);
 
@@ -81,9 +86,6 @@ export async function action({ request }: ActionFunctionArgs) {
 
         return redirectDocument(`/app/workspace/settings`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error, form.intent);
@@ -132,11 +134,15 @@ export default function Settings() {
       >
         <GlobalError intent="update" actionResult={actionData} />
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
           <OutlinedInput
+            id="name-input"
             label="Name"
             name="name"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             defaultValue={loaderData.workspace.name}
           />
           <FieldError actionResult={actionData} fieldName="/name" />

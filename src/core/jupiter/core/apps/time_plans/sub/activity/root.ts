@@ -277,10 +277,7 @@ function parentGroupingLink(
     return activity.target;
   }
 
-  if (!isTimePlanActivityInboxTaskTarget(activity.target)) {
-    return undefined;
-  }
-
+  // What is left is an inbox task, grouped under what made it.
   const inboxTask = targetInboxTasks.get(
     entityLinkRefIdFromWire(activity.target),
   );

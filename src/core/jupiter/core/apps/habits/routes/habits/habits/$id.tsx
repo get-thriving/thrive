@@ -4,7 +4,6 @@ import type {
   Contact,
   GoalSummary,
   HabitStack,
-  InboxTask,
   LifePlan,
   MilestoneSummary,
 } from "@jupiter/webapi-client";
@@ -24,7 +23,6 @@ import type {
 import {
   redirect,
   useActionData,
-  useFetcher,
   useNavigation,
   useSearchParams,
 } from "react-router";
@@ -34,6 +32,7 @@ import { CheckboxAsString, parseForm, parseParams, parseQuery } from "zodix";
 import { DateTime } from "luxon";
 
 import { noErrorNoData } from "#/core/infra/action-result";
+import { useMarkInboxTask } from "#/core/common/sub/inbox_tasks/use-mark-inbox-task";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import {
   sortInboxTaskTimeEventsNaturally,
@@ -245,12 +244,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       allMilestones:
         summaryResponse.milestones as Array<MilestoneSummary> | null,
       allTags: allTags.tags,
-      contacts:
-        (
-          result as {
-            contacts?: Array<Contact>;
-          }
-        ).contacts ?? [],
+      contacts: result.contacts,
       location: result.location ?? null,
       allContacts: allContacts.contacts as Array<Contact>,
       allStacks: mergeCurrentStack(
@@ -445,9 +439,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
         // Stays on the page: the layout in its URL is left as it is.
         return noErrorNoData();
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -500,39 +491,7 @@ export default function Habit() {
   const sortedTimeEventEntries =
     sortInboxTaskTimeEventsNaturally(timeEventEntries);
 
-  const cardActionFetcher = useFetcher();
-
-  function handleCardMarkDone(it: InboxTask) {
-    if (!inputsEnabled) {
-      return;
-    }
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
-
-  function handleCardMarkNotDone(it: InboxTask) {
-    if (!inputsEnabled) {
-      return;
-    }
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.NOT_DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
+  const markCard = useMarkInboxTask();
 
   return (
     <EntityPanel
@@ -760,9 +719,15 @@ export default function Habit() {
                 totalCnt: loaderData.inboxTasksTotalCnt,
                 pageSize: loaderData.inboxTasksPageSize,
               }}
-              onCardMarkDone={inputsEnabled ? handleCardMarkDone : undefined}
+              onCardMarkDone={
+                inputsEnabled
+                  ? (it) => markCard(it, InboxTaskStatus.DONE)
+                  : undefined
+              }
               onCardMarkNotDone={
-                inputsEnabled ? handleCardMarkNotDone : undefined
+                inputsEnabled
+                  ? (it) => markCard(it, InboxTaskStatus.NOT_DONE)
+                  : undefined
               }
             />
           )}

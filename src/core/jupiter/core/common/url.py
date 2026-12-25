@@ -22,7 +22,7 @@ class URL(AtomicValue[str]):
     def __lt__(self, other: object) -> bool:
         """Compare this with another."""
         if not isinstance(other, URL):
-            raise Exception(f"Cannot compare an URL {other.__class__.__name__}")
+            raise Exception(f"Cannot compare a URL with {other.__class__.__name__}")
         return self.the_url < other.the_url
 
     def __str__(self) -> str:

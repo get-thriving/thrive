@@ -1,6 +1,6 @@
 """A life plan."""
 
-from typing import ClassVar
+from typing import ClassVar, assert_never
 
 from jupiter.core.apps.life_plan.eval_approach import LifePlanEvalApproach
 from jupiter.core.apps.life_plan.partial_date import MAX_AGE
@@ -181,7 +181,7 @@ class LifePlan(TrunkEntity):
                 skip_rule=None,
             )
         else:
-            raise InputValidationError(f"Unknown eval approach: {final_eval_approach}")
+            assert_never(final_eval_approach)
 
         LifePlan._validate_eval_task_generation_in_advance_days(
             final_eval_task_generation_in_advance_days
@@ -214,19 +214,7 @@ class LifePlan(TrunkEntity):
         generation_in_advance_days: dict[RecurringTaskPeriod, int],
     ) -> None:
         """Validate the generation in advance days."""
-        if RecurringTaskPeriod.DAILY in generation_in_advance_days:
-            if generation_in_advance_days[RecurringTaskPeriod.DAILY] != 1:
-                raise InputValidationError(
-                    "Generation in advance days for daily must be 1"
-                )
-        if RecurringTaskPeriod.WEEKLY in generation_in_advance_days:
-            if (
-                generation_in_advance_days[RecurringTaskPeriod.WEEKLY] < 1
-                or generation_in_advance_days[RecurringTaskPeriod.WEEKLY] > 7
-            ):
-                raise InputValidationError(
-                    "Generation in advance days for weekly must be between 1 and 7"
-                )
+        # Only monthly, quarterly and yearly are allowed, as checked before.
         if RecurringTaskPeriod.MONTHLY in generation_in_advance_days:
             if (
                 generation_in_advance_days[RecurringTaskPeriod.MONTHLY] < 1
@@ -234,6 +222,22 @@ class LifePlan(TrunkEntity):
             ):
                 raise InputValidationError(
                     "Generation in advance days for monthly must be between 1 and 30"
+                )
+        if RecurringTaskPeriod.QUARTERLY in generation_in_advance_days:
+            if (
+                generation_in_advance_days[RecurringTaskPeriod.QUARTERLY] < 1
+                or generation_in_advance_days[RecurringTaskPeriod.QUARTERLY] > 90
+            ):
+                raise InputValidationError(
+                    "Generation in advance days for quarterly must be between 1 and 90"
+                )
+        if RecurringTaskPeriod.YEARLY in generation_in_advance_days:
+            if (
+                generation_in_advance_days[RecurringTaskPeriod.YEARLY] < 1
+                or generation_in_advance_days[RecurringTaskPeriod.YEARLY] > 365
+            ):
+                raise InputValidationError(
+                    "Generation in advance days for yearly must be between 1 and 365"
                 )
 
     @property

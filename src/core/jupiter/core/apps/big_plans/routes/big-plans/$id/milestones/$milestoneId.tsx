@@ -110,9 +110,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
         });
         return redirect(`/app/workspace/apps/big-plans/${bigPlanId}`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -164,11 +161,15 @@ export default function BigPlanMilestoneView() {
       >
         <Stack direction="row" spacing={1.25}>
           <FormControl sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="Name"
               name="name"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               defaultValue={milestone.name}
             />
             <FieldError actionResult={actionData} fieldName="/name" />
@@ -177,12 +178,12 @@ export default function BigPlanMilestoneView() {
         </Stack>
 
         <FormControl fullWidth>
-          <InputLabel id="date" shrink margin="dense">
+          <InputLabel htmlFor="date-input" id="date" shrink margin="dense">
             Date
           </InputLabel>
           <DateInputWithSuggestions
             name="date"
-            label="date"
+            label="Date"
             inputsEnabled={inputsEnabled}
             defaultValue={milestone.date}
             suggestedDates={getSuggestedDatesForBigPlanMilestoneDate(

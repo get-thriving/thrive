@@ -311,3 +311,21 @@ function sameValues(a: Array<unknown>, b: Array<unknown> | undefined): boolean {
   }
   return a.length === b.length && a.every((value, i) => value === b[i]);
 }
+
+/**
+ * Whether an entity passes a filter of many options: with nothing picked,
+ * every entity does; else it needs one of the picked, among its items (tags,
+ * contacts, circles and the like, or their ref ids). An entity whose items
+ * are not there passes only when nothing is picked.
+ */
+export function passesFilter(
+  picked: readonly string[],
+  items: ReadonlyArray<string | { ref_id: string }> | null | undefined,
+): boolean {
+  if (picked.length === 0) {
+    return true;
+  }
+  return (items ?? []).some((item) =>
+    picked.includes(typeof item === "string" ? item : item.ref_id),
+  );
+}

@@ -170,7 +170,7 @@ class RealmDecodingHandler(
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: RealmDecodingError) -> WebApiError:
         """Get the detail for the exception."""
@@ -190,7 +190,7 @@ class InputValidationHandler(
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: InputValidationError) -> WebApiError:
         """Handle input validation errors."""
@@ -212,7 +212,7 @@ class MultiInputValidationHandler(
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: MultiInputValidationError) -> WebApiError:
         """Handle input validation errors."""
@@ -237,7 +237,7 @@ class JSONDecodeHandler(
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: JSONDecodeError) -> WebApiError:
         """Get the detail for the exception."""

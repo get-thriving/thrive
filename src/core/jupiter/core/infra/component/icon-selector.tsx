@@ -30,6 +30,7 @@ export function IconSelector({ defaultIcon, readOnly }: Props) {
   return (
     <>
       <OutlinedInput
+        id="icon-input"
         label="Icon"
         name="icon"
         readOnly={true}

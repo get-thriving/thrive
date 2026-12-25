@@ -1,6 +1,5 @@
 """A generic entity id."""
 
-import re
 from functools import total_ordering
 
 from jupiter.framework.realm.realm import (
@@ -12,8 +11,6 @@ from jupiter.framework.realm.realm import (
     WebRealm,
 )
 from jupiter.framework.value import AtomicValue, hashable_value
-
-_ENTITY_ID_RE: re.Pattern[str] = re.compile(r"^\d+|[a-zA-Z0-9_]+|bad-entity-id$")
 
 
 @hashable_value
@@ -35,6 +32,9 @@ class EntityId(AtomicValue[str]):
             raise Exception(
                 f"Cannot compare an entity id with {other.__class__.__name__}",
             )
+        # Ids are numbers kept as strings, and "10" must come after "9".
+        if self.the_id.isdecimal() and other.the_id.isdecimal():
+            return int(self.the_id) < int(other.the_id)
         return self.the_id < other.the_id
 
     def __str__(self) -> str:

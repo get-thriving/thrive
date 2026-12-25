@@ -1024,3 +1024,10 @@ def test_bad_database_decoding(encoding: str) -> None:
     decoder = RecurringTaskSkipRuleDatabaseDecoder()
     with pytest.raises(InputValidationError):
         decoder.decode(encoding)
+
+
+def test_a_custom_rule_keeps_nothing_of_a_period_it_is_not_for() -> None:
+    """Days of the week say nothing of months."""
+    rule = RecurringTaskSkipRule.do_custom_daily_rel_weekly([1, 2, 3, 4, 5, 6, 7])
+
+    assert not rule.should_keep(RecurringTaskPeriod.MONTHLY, pendulum.date(2026, 6, 1))

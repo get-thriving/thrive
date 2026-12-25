@@ -19,7 +19,6 @@ import {
   useNavigation,
   useSearchParams,
 } from "react-router";
-import { useContext, useEffect, useState } from "react";
 import { z } from "zod";
 import { parseParams } from "zodix";
 import { parseEntityLinkStd } from "@jupiter/core/common/entity-link";
@@ -28,22 +27,14 @@ import { calendarLeafReturnLocation } from "@jupiter/core/apps/calendar/componen
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
-import {
-  ActionMultipleSpread,
-  ActionSingle,
-  SectionActions,
-} from "@jupiter/core/infra/component/section-actions";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { TimeEventSourceLink } from "@jupiter/core/common/sub/time_events/component/source-link";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import { handleLoaderApiError } from "@jupiter/core/infra/errors.server";
 import { basicShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 import { strataEntityLabel } from "@jupiter/core/infra/strata/strata-entity-label";
-
-import { getSession } from "~/sessions";
 
 const ParamsSchema = z.object({
   id: z.string(),
@@ -79,8 +70,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 }
 
-export async function action({ request, url, params }: ActionFunctionArgs) {
-  await getSession(request.headers.get("Cookie"));
+// The block is the calendar's, changed where it comes from: nothing here posts.
+export async function action({ url, params }: ActionFunctionArgs) {
   parseParams(params, ParamsSchema);
 
   return redirect(calendarLeafReturnLocation(url.searchParams));
@@ -91,20 +82,13 @@ export const shouldRevalidate: ShouldRevalidateFunction = basicShouldRevalidate;
 export default function TimeEventFullDaysBlockViewOne() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
   const actionData = useActionData<typeof action>();
-  const topLevelInfo = useContext(TopLevelInfoContext);
   const navigation = useNavigation();
   const [query] = useSearchParams();
 
   const inputsEnabled =
     navigation.state === "idle" && !loaderData.fullDaysBlock.archived;
-  const corePropertyEditable = false;
-
-  const [durationDays, setDurationDays] = useState(
-    loaderData.fullDaysBlock.duration_days,
-  );
-  useEffect(() => {
-    setDurationDays(loaderData.fullDaysBlock.duration_days);
-  }, [loaderData.fullDaysBlock.duration_days]);
+  // What the block is for says when it is: it is only shown here.
+  const durationDays = loaderData.fullDaysBlock.duration_days;
 
   let name = null;
   const { theType } = parseEntityLinkStd(loaderData.fullDaysBlock.owner);
@@ -140,7 +124,7 @@ export default function TimeEventFullDaysBlockViewOne() {
       fakeKey={`time-event-full-days-block-${loaderData.fullDaysBlock.ref_id}`}
       showArchiveAndRemoveButton
       inputsEnabled={inputsEnabled}
-      entityNotEditable={!corePropertyEditable}
+      entityNotEditable
       entityArchived={loaderData.fullDaysBlock.archived}
       returnLocation={calendarLeafReturnLocation(query)}
     >
@@ -148,30 +132,15 @@ export default function TimeEventFullDaysBlockViewOne() {
       <SectionCard
         id="time-event-full-days-block-properties"
         title="Properties"
-        actions={
-          <SectionActions
-            id="time-event-full-days-block-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionMultipleSpread({
-                actions: [
-                  ActionSingle({
-                    text: "Save",
-                    value: "update",
-                    highlight: true,
-                  }),
-                ],
-              }),
-            ]}
-          />
-        }
       >
         <Box sx={{ display: "flex", flexDirection: "row", gap: "0.25rem" }}>
           <FormControl fullWidth>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
-              label="name"
+              id="name-input"
+              label="Name"
               name="name"
               readOnly={true}
               defaultValue={name}
@@ -189,16 +158,22 @@ export default function TimeEventFullDaysBlockViewOne() {
         </Box>
 
         <FormControl fullWidth>
-          <InputLabel id="startDate" shrink margin="dense">
+          <InputLabel
+            htmlFor="startDate-input"
+            id="startDate"
+            shrink
+            margin="dense"
+          >
             Start Date
           </InputLabel>
           <OutlinedInput
+            id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
-            readOnly={!inputsEnabled || !corePropertyEditable}
-            disabled={!inputsEnabled || !corePropertyEditable}
+            readOnly
+            disabled
             defaultValue={loaderData.fullDaysBlock.start_date}
           />
 
@@ -206,41 +181,34 @@ export default function TimeEventFullDaysBlockViewOne() {
         </FormControl>
 
         <Stack spacing={1.25} direction="row">
-          <ButtonGroup variant="outlined" disabled={!corePropertyEditable}>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationDays === 1 ? "contained" : "outlined"}
-              onClick={() => setDurationDays(1)}
-            >
-              1D
-            </Button>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationDays === 3 ? "contained" : "outlined"}
-              onClick={() => setDurationDays(3)}
-            >
-              3d
-            </Button>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationDays === 7 ? "contained" : "outlined"}
-              onClick={() => setDurationDays(7)}
-            >
-              7d
-            </Button>
+          <ButtonGroup variant="outlined" disabled>
+            {[1, 3, 7].map((days) => (
+              <Button
+                key={days}
+                variant={durationDays === days ? "contained" : "outlined"}
+              >
+                {days}d
+              </Button>
+            ))}
           </ButtonGroup>
 
           <FormControl fullWidth>
-            <InputLabel id="durationDays" shrink margin="dense">
+            <InputLabel
+              htmlFor="durationDays-input"
+              id="durationDays"
+              shrink
+              margin="dense"
+            >
               Duration (Days)
             </InputLabel>
             <OutlinedInput
+              id="durationDays-input"
               type="number"
               label="Duration (Days)"
               name="durationDays"
-              readOnly={!inputsEnabled || !corePropertyEditable}
+              readOnly
+              disabled
               value={durationDays}
-              onChange={(e) => setDurationDays(parseInt(e.target.value, 10))}
             />
 
             <FieldError actionResult={actionData} fieldName="/duration_days" />
@@ -252,7 +220,7 @@ export default function TimeEventFullDaysBlockViewOne() {
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  (params) => `/app/workspace/calendar/time-event/full-days-block/${params.id}`,
+  (_params, searchParams) => calendarLeafReturnLocation(searchParams),
   ParamsSchema,
   {
     notFound: (params) =>

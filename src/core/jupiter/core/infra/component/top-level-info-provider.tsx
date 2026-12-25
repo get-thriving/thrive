@@ -6,7 +6,10 @@ import {
   TopLevelInfoContext,
 } from "#/core/infra/top-level-context";
 
-const REFRESH_TODAY_MS = 1000; // 1 hour
+// How often to look whether the day has turned, in the user's time zone: often
+// enough that today moves on right at midnight, and cheap, as the same day
+// changes nothing.
+const REFRESH_TODAY_MS = 1000;
 
 type TopLevelInfoProviderProps = Omit<TopLevelInfo, "today">;
 

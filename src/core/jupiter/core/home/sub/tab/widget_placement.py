@@ -111,9 +111,18 @@ class BigScreenHomeTabWidgetPlacement(HomeTabWidgetPlacement):
     ) -> list[list[EntityId | None]]:
         """Compile sections into a matrix, validating the layout."""
         for section in sections:
+            if section.geometry.row < 0:
+                raise InputValidationError(
+                    f"Row position must be 0 or more, got {section.geometry.row}"
+                )
             if section.geometry.col < 0 or section.geometry.col > 2:
                 raise InputValidationError(
                     f"Column position must be between 0-2, got {section.geometry.col}"
+                )
+            if section.geometry.col + section.geometry.dimension.cols > 3:
+                raise InputValidationError(
+                    f"Widget {section.ref_id} is wider than the columns left from "
+                    f"column {section.geometry.col}"
                 )
 
         sections_by_id = {section.ref_id: section for section in sections}
@@ -235,6 +244,10 @@ class SmallScreenHomeTabWidgetPlacement(HomeTabWidgetPlacement):
     ) -> list[EntityId | None]:
         """Compile sections into a matrix, validating the layout."""
         for section in sections:
+            if section.geometry.row < 0:
+                raise InputValidationError(
+                    f"Row position must be 0 or more, got {section.geometry.row}"
+                )
             if section.geometry.col != 0:
                 raise InputValidationError(
                     f"Column position must be 0, got {section.geometry.col}"

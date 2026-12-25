@@ -44,7 +44,3 @@ export async function action({ request }: ActionFunctionArgs) {
     return handleActionApiError(error);
   }
 }
-
-export default function AccessForgetGrantRoute() {
-  return null;
-}

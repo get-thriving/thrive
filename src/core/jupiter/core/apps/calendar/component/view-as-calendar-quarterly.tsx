@@ -76,22 +76,16 @@ export function ViewAsCalendarQuarterly(props: ViewAsProps) {
           const startDate = DateTime.fromISO(stats.period_start_date);
           const monthStartDate = startDate.startOf("month");
 
-          if (
-            periodStartDate.month === 10 &&
-            startDate.weekNumber < periodStartDate.weekNumber
-          ) {
-            // Last weeks of the year tend to behave in a complex way
-            // Checkout for more https://en.wikipedia.org/wiki/ISO_week_date.
-            // It's simpler not to show them in this context, and just
-            // let them appear in the next year.
-            return null;
-          }
-
-          let gridColumnStart =
-            startDate.weekNumber - monthStartDate.weekNumber + 1;
-          if (monthStartDate.month === 1) {
-            gridColumnStart = idx + 1;
-          }
+          // The week's column is how many weeks after the one the month
+          // starts in it starts. ISO week numbers can't say: the first days
+          // of January can be in the last week of the year before, and the
+          // last ones of December in the first week of the next.
+          const gridColumnStart =
+            Math.round(
+              startDate
+                .startOf("week")
+                .diff(monthStartDate.startOf("week"), "weeks").weeks,
+            ) + 1;
 
           return (
             <Box

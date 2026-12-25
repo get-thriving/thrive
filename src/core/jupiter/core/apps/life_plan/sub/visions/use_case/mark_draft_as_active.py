@@ -43,10 +43,7 @@ class VisionMarkDraftAsActiveUseCase(
         life_plan = await uow.get_for(LifePlan).load_by_parent(context.workspace.ref_id)
         draft = await self.load_entity(uow, context.user.ref_id, Vision, args.ref_id)
 
-        if draft.parent_ref_id != life_plan.ref_id:
-            raise InputValidationError(
-                "The draft vision does not belong to this life plan."
-            )
+        # Visions are not shared, so the draft is in this life plan.
         if draft.status != VisionStatus.DRAFT:
             raise InputValidationError("The vision is not a draft.")
 

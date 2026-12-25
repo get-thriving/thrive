@@ -251,7 +251,8 @@ class TimePlanActivityLoadForPanelUseCase(
                     # The panel lists what's still to do, not the whole history.
                     only_active_inbox_tasks=True,
                 )
-        elif time_plan_activity.is_target_chore_stack:
+        else:
+            # A chore stack, the last kind of target.
             if workspace.is_feature_available(WorkspaceFeature.CHORES):
                 target_chore_stack = await uow.get_for(ChoreStack).load_by_id(
                     target_ref_id, allow_archived=allow_archived

@@ -1,9 +1,9 @@
 """Use case for loading access statuses and grants for an entity."""
 
+from typing import cast
+
 from jupiter.core.common.sub.access.access_level import AccessLevel
-from jupiter.core.common.sub.access.shareable import (
-    ALLOWED_SHARED_ACCESS_OWNER_TYPES,
-)
+from jupiter.core.common.sub.access.shareable import shareable_entity_class
 from jupiter.core.common.sub.access.sub.grant.root import (
     AccessGrant,
     AccessGrantRepository,
@@ -25,10 +25,8 @@ from jupiter.core.users.root import UserRepository
 from jupiter.core.users.user_light import UserLight
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
-from jupiter.framework.concepts.registry import ConceptNotFoundError
 from jupiter.framework.entity import CrownEntity
-from jupiter.framework.errors import InputValidationError
-from jupiter.framework.storage.repository import DomainUnitOfWork, EntityNotFoundError
+from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.use_case import readonly_use_case
 from jupiter.framework.use_case_io import (
     UseCaseArgsBase,
@@ -81,24 +79,9 @@ class GetAccessForEntityUseCase(
         args: GetAccessForEntityArgs,
     ) -> GetAccessForEntityResult:
         """Execute the command's action."""
-        if args.entity_type.value not in ALLOWED_SHARED_ACCESS_OWNER_TYPES:
-            raise InputValidationError(
-                f"Entity type {args.entity_type.value} does not support shared access"
-            )
-
-        try:
-            entity_cls = self._concept_registry.get_entity_by_name(
-                args.entity_type.value,
-            )
-        except ConceptNotFoundError as err:
-            raise InputValidationError(
-                f"Unknown entity type {args.entity_type.value!r}"
-            ) from err
-
-        if not issubclass(entity_cls, CrownEntity):
-            raise InputValidationError(
-                f"Entity type {args.entity_type.value} is not a crown entity"
-            )
+        entity_cls = shareable_entity_class(
+            self._concept_registry, args.entity_type.value
+        )
 
         await CheckForAclService().do_it(
             uow,
@@ -122,34 +105,28 @@ class GetAccessForEntityUseCase(
                 grant_ref_id,
             )
 
-        source_name_by_entity: dict[EntityLink, str | None] = {}
+        source_name_by_entity: dict[EntityLink, str] = {}
 
-        async def _source_entity_name(grant: AccessGrant) -> str | None:
-            if grant.entity == entity_link:
-                return None
+        async def _source_entity_name(grant: AccessGrant) -> str:
             if grant.entity in source_name_by_entity:
                 return source_name_by_entity[grant.entity]
-            name: str | None = None
-            try:
-                source_cls = self._concept_registry.get_entity_by_name(
-                    grant.entity.the_type,
-                )
-                if issubclass(source_cls, CrownEntity):
-                    source_entity = await uow.get_for(source_cls).load_by_id(
-                        grant.entity.ref_id,
-                        allow_archived=True,
-                    )
-                    name = str(source_entity.name)
-            except (ConceptNotFoundError, EntityNotFoundError):
-                name = None
+            # Access is only granted on crown entities, and removing one removes
+            # the access to it.
+            source_cls = cast(
+                type[CrownEntity],
+                self._concept_registry.get_entity_by_name(grant.entity.the_type),
+            )
+            source_entity = await uow.get_for(source_cls).load_by_id(
+                grant.entity.ref_id,
+                allow_archived=True,
+            )
+            name = str(source_entity.name)
             source_name_by_entity[grant.entity] = name
             return name
 
         entries: list[GetAccessForEntityEntry] = []
         for status in statuses:
-            grant = grants_by_ref_id.get(status.access_grant_ref_id)
-            if grant is None:
-                continue
+            grant = grants_by_ref_id[status.access_grant_ref_id]
             inherited = (
                 status.reason == AccessStatusReason.INHERITED
                 or grant.entity != entity_link

@@ -63,13 +63,14 @@ class ContactArchiveUseCase(
         for contact_link in all_contact_links:
             if contact.ref_id not in contact_link.contacts_ref_ids:
                 continue
-            if (
-                contact_link.owner.the_type == NamedEntityTag.PERSON.value
-                and not contact_link.archived
-            ):
-                raise ContactInSignificantUseError(
-                    "Contact is tied to a person and cannot be archived."
-                )
+            if contact_link.owner.the_type == NamedEntityTag.PERSON.value:
+                if not contact_link.archived:
+                    raise ContactInSignificantUseError(
+                        "Contact is tied to a person and cannot be archived."
+                    )
+                # An archived person keeps its contact, which is archived too
+                # now: a person is shown with its contact, archived or not.
+                continue
             new_contact_ref_ids = [
                 ref_id
                 for ref_id in contact_link.contacts_ref_ids

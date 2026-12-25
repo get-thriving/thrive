@@ -445,7 +445,6 @@ export function clipTimeEventInDayNameToWhatFits(
   name: string,
   fontSize: number,
   containerWidth: number,
-  minutesSinceStartOfDay: number,
   durationInMins: number,
 ): string {
   const durationInQuarters = computeTimeEventInDayDurationInQuarters(
@@ -764,28 +763,14 @@ export function combinedTimeEventInDayEntryPartionByDay(
   const partition: Record<string, Array<CombinedTimeEventInDayEntry>> = {};
 
   for (const entry of entries) {
-    const splitEntries = splitTimeEventInDayEntryIntoPerDayEntries(entry);
-
-    const dateStr = splitEntries.day1.time_event_in_tz.start_date;
-    if (partition[dateStr] === undefined) {
-      partition[dateStr] = [];
-    }
-    partition[dateStr].push(splitEntries.day1);
-
-    if (splitEntries.day2) {
-      const dateStr = splitEntries.day2.time_event_in_tz.start_date;
-      if (partition[dateStr] === undefined) {
-        partition[dateStr] = [];
+    const { day1, day2, day3 } =
+      splitTimeEventInDayEntryIntoPerDayEntries(entry);
+    for (const piece of [day1, day2, day3]) {
+      if (piece === undefined) {
+        continue;
       }
-      partition[dateStr].push(splitEntries.day2);
-    }
-
-    if (splitEntries.day3) {
-      const dateStr = splitEntries.day3.time_event_in_tz.start_date;
-      if (partition[dateStr] === undefined) {
-        partition[dateStr] = [];
-      }
-      partition[dateStr].push(splitEntries.day3);
+      const dateStr = piece.time_event_in_tz.start_date;
+      partition[dateStr] = [...(partition[dateStr] ?? []), piece];
     }
   }
 

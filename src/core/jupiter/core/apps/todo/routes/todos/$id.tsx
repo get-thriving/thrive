@@ -26,6 +26,7 @@ import { useContext } from "react";
 import { z } from "zod";
 import { CheckboxAsString, parseForm, parseParams } from "zodix";
 
+import { saveScoreAction } from "#/core/gamification/scores.server";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import {
   sortInboxTaskTimeEventsNaturally,
@@ -180,12 +181,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       owner: result.owner,
       accessStatus: result.access_status ?? null,
       tags: result.tags ?? [],
-      contacts:
-        (
-          result as {
-            contacts?: Array<Contact>;
-          }
-        ).contacts ?? [],
+      contacts: result.contacts,
       location: result.location ?? null,
       timeEventBlocks: result.time_event_blocks,
       lifePlan: summaryResponse.life_plan as LifePlan | null,
@@ -269,7 +265,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           }
         }
 
-        await apiClient.todo.todoTaskUpdate({
+        const result = await apiClient.todo.todoTaskUpdate({
           ref_id: id,
           name: {
             should_change: true,
@@ -329,6 +325,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
           ...schedulingParamsUpdateArgs(form),
         });
 
+        if (result.record_score_result) {
+          return redirect(`/app/workspace/apps/todos`, {
+            headers: {
+              "Set-Cookie": await saveScoreAction(result.record_score_result),
+            },
+          });
+        }
+
         return redirect(`/app/workspace/apps/todos`);
       }
 
@@ -378,9 +382,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/apps/todos/${id}`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);

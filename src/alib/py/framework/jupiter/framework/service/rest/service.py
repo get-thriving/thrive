@@ -214,7 +214,6 @@ class RestService(
         return f"{route.name}"
 
     def _custom_openapi(self) -> dict[str, Any]:  # type: ignore
-        print("here here here")
         openapi_schema = get_openapi(
             title=self.description,
             version=self.version,

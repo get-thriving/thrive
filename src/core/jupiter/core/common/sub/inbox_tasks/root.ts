@@ -14,6 +14,7 @@ import {
   InboxTaskStatus,
   Location,
   Metric,
+  Occasion,
   Person,
   RecurringTaskPeriod,
   SlackTask,
@@ -61,6 +62,7 @@ export interface InboxTaskParent {
   metric?: Metric;
   person?: Person;
   contact?: Contact;
+  occasion?: Occasion;
   slackTask?: SlackTask;
   emailTask?: EmailTask;
   location?: Location;
@@ -79,6 +81,7 @@ export function inboxTaskFindEntryToParent(
     metric: entry.metric ?? undefined,
     person: entry.person ?? undefined,
     contact: entry.contact ?? undefined,
+    occasion: entry.occasion ?? undefined,
     slackTask: entry.slack_task ?? undefined,
     emailTask: entry.email_task ?? undefined,
     owner: entry.owner ?? undefined,
@@ -205,23 +208,32 @@ export function filterInboxTasksForDisplay(
     }
 
     if (options.allowPeriodsIfHabit) {
-      const entry = entriesByRefId[inboxTask.ref_id];
-      const habit = entry.habit as Habit;
-      if (!options.allowPeriodsIfHabit.includes(habit.gen_params.period)) {
+      // A task of no habit is not this filter's to keep out.
+      const habit: Habit | undefined = entriesByRefId[inboxTask.ref_id]?.habit;
+      if (
+        habit &&
+        !options.allowPeriodsIfHabit.includes(habit.gen_params.period)
+      ) {
         return false;
       }
     }
 
     if (options.allowPeriodsIfChore) {
-      const entry = entriesByRefId[inboxTask.ref_id];
-      const chore = entry.chore as Chore;
-      if (!options.allowPeriodsIfChore.includes(chore.gen_params.period)) {
+      const chore: Chore | undefined = entriesByRefId[inboxTask.ref_id]?.chore;
+      if (
+        chore &&
+        !options.allowPeriodsIfChore.includes(chore.gen_params.period)
+      ) {
         return false;
       }
     }
 
-    if (options.allowPeriodsForRecurringTasks) {
-      const inferredPeriod = inferPeriodForRecurringTask(inboxTask);
+    // A task that does not recur, such as an email or Slack task's, is of
+    // no period, and is not left out for one.
+    if (options.allowPeriodsForRecurringTasks && inboxTask.recurring_timeline) {
+      const inferredPeriod = inferPeriodForRecurringTask(
+        inboxTask.recurring_timeline,
+      );
       if (!options.allowPeriodsForRecurringTasks.includes(inferredPeriod)) {
         return false;
       }
@@ -360,21 +372,11 @@ export function isInboxTaskCoreFieldEditable(source: string): boolean {
   );
 }
 
-export function canInboxTaskBeInStatus(
-  _inboxTasks: InboxTask,
-  _status: InboxTaskStatus,
-): boolean {
-  return true;
-}
-
 export function doesInboxTaskAllowChangingBigPlan(source: string): boolean {
   return source === TODO_TASK || source === BIG_PLAN;
 }
 
-function inferPeriodForRecurringTask(
-  inboxTask: InboxTask,
-): RecurringTaskPeriod {
-  const timeline = inboxTask.recurring_timeline!;
+function inferPeriodForRecurringTask(timeline: string): RecurringTaskPeriod {
   const parts = timeline.split(",");
   if (parts.length === 5) {
     return RecurringTaskPeriod.DAILY;

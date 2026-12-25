@@ -98,12 +98,15 @@ export function GoalSelect(props: GoalSelectProps) {
     allGoalsByRefId,
   ]);
 
+  // A value given wins; otherwise it is the one picked. Until something is
+  // picked, a default goal not among the goals is still sent, as it was.
+  const [picked, setPicked] = useState(false);
   const effectiveGoalRefId =
     props.value !== undefined
       ? props.value
-      : props.defaultValue !== undefined
-        ? props.defaultValue
-        : (selectedGoal?.goal_ref_id ?? null);
+      : picked
+        ? (selectedGoal?.goal_ref_id ?? null)
+        : (selectedGoal?.goal_ref_id ?? props.defaultValue ?? null);
 
   return (
     <>
@@ -117,6 +120,7 @@ export function GoalSelect(props: GoalSelectProps) {
         value={selectedGoal}
         onChange={(_, v) => {
           setSelectedGoal(v);
+          setPicked(true);
           if (props.onChange) {
             props.onChange(v?.goal_ref_id ?? null);
           }

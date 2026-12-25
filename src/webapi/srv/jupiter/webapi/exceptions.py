@@ -9,10 +9,7 @@ from jupiter.core.application.use_case.login_local import (
 from jupiter.core.apps.big_plans.sub.milestones.root import (
     BigPlanMilestoneAlreadyExistsForDateError,
 )
-from jupiter.core.apps.journals.root import (
-    JournalExistsForDatePeriodCombinationError,
-)
-from jupiter.core.apps.life_plan.sub.aspects.errors import AspectInSignificantUseError
+from jupiter.core.apps.journals.root import JournalExistsForDatePeriodCombinationError
 from jupiter.core.apps.time_plans.root import (
     TimePlanExistsForDatePeriodCombinationError,
 )
@@ -65,7 +62,7 @@ class UserAlreadyExistsHandler(JupiterExceptionHandler[UserAlreadyExistsError]):
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: UserAlreadyExistsError) -> WebApiError:
         """Get the detail for the exception."""
@@ -105,7 +102,7 @@ class WorkspaceAlreadyExistsHandler(
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: WorkspaceAlreadyExistsError) -> WebApiError:
         """Get the detail for the exception."""
@@ -125,7 +122,7 @@ class InvalidLoginCredentialsHandler(
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: InvalidLoginCredentialsError) -> WebApiError:
         """Get the detail for the exception."""
@@ -143,7 +140,7 @@ class InvalidLoginMethodHandler(JupiterExceptionHandler[InvalidLoginMethodError]
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: InvalidLoginMethodError) -> WebApiError:
         """Get the detail for the exception."""
@@ -161,7 +158,7 @@ class AuthLinkErrorHandler(JupiterExceptionHandler[AuthLinkError]):
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def on_exception(self, exc: AuthLinkError) -> None:
         """Log which link error it was."""
@@ -183,7 +180,7 @@ class InvalidAPIKeyErrorHandler(JupiterExceptionHandler[InvalidAPIKeyError]):
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: InvalidAPIKeyError) -> WebApiError:
         """Get the detail for the exception."""
@@ -195,26 +192,6 @@ class InvalidAPIKeyErrorHandler(JupiterExceptionHandler[InvalidAPIKeyError]):
         )
 
 
-class AspectInSignificantUseHandler(
-    JupiterExceptionHandler[AspectInSignificantUseError]
-):
-    """Handle aspect in significant use errors."""
-
-    @staticmethod
-    def get_status_code() -> int:
-        """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
-
-    def get_detail(self, exception: AspectInSignificantUseError) -> WebApiError:
-        """Handle aspect in significant use errors."""
-        return WebApiError.validation(
-            "Cannot remove because aspect",
-            loc=["body"],
-            msg=f"Cannot remove because: {exception}",
-            error_type="value_error.aspectinsignificantuserror",
-        )
-
-
 class UserEmailAlreadyVerifiedHandler(
     JupiterExceptionHandler[UserEmailAlreadyVerifiedError]
 ):
@@ -223,7 +200,7 @@ class UserEmailAlreadyVerifiedHandler(
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: UserEmailAlreadyVerifiedError) -> WebApiError:
         """Get the detail for the exception."""
@@ -363,7 +340,7 @@ class ContactInSignificantUseHandler(
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: ContactInSignificantUseError) -> WebApiError:
         """Get the detail for the exception."""
@@ -437,7 +414,7 @@ class InvalidEmailAttemptVerificationStateHandler(
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(
         self, exception: InvalidEmailAttemptVerificationStateError
@@ -459,7 +436,7 @@ class EmailAttemptVerificationExpiredHandler(
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(
         self, exception: EmailAttemptVerificationExpiredError
@@ -503,7 +480,7 @@ class NoActiveEmailVerificationAttemptHandler(
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(
         self, exception: NoActiveEmailVerificationAttemptError

@@ -3,18 +3,11 @@
 from typing import cast
 
 from jupiter.cli.command.rendering import (
-    actionable_from_day_to_rich_text,
-    actionable_from_month_to_rich_text,
     aspect_to_rich_text,
-    difficulty_to_rich_text,
-    due_at_day_to_rich_text,
-    due_at_month_to_rich_text,
-    eisen_to_rich_text,
     end_date_to_rich_text,
     entity_id_to_rich_text,
+    gen_params_to_rich_text,
     inbox_task_summary_to_rich_text,
-    period_to_rich_text,
-    skip_rule_to_rich_text,
     start_date_to_rich_text,
 )
 from jupiter.cli.config import JupiterLoggedInReadonlyCommand
@@ -61,54 +54,10 @@ class ChoreShow(JupiterLoggedInReadonlyCommand[ChoreFindUseCase, ChoreFindResult
                 chore_text.append(" 🔑")
             chore_text.append(f" {chore.name}")
 
-            chore_info_text = Text("")
-            chore_info_text.append(period_to_rich_text(chore.gen_params.period))
+            chore_info_text = gen_params_to_rich_text(chore.gen_params)
+
             chore_info_text.append(" ")
-            chore_info_text.append(eisen_to_rich_text(chore.gen_params.eisen))
-
-            if chore.gen_params.difficulty:
-                chore_info_text.append(" ")
-                chore_info_text.append(
-                    difficulty_to_rich_text(chore.gen_params.difficulty),
-                )
-
-            if chore.gen_params.skip_rule:
-                chore_info_text.append(" ")
-                chore_info_text.append(
-                    skip_rule_to_rich_text(chore.gen_params.skip_rule)
-                )
-
-            if chore.gen_params.actionable_from_day:
-                chore_info_text.append(" ")
-                chore_info_text.append(
-                    actionable_from_day_to_rich_text(
-                        chore.gen_params.actionable_from_day,
-                    ),
-                )
-
-            if chore.gen_params.actionable_from_month:
-                chore_info_text.append(" ")
-                chore_info_text.append(
-                    actionable_from_month_to_rich_text(
-                        chore.gen_params.actionable_from_month,
-                    ),
-                )
-
-            if chore.gen_params.due_at_day:
-                chore_info_text.append(" ")
-                chore_info_text.append(
-                    due_at_day_to_rich_text(chore.gen_params.due_at_day),
-                )
-
-            if chore.gen_params.due_at_month:
-                chore_info_text.append(" ")
-                chore_info_text.append(
-                    due_at_month_to_rich_text(chore.gen_params.due_at_month),
-                )
-
-            if chore.start_at_date:
-                chore_info_text.append(" ")
-                chore_info_text.append(start_date_to_rich_text(chore.start_at_date))
+            chore_info_text.append(start_date_to_rich_text(chore.start_at_date))
 
             if chore.end_at_date:
                 chore_info_text.append(" ")

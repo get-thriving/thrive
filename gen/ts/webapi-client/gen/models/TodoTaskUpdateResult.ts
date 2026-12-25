@@ -3,6 +3,7 @@
 /* tslint:disable */
 /* eslint-disable */
 import type { InboxTask } from './InboxTask';
+import type { RecordScoreResult } from './RecordScoreResult';
 import type { TodoTask } from './TodoTask';
 /**
  * TodoTaskUpdate result.
@@ -10,5 +11,6 @@ import type { TodoTask } from './TodoTask';
 export type TodoTaskUpdateResult = {
     updated_todo_task: TodoTask;
     updated_inbox_task: InboxTask;
+    record_score_result?: (RecordScoreResult | null);
 };
 

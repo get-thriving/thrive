@@ -1,9 +1,7 @@
 import { Typography, styled } from "@mui/material";
 import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { redirect, useLoaderData } from "react-router";
 import { useState } from "react";
-import { z } from "zod";
-import { parseQuery } from "zodix";
 import { CommunityLink } from "@jupiter/core/infra/component/community-link";
 import { DocsHelp } from "@jupiter/core/infra/component/docs-help";
 import { makeRootErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
@@ -24,12 +22,9 @@ import {
   SectionActions,
 } from "@jupiter/core/infra/component/section-actions";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import { loadRecoveryToken } from "@jupiter/core/auth/recovery-token.server";
 
 import { redirectForLifecycleState } from "~/routes/app/lifecycle/lifecycle-redirects.server";
-
-const QuerySchema = z.object({
-  recoveryToken: z.string(),
-});
 
 // @secureFn
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -40,9 +35,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
     return redirectForLifecycleState(response);
   }
 
-  const query = parseQuery(request, QuerySchema);
+  const recoveryToken = await loadRecoveryToken(request.headers.get("Cookie"));
+  if (recoveryToken === null) {
+    // Shown already and gone, or never made: there is nothing to show.
+    return redirect("/app/workspace");
+  }
 
-  return { recoveryToken: query.recoveryToken };
+  return { recoveryToken };
 }
 
 // @secureFn
@@ -104,7 +103,8 @@ export default function ShowRecoveryToken() {
 }
 
 export const ErrorBoundary = makeRootErrorBoundary({
-  error: () => `There was an error creating the workspace! Please try again!`,
+  error: () =>
+    `There was an error showing your recovery token! Please try again!`,
 });
 
 const RecoveryTokenBox = styled(Typography)(({ theme }) => ({

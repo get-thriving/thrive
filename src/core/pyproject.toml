@@ -59,6 +59,9 @@ jupiter-framework = { workspace = true }
 [tool.hatch.build.targets.sdist]
 include = ["jupiter"]
 
+[tool.hatch.build.targets.sdist.force-include]
+"jupiter/core/py.typed" = "jupiter/core/py.typed"
+
 [tool.hatch.build.targets.wheel]
 include = ["jupiter"]
 

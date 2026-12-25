@@ -70,7 +70,7 @@ def setup_google_user_with_workspace(
     """Create a Google user and workspace through the full init flow."""
     goto_init_create_user(page)
     sign_in_with_google(page, google_user, google_pass)
-    page.wait_for_url("**/app/lifecycle/init/create-workspace?userId=*")
+    page.wait_for_url("**/app/lifecycle/init/create-workspace")
     submit_init_create_workspace(page)
 
 

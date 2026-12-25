@@ -20,7 +20,7 @@ import {
 } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
-import { parseForm, parseQuery } from "zodix";
+import { parseForm } from "zodix";
 import { BirthYearSelect } from "#/core/common/component/birth-year-select";
 import { CommunityLink } from "@jupiter/core/infra/component/community-link";
 import { DocsHelp } from "@jupiter/core/infra/component/docs-help";
@@ -46,39 +46,39 @@ import { BirthdaySelect } from "#/core/common/component/birthday-select";
 import { TimezoneSelect } from "#/core/common/component/timezone-select";
 import { handleActionApiError } from "@jupiter/core/infra/errors.server";
 import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
+import {
+  SHOW_RECOVERY_TOKEN_PATH,
+  saveRecoveryToken,
+} from "@jupiter/core/auth/recovery-token.server";
 
 import { redirectForLifecycleState } from "~/routes/app/lifecycle/lifecycle-redirects.server";
-
-const QuerySchema = z.object({
-  userId: z.string(),
-});
+import { SERVICE_PROPERTIES } from "~/logic/config.server";
 
 const InitCreateWorkspaceFormSchema = z.object({
-  userId: z.string(),
   userTimezone: z.string(),
   userBirthday: z.string(),
   userBirthYear: z.string().transform((v) => parseInt(v, 10)),
   workspaceName: z.string(),
   workspaceRootAspectName: z.string(),
   workspaceFirstScheduleStreamName: z.string(),
-  workspaceFeatureFlags: z.array(z.nativeEnum(WorkspaceFeature)),
+  // A form posts a field once for one value and not at all for none.
+  workspaceFeatureFlags: z
+    .nativeEnum(WorkspaceFeature)
+    .optional()
+    .or(z.array(z.nativeEnum(WorkspaceFeature)))
+    .transform((v) => (v ? (Array.isArray(v) ? v : [v]) : [])),
 });
 
 // @secureFn
 export async function loader({ request }: LoaderFunctionArgs) {
-  const query = parseQuery(request, QuerySchema);
   const apiClient = await getGuestApiClient(request);
   const result = await apiClient.application.loadTopLevelInfo({});
   if (!result.user || !result.user.verified || result.workspace) {
     return redirectForLifecycleState(result);
   }
-  if (result.user.ref_id !== query.userId) {
-    return redirectForLifecycleState(result);
-  }
 
   return {
-    userId: query.userId,
-    defaultWorkspaceName: result.deafult_workspace_name,
+    defaultWorkspaceName: result.default_workspace_name,
     defaultRootAspectName: result.default_root_aspect_name,
     defaultFirstScheduleStreamName: result.default_first_schedule_stream_name,
     workspaceFeatureFlagControls: result.workspace_feature_flag_controls,
@@ -93,7 +93,6 @@ export async function action({ request }: ActionFunctionArgs) {
 
   try {
     const result = await apiClient.application.initCreateWorkspace({
-      user_id: form.userId,
       timezone: form.userTimezone,
       birthday: form.userBirthday,
       birth_year: form.userBirthYear,
@@ -107,9 +106,14 @@ export async function action({ request }: ActionFunctionArgs) {
       return redirectDocument("/app/workspace");
     }
 
-    return redirect(
-      `/app/lifecycle/util/local/show-recovery-token?recoveryToken=${result.recovery_token}`,
-    );
+    return redirect(SHOW_RECOVERY_TOKEN_PATH, {
+      headers: {
+        "Set-Cookie": await saveRecoveryToken(
+          result.recovery_token,
+          SERVICE_PROPERTIES.sessionCookieSecure,
+        ),
+      },
+    });
   } catch (error) {
     return handleActionApiError(error);
   }
@@ -155,8 +159,6 @@ export default function InitCreateWorkspace() {
             />
           }
         >
-          <input type="hidden" name="userId" value={loaderData.userId} />
-
           <FormControl fullWidth>
             <TimezoneSelect
               id="userTimezone"
@@ -186,11 +188,15 @@ export default function InitCreateWorkspace() {
           </Stack>
 
           <FormControl fullWidth>
-            <InputLabel id="workspaceName">Workspace Name</InputLabel>
+            <InputLabel htmlFor="workspaceName-input" id="workspaceName">
+              Workspace Name
+            </InputLabel>
             <OutlinedInput
+              id="workspaceName-input"
               label="Workspace Name"
               name="workspaceName"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               defaultValue={loaderData.defaultWorkspaceName}
             />
             <FieldError actionResult={actionData} fieldName="/name" />
@@ -204,13 +210,18 @@ export default function InitCreateWorkspace() {
             <AccordionDetails>
               <Stack spacing={1.25} useFlexGap>
                 <FormControl fullWidth>
-                  <InputLabel id="workspaceRootAspectName">
+                  <InputLabel
+                    htmlFor="workspaceRootAspectName-input"
+                    id="workspaceRootAspectName"
+                  >
                     Root Aspect Name
                   </InputLabel>
                   <OutlinedInput
+                    id="workspaceRootAspectName-input"
                     label="Root Aspect Name"
                     name="workspaceRootAspectName"
                     readOnly={!inputsEnabled}
+                    disabled={!inputsEnabled}
                     defaultValue={loaderData.defaultRootAspectName}
                   />
                   <FieldError
@@ -220,13 +231,18 @@ export default function InitCreateWorkspace() {
                 </FormControl>
 
                 <FormControl fullWidth>
-                  <InputLabel id="workspaceFirstScheduleStreamName">
+                  <InputLabel
+                    htmlFor="workspaceFirstScheduleStreamName-input"
+                    id="workspaceFirstScheduleStreamName"
+                  >
                     First Schedule Stream Name
                   </InputLabel>
                   <OutlinedInput
+                    id="workspaceFirstScheduleStreamName-input"
                     label="First Schedule Stream Name"
                     name="workspaceFirstScheduleStreamName"
                     readOnly={!inputsEnabled}
+                    disabled={!inputsEnabled}
                     defaultValue={loaderData.defaultFirstScheduleStreamName}
                   />
                   <FieldError

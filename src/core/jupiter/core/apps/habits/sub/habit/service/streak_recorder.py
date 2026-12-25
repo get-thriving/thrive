@@ -8,7 +8,6 @@ from jupiter.core.apps.habits.streak_mark import (
 )
 from jupiter.core.apps.habits.sub.habit.root import Habit
 from jupiter.core.common import schedules
-from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.timestamp import Timestamp
@@ -94,48 +93,3 @@ class HabitStreakRecorderService:
             start_date = start_date.add_days(1)
 
         await uow.get(HabitStreakMarkRepository).upsert_all(habit_streak_marks)
-
-    async def remove_with_status(
-        self,
-        ctx: DomainContext,
-        uow: DomainUnitOfWork,
-        habit: Habit,
-        inbox_task: InboxTask,
-    ) -> None:
-        """Remove a streak mark."""
-        schedule = schedules.get_schedule(
-            period=habit.gen_params.period,
-            name=habit.name,
-            right_now=cast(Timestamp, inbox_task.recurring_gen_right_now),
-        )
-
-        existing_marks = await uow.get(
-            HabitStreakMarkRepository
-        ).find_all_between_dates(habit.ref_id, schedule.first_day, schedule.end_day)
-
-        habit_streak_marks = [
-            existing_mark.remove_status(ctx, inbox_task.ref_id)
-            for existing_mark in existing_marks
-        ]
-
-        await uow.get(HabitStreakMarkRepository).upsert_all(habit_streak_marks)
-
-    async def remove_all(
-        self,
-        ctx: DomainContext,
-        uow: DomainUnitOfWork,
-        habit: Habit,
-        today: ADate,
-        alternative_period: RecurringTaskPeriod,
-    ) -> None:
-        """Remove all streak marks."""
-        schedule = schedules.get_schedule(
-            period=alternative_period,
-            name=habit.name,
-            right_now=today.to_timestamp_at_start_of_day(),
-        )
-
-        start_date = schedule.first_day
-        while start_date <= schedule.end_day:
-            await uow.get(HabitStreakMarkRepository).remove((habit.ref_id, start_date))
-            start_date = start_date.add_days(1)

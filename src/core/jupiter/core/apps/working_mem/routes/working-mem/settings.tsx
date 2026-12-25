@@ -1,4 +1,3 @@
-import type { InboxTask } from "@jupiter/webapi-client";
 import { InboxTaskStatus, RecurringTaskPeriod } from "@jupiter/webapi-client";
 import { FormControl, FormLabel } from "@mui/material";
 import type {
@@ -6,12 +5,7 @@ import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import {
-  redirect,
-  useActionData,
-  useFetcher,
-  useNavigation,
-} from "react-router";
+import { redirect, useActionData, useNavigation } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
 import { parseForm } from "zodix";
@@ -21,6 +15,7 @@ import {
   sortInboxTasksNaturally,
 } from "#/core/common/sub/inbox_tasks/root";
 import { InboxTaskStack } from "#/core/common/sub/inbox_tasks/component/stack";
+import { useMarkInboxTask } from "#/core/common/sub/inbox_tasks/use-mark-inbox-task";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "#/core/infra/component/errors";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
@@ -114,33 +109,7 @@ export default function WorkingMemSettings() {
     },
   );
 
-  const cardActionFetcher = useFetcher();
-
-  function handleCardMarkDone(it: InboxTask) {
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
-
-  function handleCardMarkNotDone(it: InboxTask) {
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.NOT_DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
+  const markCard = useMarkInboxTask();
 
   return (
     <EntityPanel
@@ -199,20 +168,18 @@ export default function WorkingMemSettings() {
       </SectionCard>
 
       <SectionCard lends={false} title="Cleanup Tasks">
-        {sortedCleanupTasks && (
-          <InboxTaskStack
-            topLevelInfo={topLevelInfo}
-            showOptions={{
-              showStatus: true,
-              showDueDate: true,
-              showHandleMarkDone: true,
-              showHandleMarkNotDone: true,
-            }}
-            inboxTasks={sortedCleanupTasks}
-            onCardMarkDone={handleCardMarkDone}
-            onCardMarkNotDone={handleCardMarkNotDone}
-          />
-        )}
+        <InboxTaskStack
+          topLevelInfo={topLevelInfo}
+          showOptions={{
+            showStatus: true,
+            showDueDate: true,
+            showHandleMarkDone: true,
+            showHandleMarkNotDone: true,
+          }}
+          inboxTasks={sortedCleanupTasks}
+          onCardMarkDone={(it) => markCard(it, InboxTaskStatus.DONE)}
+          onCardMarkNotDone={(it) => markCard(it, InboxTaskStatus.NOT_DONE)}
+        />
       </SectionCard>
     </EntityPanel>
   );

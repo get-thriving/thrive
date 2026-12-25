@@ -14,7 +14,6 @@ import {
   LoaderFunctionArgs,
   redirect,
   useActionData,
-  useFetcher,
   useNavigation,
 } from "react-router";
 import type { ShouldRevalidateFunction } from "react-router";
@@ -23,6 +22,7 @@ import { z } from "zod";
 import { parseForm, parseParams, parseQuery } from "zodix";
 
 import { parseEntityLinkStd } from "#/core/common/entity-link";
+import { useMarkInboxTask } from "#/core/common/sub/inbox_tasks/use-mark-inbox-task";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import { sortBirthdayTimeEventsNaturally as sortOccasionTimeEventsNaturally } from "#/core/common/sub/time_events/time-event";
 import { sortInboxTasksNaturally } from "#/core/common/sub/inbox_tasks/root";
@@ -198,61 +198,61 @@ export async function action({ request, params }: ActionFunctionArgs) {
             should_change: true,
             value:
               form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? undefined
-                : (form.catchUpPeriod as RecurringTaskPeriod),
+                ? null
+                : (form.catchUpPeriod ?? null),
           },
           catch_up_eisen: {
             should_change: true,
             value:
               form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? undefined
-                : (form.catchUpEisen as Eisen),
+                ? null
+                : (form.catchUpEisen ?? null),
           },
           catch_up_difficulty: {
             should_change: true,
             value:
               form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? undefined
-                : (form.catchUpDifficulty as Difficulty),
+                ? null
+                : (form.catchUpDifficulty ?? null),
           },
           catch_up_actionable_from_day: {
             should_change: true,
             value:
               form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? undefined
+                ? null
                 : form.catchUpActionableFromDay === undefined ||
                     form.catchUpActionableFromDay === ""
-                  ? undefined
+                  ? null
                   : parseInt(form.catchUpActionableFromDay),
           },
           catch_up_actionable_from_month: {
             should_change: true,
             value:
               form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? undefined
+                ? null
                 : form.catchUpActionableFromMonth === undefined ||
                     form.catchUpActionableFromMonth === ""
-                  ? undefined
+                  ? null
                   : parseInt(form.catchUpActionableFromMonth),
           },
           catch_up_due_at_day: {
             should_change: true,
             value:
               form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? undefined
+                ? null
                 : form.catchUpDueAtDay === undefined ||
                     form.catchUpDueAtDay === ""
-                  ? undefined
+                  ? null
                   : parseInt(form.catchUpDueAtDay),
           },
           catch_up_due_at_month: {
             should_change: true,
             value:
               form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? undefined
+                ? null
                 : form.catchUpDueAtMonth === undefined ||
                     form.catchUpDueAtMonth === ""
-                  ? undefined
+                  ? null
                   : parseInt(form.catchUpDueAtMonth),
           },
           // Without a catch up period nothing gets generated, so there's
@@ -323,9 +323,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/apps/prm/persons/${id}`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -348,9 +345,7 @@ export default function Person() {
 
   const sortedOccasionTasks = sortInboxTasksNaturally(
     loaderData.occasionTasks,
-    {
-      dueDateAscending: false,
-    },
+    { dueDateAscending: false },
   );
   const sortedCatchUpTasks = sortInboxTasksNaturally(loaderData.catchUpTasks, {
     dueDateAscending: false,
@@ -378,33 +373,22 @@ export default function Person() {
     !person.archived &&
     accessStatusAllowsWriterOrAbove(loaderData.accessStatus);
 
-  const cardActionFetcher = useFetcher();
+  const markCard = useMarkInboxTask();
 
-  function handleCardMarkDone(it: InboxTask) {
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
-
-  function handleCardMarkNotDone(it: InboxTask) {
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.NOT_DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
+  // What the birthday and the catch up tasks share: their buttons to mark
+  // them done or not, which only someone who may change the person has.
+  const taskStackProps = {
+    topLevelInfo,
+    showOptions: {
+      showStatus: true,
+      showDueDate: true,
+      showHandleMarkDone: inputsEnabled,
+      showHandleMarkNotDone: inputsEnabled,
+    },
+    onCardMarkDone: (it: InboxTask) => markCard(it, InboxTaskStatus.DONE),
+    onCardMarkNotDone: (it: InboxTask) =>
+      markCard(it, InboxTaskStatus.NOT_DONE),
+  };
 
   return (
     <EntityPanel
@@ -517,12 +501,10 @@ export default function Person() {
           }
         >
           {loaderData.note && (
-            <>
-              <EntityNoteEditor
-                initialNote={loaderData.note}
-                inputsEnabled={inputsEnabled}
-              />
-            </>
+            <EntityNoteEditor
+              initialNote={loaderData.note}
+              inputsEnabled={inputsEnabled}
+            />
           )}
         </StrataSection>
 
@@ -534,13 +516,7 @@ export default function Person() {
         >
           {sortedOccasionTasks.length > 0 && (
             <InboxTaskStack
-              topLevelInfo={topLevelInfo}
-              showOptions={{
-                showStatus: true,
-                showDueDate: true,
-                showHandleMarkDone: inputsEnabled,
-                showHandleMarkNotDone: inputsEnabled,
-              }}
+              {...taskStackProps}
               inboxTasks={sortedOccasionTasks}
               withPages={{
                 retrieveOffsetParamName: "birthdayTasksRetrieveOffset",
@@ -559,23 +535,13 @@ export default function Person() {
         >
           {sortedCatchUpTasks.length > 0 && (
             <InboxTaskStack
-              topLevelInfo={topLevelInfo}
-              showOptions={{
-                showStatus: true,
-                showDueDate: true,
-                showHandleMarkDone: inputsEnabled,
-                showHandleMarkNotDone: inputsEnabled,
-              }}
+              {...taskStackProps}
               inboxTasks={sortedCatchUpTasks}
               withPages={{
                 retrieveOffsetParamName: "catchUpTasksRetrieveOffset",
                 totalCnt: loaderData.catchUpTasksTotalCnt,
                 pageSize: loaderData.catchUpTasksPageSize,
               }}
-              onCardMarkDone={inputsEnabled ? handleCardMarkDone : undefined}
-              onCardMarkNotDone={
-                inputsEnabled ? handleCardMarkNotDone : undefined
-              }
             />
           )}
         </StrataSection>

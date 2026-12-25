@@ -1,6 +1,6 @@
 """Index or remove a single crown entity in the search backend and indexing map."""
 
-from typing import Final, Protocol
+from typing import Final, Protocol, cast
 
 from jupiter.core.common.sub.contacts.sub.contact.root import Contact
 from jupiter.core.common.sub.contacts.sub.link.root import ContactLinkRepository
@@ -21,15 +21,20 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.concepts.registry import ConceptRegistry
 from jupiter.framework.entity import CrownEntity, ParentLink, StubEntity
-from jupiter.framework.storage.repository import (
-    DomainStorageEngine,
-)
+from jupiter.framework.storage.repository import DomainStorageEngine
 from jupiter.framework.time_provider import TimeProvider
 
 ENTITY_TYPES_SKIPPED_BY_SEARCH_INDEXER: Final[frozenset[str]] = frozenset(
     (
         "EmailTask",
         "SlackTask",
+        # How a home page is laid out, not anything to find.
+        "HomeTab",
+        "HomeWidget",
+        # No one has access to these of their own, so no one would find them:
+        # they are reached through what they belong to. (Big plan milestones
+        # and working memory are read through theirs, which
+        # ``ReaderUserRefIdsForEntityService`` knows, so those are indexed.)
         "EmailVerificationAttempt",
         "OAuthGrant",
         "Image",
@@ -90,6 +95,16 @@ class SearchEntityIndexService:
         """Load by type and id, upsert search, and persist the indexing map row."""
         if entity_type in ENTITY_TYPES_SKIPPED_BY_SEARCH_INDEXER:
             return ""
+        if entity_type not in NamedEntityTag:
+            raise ValueError(
+                f"Entity {entity_type} is not a known named entity tag for search"
+            )
+        # Every named entity is a crown or a stub entity, which
+        # ``entity_index.test.py`` checks.
+        entity_cls = cast(
+            type[CrownEntity | StubEntity],
+            self._concept_registry.get_entity_by_name(entity_type),
+        )
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
             search_domain = await uow.get_for(SearchDomain).load_by_id(
                 search_domain_ref_id
@@ -99,22 +114,9 @@ class SearchEntityIndexService:
                     f"Search domain {search_domain_ref_id} does not belong to workspace {workspace_ref_id}"
                 )
 
-            entity_cls = self._concept_registry.get_entity_by_name(entity_type)
             entity = await uow.get_for(entity_cls).load_by_id(
                 entity_ref_id, allow_archived=True
             )
-            if entity is None:
-                raise ValueError(f"Entity {entity_type} {entity_ref_id} not found")
-            if entity.__class__.__name__ not in NamedEntityTag:
-                raise ValueError(
-                    f"Entity {entity_type} is not a known named entity tag for search"
-                )
-            if not isinstance(entity, (CrownEntity, StubEntity)):
-                raise ValueError(
-                    f"Entity {entity_type} is not indexable as crown or stub"
-                )
-            if entity_type in ENTITY_TYPES_SKIPPED_BY_SEARCH_INDEXER:
-                return ""
             note = await uow.get(NoteRepository).load_optional_for_owner(
                 EntityLink.std(entity_type, entity_ref_id),
                 allow_archived=True,

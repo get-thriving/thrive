@@ -9,9 +9,7 @@ from jupiter.core.apps.habits.sub.stack.service.assign_habits import (
 from jupiter.core.apps.life_plan.sub.aspects.root import Aspect
 from jupiter.core.apps.life_plan.sub.chapters.root import Chapter
 from jupiter.core.apps.life_plan.sub.goals.root import Goal
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -74,22 +72,11 @@ class HabitStackUpdateUseCase(
             uow, context.user.ref_id, HabitStack, args.ref_id
         )
 
-        if not workspace.is_feature_available(WorkspaceFeature.LIFE_PLAN):
-            if (
-                args.aspect_ref_id.should_change
-                and args.aspect_ref_id.just_the_value is not None
-            ):
-                raise UnavailableForContextError(WorkspaceFeature.LIFE_PLAN)
-            if (
-                args.chapter_ref_id.should_change
-                and args.chapter_ref_id.just_the_value is not None
-            ):
-                raise UnavailableForContextError(WorkspaceFeature.LIFE_PLAN)
-            if (
-                args.goal_ref_id.should_change
-                and args.goal_ref_id.just_the_value is not None
-            ):
-                raise UnavailableForContextError(WorkspaceFeature.LIFE_PLAN)
+        if not workspace.is_feature_available(WorkspaceFeature.LIFE_PLAN) and any(
+            change.should_change and change.just_the_value is not None
+            for change in (args.aspect_ref_id, args.chapter_ref_id, args.goal_ref_id)
+        ):
+            raise UnavailableForContextError(WorkspaceFeature.LIFE_PLAN)
 
         if workspace.is_feature_available(WorkspaceFeature.LIFE_PLAN):
             new_aspect_ref_id = args.aspect_ref_id.or_else(habit_stack.aspect_ref_id)
@@ -115,8 +102,14 @@ class HabitStackUpdateUseCase(
                     Aspect,
                     new_aspect_ref_id,
                 )
+                if aspect_changing:
+                    await self.check_in_same_workspace(uow, habit_stack, aspect)
 
-                if chapter_changing and new_chapter_ref_id is not None:
+                # A chapter or goal that is kept must still be of the aspect it
+                # moves to.
+                if (
+                    aspect_changing or chapter_changing
+                ) and new_chapter_ref_id is not None:
                     chapter = await self.load_entity(
                         uow, context.user.ref_id, Chapter, new_chapter_ref_id
                     )
@@ -125,7 +118,7 @@ class HabitStackUpdateUseCase(
                             f"Chapter does not belong to aspect '{aspect.name}'"
                         )
 
-                if goal_changing and new_goal_ref_id is not None:
+                if (aspect_changing or goal_changing) and new_goal_ref_id is not None:
                     goal = await self.load_entity(
                         uow, context.user.ref_id, Goal, new_goal_ref_id
                     )
@@ -161,6 +154,14 @@ class HabitStackUpdateUseCase(
                 if len(habits) != len(habit_ref_ids):
                     raise InputValidationError("Some habits could not be found")
                 for habit in habits:
+                    if (
+                        habit.habit_collection.ref_id
+                        != habit_stack.habit_collection.ref_id
+                    ):
+                        raise InputValidationError(
+                            f"Habit '{habit.name}' is not in the workspace of the "
+                            "stack"
+                        )
                     if habit.gen_params.period != habit_stack.period:
                         raise InputValidationError(
                             f"Habit '{habit.name}' does not match the stack period"

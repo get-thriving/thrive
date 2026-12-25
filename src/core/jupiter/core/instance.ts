@@ -7,7 +7,8 @@ export function newOrGenerateInstance(
   branchName: string,
 ): Instance {
   if (value === TO_FILL_INSTANCE) {
-    return branchName.replace("/", "--");
+    // Every slash, as python:instance.py does.
+    return branchName.replace(/\//g, "--");
   }
 
   return value;

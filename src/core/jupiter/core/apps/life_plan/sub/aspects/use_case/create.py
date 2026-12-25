@@ -6,10 +6,6 @@ from jupiter.core.apps.life_plan.sub.aspects.root import (
     MAX_ASPECT_DEPTH_FROM_ROOT,
     Aspect,
 )
-from jupiter.core.apps.life_plan.sub.aspects.service.check_cycles import (
-    AspectCheckCyclesService,
-    AspectTreeHasCyclesError,
-)
 from jupiter.core.apps.life_plan.sub.aspects.service.compute_depth_from_root import (
     AspectComputeDepthFromRootService,
 )
@@ -108,9 +104,5 @@ class AspectCreateUseCase(
         )
         await uow.get_for(Aspect).save(parent_aspect)
 
-        try:
-            await AspectCheckCyclesService().check_for_cycles(uow, new_aspect)
-        except AspectTreeHasCyclesError as err:
-            raise InputValidationError("The aspect tree has cycles.") from err
-
+        # A new aspect has no children, so it makes no cycle.
         return AspectCreateResult(new_aspect=new_aspect)

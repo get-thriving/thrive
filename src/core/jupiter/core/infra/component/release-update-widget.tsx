@@ -52,6 +52,9 @@ export function ReleaseUpdateWidget() {
       });
     };
 
+    // Once on load, so an app that is behind hears of it at once, and then
+    // every so often for a release that comes out while it is open.
+    refresh();
     const intervalId = setInterval(refresh, REFRESH_INTERVAL_MS);
 
     return () => {

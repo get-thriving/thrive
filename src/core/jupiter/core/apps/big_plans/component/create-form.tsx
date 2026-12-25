@@ -137,8 +137,16 @@ export function BigPlanCreateForm(props: BigPlanCreateFormProps) {
       >
         <Stack direction="row" useFlexGap spacing={1}>
           <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
-            <OutlinedInput label="Name" name="name" readOnly={!inputsEnabled} />
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
+            <OutlinedInput
+              id="name-input"
+              label="Name"
+              name="name"
+              readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
+            />
             <FieldError actionResult={actionResult} fieldName="/name" />
           </FormControl>
 
@@ -152,34 +160,38 @@ export function BigPlanCreateForm(props: BigPlanCreateFormProps) {
           </FormControl>
         </Stack>
 
-        {isWorkspaceFeatureAvailable(
-          topLevelInfo.workspace,
-          WorkspaceFeature.LIFE_PLAN,
-        ) && (
-          <FormControl fullWidth>
-            <LifePlanAssociations
-              inputsEnabled={inputsEnabled}
-              allAspects={props.allAspects ?? []}
-              aspectValue={selectedAspectRefId}
-              onAspectChange={setSelectedAspectRefId}
-              aspectDefaultValue={props.rootAspect?.ref_id ?? ""}
-              allChapters={props.allChapters ?? []}
-              allGoals={props.allGoals ?? []}
-              birthday={birthdayDate!}
-              today={todayDate}
-              allMilestones={props.allMilestones ?? []}
-            />
-            <FieldError
-              actionResult={actionResult}
-              fieldName="/aspect_ref_id"
-            />
-            <FieldError
-              actionResult={actionResult}
-              fieldName="/chapter_ref_id"
-            />
-            <FieldError actionResult={actionResult} fieldName="/goal_ref_id" />
-          </FormControl>
-        )}
+        {birthdayDate !== null &&
+          isWorkspaceFeatureAvailable(
+            topLevelInfo.workspace,
+            WorkspaceFeature.LIFE_PLAN,
+          ) && (
+            <FormControl fullWidth>
+              <LifePlanAssociations
+                inputsEnabled={inputsEnabled}
+                allAspects={props.allAspects ?? []}
+                aspectValue={selectedAspectRefId}
+                onAspectChange={setSelectedAspectRefId}
+                aspectDefaultValue={props.rootAspect?.ref_id ?? ""}
+                allChapters={props.allChapters ?? []}
+                allGoals={props.allGoals ?? []}
+                birthday={birthdayDate}
+                today={todayDate}
+                allMilestones={props.allMilestones ?? []}
+              />
+              <FieldError
+                actionResult={actionResult}
+                fieldName="/aspect_ref_id"
+              />
+              <FieldError
+                actionResult={actionResult}
+                fieldName="/chapter_ref_id"
+              />
+              <FieldError
+                actionResult={actionResult}
+                fieldName="/goal_ref_id"
+              />
+            </FormControl>
+          )}
 
         <FormControl fullWidth>
           <BigPlanMultiSelect
@@ -217,12 +229,17 @@ export function BigPlanCreateForm(props: BigPlanCreateFormProps) {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="actionableDate" shrink margin="dense">
+          <InputLabel
+            htmlFor="actionableDate-input"
+            id="actionableDate"
+            shrink
+            margin="dense"
+          >
             Actionable From [Optional]
           </InputLabel>
           <DateInputWithSuggestions
             name="actionableDate"
-            label="actionableDate"
+            label="Actionable From [Optional]"
             inputsEnabled={inputsEnabled}
             defaultValue={props.timePlan?.start_date}
             suggestedDates={getSuggestedDatesForBigPlanActionableDate(
@@ -238,12 +255,17 @@ export function BigPlanCreateForm(props: BigPlanCreateFormProps) {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="dueDate" shrink margin="dense">
+          <InputLabel
+            htmlFor="dueDate-input"
+            id="dueDate"
+            shrink
+            margin="dense"
+          >
             Due Date [Optional]
           </InputLabel>
           <DateInputWithSuggestions
             name="dueDate"
-            label="dueDate"
+            label="Due Date [Optional]"
             inputsEnabled={inputsEnabled}
             defaultValue={props.timePlan?.end_date}
             suggestedDates={getSuggestedDatesForBigPlanDueDate(

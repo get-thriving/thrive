@@ -12,9 +12,7 @@ from jupiter.core.apps.time_plans.life_plan_links import (
 )
 from jupiter.core.apps.time_plans.root import TimePlan
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -61,10 +59,12 @@ class TimePlanChangeTimeConfigUseCase(
         args: TimePlanChangeTimeConfigArgs,
     ) -> None:
         """Execute the command's action."""
-        workspace = context.workspace
         time_plan = await self.load_entity(
             uow, context.user.ref_id, TimePlan, args.ref_id
         )
+        # The life plan a time plan links to is that of its own workspace,
+        # also when a writer of a shared one changes it.
+        workspace = await self.load_entity_workspace(uow, context.workspace, time_plan)
         # We allow updating life-plan links even for generated time plans.
         # But changing the time config (right_now/period) is only allowed when
         # the time plan source permits user changes.
@@ -75,29 +75,23 @@ class TimePlanChangeTimeConfigUseCase(
             await uow.get_for(TimePlan).save(time_plan)
             await progress_reporter.mark_updated(time_plan)
 
-        desired_chapter_ref_ids = set(args.chapter_ref_ids.or_else([]))
-        desired_aspect_ref_ids = set(args.aspect_ref_ids.or_else([]))
-        desired_goal_ref_ids = set(args.goal_ref_ids.or_else([]))
+        if not (
+            args.chapter_ref_ids.should_change
+            or args.aspect_ref_ids.should_change
+            or args.goal_ref_ids.should_change
+        ):
+            return
 
         if (
-            desired_chapter_ref_ids or desired_aspect_ref_ids or desired_goal_ref_ids
+            args.chapter_ref_ids.or_else([])
+            or args.aspect_ref_ids.or_else([])
+            or args.goal_ref_ids.or_else([])
         ) and not workspace.is_feature_available(WorkspaceFeature.LIFE_PLAN):
             raise UnavailableForContextError(WorkspaceFeature.LIFE_PLAN)
 
         if workspace.is_feature_available(WorkspaceFeature.LIFE_PLAN):
             life_plan = await uow.get_for(LifePlan).load_by_parent(workspace.ref_id)
             max_links = life_plan.time_plan_max_life_plan_links
-
-            if len(desired_chapter_ref_ids) > max_links:
-                raise InputValidationError(
-                    f"You can select at most {max_links} chapters."
-                )
-            if len(desired_aspect_ref_ids) > max_links:
-                raise InputValidationError(
-                    f"You can select at most {max_links} aspects."
-                )
-            if len(desired_goal_ref_ids) > max_links:
-                raise InputValidationError(f"You can select at most {max_links} goals.")
 
             existing_chapter_links = await uow.get_for_record(
                 TimePlanChapterLink
@@ -117,29 +111,61 @@ class TimePlanChangeTimeConfigUseCase(
             }
             existing_goal_ref_ids = {link.goal_ref_id for link in existing_goal_links}
 
+            # What is not asked to change stays as it is.
+            desired_chapter_ref_ids = set(
+                args.chapter_ref_ids.or_else(list(existing_chapter_ref_ids))
+            )
+            desired_aspect_ref_ids = set(
+                args.aspect_ref_ids.or_else(list(existing_aspect_ref_ids))
+            )
+            desired_goal_ref_ids = set(
+                args.goal_ref_ids.or_else(list(existing_goal_ref_ids))
+            )
+
+            if len(desired_chapter_ref_ids) > max_links:
+                raise InputValidationError(
+                    f"You can select at most {max_links} chapters."
+                )
+            if len(desired_aspect_ref_ids) > max_links:
+                raise InputValidationError(
+                    f"You can select at most {max_links} aspects."
+                )
+            if len(desired_goal_ref_ids) > max_links:
+                raise InputValidationError(f"You can select at most {max_links} goals.")
+
             # Shared writers may keep the owner's existing life-plan links.
-            # Only ACL-check newly added refs.
-            await self.check_entities(
-                uow,
-                context.user.ref_id,
-                Chapter,
-                list(desired_chapter_ref_ids - existing_chapter_ref_ids),
-                allow_archived=True,
-            )
-            await self.check_entities(
-                uow,
-                context.user.ref_id,
-                Aspect,
-                list(desired_aspect_ref_ids - existing_aspect_ref_ids),
-                allow_archived=True,
-            )
-            await self.check_entities(
-                uow,
-                context.user.ref_id,
-                Goal,
-                list(desired_goal_ref_ids - existing_goal_ref_ids),
-                allow_archived=True,
-            )
+            # Only the newly added ones are checked, for access and for being
+            # in the life plan of the time plan's workspace.
+            new_life_plan_entities: list[Chapter | Aspect | Goal] = [
+                *await self.find_all_entities(
+                    uow,
+                    context.user.ref_id,
+                    Chapter,
+                    list(desired_chapter_ref_ids - existing_chapter_ref_ids),
+                    allow_archived=True,
+                ),
+                *await self.find_all_entities(
+                    uow,
+                    context.user.ref_id,
+                    Aspect,
+                    list(desired_aspect_ref_ids - existing_aspect_ref_ids),
+                    allow_archived=True,
+                ),
+                *await self.find_all_entities(
+                    uow,
+                    context.user.ref_id,
+                    Goal,
+                    list(desired_goal_ref_ids - existing_goal_ref_ids),
+                    allow_archived=True,
+                ),
+            ]
+            for life_plan_entity in new_life_plan_entities:
+                if life_plan_entity.life_plan.ref_id != life_plan.ref_id:
+                    raise InputValidationError(
+                        f"The {life_plan_entity.__class__.__name__} "
+                        f"{life_plan_entity.name} is not in the workspace of the "
+                        "time plan"
+                    )
 
             for chapter_ref_id in existing_chapter_ref_ids - desired_chapter_ref_ids:
                 await uow.get_for_record(TimePlanChapterLink).remove(

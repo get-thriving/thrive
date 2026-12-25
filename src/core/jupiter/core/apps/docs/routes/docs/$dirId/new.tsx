@@ -132,11 +132,15 @@ export default function NewDirectory() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="docs-new-dir-name">Name</InputLabel>
+          <InputLabel htmlFor="name-input" id="docs-new-dir-name">
+            Name
+          </InputLabel>
           <OutlinedInput
+            id="name-input"
             label="Name"
             name="name"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             inputProps={{ "aria-labelledby": "docs-new-dir-name" }}
           />
           <FieldError actionResult={actionData} fieldName="/name" />

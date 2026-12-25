@@ -110,19 +110,28 @@ export default function NewVacation() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
-          <OutlinedInput label="Name" name="name" readOnly={!inputsEnabled} />
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
+          <OutlinedInput
+            id="name-input"
+            label="Name"
+            name="name"
+            readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
+          />
           <FieldError actionResult={actionData} fieldName="/name" />
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="startDate" shrink>
+          <InputLabel htmlFor="startDate-input" id="startDate" shrink>
             Start Date
           </InputLabel>
           <OutlinedInput
+            id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
@@ -131,13 +140,14 @@ export default function NewVacation() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="endDate" shrink>
+          <InputLabel htmlFor="endDate-input" id="endDate" shrink>
             End Date
           </InputLabel>
           <OutlinedInput
+            id="endDate-input"
             type="date"
             notched
-            label="endDate"
+            label="End Date"
             name="endDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}

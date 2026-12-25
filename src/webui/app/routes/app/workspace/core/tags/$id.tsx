@@ -10,7 +10,6 @@ import {
   useActionData,
   useLoaderData,
   useNavigation,
-  useParams,
 } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
@@ -97,7 +96,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           ref_id: id,
         });
 
-        return redirect(`/app/workspace/core/tags/${id}`);
+        return redirect(`/app/workspace/core/tags`);
       }
 
       case "remove": {
@@ -107,9 +106,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/core/tags`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -124,7 +120,6 @@ export default function TagDetail() {
   const loaderData = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
-  const { id } = useParams();
   const inputsEnabled = navigation.state === "idle";
 
   const tag = loaderData.tag;
@@ -160,19 +155,20 @@ export default function TagDetail() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
           <OutlinedInput
+            id="name-input"
             label="Name"
             name="name"
             defaultValue={tag.name}
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
           />
           <FieldError actionResult={actionData} fieldName="/name/value" />
           <FieldError actionResult={actionData} fieldName="/name" />
         </FormControl>
-
-        {/* Helpful for actions coming from EntityPanel dialog as well */}
-        <input name="id" type="hidden" value={id ?? tag.ref_id} />
       </SectionCard>
     </EntityPanel>
   );

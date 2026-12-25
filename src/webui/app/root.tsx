@@ -33,6 +33,7 @@ import plexSerif400Css from "@fontsource/ibm-plex-serif/400.css?url";
 import plexSerif500Css from "@fontsource/ibm-plex-serif/500.css?url";
 import type { LoaderDataOf } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
+import { refuseCrossSiteActions } from "@jupiter/core/infra/refuse-cross-site-actions";
 import { carrySectionFiltersThroughRedirects } from "@jupiter/core/infra/carry-section-filters-through-redirects";
 
 const THEMES = {
@@ -41,6 +42,7 @@ const THEMES = {
 };
 
 export const middleware: MiddlewareFunction<Response>[] = [
+  refuseCrossSiteActions,
   carrySectionFiltersThroughRedirects,
 ];
 

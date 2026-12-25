@@ -22,7 +22,7 @@ from jupiter.framework.storage.repository import (
     EntityNotFoundError,
     RecordNotFoundError,
 )
-from jupiter.framework.utils.nested_dir_removal import remove_nested_dirs_first
+from jupiter.framework.utils.nested_removal import remove_nested_first
 
 EntityContainsLinkField: TypeAlias = (
     ContainsLink[TrunkEntity] | ContainsLink[StubEntity] | ContainsLink[CrownEntity]
@@ -41,11 +41,11 @@ async def generic_destroyer(
     async def _remover(
         entity: RootEntity | TrunkEntity | StubEntity | CrownEntity,
     ) -> None:
-        async def _recurse_into_child_dir(child: CrownEntity) -> None:
+        async def _recurse_into_nested(child: CrownEntity) -> None:
             await _remover(child)
 
         if isinstance(entity, CrownEntity):
-            await remove_nested_dirs_first(uow, entity, _recurse_into_child_dir)
+            await remove_nested_first(uow, entity, _recurse_into_nested)
 
         for field in entity.__class__.__dict__.values():
             if isinstance(field, RefsMany | OwnsLink):
@@ -120,15 +120,14 @@ async def generic_destroyer(
                     raise
 
                 await _remover(linked_stub_entity)
-            elif issubclass(field.the_type, CrownEntity):
-                linked_entities = await uow.get_for(field.the_type).find_all(
-                    parent_ref_id=entity.ref_id, allow_archived=True
-                )
+            else:
+                # Only links to trunks, stubs and crowns are handed in.
+                linked_entities = await uow.get_for(
+                    cast(type[CrownEntity], field.the_type)
+                ).find_all(parent_ref_id=entity.ref_id, allow_archived=True)
 
                 for linked_entity in linked_entities:
                     await _remover(linked_entity)
-            else:
-                raise Exception(f"Unsupported field type {field.the_type}")
 
         async def _process_record_link_field(
             field: RecordContainsLinkField,

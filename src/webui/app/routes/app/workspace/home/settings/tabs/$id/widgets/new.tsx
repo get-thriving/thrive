@@ -13,7 +13,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useState } from "react";
 import { z } from "zod";
 import { parseForm, parseParams, parseQuery } from "zodix";
 import { WidgetDimensionSelector } from "@jupiter/core/home/component/widget-dimension-selector";
@@ -117,13 +117,9 @@ export default function NewWidget() {
   const topLevelInfo = useContext(TopLevelInfoContext);
   const inputsEnabled = navigation.state === "idle";
   const [searchParams] = useSearchParams();
-  const [query, setQuery] = useState(parseQuery(searchParams, QuerySchema));
+  const query = parseQuery(searchParams, QuerySchema);
 
   const [theType, setTheType] = useState<WidgetType>(WidgetType.MOTD);
-
-  useEffect(() => {
-    setQuery(parseQuery(searchParams, QuerySchema));
-  }, [searchParams]);
 
   return (
     <EntityPanel
@@ -157,6 +153,7 @@ export default function NewWidget() {
         <FormControl fullWidth>
           <InputLabel id="type">Type</InputLabel>
           <WidgetTypeSelector
+            labelId="type"
             user={topLevelInfo.user}
             workspace={topLevelInfo.workspace}
             name="type"
@@ -184,6 +181,7 @@ export default function NewWidget() {
         <FormControl fullWidth>
           <InputLabel id="dimension">Dimension</InputLabel>
           <WidgetDimensionSelector
+            labelId="dimension"
             name="dimension"
             inputsEnabled={inputsEnabled}
             defaultValue={

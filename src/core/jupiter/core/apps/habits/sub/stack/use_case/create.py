@@ -12,16 +12,12 @@ from jupiter.core.apps.life_plan.sub.aspects.root import Aspect, AspectRepositor
 from jupiter.core.apps.life_plan.sub.chapters.root import Chapter
 from jupiter.core.apps.life_plan.sub.goals.root import Goal
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterCreateCrownEntityArgs,
     JupiterCreateCrownEntityUseCase,
 )
-from jupiter.core.features import (
-    WorkspaceFeature,
-)
+from jupiter.core.features import WorkspaceFeature
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
@@ -128,6 +124,10 @@ class HabitStackCreateUseCase(
             if len(habits) != len(args.habit_ref_ids):
                 raise InputValidationError("Some habits could not be found")
             for habit in habits:
+                if habit.habit_collection.ref_id != habit_collection.ref_id:
+                    raise InputValidationError(
+                        f"Habit '{habit.name}' is not in the workspace of the stack"
+                    )
                 if habit.gen_params.period != args.period:
                     raise InputValidationError(
                         f"Habit '{habit.name}' does not match the stack period"

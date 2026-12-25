@@ -152,7 +152,7 @@ export async function action({ request }: ActionFunctionArgs) {
     switch (intent) {
       case "reorder": {
         if (!args?.refId || !args?.newOrderOfChildAspects) {
-          throw new Error("Missing required arguments!");
+          throw new Response("Missing required arguments", { status: 400 });
         }
 
         await apiClient.lifePlan.aspectReorderChildren({
@@ -276,7 +276,7 @@ export default function LifePlanView() {
             NavMultipleCompact({
               navs: [
                 NavSingle({
-                  text: "",
+                  text: "Settings",
                   link: `/app/workspace/apps/life-plan/settings`,
                   icon: <TuneIcon />,
                 }),
@@ -513,6 +513,7 @@ export default function LifePlanView() {
                             <>
                               <IconButton
                                 size="medium"
+                                aria-label={`Move ${aspect.name} up`}
                                 type="submit"
                                 name="intent"
                                 value={makeIntent("reorder", {
@@ -529,6 +530,7 @@ export default function LifePlanView() {
 
                               <IconButton
                                 size="medium"
+                                aria-label={`Move ${aspect.name} down`}
                                 type="submit"
                                 name="intent"
                                 value={makeIntent("reorder", {

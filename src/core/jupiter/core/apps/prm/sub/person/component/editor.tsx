@@ -40,10 +40,10 @@ interface PersonEditorProps {
   actionResult?: ActionResult<unknown>;
 }
 
+/** The viewer's circles, and the person's ones that are not the viewer's. */
 function mergeForeignCircles(
   viewerCircles: Array<Circle>,
   personCircles: Array<Circle>,
-  circleRefIds: Array<string>,
 ): Array<Circle> {
   const byRefId = new Map(viewerCircles.map((c) => [c.ref_id, c]));
   for (const circle of personCircles) {
@@ -52,14 +52,6 @@ function mergeForeignCircles(
     }
   }
   // Ensure every selected ref id has a display entry when available.
-  for (const refId of circleRefIds) {
-    if (!byRefId.has(refId)) {
-      const fromPerson = personCircles.find((c) => c.ref_id === refId);
-      if (fromPerson) {
-        byRefId.set(refId, fromPerson);
-      }
-    }
-  }
   return Array.from(byRefId.values());
 }
 
@@ -73,13 +65,8 @@ export function PersonEditor(props: PersonEditorProps) {
     props.allCircles.some((circle) => circle.ref_id === refId),
   );
   const allCircles = useMemo(
-    () =>
-      mergeForeignCircles(
-        props.allCircles,
-        props.personCircles,
-        props.circleRefIds,
-      ),
-    [props.allCircles, props.personCircles, props.circleRefIds],
+    () => mergeForeignCircles(props.allCircles, props.personCircles),
+    [props.allCircles, props.personCircles],
   );
 
   // Scheduling only means something when catch ups get generated.
@@ -102,8 +89,11 @@ export function PersonEditor(props: PersonEditorProps) {
     <>
       <Stack direction={isBigScreen ? "row" : "column"} spacing={1}>
         <FormControl fullWidth sx={{ flexGrow: 3 }}>
-          <InputLabel id="name">Name</InputLabel>
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
           <OutlinedInput
+            id="name-input"
             label="Name"
             name="name"
             readOnly={!props.inputsEnabled}

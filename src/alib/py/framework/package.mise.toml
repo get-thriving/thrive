@@ -41,7 +41,7 @@ run = "npx eslint src/alib/py/framework/package.mise.toml"
 hide = true
 sources = ["src/alib/py/framework/**/*.py"]
 outputs = { auto = true }
-run = "cd src/alib/py/framework && uv run mypy --config=../../../../tasks/_resources/check/lint/mypy --package jupiter.framework --explicit-package-bases --show-absolute-path"
+run = "cd src/alib/py/framework && uv run mypy --config=../../../../tasks/_resources/check/lint/mypy --package jupiter.framework --explicit-package-bases --show-absolute-path && ../../../../tasks/_resources/check/lint/mypy-tests.sh"
 
 ["package:src:alib:py:framework:lint:ruff"]
 hide = true
@@ -80,10 +80,7 @@ run = "true"
 
 ["package:src:alib:py:framework:test"]
 description = "Run tests"
-run = '''
-mkdir -p .build-cache/test
-pytest src/alib/py/framework --html-report=.build-cache/test/test-report.html --title="Jupiter Tests" $@
-'''
+run = "pytest -c tasks/_resources/test/pytest.ini --rootdir . src/alib/py/framework $@"
 
 ["package:src:alib:py:framework:audit:pip-audit"]
 hide = true

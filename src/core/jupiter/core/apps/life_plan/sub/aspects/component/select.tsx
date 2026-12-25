@@ -76,8 +76,9 @@ export function AspectSelect(props: AspectSelectProps) {
     rootAspect,
   ]);
 
-  const effectiveAspectRefId =
-    props.value ?? props.defaultValue ?? selectedAspect.aspect_ref_id;
+  // A value given wins; otherwise it is the one picked, which starts as the
+  // default (or the root).
+  const effectiveAspectRefId = props.value || selectedAspect.aspect_ref_id;
 
   return (
     <>

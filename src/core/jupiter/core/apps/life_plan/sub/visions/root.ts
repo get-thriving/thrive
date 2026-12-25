@@ -4,7 +4,7 @@ import { compareADate, dateToAdate } from "#/core/common/adate";
 import { timestampToDate } from "#/core/common/timestamp";
 
 export function sortVisionsNaturally(visions: Vision[]): Vision[] {
-  return visions.sort((a, b) => {
+  return [...visions].sort((a, b) => {
     const byStatus = visionStatusOrder(a.status) - visionStatusOrder(b.status);
     if (byStatus !== 0) {
       return byStatus;

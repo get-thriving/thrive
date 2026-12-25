@@ -3,13 +3,14 @@
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Union, cast
+from typing import cast
 
 import dotenv
 from jupiter.core.config import JupiterGlobalProperties
 from jupiter.framework.ports import Ports
 from jupiter.framework.service.webhook.service import WebhookService
 from jupiter.framework.service_properties import ServiceProperties
+from jupiter.framework.utils.find_up_the_dir_tree import find_up_the_dir_tree
 from jupiter.webhooks.webapi_client import WebApiClient
 
 
@@ -33,23 +34,7 @@ class JupiterWebhooksProperties(ServiceProperties):
 
 def build_webhooks_properties() -> JupiterWebhooksProperties:
     """Build the webhooks properties from the environment."""
-
-    def find_up_the_dir_tree(partial_path: Union[str, Path]) -> Path:
-        last_here = None
-        right_here = Path(os.path.relpath(__file__)).parent
-
-        while True:
-            if last_here == right_here:
-                raise Exception(f"Critical error - missing config file {partial_path}")
-
-            config_file = right_here / partial_path
-            if config_file.exists():
-                return config_file
-
-            last_here = right_here
-            right_here = right_here.parent
-
-    project_config_path = find_up_the_dir_tree("Config.project")
+    project_config_path = find_up_the_dir_tree(Path(__file__).parent, "Config.project")
     dotenv.load_dotenv(dotenv_path=project_config_path, verbose=True)
 
     host = cast(str, os.getenv("HOST"))

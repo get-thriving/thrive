@@ -3,6 +3,9 @@
 from typing import Final, Protocol, TypeVar
 
 from jupiter.core.common.sub.access.access_level import AccessLevel
+from jupiter.core.common.sub.access.sub.grant.service.find_inherited_owner import (
+    FindInheritedOwnerService,
+)
 from jupiter.core.common.sub.access.sub.grant.service.grant_rights_to_user import (
     GrantRightsToUserService,
 )
@@ -55,7 +58,7 @@ class AclCrownEntityWriter:
         entity: _CrownEntityT,
         access_level: AccessLevel = AccessLevel.OWNER,
     ) -> _CrownEntityT:
-        """Create a crown entity and grant the user access."""
+        """Create a crown entity and grant access to it."""
         created = await generic_creator(uow, progress_reporter, entity)
         await self.grant_access_after_create(
             domain_context,
@@ -74,7 +77,12 @@ class AclCrownEntityWriter:
         entity: CrownEntity,
         access_level: AccessLevel,
     ) -> None:
-        """Replicate parent rights and grant the user access to a newly created crown entity."""
+        """Replicate parent rights and grant access to a newly created crown entity.
+
+        An entity made inside a shared one is owned by whoever owns that one,
+        not by the collaborator who made it: they keep the access the shared
+        entity gives them, which is replicated onto the new one. See ADR 0011.
+        """
         if isinstance(entity, LeafSupportEntity):
             return
 
@@ -82,10 +90,17 @@ class AclCrownEntityWriter:
         await ReplicateParentRightsForEntityService(self._concept_registry).do_it(
             domain_context, uow, entity
         )
+        grantee = user_id
+        if access_level == AccessLevel.OWNER:
+            inherited_owner = await FindInheritedOwnerService(
+                self._concept_registry
+            ).do_it(uow, entity)
+            if inherited_owner is not None:
+                grantee = inherited_owner
         await GrantRightsToUserService(self._concept_registry).do_it(
             domain_context,
             uow,
             EntityLink.std(entity_type.__name__, entity.ref_id),
-            user_id,
+            grantee,
             access_level,
         )

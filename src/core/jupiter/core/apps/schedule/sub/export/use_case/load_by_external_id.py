@@ -54,6 +54,26 @@ from jupiter.framework.use_case_io import (
 )
 
 
+async def _tags_by_owner_ref_id(
+    uow: DomainUnitOfWork, tag_domain_ref_id: EntityId, owners: list[EntityLink]
+) -> dict[EntityId, list[Tag]]:
+    """The tags of each owner that has any, archived ones left out."""
+    tag_links = await uow.get(TagLinkRepository).find_all_generic(
+        parent_ref_id=tag_domain_ref_id, allow_archived=False, owner=owners
+    )
+    tags = await uow.get_for(Tag).find_all_generic(
+        parent_ref_id=tag_domain_ref_id,
+        allow_archived=False,
+        ref_id=list({rid for link in tag_links for rid in link.ref_ids}),
+    )
+    # Archiving or removing a tag takes it out of every link.
+    tags_by_ref_id = {tag.ref_id: tag for tag in tags}
+    return {
+        cast(EntityId, link.owner.ref_id): [tags_by_ref_id[rid] for rid in link.ref_ids]
+        for link in tag_links
+    }
+
+
 async def _owners_for_schedule_events(
     uow: DomainUnitOfWork,
     entity_type: str,
@@ -193,69 +213,12 @@ class ScheduleExportLoadByExternalIdUseCase(
                 EntityId, TimeEventFullDaysBlock
             ] = {event.owner.ref_id: event for event in time_events_full_days}
 
-            in_day_tag_links = await uow.get(TagLinkRepository).find_all_generic(
-                parent_ref_id=tag_domain.ref_id,
-                allow_archived=False,
-                owner=[
-                    EntityLink.std(NamedEntityTag.SCHEDULE_EVENT_IN_DAY.value, rid)
-                    for rid in schedule_event_in_day_ref_ids
-                ],
+            in_day_tags_by_schedule_event_ref_id = await _tags_by_owner_ref_id(
+                uow, tag_domain.ref_id, schedule_in_day_owner_links
             )
-            all_in_day_tag_ref_ids: list[EntityId] = []
-            for tl in in_day_tag_links:
-                all_in_day_tag_ref_ids.extend(tl.ref_ids)
-            if all_in_day_tag_ref_ids:
-                all_in_day_tags = await uow.get_for(Tag).find_all_generic(
-                    parent_ref_id=tag_domain.ref_id,
-                    allow_archived=False,
-                    ref_id=list(set(all_in_day_tag_ref_ids)),
-                )
-                all_in_day_tags_by_ref_id = {tag.ref_id: tag for tag in all_in_day_tags}
-            else:
-                all_in_day_tags_by_ref_id = {}
-            in_day_tags_by_schedule_event_ref_id: dict[EntityId, list[Tag]] = {}
-            for tag_link in in_day_tag_links:
-                in_day_tags_by_schedule_event_ref_id[
-                    cast(EntityId, tag_link.owner.ref_id)
-                ] = [
-                    all_in_day_tags_by_ref_id[rid]
-                    for rid in tag_link.ref_ids
-                    if rid in all_in_day_tags_by_ref_id
-                ]
-
-            full_days_tag_links = await uow.get(TagLinkRepository).find_all_generic(
-                parent_ref_id=tag_domain.ref_id,
-                allow_archived=False,
-                owner=[
-                    EntityLink.std(
-                        NamedEntityTag.SCHEDULE_EVENT_FULL_DAYS_BLOCK.value, rid
-                    )
-                    for rid in schedule_event_full_days_ref_ids
-                ],
+            full_days_tags_by_schedule_event_ref_id = await _tags_by_owner_ref_id(
+                uow, tag_domain.ref_id, full_days_owners
             )
-            all_full_days_tag_ref_ids: list[EntityId] = []
-            for tl in full_days_tag_links:
-                all_full_days_tag_ref_ids.extend(tl.ref_ids)
-            if all_full_days_tag_ref_ids:
-                all_full_days_tags = await uow.get_for(Tag).find_all_generic(
-                    parent_ref_id=tag_domain.ref_id,
-                    allow_archived=False,
-                    ref_id=list(set(all_full_days_tag_ref_ids)),
-                )
-                all_full_days_tags_by_ref_id = {
-                    tag.ref_id: tag for tag in all_full_days_tags
-                }
-            else:
-                all_full_days_tags_by_ref_id = {}
-            full_days_tags_by_schedule_event_ref_id: dict[EntityId, list[Tag]] = {}
-            for tag_link in full_days_tag_links:
-                full_days_tags_by_schedule_event_ref_id[
-                    cast(EntityId, tag_link.owner.ref_id)
-                ] = [
-                    all_full_days_tags_by_ref_id[rid]
-                    for rid in tag_link.ref_ids
-                    if rid in all_full_days_tags_by_ref_id
-                ]
 
             in_day_owners_by_event_ref_id = await _owners_for_schedule_events(
                 uow,
@@ -268,67 +231,35 @@ class ScheduleExportLoadByExternalIdUseCase(
                 schedule_event_full_days_ref_ids,
             )
 
-            location_owner_links = [
-                EntityLink.std(NamedEntityTag.SCHEDULE_EVENT_IN_DAY.value, rid)
-                for rid in schedule_event_in_day_ref_ids
-            ] + [
-                EntityLink.std(NamedEntityTag.SCHEDULE_EVENT_FULL_DAYS_BLOCK.value, rid)
-                for rid in schedule_event_full_days_ref_ids
-            ]
-            in_day_locations_by_event_ref_id: dict[EntityId, Location] = {}
-            full_days_locations_by_event_ref_id: dict[EntityId, Location] = {}
-            if location_owner_links:
-                location_links = await uow.get_for(LocationLink).find_all_generic(
-                    allow_archived=False,
-                    owner=location_owner_links,
-                )
-                event_location_ref_id = {
-                    (link.owner.the_type, link.owner.ref_id): link.locations_ref_ids[0]
-                    for link in location_links
-                    if link.locations_ref_ids
-                }
-                if event_location_ref_id:
-                    locations = await uow.get_for(Location).find_all_generic(
-                        allow_archived=False,
-                        ref_id=list(set(event_location_ref_id.values())),
-                    )
-                    locations_by_ref_id = {loc.ref_id: loc for loc in locations}
+            location_links = await uow.get_for(LocationLink).find_all_generic(
+                allow_archived=False,
+                owner=schedule_in_day_owner_links + full_days_owners,
+            )
+            # An event shows the first of its locations. A link can be left
+            # with none, when they were all archived.
+            event_location_ref_id = {
+                link.owner: link.locations_ref_ids[0]
+                for link in location_links
+                if link.locations_ref_ids
+            }
+            locations = await uow.get_for(Location).find_all_generic(
+                allow_archived=False,
+                ref_id=list(set(event_location_ref_id.values())),
+            )
+            # Archiving or removing a location takes it out of every link.
+            locations_by_ref_id = {loc.ref_id: loc for loc in locations}
+            locations_by_event = {
+                owner: locations_by_ref_id[location_ref_id]
+                for owner, location_ref_id in event_location_ref_id.items()
+            }
 
-                    def _location_for(
-                        entity_type: str, event_ref_id: EntityId
-                    ) -> Location | None:
-                        location_ref_id = event_location_ref_id.get(
-                            (entity_type, event_ref_id)
-                        )
-                        if location_ref_id is None:
-                            return None
-                        return locations_by_ref_id.get(location_ref_id)
-
-                    in_day_locations_by_event_ref_id = {}
-                    full_days_locations_by_event_ref_id = {}
-                    for entity_type, event_ref_id in event_location_ref_id:
-                        loc = _location_for(entity_type, event_ref_id)
-                        if loc is None:
-                            continue
-                        if entity_type == NamedEntityTag.SCHEDULE_EVENT_IN_DAY.value:
-                            in_day_locations_by_event_ref_id[event_ref_id] = loc
-                        elif (
-                            entity_type
-                            == NamedEntityTag.SCHEDULE_EVENT_FULL_DAYS_BLOCK.value
-                        ):
-                            full_days_locations_by_event_ref_id[event_ref_id] = loc
-
+            # The events were found by these streams, and each has its block.
             in_day_entries_by_stream_ref_id: defaultdict[
                 EntityId, list[ScheduleInDayEventEntry]
             ] = defaultdict(list)
-            for event_in_day in schedule_events_in_day:
-                if event_in_day.ref_id not in time_events_in_day_by_source_ref_id:
-                    continue
-                stream = schedule_streams_by_ref_id.get(
-                    event_in_day.schedule_stream_ref_id
-                )
-                if stream is None:
-                    continue
+            for event_in_day, owner_link in zip(
+                schedule_events_in_day, schedule_in_day_owner_links, strict=True
+            ):
                 in_day_entries_by_stream_ref_id[
                     event_in_day.schedule_stream_ref_id
                 ].append(
@@ -337,13 +268,13 @@ class ScheduleExportLoadByExternalIdUseCase(
                         tags=in_day_tags_by_schedule_event_ref_id.get(
                             event_in_day.ref_id, []
                         ),
-                        location=in_day_locations_by_event_ref_id.get(
-                            event_in_day.ref_id
-                        ),
+                        location=locations_by_event.get(owner_link),
                         time_event=time_events_in_day_by_source_ref_id[
                             event_in_day.ref_id
                         ],
-                        stream=stream,
+                        stream=schedule_streams_by_ref_id[
+                            event_in_day.schedule_stream_ref_id
+                        ],
                         owner=in_day_owners_by_event_ref_id[event_in_day.ref_id],
                     )
                 )
@@ -351,14 +282,9 @@ class ScheduleExportLoadByExternalIdUseCase(
             full_days_entries_by_stream_ref_id: defaultdict[
                 EntityId, list[ScheduleFullDaysEventEntry]
             ] = defaultdict(list)
-            for event_full_day in schedule_events_full_days:
-                if event_full_day.ref_id not in time_events_full_days_by_source_ref_id:
-                    continue
-                stream = schedule_streams_by_ref_id.get(
-                    event_full_day.schedule_stream_ref_id
-                )
-                if stream is None:
-                    continue
+            for event_full_day, owner_link in zip(
+                schedule_events_full_days, full_days_owners, strict=True
+            ):
                 full_days_entries_by_stream_ref_id[
                     event_full_day.schedule_stream_ref_id
                 ].append(
@@ -367,13 +293,13 @@ class ScheduleExportLoadByExternalIdUseCase(
                         tags=full_days_tags_by_schedule_event_ref_id.get(
                             event_full_day.ref_id, []
                         ),
-                        location=full_days_locations_by_event_ref_id.get(
-                            event_full_day.ref_id
-                        ),
+                        location=locations_by_event.get(owner_link),
                         time_event=time_events_full_days_by_source_ref_id[
                             event_full_day.ref_id
                         ],
-                        stream=stream,
+                        stream=schedule_streams_by_ref_id[
+                            event_full_day.schedule_stream_ref_id
+                        ],
                         owner=full_days_owners_by_event_ref_id[event_full_day.ref_id],
                     )
                 )

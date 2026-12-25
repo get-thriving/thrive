@@ -166,9 +166,6 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
           `/app/workspace/calendar/schedule/export?${url.searchParams}`,
         );
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -189,9 +186,7 @@ export default function ScheduleExportViewOne() {
 
   const inputsEnabled =
     navigation.state === "idle" && !loaderData.scheduleExport.archived;
-  const externalId =
-    (loaderData.scheduleExport as { external_id?: string }).external_id ?? "";
-  const externalCalendarUrl = `${serviceProperties.webUiUrl}${PUBLIC_SCHEDULE_EXPORT_PATH}/${externalId}`;
+  const externalCalendarUrl = `${serviceProperties.webUiUrl}${PUBLIC_SCHEDULE_EXPORT_PATH}/${loaderData.scheduleExport.external_id}`;
 
   async function copyExternalCalendarUrl() {
     await navigator.clipboard.writeText(externalCalendarUrl);
@@ -235,11 +230,15 @@ export default function ScheduleExportViewOne() {
           useFlexGap
         >
           <FormControl fullWidth={!isBigScreen} sx={{ flexGrow: 1 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
-              label="name"
+              id="name-input"
+              label="Name"
               name="name"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               defaultValue={loaderData.scheduleExport.name}
             />
             <FieldError actionResult={actionData} fieldName="/name" />
@@ -276,10 +275,14 @@ export default function ScheduleExportViewOne() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="externalCalendarUrl">
+          <InputLabel
+            htmlFor="externalCalendarUrl-input"
+            id="externalCalendarUrl"
+          >
             External Calendar URL
           </InputLabel>
           <OutlinedInput
+            id="externalCalendarUrl-input"
             label="External Calendar URL"
             name="externalCalendarUrl"
             readOnly
@@ -329,7 +332,8 @@ export default function ScheduleExportViewOne() {
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  (params) => `/app/workspace/calendar/schedule/export/${params.id}`,
+  (_params, searchParams) =>
+    `/app/workspace/calendar/schedule/export?${searchParams}`,
   ParamsSchema,
   {
     notFound: (params) => `Could not find export #${params.id}!`,

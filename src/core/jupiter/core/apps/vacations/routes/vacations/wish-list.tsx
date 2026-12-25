@@ -41,6 +41,7 @@ import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
+import { passesFilter } from "#/core/infra/section-filters";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 import { strataTrunkLabel } from "#/core/infra/strata/strata-trunk-label";
 
@@ -99,21 +100,12 @@ export default function TravelWishWishlist() {
 
   const sortedTravelWishes = sortTravelWishesNaturally(
     entries
-      .map((e) => e.travel_wish)
-      .filter((travelWish) => {
-        const entry = entriesByRefId.get(travelWish.ref_id);
-        const tagsOk =
-          selectedTagsRefId.length === 0 ||
-          entry?.tags?.some((tag: Tag) =>
-            selectedTagsRefId.includes(tag.ref_id),
-          );
-        const contactsOk =
-          selectedContactsRefId.length === 0 ||
-          entry?.contacts?.some((contact: Contact) =>
-            selectedContactsRefId.includes(contact.ref_id),
-          );
-        return tagsOk && contactsOk;
-      }),
+      .filter(
+        (entry) =>
+          passesFilter(selectedTagsRefId, entry.tags) &&
+          passesFilter(selectedContactsRefId, entry.contacts),
+      )
+      .map((entry) => entry.travel_wish),
   );
 
   const navigate = useNavigate();
@@ -207,29 +199,27 @@ export default function TravelWishWishlist() {
 
         <EntityStack>
           {sortedTravelWishes.map((travelWish) => {
-            const entry = entriesByRefId.get(travelWish.ref_id);
+            const entry = entriesByRefId.get(travelWish.ref_id)!;
             return (
               <EntityCard
                 entityId={`travel-wish-${travelWish.ref_id}`}
                 key={`travel-wish-${travelWish.ref_id}`}
               >
-                {entry && (
-                  <UserLightChip
-                    user={entry.owner}
-                    currentUserRefId={topLevelInfo.user.ref_id}
-                  />
-                )}
+                <UserLightChip
+                  user={entry.owner}
+                  currentUserRefId={topLevelInfo.user.ref_id}
+                />
                 <EntityLink
                   to={`/app/workspace/apps/vacations/wish-list/${travelWish.ref_id}`}
                 >
                   <EntityNameComponent name={travelWish.name} />
-                  {entry?.tags?.map((tag: Tag) => (
+                  {entry.tags?.map((tag: Tag) => (
                     <TagTag key={tag.ref_id} tag={tag} />
                   ))}
-                  {entry?.contacts?.map((contact: Contact) => (
+                  {entry.contacts?.map((contact: Contact) => (
                     <ContactTag key={contact.ref_id} contact={contact} />
                   ))}
-                  {entry?.locations?.map((location) => (
+                  {entry.locations?.map((location) => (
                     <LocationTag key={location.ref_id} location={location} />
                   ))}
                 </EntityLink>

@@ -31,6 +31,7 @@ import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { openDefaultBranch } from "#/core/infra/open-default-branch.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
+import { passesFilter } from "#/core/infra/section-filters";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 import { strataTrunkLabel } from "#/core/infra/strata/strata-trunk-label";
 
@@ -90,26 +91,13 @@ export default function SmartLists() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
   const topLevelInfo = useContext(TopLevelInfoContext);
 
-  const smartListTagsBySmartListRefId = new Map<string, Array<Tag>>();
-  for (const entry of loaderData.entries) {
-    smartListTagsBySmartListRefId.set(
-      entry.smart_list.ref_id,
-      entry.tags ?? [],
-    );
-  }
-
   const [{ tags: selectedTagsRefId }, setFilters] = useSectionFilters(
     PANEL_ID,
     FILTERS,
   );
-  const filteredEntries = loaderData.entries.filter((entry) => {
-    if (selectedTagsRefId.length === 0) {
-      return true;
-    }
-    const tags =
-      smartListTagsBySmartListRefId.get(entry.smart_list.ref_id) ?? [];
-    return tags.some((tag) => selectedTagsRefId.includes(tag.ref_id));
-  });
+  const filteredEntries = loaderData.entries.filter((entry) =>
+    passesFilter(selectedTagsRefId, entry.tags),
+  );
 
   useOpenDefaultBranch(
     firstSmartListPath(loaderData.entries, topLevelInfo.user.ref_id),

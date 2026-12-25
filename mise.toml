@@ -12,7 +12,10 @@ node = "22.23.3"
 python = "3.13.0"
 rust = "latest"
 uv = "latest"
-pnpm = "latest"
+# From pnpm's own releases, at the version the Dockerfiles install. Its
+# downloads are archives since 11, which the registry that mise's "pnpm" comes
+# from does not know; and "npm:pnpm" waits for a Node that is not there yet.
+"github:pnpm/pnpm" = "11.0.9"
 postgres = "18.3"
 terraform = "latest"
 ruby = "3.2.10"

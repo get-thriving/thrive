@@ -49,17 +49,6 @@ class HabitStreakMark(Record):
             self, ctx, statuses={**self.statuses, inbox_task_ref_id: status}
         )
 
-    @update_record_action
-    def remove_status(
-        self, ctx: DomainContext, inbox_task_ref_id: EntityId
-    ) -> "HabitStreakMark":
-        """Remove the status of the streak mark."""
-        return HabitStreakMark._new_version(
-            self,
-            ctx,
-            statuses={k: v for k, v in self.statuses.items() if k != inbox_task_ref_id},
-        )
-
     @property
     def raw_key(self) -> object:
         """The raw key of the streak mark."""

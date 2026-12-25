@@ -17,9 +17,7 @@ from jupiter.core.apps.journals.stats import (
     JournalStatsRepository,
 )
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.common.sub.inbox_tasks.collection import (
-    InboxTaskCollection,
-)
+from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
 from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
     all_parent_link_namespaces_for_workspace_sources,
 )
@@ -28,9 +26,7 @@ from jupiter.core.common.sub.inbox_tasks.root import (
     InboxTaskRepository,
 )
 from jupiter.core.features import UserFeature, WorkspaceFeature
-from jupiter.core.gamification.service.record_score import (
-    RecordScoreService,
-)
+from jupiter.core.gamification.service.record_score import RecordScoreService
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.report.service.report import ReportService
 from jupiter.core.stats.log import StatsLog
@@ -76,6 +72,9 @@ class StatsService:
                 stats_log_ref_id=stats_log.ref_id,
                 stats_targets=stats_targets,
                 today=today,
+                filter_big_plan_ref_ids=filter_big_plan_ref_ids,
+                filter_journal_ref_ids=filter_journal_ref_ids,
+                filter_habit_ref_ids=filter_habit_ref_ids,
             )
             stats_log_entry = await uow.get_for(StatsLogEntry).create(stats_log_entry)
 
@@ -258,10 +257,9 @@ class StatsService:
         # Group inbox tasks by habit ref id
         inbox_tasks_by_habit_ref_id: dict[EntityId, list[InboxTask]] = {}
         for inbox_task in all_inbox_tasks:
-            rid = inbox_task.owner.ref_id
-            if rid not in inbox_tasks_by_habit_ref_id:
-                inbox_tasks_by_habit_ref_id[rid] = []
-            inbox_tasks_by_habit_ref_id[rid].append(inbox_task)
+            inbox_tasks_by_habit_ref_id.setdefault(inbox_task.owner.ref_id, []).append(
+                inbox_task
+            )
 
         # Compute stats for each habit
         streak_recorder_service = HabitStreakRecorderService()

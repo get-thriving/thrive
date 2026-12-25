@@ -3,11 +3,14 @@
 import pytest
 from jupiter.core.common.sub.time_events.sub.in_day_block.root import (
     MAX_BUFFER_MINS,
+    MAX_DURATION_MINS,
     TimeEventInDayBlock,
 )
 from jupiter.core.common.time_in_day import TimeInDay
+from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.base.mutation_id import MutationId
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.base.trace_id import TraceId
@@ -111,4 +114,53 @@ def test_update_rejects_a_buffer_outside_the_allowed_range() -> None:
             duration_mins=UpdateAction.do_nothing(),
             buffer_before_mins=UpdateAction.change_to(MAX_BUFFER_MINS + 1),
             buffer_after_mins=UpdateAction.do_nothing(),
+        )
+
+
+@pytest.mark.parametrize("duration_mins", [0, MAX_DURATION_MINS + 1])
+def test_a_block_lasts_from_a_minute_to_two_days(duration_mins: int) -> None:
+    """When it is made, and when it is changed."""
+    with pytest.raises(InputValidationError, match="Duration must be"):
+        TimeEventInDayBlock.new_time_event_for_big_plan(
+            _ctx(),
+            time_event_domain_ref_id=EntityId("1"),
+            big_plan_ref_id=EntityId("2"),
+            start_date=ADate.from_str("2026-01-01"),
+            start_time_in_day=TimeInDay.from_parts(10, 0),
+            duration_mins=duration_mins,
+            buffer_before_mins=None,
+            buffer_after_mins=None,
+        )
+    with pytest.raises(InputValidationError, match="Duration must be"):
+        _new_block().update(
+            _ctx(),
+            start_date=UpdateAction.do_nothing(),
+            start_time_in_day=UpdateAction.do_nothing(),
+            duration_mins=UpdateAction.change_to(duration_mins),
+            buffer_before_mins=UpdateAction.do_nothing(),
+            buffer_after_mins=UpdateAction.do_nothing(),
+        )
+
+
+@pytest.mark.parametrize(
+    "owner",
+    [
+        EntityLink.std(NamedEntityTag.VACATION.value, EntityId("2")),
+        EntityLink(
+            the_type=NamedEntityTag.BIG_PLAN.value, ref_id=EntityId("2"), purpose="x"
+        ),
+    ],
+)
+def test_a_block_is_owned_by_a_kind_that_takes_one(owner: EntityLink) -> None:
+    """With its standard link."""
+    with pytest.raises(InputValidationError, match="owner"):
+        TimeEventInDayBlock._new_with_owner(
+            _ctx(),
+            EntityId("1"),
+            owner,
+            ADate.from_str("2026-01-01"),
+            TimeInDay.from_parts(10, 0),
+            60,
+            None,
+            None,
         )

@@ -136,13 +136,13 @@ def test_a_key_that_is_no_label_is_held_back(page: Page) -> None:
     url = page.url
     page.keyboard.press("q")
     typed = page.locator("[data-strata-app-menu-typed]")
-    expect(typed).to_have_text("type a label")
+    expect(typed).to_have_text("type a label, ⇧ for a new tab")
 
     page.keyboard.press("1")
     page.keyboard.press("Backspace")
 
     expect(page.locator(_MENU)).to_be_visible()
-    expect(typed).to_have_text("type a label")
+    expect(typed).to_have_text("type a label, ⇧ for a new tab")
     assert page.url == url
 
 

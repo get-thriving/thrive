@@ -1,0 +1,101 @@
+"""Tests for loading a published schedule stream, by anyone."""
+
+import pytest
+from jupiter.core.apps.schedule.sub.stream.use_case.archive import (
+    ScheduleStreamArchiveArgs,
+    ScheduleStreamArchiveUseCase,
+)
+from jupiter.core.apps.schedule.sub.stream.use_case.load_public import (
+    ScheduleStreamLoadPublicArgs,
+    ScheduleStreamLoadPublicUseCase,
+)
+from jupiter.core.apps.schedule.testing.builders import (
+    a_stream,
+    an_event_in_day,
+    event_in_day_link,
+    stream_link,
+)
+from jupiter.core.common.sub.publish.sub.entity.external_id import PublishExternalId
+from jupiter.core.common.sub.publish.testing.builders import (
+    publish_entity,
+    published_from_another_workspace,
+)
+from jupiter.core.testing.hanging_off import dress_up
+from jupiter.core.testing.world import AS_GUEST, World
+from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.entity_link import EntityLink
+from jupiter.framework.errors import InputValidationError
+from jupiter.framework.storage.repository import EntityNotFoundError
+
+
+async def _load(world: World, external_id: PublishExternalId) -> object:
+    return await world.execute(
+        ScheduleStreamLoadPublicUseCase,
+        ScheduleStreamLoadPublicArgs(external_id=external_id),
+        as_user=AS_GUEST,
+    )
+
+
+async def test_a_published_stream_is_loaded_by_anyone(world: World) -> None:
+    """With its note and tags, but not its publishing or anyone's access."""
+    stream = await a_stream(world)
+    await dress_up(world, stream_link(stream), contact=False, location=False)
+    published = await publish_entity(world, stream_link(stream), activate=True)
+
+    result = await world.execute(
+        ScheduleStreamLoadPublicUseCase,
+        ScheduleStreamLoadPublicArgs(external_id=published.external_id),
+        as_user=AS_GUEST,
+    )
+
+    assert result.schedule_stream.ref_id == stream.ref_id
+    assert result.note is not None
+    assert [str(tag.name) for tag in result.tags] == ["home"]
+    assert result.publish_entity is None
+    assert result.access_status is None
+    assert result.owner.ref_id == world.user_ref_id
+
+
+async def test_a_draft_is_not_loaded(world: World) -> None:
+    """Only what is live is public."""
+    stream = await a_stream(world)
+    draft = await publish_entity(world, stream_link(stream))
+
+    with pytest.raises(InputValidationError, match="not active"):
+        await _load(world, draft.external_id)
+
+
+async def test_something_else_published_is_not_loaded(world: World) -> None:
+    """An event is not a stream."""
+    stream = await a_stream(world)
+    event = (await an_event_in_day(world, stream)).new_schedule_event_in_day
+    published = await publish_entity(world, event_in_day_link(event), activate=True)
+
+    with pytest.raises(InputValidationError, match="schedule stream"):
+        await _load(world, published.external_id)
+
+
+async def test_an_archived_stream_is_not_loaded(world: World) -> None:
+    """It is gone from view."""
+    stream = await a_stream(world)
+    published = await publish_entity(world, stream_link(stream), activate=True)
+    await world.execute(
+        ScheduleStreamArchiveUseCase, ScheduleStreamArchiveArgs(ref_id=stream.ref_id)
+    )
+
+    with pytest.raises((EntityNotFoundError, InputValidationError)):
+        await _load(world, published.external_id)
+
+
+async def test_one_published_from_another_workspace_is_not_loaded(
+    world: World,
+) -> None:
+    """Whatever the publishing says, only the workspace's own is shown."""
+
+    async def theirs(u: EntityId) -> EntityLink:
+        return stream_link(await a_stream(world, as_user=u))
+
+    published = await published_from_another_workspace(world, theirs)
+
+    with pytest.raises(InputValidationError, match="does not refer to a workspace"):
+        await _load(world, published.external_id)

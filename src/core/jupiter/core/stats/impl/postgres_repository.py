@@ -6,12 +6,8 @@ from jupiter.core.stats.log_entry import (
 )
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
-from jupiter.framework.storage.postgres.repository import (
-    PostgresLeafEntityRepository,
-)
-from sqlalchemy import (
-    select,
-)
+from jupiter.framework.storage.postgres.repository import PostgresLeafEntityRepository
+from sqlalchemy import select
 
 
 class PostgresStatsLogEntryRepository(
@@ -30,7 +26,8 @@ class PostgresStatsLogEntryRepository(
         query_stmt = (
             select(self._table)
             .where(self._table.c.stats_log_ref_id == parent_ref_id.as_int())
-            .order_by(self._table.c.created_time.desc())
+            # Runs made at the same moment come newest first too.
+            .order_by(self._table.c.created_time.desc(), self._table.c.ref_id.desc())
             .limit(limit)
         )
         result = await self._connection.execute(query_stmt)

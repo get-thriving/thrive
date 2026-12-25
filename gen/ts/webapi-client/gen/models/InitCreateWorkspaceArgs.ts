@@ -5,16 +5,17 @@
 import type { AspectName } from './AspectName';
 import type { Birthday } from './Birthday';
 import type { BirthYear } from './BirthYear';
-import type { EntityId } from './EntityId';
 import type { ScheduleStreamName } from './ScheduleStreamName';
 import type { Timezone } from './Timezone';
 import type { WorkspaceFeature } from './WorkspaceFeature';
 import type { WorkspaceName } from './WorkspaceName';
 /**
  * Init create workspace use case arguments.
+ *
+ * The workspace is for the user signed in, who has just signed up.
+ *
  */
 export type InitCreateWorkspaceArgs = {
-    user_id: EntityId;
     timezone: Timezone;
     birthday: Birthday;
     birth_year: BirthYear;

@@ -205,11 +205,7 @@ export default function Stats() {
                     onChange={(e, vol) => setSelectedHabits(vol)}
                     isOptionEqualToValue={(o, v) => o.refId === v.refId}
                     renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        name="filterHabitRefIds"
-                        label="Generate Only For Habits"
-                      />
+                      <TextField {...params} label="Generate Only For Habits" />
                     )}
                   />
                   <input
@@ -242,7 +238,6 @@ export default function Stats() {
                     renderInput={(params) => (
                       <TextField
                         {...params}
-                        name="filterBigPlanRefIds"
                         label="Generate Only For Big Plans"
                       />
                     )}
@@ -277,7 +272,6 @@ export default function Stats() {
                     renderInput={(params) => (
                       <TextField
                         {...params}
-                        name="filterJournalRefIds"
                         label="Generate Only For Journals"
                       />
                     )}

@@ -22,6 +22,7 @@ from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.adate import ADate, ADateDatabaseDecoder
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
+from jupiter.framework.storage.archived_filter import archived_filter
 from jupiter.framework.storage.repository import EntityNotFoundError
 from jupiter.framework.storage.sqlite.repository import (
     SqliteLeafEntityRepository,
@@ -47,23 +48,7 @@ class SqliteTimeEventInDayBlockRepository(
         """Retrieve a time event in day block via its owner link."""
         encoded_owner = self._realm_codec_registry.db_encode(owner)
         query_stmt = select(self._table).where(self._table.c.owner == encoded_owner)
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, JupiterArchivalReason):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
         result = (await self._connection.execute(query_stmt)).first()
         if result is None:
             raise EntityNotFoundError(
@@ -84,23 +69,7 @@ class SqliteTimeEventInDayBlockRepository(
         owners = owner if isinstance(owner, list) else [owner]
         encoded = [self._realm_codec_registry.db_encode(o) for o in owners]
         query_stmt = select(self._table).where(self._table.c.owner.in_(encoded))
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, JupiterArchivalReason):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
         if start_date is not None:
             query_stmt = query_stmt.where(
                 self._table.c.start_date >= start_date.the_date
@@ -196,23 +165,7 @@ class SqliteTimeEventFullDaysBlockRepository(
         """Retrieve a time event in full day block via its owner link."""
         encoded_owner = self._realm_codec_registry.db_encode(owner)
         query_stmt = select(self._table).where(self._table.c.owner == encoded_owner)
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, JupiterArchivalReason):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
         result = (await self._connection.execute(query_stmt)).first()
         if result is None:
             raise EntityNotFoundError(
@@ -233,23 +186,7 @@ class SqliteTimeEventFullDaysBlockRepository(
         owners = owner if isinstance(owner, list) else [owner]
         encoded = [self._realm_codec_registry.db_encode(o) for o in owners]
         query_stmt = select(self._table).where(self._table.c.owner.in_(encoded))
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, JupiterArchivalReason):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
         if start_date is not None and end_date is not None:
             query_stmt = query_stmt.where(
                 or_(

@@ -12,16 +12,12 @@ from jupiter.core.apps.life_plan.sub.aspects.root import Aspect, AspectRepositor
 from jupiter.core.apps.life_plan.sub.chapters.root import Chapter
 from jupiter.core.apps.life_plan.sub.goals.root import Goal
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterCreateCrownEntityArgs,
     JupiterCreateCrownEntityUseCase,
 )
-from jupiter.core.features import (
-    WorkspaceFeature,
-)
+from jupiter.core.features import WorkspaceFeature
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
@@ -128,6 +124,10 @@ class ChoreStackCreateUseCase(
             if len(chores) != len(args.chore_ref_ids):
                 raise InputValidationError("Some chores could not be found")
             for chore in chores:
+                if chore.chore_collection.ref_id != chore_collection.ref_id:
+                    raise InputValidationError(
+                        f"Chore '{chore.name}' is not in the workspace of the stack"
+                    )
                 if chore.gen_params.period != args.period:
                     raise InputValidationError(
                         f"Chore '{chore.name}' does not match the stack period"

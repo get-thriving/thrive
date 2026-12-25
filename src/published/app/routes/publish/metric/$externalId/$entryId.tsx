@@ -1,20 +1,14 @@
-import { Typography } from "@mui/material";
 import { NamedEntityTag } from "@jupiter/webapi-client";
 import type {
   LoaderFunctionArgs,
   MetaFunction,
   ShouldRevalidateFunction,
 } from "react-router";
-import { useContext } from "react";
 import { z } from "zod";
 import { parseParams } from "zodix";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { EntityNoteEditor } from "@jupiter/core/infra/component/entity-note-editor";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
-import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-import { MetricEntryEditor } from "@jupiter/core/apps/metrics/sub/entry/component/editor";
 import { metricEntryName } from "@jupiter/core/apps/metrics/sub/entry/root";
 import { handleLoaderApiError } from "@jupiter/core/infra/errors.server";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
@@ -25,6 +19,7 @@ import {
   buildPublishedPageMeta,
   metaDescriptorsForPublishedPage,
 } from "~/rendering/published-meta";
+import { PublishedMetricEntryView } from "~/rendering/published-metric-entry";
 
 const ParamsSchema = z.object({
   externalId: z.string(),
@@ -75,42 +70,22 @@ export const shouldRevalidate: ShouldRevalidateFunction =
 
 export default function PublishedMetricEntryFromMetric() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
-  const topLevelInfo = useContext(TopLevelInfoContext);
-  const { metricEntry, tags, contacts, note } = loaderData;
 
   return (
     <EntityPanel
       kind="leaflet"
-      key={`published-metric-entry-${metricEntry.ref_id}`}
-      fakeKey={`published-metric-entry-${metricEntry.ref_id}`}
+      key={`published-metric-entry-${loaderData.metricEntry.ref_id}`}
+      fakeKey={`published-metric-entry-${loaderData.metricEntry.ref_id}`}
       inputsEnabled={false}
       entityNotEditable={true}
       returnLocation={`/metric/${loaderData.externalId}`}
     >
-      <MetricEntryEditor
-        metricEntry={metricEntry}
-        tags={tags}
-        contacts={contacts}
-        allTags={tags}
-        allContacts={contacts}
-        inputsEnabled={false}
-        topLevelInfo={topLevelInfo}
+      <PublishedMetricEntryView
+        metricEntry={loaderData.metricEntry}
+        tags={loaderData.tags}
+        contacts={loaderData.contacts}
+        note={loaderData.note}
       />
-
-      <SectionCard title="Note">
-        {note ? (
-          <EntityNoteEditor initialNote={note} inputsEnabled={false} />
-        ) : (
-          <Typography
-            variant="body2"
-            sx={{
-              color: "text.secondary",
-            }}
-          >
-            No note.
-          </Typography>
-        )}
-      </SectionCard>
     </EntityPanel>
   );
 }

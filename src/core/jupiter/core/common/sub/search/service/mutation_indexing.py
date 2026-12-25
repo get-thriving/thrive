@@ -2,6 +2,7 @@
 
 from typing import Final
 
+from jupiter.core.apps.big_plans.sub.milestones.root import BigPlanMilestone
 from jupiter.core.common.sub.access.sub.grant.root import AccessGrant
 from jupiter.core.common.sub.access.sub.status.service.affected_entities_for_access_grant_event import (
     AffectedEntitiesForAccessGrantEventService,
@@ -29,7 +30,6 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.base.mutation_id import MutationId
 from jupiter.framework.concepts.registry import ConceptRegistry
-from jupiter.framework.entity import CrownEntity, StubEntity
 from jupiter.framework.mutation_inovcation.entity_event import MutationEntityEvent
 from jupiter.framework.mutation_inovcation.reader import MutationInvocationReader
 from jupiter.framework.realm.realm import RealmCodecRegistry
@@ -38,7 +38,6 @@ from jupiter.framework.time_provider import TimeProvider
 
 def mutation_produces_search_indexing_work(
     all_events: list[MutationEntityEvent],
-    concept_registry: ConceptRegistry,
 ) -> bool:
     """Whether the former post-mutation search loops would have done anything."""
     for event in all_events:
@@ -49,8 +48,6 @@ def mutation_produces_search_indexing_work(
         if not NamedEntityTag.is_valid(event.entity_type):
             continue
         if event.kind.is_removed:
-            continue
-        if event.entity_type not in NamedEntityTag:
             continue
         if event.entity_type in ENTITY_TYPES_SKIPPED_BY_SEARCH_INDEXER:
             continue
@@ -75,10 +72,8 @@ def mutation_produces_search_indexing_work(
             continue
         if not event.kind.is_removed:
             continue
-
-        entity_clm = concept_registry.get_entity_by_name(event.entity_type)
-        if not issubclass(entity_clm, (CrownEntity, StubEntity)):
-            continue
+        # Every named entity is a crown or a stub one, which search indexes
+        # (``entity_index.test.py`` checks).
         return True
 
     return False
@@ -115,9 +110,7 @@ class SearchIndexingForMutationService:
         )
         if len(all_events) == 0:
             return
-        if not mutation_produces_search_indexing_work(
-            all_events, self._concept_registry
-        ):
+        if not mutation_produces_search_indexing_work(all_events):
             return
 
         workspace_ref_id = workspace_ref_id_from_events(all_events)
@@ -133,7 +126,7 @@ class SearchIndexingForMutationService:
         reader_user_ref_ids_service = ReaderUserRefIdsForEntityService()
         affected_entities_service = AffectedEntitiesForAccessGrantEventService()
 
-        updated_visible_to_entities: set[tuple[str, EntityId]] = set()
+        updated_visible_to_entities: set[EntityLink] = set()
         for event in all_events:
             if event.entity_type != AccessGrant.__name__:
                 continue
@@ -145,17 +138,25 @@ class SearchIndexingForMutationService:
                     event.entity_ref_id,
                     event.data,
                 )
-            for entity_link in affected_entities:
-                if entity_link.the_type not in NamedEntityTag:
-                    continue
-                if entity_link.the_type in ENTITY_TYPES_SKIPPED_BY_SEARCH_INDEXER:
-                    continue
-
-                dedup_key = (entity_link.the_type, entity_link.ref_id)
-                if dedup_key in updated_visible_to_entities:
-                    continue
-                updated_visible_to_entities.add(dedup_key)
-
+                # A big plan's milestones are read by whoever reads it.
+                for big_plan_link in [
+                    link
+                    for link in affected_entities
+                    if link.the_type == NamedEntityTag.BIG_PLAN.value
+                ]:
+                    milestones = await uow.get_for(BigPlanMilestone).find_all(
+                        parent_ref_id=big_plan_link.ref_id, allow_archived=True
+                    )
+                    affected_entities |= {
+                        EntityLink.std(
+                            NamedEntityTag.BIG_PLAN_MILESTONE.value, milestone.ref_id
+                        )
+                        for milestone in milestones
+                    }
+            for entity_link in {
+                link for link in affected_entities if _is_indexed(link.the_type)
+            } - updated_visible_to_entities:
+                updated_visible_to_entities.add(entity_link)
                 async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
                     visible_to = await reader_user_ref_ids_service.do_it(
                         uow,
@@ -169,86 +170,67 @@ class SearchIndexingForMutationService:
                     visible_to,
                 )
 
+        # What to index again, each once: what was made or changed, and what is
+        # indexed with what was made or changed on it.
+        to_index: dict[EntityLink, None] = {}
         for event in all_events:
-            if event.entity_type == AccessGrant.__name__:
+            if event.kind.is_removed:
                 continue
+            for entity_link in await self._indexed_with(workspace_ref_id, event):
+                to_index[entity_link] = None
+
+        for entity_link in [link for link in to_index if _is_indexed(link.the_type)]:
+            async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+                visible_to = await reader_user_ref_ids_service.do_it(uow, entity_link)
+            await index_service.index(
+                workspace_ref_id,
+                search_domain.ref_id,
+                entity_link.the_type,
+                entity_link.ref_id,
+                visible_to,
+            )
+
+        for event in all_events:
             if not NamedEntityTag.is_valid(event.entity_type):
                 continue
-            if event.kind.is_removed:
-                continue
-            if event.entity_type not in NamedEntityTag:
-                continue
-            if event.entity_type in ENTITY_TYPES_SKIPPED_BY_SEARCH_INDEXER:
+            if not event.kind.is_removed:
                 continue
 
-            async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-                visible_to = await reader_user_ref_ids_service.do_it(
-                    uow,
-                    EntityLink.std(event.entity_type, event.entity_ref_id),
-                )
-            await index_service.index(
-                workspace_ref_id,
-                search_domain.ref_id,
-                event.entity_type,
-                event.entity_ref_id,
-                visible_to,
+            await index_service.remove(
+                workspace_ref_id=workspace_ref_id,
+                search_domain_ref_id=search_domain.ref_id,
+                entity_type=event.entity_type,
+                entity_ref_id=event.entity_ref_id,
             )
 
-        for event in all_events:
-            if event.entity_type not in (
-                "Note",
-                "TagLink",
-                "ContactLink",
-                "LocationLink",
-            ):
-                continue
-            if event.kind.is_removed:
-                continue
-
-            link: Note | TagLink | ContactLink | LocationLink | None = None
-            async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-                if event.entity_type == "Note":
-                    link = await uow.get(NoteRepository).load_by_id(
-                        event.entity_ref_id, allow_archived=True
-                    )
-                elif event.entity_type == "TagLink":
-                    link = await uow.get_for(TagLink).load_by_id(
-                        event.entity_ref_id, allow_archived=True
-                    )
-                elif event.entity_type == "ContactLink":
-                    link = await uow.get_for(ContactLink).load_by_id(
-                        event.entity_ref_id, allow_archived=True
-                    )
-                else:
-                    link = await uow.get_for(LocationLink).load_by_id(
-                        event.entity_ref_id, allow_archived=True
-                    )
-
-            if link.owner.the_type not in NamedEntityTag:
-                continue
-            if link.owner.the_type in ENTITY_TYPES_SKIPPED_BY_SEARCH_INDEXER:
-                continue
-
-            async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-                visible_to = await reader_user_ref_ids_service.do_it(
-                    uow,
-                    link.owner,
+    async def _indexed_with(
+        self, workspace_ref_id: EntityId, event: MutationEntityEvent
+    ) -> list[EntityLink]:
+        """What is indexed with an entity made or changed, itself included."""
+        async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+            if NamedEntityTag.is_valid(event.entity_type):
+                return [EntityLink.std(event.entity_type, event.entity_ref_id)]
+            if event.entity_type == Note.__name__:
+                note = await uow.get(NoteRepository).load_by_id(
+                    event.entity_ref_id, allow_archived=True
                 )
-            await index_service.index(
-                workspace_ref_id,
-                search_domain.ref_id,
-                link.owner.the_type,
-                link.owner.ref_id,
-                visible_to,
-            )
-
-        for event in all_events:
-            if event.entity_type != "Location":
-                continue
-            if event.kind.is_removed:
-                continue
-
-            async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+                return [note.owner]
+            if event.entity_type == TagLink.__name__:
+                tag_link = await uow.get_for(TagLink).load_by_id(
+                    event.entity_ref_id, allow_archived=True
+                )
+                return [tag_link.owner]
+            if event.entity_type == ContactLink.__name__:
+                contact_link = await uow.get_for(ContactLink).load_by_id(
+                    event.entity_ref_id, allow_archived=True
+                )
+                return [contact_link.owner]
+            if event.entity_type == LocationLink.__name__:
+                location_link = await uow.get_for(LocationLink).load_by_id(
+                    event.entity_ref_id, allow_archived=True
+                )
+                return [location_link.owner]
+            if event.entity_type == "Location":
                 location_domain = await uow.get_for(LocationDomain).load_by_parent(
                     workspace_ref_id
                 )
@@ -259,37 +241,10 @@ class SearchIndexingForMutationService:
                     event.entity_ref_id,
                     allow_archived=True,
                 )
-
-            for location_link in location_links:
-                if location_link.owner.the_type not in NamedEntityTag:
-                    continue
-                if (
-                    location_link.owner.the_type
-                    in ENTITY_TYPES_SKIPPED_BY_SEARCH_INDEXER
-                ):
-                    continue
-                async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-                    visible_to = await reader_user_ref_ids_service.do_it(
-                        uow,
-                        location_link.owner,
-                    )
-                await index_service.index(
-                    workspace_ref_id,
-                    search_domain.ref_id,
-                    location_link.owner.the_type,
-                    location_link.owner.ref_id,
-                    visible_to,
-                )
-
-        # A person is indexed under the name of its contact, so renaming a contact
-        # must refresh the persons that link to it.
-        for event in all_events:
-            if event.entity_type != "Contact":
-                continue
-            if event.kind.is_removed:
-                continue
-
-            async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+                return [link.owner for link in location_links]
+            if event.entity_type == "Contact":
+                # A person is indexed under the name of its contact, so renaming a
+                # contact refreshes the persons that link to it.
                 contact_domain = await uow.get_for(ContactDomain).load_by_parent(
                     workspace_ref_id
                 )
@@ -297,41 +252,21 @@ class SearchIndexingForMutationService:
                     parent_ref_id=contact_domain.ref_id,
                     allow_archived=True,
                 )
+                return [
+                    link.owner
+                    for link in contact_links
+                    if link.owner.the_type == NamedEntityTag.PERSON.value
+                    and event.entity_ref_id in link.contacts_ref_ids
+                ]
+            return []
 
-            for contact_link in contact_links:
-                if contact_link.owner.the_type != NamedEntityTag.PERSON.value:
-                    continue
-                if event.entity_ref_id not in contact_link.contacts_ref_ids:
-                    continue
-                async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-                    visible_to = await reader_user_ref_ids_service.do_it(
-                        uow,
-                        contact_link.owner,
-                    )
-                await index_service.index(
-                    workspace_ref_id,
-                    search_domain.ref_id,
-                    contact_link.owner.the_type,
-                    contact_link.owner.ref_id,
-                    visible_to,
-                )
 
-        for event in all_events:
-            if not NamedEntityTag.is_valid(event.entity_type):
-                continue
-            if not event.kind.is_removed:
-                continue
-
-            entity_clm = self._concept_registry.get_entity_by_name(event.entity_type)
-            if not issubclass(entity_clm, (CrownEntity, StubEntity)):
-                continue
-
-            await index_service.remove(
-                workspace_ref_id=workspace_ref_id,
-                search_domain_ref_id=search_domain.ref_id,
-                entity_type=event.entity_type,
-                entity_ref_id=event.entity_ref_id,
-            )
+def _is_indexed(entity_type: str) -> bool:
+    """Whether search indexes entities of a kind."""
+    return (
+        entity_type in NamedEntityTag
+        and entity_type not in ENTITY_TYPES_SKIPPED_BY_SEARCH_INDEXER
+    )
 
 
 def workspace_ref_id_from_events(

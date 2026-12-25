@@ -36,10 +36,9 @@ class AspectShow(JupiterLoggedInReadonlyCommand[AspectFindUseCase, AspectFindRes
 
         root_rich_tree = Tree("💡 Aspects", guide_style="bold bright_blue")
 
-        root = aspect_tree[None]
-        if len(root) != 1:
-            raise Exception("Root aspect not found.")
-        self._render_aspect_tree(root[0], aspect_tree, root_rich_tree)
+        # A workspace has exactly one root aspect, which find always returns.
+        (root,) = aspect_tree[None]
+        self._render_aspect_tree(root, aspect_tree, root_rich_tree)
 
         console.print(root_rich_tree)
 

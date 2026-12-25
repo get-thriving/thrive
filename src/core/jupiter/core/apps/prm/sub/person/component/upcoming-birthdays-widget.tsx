@@ -1,4 +1,4 @@
-import { InboxTaskStatus } from "@jupiter/webapi-client";
+import { InboxTaskStatus, OccasionKind } from "@jupiter/webapi-client";
 
 import { aDateToDate } from "#/core/common/adate";
 import { PERSON_OCCASION } from "#/core/common/sub/inbox_tasks/parent-link-namespace";
@@ -23,8 +23,14 @@ export function UpcomingBirthdaysWidget(props: WidgetProps) {
     props.topLevelInfo.user.timezone,
   );
 
+  // The tasks of the people's other occasions (anniversaries, holidays) come
+  // along with these, and are not birthdays.
   const sortedInboxTasks = sortInboxTasksByEisenAndDifficulty(
-    personTasks.personInboxTasks,
+    personTasks.personInboxTasks.filter(
+      (it) =>
+        personTasks.personEntriesByRefId[it.ref_id]?.occasion?.kind ===
+        OccasionKind.BIRTHDAY,
+    ),
   );
 
   const upcomingBirthdays = filterInboxTasksForDisplay(

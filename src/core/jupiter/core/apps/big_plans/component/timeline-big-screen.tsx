@@ -21,6 +21,10 @@ import {
 } from "@mui/material";
 import type { DateTime } from "luxon";
 
+import {
+  computeBigPlanTimelinePosition,
+  computeMarkerPosition,
+} from "#/core/apps/big_plans/component/timeline-position";
 import { aDateToDate } from "#/core/common/adate";
 import { bigPlanDonePct, type BigPlanParent } from "#/core/apps/big_plans/root";
 import { isCompleted } from "#/core/apps/big_plans/status";
@@ -101,7 +105,7 @@ export function BigPlanTimelineBigScreen({
         </TableHead>
         <TableBody>
           {bigPlans.map((entry) => {
-            const { leftMargin, width } = computeBigPlanGnattPosition(
+            const { leftMargin, width } = computeBigPlanTimelinePosition(
               thisYear,
               entry,
             );
@@ -273,61 +277,6 @@ const MilestoneMarker = styled("div")<MilestoneMarkerProps>(
     cursor: "pointer",
   }),
 );
-
-function computeMarkerPosition(thisYear: DateTime, date: ADate): number {
-  const startOfYear = thisYear.startOf("year");
-  const endOfYear = startOfYear.endOf("year");
-  const markerDate = aDateToDate(date);
-
-  if (markerDate < startOfYear) {
-    return 0;
-  } else if (markerDate > endOfYear) {
-    return 1;
-  } else {
-    return markerDate.ordinal / startOfYear.daysInYear;
-  }
-}
-
-function computeBigPlanGnattPosition(thisYear: DateTime, entry: BigPlan) {
-  const startOfYear = thisYear.startOf("year");
-  // Avoids a really tricky bug on NYE.
-  const endOfYear = startOfYear.endOf("year");
-
-  let leftMargin = undefined;
-  if (!entry.actionable_date) {
-    leftMargin = 0.45;
-  } else {
-    const actionableDate = aDateToDate(entry.actionable_date);
-    if (actionableDate < startOfYear) {
-      leftMargin = 0;
-    } else if (actionableDate > endOfYear) {
-      leftMargin = 1;
-    } else {
-      leftMargin = actionableDate.ordinal / startOfYear.daysInYear;
-    }
-  }
-
-  let width = undefined;
-  if (!entry.due_date) {
-    width = 0.1; // TODO: better here in case there's an actionable_date
-  } else {
-    const dueDate = aDateToDate(entry.due_date);
-
-    if (dueDate > endOfYear) {
-      width = 1 - leftMargin;
-    } else if (dueDate < startOfYear) {
-      width = 0;
-    } else {
-      const rightMargin = dueDate.ordinal / startOfYear.daysInYear;
-      width = rightMargin - leftMargin;
-    }
-  }
-
-  const betterWidth = width < 0.4 ? 0.4 : width;
-  const betterLeftMargin = leftMargin > 0.6 ? 0.6 : leftMargin;
-
-  return { leftMargin, width, betterWidth, betterLeftMargin };
-}
 
 interface OverdueSignProps {
   today: ADate;

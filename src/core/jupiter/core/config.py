@@ -2,7 +2,7 @@
 
 import abc
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Generic, TypeVar, Union, cast
@@ -40,7 +40,7 @@ from jupiter.core.common.sub.search.mutation_log_record import SearchMutationLog
 from jupiter.core.common.sub.search.storage_engine import SearchStorageEngine
 from jupiter.core.common.url_path import UrlPath, UrlPathDatabaseDecoder
 from jupiter.core.env import Env
-from jupiter.core.features import UserFeature, WorkspaceFeature
+from jupiter.core.features import WorkspaceFeature
 from jupiter.core.hosting import Hosting
 from jupiter.core.instance import Instance
 from jupiter.core.licensing.kid import LicenseKid
@@ -89,6 +89,7 @@ from jupiter.framework.use_case import (
     background_mutation_use_case,
 )
 from jupiter.framework.use_case_io import UseCaseArgsBase, UseCaseResultBase
+from jupiter.framework.utils.find_up_the_dir_tree import find_up_the_dir_tree
 from jupiter.framework.value import EnumValue
 
 _UseCaseArgsT = TypeVar("_UseCaseArgsT", bound=UseCaseArgsBase)
@@ -145,28 +146,39 @@ class JupiterGlobalProperties(GlobalProperties):
     def allows(
         self, only_for: list[EnumValue] | None, excluded: list[EnumValue] | None
     ) -> bool:
-        """Whether this global properties allows for a given filter."""
-        if only_for is not None:
-            for filter_val in only_for:
-                if isinstance(filter_val, Env):
-                    return self.env == filter_val
-                elif isinstance(filter_val, Hosting):
-                    return self.hosting == filter_val
-                elif isinstance(filter_val, JupiterCommerceBackend):
-                    return self.commerce_backend == filter_val
-                else:
-                    raise Exception(f"Invalid filter type: {type(filter_val)}")
-        if excluded is not None:
-            for filter_val in excluded:
-                if isinstance(filter_val, Env):
-                    return self.env != filter_val
-                elif isinstance(filter_val, Hosting):
-                    return self.hosting != filter_val
-                elif isinstance(filter_val, JupiterCommerceBackend):
-                    return self.commerce_backend != filter_val
-                else:
-                    raise Exception(f"Invalid filter type: {type(filter_val)}")
-        return True
+        """Whether a use case with these filters is there in this deployment."""
+        return _passes_filters(self._value_of_kind, only_for, excluded)
+
+    def _value_of_kind(self, filter_val: EnumValue) -> EnumValue:
+        """What this deployment has of the kind of thing a filter names."""
+        if isinstance(filter_val, Env):
+            return self.env
+        elif isinstance(filter_val, Hosting):
+            return self.hosting
+        elif isinstance(filter_val, JupiterCommerceBackend):
+            return self.commerce_backend
+        raise Exception(f"Invalid filter type: {type(filter_val)}")
+
+
+def _passes_filters(
+    value_of_kind: Callable[[EnumValue], EnumValue | None],
+    only_for: list[EnumValue] | None,
+    excluded: list[EnumValue] | None,
+) -> bool:
+    """Whether what `value_of_kind` says of each kind passes the filters.
+
+    For each kind of thing `only_for` names (an environment, a hosting), the
+    value must be one of those it lists, and it must be none of those `excluded`
+    lists. So `only_for=[WEBUI, API]` is either of the two, and
+    `exclude=[PRODUCTION, STAGING]` is neither.
+    """
+    for filter_val in only_for or []:
+        same_kind = [
+            other for other in only_for or [] if type(other) is type(filter_val)
+        ]
+        if value_of_kind(filter_val) not in same_kind:
+            return False
+    return all(value_of_kind(filter_val) != filter_val for filter_val in excluded or [])
 
 
 def load_config_project_env(config_project_path: Path) -> None:
@@ -291,20 +303,7 @@ def effective_auth_provider(
 
 def build_global_properties() -> JupiterGlobalProperties:
     """Build the global properties from the environment."""
-
-    def find_up_the_dir_tree(partial_path: Union[str, Path]) -> Path:
-        last_here = None
-        right_here = Path(os.path.relpath(__file__)).parent
-        while True:
-            if last_here == right_here:
-                raise Exception(f"Critical error - missing config file {partial_path}")
-            config_file = right_here / partial_path
-            if config_file.exists():
-                return config_file
-            last_here = right_here
-            right_here = right_here.parent
-
-    global_config_path = find_up_the_dir_tree("Config.global")
+    global_config_path = find_up_the_dir_tree(Path(__file__).parent, "Config.global")
 
     dotenv.load_dotenv(dotenv_path=global_config_path, verbose=True)
 
@@ -413,72 +412,20 @@ class JupiterComponentProperties(ComponentProperties):
     def allows(
         self, only_for: list[EnumValue] | None, excluded: list[EnumValue] | None
     ) -> bool:
-        """Whether this global properties allows for a given filter."""
-        if only_for is not None:
-            for filter_val in only_for:
-                if (
-                    isinstance(filter_val, AppComponent)
-                    and self._component == filter_val
-                ):
-                    return True
-                elif (
-                    self._core is not None
-                    and isinstance(filter_val, AppCore)
-                    and self._core == filter_val
-                ):
-                    return True
-                elif (
-                    self._the_shell is not None
-                    and isinstance(filter_val, AppShell)
-                    and self._the_shell == filter_val
-                ):
-                    return True
-                elif (
-                    self._platform is not None
-                    and isinstance(filter_val, AppPlatform)
-                    and self._platform == filter_val
-                ):
-                    return True
-                elif (
-                    self._distribution is not None
-                    and isinstance(filter_val, AppDistribution)
-                    and self._distribution == filter_val
-                ):
-                    return True
-                elif not (
-                    isinstance(filter_val, AppComponent)
-                    or isinstance(filter_val, AppCore)
-                    or isinstance(filter_val, AppShell)
-                    or isinstance(filter_val, AppPlatform)
-                    or isinstance(filter_val, AppDistribution)
-                ):
-                    raise Exception(f"Invalid filter type: {type(filter_val)}")
-            else:
-                return False
-        if excluded is not None:
-            for filter_val in excluded:
-                if isinstance(filter_val, AppComponent):
-                    if self._component == filter_val:
-                        return False
-                elif self._core is not None and isinstance(filter_val, AppCore):
-                    if self._core == filter_val:
-                        return False
-                elif self._the_shell is not None and isinstance(filter_val, AppShell):
-                    if self._the_shell == filter_val:
-                        return False
-                elif self._platform is not None and isinstance(filter_val, AppPlatform):
-                    if self._platform == filter_val:
-                        return False
-                elif self._distribution is not None and isinstance(
-                    filter_val, AppDistribution
-                ):
-                    if self._distribution == filter_val:
-                        return False
-                else:
-                    raise Exception(f"Invalid filter type: {type(filter_val)}")
-            else:
-                return True
-        return True
+        """Whether a use case with these filters is there for this app or cron."""
+        return _passes_filters(self._value_of_kind, only_for, excluded)
+
+    def _value_of_kind(self, filter_val: EnumValue) -> EnumValue | None:
+        """What this app has of the kind of thing a filter names; a cron has no core."""
+        if isinstance(filter_val, AppCore):
+            return self._core
+        elif isinstance(filter_val, AppShell):
+            return self._the_shell
+        elif isinstance(filter_val, AppPlatform):
+            return self._platform
+        elif isinstance(filter_val, AppDistribution):
+            return self._distribution
+        raise Exception(f"Invalid filter type: {type(filter_val)}")
 
     def as_event_source(self) -> str:
         """The event source of the app."""
@@ -522,6 +469,37 @@ def is_real_user_ref_id(user_ref_id: EntityId) -> bool:
     return user_ref_id not in (_SYSTEM_USER_REF_ID, _GUEST_USER_REF_ID, BAD_REF_ID)
 
 
+def _unwrap_logged_in_context_str(context_str: str) -> tuple[EntityId, EntityId]:
+    """The user and workspace ids of a `user:{id}+workspace:{id}` context string."""
+    try:
+        part_user, part_workspace = context_str.split("+")
+        _, user_id = part_user.split(":")
+        _, workspace_id = part_workspace.split(":")
+    except ValueError as e:
+        raise Exception("Could not unwrap context str") from e
+    return _ENTITY_ID_DECODER.decode(user_id), _ENTITY_ID_DECODER.decode(workspace_id)
+
+
+def _first_unmet(
+    user: User, workspace: Workspace, only_for: list[EnumValue | list[EnumValue]] | None
+) -> EnumValue | None:
+    """The first role or workspace feature a use case needs that is not there.
+
+    A list in `only_for` is a group of them, all of which are needed too.
+    """
+    for filter_val in only_for or []:
+        for needed in filter_val if isinstance(filter_val, list) else [filter_val]:
+            if isinstance(needed, UserRole):
+                met = user.role == needed
+            elif isinstance(needed, WorkspaceFeature):
+                met = workspace.is_feature_available(needed)
+            else:
+                raise Exception(f"Invalid filter type: {type(needed)}")
+            if not met:
+                return needed
+    return None
+
+
 @dataclass(frozen=True)
 class JupiterGuestMutationContext(GuestMutationContext):
     """A Jupiter specific guest mutation use case context."""
@@ -561,48 +539,13 @@ class JupiterLoggedInMutationContext(LoggedInMutationContext):
     @staticmethod
     def unwrap_str(context_str: str) -> tuple[EntityId, EntityId]:
         """Unwrap the context string into a tuple of user and workspace IDs."""
-        try:
-            part_user, part_workspace = context_str.split("+")
-            _, user_id = part_user.split(":")
-            _, workspace_id = part_workspace.split(":")
-            return _ENTITY_ID_DECODER.decode(user_id), _ENTITY_ID_DECODER.decode(
-                workspace_id
-            )
-        except ValueError as e:
-            raise Exception("Could not unwrap context str") from e
+        return _unwrap_logged_in_context_str(context_str)
 
     def allows(
         self, only_for: list[EnumValue | list[EnumValue]] | None
     ) -> EnumValue | None:
-        """Does the particular context allow an use case invocation."""
-        if only_for is not None:
-            for filter_val in only_for:
-                if isinstance(filter_val, UserFeature):
-                    if not self.user.is_feature_available(filter_val):
-                        return filter_val
-                elif isinstance(filter_val, UserRole):
-                    if self.user.role != filter_val:
-                        return filter_val
-                elif isinstance(filter_val, WorkspaceFeature):
-                    if not self.workspace.is_feature_available(filter_val):
-                        return filter_val
-                elif isinstance(filter_val, list):
-                    for feature in filter_val:
-                        if isinstance(feature, UserFeature):
-                            if not self.user.is_feature_available(feature):
-                                return feature
-                        elif isinstance(feature, UserRole):
-                            if self.user.role != feature:
-                                return feature
-                        elif isinstance(feature, WorkspaceFeature):
-                            if not self.workspace.is_feature_available(feature):
-                                return feature
-                        else:
-                            raise Exception(f"Invalid filter type: {type(filter_val)}")
-                else:
-                    raise Exception(f"Invalid filter type: {type(filter_val)}")
-
-        return None
+        """The first of what the use case needs that the user or workspace lacks."""
+        return _first_unmet(self.user, self.workspace, only_for)
 
 
 @dataclass(frozen=True)
@@ -641,48 +584,13 @@ class JupiterLoggedInReadonlyContext(LoggedInReadonlyContext):
     @staticmethod
     def unwrap_str(context_str: str) -> tuple[EntityId, EntityId]:
         """Unwrap the context string into a tuple of user and workspace IDs."""
-        try:
-            part_user, part_workspace = context_str.split("+")
-            _, user_id = part_user.split(":")
-            _, workspace_id = part_workspace.split(":")
-            return _ENTITY_ID_DECODER.decode(user_id), _ENTITY_ID_DECODER.decode(
-                workspace_id
-            )
-        except ValueError as e:
-            raise Exception("Could not unwrap context str") from e
+        return _unwrap_logged_in_context_str(context_str)
 
     def allows(
         self, only_for: list[EnumValue | list[EnumValue]] | None
     ) -> EnumValue | None:
-        """Does the particular context allow an use case invocation."""
-        if only_for is not None:
-            for filter_val in only_for:
-                if isinstance(filter_val, UserFeature):
-                    if not self.user.is_feature_available(filter_val):
-                        return filter_val
-                elif isinstance(filter_val, UserRole):
-                    if self.user.role != filter_val:
-                        return filter_val
-                elif isinstance(filter_val, WorkspaceFeature):
-                    if not self.workspace.is_feature_available(filter_val):
-                        return filter_val
-                elif isinstance(filter_val, list):
-                    for feature in filter_val:
-                        if isinstance(feature, UserFeature):
-                            if not self.user.is_feature_available(feature):
-                                return feature
-                        elif isinstance(feature, UserRole):
-                            if self.user.role != feature:
-                                return feature
-                        elif isinstance(feature, WorkspaceFeature):
-                            if not self.workspace.is_feature_available(feature):
-                                return feature
-                        else:
-                            raise Exception(f"Invalid filter type: {type(filter_val)}")
-                else:
-                    raise Exception(f"Invalid filter type: {type(filter_val)}")
-
-        return None
+        """The first of what the use case needs that the user or workspace lacks."""
+        return _first_unmet(self.user, self.workspace, only_for)
 
 
 class JupiterGuestMutationUseCase(

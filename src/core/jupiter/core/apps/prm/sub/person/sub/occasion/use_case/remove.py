@@ -2,9 +2,10 @@
 
 from jupiter.core.apps.prm.sub.person.root import Person
 from jupiter.core.apps.prm.sub.person.sub.occasion.root import Occasion
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
+from jupiter.core.apps.prm.sub.person.sub.occasion.service.remove import (
+    OccasionRemoveService,
 )
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterRemoveCrownEntityArgs,
     JupiterRemoveCrownEntityUseCase,
@@ -13,11 +14,8 @@ from jupiter.core.features import WorkspaceFeature
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import use_case_args
-from jupiter.framework.utils.generic_crown_remover import generic_crown_remover
 
 
 @use_case_args
@@ -49,6 +47,6 @@ class OccasionRemoveUseCase(JupiterRemoveCrownEntityUseCase[OccasionRemoveArgs, 
             occasion.person.ref_id,
         )
 
-        await generic_crown_remover(
-            context.domain_context, uow, progress_reporter, Occasion, args.ref_id
+        await OccasionRemoveService().do_it(
+            context.domain_context, uow, progress_reporter, args.ref_id
         )

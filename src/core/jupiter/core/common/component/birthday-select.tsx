@@ -9,7 +9,11 @@ import {
 import type { SelectChangeEvent } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
 
-import { birthdayFromParts, extractBirthday } from "#/core/common/birthday";
+import {
+  birthdayFromParts,
+  daysInBirthdayMonth,
+  extractBirthday,
+} from "#/core/common/birthday";
 
 type BirthdaySelectValue = "N/A" | string;
 const NONE_BIRTHDAY: BirthdaySelectValue = "N/A";
@@ -102,7 +106,19 @@ export function BirthdaySelect(props: BirthdaySelectProps) {
       return;
     }
     setBirthdayMonth(event.target.value);
+    // A day the new month does not have becomes its last day.
+    if (event.target.value !== NONE_BIRTHDAY && birthdayDay !== NONE_BIRTHDAY) {
+      const lastDay = daysInBirthdayMonth(parseInt(event.target.value, 10));
+      if (parseInt(birthdayDay, 10) > lastDay) {
+        setBirthdayDay(`${lastDay}`);
+      }
+    }
   }
+
+  const daysOfMonth =
+    birthdayMonth === NONE_BIRTHDAY
+      ? 31
+      : daysInBirthdayMonth(parseInt(birthdayMonth, 10));
 
   const encodedBirthdayValue = useMemo(() => {
     if (birthdayDay === NONE_BIRTHDAY || birthdayMonth === NONE_BIRTHDAY) {
@@ -124,6 +140,7 @@ export function BirthdaySelect(props: BirthdaySelectProps) {
           <Select
             labelId={dayLabelId}
             readOnly={!props.inputsEnabled}
+            disabled={!props.inputsEnabled}
             value={birthdayDay}
             label="Birthday Day"
             onChange={handleDayChange}
@@ -131,7 +148,7 @@ export function BirthdaySelect(props: BirthdaySelectProps) {
             {allowNoneBirthday && (
               <MenuItem value={NONE_BIRTHDAY}>N/A</MenuItem>
             )}
-            {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
+            {Array.from({ length: daysOfMonth }, (_, i) => i + 1).map((day) => (
               <MenuItem key={day} value={`${day}`}>
                 {ordinal(day)}
               </MenuItem>
@@ -146,6 +163,7 @@ export function BirthdaySelect(props: BirthdaySelectProps) {
           <Select
             labelId={monthLabelId}
             readOnly={!props.inputsEnabled}
+            disabled={!props.inputsEnabled}
             value={birthdayMonth}
             label="Birthday Month"
             onChange={handleMonthChange}

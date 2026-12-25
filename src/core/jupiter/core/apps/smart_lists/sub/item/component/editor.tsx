@@ -71,12 +71,16 @@ export function SmartListItemEditor(props: SmartListItemEditorProps) {
       >
         <Stack direction="row" useFlexGap spacing={1}>
           <FormControl fullWidth sx={{ flexGrow: 1 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="Name"
               defaultValue={item.name}
               name="name"
               readOnly={!props.inputsEnabled}
+              disabled={!props.inputsEnabled}
             />
 
             <FieldError actionResult={props.actionResult} fieldName="/name" />
@@ -135,11 +139,15 @@ export function SmartListItemEditor(props: SmartListItemEditorProps) {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="url">Url [Optional]</InputLabel>
+          <InputLabel htmlFor="url-input" id="url">
+            Url [Optional]
+          </InputLabel>
           <OutlinedInput
+            id="url-input"
             label="Url"
             name="url"
             readOnly={!props.inputsEnabled}
+            disabled={!props.inputsEnabled}
             defaultValue={item.url}
           />
           <FieldError actionResult={props.actionResult} fieldName="/url" />

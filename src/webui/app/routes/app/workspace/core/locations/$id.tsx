@@ -10,11 +10,11 @@ import {
   useActionData,
   useLoaderData,
   useNavigation,
-  useParams,
   useSearchParams,
 } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
+import { gpsFromForm } from "@jupiter/core/common/sub/locations/gps-from-form";
 import { CheckboxAsString, parseForm, parseParams } from "zodix";
 import { IsKeySelect } from "@jupiter/core/common/component/is-key-select";
 import { EntityLocationMapSection } from "@jupiter/core/common/sub/locations/component/entity-location-map-section";
@@ -65,21 +65,6 @@ function emptyToNull(value: string | undefined): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
-function gpsFromForm(
-  latitude: string | undefined,
-  longitude: string | undefined,
-): { latitude: number; longitude: number } | null {
-  const lat = emptyToNull(latitude);
-  const lng = emptyToNull(longitude);
-  if (lat === null && lng === null) {
-    return null;
-  }
-  return {
-    latitude: lat === null ? Number.NaN : Number(lat),
-    longitude: lng === null ? Number.NaN : Number(lng),
-  };
-}
-
 export const handle = {
   displayType: DisplayType.LEAF,
   label: strataEntityLabel("Location"),
@@ -111,6 +96,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
   try {
     switch (form.intent) {
       case "update": {
+        const gps = gpsFromForm(form.latitude, form.longitude);
+        if (gps.kind === "error") {
+          return gps.error;
+        }
+
         await apiClient.locations.locationUpdate({
           ref_id: id,
           name: {
@@ -131,7 +121,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           },
           gps: {
             should_change: true,
-            value: gpsFromForm(form.latitude, form.longitude),
+            value: gps.gps,
           },
         });
 
@@ -143,7 +133,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           ref_id: id,
         });
 
-        return redirect(`/app/workspace/core/locations/${id}`);
+        return redirect(`/app/workspace/core/locations`);
       }
 
       case "remove": {
@@ -153,9 +143,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/core/locations`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -170,7 +157,6 @@ export default function LocationDetail() {
   const loaderData = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
-  const { id } = useParams();
   const [searchParams] = useSearchParams();
   const inputsEnabled = navigation.state === "idle";
 
@@ -211,12 +197,16 @@ export default function LocationDetail() {
       >
         <Stack direction="row" spacing={1.25}>
           <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
+              id="name-input"
               label="Name"
               name="name"
               defaultValue={location.name}
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
             />
             <FieldError actionResult={actionData} fieldName="/name/value" />
             <FieldError actionResult={actionData} fieldName="/name" />
@@ -232,12 +222,16 @@ export default function LocationDetail() {
           </FormControl>
         </Stack>
         <FormControl fullWidth>
-          <InputLabel id="addressLine">Address</InputLabel>
+          <InputLabel htmlFor="addressLine-input" id="addressLine">
+            Address
+          </InputLabel>
           <OutlinedInput
+            id="addressLine-input"
             label="Address"
             name="addressLine"
             defaultValue={location.address_line ?? ""}
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
           />
           <FieldError
             actionResult={actionData}
@@ -245,43 +239,53 @@ export default function LocationDetail() {
           />
         </FormControl>
         <FormControl fullWidth>
-          <InputLabel id="country">Country</InputLabel>
+          <InputLabel htmlFor="country-input" id="country">
+            Country
+          </InputLabel>
           <OutlinedInput
+            id="country-input"
             label="Country"
             name="country"
             defaultValue={location.country ?? ""}
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             inputProps={{ maxLength: 2 }}
           />
           <FieldError actionResult={actionData} fieldName="/country/value" />
         </FormControl>
         <Stack direction="row" spacing={1.25}>
           <FormControl fullWidth>
-            <InputLabel id="latitude">Latitude</InputLabel>
+            <InputLabel htmlFor="latitude-input" id="latitude">
+              Latitude
+            </InputLabel>
             <OutlinedInput
+              id="latitude-input"
               label="Latitude"
               name="latitude"
               type="number"
               defaultValue={gps?.latitude ?? ""}
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               inputProps={{ step: "any" }}
             />
             <FieldError actionResult={actionData} fieldName="/gps/value" />
           </FormControl>
           <FormControl fullWidth>
-            <InputLabel id="longitude">Longitude</InputLabel>
+            <InputLabel htmlFor="longitude-input" id="longitude">
+              Longitude
+            </InputLabel>
             <OutlinedInput
+              id="longitude-input"
               label="Longitude"
               name="longitude"
               type="number"
               defaultValue={gps?.longitude ?? ""}
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               inputProps={{ step: "any" }}
             />
           </FormControl>
         </Stack>
-
-        <input name="id" type="hidden" value={id ?? location.ref_id} />
       </SectionCard>
 
       <EntityLocationMapSection locations={[location]} />

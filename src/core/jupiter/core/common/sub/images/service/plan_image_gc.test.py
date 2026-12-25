@@ -1,6 +1,6 @@
 """Tests for deciding which stored images to garbage collect."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 import pytest
 from jupiter.core.common.sub.images.service.plan_image_gc import (
@@ -12,7 +12,7 @@ from jupiter.core.common.sub.images.sub.image.image_path import ImagePath
 from jupiter.core.common.sub.images.sub.image.stored_image_info import StoredImageInfo
 from jupiter.framework.base.timestamp import Timestamp
 
-_NOW = Timestamp(datetime(2026, 10, 29, 12, 0, tzinfo=UTC))
+_NOW = Timestamp.from_components(2026, 10, 29, 12, 0)
 
 
 def _info(name: str, age: timedelta) -> StoredImageInfo:

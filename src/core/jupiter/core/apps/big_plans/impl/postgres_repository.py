@@ -15,6 +15,7 @@ from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.realm.realm import RealmCodecRegistry, RealmThing
+from jupiter.framework.storage.archived_filter import archived_filter
 from jupiter.framework.storage.postgres.repository import (
     PostgresLeafEntityRepository,
     PostgresRecordRepository,
@@ -57,23 +58,7 @@ class PostgresBigPlanRepository(
         query_stmt = select(self._table).where(
             self._table.c.big_plan_collection_ref_id == parent_ref_id.as_int(),
         )
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                query_stmt = query_stmt.where(self._table.c.archived.is_(False))
-        elif isinstance(allow_archived, JupiterArchivalReason):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (self._table.c.archival_reason == str(allow_archived.value))
-            )
-        elif isinstance(allow_archived, list):
-            query_stmt = query_stmt.where(
-                (self._table.c.archived.is_(False))
-                | (
-                    self._table.c.archival_reason.in_(
-                        [str(reason.value) for reason in allow_archived]
-                    )
-                )
-            )
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
 
         start_completed_time = (
             filter_start_completed_date.to_timestamp_at_start_of_day()

@@ -62,12 +62,9 @@ class MCPKeyExchangeUseCase(
             ):
                 raise InvalidMCPKeyError("Invalid MCP key")
 
-            try:
-                machine_access_domain = await uow.get_for(
-                    MachineAccessDomain
-                ).load_by_id(mcp_key.machine_access_domain.ref_id)
-            except EntityNotFoundError as err:
-                raise InvalidMCPKeyError("Invalid MCP key") from err
+            machine_access_domain = await uow.get_for(MachineAccessDomain).load_by_id(
+                mcp_key.machine_access_domain.ref_id
+            )
 
             auth_token = self._auth_token_stamper.stamp_for_mcp(
                 machine_access_domain.user.ref_id

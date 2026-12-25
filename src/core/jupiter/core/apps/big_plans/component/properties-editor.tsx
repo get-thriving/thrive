@@ -1,13 +1,10 @@
 import type {
-  Aspect,
   AspectSummary,
   BigPlan,
   BigPlanLoadResult,
   BigPlanSummary,
-  Chapter,
   ChapterSummary,
   Contact,
-  Goal,
   GoalSummary,
   LifePlan,
   Location,
@@ -69,6 +66,12 @@ import { LocationsEditor } from "#/core/common/sub/locations/component/locations
 import { entityLinkStd } from "#/core/common/entity-link";
 import type { SomeErrorNoData } from "#/core/infra/action-result";
 import type { TopLevelInfo } from "#/core/infra/top-level-context";
+import {
+  linkedOnly,
+  mergeForeignAspectSummaries,
+  mergeForeignChapterSummaries,
+  mergeForeignGoalSummaries,
+} from "#/core/apps/life_plan/foreign-summaries";
 
 interface BigPlanPropertiesEditorProps {
   title: string;
@@ -114,19 +117,17 @@ export function BigPlanPropertiesEditor(props: BigPlanPropertiesEditorProps) {
   );
   const allAspects = useMemo(
     () =>
-      mergeForeignAspectSummary(
+      mergeForeignAspectSummaries(
         props.allAspects,
-        props.bigPlanInfo.aspect,
-        props.bigPlan.aspect_ref_id,
+        linkedOnly(props.bigPlanInfo.aspect, props.bigPlan.aspect_ref_id),
       ),
     [props.allAspects, props.bigPlanInfo.aspect, props.bigPlan.aspect_ref_id],
   );
   const allChapters = useMemo(
     () =>
-      mergeForeignChapterSummary(
+      mergeForeignChapterSummaries(
         props.allChapters,
-        props.bigPlanInfo.chapter,
-        props.bigPlan.chapter_ref_id,
+        linkedOnly(props.bigPlanInfo.chapter, props.bigPlan.chapter_ref_id),
       ),
     [
       props.allChapters,
@@ -136,10 +137,9 @@ export function BigPlanPropertiesEditor(props: BigPlanPropertiesEditorProps) {
   );
   const allGoals = useMemo(
     () =>
-      mergeForeignGoalSummary(
+      mergeForeignGoalSummaries(
         props.allGoals,
-        props.bigPlanInfo.goal,
-        props.bigPlan.goal_ref_id,
+        linkedOnly(props.bigPlanInfo.goal, props.bigPlan.goal_ref_id),
       ),
     [props.allGoals, props.bigPlanInfo.goal, props.bigPlan.goal_ref_id],
   );
@@ -210,8 +210,14 @@ export function BigPlanPropertiesEditor(props: BigPlanPropertiesEditorProps) {
 
           <Stack direction="row" spacing={1}>
             <FormControl sx={{ flexGrow: 3 }}>
-              <InputLabel id="name">Name</InputLabel>
+              <InputLabel
+                htmlFor={`${constructFieldName(props.namePrefix, "name")}-input`}
+                id="name"
+              >
+                Name
+              </InputLabel>
               <OutlinedInput
+                id={`${constructFieldName(props.namePrefix, "name")}-input`}
                 label="Name"
                 name={constructFieldName(props.namePrefix, "name")}
                 readOnly={!props.inputsEnabled}
@@ -410,12 +416,16 @@ export function BigPlanPropertiesEditor(props: BigPlanPropertiesEditorProps) {
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel id="actionableDate" shrink>
+            <InputLabel
+              htmlFor={`${constructFieldName(props.namePrefix, "actionableDate")}-input`}
+              id="actionableDate"
+              shrink
+            >
               Actionable From [Optional]
             </InputLabel>
             <DateInputWithSuggestions
               name={constructFieldName(props.namePrefix, "actionableDate")}
-              label="actionableDate"
+              label="Actionable From [Optional]"
               inputsEnabled={props.inputsEnabled}
               defaultValue={props.bigPlan.actionable_date}
               suggestedDates={getSuggestedDatesForBigPlanActionableDate(
@@ -434,12 +444,16 @@ export function BigPlanPropertiesEditor(props: BigPlanPropertiesEditorProps) {
           </FormControl>
 
           <FormControl fullWidth>
-            <InputLabel id="dueDate" shrink>
+            <InputLabel
+              htmlFor={`${constructFieldName(props.namePrefix, "dueDate")}-input`}
+              id="dueDate"
+              shrink
+            >
               Due At [Optional]
             </InputLabel>
             <DateInputWithSuggestions
               name={constructFieldName(props.namePrefix, "dueDate")}
-              label="dueDate"
+              label="Due At [Optional]"
               inputsEnabled={props.inputsEnabled}
               defaultValue={props.bigPlan.due_date}
               suggestedDates={getSuggestedDatesForBigPlanDueDate(
@@ -644,88 +658,4 @@ function constructIntentName(
   }
 
   return `${intentPrefix}-${intent}`;
-}
-
-function mergeForeignAspectSummary(
-  allAspects: AspectSummary[],
-  aspect: Aspect | null | undefined,
-  aspectRefId: string,
-): AspectSummary[] {
-  if (allAspects.some((entry) => entry.ref_id === aspectRefId)) {
-    return allAspects;
-  }
-  if (
-    aspect === undefined ||
-    aspect === null ||
-    aspect.ref_id !== aspectRefId
-  ) {
-    return allAspects;
-  }
-  // Detach from the foreign parent chain so tree helpers can still render it.
-  return [
-    ...allAspects,
-    {
-      ref_id: aspect.ref_id,
-      parent_aspect_ref_id: null,
-      name: aspect.name,
-      order_of_child_aspects: [],
-    },
-  ];
-}
-
-function mergeForeignChapterSummary(
-  allChapters: ChapterSummary[],
-  chapter: Chapter | null | undefined,
-  chapterRefId: string | null | undefined,
-): ChapterSummary[] {
-  if (
-    chapterRefId === undefined ||
-    chapterRefId === null ||
-    allChapters.some((entry) => entry.ref_id === chapterRefId)
-  ) {
-    return allChapters;
-  }
-  if (
-    chapter === undefined ||
-    chapter === null ||
-    chapter.ref_id !== chapterRefId
-  ) {
-    return allChapters;
-  }
-  return [
-    ...allChapters,
-    {
-      ref_id: chapter.ref_id,
-      name: chapter.name,
-      start_date: chapter.start_date,
-      end_date: chapter.end_date,
-      aspect_ref_id: chapter.aspect_ref_id,
-    },
-  ];
-}
-
-function mergeForeignGoalSummary(
-  allGoals: GoalSummary[],
-  goal: Goal | null | undefined,
-  goalRefId: string | null | undefined,
-): GoalSummary[] {
-  if (
-    goalRefId === undefined ||
-    goalRefId === null ||
-    allGoals.some((entry) => entry.ref_id === goalRefId)
-  ) {
-    return allGoals;
-  }
-  if (goal === undefined || goal === null || goal.ref_id !== goalRefId) {
-    return allGoals;
-  }
-  return [
-    ...allGoals,
-    {
-      ref_id: goal.ref_id,
-      name: goal.name,
-      aspect_ref_id: goal.aspect_ref_id,
-      parent_goal_ref_id: goal.parent_goal_ref_id,
-    },
-  ];
 }

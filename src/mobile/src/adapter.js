@@ -151,25 +151,22 @@ async function checkDeviceType() {
   const info = await Device.getInfo();
 
   if (info.platform === "ios") {
-    // On iOS, check the model or other properties
     return info.model?.includes("iPad") ? "tablet" : "phone";
   } else if (info.platform === "android") {
-    // On Android, use heuristic methods
-    const isTablet = await isAndroidTablet(info);
-    return isTablet ? "tablet" : "phone";
+    return isAndroidTablet() ? "tablet" : "phone";
   } else {
     return "unknown"; // Web or other platforms
   }
 }
 
-async function isAndroidTablet(info) {
-  const width = window.screen.width;
-  const height = window.screen.height;
-  const dpi = window.devicePixelRatio;
+// Android's own rule: a screen at least 600dp wide on its short side is a
+// tablet's (`sw600dp`). In the WebView a CSS pixel is a dp already, so the
+// screen's size is not divided by the pixel ratio.
+const ANDROID_TABLET_MIN_WIDTH_DP = 600;
 
-  const screenSizeInInches = Math.sqrt(
-    (width / dpi) ** 2 + (height / dpi) ** 2,
+function isAndroidTablet() {
+  return (
+    Math.min(window.screen.width, window.screen.height) >=
+    ANDROID_TABLET_MIN_WIDTH_DP
   );
-
-  return screenSizeInInches >= 7; // Heuristic: 7 inches or larger is considered a tablet
 }

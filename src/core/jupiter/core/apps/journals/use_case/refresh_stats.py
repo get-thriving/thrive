@@ -2,9 +2,7 @@
 
 from jupiter.core.app import AppCore
 from jupiter.core.apps.journals.root import Journal
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-)
+from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
@@ -15,9 +13,7 @@ from jupiter.core.sync_target import SyncTarget
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import use_case_args
 
 
@@ -53,14 +49,24 @@ class JournalRefreshStatsUseCase(
         args: JournalRefreshStatsArgs,
         result: None,
     ) -> None:
-        """Execute the command's post-mutation work."""
+        """Work the stats out again, once the transaction has let go of the database.
+
+        They are worked out in the workspace the journal sits in, which for a
+        shared one is its owner's and not that of the one asking.
+        """
+        async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+            journal = await uow.get_for(Journal).load_by_id(args.ref_id)
+            workspace = await self.load_entity_workspace(
+                uow, context.workspace, journal
+            )
+
         stats_service = StatsService(self._ports.domain_storage_engine)
 
         await stats_service.do_it(
             ctx=context.domain_context,
             progress_reporter=progress_reporter,
             user=context.user,
-            workspace=context.workspace,
+            workspace=workspace,
             today=self._time_provider.get_current_date(),
             stats_targets=[SyncTarget.JOURNALS],
             filter_journal_ref_ids=[args.ref_id],

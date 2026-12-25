@@ -1,13 +1,13 @@
 """A person."""
 
 from jupiter.core.apps.prm.sub.person.sub.occasion.root import Occasion
-from jupiter.core.apps.prm.sub.person_circle_links.root import PersonCircleLink
 from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
 from jupiter.core.common.scheduling_params import SchedulingParams
 from jupiter.core.common.sub.contacts.sub.link.root import ContactLink
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.locations.sub.link.root import LocationLink
 from jupiter.core.common.sub.notes.root import Note
+from jupiter.core.common.sub.publish.sub.entity.root import PublishEntity
 from jupiter.core.common.sub.tags.sub.link.root import TagLink
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.entity_id import EntityId
@@ -26,7 +26,6 @@ from jupiter.framework.entity import (
     entity,
     update_entity_action,
 )
-from jupiter.framework.record import ContainsManyRecords
 from jupiter.framework.update_action import UpdateAction
 
 
@@ -39,7 +38,6 @@ class Person(LeafEntity):
     scheduling_params: SchedulingParams
 
     occasions = ContainsMany(Occasion, person_ref_id=IsRefId())
-    circle_links = ContainsManyRecords(PersonCircleLink, person_ref_id=IsRefId())
 
     catch_up_tasks = OwnsMany(
         InboxTask,
@@ -56,6 +54,9 @@ class Person(LeafEntity):
         owner=IsEntityLinkStd(NamedEntityTag.PERSON.value),
     )
     note = OwnsAtMostOne(Note, owner=IsEntityLinkStd(NamedEntityTag.PERSON.value))
+    publish_entity = OwnsAtMostOne(
+        PublishEntity, owner=IsEntityLinkStd(NamedEntityTag.PERSON.value)
+    )
 
     @staticmethod
     @create_entity_action

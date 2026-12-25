@@ -169,7 +169,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       allMilestones:
         summaryResponse.milestones as Array<MilestoneSummary> | null,
       allTags: allTags.tags,
-      contacts: result.contacts ?? [],
+      contacts: result.contacts,
       location: result.location ?? null,
       allContacts: allContacts.contacts as Array<Contact>,
       allChores: choresResponse.entries.map(
@@ -285,9 +285,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/apps/chores/stacks/${id}`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);

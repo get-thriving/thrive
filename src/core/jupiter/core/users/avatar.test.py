@@ -5,8 +5,10 @@ import html
 import re
 
 import pytest
+from jupiter.core.testing.codecs import read, stored
 from jupiter.core.users.avatar import Avatar, AvatarDatabaseDecoder
 from jupiter.core.users.name import UserName
+from jupiter.framework.errors import InputValidationError
 
 _PREFIX = "data:image/svg+xml;base64,"
 
@@ -46,3 +48,12 @@ def test_what_is_drawn_can_be_read_back_from_the_database() -> None:
     avatar = Avatar.from_user_name(UserName("Ana Popescu"))
 
     assert AvatarDatabaseDecoder().from_raw_str(avatar.avatar_as_data_url) == avatar
+
+
+def test_is_stored_as_its_data_url_and_only_an_svg_one_is_read() -> None:
+    """Anything else is refused."""
+    avatar = Avatar.from_user_name(UserName("Ada Lovelace"))
+
+    assert read(Avatar, stored(avatar)) == avatar
+    with pytest.raises(InputValidationError, match="doesn't look right"):
+        read(Avatar, "data:image/png;base64,AAAA")

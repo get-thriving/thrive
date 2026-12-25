@@ -69,21 +69,20 @@ export function LifePlanAssociations(props: LifePlanAssociationsProps) {
     props.goalValue ?? props.goalDefaultValue ?? null,
   );
 
+  // Each follows its own props only: an editor that keeps the aspect gives a
+  // new one when another is picked, and that must not bring back the chapter
+  // and goal it started with, which are of the aspect that was.
   useEffect(() => {
     setSelectedAspect(
       props.aspectValue ?? props.aspectDefaultValue ?? rootAspect?.ref_id ?? "",
     );
+  }, [props.aspectValue, props.aspectDefaultValue, rootAspect]);
+  useEffect(() => {
     setSelectedChapter(props.chapterValue ?? props.chapterDefaultValue ?? null);
+  }, [props.chapterValue, props.chapterDefaultValue]);
+  useEffect(() => {
     setSelectedGoal(props.goalValue ?? props.goalDefaultValue ?? null);
-  }, [
-    props.aspectValue,
-    props.aspectDefaultValue,
-    props.chapterValue,
-    props.chapterDefaultValue,
-    props.goalValue,
-    props.goalDefaultValue,
-    rootAspect,
-  ]);
+  }, [props.goalValue, props.goalDefaultValue]);
 
   function onAspectChange(value: EntityId) {
     setSelectedAspect(value);

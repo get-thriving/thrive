@@ -109,7 +109,7 @@ export function RecurringTaskGenParamsBlock(
         />
         <FieldError
           actionResult={props.actionData}
-          fieldName={constructFieldErrorName(props.fieldsPrefix, "status")}
+          fieldName={constructFieldErrorName(props.fieldsPrefix, "period")}
         />
       </FormControl>
 
@@ -155,12 +155,14 @@ export function RecurringTaskGenParamsBlock(
                     Actionable From Day [Optional]
                   </InputLabel>
                   <Select
+                    labelId="actionableFromDay"
                     label="Actionable From Day"
                     name={constructFieldName(
                       props.namePrefix,
                       "actionableFromDay",
                     )}
                     readOnly={!props.inputsEnabled}
+                    disabled={!props.inputsEnabled}
                     defaultValue={props.actionableFromDay || ""}
                   >
                     <MenuItem value={""}>N/A</MenuItem>
@@ -184,9 +186,11 @@ export function RecurringTaskGenParamsBlock(
                 <FormControl fullWidth>
                   <InputLabel id="dueAtDay">Due At Day [Optional]</InputLabel>
                   <Select
+                    labelId="dueAtDay"
                     label="Due At Day"
                     name={constructFieldName(props.namePrefix, "dueAtDay")}
                     readOnly={!props.inputsEnabled}
+                    disabled={!props.inputsEnabled}
                     defaultValue={props.dueAtDay || ""}
                   >
                     <MenuItem value={""}>N/A</MenuItem>
@@ -218,12 +222,14 @@ export function RecurringTaskGenParamsBlock(
                     Actionable From Day [Optional]
                   </InputLabel>
                   <Select
+                    labelId="actionableFromDay"
                     label="Actionable From Day"
                     name={constructFieldName(
                       props.namePrefix,
                       "actionableFromDay",
                     )}
                     readOnly={!props.inputsEnabled}
+                    disabled={!props.inputsEnabled}
                     defaultValue={props.actionableFromDay || ""}
                   >
                     <MenuItem value={""}>N/A</MenuItem>
@@ -245,9 +251,11 @@ export function RecurringTaskGenParamsBlock(
                 <FormControl fullWidth>
                   <InputLabel id="dueAtDay">Due At Day [Optional]</InputLabel>
                   <Select
+                    labelId="dueAtDay"
                     label="Due At Day"
                     name={constructFieldName(props.namePrefix, "dueAtDay")}
                     readOnly={!props.inputsEnabled}
+                    disabled={!props.inputsEnabled}
                     defaultValue={props.dueAtDay || ""}
                   >
                     <MenuItem value={""}>N/A</MenuItem>
@@ -277,12 +285,14 @@ export function RecurringTaskGenParamsBlock(
                     Actionable From Day [Optional]
                   </InputLabel>
                   <Select
+                    labelId="actionableFromDay"
                     label="Actionable From Day"
                     name={constructFieldName(
                       props.namePrefix,
                       "actionableFromDay",
                     )}
                     readOnly={!props.inputsEnabled}
+                    disabled={!props.inputsEnabled}
                     defaultValue={props.actionableFromDay || ""}
                   >
                     <MenuItem value={""}>N/A</MenuItem>
@@ -306,12 +316,14 @@ export function RecurringTaskGenParamsBlock(
                     Actionable From Month [Optional]
                   </InputLabel>
                   <Select
+                    labelId="actionableFromMonth"
                     label="Actionable From Month"
                     name={constructFieldName(
                       props.namePrefix,
                       "actionableFromMonth",
                     )}
                     readOnly={!props.inputsEnabled}
+                    disabled={!props.inputsEnabled}
                     defaultValue={props.actionableFromMonth || ""}
                   >
                     <MenuItem value={""}>N/A</MenuItem>
@@ -333,9 +345,11 @@ export function RecurringTaskGenParamsBlock(
                 <FormControl fullWidth>
                   <InputLabel id="dueAtDay">Due At Day [Optional]</InputLabel>
                   <Select
+                    labelId="dueAtDay"
                     label="Due At Day"
                     name={constructFieldName(props.namePrefix, "dueAtDay")}
                     readOnly={!props.inputsEnabled}
+                    disabled={!props.inputsEnabled}
                     defaultValue={props.dueAtDay || ""}
                   >
                     <MenuItem value={""}>N/A</MenuItem>
@@ -359,9 +373,11 @@ export function RecurringTaskGenParamsBlock(
                     Due At Month [Optional]
                   </InputLabel>
                   <Select
+                    labelId="dueAtMonth"
                     label="Due At Month"
                     name={constructFieldName(props.namePrefix, "dueAtMonth")}
                     readOnly={!props.inputsEnabled}
+                    disabled={!props.inputsEnabled}
                     defaultValue={props.dueAtMonth || ""}
                   >
                     <MenuItem value={""}>N/A</MenuItem>
@@ -389,12 +405,14 @@ export function RecurringTaskGenParamsBlock(
                     Actionable From Day [Optional]
                   </InputLabel>
                   <Select
+                    labelId="actionableFromDay"
                     label="Actionable From Day"
                     name={constructFieldName(
                       props.namePrefix,
                       "actionableFromDay",
                     )}
                     readOnly={!props.inputsEnabled}
+                    disabled={!props.inputsEnabled}
                     defaultValue={props.actionableFromDay || ""}
                   >
                     <MenuItem value={""}>N/A</MenuItem>
@@ -418,12 +436,14 @@ export function RecurringTaskGenParamsBlock(
                     Actionable From Month [Optional]
                   </InputLabel>
                   <Select
+                    labelId="actionableFromMonth"
                     label="Actionable From Month"
                     name={constructFieldName(
                       props.namePrefix,
                       "actionableFromMonth",
                     )}
                     readOnly={!props.inputsEnabled}
+                    disabled={!props.inputsEnabled}
                     defaultValue={props.actionableFromMonth || ""}
                   >
                     <MenuItem value={""}>N/A</MenuItem>
@@ -460,9 +480,11 @@ export function RecurringTaskGenParamsBlock(
                 <FormControl fullWidth>
                   <InputLabel id="dueAtDay">Due At Day [Optional]</InputLabel>
                   <Select
+                    labelId="dueAtDay"
                     label="Due At Day"
                     name={constructFieldName(props.namePrefix, "dueAtDay")}
                     readOnly={!props.inputsEnabled}
+                    disabled={!props.inputsEnabled}
                     defaultValue={props.dueAtDay || ""}
                   >
                     <MenuItem value={""}>N/A</MenuItem>
@@ -486,9 +508,11 @@ export function RecurringTaskGenParamsBlock(
                     Due At Month [Optional]
                   </InputLabel>
                   <Select
+                    labelId="dueAtMonth"
                     label="Due At Month"
                     name={constructFieldName(props.namePrefix, "dueAtMonth")}
                     readOnly={!props.inputsEnabled}
+                    disabled={!props.inputsEnabled}
                     defaultValue={props.dueAtMonth || ""}
                   >
                     <MenuItem value={""}>N/A</MenuItem>

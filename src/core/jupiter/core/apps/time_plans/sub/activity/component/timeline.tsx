@@ -36,8 +36,6 @@ import {
 } from "#/core/apps/time_plans/sub/activity/target-wire";
 import {
   TODO_TASK,
-  HABIT,
-  CHORE,
   entityLinkRefIdFromWire,
   parentLinkNamespaceFromEntityLinkWire,
 } from "#/core/common/sub/inbox_tasks/parent-link-namespace";
@@ -235,9 +233,10 @@ export function TimePlanTimelineActivityBars(
 
   const monthMarkers: Array<{ label: string; left: number }> = [];
   if (showMonthMarkers) {
-    let cursor = planStart.endOf("month").plus({ days: 1 });
-    const endLimit = planEnd.startOf("month").minus({ days: 1 });
-    while (cursor <= endLimit) {
+    // The first of every month that starts inside the plan, the last one
+    // included.
+    let cursor = planStart.startOf("month").plus({ months: 1 });
+    while (cursor <= planEnd) {
       const left = Math.max(
         0,
         Math.min(1, cursor.diff(planStart, "days").days / durationDays),
@@ -486,30 +485,18 @@ function inferActivityInterval(input: {
       : start;
     return { label, start, end };
   }
+  // A habit has a task for each of its periods in the plan, and those show
+  // as bars of their own under it: its bar is the habit, over the whole plan.
   if (isTimePlanActivityHabitTarget(target)) {
     const habit = input.habitsByRefId.get(entityLinkRefIdFromWire(target));
-    const ownedInboxTask = [...input.inboxTasksByRefId.values()].find(
-      (inboxTask) =>
-        parentLinkNamespaceFromEntityLinkWire(inboxTask.owner) === HABIT &&
-        entityLinkRefIdFromWire(inboxTask.owner) ===
-          entityLinkRefIdFromWire(target),
-    );
     const label = timePlanActivityTargetNameForEvent(
-      ownedInboxTask,
+      undefined,
       undefined,
       input.activity.ref_id,
       undefined,
       habit,
     );
-    const start = ownedInboxTask?.actionable_date
-      ? DateTime.fromISO(String(ownedInboxTask.actionable_date))
-      : ownedInboxTask?.due_date
-        ? DateTime.fromISO(String(ownedInboxTask.due_date))
-        : fallback.start;
-    const end = ownedInboxTask?.due_date
-      ? DateTime.fromISO(String(ownedInboxTask.due_date))
-      : start;
-    return { label, start, end };
+    return { label, start: fallback.start, end: input.planEnd };
   }
   if (isTimePlanActivityHabitStackTarget(target)) {
     const habitStack = input.habitStacksByRefId?.get(
@@ -542,31 +529,18 @@ function inferActivityInterval(input: {
     );
     return { label, start: fallback.start, end: input.planEnd };
   }
+  // A chore too, like a habit.
   if (isTimePlanActivityChoreTarget(target)) {
     const chore = input.choresByRefId.get(entityLinkRefIdFromWire(target));
-    const ownedInboxTask = [...input.inboxTasksByRefId.values()].find(
-      (inboxTask) =>
-        parentLinkNamespaceFromEntityLinkWire(inboxTask.owner) === CHORE &&
-        entityLinkRefIdFromWire(inboxTask.owner) ===
-          entityLinkRefIdFromWire(target),
-    );
     const label = timePlanActivityTargetNameForEvent(
-      ownedInboxTask,
+      undefined,
       undefined,
       input.activity.ref_id,
       undefined,
       undefined,
       chore,
     );
-    const start = ownedInboxTask?.actionable_date
-      ? DateTime.fromISO(String(ownedInboxTask.actionable_date))
-      : ownedInboxTask?.due_date
-        ? DateTime.fromISO(String(ownedInboxTask.due_date))
-        : fallback.start;
-    const end = ownedInboxTask?.due_date
-      ? DateTime.fromISO(String(ownedInboxTask.due_date))
-      : start;
-    return { label, start, end };
+    return { label, start: fallback.start, end: input.planEnd };
   }
   if (isTimePlanActivityBigPlanTarget(target)) {
     const bp = input.bigPlansByRefId.get(entityLinkRefIdFromWire(target));

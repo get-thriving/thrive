@@ -1,4 +1,5 @@
 import type {
+  ADate,
   BigPlanSummary,
   ChapterSummary,
   GoalSummary,
@@ -10,6 +11,13 @@ import type {
   Contact,
   Tag,
 } from "@jupiter/webapi-client";
+import {
+  delayedInboxTaskDates,
+  inboxTaskStatusForIntent,
+  type InboxTaskDelayIntent,
+  type InboxTaskStatusIntent,
+} from "@jupiter/core/common/sub/inbox_tasks/intents";
+import { useMarkInboxTask } from "@jupiter/core/common/sub/inbox_tasks/use-mark-inbox-task";
 import { DateTime } from "luxon";
 import {
   BigPlanStatus,
@@ -24,15 +32,7 @@ import {
   HABIT,
 } from "@jupiter/core/common/sub/inbox_tasks/parent-link-namespace";
 import { timePlanActivityTargetNameForEvent } from "@jupiter/core/apps/time_plans/sub/activity/root";
-import {
-  Box,
-  Button,
-  ButtonGroup,
-  FormControl,
-  InputLabel,
-  OutlinedInput,
-  Stack,
-} from "@mui/material";
+import { Box, FormControl, InputLabel, OutlinedInput } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -41,7 +41,6 @@ import type {
 import {
   redirect,
   useActionData,
-  useFetcher,
   useNavigation,
   useSearchParams,
 } from "react-router";
@@ -94,6 +93,7 @@ import { basicShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 import { strataEntityLabel } from "@jupiter/core/infra/strata/strata-entity-label";
+import { DurationMinsSelect } from "@jupiter/core/common/component/duration-mins-select";
 
 const ParamsSchema = z.object({
   id: z.string(),
@@ -626,24 +626,10 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
       case "todo-task-stop":
       case "todo-task-reactivate":
       case "todo-task-update": {
-        let status = form.todoTaskStatus;
-        if (form.intent === "todo-task-mark-done") {
-          status = InboxTaskStatus.DONE;
-        } else if (form.intent === "todo-task-mark-not-done") {
-          status = InboxTaskStatus.NOT_DONE;
-        } else if (
-          form.intent === "todo-task-start" ||
-          form.intent === "todo-task-restart"
-        ) {
-          status = InboxTaskStatus.IN_PROGRESS;
-        } else if (form.intent === "todo-task-block") {
-          status = InboxTaskStatus.BLOCKED;
-        } else if (
-          form.intent === "todo-task-stop" ||
-          form.intent === "todo-task-reactivate"
-        ) {
-          status = InboxTaskStatus.NOT_STARTED;
-        }
+        const status = inboxTaskStatusForIntent(
+          form.intent.slice("todo-task-".length) as InboxTaskStatusIntent,
+          form.todoTaskStatus,
+        );
 
         await apiClient.todo.todoTaskUpdate({
           ref_id: form.todoTaskRefId,
@@ -716,31 +702,12 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
       case "todo-task-delay-1-day":
       case "todo-task-delay-1-week":
       case "todo-task-delay-1-month": {
-        const today = DateTime.now().startOf("day");
-        const delay =
-          form.intent === "todo-task-delay-1-day"
-            ? { days: 1 }
-            : form.intent === "todo-task-delay-1-week"
-              ? { weeks: 1 }
-              : { months: 1 };
-        const newActionableDate = today.plus(delay);
-
-        let newDueDate: DateTime | undefined;
-        if (form.todoTaskDueDate !== undefined && form.todoTaskDueDate !== "") {
-          const oldDueDate = DateTime.fromISO(form.todoTaskDueDate);
-          if (
-            form.todoTaskActionableDate !== undefined &&
-            form.todoTaskActionableDate !== ""
-          ) {
-            const oldActionableDate = DateTime.fromISO(
-              form.todoTaskActionableDate,
-            );
-            const gapDays = oldDueDate.diff(oldActionableDate, "days").days;
-            newDueDate = newActionableDate.plus({ days: gapDays });
-          } else {
-            newDueDate = newActionableDate;
-          }
-        }
+        const dates = delayedInboxTaskDates(
+          form.intent.slice("todo-task-".length) as InboxTaskDelayIntent,
+          DateTime.now().toISODate() as ADate,
+          form.todoTaskActionableDate || null,
+          form.todoTaskDueDate || null,
+        );
 
         await apiClient.todo.todoTaskUpdate({
           ref_id: form.todoTaskRefId,
@@ -752,16 +719,8 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
           is_key: { should_change: false },
           eisen: { should_change: false },
           difficulty: { should_change: false },
-          actionable_date: {
-            should_change: true,
-            value: newActionableDate.toISODate() ?? undefined,
-          },
-          due_date: {
-            should_change: true,
-            value: newDueDate
-              ? (newDueDate.toISODate() ?? undefined)
-              : undefined,
-          },
+          actionable_date: { should_change: true, value: dates.actionableDate },
+          due_date: { should_change: true, value: dates.dueDate },
           ...noSchedulingParamsUpdateArgs(),
         });
 
@@ -776,28 +735,13 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
       case "inbox-task-stop":
       case "inbox-task-reactivate":
       case "inbox-task-update": {
-        let status = form.inboxTaskStatus;
+        const status = inboxTaskStatusForIntent(
+          form.intent.slice("inbox-task-".length) as InboxTaskStatusIntent,
+          form.inboxTaskStatus,
+        );
         const corePropertyEditable = isInboxTaskCoreFieldEditable(
           form.inboxTaskNamespace,
         );
-
-        if (form.intent === "inbox-task-mark-done") {
-          status = InboxTaskStatus.DONE;
-        } else if (form.intent === "inbox-task-mark-not-done") {
-          status = InboxTaskStatus.NOT_DONE;
-        } else if (
-          form.intent === "inbox-task-start" ||
-          form.intent === "inbox-task-restart"
-        ) {
-          status = InboxTaskStatus.IN_PROGRESS;
-        } else if (form.intent === "inbox-task-block") {
-          status = InboxTaskStatus.BLOCKED;
-        } else if (
-          form.intent === "inbox-task-stop" ||
-          form.intent === "inbox-task-reactivate"
-        ) {
-          status = InboxTaskStatus.NOT_STARTED;
-        }
 
         const result = await apiClient.inboxTasks.inboxTaskUpdate({
           ref_id: form.inboxTaskRefId,
@@ -861,34 +805,12 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
       case "inbox-task-delay-1-day":
       case "inbox-task-delay-1-week":
       case "inbox-task-delay-1-month": {
-        const today = DateTime.now().startOf("day");
-        const delay =
-          form.intent === "inbox-task-delay-1-day"
-            ? { days: 1 }
-            : form.intent === "inbox-task-delay-1-week"
-              ? { weeks: 1 }
-              : { months: 1 };
-        const newActionableDate = today.plus(delay);
-
-        let newDueDate: DateTime | undefined;
-        if (
-          form.inboxTaskDueDate !== undefined &&
-          form.inboxTaskDueDate !== ""
-        ) {
-          const oldDueDate = DateTime.fromISO(form.inboxTaskDueDate);
-          if (
-            form.inboxTaskActionableDate !== undefined &&
-            form.inboxTaskActionableDate !== ""
-          ) {
-            const oldActionableDate = DateTime.fromISO(
-              form.inboxTaskActionableDate,
-            );
-            const gapDays = oldDueDate.diff(oldActionableDate, "days").days;
-            newDueDate = newActionableDate.plus({ days: gapDays });
-          } else {
-            newDueDate = newActionableDate;
-          }
-        }
+        const dates = delayedInboxTaskDates(
+          form.intent.slice("inbox-task-".length) as InboxTaskDelayIntent,
+          DateTime.now().toISODate() as ADate,
+          form.inboxTaskActionableDate || null,
+          form.inboxTaskDueDate || null,
+        );
 
         await apiClient.inboxTasks.inboxTaskUpdate({
           ref_id: form.inboxTaskRefId,
@@ -897,23 +819,12 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
           is_key: { should_change: false },
           eisen: { should_change: false },
           difficulty: { should_change: false },
-          actionable_date: {
-            should_change: true,
-            value: newActionableDate.toISODate() ?? undefined,
-          },
-          due_date: {
-            should_change: true,
-            value: newDueDate
-              ? (newDueDate.toISODate() ?? undefined)
-              : undefined,
-          },
+          actionable_date: { should_change: true, value: dates.actionableDate },
+          due_date: { should_change: true, value: dates.dueDate },
         });
 
         return redirect(calendarLeafReturnLocation(url.searchParams));
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -935,33 +846,7 @@ export default function TimeEventInDayBlockViewOne() {
     loaderData.inDayBlock.owner,
   );
 
-  const cardActionFetcher = useFetcher();
-
-  function handleCardMarkDone(it: InboxTask) {
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
-
-  function handleCardMarkNotDone(it: InboxTask) {
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.NOT_DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
+  const markCard = useMarkInboxTask();
 
   const sortedHabitInboxTasks = sortInboxTasksNaturally(
     loaderData.habitInboxTasks,
@@ -1051,8 +936,13 @@ export default function TimeEventInDayBlockViewOne() {
     setBufferAfterMins(loaderData.inDayBlock.buffer_after_mins ?? null);
   }, [loaderData.inDayBlock, topLevelInfo.user.timezone]);
 
-  const [debounceForeign, setDeoubceForeign] = useState(false);
-  setTimeout(() => setDeoubceForeign(true), 100);
+  // The slot the calendar was opened on wins over the block's own times,
+  // once the block's have been put in place.
+  const [debounceForeign, setDebounceForeign] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounceForeign(true), 100);
+    return () => clearTimeout(timer);
+  }, []);
   useEffect(() => {
     if (!debounceForeign) {
       return;
@@ -1112,9 +1002,12 @@ export default function TimeEventInDayBlockViewOne() {
             value={topLevelInfo.user.timezone}
           />
           <FormControl fullWidth>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
-              label="name"
+              id="name-input"
+              label="Name"
               name="name"
               readOnly={true}
               defaultValue={name}
@@ -1126,13 +1019,19 @@ export default function TimeEventInDayBlockViewOne() {
         </Box>
 
         <FormControl fullWidth>
-          <InputLabel id="startDate" shrink margin="dense">
+          <InputLabel
+            htmlFor="startDate-input"
+            id="startDate"
+            shrink
+            margin="dense"
+          >
             Start Date
           </InputLabel>
           <OutlinedInput
+            id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
             readOnly={!(inputsEnabled && corePropertyEditable)}
             disabled={!(inputsEnabled && corePropertyEditable)}
@@ -1144,14 +1043,21 @@ export default function TimeEventInDayBlockViewOne() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="startTimeInDay" shrink margin="dense">
+          <InputLabel
+            htmlFor="startTimeInDay-input"
+            id="startTimeInDay"
+            shrink
+            margin="dense"
+          >
             Start Time
           </InputLabel>
           <OutlinedInput
+            id="startTimeInDay-input"
             type="time"
-            label="startTimeInDay"
+            label="Start Time"
             name="startTimeInDay"
             readOnly={!(inputsEnabled && corePropertyEditable)}
+            disabled={!(inputsEnabled && corePropertyEditable)}
             value={startTimeInDay}
             onChange={(e) => setStartTimeInDay(e.target.value)}
           />
@@ -1162,58 +1068,14 @@ export default function TimeEventInDayBlockViewOne() {
           />
         </FormControl>
 
-        <Stack spacing={1.25} direction="row">
-          <ButtonGroup
-            variant="outlined"
-            disabled={!(inputsEnabled && corePropertyEditable)}
-          >
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 15 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(15)}
-            >
-              15m
-            </Button>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 30 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(30)}
-            >
-              30m
-            </Button>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 60 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(60)}
-            >
-              60m
-            </Button>
-          </ButtonGroup>
-
-          <FormControl fullWidth>
-            <InputLabel id="durationMins" shrink margin="dense">
-              Duration (Mins)
-            </InputLabel>
-            <OutlinedInput
-              type="number"
-              label="Duration (Mins)"
-              name="durationMins"
-              readOnly={!(inputsEnabled && corePropertyEditable)}
-              value={durationMins}
-              onChange={(e) => {
-                if (Number.isNaN(parseInt(e.target.value, 10))) {
-                  setDurationMins(0);
-                  e.preventDefault();
-                  return;
-                }
-
-                return setDurationMins(parseInt(e.target.value, 10));
-              }}
-            />
-
-            <FieldError actionResult={actionData} fieldName="/duration_mins" />
-          </FormControl>
-        </Stack>
+        <DurationMinsSelect
+          name="durationMins"
+          inputsEnabled={inputsEnabled && corePropertyEditable}
+          value={durationMins}
+          onChange={(mins) => setDurationMins(mins ?? 0)}
+          actionData={actionData}
+          fieldName="/duration_mins"
+        />
 
         <TimeEventBuffersEditor
           inputsEnabled={inputsEnabled && corePropertyEditable}
@@ -1283,13 +1145,7 @@ export default function TimeEventInDayBlockViewOne() {
           allTags={loaderData.allTags}
           tags={loaderData.todoTaskInfo.tags}
           allContacts={loaderData.allContacts}
-          contacts={
-            (
-              loaderData.todoTaskInfo as {
-                contacts?: Array<Contact>;
-              }
-            ).contacts ?? []
-          }
+          contacts={loaderData.todoTaskInfo.contacts}
           location={loaderData.todoTaskInfo.location ?? null}
           inputsEnabled={inputsEnabled && !loaderData.todoTask.archived}
           entityOwner={loaderData.todoTaskInfo.owner}
@@ -1311,8 +1167,8 @@ export default function TimeEventInDayBlockViewOne() {
             }}
             inboxTasks={sortedHabitInboxTasks}
             moreInfoByRefId={habitMoreInfoByRefId}
-            onCardMarkDone={handleCardMarkDone}
-            onCardMarkNotDone={handleCardMarkNotDone}
+            onCardMarkDone={(it) => markCard(it, InboxTaskStatus.DONE)}
+            onCardMarkNotDone={(it) => markCard(it, InboxTaskStatus.NOT_DONE)}
           />
         </SectionCard>
       )}
@@ -1328,8 +1184,8 @@ export default function TimeEventInDayBlockViewOne() {
               showHandleMarkNotDone: true,
             }}
             inboxTasks={sortedBigPlanInboxTasks}
-            onCardMarkDone={handleCardMarkDone}
-            onCardMarkNotDone={handleCardMarkNotDone}
+            onCardMarkDone={(it) => markCard(it, InboxTaskStatus.DONE)}
+            onCardMarkNotDone={(it) => markCard(it, InboxTaskStatus.NOT_DONE)}
           />
         </SectionCard>
       )}
@@ -1345,8 +1201,8 @@ export default function TimeEventInDayBlockViewOne() {
               showHandleMarkNotDone: true,
             }}
             inboxTasks={sortedChoreInboxTasks}
-            onCardMarkDone={handleCardMarkDone}
-            onCardMarkNotDone={handleCardMarkNotDone}
+            onCardMarkDone={(it) => markCard(it, InboxTaskStatus.DONE)}
+            onCardMarkNotDone={(it) => markCard(it, InboxTaskStatus.NOT_DONE)}
           />
         </SectionCard>
       )}
@@ -1355,7 +1211,7 @@ export default function TimeEventInDayBlockViewOne() {
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  (params) => `/app/workspace/calendar/time-event/in-day-block/${params.id}`,
+  (_params, searchParams) => calendarLeafReturnLocation(searchParams),
   ParamsSchema,
   {
     notFound: (params) =>

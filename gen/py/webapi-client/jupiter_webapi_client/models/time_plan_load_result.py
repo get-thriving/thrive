@@ -58,7 +58,7 @@ class TimePlanLoadResult:
         target_chore_stacks (list[ChoreStack] | None | Unset):
         activity_doneness (None | TimePlanLoadResultActivityDonenessType0 | Unset):
         completed_nontarget_inbox_tasks (list[InboxTask] | None | Unset):
-        completed_nottarget_big_plans (list[BigPlan] | None | Unset):
+        completed_nontarget_big_plans (list[BigPlan] | None | Unset):
         sub_period_time_plans (list[TimePlan] | None | Unset):
         higher_time_plan (None | TimePlan | Unset):
         previous_time_plan (None | TimePlan | Unset):
@@ -85,7 +85,7 @@ class TimePlanLoadResult:
     target_chore_stacks: list[ChoreStack] | None | Unset = UNSET
     activity_doneness: None | TimePlanLoadResultActivityDonenessType0 | Unset = UNSET
     completed_nontarget_inbox_tasks: list[InboxTask] | None | Unset = UNSET
-    completed_nottarget_big_plans: list[BigPlan] | None | Unset = UNSET
+    completed_nontarget_big_plans: list[BigPlan] | None | Unset = UNSET
     sub_period_time_plans: list[TimePlan] | None | Unset = UNSET
     higher_time_plan: None | TimePlan | Unset = UNSET
     previous_time_plan: None | TimePlan | Unset = UNSET
@@ -251,17 +251,17 @@ class TimePlanLoadResult:
         else:
             completed_nontarget_inbox_tasks = self.completed_nontarget_inbox_tasks
 
-        completed_nottarget_big_plans: list[dict[str, Any]] | None | Unset
-        if isinstance(self.completed_nottarget_big_plans, Unset):
-            completed_nottarget_big_plans = UNSET
-        elif isinstance(self.completed_nottarget_big_plans, list):
-            completed_nottarget_big_plans = []
-            for completed_nottarget_big_plans_type_0_item_data in self.completed_nottarget_big_plans:
-                completed_nottarget_big_plans_type_0_item = completed_nottarget_big_plans_type_0_item_data.to_dict()
-                completed_nottarget_big_plans.append(completed_nottarget_big_plans_type_0_item)
+        completed_nontarget_big_plans: list[dict[str, Any]] | None | Unset
+        if isinstance(self.completed_nontarget_big_plans, Unset):
+            completed_nontarget_big_plans = UNSET
+        elif isinstance(self.completed_nontarget_big_plans, list):
+            completed_nontarget_big_plans = []
+            for completed_nontarget_big_plans_type_0_item_data in self.completed_nontarget_big_plans:
+                completed_nontarget_big_plans_type_0_item = completed_nontarget_big_plans_type_0_item_data.to_dict()
+                completed_nontarget_big_plans.append(completed_nontarget_big_plans_type_0_item)
 
         else:
-            completed_nottarget_big_plans = self.completed_nottarget_big_plans
+            completed_nontarget_big_plans = self.completed_nontarget_big_plans
 
         sub_period_time_plans: list[dict[str, Any]] | None | Unset
         if isinstance(self.sub_period_time_plans, Unset):
@@ -342,8 +342,8 @@ class TimePlanLoadResult:
             field_dict["activity_doneness"] = activity_doneness
         if completed_nontarget_inbox_tasks is not UNSET:
             field_dict["completed_nontarget_inbox_tasks"] = completed_nontarget_inbox_tasks
-        if completed_nottarget_big_plans is not UNSET:
-            field_dict["completed_nottarget_big_plans"] = completed_nottarget_big_plans
+        if completed_nontarget_big_plans is not UNSET:
+            field_dict["completed_nontarget_big_plans"] = completed_nontarget_big_plans
         if sub_period_time_plans is not UNSET:
             field_dict["sub_period_time_plans"] = sub_period_time_plans
         if higher_time_plan is not UNSET:
@@ -648,7 +648,7 @@ class TimePlanLoadResult:
             d.pop("completed_nontarget_inbox_tasks", UNSET)
         )
 
-        def _parse_completed_nottarget_big_plans(data: object) -> list[BigPlan] | None | Unset:
+        def _parse_completed_nontarget_big_plans(data: object) -> list[BigPlan] | None | Unset:
             if data is None:
                 return data
             if isinstance(data, Unset):
@@ -656,22 +656,22 @@ class TimePlanLoadResult:
             try:
                 if not isinstance(data, list):
                     raise TypeError()
-                completed_nottarget_big_plans_type_0 = []
-                _completed_nottarget_big_plans_type_0 = data
-                for completed_nottarget_big_plans_type_0_item_data in _completed_nottarget_big_plans_type_0:
-                    completed_nottarget_big_plans_type_0_item = BigPlan.from_dict(
-                        completed_nottarget_big_plans_type_0_item_data
+                completed_nontarget_big_plans_type_0 = []
+                _completed_nontarget_big_plans_type_0 = data
+                for completed_nontarget_big_plans_type_0_item_data in _completed_nontarget_big_plans_type_0:
+                    completed_nontarget_big_plans_type_0_item = BigPlan.from_dict(
+                        completed_nontarget_big_plans_type_0_item_data
                     )
 
-                    completed_nottarget_big_plans_type_0.append(completed_nottarget_big_plans_type_0_item)
+                    completed_nontarget_big_plans_type_0.append(completed_nontarget_big_plans_type_0_item)
 
-                return completed_nottarget_big_plans_type_0
+                return completed_nontarget_big_plans_type_0
             except (TypeError, ValueError, AttributeError, KeyError):
                 pass
             return cast(list[BigPlan] | None | Unset, data)
 
-        completed_nottarget_big_plans = _parse_completed_nottarget_big_plans(
-            d.pop("completed_nottarget_big_plans", UNSET)
+        completed_nontarget_big_plans = _parse_completed_nontarget_big_plans(
+            d.pop("completed_nontarget_big_plans", UNSET)
         )
 
         def _parse_sub_period_time_plans(data: object) -> list[TimePlan] | None | Unset:
@@ -784,7 +784,7 @@ class TimePlanLoadResult:
             target_chore_stacks=target_chore_stacks,
             activity_doneness=activity_doneness,
             completed_nontarget_inbox_tasks=completed_nontarget_inbox_tasks,
-            completed_nottarget_big_plans=completed_nottarget_big_plans,
+            completed_nontarget_big_plans=completed_nontarget_big_plans,
             sub_period_time_plans=sub_period_time_plans,
             higher_time_plan=higher_time_plan,
             previous_time_plan=previous_time_plan,

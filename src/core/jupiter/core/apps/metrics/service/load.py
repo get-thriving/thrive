@@ -135,14 +135,11 @@ class MetricLoadService:
             all_entry_tag_ref_ids: list[EntityId] = []
             for tl in entry_tag_links:
                 all_entry_tag_ref_ids.extend(tl.ref_ids)
-            if all_entry_tag_ref_ids:
-                all_entry_tags = await uow.get_for(Tag).find_all_generic(
-                    allow_archived=allow_archived_tags,
-                    ref_id=list(set(all_entry_tag_ref_ids)),
-                )
-                all_entry_tags_by_ref_id = {t.ref_id: t for t in all_entry_tags}
-            else:
-                all_entry_tags_by_ref_id = {}
+            all_entry_tags = await uow.get_for(Tag).find_all_generic(
+                allow_archived=allow_archived_tags,
+                ref_id=list(set(all_entry_tag_ref_ids)),
+            )
+            all_entry_tags_by_ref_id = {t.ref_id: t for t in all_entry_tags}
 
             metric_entry_tags = [
                 MetricLoadMetricEntryTags(
@@ -170,14 +167,11 @@ class MetricLoadService:
             all_entry_contact_ref_ids: list[EntityId] = []
             for cl in entry_contact_links:
                 all_entry_contact_ref_ids.extend(cl.contacts_ref_ids)
-            if all_entry_contact_ref_ids:
-                all_entry_contacts = await uow.get_for(Contact).find_all_generic(
-                    allow_archived=False,
-                    ref_id=list(set(all_entry_contact_ref_ids)),
-                )
-                all_entry_contacts_by_ref_id = {c.ref_id: c for c in all_entry_contacts}
-            else:
-                all_entry_contacts_by_ref_id = {}
+            all_entry_contacts = await uow.get_for(Contact).find_all_generic(
+                allow_archived=False,
+                ref_id=list(set(all_entry_contact_ref_ids)),
+            )
+            all_entry_contacts_by_ref_id = {c.ref_id: c for c in all_entry_contacts}
 
             metric_entry_contacts = {
                 cast(EntityId, cl.owner.ref_id): [

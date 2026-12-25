@@ -34,6 +34,7 @@ from jupiter.framework.openapi import OPENAPI_ERROR_RESPONSES
 from jupiter.framework.ports import Ports
 from jupiter.framework.service.rest.method import RestMethod
 from jupiter.framework.service_properties import ServiceProperties
+from jupiter.framework.utils.type_args import type_args_given_to
 
 _PortsT = TypeVar("_PortsT", bound=Ports)
 _GlobalPropertiesT = TypeVar("_GlobalPropertiesT", bound=GlobalProperties)
@@ -177,9 +178,7 @@ def _extract_operation_id_from_api_call(api_call: Any) -> str:  # type: ignore[e
     module = api_call.__module__
     try:
         filepath = inspect.getfile(api_call)
-        filename = filepath.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
-        if filename.endswith(".py"):
-            filename = filename[:-3]
+        filename = filepath.rsplit("/", 1)[-1].rsplit("\\", 1)[-1].removesuffix(".py")
     except TypeError:
         filename = "<unknown_file>"
     return f"{module}.{filename}"
@@ -710,32 +709,30 @@ class RestApiGatewayMethod(
                     reduced[key] = value
             return reduced
 
-        def parse_args_from_query(request: Request) -> _ApiArgsT | None:
+        def parse_args_from_query(
+            request: Request, args_type: type[_ApiArgsT]
+        ) -> _ApiArgsT | None:
             """Parse query params from the request into the args type, or None on error."""
-            if self._args is None:
-                return None
-
             try:
                 query_dict = dict(request.query_params)
                 query_dict.update(_reduce_path_params(request))
-                return self._args.from_dict(query_dict)  # type: ignore[no-any-return]
-            except KeyError:
+                return args_type.from_dict(query_dict)  # type: ignore[no-any-return]
+            except (KeyError, ValueError, TypeError):
                 return None
 
-        async def parse_args_from_body(request: Request) -> _ApiArgsT | None:
+        async def parse_args_from_body(
+            request: Request, args_type: type[_ApiArgsT]
+        ) -> _ApiArgsT | None:
             """Parse body from the request into the args type, or None on error."""
-            if self._args is None:
-                return None
-
             try:
                 raw_body = await request.body()
-                if len(raw_body) == 0:
-                    body_dict = {}
-                else:
-                    body_dict = json.loads(raw_body)
+                body: object = {} if len(raw_body) == 0 else json.loads(raw_body)
+                if not isinstance(body, dict):
+                    return None
+                body_dict = cast(dict[str, object], body)
                 body_dict.update(_reduce_path_params(request))
-                return self._args.from_dict(body_dict)  # type: ignore[no-any-return]
-            except (KeyError, ValueError):
+                return args_type.from_dict(body_dict)  # type: ignore[no-any-return]
+            except (KeyError, ValueError, TypeError):
                 return None
 
         api_key = extract_bearer_token_from_request(request)
@@ -757,9 +754,9 @@ class RestApiGatewayMethod(
 
         if self._args is not None:
             if request.method == "GET":
-                args = parse_args_from_query(request)
+                args = parse_args_from_query(request, self._args)
             else:
-                args = await parse_args_from_body(request)
+                args = await parse_args_from_body(request, self._args)
             if args is None:
                 return Response(
                     status_code=status.HTTP_400_BAD_REQUEST,
@@ -919,12 +916,9 @@ class RestApiGatewayMethod(
     @classmethod
     def unset_marker_type(cls) -> type[WebApiUnsetMarker]:  # type: ignore[explicit-any]
         """The type of the unset marker for the method."""
-        for klass in cls.__mro__:
-            for base in getattr(klass, "__orig_bases__", ()):
-                if get_origin(base) is RestApiGatewayMethod:
-                    args = get_args(base)
-                    if len(args) > 4 and isinstance(args[4], type):
-                        return args[4]  # type: ignore[return-value]
+        args = type_args_given_to(cls, RestApiGatewayMethod)
+        if len(args) > 4 and isinstance(args[4], type):
+            return args[4]  # type: ignore[return-value]
         raise TypeError(
             f"Cannot extract _WebApiUnsetMarkerT from {cls.__name__}; "
             "ensure the class parameterises RestApiGatewayMethod with concrete types"
@@ -933,12 +927,9 @@ class RestApiGatewayMethod(
     @classmethod
     def error_response_type(cls) -> type[WebApiClientErrorResponse]:  # type: ignore[explicit-any]
         """The type of the error response for the method."""
-        for klass in cls.__mro__:
-            for base in getattr(klass, "__orig_bases__", ()):
-                if get_origin(base) is RestApiGatewayMethod:
-                    args = get_args(base)
-                    if len(args) > 5 and isinstance(args[5], type):
-                        return args[5]  # type: ignore[return-value]
+        args = type_args_given_to(cls, RestApiGatewayMethod)
+        if len(args) > 5 and isinstance(args[5], type):
+            return args[5]  # type: ignore[return-value]
         raise TypeError(
             f"Cannot extract _WebApiClientErrorResponseT from {cls.__name__}; "
             "ensure the class parameterises RestApiGatewayMethod with concrete types"

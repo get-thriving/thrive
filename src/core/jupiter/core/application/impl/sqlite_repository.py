@@ -13,7 +13,6 @@ from jupiter.core.application.fast_info_repository import (
     FastInfoRepository,
     GoalSummary,
     HabitSummary,
-    InboxTaskSummary,
     JournalSummary,
     MetricSummary,
     MilestoneSummary,
@@ -32,9 +31,7 @@ from jupiter.core.apps.life_plan.sub.chapters.name import ChapterName
 from jupiter.core.apps.life_plan.sub.goals.name import GoalName
 from jupiter.core.apps.life_plan.sub.milestones.name import MilestoneName
 from jupiter.core.apps.metrics.name import MetricName
-from jupiter.core.apps.schedule.sub.stream.color import (
-    ScheduleStreamColor,
-)
+from jupiter.core.apps.schedule.sub.stream.color import ScheduleStreamColor
 from jupiter.core.apps.schedule.sub.stream.name import ScheduleStreamName
 from jupiter.core.apps.schedule.sub.stream.source import ScheduleStreamSource
 from jupiter.core.apps.smart_lists.name import SmartListName
@@ -48,11 +45,9 @@ from jupiter.core.common.sub.access.sub.invite.root import AccessInvite
 from jupiter.core.common.sub.access.sub.request.root import AccessRequest
 from jupiter.core.common.sub.access.sub.request.status import AccessRequestStatus
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
-from jupiter.core.common.sub.inbox_tasks.name import InboxTaskName
 from jupiter.framework.base.adate import ADate, ADateDatabaseDecoder
 from jupiter.framework.base.entity_id import EntityId, EntityIdDatabaseDecoder
-from jupiter.framework.base.entity_link import EntityLink
-from jupiter.framework.base.entity_name import EntityNameDatabaseDecoder
+from jupiter.framework.base.entity_name import EntityName, EntityNameDatabaseDecoder
 from jupiter.framework.entity import Entity
 from jupiter.framework.realm.realm import DatabaseRealm, RealmThing
 from jupiter.framework.storage.sqlite.repository import (
@@ -64,8 +59,8 @@ from sqlalchemy import Table, or_, select, text
 _ENTITY_ID_DECODER = EntityIdDatabaseDecoder()
 _SCHEDULE_STREAM_NAME_DECODER = EntityNameDatabaseDecoder(ScheduleStreamName)
 _VACATION_NAME_DECODER = EntityNameDatabaseDecoder(VacationName)
-_INBOX_TASK_NAME_DECODER = EntityNameDatabaseDecoder(InboxTaskName)
 _TODO_TASK_NAME_DECODER = EntityNameDatabaseDecoder(TodoTaskName)
+_JOURNAL_NAME_DECODER = EntityNameDatabaseDecoder(EntityName)
 _ASPECT_NAME_DECODER = EntityNameDatabaseDecoder(AspectName)
 _CHAPTER_NAME_DECODER = EntityNameDatabaseDecoder(ChapterName)
 _GOAL_NAME_DECODER = EntityNameDatabaseDecoder(GoalName)
@@ -351,44 +346,6 @@ class SqliteFastInfoRepository(SqliteRepository, FastInfoRepository):
             for row in result
         ]
 
-    async def find_all_inbox_task_summaries(
-        self,
-        parent_ref_id: EntityId,
-        user_ref_id: EntityId,
-        allow_archived: bool,
-    ) -> list[InboxTaskSummary]:
-        """Find all accessible summaries about inbox tasks."""
-        query = """
-            select inbox_task.ref_id, inbox_task.name
-            from inbox_task
-            join access_status on
-                access_status.entity = 'InboxTask:std:' || inbox_task.ref_id
-                and access_status.user_ref_id = :user_ref_id
-            where inbox_task.inbox_task_collection_ref_id = :parent_ref_id
-        """
-        if not allow_archived:
-            query += " and inbox_task.archived=0"
-        result = (
-            (
-                await self._connection.execute(
-                    text(query),
-                    {
-                        "parent_ref_id": parent_ref_id.as_int(),
-                        "user_ref_id": user_ref_id.as_int(),
-                    },
-                )
-            )
-            .mappings()
-            .all()
-        )
-        return [
-            InboxTaskSummary(
-                ref_id=_ENTITY_ID_DECODER.decode(str(row["ref_id"])),
-                name=_INBOX_TASK_NAME_DECODER.decode(row["name"]),
-            )
-            for row in result
-        ]
-
     async def find_all_todo_task_summaries(
         self,
         parent_ref_id: EntityId,
@@ -477,7 +434,7 @@ class SqliteFastInfoRepository(SqliteRepository, FastInfoRepository):
         return [
             JournalSummary(
                 ref_id=_ENTITY_ID_DECODER.decode(str(row["ref_id"])),
-                name=_INBOX_TASK_NAME_DECODER.decode(row["name"]),
+                name=_JOURNAL_NAME_DECODER.decode(row["name"]),
             )
             for row in result
         ]
@@ -521,7 +478,7 @@ class SqliteFastInfoRepository(SqliteRepository, FastInfoRepository):
             HabitSummary(
                 ref_id=_ENTITY_ID_DECODER.decode(str(row["ref_id"])),
                 name=_HABIT_NAME_DECODER.decode(row["name"]),
-                is_key=row["is_key"],
+                is_key=bool(row["is_key"]),
                 period=self._realm_codec_registry.db_decode(
                     RecurringTaskPeriod, row["period"]
                 ),
@@ -605,7 +562,7 @@ class SqliteFastInfoRepository(SqliteRepository, FastInfoRepository):
                 aspect_ref_id=_ENTITY_ID_DECODER.decode(str(row["aspect_ref_id"])),
                 chapter_ref_id=_ENTITY_ID_DECODER.decode(str(row["chapter_ref_id"])),
                 goal_ref_id=_ENTITY_ID_DECODER.decode(str(row["goal_ref_id"])),
-                is_key=row["is_key"],
+                is_key=bool(row["is_key"]),
             )
             for row in result
         ]
@@ -683,7 +640,7 @@ class SqliteFastInfoRepository(SqliteRepository, FastInfoRepository):
             MetricSummary(
                 ref_id=_ENTITY_ID_DECODER.decode(str(row["ref_id"])),
                 name=_METRIC_NAME_DECODER.decode(row["name"]),
-                is_key=row["is_key"],
+                is_key=bool(row["is_key"]),
                 icon=_ENTITY_ICON_DECODER.decode(row["icon"]) if row["icon"] else None,
             )
             for row in result
@@ -737,58 +694,10 @@ class SqliteFastInfoRepository(SqliteRepository, FastInfoRepository):
             for row in result
         ]
 
-    async def find_all_shared_with_me_grants(
-        self,
-        user_ref_id: EntityId,
-        filter_entity_types: Collection[str],
-        allow_archived: bool = False,
-    ) -> list[AccessGrant]:
-        """Find non-owner grants for the user on the given entity types."""
-        if not filter_entity_types:
-            return []
-        table = self._entity_table(AccessGrant)
-        query_stmt = select(table).where(
-            table.c.user_ref_id == user_ref_id.as_int(),
-            table.c.access_level != AccessLevel.OWNER.value,
-            or_(*[table.c.entity.like(f"{etype}:%") for etype in filter_entity_types]),
-        )
-        if not allow_archived:
-            query_stmt = query_stmt.where(table.c.archived.is_(False))
-        results = await self._connection.execute(query_stmt)
-        decoder = self._realm_codec_registry.get_decoder(AccessGrant, DatabaseRealm)
-        return [
-            decoder.decode(cast(Mapping[str, RealmThing], row._mapping))
-            for row in results
-        ]
-
-    async def find_all_owned_entity_links(
-        self,
-        user_ref_id: EntityId,
-        filter_entity_types: Collection[str],
-        allow_archived: bool = False,
-    ) -> list[EntityLink]:
-        """Find entity links the user owns among the given entity types."""
-        if not filter_entity_types:
-            return []
-        table = self._entity_table(AccessGrant)
-        query_stmt = select(table.c.entity).where(
-            table.c.user_ref_id == user_ref_id.as_int(),
-            table.c.access_level == AccessLevel.OWNER.value,
-            or_(*[table.c.entity.like(f"{etype}:%") for etype in filter_entity_types]),
-        )
-        if not allow_archived:
-            query_stmt = query_stmt.where(table.c.archived.is_(False))
-        results = await self._connection.execute(query_stmt)
-        return [
-            self._realm_codec_registry.db_decode(EntityLink, row.entity)
-            for row in results
-        ]
-
     async def find_all_access_invites_for_user(
         self,
         user_ref_id: EntityId,
         filter_entity_types: Collection[str],
-        allow_archived: bool = False,
     ) -> list[AccessInvite]:
         """Find unacknowledged invites for non-owner grants held by the user."""
         if not filter_entity_types:
@@ -812,13 +721,10 @@ class SqliteFastInfoRepository(SqliteRepository, FastInfoRepository):
                         for etype in filter_entity_types
                     ]
                 ),
-            )
-        )
-        if not allow_archived:
-            query_stmt = query_stmt.where(
                 grant_table.c.archived.is_(False),
                 invite_table.c.archived.is_(False),
             )
+        )
         results = await self._connection.execute(query_stmt)
         decoder = self._realm_codec_registry.get_decoder(AccessInvite, DatabaseRealm)
         return [
@@ -830,7 +736,6 @@ class SqliteFastInfoRepository(SqliteRepository, FastInfoRepository):
         self,
         user_ref_id: EntityId,
         filter_entity_types: Collection[str],
-        allow_archived: bool = False,
     ) -> list[AccessRequest]:
         """Find open access requests on entities the user owns."""
         if not filter_entity_types:
@@ -856,13 +761,10 @@ class SqliteFastInfoRepository(SqliteRepository, FastInfoRepository):
                         for etype in filter_entity_types
                     ]
                 ),
-            )
-        )
-        if not allow_archived:
-            query_stmt = query_stmt.where(
                 grant_table.c.archived.is_(False),
                 request_table.c.archived.is_(False),
             )
+        )
         results = await self._connection.execute(query_stmt)
         decoder = self._realm_codec_registry.get_decoder(AccessRequest, DatabaseRealm)
         return [

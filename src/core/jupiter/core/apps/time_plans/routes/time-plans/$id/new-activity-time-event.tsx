@@ -1,11 +1,4 @@
-import {
-  Button,
-  ButtonGroup,
-  FormControl,
-  InputLabel,
-  OutlinedInput,
-  Stack,
-} from "@mui/material";
+import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
 import {
   useNavigate,
   useNavigation,
@@ -35,6 +28,7 @@ import { withTimePlanView } from "#/core/apps/time_plans/view-mode";
 import { useTimePlanStore } from "#/core/apps/time_plans/store/context";
 import { useTimePlanMutation } from "#/core/apps/time_plans/store/mutation";
 import { PLACE_TIME_EVENTS } from "#/core/apps/time_plans/store/mutations/place-time-events";
+import { DurationMinsSelect } from "#/core/common/component/duration-mins-select";
 
 const ParamsSchema = z.object({
   id: z.string(),
@@ -69,15 +63,16 @@ export default function TimePlanActivityTimeEventNew() {
     [entities, activityRefId],
   );
 
+  if (activity === null) {
+    throw new Error(`Could not find activity ${activityRefId} in this plan!`);
+  }
+
   // Making the event is a local edit: it shows up on the calendar right away,
   // and going on to the activity doesn't reload the plan. A habit stack's event
   // goes on each of its member habits' activities in the plan.
   const intentHandlers = useMemo(
     () => ({
       create: (formData: FormData) => {
-        if (activity === null) {
-          return;
-        }
         const activityLocation = withTimePlanView(
           `/app/workspace/apps/time-plans/${id}/${activity.timePlanActivity.ref_id}`,
           timePlanView,
@@ -96,20 +91,17 @@ export default function TimePlanActivityTimeEventNew() {
           navigate(activityLocation);
           return;
         }
-        const durationMins = parseInt(
-          String(formData.get("durationMins") ?? ""),
-          10,
-        );
+        const durationMins = parseInt(String(formData.get("durationMins")), 10);
         void runPlaceTimeEvents({
           placements: activities.map((it) => ({
             activityRefId: it.ref_id,
             durationMins,
           })),
-          startDate: String(formData.get("startDate") ?? ""),
-          startTimeInDay: String(formData.get("startTimeInDay") ?? ""),
-          userTimezone: String(formData.get("userTimezone") ?? ""),
-          bufferBeforeMins: String(formData.get("bufferBeforeMins") ?? ""),
-          bufferAfterMins: String(formData.get("bufferAfterMins") ?? ""),
+          startDate: String(formData.get("startDate")),
+          startTimeInDay: String(formData.get("startTimeInDay")),
+          userTimezone: String(formData.get("userTimezone")),
+          bufferBeforeMins: String(formData.get("bufferBeforeMins")),
+          bufferAfterMins: String(formData.get("bufferAfterMins")),
           placeholderRefId: crypto.randomUUID(),
           modifiedTime: new Date().toISOString(),
         }).then((result) => {
@@ -152,10 +144,6 @@ export default function TimePlanActivityTimeEventNew() {
       setDurationMins(parseInt(query.get("sourceDurationMins")!, 10));
     }
   }, [query]);
-
-  if (activity === null) {
-    throw new Error(`Could not find activity ${activityRefId} in this plan!`);
-  }
 
   const inputsEnabled =
     navigation.state === "idle" &&
@@ -205,9 +193,12 @@ export default function TimePlanActivityTimeEventNew() {
         />
 
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
           <OutlinedInput
-            label="name"
+            id="name-input"
+            label="Name"
             name="name"
             defaultValue={timePlanActivityTargetNameForEvent(
               activity.targetInboxTask,
@@ -217,19 +208,26 @@ export default function TimePlanActivityTimeEventNew() {
               activity.targetHabit,
               activity.targetChore,
               activity.targetHabitStack,
+              activity.targetChoreStack,
             )}
             readOnly={true}
           />
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="startDate" shrink margin="dense">
+          <InputLabel
+            htmlFor="startDate-input"
+            id="startDate"
+            shrink
+            margin="dense"
+          >
             Start Date
           </InputLabel>
           <OutlinedInput
+            id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
@@ -244,14 +242,21 @@ export default function TimePlanActivityTimeEventNew() {
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="startTimeInDay" shrink margin="dense">
+          <InputLabel
+            htmlFor="startTimeInDay-input"
+            id="startTimeInDay"
+            shrink
+            margin="dense"
+          >
             Start Time
           </InputLabel>
           <OutlinedInput
+            id="startTimeInDay-input"
             type="time"
-            label="startTimeInDay"
+            label="Start Time"
             name="startTimeInDay"
             readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
             value={startTimeInDay}
             onChange={(e) => setStartTimeInDay(e.target.value)}
           />
@@ -262,58 +267,14 @@ export default function TimePlanActivityTimeEventNew() {
           />
         </FormControl>
 
-        <Stack spacing={1.25} direction="row">
-          <ButtonGroup variant="outlined" disabled={!inputsEnabled}>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 15 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(15)}
-            >
-              15m
-            </Button>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 30 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(30)}
-            >
-              30m
-            </Button>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationMins === 60 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(60)}
-            >
-              60m
-            </Button>
-          </ButtonGroup>
-
-          <FormControl fullWidth>
-            <InputLabel id="durationMins" shrink margin="dense">
-              Duration (Mins)
-            </InputLabel>
-            <OutlinedInput
-              type="number"
-              label="Duration (Mins)"
-              name="durationMins"
-              readOnly={!inputsEnabled}
-              value={durationMins}
-              onChange={(e) => {
-                if (Number.isNaN(parseInt(e.target.value, 10))) {
-                  setDurationMins(0);
-                  e.preventDefault();
-                  return;
-                }
-
-                return setDurationMins(parseInt(e.target.value, 10));
-              }}
-            />
-
-            <FieldError
-              actionResult={error ?? undefined}
-              fieldName="/duration_mins"
-            />
-          </FormControl>
-        </Stack>
+        <DurationMinsSelect
+          name="durationMins"
+          inputsEnabled={inputsEnabled}
+          value={durationMins}
+          onChange={(mins) => setDurationMins(mins ?? 0)}
+          actionData={error ?? undefined}
+          fieldName="/duration_mins"
+        />
 
         <TimeEventBuffersEditor
           inputsEnabled={inputsEnabled}

@@ -7,6 +7,7 @@ from jupiter.core.app import AppCore
 from jupiter.core.common.entity_summary import EntitySummary
 from jupiter.core.common.sub.access.shareable import (
     ALLOWED_SHARED_ACCESS_OWNER_TYPES,
+    shareable_entity_class,
 )
 from jupiter.core.common.sub.access.sub.grant.root import (
     AccessGrant,
@@ -33,8 +34,6 @@ from jupiter.core.users.root import UserRepository
 from jupiter.core.users.user_light import UserLight
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
-from jupiter.framework.concepts.registry import ConceptNotFoundError
-from jupiter.framework.entity import CrownEntity, LeafSupportEntity
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.use_case import readonly_use_case
 from jupiter.framework.use_case_io import (
@@ -52,6 +51,7 @@ _COLLABORATION_ENTITY_TYPES: Final[frozenset[str]] = frozenset(
         NamedEntityTag.TIME_PLAN_ACTIVITY.value,
         NamedEntityTag.SMART_LIST_ITEM.value,
         NamedEntityTag.METRIC_ENTRY.value,
+        NamedEntityTag.OCCASION.value,
     }
 )
 
@@ -213,36 +213,29 @@ class FindCollaborationsUseCase(
             allow_archived=allow_archived,
         )
 
-        owner_ref_ids_by_entity_ref_id = (
-            await OwnerUserRefIdsForEntitiesService().do_it(
-                uow,
-                [grant.entity for grant in shared_with_me_grants]
-                + [
-                    grants_by_ref_id[invite.access_grant_ref_id].entity
-                    for invite in invite_entities
-                ]
-                + [request.entity for request in outgoing_request_entities],
-            )
+        owner_ref_ids_by_entity = await OwnerUserRefIdsForEntitiesService().by_link(
+            uow,
+            [grant.entity for grant in shared_with_me_grants]
+            + [
+                grants_by_ref_id[invite.access_grant_ref_id].entity
+                for invite in invite_entities
+            ]
+            + [request.entity for request in outgoing_request_entities],
         )
 
         subject_user_ref_ids: set[EntityId] = set()
+        # Every entity has an owner, and users are archived, never removed.
         for grant in shared_with_me_grants:
-            owner_ref_id = owner_ref_ids_by_entity_ref_id.get(grant.entity.ref_id)
-            if owner_ref_id is not None:
-                subject_user_ref_ids.add(owner_ref_id)
+            subject_user_ref_ids.add(owner_ref_ids_by_entity[grant.entity])
         for invite in invite_entities:
             grant = grants_by_ref_id[invite.access_grant_ref_id]
-            owner_ref_id = owner_ref_ids_by_entity_ref_id.get(grant.entity.ref_id)
-            if owner_ref_id is not None:
-                subject_user_ref_ids.add(owner_ref_id)
+            subject_user_ref_ids.add(owner_ref_ids_by_entity[grant.entity])
         for grant in shared_by_me_grants:
             subject_user_ref_ids.add(grant.user_ref_id)
         for request in incoming_request_entities:
             subject_user_ref_ids.add(request.user_ref_id)
         for request in outgoing_request_entities:
-            owner_ref_id = owner_ref_ids_by_entity_ref_id.get(request.entity.ref_id)
-            if owner_ref_id is not None:
-                subject_user_ref_ids.add(owner_ref_id)
+            subject_user_ref_ids.add(owner_ref_ids_by_entity[request.entity])
 
         users = await uow.get(UserRepository).find_all_light_by_ref_ids(
             list(subject_user_ref_ids)
@@ -253,12 +246,9 @@ class FindCollaborationsUseCase(
         for invite in invite_entities:
             grant = grants_by_ref_id[invite.access_grant_ref_id]
             summary = summaries_by_link.get(grant.entity)
-            owner_ref_id = owner_ref_ids_by_entity_ref_id.get(grant.entity.ref_id)
-            if summary is None or owner_ref_id is None:
+            if summary is None:
                 continue
-            subject = users_by_ref_id.get(owner_ref_id)
-            if subject is None:
-                continue
+            subject = users_by_ref_id[owner_ref_ids_by_entity[grant.entity]]
             invites.append(
                 CollaborationInviteEntry(
                     entity=summary,
@@ -271,12 +261,9 @@ class FindCollaborationsUseCase(
         shared_with_me: list[CollaborationEntry] = []
         for grant in shared_with_me_grants:
             summary = summaries_by_link.get(grant.entity)
-            owner_ref_id = owner_ref_ids_by_entity_ref_id.get(grant.entity.ref_id)
-            if summary is None or owner_ref_id is None:
+            if summary is None:
                 continue
-            subject = users_by_ref_id.get(owner_ref_id)
-            if subject is None:
-                continue
+            subject = users_by_ref_id[owner_ref_ids_by_entity[grant.entity]]
             shared_with_me.append(
                 CollaborationEntry(
                     entity=summary,
@@ -288,9 +275,9 @@ class FindCollaborationsUseCase(
         shared_by_me: list[CollaborationEntry] = []
         for grant in shared_by_me_grants:
             summary = summaries_by_link.get(grant.entity)
-            subject = users_by_ref_id.get(grant.user_ref_id)
-            if summary is None or subject is None:
+            if summary is None:
                 continue
+            subject = users_by_ref_id[grant.user_ref_id]
             shared_by_me.append(
                 CollaborationEntry(
                     entity=summary,
@@ -302,9 +289,9 @@ class FindCollaborationsUseCase(
         incoming_requests: list[CollaborationRequestEntry] = []
         for request in incoming_request_entities:
             summary = summaries_by_link.get(request.entity)
-            subject = users_by_ref_id.get(request.user_ref_id)
-            if summary is None or subject is None:
+            if summary is None:
                 continue
+            subject = users_by_ref_id[request.user_ref_id]
             incoming_requests.append(
                 CollaborationRequestEntry(
                     entity=summary,
@@ -316,12 +303,9 @@ class FindCollaborationsUseCase(
         outgoing_requests: list[CollaborationRequestEntry] = []
         for request in outgoing_request_entities:
             summary = summaries_by_link.get(request.entity)
-            owner_ref_id = owner_ref_ids_by_entity_ref_id.get(request.entity.ref_id)
-            if summary is None or owner_ref_id is None:
+            if summary is None:
                 continue
-            subject = users_by_ref_id.get(owner_ref_id)
-            if subject is None:
-                continue
+            subject = users_by_ref_id[owner_ref_ids_by_entity[request.entity]]
             outgoing_requests.append(
                 CollaborationRequestEntry(
                     entity=summary,
@@ -376,17 +360,10 @@ class FindCollaborationsUseCase(
 
         summaries: dict[EntityLink, EntitySummary] = {}
         for entity_type_name, ref_ids in ref_ids_by_type.items():
-            try:
-                entity_cls = self._concept_registry.get_entity_by_name(
-                    entity_type_name,
-                )
-            except ConceptNotFoundError:
-                continue
-            if not issubclass(entity_cls, CrownEntity) or issubclass(
-                entity_cls, LeafSupportEntity
-            ):
-                continue
-
+            # Access is only granted on, and asked for, what can be shared.
+            entity_cls = shareable_entity_class(
+                self._concept_registry, entity_type_name
+            )
             entities = await uow.get_for(entity_cls).find_all_generic(
                 parent_ref_id=None,
                 allow_archived=allow_archived,

@@ -14,7 +14,7 @@ import {
 } from "react-router";
 import { StatusCodes } from "http-status-codes";
 import { z } from "zod";
-import { parseForm, parseQuery } from "zodix";
+import { parseForm } from "zodix";
 import { CommunityLink } from "@jupiter/core/infra/component/community-link";
 import { DocsHelp } from "@jupiter/core/infra/component/docs-help";
 import { makeRootErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
@@ -48,18 +48,12 @@ import {
   redirectForEmailVerificationPage,
 } from "~/routes/app/lifecycle/lifecycle-redirects.server";
 
-const QuerySchema = z.object({
-  userId: z.string(),
-});
-
 const VerifyEmailFormSchema = z.discriminatedUnion("intent", [
   z.object({
-    userId: z.string(),
     intent: z.literal("verify"),
     code: z.string(),
   }),
   z.object({
-    userId: z.string(),
     intent: z.literal("resend"),
   }),
 ]);
@@ -71,20 +65,15 @@ type VerifyActionError = SomeErrorNoData & {
 
 // @secureFn
 export async function loader({ request }: LoaderFunctionArgs) {
-  const query = parseQuery(request, QuerySchema);
   const apiClient = await getGuestApiClient(request);
   const result = await apiClient.application.loadTopLevelInfo({});
 
-  const redirectResponse = redirectForEmailVerificationPage(
-    result,
-    query.userId,
-  );
+  const redirectResponse = redirectForEmailVerificationPage(result);
   if (redirectResponse !== null) {
     return redirectResponse;
   }
 
   return {
-    userId: query.userId,
     emailAddress: result.user!.email_address,
   };
 }
@@ -97,21 +86,18 @@ export async function action({ request }: ActionFunctionArgs) {
   try {
     switch (form.intent) {
       case "resend": {
-        await apiClient.auth.createEmailVerificationAttempt({
-          user_id: form.userId,
-        });
+        await apiClient.auth.createEmailVerificationAttempt({});
 
         return noErrorSomeData({ codeResent: true });
       }
 
       case "verify": {
         const result = await apiClient.auth.verifyEmailVerificationAttempt({
-          user_id: form.userId,
           code: form.code,
         });
 
         if (result.verified) {
-          return redirect(createWorkspaceUrl(form.userId));
+          return redirect(createWorkspaceUrl());
         }
 
         if (result.can_retry) {
@@ -126,9 +112,6 @@ export async function action({ request }: ActionFunctionArgs) {
 
         return aGlobalError("The verification code was incorrect.");
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     if (
@@ -211,8 +194,6 @@ export default function EmailVerificationVerify() {
             />
           }
         >
-          <input type="hidden" name="userId" value={loaderData.userId} />
-
           <Typography variant="body1">
             Enter the 6-digit verification code we sent to{" "}
             <strong>{loaderData.emailAddress}</strong>.
@@ -230,14 +211,18 @@ export default function EmailVerificationVerify() {
           )}
 
           <FormControl fullWidth>
-            <InputLabel id="code">Verification Code</InputLabel>
+            <InputLabel htmlFor="code-input" id="code">
+              Verification Code
+            </InputLabel>
             <OutlinedInput
+              id="code-input"
               label="Verification Code"
               name="code"
               type="text"
               inputMode="numeric"
               autoComplete="one-time-code"
               readOnly={!verifyInputsEnabled}
+              disabled={!verifyInputsEnabled}
               defaultValue={""}
             />
             <FieldError actionResult={actionData} fieldName="/code" />

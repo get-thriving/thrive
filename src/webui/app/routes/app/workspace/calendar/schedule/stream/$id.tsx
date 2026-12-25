@@ -211,9 +211,6 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
           `/app/workspace/calendar/schedule/stream/${id}?${url.searchParams}`,
         );
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
     return handleActionApiError(error);
@@ -286,9 +283,12 @@ export default function ScheduleStreamViewOne() {
         {loaderData.scheduleStream.source ===
           ScheduleStreamSource.EXTERNAL_ICAL && (
           <FormControl fullWidth>
-            <InputLabel id="sourceIcalUrl">Source iCal URL</InputLabel>
+            <InputLabel htmlFor="sourceIcalUrl-input" id="sourceIcalUrl">
+              Source iCal URL
+            </InputLabel>
             <OutlinedInput
-              label="sourceIcalUrl"
+              id="sourceIcalUrl-input"
+              label="Source iCal URL"
               name="sourceIcalUrl"
               defaultValue={loaderData.scheduleStream.source_ical_url!}
               readOnly={true}
@@ -302,9 +302,12 @@ export default function ScheduleStreamViewOne() {
           useFlexGap
         >
           <FormControl fullWidth={!isBigScreen} sx={{ flexGrow: 1 }}>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
-              label="name"
+              id="name-input"
+              label="Name"
               name="name"
               readOnly={!inputsEnabled || !corePropertyEditable}
               disabled={!inputsEnabled || !corePropertyEditable}
@@ -373,7 +376,8 @@ export default function ScheduleStreamViewOne() {
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  (params) => `/app/workspace/calendar/schedule/stream/${params.id}`,
+  (_params, searchParams) =>
+    `/app/workspace/calendar/schedule/stream?${searchParams}`,
   ParamsSchema,
   {
     notFound: (params) => `Could not find stream #${params.id}!`,
