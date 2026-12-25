@@ -86,6 +86,7 @@ import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
+import { passesFilter } from "#/core/infra/section-filters";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 import { strataTrunkLabel } from "#/core/infra/strata/strata-trunk-label";
 
@@ -191,12 +192,7 @@ export default function Todos() {
   const entries = loaderData.entries as Array<TodoTaskFindResultEntry>;
 
   function matchesSelectedContacts(entry: TodoTaskFindResultEntry): boolean {
-    return (
-      selectedContactsRefId.length === 0 ||
-      entry.contacts?.some((contact: Contact) =>
-        selectedContactsRefId.includes(contact.ref_id),
-      )
-    );
+    return passesFilter(selectedContactsRefId, entry.contacts);
   }
 
   const filteredEntries = entries.filter(matchesSelectedContacts);

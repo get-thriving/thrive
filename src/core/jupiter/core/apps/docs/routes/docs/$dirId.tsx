@@ -27,7 +27,6 @@ import { DocsLinkRow, DocsRow } from "#/core/apps/docs/component/docs-row";
 import {
   DOCS_SORT_OPTIONS,
   DocsSortOrder,
-  docsWithTags,
   sortDocsBy,
 } from "#/core/apps/docs/docs-sort-order";
 import { isDirRoot } from "#/core/apps/docs/sub/dir/root";
@@ -61,7 +60,7 @@ import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { openDefaultBranch } from "#/core/infra/open-default-branch.server";
-import { readSectionFilters } from "#/core/infra/section-filters";
+import { passesFilter, readSectionFilters } from "#/core/infra/section-filters";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 import { strataEntityLabel } from "#/core/infra/strata/strata-entity-label";
@@ -244,7 +243,9 @@ export default function DocsInFolder() {
   const sortedFilteredSubdirs = useMemo(
     () =>
       sortDocsBy(
-        docsWithTags(dirLoad?.subdirs ?? [], selectedTagsRefId),
+        (dirLoad?.subdirs ?? []).filter((entry) =>
+          passesFilter(selectedTagsRefId, entry.tags),
+        ),
         sortOrder,
         (entry) => entry.dir,
       ),
@@ -254,7 +255,9 @@ export default function DocsInFolder() {
   const sortedFilteredEntries = useMemo(
     () =>
       sortDocsBy(
-        docsWithTags(dirLoad?.entries ?? [], selectedTagsRefId),
+        (dirLoad?.entries ?? []).filter((entry) =>
+          passesFilter(selectedTagsRefId, entry.tags),
+        ),
         sortOrder,
         (entry) => entry.doc,
       ),

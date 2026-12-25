@@ -90,6 +90,7 @@ import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader
 import { basicShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
+import { passesFilter } from "#/core/infra/section-filters";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 import { strataTrunkLabel } from "#/core/infra/strata/strata-trunk-label";
 
@@ -272,19 +273,11 @@ export default function Habits() {
   const sortedHabits = sortHabitsNaturally(
     loaderData.habits.map((e) => e.habit),
   ).filter((habit) => {
-    const tagsOk =
-      selectedTagsRefId.length === 0 ||
-      entriesByRefId
-        .get(habit.ref_id)
-        ?.tags?.some((tag) => selectedTagsRefId.includes(tag.ref_id));
-    const contactsOk =
-      selectedContactsRefId.length === 0 ||
-      entriesByRefId
-        .get(habit.ref_id)
-        ?.contacts?.some((contact) =>
-          selectedContactsRefId.includes(contact.ref_id),
-        );
-    return tagsOk && contactsOk;
+    const entry = entriesByRefId.get(habit.ref_id);
+    return (
+      passesFilter(selectedTagsRefId, entry?.tags) &&
+      passesFilter(selectedContactsRefId, entry?.contacts)
+    );
   });
 
   // Shared habits may be under aspects of another workspace.

@@ -10,7 +10,6 @@ import { DocsLinkRow, DocsRow } from "#/core/apps/docs/component/docs-row";
 import {
   DOCS_SORT_OPTIONS,
   DocsSortOrder,
-  docsWithTags,
   sortDocsBy,
 } from "#/core/apps/docs/docs-sort-order";
 import { isDirRoot } from "#/core/apps/docs/sub/dir/root";
@@ -27,6 +26,7 @@ import {
 } from "#/core/infra/component/section-actions";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
+import { passesFilter } from "#/core/infra/section-filters";
 
 interface PublishedDocDirPanelProps {
   externalId: string;
@@ -57,13 +57,17 @@ export function PublishedDocDirPanel(props: PublishedDocDirPanelProps) {
     useSectionFilters(PANEL_ID, FILTERS);
 
   const sortedFilteredSubdirs = sortDocsBy(
-    docsWithTags(dirLoad.subdirs, selectedTagsRefId),
+    dirLoad.subdirs.filter((entry) =>
+      passesFilter(selectedTagsRefId, entry.tags),
+    ),
     sortOrder,
     (entry) => entry.dir,
   );
 
   const sortedFilteredEntries = sortDocsBy(
-    docsWithTags(dirLoad.entries, selectedTagsRefId),
+    dirLoad.entries.filter((entry) =>
+      passesFilter(selectedTagsRefId, entry.tags),
+    ),
     sortOrder,
     (entry) => entry.doc,
   );

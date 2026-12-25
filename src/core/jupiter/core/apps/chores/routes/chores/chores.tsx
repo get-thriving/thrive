@@ -87,6 +87,7 @@ import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader
 import { basicShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
+import { passesFilter } from "#/core/infra/section-filters";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 import { strataTrunkLabel } from "#/core/infra/strata/strata-trunk-label";
 
@@ -257,15 +258,10 @@ export default function Chores() {
     (loaderData.chores as Array<ChoreFindResultEntry>).map((e) => e.chore),
   ).filter((chore) => {
     const entry = entriesByRefId.get(chore.ref_id);
-    const tagsOk =
-      selectedTagsRefId.length === 0 ||
-      entry?.tags?.some((tag: Tag) => selectedTagsRefId.includes(tag.ref_id));
-    const contactsOk =
-      selectedContactsRefId.length === 0 ||
-      entry?.contacts?.some((contact: Contact) =>
-        selectedContactsRefId.includes(contact.ref_id),
-      );
-    return tagsOk && contactsOk;
+    return (
+      passesFilter(selectedTagsRefId, entry?.tags) &&
+      passesFilter(selectedContactsRefId, entry?.contacts)
+    );
   });
 
   // Shared chores may be under aspects of another workspace.

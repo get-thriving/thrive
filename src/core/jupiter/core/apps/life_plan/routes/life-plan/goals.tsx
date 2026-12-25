@@ -32,6 +32,7 @@ import { basicShouldRevalidate } from "#/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
+import { passesFilter } from "#/core/infra/section-filters";
 
 export const handle = {
   displayType: DisplayType.LEAF,
@@ -94,13 +95,8 @@ export default function Goals() {
   const sortedGoals = sortGoalsNaturally(
     loaderData.entries.map((e) => e.goal),
   ).filter((goal) => {
-    if (selectedTagsRefId.length === 0) {
-      return true;
-    }
     const entry = entriesByRefId.get(goal.ref_id);
-    return entry?.tags?.some((tag: Tag) =>
-      selectedTagsRefId.includes(tag.ref_id),
-    );
+    return passesFilter(selectedTagsRefId, entry?.tags);
   });
 
   return (

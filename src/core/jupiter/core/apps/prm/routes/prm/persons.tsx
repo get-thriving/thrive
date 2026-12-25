@@ -62,6 +62,7 @@ import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
+import { passesFilter } from "#/core/infra/section-filters";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 import { strataTrunkLabel } from "#/core/infra/strata/strata-trunk-label";
 
@@ -155,12 +156,8 @@ export default function Persons() {
 
   const filteredEntries = entries.filter(
     (entry) =>
-      (selectedCirclesRefId.length === 0 ||
-        entry.circle_ref_ids.some((cid) =>
-          selectedCirclesRefId.includes(cid),
-        )) &&
-      (selectedTagsRefId.length === 0 ||
-        entry.tags?.some((tag: Tag) => selectedTagsRefId.includes(tag.ref_id))),
+      passesFilter(selectedCirclesRefId, entry.circle_ref_ids) &&
+      passesFilter(selectedTagsRefId, entry.tags),
   );
 
   const personEntriesByRefId: {

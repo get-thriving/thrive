@@ -1,9 +1,5 @@
 import { z } from "zod";
-import type {
-  ADate,
-  JournalFindResultEntry,
-  Tag,
-} from "@jupiter/webapi-client";
+import type { ADate, JournalFindResultEntry } from "@jupiter/webapi-client";
 import { DocsHelpSubject } from "@jupiter/webapi-client";
 import type {
   LoaderFunctionArgs,
@@ -39,6 +35,7 @@ import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { openDefaultBranch } from "#/core/infra/open-default-branch.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
+import { passesFilter } from "#/core/infra/section-filters";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 import { strataTrunkLabel } from "#/core/infra/strata/strata-trunk-label";
 
@@ -119,7 +116,7 @@ export default function Journals() {
   const filtered = selectedTagsRefId.length > 0;
   const entries = filtered
     ? loaderData.entries.filter((entry) =>
-        entry.tags?.some((tag: Tag) => selectedTagsRefId.includes(tag.ref_id)),
+        passesFilter(selectedTagsRefId, entry.tags),
       )
     : loaderData.entries;
   const items = entries.map((entry) => ({

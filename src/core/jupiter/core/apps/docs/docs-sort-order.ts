@@ -1,5 +1,3 @@
-import type { Tag } from "@jupiter/webapi-client";
-
 /** How a folder's list of folders and docs is sorted. */
 export enum DocsSortOrder {
   CREATED_ASC = "created_asc",
@@ -50,16 +48,4 @@ export function sortDocsBy<T>(
   return [...entries].sort(
     (a, b) => direction * itemOf(a)[field].localeCompare(itemOf(b)[field]),
   );
-}
-
-/** The entries with one of the tags picked, or all of them with none picked. */
-export function docsWithTags<T extends { tags: Array<Tag> }>(
-  entries: Array<T>,
-  tagRefIds: Array<string>,
-): Array<T> {
-  return tagRefIds.length === 0
-    ? entries
-    : entries.filter((entry) =>
-        entry.tags.some((tag) => tagRefIds.includes(tag.ref_id)),
-      );
 }

@@ -7,6 +7,7 @@ import type {
 import { MetricDirection } from "@jupiter/webapi-client";
 
 import { compareADate } from "#/core/common/adate";
+import { passesFilter } from "#/core/infra/section-filters";
 
 /** The entries of a metric, the latest collected first. */
 export function newestFirst(entries: MetricEntry[]): MetricEntry[] {
@@ -69,11 +70,9 @@ export function metricEntriesWith(
   links: MetricEntryLinks,
   picked: { tags: string[]; contacts: string[] },
 ): MetricEntry[] {
-  const has = (refIds: string[], items: Array<{ ref_id: EntityId }>) =>
-    refIds.length === 0 || items.some((item) => refIds.includes(item.ref_id));
   return entries.filter(
     (entry) =>
-      has(picked.tags, links.tagsOf(entry)) &&
-      has(picked.contacts, links.contactsOf(entry)),
+      passesFilter(picked.tags, links.tagsOf(entry)) &&
+      passesFilter(picked.contacts, links.contactsOf(entry)),
   );
 }

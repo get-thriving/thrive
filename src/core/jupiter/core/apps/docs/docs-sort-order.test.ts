@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   DOCS_SORT_OPTIONS,
   DocsSortOrder,
-  docsWithTags,
   sortDocsBy,
 } from "#/core/apps/docs/docs-sort-order";
 import { aTag } from "#/core/common/sub/tags/testing/tag";
@@ -42,15 +41,5 @@ describe("sortDocsBy", () => {
     expect(DOCS_SORT_OPTIONS.map((option) => option.value)).toEqual(
       Object.values(DocsSortOrder),
     );
-  });
-});
-
-describe("docsWithTags", () => {
-  it("keeps all with no tag picked", () => {
-    expect(docsWithTags([PLANS, NOTES], [])).toEqual([PLANS, NOTES]);
-  });
-
-  it("keeps those with a tag picked", () => {
-    expect(docsWithTags([PLANS, NOTES], ["t", "u"])).toEqual([PLANS]);
   });
 });

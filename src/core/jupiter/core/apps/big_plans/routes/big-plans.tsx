@@ -48,6 +48,7 @@ import {
 import { StandardDivider } from "#/core/infra/component/standard-divider";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
+import { passesFilter } from "#/core/infra/section-filters";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
@@ -166,15 +167,10 @@ export default function BigPlans() {
     ),
   ).filter((bp) => {
     const entry = entriesByRefId.get(bp.ref_id);
-    const tagsOk =
-      selectedTagsRefId.length === 0 ||
-      entry?.tags?.some((tag: Tag) => selectedTagsRefId.includes(tag.ref_id));
-    const contactsOk =
-      selectedContactsRefId.length === 0 ||
-      entry?.contacts?.some((contact: Contact) =>
-        selectedContactsRefId.includes(contact.ref_id),
-      );
-    return tagsOk && contactsOk;
+    return (
+      passesFilter(selectedTagsRefId, entry?.tags) &&
+      passesFilter(selectedContactsRefId, entry?.contacts)
+    );
   });
 
   const thisYear = DateTime.local({ zone: topLevelInfo.user.timezone }).startOf(
