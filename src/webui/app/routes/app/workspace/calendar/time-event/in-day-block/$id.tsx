@@ -1,4 +1,5 @@
 import type {
+  ADate,
   BigPlanSummary,
   ChapterSummary,
   GoalSummary,
@@ -10,6 +11,12 @@ import type {
   Contact,
   Tag,
 } from "@jupiter/webapi-client";
+import {
+  delayedInboxTaskDates,
+  inboxTaskStatusForIntent,
+  type InboxTaskDelayIntent,
+  type InboxTaskStatusIntent,
+} from "@jupiter/core/common/sub/inbox_tasks/intents";
 import { DateTime } from "luxon";
 import {
   BigPlanStatus,
@@ -619,24 +626,10 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
       case "todo-task-stop":
       case "todo-task-reactivate":
       case "todo-task-update": {
-        let status = form.todoTaskStatus;
-        if (form.intent === "todo-task-mark-done") {
-          status = InboxTaskStatus.DONE;
-        } else if (form.intent === "todo-task-mark-not-done") {
-          status = InboxTaskStatus.NOT_DONE;
-        } else if (
-          form.intent === "todo-task-start" ||
-          form.intent === "todo-task-restart"
-        ) {
-          status = InboxTaskStatus.IN_PROGRESS;
-        } else if (form.intent === "todo-task-block") {
-          status = InboxTaskStatus.BLOCKED;
-        } else if (
-          form.intent === "todo-task-stop" ||
-          form.intent === "todo-task-reactivate"
-        ) {
-          status = InboxTaskStatus.NOT_STARTED;
-        }
+        const status = inboxTaskStatusForIntent(
+          form.intent.slice("todo-task-".length) as InboxTaskStatusIntent,
+          form.todoTaskStatus,
+        );
 
         await apiClient.todo.todoTaskUpdate({
           ref_id: form.todoTaskRefId,
@@ -709,31 +702,12 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
       case "todo-task-delay-1-day":
       case "todo-task-delay-1-week":
       case "todo-task-delay-1-month": {
-        const today = DateTime.now().startOf("day");
-        const delay =
-          form.intent === "todo-task-delay-1-day"
-            ? { days: 1 }
-            : form.intent === "todo-task-delay-1-week"
-              ? { weeks: 1 }
-              : { months: 1 };
-        const newActionableDate = today.plus(delay);
-
-        let newDueDate: DateTime | undefined;
-        if (form.todoTaskDueDate !== undefined && form.todoTaskDueDate !== "") {
-          const oldDueDate = DateTime.fromISO(form.todoTaskDueDate);
-          if (
-            form.todoTaskActionableDate !== undefined &&
-            form.todoTaskActionableDate !== ""
-          ) {
-            const oldActionableDate = DateTime.fromISO(
-              form.todoTaskActionableDate,
-            );
-            const gapDays = oldDueDate.diff(oldActionableDate, "days").days;
-            newDueDate = newActionableDate.plus({ days: gapDays });
-          } else {
-            newDueDate = newActionableDate;
-          }
-        }
+        const dates = delayedInboxTaskDates(
+          form.intent.slice("todo-task-".length) as InboxTaskDelayIntent,
+          DateTime.now().toISODate() as ADate,
+          form.todoTaskActionableDate || null,
+          form.todoTaskDueDate || null,
+        );
 
         await apiClient.todo.todoTaskUpdate({
           ref_id: form.todoTaskRefId,
@@ -745,16 +719,8 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
           is_key: { should_change: false },
           eisen: { should_change: false },
           difficulty: { should_change: false },
-          actionable_date: {
-            should_change: true,
-            value: newActionableDate.toISODate() ?? undefined,
-          },
-          due_date: {
-            should_change: true,
-            value: newDueDate
-              ? (newDueDate.toISODate() ?? undefined)
-              : undefined,
-          },
+          actionable_date: { should_change: true, value: dates.actionableDate },
+          due_date: { should_change: true, value: dates.dueDate },
           ...noSchedulingParamsUpdateArgs(),
         });
 
@@ -769,28 +735,13 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
       case "inbox-task-stop":
       case "inbox-task-reactivate":
       case "inbox-task-update": {
-        let status = form.inboxTaskStatus;
+        const status = inboxTaskStatusForIntent(
+          form.intent.slice("inbox-task-".length) as InboxTaskStatusIntent,
+          form.inboxTaskStatus,
+        );
         const corePropertyEditable = isInboxTaskCoreFieldEditable(
           form.inboxTaskNamespace,
         );
-
-        if (form.intent === "inbox-task-mark-done") {
-          status = InboxTaskStatus.DONE;
-        } else if (form.intent === "inbox-task-mark-not-done") {
-          status = InboxTaskStatus.NOT_DONE;
-        } else if (
-          form.intent === "inbox-task-start" ||
-          form.intent === "inbox-task-restart"
-        ) {
-          status = InboxTaskStatus.IN_PROGRESS;
-        } else if (form.intent === "inbox-task-block") {
-          status = InboxTaskStatus.BLOCKED;
-        } else if (
-          form.intent === "inbox-task-stop" ||
-          form.intent === "inbox-task-reactivate"
-        ) {
-          status = InboxTaskStatus.NOT_STARTED;
-        }
 
         const result = await apiClient.inboxTasks.inboxTaskUpdate({
           ref_id: form.inboxTaskRefId,
@@ -854,34 +805,12 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
       case "inbox-task-delay-1-day":
       case "inbox-task-delay-1-week":
       case "inbox-task-delay-1-month": {
-        const today = DateTime.now().startOf("day");
-        const delay =
-          form.intent === "inbox-task-delay-1-day"
-            ? { days: 1 }
-            : form.intent === "inbox-task-delay-1-week"
-              ? { weeks: 1 }
-              : { months: 1 };
-        const newActionableDate = today.plus(delay);
-
-        let newDueDate: DateTime | undefined;
-        if (
-          form.inboxTaskDueDate !== undefined &&
-          form.inboxTaskDueDate !== ""
-        ) {
-          const oldDueDate = DateTime.fromISO(form.inboxTaskDueDate);
-          if (
-            form.inboxTaskActionableDate !== undefined &&
-            form.inboxTaskActionableDate !== ""
-          ) {
-            const oldActionableDate = DateTime.fromISO(
-              form.inboxTaskActionableDate,
-            );
-            const gapDays = oldDueDate.diff(oldActionableDate, "days").days;
-            newDueDate = newActionableDate.plus({ days: gapDays });
-          } else {
-            newDueDate = newActionableDate;
-          }
-        }
+        const dates = delayedInboxTaskDates(
+          form.intent.slice("inbox-task-".length) as InboxTaskDelayIntent,
+          DateTime.now().toISODate() as ADate,
+          form.inboxTaskActionableDate || null,
+          form.inboxTaskDueDate || null,
+        );
 
         await apiClient.inboxTasks.inboxTaskUpdate({
           ref_id: form.inboxTaskRefId,
@@ -890,16 +819,8 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
           is_key: { should_change: false },
           eisen: { should_change: false },
           difficulty: { should_change: false },
-          actionable_date: {
-            should_change: true,
-            value: newActionableDate.toISODate() ?? undefined,
-          },
-          due_date: {
-            should_change: true,
-            value: newDueDate
-              ? (newDueDate.toISODate() ?? undefined)
-              : undefined,
-          },
+          actionable_date: { should_change: true, value: dates.actionableDate },
+          due_date: { should_change: true, value: dates.dueDate },
         });
 
         return redirect(calendarLeafReturnLocation(url.searchParams));
@@ -1250,13 +1171,7 @@ export default function TimeEventInDayBlockViewOne() {
           allTags={loaderData.allTags}
           tags={loaderData.todoTaskInfo.tags}
           allContacts={loaderData.allContacts}
-          contacts={
-            (
-              loaderData.todoTaskInfo as {
-                contacts?: Array<Contact>;
-              }
-            ).contacts ?? []
-          }
+          contacts={loaderData.todoTaskInfo.contacts}
           location={loaderData.todoTaskInfo.location ?? null}
           inputsEnabled={inputsEnabled && !loaderData.todoTask.archived}
           entityOwner={loaderData.todoTaskInfo.owner}
