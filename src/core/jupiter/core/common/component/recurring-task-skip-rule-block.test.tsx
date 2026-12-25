@@ -3,7 +3,7 @@ import {
   type RecurringTaskSkipRule,
 } from "@jupiter/webapi-client";
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { RecurringTaskSkipRuleBlock } from "#/core/common/component/recurring-task-skip-rule-block";
 import { renderWithProviders } from "#/core/testing/render";
@@ -143,5 +143,25 @@ describe("RecurringTaskSkipRuleBlock", () => {
 
     expect(await screen.findByRole("button", { name: "Even" })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: "Mon" })).toBeDisabled();
+  });
+
+  it("says each change made, and which were typed", async () => {
+    const onChange = vi.fn();
+    const { user } = renderWithProviders(
+      <RecurringTaskSkipRuleBlock
+        inputsEnabled
+        hideLabel
+        name="skipRule"
+        period={RecurringTaskPeriod.DAILY}
+        onChange={onChange}
+      />,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Every" }));
+    expect(onChange).toHaveBeenLastCalledWith("every 3 0", false);
+    const [n] = screen.getAllByRole("textbox");
+    await user.type(n, "1");
+    expect(onChange).toHaveBeenLastCalledWith("every 31 0", true);
+    expect(screen.queryByText("Skip Rule")).toBeNull();
   });
 });

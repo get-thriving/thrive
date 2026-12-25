@@ -36,10 +36,19 @@ const PATH = "/app/workspace";
 const USER = { ref_id: "ada", verified: true };
 const WORKSPACE = { ref_id: "w" };
 
-function revalidates(nextUrl: string, formAction?: string) {
+function revalidates(
+  nextUrl: string,
+  formAction?: string,
+  form?: Record<string, string>,
+) {
+  const formData = form === undefined ? undefined : new FormData();
+  for (const [key, value] of Object.entries(form ?? {})) {
+    formData!.set(key, value);
+  }
   return page.shouldRevalidate({
     nextUrl: new URL(nextUrl, "http://localhost"),
     formAction,
+    formData,
   } as never);
 }
 
@@ -76,6 +85,7 @@ describe("the workspace", () => {
       user_linked_auth_methods: ["local"],
       user_score_overview: { daily: 1 },
       access: { mode: "full" },
+      sync_pending_count: 2,
     } as never);
     apiClient.tags.tagFind.mockResolvedValue({
       tags: [{ ref_id: "t" }],
@@ -100,6 +110,7 @@ describe("the workspace", () => {
       allTags: [{ ref_id: "t" }],
       allContacts: [{ ref_id: "c" }],
       collaborationCount: 3,
+      syncPendingCount: 2,
     });
     // The progress reporter is off, so its token is not asked for.
     expect(
@@ -124,6 +135,27 @@ describe("the workspace", () => {
   ])("loads again for %s after %s: %s", (nextUrl, formAction, expected) => {
     expect(revalidates(nextUrl, formAction)).toBe(expected);
   });
+
+  const HABIT = "/app/workspace/apps/habits/habits/7";
+  it.each([
+    ["a sync of a habit", HABIT, { intent: "gen" }, true],
+    ["a put back of a habit", HABIT, { intent: "put-back" }, true],
+    [
+      "a habit's row its tasks copy",
+      HABIT,
+      { intent: "row", row: "eisen" },
+      true,
+    ],
+    ["a habit's row they don't", HABIT, { intent: "row", row: "stack" }, false],
+    ["a note on a habit", HABIT, { intent: "create-note" }, false],
+    ["the sync page", "/app/workspace/core/sync", { intent: "sync-all" }, true],
+    ["another post", "/app/workspace/chores/c", { intent: "gen" }, false],
+  ])(
+    "counts what waits to be synced again after %s: %s",
+    (_what, formAction, form, expected) => {
+      expect(revalidates("/app/workspace", formAction, form)).toBe(expected);
+    },
+  );
 });
 
 describe("the workspace, shown", () => {
@@ -158,6 +190,7 @@ describe("the workspace, shown", () => {
       phone?: boolean;
       user?: Parameters<typeof aUser>[0];
       globals?: Parameters<typeof withGlobals>[0];
+      syncPendingCount?: number;
     } = {},
   ) {
     const user = aUser({ name: "Ada" as never, ...options.user });
@@ -177,6 +210,7 @@ describe("the workspace, shown", () => {
         allTags: [],
         allContacts: [],
         collaborationCount: 2,
+        syncPendingCount: options.syncPendingCount ?? 0,
       },
       children: [{ index: true, Component: () => <p>The home page</p> }],
     });
@@ -193,6 +227,16 @@ describe("the workspace, shown", () => {
     expect(document.documentElement.style.getPropertyValue("--vh")).not.toBe(
       "",
     );
+  });
+
+  it("leads to what waits to be synced, when something does", async () => {
+    show({ syncPendingCount: 2 });
+
+    expect(
+      (
+        await screen.findByRole("link", { name: "2 edits to sync" })
+      ).getAttribute("href"),
+    ).toBe("/app/workspace/core/sync");
   });
 
   it("opens the account menu, with the links to the workspace's own pages", async () => {

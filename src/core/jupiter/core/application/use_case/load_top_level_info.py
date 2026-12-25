@@ -7,6 +7,8 @@ from jupiter.core.app import (
     AppPlatform,
     AppShell,
 )
+from jupiter.core.apps.habits.collection import HabitCollection
+from jupiter.core.apps.habits.sub.habit.root import Habit
 from jupiter.core.apps.life_plan.sub.aspects.name import AspectName
 from jupiter.core.apps.schedule.sub.stream.name import ScheduleStreamName
 from jupiter.core.auth.auth_method import UserAuthMethod
@@ -94,6 +96,9 @@ class LoadTopLevelInfoResult(UseCaseResultBase):
     app_platform_hack: AppPlatform | None
     app_distribution_hack: AppDistribution | None
     app_distribution_state_hack: AppDistributionState | None
+    # How many of the workspace's habits were edited and not synced since, so
+    # the top bar can say so (ADR 0029). 0 with no workspace.
+    sync_pending_count: int
 
 
 class LoadTopLevelInfoUseCase(
@@ -116,6 +121,7 @@ class LoadTopLevelInfoUseCase(
             linked_auth_methods: list[UserAuthMethod] = []
             user_avatar_url: ImageUrl | None = None
             access: Access | None = None
+            sync_pending_count = 0
             needs_first_user = await CreateLocalUserService(
                 self._ports, self._global_properties, self._time_provider
             ).needs_first_user(uow)
@@ -156,6 +162,17 @@ class LoadTopLevelInfoUseCase(
                     except WorkspaceNotFoundError:
                         pass
                     else:
+                        if workspace.is_feature_available(WorkspaceFeature.HABITS):
+                            habit_collection = await uow.get_for(
+                                HabitCollection
+                            ).load_by_parent(workspace.ref_id)
+                            habits = await uow.get_for(Habit).find_all_generic(
+                                parent_ref_id=habit_collection.ref_id,
+                                allow_archived=False,
+                            )
+                            sync_pending_count = sum(
+                                1 for habit in habits if habit.is_sync_pending
+                            )
                         if user.is_feature_available(UserFeature.GAMIFICATION):
                             user_score_overview = await ScoreOverviewService().do_it(
                                 uow,
@@ -187,4 +204,5 @@ class LoadTopLevelInfoUseCase(
             app_platform_hack=AppPlatform.DESKTOP_MACOS,
             app_distribution_hack=AppDistribution.WEB,
             app_distribution_state_hack=AppDistributionState.READY,
+            sync_pending_count=sync_pending_count,
         )

@@ -9,9 +9,6 @@ import type {
 } from "@jupiter/webapi-client";
 import {
   NamedEntityTag,
-  Difficulty,
-  Eisen,
-  HabitRepeatsStrategy,
   InboxTaskStatus,
   WorkspaceFeature,
 } from "@jupiter/webapi-client";
@@ -28,10 +25,10 @@ import {
 } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
-import { CheckboxAsString, parseForm, parseParams, parseQuery } from "zodix";
+import { parseForm, parseParams, parseQuery } from "zodix";
 import { DateTime } from "luxon";
 
-import { noErrorNoData } from "#/core/infra/action-result";
+import { noErrorNoData, noErrorSomeData } from "#/core/infra/action-result";
 import { useMarkInboxTask } from "#/core/common/sub/inbox_tasks/use-mark-inbox-task";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import {
@@ -44,7 +41,16 @@ import {
   type InboxTaskParent,
 } from "#/core/common/sub/inbox_tasks/root";
 import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
-import { HabitPropertiesEditor } from "#/core/apps/habits/component/properties-editor";
+import { HabitInlineEditor } from "#/core/apps/habits/component/inline-editor";
+import { HabitSyncChip } from "#/core/apps/habits/component/sync-chip";
+import { HabitSyncSection } from "#/core/apps/habits/component/sync-section";
+import { habitPutBackUpdateArgs } from "#/core/apps/habits/sync-changes";
+import type { HabitRow } from "#/core/apps/habits/inline-rows";
+import {
+  HabitRowFormSchema,
+  SYNCED_HABIT_ROWS,
+  habitRowUpdateArgs,
+} from "#/core/apps/habits/inline-rows";
 import { HabitStreakCalendar } from "#/core/apps/habits/component/streak-calendar";
 import { StreakInactivePeriodStack } from "#/core/apps/habits/sub/streak_inactive_period/component/stack";
 import { InboxTaskStack } from "#/core/common/sub/inbox_tasks/component/stack";
@@ -69,10 +75,6 @@ import {
   handleLoaderApiError,
 } from "#/core/infra/errors.server";
 import { accessStatusAllowsWriterOrAbove } from "#/core/common/sub/access/access-level";
-import {
-  SchedulingParamsFormFields,
-  schedulingParamsUpdateArgs,
-} from "#/core/common/scheduling-params-form";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { basicShouldRevalidate } from "#/core/infra/should-revalidate";
 import { newURLParams } from "#/core/infra/navigation";
@@ -95,30 +97,10 @@ const QuerySchema = z.object({
 
 const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-    aspect: z.string().optional(),
-    chapter: z.string().optional(),
-    goal: z.string().optional(),
-    isKey: CheckboxAsString,
-    eisen: z.nativeEnum(Eisen),
-    difficulty: z.nativeEnum(Difficulty),
-    actionableFromDay: z.string().optional(),
-    actionableFromMonth: z.string().optional(),
-    dueAtDay: z.string().optional(),
-    dueAtMonth: z.string().optional(),
-    skipRule: z.string().optional(),
-    stack: z.string().optional(),
-    repeatsStrategy: z
-      .nativeEnum(HabitRepeatsStrategy)
-      .or(z.literal("none"))
-      .optional(),
-    repeatsInPeriodCount: z.string().optional(),
-    suspended: CheckboxAsString,
-    ...SchedulingParamsFormFields,
+    intent: z.literal("gen"),
   }),
   z.object({
-    intent: z.literal("gen"),
+    intent: z.literal("put-back"),
   }),
   z.object({
     intent: z.literal("create-note"),
@@ -265,123 +247,42 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // One row of the inline editor (ADR 0029): only its fields change, the
+  // habit's tasks are left for a sync, and the page stays where it is.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, HabitRowFormSchema);
+      const result = await apiClient.habits.habitUpdate(
+        habitRowUpdateArgs(id, row),
+      );
+      return noErrorSomeData({ updated_habit: result.updated_habit });
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.habits.habitUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          aspect_ref_id:
-            form.aspect !== undefined
-              ? { should_change: true, value: form.aspect }
-              : { should_change: false },
-          chapter_ref_id:
-            form.aspect !== undefined
-              ? {
-                  should_change: true,
-                  value:
-                    form.chapter !== undefined && form.chapter !== ""
-                      ? form.chapter
-                      : undefined,
-                }
-              : { should_change: false },
-          goal_ref_id:
-            form.aspect !== undefined
-              ? {
-                  should_change: true,
-                  value:
-                    form.goal !== undefined && form.goal !== ""
-                      ? form.goal
-                      : undefined,
-                }
-              : { should_change: false },
-          stack_ref_id: {
-            should_change: true,
-            value:
-              form.stack !== undefined && form.stack !== "" ? form.stack : null,
-          },
-          is_key: {
-            should_change: true,
-            value: form.isKey,
-          },
-          suspended: {
-            should_change: true,
-            value: form.suspended,
-          },
-          eisen: {
-            should_change: true,
-            value: form.eisen,
-          },
-          difficulty: {
-            should_change: true,
-            value: form.difficulty,
-          },
-          actionable_from_day: {
-            should_change: true,
-            value:
-              form.actionableFromDay === undefined ||
-              form.actionableFromDay === ""
-                ? undefined
-                : parseInt(form.actionableFromDay),
-          },
-          actionable_from_month: {
-            should_change: true,
-            value:
-              form.actionableFromMonth === undefined ||
-              form.actionableFromMonth === ""
-                ? undefined
-                : parseInt(form.actionableFromMonth),
-          },
-          due_at_day: {
-            should_change: true,
-            value:
-              form.dueAtDay === undefined || form.dueAtDay === ""
-                ? undefined
-                : parseInt(form.dueAtDay),
-          },
-          due_at_month: {
-            should_change: true,
-            value:
-              form.dueAtMonth === undefined || form.dueAtMonth === ""
-                ? undefined
-                : parseInt(form.dueAtMonth),
-          },
-          skip_rule: {
-            should_change: true,
-            value:
-              form.skipRule === undefined || form.skipRule === ""
-                ? undefined
-                : form.skipRule,
-          },
-          repeats_strategy: {
-            should_change: true,
-            value:
-              form.repeatsStrategy !== undefined &&
-              form.repeatsStrategy !== "none"
-                ? form.repeatsStrategy
-                : undefined,
-          },
-          repeats_in_period_count: {
-            should_change: true,
-            value: form.repeatsInPeriodCount
-              ? parseInt(form.repeatsInPeriodCount)
-              : undefined,
-          },
-          ...schedulingParamsUpdateArgs(form),
-        });
-
-        return redirect(`/app/workspace/apps/habits/habits`);
-      }
-
       case "gen": {
         await apiClient.habits.habitRegen({
           ref_id: id,
         });
+
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
+      }
+
+      case "put-back": {
+        // What the habit's tasks were made from: it is in sync once more.
+        const { habit } = await apiClient.habits.habitLoad({
+          ref_id: id,
+          allow_archived: false,
+        });
+        await apiClient.habits.habitUpdate(habitPutBackUpdateArgs(habit));
 
         // Stays on the page: the layout in its URL is left as it is.
         return noErrorNoData();
@@ -445,7 +346,18 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 }
 
-export const shouldRevalidate: ShouldRevalidateFunction = basicShouldRevalidate;
+// A row of the inline editor already shows what it saved. One the habit's
+// tasks don't copy is not loaded again after (ADR 0029). One they do is, so
+// the Sync section can say the habit is waiting to be synced.
+export const shouldRevalidate: ShouldRevalidateFunction = (args) => {
+  if (args.formData?.get("intent") === "row") {
+    const row = args.formData.get("row") as HabitRow | null;
+    if (row === null || !SYNCED_HABIT_ROWS.has(row)) {
+      return false;
+    }
+  }
+  return basicShouldRevalidate(args);
+};
 
 export default function Habit() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
@@ -510,11 +422,12 @@ export default function Habit() {
       accessable
       accessOwner={loaderData.owner}
       accessStatus={loaderData.accessStatus}
+      actions={<HabitSyncChip habit={loaderData.habit} />}
     >
       <NestingAwareBlock>
         <GlobalError actionResult={actionData} />
-        <HabitPropertiesEditor
-          title="Properties"
+        <HabitInlineEditor
+          action={`/app/workspace/apps/habits/habits/${loaderData.habit.ref_id}`}
           topLevelInfo={topLevelInfo}
           lifePlan={loaderData.lifePlan}
           allAspects={loaderData.allAspects ?? []}
@@ -533,11 +446,12 @@ export default function Habit() {
           aspect={loaderData.aspect}
           chapter={loaderData.chapter}
           goal={loaderData.goal}
-          actionData={
-            actionData?.theType === "some-error-no-data"
-              ? actionData
-              : undefined
-          }
+        />
+
+        <HabitSyncSection
+          topLevelInfo={topLevelInfo}
+          inputsEnabled={inputsEnabled}
+          habit={loaderData.habit}
         />
 
         <StrataSection

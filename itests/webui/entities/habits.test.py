@@ -55,10 +55,11 @@ from jupiter_webapi_client.models.workspace_feature import WorkspaceFeature
 from jupiter_webapi_client.models.workspace_set_feature_args import (
     WorkspaceSetFeatureArgs,
 )
-from playwright.sync_api import Page, ViewportSize, expect
+from playwright.sync_api import Locator, Page, ViewportSize, expect
 
 from itests.helpers import (
     click_entity_archive,
+    edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
     get_parsed_from_response,
     open_leaf_publish_panel,
@@ -291,7 +292,7 @@ def test_webui_habit_acl_reader_can_read_but_not_update_or_archive(
 
     expect(page.locator('input[name="name"]')).to_have_value("Reader ACL Habit")
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='habit-update']")).to_be_disabled()
+    expect(page.locator("button[id='habit-sync-now']")).to_be_disabled()
     expect_entity_archive_disabled(page, "leaf")
 
 
@@ -310,10 +311,12 @@ def test_webui_habit_acl_writer_can_read_and_update(
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Writer Update Habit")
 
-    page.locator('input[name="name"]').fill("Writer Updated Habit")
-    page.locator("button[id='habit-update']").click()
+    def rename(row: Locator) -> None:
+        row.locator('input[name="name"]').fill("Writer Updated Habit")
+        row.locator('input[name="name"]').press("Enter")
 
-    page.wait_for_url("/app/workspace/apps/habits/habits")
+    # There is no Save: the row saves as it changes, and the page stays.
+    edit_inline_row_and_wait_for_save(page, "name", rename)
     page.goto(f"/app/workspace/apps/habits/habits/{habit.ref_id}")
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Writer Updated Habit")
@@ -341,7 +344,7 @@ def test_webui_habit_acl_writer_can_read_and_archive(
     page.wait_for_selector("#leaf-panel")
 
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='habit-update']")).to_be_disabled()
+    expect(page.locator("button[id='habit-sync-now']")).to_be_disabled()
 
 
 def test_webui_habit_acl_z_denied_without_grant(
@@ -718,11 +721,42 @@ def test_webui_habit_action_that_stays_keeps_the_layout(
     wait_for_hydration(page)
     expect(page.locator("#habit-streak-body")).to_have_attribute("hidden", "")
 
-    # Regenerating tasks does not leave the page, so the layout in its URL is
+    # Syncing its tasks does not leave the page, so the layout in its URL is
     # left as it was.
-    page.get_by_role("button", name="Gen", exact=True).click()
+    page.get_by_role("button", name="Sync now", exact=True).click()
     expect(page).to_have_url(re.compile(r"habit%5Bcollapsed%5D=habit-streak"))
     expect(page.locator("#habit-streak-body")).to_have_attribute("hidden", "")
+
+
+def test_webui_habit_edit_waits_for_a_sync(page: Page, create_habit) -> None:
+    habit = create_habit(
+        "Sync Habit",
+        RecurringTaskPeriod.DAILY,
+        False,
+        Eisen.REGULAR,
+        Difficulty.MEDIUM,
+    )
+    page.goto(f"/app/workspace/apps/habits/habits/{habit.ref_id}")
+    expect(page.locator("#habit-sync")).to_contain_text("in sync")
+
+    def rename(row: Locator) -> None:
+        row.locator('input[name="name"]').fill("Sync Habit Renamed")
+        row.locator('input[name="name"]').press("Enter")
+
+    # An edit its tasks copy waits for a sync (ADR 0029), and says what it
+    # would change, on the page and in the top bar.
+    edit_inline_row_and_wait_for_save(page, "name", rename)
+    sync = page.locator("#habit-sync")
+    expect(sync).to_contain_text("waiting since")
+    expect(page.locator("[data-sync-change='Name']")).to_have_text(
+        "Name: Sync Habit → Sync Habit Renamed"
+    )
+    expect(page.locator(f"[data-habit-sync-pending='{habit.ref_id}']")).to_be_visible()
+    expect(page.locator("#sync-link")).to_be_visible()
+
+    page.get_by_role("button", name="Sync now", exact=True).click()
+    expect(sync).to_contain_text("in sync")
+    expect(page.locator(f"[data-habit-sync-pending='{habit.ref_id}']")).to_have_count(0)
 
 
 def test_webui_habit_escape_leaves_a_field_for_its_section(

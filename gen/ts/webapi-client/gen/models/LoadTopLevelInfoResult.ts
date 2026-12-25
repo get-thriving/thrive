@@ -49,5 +49,6 @@ export type LoadTopLevelInfoResult = {
     app_platform_hack?: (AppPlatform | null);
     app_distribution_hack?: (AppDistribution | null);
     app_distribution_state_hack?: (AppDistributionState | null);
+    sync_pending_count: number;
 };
 

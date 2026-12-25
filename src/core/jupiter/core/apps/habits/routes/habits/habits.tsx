@@ -40,6 +40,7 @@ import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import { DifficultyTag } from "#/core/common/component/difficulty-tag";
 import { EisenTag } from "#/core/common/component/eisen-tag";
 import { EntityNameComponent } from "#/core/common/component/entity-name";
+import { HabitSyncChip } from "#/core/apps/habits/component/sync-chip";
 import { EntityNoNothingCard } from "#/core/infra/component/entity-no-nothing-card";
 import { EntityCard, EntityLink } from "#/core/infra/component/entity-card";
 import { EntityStack } from "#/core/infra/component/entity-stack";
@@ -610,6 +611,7 @@ function HabitRow(props: HabitRowProps) {
           ) &&
           entry.goal && <GoalTag goal={entry.goal as Goal} />}
         <IsSuspendedTag isSuspended={habit.suspended} />
+        <HabitSyncChip habit={habit} />
         {props.showPeriodTag && <PeriodTag period={habit.gen_params.period} />}
         {props.showStackTag !== false && entry.stack && (
           <HabitStackTag habitStack={entry.stack} />

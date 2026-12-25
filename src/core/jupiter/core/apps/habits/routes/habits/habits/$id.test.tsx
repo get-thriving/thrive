@@ -7,15 +7,14 @@ import type {
   HabitStreakInactivePeriod,
 } from "@jupiter/webapi-client";
 import {
-  Difficulty,
   Eisen,
-  HabitRepeatsStrategy,
   InboxTaskStatus,
   WorkspaceFeature,
 } from "@jupiter/webapi-client";
 
 import { apiClient } from "#/core/testing/fake-api-client";
-import { loaderArgs } from "#/core/testing/route-args";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import {
@@ -25,6 +24,7 @@ import {
   withSummaries,
 } from "#/core/testing/route-cases";
 import { aHabit, aHabitTask } from "#/core/apps/habits/testing/habit";
+import { habitPutBackUpdateArgs } from "#/core/apps/habits/sync-changes";
 import { aLifePlan, anAspect } from "#/core/apps/life_plan/testing/life-plan";
 import { anAccessStatus } from "#/core/common/sub/access/testing/access-status";
 import { aNote } from "#/core/common/sub/notes/testing/note";
@@ -56,13 +56,6 @@ function withHabit(closed: WorkspaceFeature[], stack: unknown = null) {
     time_event_blocks: [],
   } as never);
 }
-
-const FIELDS = {
-  intent: "update",
-  name: "Run",
-  eisen: Eisen.REGULAR,
-  difficulty: Difficulty.EASY,
-};
 
 describe("the habit page's loader", () => {
   it("loads the habit, the page of its tasks and its time plan activities", async () => {
@@ -142,58 +135,61 @@ describe("the habit page's loader", () => {
 });
 
 describe("the habit page's action", () => {
-  it("saves the habit, the blanks left unset", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { ...FIELDS, actionableFromDay: "", dueAtDay: "3", stack: "" },
-      calls: "habits.habitUpdate",
-      with: expect.objectContaining({
-        ref_id: "1",
-        name: { should_change: true, value: "Run" },
-        aspect_ref_id: { should_change: false },
-        stack_ref_id: { should_change: true, value: null },
-        actionable_from_day: { should_change: true, value: undefined },
-        due_at_day: { should_change: true, value: 3 },
-        suspended: { should_change: true, value: false },
-        skip_rule: { should_change: true, value: undefined },
-        repeats_strategy: { should_change: true, value: undefined },
-        repeats_in_period_count: { should_change: true, value: undefined },
-      }),
-      to: CHORES,
+  it("saves one row, changing only its fields, and stays on the habit", async () => {
+    apiClient.habits.habitUpdate.mockResolvedValue({
+      updated_habit: { ref_id: "1" },
+    } as never);
+
+    const result = await page.action(
+      actionArgs(
+        PATH,
+        { intent: "row", row: "eisen", eisen: Eisen.URGENT },
+        PARAMS,
+      ),
+    );
+
+    expect(apiClient.habits.habitUpdate.mock.lastCall![0]).toMatchObject({
+      ref_id: "1",
+      eisen: { should_change: true, value: Eisen.URGENT },
+      name: { should_change: false },
+      skip_rule: { should_change: false },
+      suspended: { should_change: false },
+    });
+    expect(result).toEqual({
+      theType: "no-error-some-data",
+      data: { updated_habit: { ref_id: "1" } },
     });
   });
 
-  it("files the habit under its aspect and stack, with its dates", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: {
-        ...FIELDS,
-        aspect: "2",
-        goal: "10",
-        stack: "s1",
-        skipRule: "even",
-        repeatsStrategy: HabitRepeatsStrategy.SPREAD_OUT_NO_OVERLAP,
-        repeatsInPeriodCount: "3",
-        suspended: "on",
-      },
-      calls: "habits.habitUpdate",
-      with: expect.objectContaining({
-        aspect_ref_id: { should_change: true, value: "2" },
-        chapter_ref_id: { should_change: true, value: undefined },
-        goal_ref_id: { should_change: true, value: "10" },
-        stack_ref_id: { should_change: true, value: "s1" },
-        skip_rule: { should_change: true, value: "even" },
-        repeats_strategy: {
-          should_change: true,
-          value: HabitRepeatsStrategy.SPREAD_OUT_NO_OVERLAP,
-        },
-        repeats_in_period_count: { should_change: true, value: 3 },
-        suspended: { should_change: true, value: true },
-      }),
-      to: CHORES,
+  it("puts the habit back as its tasks have it, and stays on it", async () => {
+    const habit = aHabit("1", "Run");
+    apiClient.habits.habitLoad.mockResolvedValue({ habit } as never);
+    apiClient.habits.habitUpdate.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "put-back" }, PARAMS),
+    );
+
+    expect(apiClient.habits.habitLoad).toHaveBeenCalledWith({
+      ref_id: "1",
+      allow_archived: false,
     });
+    expect(apiClient.habits.habitUpdate).toHaveBeenCalledWith(
+      habitPutBackUpdateArgs(habit),
+    );
+    expect(result).toMatchObject({ theType: "no-error-no-data" });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.habits.habitUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("name", "Too long")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "name", name: "x" }, PARAMS),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it.each([
@@ -230,6 +226,39 @@ describe("the habit page's action", () => {
       });
     },
   );
+});
+
+describe("the habit page's revalidation", () => {
+  const after = (form: Record<string, string>) => {
+    const formData = new FormData();
+    for (const [key, value] of Object.entries(form)) {
+      formData.set(key, value);
+    }
+    const url = new URL(PATH, "http://localhost");
+    return page.shouldRevalidate!({
+      currentUrl: url,
+      nextUrl: url,
+      currentParams: {},
+      nextParams: {},
+      formMethod: "POST",
+      formAction: PATH,
+      formData,
+      defaultShouldRevalidate: true,
+    } as never);
+  };
+
+  it("loads the habit again after a row its tasks copy, for the Sync section", () => {
+    expect(after({ intent: "row", row: "eisen", eisen: "urgent" })).toBe(true);
+  });
+
+  it("does not after one they don't, as the row shows it", () => {
+    expect(after({ intent: "row", row: "stack", stack: "" })).toBe(false);
+    expect(after({ intent: "row" })).toBe(false);
+  });
+
+  it("loads it again after anything else", () => {
+    expect(after({ intent: "create-note" })).toBe(true);
+  });
 });
 
 describe("the habit page, shown", () => {

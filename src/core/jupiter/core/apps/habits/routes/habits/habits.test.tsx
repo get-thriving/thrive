@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ADate, EntityId } from "@jupiter/webapi-client";
+import type { ADate, EntityId, Timestamp } from "@jupiter/webapi-client";
 import { InboxTaskStatus, RecurringTaskPeriod } from "@jupiter/webapi-client";
 
 import { apiClient } from "#/core/testing/fake-api-client";
@@ -125,7 +125,9 @@ describe("the habits page, shown", () => {
     goal_ref_id: "g1" as EntityId,
     is_key: true,
   });
-  const READ = aHabitOf("h2", "Read", RecurringTaskPeriod.WEEKLY);
+  const READ = aHabitOf("h2", "Read", RecurringTaskPeriod.WEEKLY, {
+    sync_pending_since: "2026-06-14T09:00:00Z" as Timestamp,
+  });
   const JOURNAL = aHabitOf("h3", "Journal", RecurringTaskPeriod.MONTHLY);
 
   const ENTRIES = [
@@ -219,6 +221,17 @@ describe("the habits page, shown", () => {
     ).toBe("/app/workspace/apps/habits/stacks/s");
     expect(screen.getByText("From @Grace")).toBeTruthy();
     expect(screen.getByText("Task 7")).toBeTruthy();
+  });
+
+  it("marks the habits edited since their tasks were made", async () => {
+    show();
+
+    await screen.findByText("🎯 Run far");
+    expect(
+      [...document.querySelectorAll("[data-habit-sync-pending]")].map((chip) =>
+        chip.getAttribute("data-habit-sync-pending"),
+      ),
+    ).toEqual(["h2"]);
   });
 
   it("shows the goals and aspects with no habits too, when asked", async () => {

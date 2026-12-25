@@ -43,6 +43,9 @@ import {
   isUserFeatureAvailable,
 } from "@jupiter/core/users/root";
 import { CollaborationLink } from "@jupiter/core/infra/component/collaboration-link";
+import { SyncLink } from "@jupiter/core/infra/component/sync-link";
+import { SYNCED_HABIT_ROWS } from "@jupiter/core/apps/habits/inline-rows";
+import type { HabitRow } from "@jupiter/core/apps/habits/inline-rows";
 import { CommunityLink } from "@jupiter/core/infra/component/community-link";
 import { DocsHelp } from "@jupiter/core/infra/component/docs-help";
 import {
@@ -138,14 +141,19 @@ export async function loader({ request }: LoaderFunctionArgs) {
     collaborationCount:
       summariesResponse.access_invites.length +
       summariesResponse.access_requests.length,
+    syncPendingCount: response.sync_pending_count,
   };
 }
 
 export const shouldRevalidate: ShouldRevalidateFunction = ({
   nextUrl,
   formAction,
+  formData,
 }) => {
   if (nextUrl.searchParams.has("invalidateTopLevel")) {
+    return true;
+  }
+  if (changesWhatWaitsToSync(formAction, formData)) {
     return true;
   }
   // Refresh the collaboration badge after invite/request actions.
@@ -155,6 +163,33 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({
     false
   );
 };
+
+/**
+ * Whether a post can change how many edits wait to be synced, the count in the
+ * top bar (ADR 0029): a sync, a put back, or a save of a habit's row that its
+ * tasks copy. The rest leave the shell as it is.
+ */
+function changesWhatWaitsToSync(
+  formAction: string | undefined,
+  formData: FormData | undefined,
+): boolean {
+  if (formAction === undefined || formData === undefined) {
+    return false;
+  }
+  if (formAction.includes("/core/sync")) {
+    return true;
+  }
+  if (!formAction.includes("/apps/habits/habits/")) {
+    return false;
+  }
+  const intent = formData.get("intent");
+  if (intent === "gen" || intent === "put-back") {
+    return true;
+  }
+  return (
+    intent === "row" && SYNCED_HABIT_ROWS.has(formData.get("row") as HabitRow)
+  );
+}
 
 // @secureFn
 export default function Workspace() {
@@ -298,6 +333,8 @@ export default function Workspace() {
               {/* On a phone these three are in the account menu instead. */}
               {!strataPhone && (
                 <>
+                  <SyncLink count={loaderData.syncPendingCount} />
+
                   <CollaborationLink count={loaderData.collaborationCount} />
 
                   <CommunityLink />

@@ -5,12 +5,15 @@ from jupiter.core.application.use_case.load_top_level_info import (
     LoadTopLevelInfoResult,
     LoadTopLevelInfoUseCase,
 )
+from jupiter.core.apps.habits.sub.habit.name import HabitName
+from jupiter.core.apps.habits.sub.habit.root import Habit
+from jupiter.core.apps.habits.testing.builders import a_habit, update_habit
 from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.auth.auth_method import UserAuthMethod
 from jupiter.core.auth.testing.builders import link_google
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.env import Env
-from jupiter.core.features import UserFeature
+from jupiter.core.features import UserFeature, WorkspaceFeature
 from jupiter.core.hosting import Hosting
 from jupiter.core.testing.world import AS_GUEST, AsGuest, World
 from jupiter.core.users.use_case.change_feature_flags import (
@@ -19,6 +22,10 @@ from jupiter.core.users.use_case.change_feature_flags import (
 )
 from jupiter.core.workspaces.name import WorkspaceName
 from jupiter.core.workspaces.root import Workspace
+from jupiter.core.workspaces.use_case.change_feature_flags import (
+    WorkspaceChangeFeatureFlagsArgs,
+    WorkspaceChangeFeatureFlagsUseCase,
+)
 from jupiter.framework.base.entity_id import EntityId
 
 
@@ -109,3 +116,22 @@ async def test_a_user_whose_workspace_is_archived_gets_none(world: World) -> Non
 
     assert result.user is not None
     assert result.workspace is None
+
+
+async def test_it_counts_the_habits_waiting_to_be_synced(world: World) -> None:
+    """Those edited since their tasks were made; none without habits on."""
+    edited = await a_habit(world, "Run")
+    await a_habit(world, "Read")
+    async with world.uow() as uow:
+        await uow.get_for(Habit).save(update_habit(edited, name=HabitName("Run far")))
+
+    pending = await _load(world)
+    await world.execute(
+        WorkspaceChangeFeatureFlagsUseCase,
+        WorkspaceChangeFeatureFlagsArgs(feature_flags={WorkspaceFeature.CHORES}),
+    )
+    without_habits = await _load(world)
+
+    assert pending.sync_pending_count == 1
+    assert without_habits.sync_pending_count == 0
+    assert (await _load(world, AS_GUEST)).sync_pending_count == 0
