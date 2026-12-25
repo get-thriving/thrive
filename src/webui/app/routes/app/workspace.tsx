@@ -312,6 +312,9 @@ export default function Workspace() {
 
               <IconButton
                 id="account-menu"
+                aria-label="Account menu"
+                aria-haspopup="menu"
+                aria-expanded={accountMenuOpen}
                 onClick={handleAccountMenuClick}
                 size="large"
                 color="inherit"
