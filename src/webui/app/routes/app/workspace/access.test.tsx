@@ -3,8 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { renderWithProviders } from "@jupiter/core/testing/render";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import { itExplainsLoadErrors } from "@jupiter/core/testing/route-page";
+import { OAuthGrantStatus } from "@jupiter/webapi-client";
 
-import Access, { loader } from "~/routes/app/workspace/access";
+import * as page from "~/routes/app/workspace/access";
 import {
   ServicePropertiesContext,
   type ServicePropertiesClient,
@@ -27,7 +29,7 @@ describe("the access page", () => {
       api_keys: [{ ref_id: "a" }],
     } as never);
 
-    expect(await loader(loaderArgs("/app/workspace/access"))).toEqual({
+    expect(await page.loader(loaderArgs("/app/workspace/access"))).toEqual({
       oauthGrants: [{ ref_id: "g" }],
       mcpKeys: [{ ref_id: "m" }],
       apiKeys: [{ ref_id: "a" }],
@@ -55,7 +57,7 @@ function renderAccess(data: {
   } as ServicePropertiesClient;
   return renderWithProviders(
     <ServicePropertiesContext.Provider value={serviceProperties}>
-      <Access />
+      <page.default />
     </ServicePropertiesContext.Provider>,
     {
       path: "/app/workspace/access",
@@ -86,10 +88,36 @@ describe("the access page", () => {
     ).toBeTruthy();
   });
 
+  it("lists the apps let in and the API keys", async () => {
+    renderAccess({
+      oauthGrants: [
+        {
+          ref_id: "g",
+          client_id: "claude-desktop",
+          status: OAuthGrantStatus.ACTIVE,
+          created_time: "2026-06-01T09:00:00Z",
+        },
+      ],
+      apiKeys: [{ ref_id: "a", name: "Script", last_four_digits: "9876" }],
+    });
+
+    const app = (await screen.findByText("claude-desktop")).closest("a");
+    expect(app?.getAttribute("href")).toBe(
+      "/app/workspace/access/connected-apps/g",
+    );
+    const key = screen.getByText("Script").closest("a");
+    expect(key?.getAttribute("href")).toBe("/app/workspace/access/api-keys/a");
+  });
+
   it("links the API docs of this instance", async () => {
     renderAccess({});
 
     const docs = await screen.findByRole("link", { name: "API Documentation" });
     expect(docs.getAttribute("href")).toBe("https://api.example/redoc");
   });
+});
+
+itExplainsLoadErrors(page, {
+  path: "/app/workspace/access",
+  error: "There was an error loading your access! Please try again!",
 });

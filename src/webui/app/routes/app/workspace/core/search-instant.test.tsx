@@ -32,7 +32,7 @@ describe("searching the workspace as one types", () => {
       filterEntityTags: `${NamedEntityTag.DOC},${NamedEntityTag.CHORE}`,
       filterTagRefIds: " t1, ,t2 ",
       filterContactRefIds: "c1",
-      filterLocationRefIds: "",
+      filterLocationRefIds: "l1, l2",
       filterCreatedTimeAfter: "2026-01-01",
       filterArchivedTimeBefore: "",
     });
@@ -47,7 +47,7 @@ describe("searching the workspace as one types", () => {
       filter_entity_tags: [NamedEntityTag.DOC, NamedEntityTag.CHORE],
       filter_tag_ref_ids: ["t1", "t2"],
       filter_contact_ref_ids: ["c1"],
-      filter_location_ref_ids: undefined,
+      filter_location_ref_ids: ["l1", "l2"],
       filter_created_time_after: "2026-01-01",
       filter_created_time_before: undefined,
       filter_last_modified_time_after: undefined,

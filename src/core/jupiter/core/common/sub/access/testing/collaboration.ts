@@ -2,6 +2,7 @@
 // Bob shares the habit "Walk" with the current user, as a writer.
 import {
   AccessLevel,
+  type CollaborationEntry,
   type CollaborationInviteEntry,
   type CollaborationRequestEntry,
   NamedEntityTag,
@@ -32,4 +33,16 @@ export function aRequest(refId = "50"): CollaborationRequestEntry {
     },
     subject: BOB,
   } as unknown as CollaborationRequestEntry;
+}
+
+export function aGrant(refId = "60"): CollaborationEntry {
+  return {
+    entity: WALK,
+    access_grant: {
+      ref_id: refId,
+      access_level: AccessLevel.WRITER,
+      last_modified_time: "2026-06-12T00:00:00Z",
+    },
+    subject: BOB,
+  } as unknown as CollaborationEntry;
 }
