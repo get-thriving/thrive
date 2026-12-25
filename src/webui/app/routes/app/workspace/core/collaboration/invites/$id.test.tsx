@@ -1,10 +1,6 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import {
-  AccessLevel,
-  AccessRequestStatus,
-  NamedEntityTag,
-} from "@jupiter/webapi-client";
+import { AccessLevel, NamedEntityTag } from "@jupiter/webapi-client";
 import {
   makeApiError,
   validationErrorBody,
