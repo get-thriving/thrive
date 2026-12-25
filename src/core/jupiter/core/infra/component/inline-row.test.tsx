@@ -103,3 +103,33 @@ describe("InlineRowField", () => {
     expect(row.revert).toHaveBeenCalled();
   });
 });
+
+describe("InlineRowField, compact", () => {
+  function showCompact(row: InlineRow<string>) {
+    return renderWithProviders(
+      <InlineRowField id="key" label="Key" row={row} compact>
+        <button type="button">Toggle</button>
+      </InlineRowField>,
+    );
+  }
+
+  it("is only its control, named by its label, saying its state", async () => {
+    showCompact(aRow("saved", { canUndo: true, savedCount: 1 }));
+
+    const theGroup = await screen.findByRole("group", { name: "Key" });
+    expect(theGroup.dataset.inlineRow).toBe("key");
+    expect(theGroup.dataset.inlineState).toBe("saved");
+    expect(theGroup.dataset.inlineSavedCount).toBe("1");
+    expect(screen.queryByText("Key")).toBeNull();
+    expect(screen.queryByText("✓ Saved")).toBeNull();
+    expect(screen.queryByRole("button", { name: "↺ Undo" })).toBeNull();
+  });
+
+  it("still says when a change was not saved", async () => {
+    showCompact(aRow("failed", { message: "Try again" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Not saved. Try again",
+    );
+  });
+});

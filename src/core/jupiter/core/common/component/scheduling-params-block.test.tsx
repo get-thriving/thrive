@@ -2,6 +2,7 @@ import {
   Difficulty,
   Schedulability,
   type SchedulingParams,
+  WorkspaceFeature,
 } from "@jupiter/webapi-client";
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -9,12 +10,64 @@ import { describe, expect, it, vi } from "vitest";
 import { SchedulingParamsBlock } from "#/core/common/component/scheduling-params-block";
 import { aFieldError } from "#/core/infra/action-result";
 import { renderWithProviders } from "#/core/testing/render";
+import { aWorkspace } from "#/core/workspaces/testing/workspace";
 
 function input(name: string): HTMLInputElement | null {
   return document.querySelector<HTMLInputElement>(`input[name='${name}']`);
 }
 
 describe("SchedulingParamsBlock", () => {
+  it("shows nothing without the calendar, but keeps posting what is stored", async () => {
+    renderWithProviders(
+      <SchedulingParamsBlock
+        inputsEnabled
+        schedulingParams={{
+          schedulability: Schedulability.SCHEDULABLE,
+          event_duration_mins: 45,
+          event_count: 2,
+        }}
+      />,
+      {
+        topLevelInfo: { workspace: aWorkspace([WorkspaceFeature.SCHEDULE]) },
+      },
+    );
+
+    await vi.waitFor(() => expect(input("schedulability")).not.toBeNull());
+    expect(screen.queryByRole("button", { name: "Schedulable" })).toBeNull();
+    expect(input("schedulability")!.value).toBe(Schedulability.SCHEDULABLE);
+    expect(input("schedulingEventDurationMins")!.value).toBe("45");
+    expect(input("schedulingEventCount")!.value).toBe("2");
+  });
+
+  it("posts only that it is not schedulable, without the calendar", async () => {
+    renderWithProviders(
+      <SchedulingParamsBlock
+        inputsEnabled
+        schedulingParams={{
+          schedulability: Schedulability.NOT_SCHEDULABLE,
+          event_duration_mins: null,
+          event_count: null,
+        }}
+      />,
+      {
+        topLevelInfo: { workspace: aWorkspace([WorkspaceFeature.SCHEDULE]) },
+      },
+    );
+
+    await vi.waitFor(() => expect(input("schedulability")).not.toBeNull());
+    expect(input("schedulability")!.value).toBe(Schedulability.NOT_SCHEDULABLE);
+    expect(input("schedulingEventCount")).toBeNull();
+  });
+
+  it("leaves out its own label for a row that names it", async () => {
+    renderWithProviders(<SchedulingParamsBlock inputsEnabled hideLabel />);
+
+    expect(
+      await screen.findByRole("group", { name: "Scheduling" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Scheduling")).toBeNull();
+  });
+
   it("is schedulable by default, for as long as the difficulty says, once", async () => {
     renderWithProviders(
       <SchedulingParamsBlock inputsEnabled difficulty={Difficulty.HARD} />,

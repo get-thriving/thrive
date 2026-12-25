@@ -76,10 +76,14 @@ describe("TodoTaskInlineEditor", () => {
       "Write the report",
     );
     expect(
-      within(row("status")).getByRole("button", { name: "Not Started" }),
-    ).toHaveAttribute("aria-pressed", "true");
+      within(row("status")).getByText("Status · Not Started"),
+    ).toBeTruthy();
+    expect(
+      within(row("status"))
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Mark Done", "Mark Not Done", "Start", "Block"]);
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Mark Done" })).toBeNull();
   });
 
   it("saves a priority picked, as its row alone", async () => {
@@ -101,11 +105,11 @@ describe("TodoTaskInlineEditor", () => {
     expect(posts.all).toHaveLength(1);
   });
 
-  it("marks it done from the status row", async () => {
+  it("marks it done from the status row, then offers to reactivate it", async () => {
     const { user, posts } = show();
 
     await user.click(
-      within(row("status")).getByRole("button", { name: "Done" }),
+      within(row("status")).getByRole("button", { name: "Mark Done" }),
     );
 
     await expect
@@ -115,6 +119,57 @@ describe("TodoTaskInlineEditor", () => {
         row: "status",
         status: InboxTaskStatus.DONE,
       });
+    expect(within(row("status")).getByText("Status · Done")).toBeTruthy();
+    expect(
+      within(row("status")).getByRole("button", { name: "Reactivate" }),
+    ).toBeTruthy();
+  });
+
+  it("starts it, and blocks it once started", async () => {
+    const { user, posts } = show();
+
+    await user.click(
+      within(row("status")).getByRole("button", { name: "Start" }),
+    );
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ row: "status", status: InboxTaskStatus.IN_PROGRESS });
+    await expect
+      .poll(() => row("status").getAttribute("data-inline-state"))
+      .toBe("saved");
+
+    await user.click(
+      within(row("status")).getByRole("button", { name: "Block" }),
+    );
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ row: "status", status: InboxTaskStatus.BLOCKED });
+  });
+
+  it("keeps the key toggle next to the name, saving it on its own", async () => {
+    const { user, posts } = show();
+
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    const keyRow = screen.getByRole("group", { name: "Key" });
+    expect(row("name").contains(keyRow)).toBe(true);
+    expect(row("name").contains(name)).toBe(true);
+
+    await user.click(within(keyRow).getByRole("button", { name: "Key" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({ intent: "row", row: "key", isKey: "true" });
+  });
+
+  it("leaves out the calendar row without the calendar", async () => {
+    show({
+      topLevelInfo: makeTopLevelInfo({
+        workspace: aWorkspace([WorkspaceFeature.SCHEDULE]),
+      }),
+    });
+
+    await screen.findByRole("textbox", { name: "Name" });
+    expect(row("calendar")).toBeNull();
   });
 
   it("saves the name once it is typed, not on every key", async () => {
@@ -286,7 +341,7 @@ describe("TodoTaskInlineEditor", () => {
 
     expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
     expect(
-      within(row("status")).getByRole("button", { name: "Done" }),
+      within(row("status")).getByRole("button", { name: "Mark Done" }),
     ).toBeDisabled();
   });
 

@@ -56,6 +56,9 @@ function sameValue<V>(a: V, b: V): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** How long Undo is offered after a save. */
+export const UNDO_FOR_MS = 5000;
+
 /**
  * One row of an inline editor: the fields that save together, as one update
  * of only those fields.
@@ -203,6 +206,18 @@ export function useInlineRow<V>(options: InlineRowOptions<V>): InlineRow<V> {
     }
   }, [savedNow]);
 
+  // Undo is for the change just made: it is offered for a few seconds after
+  // each save, then goes.
+  const [undoOpen, setUndoOpen] = useState(false);
+  useEffect(() => {
+    if (savedCount === 0) {
+      return;
+    }
+    setUndoOpen(true);
+    const undoTimer = setTimeout(() => setUndoOpen(false), UNDO_FOR_MS);
+    return () => clearTimeout(undoTimer);
+  }, [savedCount]);
+
   let state: InlineRowState = "idle";
   if (held !== null) {
     state = "held";
@@ -220,7 +235,8 @@ export function useInlineRow<V>(options: InlineRowOptions<V>): InlineRow<V> {
     message: held ?? refusedMessage,
     edit,
     commit,
-    canUndo: undoTo !== null && state !== "saving" && state !== "failed",
+    canUndo:
+      undoOpen && undoTo !== null && state !== "saving" && state !== "failed",
     undo,
     retry,
     revert,

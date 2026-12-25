@@ -221,7 +221,7 @@ def test_webui_todo_update(page: Page, create_todo) -> None:
     edit_inline_row_and_wait_for_save(
         page,
         "status",
-        lambda row: row.get_by_role("button", name="In Progress").click(),
+        lambda row: row.get_by_role("button", name="Start").click(),
     )
     assert page.url.endswith(f"/app/workspace/apps/todos/{todo.ref_id}")
     # The list beside it shows the new name too.
@@ -230,9 +230,10 @@ def test_webui_todo_update(page: Page, create_todo) -> None:
     page.reload()
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Updated Todo Name")
+    expect(inline_row(page, "status")).to_contain_text("Status · In Progress")
     expect(
-        inline_row(page, "status").get_by_role("button", name="In Progress")
-    ).to_have_attribute("aria-pressed", "true")
+        inline_row(page, "status").get_by_role("button", name="Stop")
+    ).to_be_visible()
 
 
 def test_webui_todo_put_off_and_undo(page: Page, create_todo) -> None:
@@ -296,7 +297,7 @@ def test_webui_todo_archive(page: Page, create_todo) -> None:
 
     expect(page.locator('input[name="name"]')).to_be_disabled()
     expect(
-        inline_row(page, "status").get_by_role("button", name="Done", exact=True)
+        inline_row(page, "status").get_by_role("button", name="Mark Done")
     ).to_be_disabled()
     expect(page.locator("button[id='todo-create-note']")).to_be_disabled()
 
@@ -458,7 +459,7 @@ def test_webui_todo_acl_reader_can_read_but_not_update_or_archive(
     expect(page.locator('input[name="name"]')).to_have_value("Reader ACL Todo")
     expect(page.locator('input[name="name"]')).to_be_disabled()
     expect(
-        inline_row(page, "status").get_by_role("button", name="Done", exact=True)
+        inline_row(page, "status").get_by_role("button", name="Mark Done")
     ).to_be_disabled()
     expect_entity_archive_disabled(page, "leaf")
 
@@ -512,7 +513,7 @@ def test_webui_todo_acl_writer_can_read_and_archive(
 
     expect(page.locator('input[name="name"]')).to_be_disabled()
     expect(
-        inline_row(page, "status").get_by_role("button", name="Done", exact=True)
+        inline_row(page, "status").get_by_role("button", name="Mark Done")
     ).to_be_disabled()
     expect(page.locator("button[id='todo-create-note']")).to_be_disabled()
 

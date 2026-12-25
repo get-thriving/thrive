@@ -1,5 +1,5 @@
 import type { Difficulty, SchedulingParams } from "@jupiter/webapi-client";
-import { Schedulability } from "@jupiter/webapi-client";
+import { Schedulability, WorkspaceFeature } from "@jupiter/webapi-client";
 import {
   FormControl,
   FormLabel,
@@ -9,7 +9,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from "@mui/material";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 
 import {
   DEFAULT_SCHEDULING_EVENT_COUNT,
@@ -23,6 +23,8 @@ import {
 import { DurationMinsSelect } from "#/core/common/component/duration-mins-select";
 import { FieldError } from "#/core/infra/component/errors";
 import type { ActionResult } from "#/core/infra/action-result";
+import { TopLevelInfoContext } from "#/core/infra/top-level-context";
+import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 
 interface SchedulingParamsBlockProps {
   inputsEnabled: boolean;
@@ -34,6 +36,8 @@ interface SchedulingParamsBlockProps {
   // one. It decides how long a block is until someone says otherwise.
   difficulty?: Difficulty | null;
   actionData?: ActionResult<unknown>;
+  // Leaves out the block's own "Scheduling" label, for a row that names it.
+  hideLabel?: boolean;
   // Told of every change a person makes, with the whole of what the block
   // shows: for an editor that saves as it goes.
   onChange?: (edit: SchedulingParamsBlockEdit) => void;
@@ -51,6 +55,10 @@ export interface SchedulingParamsBlockEdit {
  * Something like "no sweets today" is never placed in the calendar, and says
  * nothing more. Everything else takes up real time, so it always says how long
  * one block is and how many of them it needs.
+ *
+ * Scheduling only means something to a workspace with the calendar (the
+ * Schedule feature). Without it the block shows nothing, but still posts what
+ * is stored, so a form that saves every field it gets changes nothing here.
  */
 export function SchedulingParamsBlock(props: SchedulingParamsBlockProps) {
   const initialSchedulability =
@@ -96,16 +104,57 @@ export function SchedulingParamsBlock(props: SchedulingParamsBlockProps) {
   }, [initialEventCount]);
 
   const isSchedulable = schedulability === Schedulability.SCHEDULABLE;
+  const topLevelInfo = useContext(TopLevelInfoContext);
+
+  if (
+    !isWorkspaceFeatureAvailable(
+      topLevelInfo.workspace,
+      WorkspaceFeature.SCHEDULE,
+    )
+  ) {
+    return (
+      <>
+        <input
+          type="hidden"
+          name={constructFieldName(props.namePrefix, "schedulability")}
+          value={schedulability}
+        />
+        {isSchedulable && (
+          <>
+            <input
+              type="hidden"
+              name={constructFieldName(
+                props.namePrefix,
+                "schedulingEventDurationMins",
+              )}
+              value={eventDurationMins ?? ""}
+            />
+            <input
+              type="hidden"
+              name={constructFieldName(
+                props.namePrefix,
+                "schedulingEventCount",
+              )}
+              value={eventCount ?? ""}
+            />
+          </>
+        )}
+      </>
+    );
+  }
 
   return (
-    <>
+    <Stack spacing={1.5} useFlexGap>
       <FormControl fullWidth>
-        <FormLabel id="schedulability">Scheduling</FormLabel>
+        {!props.hideLabel && (
+          <FormLabel id="schedulability">Scheduling</FormLabel>
+        )}
         <ToggleButtonGroup
           value={schedulability}
           exclusive
           fullWidth
           size="small"
+          aria-label="Scheduling"
           onChange={(_, newSchedulability) => {
             if (newSchedulability === null) {
               return;
@@ -139,13 +188,18 @@ export function SchedulingParamsBlock(props: SchedulingParamsBlockProps) {
       </FormControl>
 
       {isSchedulable && (
-        <Stack spacing={1.25} useFlexGap direction="row">
+        <Stack
+          spacing={1}
+          useFlexGap
+          direction="row"
+          sx={{ flexWrap: "wrap", alignItems: "flex-start" }}
+        >
           <DurationMinsSelect
             name={constructFieldName(
               props.namePrefix,
               "schedulingEventDurationMins",
             )}
-            label="Event Duration (Mins)"
+            label="Minutes"
             inputsEnabled={props.inputsEnabled}
             value={eventDurationMins}
             onChange={(newDurationMins) => {
@@ -166,7 +220,7 @@ export function SchedulingParamsBlock(props: SchedulingParamsBlockProps) {
             )}
           />
 
-          <FormControl sx={{ minWidth: "8rem" }}>
+          <FormControl sx={{ width: "5rem" }}>
             <InputLabel
               htmlFor={`${constructFieldName(
                 props.namePrefix,
@@ -176,14 +230,14 @@ export function SchedulingParamsBlock(props: SchedulingParamsBlockProps) {
               shrink
               margin="dense"
             >
-              Event Count
+              Events
             </InputLabel>
             <OutlinedInput
               id={`${constructFieldName(
                 props.namePrefix,
                 "schedulingEventCount",
               )}-input`}
-              label="Event Count"
+              label="Events"
               name={constructFieldName(
                 props.namePrefix,
                 "schedulingEventCount",
@@ -218,7 +272,7 @@ export function SchedulingParamsBlock(props: SchedulingParamsBlockProps) {
           </FormControl>
         </Stack>
       )}
-    </>
+    </Stack>
   );
 }
 

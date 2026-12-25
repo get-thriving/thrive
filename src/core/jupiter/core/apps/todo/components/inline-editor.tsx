@@ -15,19 +15,13 @@ import type {
   TodoTask,
   UserLight,
 } from "@jupiter/webapi-client";
-import {
-  InboxTaskStatus,
-  NamedEntityTag,
-  WorkspaceFeature,
-} from "@jupiter/webapi-client";
+import { NamedEntityTag, WorkspaceFeature } from "@jupiter/webapi-client";
 import {
   Button,
   ButtonGroup,
   FormControl,
   OutlinedInput,
   Stack,
-  ToggleButton,
-  ToggleButtonGroup,
 } from "@mui/material";
 import { useMemo, useRef } from "react";
 
@@ -38,6 +32,7 @@ import { IsKeySelect } from "#/core/common/component/is-key-select";
 import { SchedulingParamsBlock } from "#/core/common/component/scheduling-params-block";
 import { entityLinkStd } from "#/core/common/entity-link";
 import { ContactsEditor } from "#/core/common/sub/contacts/component/contacts-editor";
+import { inboxTaskStatusMoves } from "#/core/common/sub/inbox_tasks/component/status-actions";
 import { delayedInboxTaskDates } from "#/core/common/sub/inbox_tasks/intents";
 import { inboxTaskStatusName } from "#/core/common/sub/inbox_tasks/status";
 import { EntityLocationMapSection } from "#/core/common/sub/locations/component/entity-location-map-section";
@@ -72,14 +67,6 @@ import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 
 // How long typing in a box must stop for before what is typed is saved.
 const TYPING_SAVE_AFTER_MS = 600;
-
-const STATUSES = [
-  InboxTaskStatus.NOT_STARTED,
-  InboxTaskStatus.IN_PROGRESS,
-  InboxTaskStatus.BLOCKED,
-  InboxTaskStatus.DONE,
-  InboxTaskStatus.NOT_DONE,
-];
 
 interface TodoTaskInlineEditorProps {
   /** The todo's own page, whose action takes the rows. */
@@ -222,53 +209,53 @@ export function TodoTaskInlineEditor(props: TodoTaskInlineEditorProps) {
     <>
       <StrataSection id="todo-properties-section" fixed title="Properties">
         <Stack spacing={1.5} useFlexGap>
-          <Stack direction="row" spacing={1} useFlexGap>
-            <FormControl fullWidth sx={{ flexGrow: 3 }}>
-              <InlineRowField id="name" label="Name" row={name}>
-                <OutlinedInput
-                  id="todo-name-input"
-                  name="name"
-                  inputProps={{ "aria-label": "Name" }}
-                  fullWidth
-                  disabled={!enabled}
-                  value={name.value}
-                  onChange={(e) => name.edit(e.target.value)}
-                  onBlur={() => name.commit()}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      name.commit();
-                    }
-                  }}
+          <InlineRowField id="name" label="Name" row={name}>
+            <Stack direction="row" spacing={1} useFlexGap>
+              <OutlinedInput
+                id="todo-name-input"
+                name="name"
+                inputProps={{ "aria-label": "Name" }}
+                fullWidth
+                disabled={!enabled}
+                value={name.value}
+                onChange={(e) => name.edit(e.target.value)}
+                onBlur={() => name.commit()}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    name.commit();
+                  }
+                }}
+              />
+              <InlineRowField id="key" label="Key" row={key} compact>
+                <IsKeySelect
+                  name="isKey"
+                  value={key.value}
+                  inputsEnabled={enabled}
+                  onChange={(value) => key.commit(value)}
                 />
               </InlineRowField>
-            </FormControl>
-            <InlineRowField id="key" label="Key" row={key}>
-              <IsKeySelect
-                name="isKey"
-                value={key.value}
-                inputsEnabled={enabled}
-                onChange={(value) => key.commit(value)}
-              />
-            </InlineRowField>
-          </Stack>
+            </Stack>
+          </InlineRowField>
 
-          <InlineRowField id="status" label="Status" row={status}>
-            <ToggleButtonGroup
-              value={status.value}
-              exclusive
-              fullWidth
-              size="small"
-              onChange={(_, value: InboxTaskStatus | null) =>
-                value !== null && status.commit(value)
-              }
-            >
-              {STATUSES.map((s) => (
-                <ToggleButton key={s} value={s} disabled={!enabled}>
-                  {inboxTaskStatusName(s)}
-                </ToggleButton>
+          <InlineRowField
+            id="status"
+            label={`Status · ${inboxTaskStatusName(status.value)}`}
+            row={status}
+          >
+            <ButtonGroup fullWidth size="small" disabled={!enabled}>
+              {inboxTaskStatusMoves(status.value).map((move, index, moves) => (
+                <Button
+                  key={move.intent}
+                  variant={
+                    moves.length > 1 && index === 0 ? "contained" : "outlined"
+                  }
+                  onClick={() => status.commit(move.to)}
+                >
+                  {move.text}
+                </Button>
               ))}
-            </ToggleButtonGroup>
+            </ButtonGroup>
           </InlineRowField>
 
           <Stack
@@ -418,18 +405,26 @@ export function TodoTaskInlineEditor(props: TodoTaskInlineEditorProps) {
             </Stack>
           </InlineRowField>
 
-          <InlineRowField id="calendar" label="Calendar" row={calendar}>
-            <SchedulingParamsBlock
-              inputsEnabled={enabled}
-              schedulingParams={{
-                schedulability: calendar.value.schedulability,
-                event_duration_mins: calendar.value.eventDurationMins,
-                event_count: calendar.value.eventCount,
-              }}
-              difficulty={difficulty.value}
-              onChange={(value) => calendar.commit(value, TYPING_SAVE_AFTER_MS)}
-            />
-          </InlineRowField>
+          {isWorkspaceFeatureAvailable(
+            props.topLevelInfo.workspace,
+            WorkspaceFeature.SCHEDULE,
+          ) && (
+            <InlineRowField id="calendar" label="Calendar" row={calendar}>
+              <SchedulingParamsBlock
+                hideLabel
+                inputsEnabled={enabled}
+                schedulingParams={{
+                  schedulability: calendar.value.schedulability,
+                  event_duration_mins: calendar.value.eventDurationMins,
+                  event_count: calendar.value.eventCount,
+                }}
+                difficulty={difficulty.value}
+                onChange={(value) =>
+                  calendar.commit(value, TYPING_SAVE_AFTER_MS)
+                }
+              />
+            </InlineRowField>
+          )}
         </Stack>
       </StrataSection>
       <EntityLocationMapSection location={props.location} />

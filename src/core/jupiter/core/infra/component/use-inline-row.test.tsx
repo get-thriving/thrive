@@ -1,9 +1,12 @@
 import { act, screen } from "@testing-library/react";
 import { useEffect, useState } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { InlineRow } from "#/core/infra/component/use-inline-row";
-import { useInlineRow } from "#/core/infra/component/use-inline-row";
+import {
+  UNDO_FOR_MS,
+  useInlineRow,
+} from "#/core/infra/component/use-inline-row";
 import { renderWithProviders } from "#/core/testing/render";
 import { recordPosts } from "#/core/testing/route-page";
 
@@ -89,6 +92,25 @@ describe("useInlineRow", () => {
       canUndo: "true",
       savedCount: "1",
     });
+  });
+
+  it("offers Undo for a few seconds after a save, then not", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      show();
+      await screen.findByTestId("row");
+
+      act(() => current.commit("two"));
+      await expect.poll(() => shown().savedCount).toBe("1");
+      expect(shown().canUndo).toBe("true");
+
+      act(() => {
+        vi.advanceTimersByTime(UNDO_FOR_MS);
+      });
+      expect(shown()).toMatchObject({ value: "two", canUndo: "false" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("posts nothing for an edit until it is committed, nor for no change", async () => {

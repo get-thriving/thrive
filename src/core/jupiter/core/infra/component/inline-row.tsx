@@ -11,6 +11,12 @@ interface InlineRowProps<V> {
   children: ReactNode;
   /** Controls of the row's own, shown next to its state: shortcuts and such. */
   extra?: ReactNode;
+  /**
+   * Only the control, with no line for the label and state: for a toggle that
+   * sits next to another row's box, like a todo's key next to its name. The
+   * label names it to assistive tech, and a refusal still shows under it.
+   */
+  compact?: boolean;
 }
 
 /**
@@ -21,6 +27,21 @@ interface InlineRowProps<V> {
 export function InlineRowField<V>(props: InlineRowProps<V>) {
   const { row } = props;
   const labelId = `inline-row-${props.id}-label`;
+  if (props.compact) {
+    return (
+      <Box
+        role="group"
+        aria-label={props.label}
+        data-inline-row={props.id}
+        data-inline-state={row.state}
+        data-inline-saved-count={row.savedCount}
+        sx={{ display: "flex", flexDirection: "column" }}
+      >
+        {props.children}
+        <InlineRowProblem row={row} />
+      </Box>
+    );
+  }
   return (
     <Box
       role="group"
@@ -42,18 +63,26 @@ export function InlineRowField<V>(props: InlineRowProps<V>) {
         <InlineRowStatus row={row} />
       </Stack>
       {props.children}
-      {(row.state === "held" || row.state === "failed") && (
-        <Typography
-          role="alert"
-          variant="caption"
-          color="error"
-          sx={{ display: "block", mt: 0.5 }}
-        >
-          {row.state === "held" ? "Not saved: " : "Not saved. "}
-          {row.message}
-        </Typography>
-      )}
+      <InlineRowProblem row={row} />
     </Box>
+  );
+}
+
+function InlineRowProblem<V>(props: { row: InlineRow<V> }) {
+  const { row } = props;
+  if (row.state !== "held" && row.state !== "failed") {
+    return null;
+  }
+  return (
+    <Typography
+      role="alert"
+      variant="caption"
+      color="error"
+      sx={{ display: "block", mt: 0.5 }}
+    >
+      {row.state === "held" ? "Not saved: " : "Not saved. "}
+      {row.message}
+    </Typography>
   );
 }
 

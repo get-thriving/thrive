@@ -35,7 +35,7 @@ export function DurationMinsSelect(props: DurationMinsSelectProps) {
   const label = props.label ?? "Duration (Mins)";
 
   return (
-    <Stack spacing={1.25} direction="row">
+    <Stack spacing={1} direction="row">
       <ButtonGroup variant="outlined" disabled={!props.inputsEnabled}>
         {DURATION_MINS_PRESETS.map((preset) => (
           <Button
@@ -49,7 +49,7 @@ export function DurationMinsSelect(props: DurationMinsSelectProps) {
         ))}
       </ButtonGroup>
 
-      <FormControl fullWidth>
+      <FormControl sx={{ width: "5rem" }}>
         <InputLabel
           id={`${props.name}-label`}
           htmlFor={props.name}
