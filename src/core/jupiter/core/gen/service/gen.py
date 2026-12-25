@@ -290,9 +290,7 @@ class GenService:
                             )
                         )
 
-                        async with (
-                            self._domain_storage_engine.get_unit_of_work() as uow
-                        ):
+                        async with self._domain_storage_engine.get_unit_of_work() as uow:
                             await uow.get_for(InboxTask).save(found_inbox_task)
                         gen_log_entry = gen_log_entry.add_entity_updated(
                             ctx,
@@ -1087,10 +1085,51 @@ class GenService:
         gen_even_if_not_modified: bool,
         gen_log_entry: GenLogEntry,
     ) -> GenLogEntry:
-        if habit.suspended:
+        if period_filter is not None and habit.gen_params.period not in period_filter:
             return gen_log_entry
 
-        if period_filter is not None and habit.gen_params.period not in period_filter:
+        gen_log_entry = await self._generate_inbox_tasks_for_habit_in_period(
+            ctx,
+            progress_reporter=progress_reporter,
+            inbox_task_collection=inbox_task_collection,
+            today=today,
+            habit=habit,
+            all_inbox_tasks_by_habit_ref_id_and_timeline=all_inbox_tasks_by_habit_ref_id_and_timeline,
+            gen_even_if_not_modified=gen_even_if_not_modified,
+            gen_log_entry=gen_log_entry,
+        )
+        await self._mark_habit_synced(ctx, habit)
+        return gen_log_entry
+
+    async def _mark_habit_synced(self, ctx: DomainContext, habit: Habit) -> None:
+        """Note that the habit's tasks are now made from what it was when loaded.
+
+        It is loaded again first: if it was changed since the gen loaded it,
+        its tasks were made from older values, and it stays pending.
+        """
+        async with self._domain_storage_engine.get_unit_of_work() as uow:
+            fresh = await uow.get_for(Habit).load_by_id(habit.ref_id)
+            if not fresh.sync_values().same_values_as(habit.sync_values()):
+                return
+            synced = fresh.mark_synced(ctx)
+            if synced is not fresh:
+                await uow.get_for(Habit).save(synced)
+
+    async def _generate_inbox_tasks_for_habit_in_period(
+        self,
+        ctx: DomainContext,
+        progress_reporter: ProgressReporter,
+        inbox_task_collection: InboxTaskCollection,
+        today: ADate,
+        habit: Habit,
+        all_inbox_tasks_by_habit_ref_id_and_timeline: dict[
+            tuple[EntityId, str],
+            list[InboxTask],
+        ],
+        gen_even_if_not_modified: bool,
+        gen_log_entry: GenLogEntry,
+    ) -> GenLogEntry:
+        if habit.suspended:
             return gen_log_entry
 
         schedule = schedules.get_schedule(
@@ -1136,10 +1175,10 @@ class GenService:
 
             if found_task:
                 repeat_idx_to_keep.add(task_idx)
-                if (
-                    not gen_even_if_not_modified
-                    and found_task.last_modified_time >= habit.last_modified_time
-                ):
+                # A habit in sync made its tasks from what it is now. A
+                # pending one did not, whenever its tasks last changed: a task
+                # marked done after the habit was edited still takes the edit.
+                if not gen_even_if_not_modified and not habit.is_sync_pending:
                     remaining_tasks.add(found_task)
                     continue
 

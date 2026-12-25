@@ -222,8 +222,8 @@ from jupiter_webapi_client.api.habits.habit_suspend import (
 from jupiter_webapi_client.api.habits.habit_unsuspend import (
     asyncio_detailed as habit_unsuspend,
 )
-from jupiter_webapi_client.api.habits.habit_update import (
-    asyncio_detailed as habit_update,
+from jupiter_webapi_client.api.habits.habit_update_and_sync import (
+    asyncio_detailed as habit_update_and_sync,
 )
 
 # --- Inbox Tasks API ---
@@ -1250,7 +1250,7 @@ async def main() -> None:
             JupiterApiResource.build(
                 ":ref_id",
                 JupiterApiGatewayMethod.get(habit_load),
-                JupiterApiGatewayMethod.put(habit_update),
+                JupiterApiGatewayMethod.put(habit_update_and_sync),
                 JupiterApiGatewayMethod.delete(habit_archive),
                 JupiterApiResource.build(
                     "remove",

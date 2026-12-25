@@ -7,6 +7,7 @@ import pytest
 from jupiter.core.apps.chores.testing.builders import a_chore
 from jupiter.core.apps.chores.testing.builders import tasks_of as chore_tasks_of
 from jupiter.core.apps.habits.repeats_strategy import HabitRepeatsStrategy
+from jupiter.core.apps.habits.sub.habit.name import HabitName
 from jupiter.core.apps.habits.sub.habit.root import Habit
 from jupiter.core.apps.habits.testing.builders import a_habit, tasks_of, update_habit
 from jupiter.core.apps.journals.collection import JournalCollection
@@ -623,6 +624,88 @@ async def test_without_vacations_a_chore_gets_its_task_while_away(
     await _gen(world, SyncTarget.CHORES)
 
     assert len(await chore_tasks_of(world, chore)) == 1
+
+
+async def _reload(world: World, habit: Habit) -> Habit:
+    async with world.uow() as uow:
+        return await uow.get_for(Habit).load_by_id(habit.ref_id)
+
+
+async def _rename(world: World, habit: Habit, name: str) -> Habit:
+    """Change a habit as its update does: the habit alone, its tasks left behind."""
+    world.time.advance(minutes=1)
+    async with world.uow() as uow:
+        return await uow.get_for(Habit).save(update_habit(habit, name=HabitName(name)))
+
+
+async def test_a_pending_habit_is_synced_and_its_task_takes_the_change(
+    world: World,
+) -> None:
+    """Even a task changed after the habit was: the habit is what is pending."""
+    habit = await a_habit(world)
+    [task] = await tasks_of(world, habit)
+    pending = await _rename(world, habit, "Read two books")
+    assert pending.is_sync_pending
+    world.time.advance(minutes=1)
+    async with world.uow() as uow:
+        await uow.get_for(InboxTask).save(
+            dataclasses.replace(
+                task, last_modified_time=world.domain_context().action_timestamp
+            )
+        )
+
+    entry = await _gen(world, SyncTarget.HABITS)
+
+    [redone] = await tasks_of(world, habit)
+    assert "Read two books" in str(redone.name)
+    assert [r.ref_id for r in entry.entity_updated_records] == [task.ref_id]
+    synced = await _reload(world, habit)
+    assert not synced.is_sync_pending
+    assert synced.synced.name == HabitName("Read two books")
+
+
+async def test_a_habit_changed_while_the_gen_ran_stays_pending(world: World) -> None:
+    """Its tasks were made from what it was before, so it is not synced."""
+    habit = await a_habit(world)
+    loaded_by_the_gen = await _rename(world, habit, "Read two books")
+    await _rename(world, loaded_by_the_gen, "Read three books")
+
+    await GenService(
+        world.ports.domain_storage_engine, concept_registry()
+    )._mark_habit_synced(world.domain_context(), loaded_by_the_gen)
+
+    after = await _reload(world, habit)
+    assert after.is_sync_pending
+    assert after.synced.name == HabitName("Read a book")
+
+
+async def test_a_suspended_habit_gets_no_task_but_is_synced(world: World) -> None:
+    """There is nothing of it to catch up: when it is back, its tasks are new."""
+    habit = await a_habit(world)
+    [task] = await tasks_of(world, habit)
+    await _drop(world, task)
+    world.time.advance(minutes=1)
+    async with world.uow() as uow:
+        await uow.get_for(Habit).save(
+            update_habit(habit, name=HabitName("Read two books"), suspended=True)
+        )
+
+    await _gen(world, SyncTarget.HABITS)
+
+    assert [t for t in await tasks_of(world, habit) if not t.archived] == []
+    assert not (await _reload(world, habit)).is_sync_pending
+
+
+async def test_a_habit_outside_the_periods_asked_for_stays_pending(
+    world: World,
+) -> None:
+    """The gen did not look at it."""
+    habit = await a_habit(world)
+    await _rename(world, habit, "Read two books")
+
+    await _gen(world, SyncTarget.HABITS, period=[RecurringTaskPeriod.MONTHLY])
+
+    assert (await _reload(world, habit)).is_sync_pending
 
 
 async def test_a_habit_skipping_this_week_gets_no_task(world: World) -> None:

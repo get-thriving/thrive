@@ -218,8 +218,8 @@ from jupiter_webapi_client.api.habits.habit_suspend import (
 from jupiter_webapi_client.api.habits.habit_unsuspend import (
     asyncio_detailed as habit_unsuspend,
 )
-from jupiter_webapi_client.api.habits.habit_update import (
-    asyncio_detailed as habit_update,
+from jupiter_webapi_client.api.habits.habit_update_and_sync import (
+    asyncio_detailed as habit_update_and_sync,
 )
 
 # --- Inbox Tasks API ---
@@ -1203,7 +1203,11 @@ async def main() -> None:
         JupiterMcpTool.tool("find-habits", "Find habits", habit_find),
         JupiterMcpTool.tool("create-habit", "Create a habit", habit_create),
         JupiterMcpTool.tool("load-habit", "Load a habit", habit_load),
-        JupiterMcpTool.tool("update-habit", "Update a habit", habit_update),
+        JupiterMcpTool.tool(
+            "update-habit",
+            "Update a habit, and bring its inbox tasks in line with it",
+            habit_update_and_sync,
+        ),
         JupiterMcpTool.tool("archive-habit", "Archive a habit", habit_archive),
         JupiterMcpTool.tool("remove-habit", "Remove a habit", habit_remove),
         JupiterMcpTool.tool("suspend-habit", "Suspend a habit", habit_suspend),

@@ -497,6 +497,7 @@ from .habit_streak_mark import HabitStreakMark
 from .habit_streak_mark_statuses import HabitStreakMarkStatuses
 from .habit_summary import HabitSummary
 from .habit_suspend_args import HabitSuspendArgs
+from .habit_synced_state import HabitSyncedState
 from .habit_unsuspend_args import HabitUnsuspendArgs
 from .habit_update_args import HabitUpdateArgs
 from .habit_update_args_actionable_from_day import HabitUpdateArgsActionableFromDay
@@ -2015,6 +2016,7 @@ __all__ = (
     "HabitStreakMarkStatuses",
     "HabitSummary",
     "HabitSuspendArgs",
+    "HabitSyncedState",
     "HabitUnsuspendArgs",
     "HabitUpdateArgs",
     "HabitUpdateArgsActionableFromDay",

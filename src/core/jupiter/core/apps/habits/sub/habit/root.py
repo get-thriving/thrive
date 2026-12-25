@@ -1,8 +1,11 @@
 """A habit."""
 
+import dataclasses
+
 from jupiter.core.apps.habits.repeats_strategy import HabitRepeatsStrategy
 from jupiter.core.apps.habits.streak_mark import HabitStreakMark
 from jupiter.core.apps.habits.sub.habit.name import HabitName
+from jupiter.core.apps.habits.sub.habit.synced_state import HabitSyncedState
 from jupiter.core.apps.habits.sub.streak_inactive_period.root import (
     HabitStreakInactivePeriod,
 )
@@ -21,6 +24,7 @@ from jupiter.core.common.sub.time_events.sub.in_day_block.root import (
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
     IsEntityLinkStd,
@@ -54,6 +58,10 @@ class Habit(LeafEntity):
     suspended: bool
     repeats_strategy: HabitRepeatsStrategy | None
     repeats_in_period_count: int | None
+    # What its inbox tasks were last generated from, and since when it has
+    # moved away from that, if it has (ADR 0029).
+    synced: HabitSyncedState
+    sync_pending_since: Timestamp | None
 
     inbox_tasks = OwnsMany(
         InboxTask,
@@ -131,6 +139,16 @@ class Habit(LeafEntity):
             suspended=suspended,
             repeats_strategy=repeats_strategy,
             repeats_in_period_count=repeats_in_period_count,
+            # Creating it generates its first tasks from these values.
+            synced=HabitSyncedState(
+                name=name,
+                is_key=is_key,
+                gen_params=gen_params,
+                repeats_strategy=repeats_strategy,
+                repeats_in_period_count=repeats_in_period_count,
+                synced_time=ctx.action_timestamp,
+            ),
+            sync_pending_since=None,
         )
 
     @update_entity_action
@@ -193,21 +211,71 @@ class Habit(LeafEntity):
                     "Repeats in period count is required if repeats strategy is specified"
                 )
 
+        new_name = name.or_else(self.name)
+        new_is_key = is_key.or_else(self.is_key)
+        new_repeats_strategy = repeats_strategy.or_else(self.repeats_strategy)
+        new_repeats_in_period_count = repeats_in_period_count.or_else(
+            self.repeats_in_period_count,
+        )
+        # Only the habit changes: its tasks catch up when it is synced. Until
+        # then it is pending, from the first change that moved it away from
+        # what they were made from, and it stops being once it is back there.
+        in_sync = self.synced.same_values_as(
+            HabitSyncedState(
+                name=new_name,
+                is_key=new_is_key,
+                gen_params=the_gen_params,
+                repeats_strategy=new_repeats_strategy,
+                repeats_in_period_count=new_repeats_in_period_count,
+                synced_time=self.synced.synced_time,
+            )
+        )
+
         return self._new_version(
             ctx,
-            name=name.or_else(self.name),
+            name=new_name,
             aspect_ref_id=aspect_ref_id.or_else(self.aspect_ref_id),
             chapter_ref_id=chapter_ref_id.or_else(self.chapter_ref_id),
             goal_ref_id=goal_ref_id.or_else(self.goal_ref_id),
             stack_ref_id=stack_ref_id.or_else(self.stack_ref_id),
-            is_key=is_key.or_else(self.is_key),
+            is_key=new_is_key,
             gen_params=the_gen_params,
             scheduling_params=scheduling_params.or_else(self.scheduling_params),
-            repeats_strategy=repeats_strategy.or_else(self.repeats_strategy),
-            repeats_in_period_count=repeats_in_period_count.or_else(
-                self.repeats_in_period_count,
-            ),
+            repeats_strategy=new_repeats_strategy,
+            repeats_in_period_count=new_repeats_in_period_count,
             suspended=suspended.or_else(self.suspended),
+            sync_pending_since=(
+                None if in_sync else (self.sync_pending_since or ctx.action_timestamp)
+            ),
+        )
+
+    def sync_values(self) -> HabitSyncedState:
+        """What its tasks would be made from now, taken at the last sync's time."""
+        return HabitSyncedState(
+            name=self.name,
+            is_key=self.is_key,
+            gen_params=self.gen_params,
+            repeats_strategy=self.repeats_strategy,
+            repeats_in_period_count=self.repeats_in_period_count,
+            synced_time=self.synced.synced_time,
+        )
+
+    @property
+    def is_sync_pending(self) -> bool:
+        """Whether it changed in a way its tasks have not caught up with."""
+        return self.sync_pending_since is not None
+
+    @update_entity_action
+    def mark_synced(self, ctx: DomainContext) -> "Habit":
+        """Note that its tasks were just generated from what it is now."""
+        if not self.is_sync_pending and self.synced.same_values_as(self.sync_values()):
+            return self
+        return self._new_version(
+            ctx,
+            synced=dataclasses.replace(
+                self.sync_values(), synced_time=ctx.action_timestamp
+            ),
+            sync_pending_since=None,
         )
 
     @update_entity_action
