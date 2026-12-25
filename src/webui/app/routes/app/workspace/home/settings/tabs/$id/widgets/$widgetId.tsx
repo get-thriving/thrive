@@ -20,7 +20,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router";
-import { useContext, useState, useEffect } from "react";
+import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams, parseQuery } from "zodix";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
@@ -231,11 +231,7 @@ export default function Widget() {
   const inputsEnabled = navigation.state === "idle";
 
   const [searchParams] = useSearchParams();
-  const [query, setQuery] = useState(parseQuery(searchParams, QuerySchema));
-
-  useEffect(() => {
-    setQuery(parseQuery(searchParams, QuerySchema));
-  }, [searchParams]);
+  const query = parseQuery(searchParams, QuerySchema);
 
   return (
     <EntityPanel
