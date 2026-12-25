@@ -1,10 +1,16 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import { aChore } from "@jupiter/core/apps/chores/testing/chore";
+import { anAspect } from "@jupiter/core/apps/life_plan/testing/life-plan";
+import { anInboxTask } from "@jupiter/core/common/sub/inbox_tasks/testing/inbox-task";
+import { NamedEntityTag } from "@jupiter/webapi-client";
 
-import { loader } from "~/routes/publish/chore/$externalId";
+import { itIsAPublishedPage } from "~/testing/published-page";
+import * as page from "~/routes/publish/chore/$externalId";
+
+const { loader } = page;
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -92,5 +98,29 @@ describe("the published page of a chore", () => {
     await expect(loader(loaderArgs(URL_PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
+  });
+});
+
+describe("the published page of a chore, shown", () => {
+  itIsAPublishedPage(page, {
+    path: "/publish/ext",
+    pattern: "/publish/:externalId",
+    entityType: NamedEntityTag.CHORE,
+    loaderData: {
+      chore: aChore("1", "Water the plants"),
+      tags: [],
+      contacts: [],
+      location: null,
+      note: null,
+      aspect: anAspect("2", "Home", null, []),
+      chapter: null,
+      goal: null,
+      inboxTasks: [anInboxTask("40", { name: "Water on Monday" as never })],
+      inboxTasksTotalCnt: 1,
+      inboxTasksPageSize: 20,
+    },
+    shows: "Water on Monday",
+    notFound: "Could not find published chore ext!",
+    error: "There was an error loading published chore ext! Please try again!",
   });
 });

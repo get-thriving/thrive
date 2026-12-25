@@ -1,10 +1,23 @@
-// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import {
+  aFullDaysEventEntry,
+  anInDayEventEntry,
+  calendarEntriesOf,
+} from "@jupiter/core/apps/calendar/testing/calendar";
+import { aStream } from "@jupiter/core/apps/schedule/testing/schedule";
+import { NamedEntityTag, RecurringTaskPeriod } from "@jupiter/webapi-client";
+import { screen } from "@testing-library/react";
 
-import { loader } from "~/routes/publish/schedule-stream/$externalId";
+import * as page from "~/routes/publish/schedule-stream/$externalId";
+import {
+  itIsAPublishedPage,
+  renderPublishedPage,
+} from "~/testing/published-page";
+
+const { loader } = page;
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -119,5 +132,64 @@ describe("the published schedule stream", () => {
     );
 
     await expect(load(FULL)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("the published schedule stream, shown", () => {
+  const SHOWN = {
+    path: `/publish/ext${FULL}`,
+    pattern: "/publish/:externalId",
+    entityType: NamedEntityTag.SCHEDULE_STREAM,
+    loaderData: {
+      externalId: "ext",
+      scheduleStream: aStream("1", "Work"),
+      date: "2026-06-15",
+      period: RecurringTaskPeriod.WEEKLY,
+      view: "schedule",
+      periodStartDate: "2026-06-15",
+      periodEndDate: "2026-06-21",
+      prevPeriodStartDate: "2026-06-08",
+      nextPeriodStartDate: "2026-06-22",
+      entries: calendarEntriesOf(
+        [anInDayEventEntry("5", "Dentist", "2026-06-15", "08:00", 30)],
+        [aFullDaysEventEntry("7", "Conference", "2026-06-17", 1)],
+      ),
+      stats: undefined,
+    },
+    shows: "Dentist",
+    notFound: "Could not find published schedule stream ext!",
+    error:
+      "There was an error loading published schedule stream ext! Please try again!",
+  };
+
+  itIsAPublishedPage(page, SHOWN);
+
+  it("goes to the week before or after, keeping the rest of what was asked", async () => {
+    renderPublishedPage(page, SHOWN);
+
+    const prev = await screen.findByRole("link", { name: /Prev/u });
+    expect(prev.getAttribute("href")).toBe(
+      "/schedule-stream/ext?date=2026-06-08&period=weekly&view=schedule",
+    );
+    expect(
+      screen.getByRole("link", { name: /Next/u }).getAttribute("href"),
+    ).toBe("/schedule-stream/ext?date=2026-06-22&period=weekly&view=schedule");
+  });
+
+  it.each([
+    [RecurringTaskPeriod.DAILY, "2026-06-15"],
+    [RecurringTaskPeriod.WEEKLY, "2026-06-21"],
+  ])("shows the %s calendar", async (period, periodEndDate) => {
+    renderPublishedPage(page, {
+      ...SHOWN,
+      loaderData: {
+        ...SHOWN.loaderData,
+        view: "calendar",
+        period,
+        periodEndDate,
+      },
+    });
+
+    expect((await screen.findAllByText(/Dentist/u)).length).toBeGreaterThan(0);
   });
 });

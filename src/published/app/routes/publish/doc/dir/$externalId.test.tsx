@@ -1,10 +1,12 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import { itExplainsLoadErrors } from "@jupiter/core/testing/route-page";
 
-import { loader } from "~/routes/publish/doc/dir/$externalId";
+import * as page from "~/routes/publish/doc/dir/$externalId";
+
+const { loader } = page;
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -35,5 +37,14 @@ describe("the link to a published folder", () => {
     await expect(
       loader(loaderArgs("/publish/doc/dir/ext", { externalId: "ext" })),
     ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("the redirect to a published folder, when it cannot go", () => {
+  itExplainsLoadErrors(page, {
+    path: "/publish/ext",
+    pattern: "/publish/:externalId",
+    notFound: "Could not find published folder ext!",
+    error: "There was an error loading published folder ext! Please try again!",
   });
 });

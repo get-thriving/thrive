@@ -1,10 +1,14 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import { aSmartListItem } from "@jupiter/core/apps/smart_lists/testing/smart-list-item";
+import { NamedEntityTag } from "@jupiter/webapi-client";
 
-import { loader } from "~/routes/publish/smart-list/item/$externalId";
+import { itIsAPublishedPage } from "~/testing/published-page";
+import * as page from "~/routes/publish/smart-list/item/$externalId";
+
+const { loader } = page;
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -14,7 +18,7 @@ vi.mock(
 const URL_PATH = "/publish/ext";
 const PARAMS = { externalId: "ext" };
 
-describe("the published page of a item", () => {
+describe("the published page of a smart list item", () => {
   it("loads what was shared", async () => {
     apiClient.smartLists.smartListItemLoadPublic.mockResolvedValue({
       contacts: { k: "contacts" },
@@ -75,5 +79,24 @@ describe("the published page of a item", () => {
     await expect(loader(loaderArgs(URL_PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
+  });
+});
+
+describe("the published page of a smart list item, shown", () => {
+  itIsAPublishedPage(page, {
+    path: "/publish/ext",
+    pattern: "/publish/:externalId",
+    entityType: NamedEntityTag.SMART_LIST_ITEM,
+    loaderData: {
+      item: aSmartListItem("1"),
+      genericTags: [],
+      contacts: [],
+      location: null,
+      note: null,
+    },
+    shows: "Read Middlemarch",
+    notFound: "Could not find published smart list item ext!",
+    error:
+      "There was an error loading published smart list item ext! Please try again!",
   });
 });

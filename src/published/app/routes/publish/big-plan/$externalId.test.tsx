@@ -1,10 +1,21 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import {
+  aBigPlan,
+  aBigPlanMilestone,
+  someBigPlanStats,
+} from "@jupiter/core/apps/big_plans/testing/big-plan";
+import { anAspect } from "@jupiter/core/apps/life_plan/testing/life-plan";
+import { anAccessStatus } from "@jupiter/core/common/sub/access/testing/access-status";
+import { anInboxTask } from "@jupiter/core/common/sub/inbox_tasks/testing/inbox-task";
+import { NamedEntityTag } from "@jupiter/webapi-client";
 
-import { loader } from "~/routes/publish/big-plan/$externalId";
+import { itIsAPublishedPage } from "~/testing/published-page";
+import * as page from "~/routes/publish/big-plan/$externalId";
+
+const { loader } = page;
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -104,5 +115,34 @@ describe("the published page of a big plan", () => {
     await expect(loader(loaderArgs(URL_PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
+  });
+});
+
+describe("the published page of a big plan, shown", () => {
+  itIsAPublishedPage(page, {
+    path: "/publish/ext",
+    pattern: "/publish/:externalId",
+    entityType: NamedEntityTag.BIG_PLAN,
+    loaderData: {
+      bigPlan: aBigPlan("3", "Move house"),
+      stats: someBigPlanStats("3", 4, 1),
+      aspect: anAspect("2", "Home", null, []),
+      chapter: null,
+      goal: null,
+      milestones: [aBigPlanMilestone("8", "Pack the books", "3", "2026-08-01")],
+      tags: [],
+      contacts: [],
+      location: null,
+      note: null,
+      inboxTasks: [anInboxTask("40", { name: "Book the van" as never })],
+      inboxTasksTotalCnt: 1,
+      inboxTasksPageSize: 20,
+      owner: { ref_id: "1", name: "Ada" },
+      accessStatus: anAccessStatus("BigPlan:std:3"),
+    },
+    shows: "Pack the books",
+    notFound: "Could not find published big plan ext!",
+    error:
+      "There was an error loading published big plan ext! Please try again!",
   });
 });

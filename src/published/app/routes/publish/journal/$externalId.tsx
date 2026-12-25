@@ -1,11 +1,9 @@
-import { Typography } from "@mui/material";
 import { NamedEntityTag } from "@jupiter/webapi-client";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
 import { parseParams } from "zodix";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { EntityNoteEditor } from "@jupiter/core/infra/component/entity-note-editor";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
@@ -21,6 +19,7 @@ import {
   buildPublishedPageMeta,
   metaDescriptorsForPublishedPage,
 } from "~/rendering/published-meta";
+import { PublishedNote } from "~/rendering/published-note";
 
 const ParamsSchema = z.object({
   externalId: z.string(),
@@ -83,20 +82,7 @@ export default function PublishedJournal() {
         topLevelInfo={topLevelInfo}
       />
 
-      <SectionCard title="Note">
-        {note ? (
-          <EntityNoteEditor initialNote={note} inputsEnabled={false} />
-        ) : (
-          <Typography
-            variant="body2"
-            sx={{
-              color: "text.secondary",
-            }}
-          >
-            No note.
-          </Typography>
-        )}
-      </SectionCard>
+      <PublishedNote note={note} />
 
       <SectionCard title="Report">
         <ShowReport

@@ -1,10 +1,12 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import { itExplainsLoadErrors } from "@jupiter/core/testing/route-page";
 
-import { loader } from "~/routes/publish/$externalId";
+import * as page from "~/routes/publish/$externalId";
+
+const { loader } = page;
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -72,5 +74,14 @@ describe("the link to anything published", () => {
     );
 
     await expect(load()).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("the redirect to a published entity, when it cannot go", () => {
+  itExplainsLoadErrors(page, {
+    path: "/publish/ext",
+    pattern: "/publish/:externalId",
+    notFound: "Could not find published entity ext!",
+    error: "There was an error loading published entity ext! Please try again!",
   });
 });

@@ -1,10 +1,18 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import {
+  anInDayEvent,
+  aStream,
+} from "@jupiter/core/apps/schedule/testing/schedule";
+import { anInDayBlock } from "@jupiter/core/common/sub/time_events/testing/in-day-entry";
+import { NamedEntityTag } from "@jupiter/webapi-client";
 
-import { loader } from "~/routes/publish/schedule-stream/$externalId/in-day-event/$eventId";
+import { itIsAPublishedPage } from "~/testing/published-page";
+import * as page from "~/routes/publish/schedule-stream/$externalId/in-day-event/$eventId";
+
+const { loader } = page;
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -86,5 +94,26 @@ describe("the published page of a schedule event in day", () => {
     await expect(loader(loaderArgs(URL_PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
+  });
+});
+
+describe("the published page of an in-day event in its stream, shown", () => {
+  itIsAPublishedPage(page, {
+    path: "/publish/ext/ev",
+    pattern: "/publish/:externalId/:eventId",
+    entityType: NamedEntityTag.SCHEDULE_EVENT_IN_DAY,
+    loaderData: {
+      externalId: "ext",
+      scheduleEventInDay: anInDayEvent("ev"),
+      timeEventInDayBlock: anInDayBlock(),
+      scheduleStream: aStream("2", "Work"),
+      note: null,
+      tags: [],
+      contacts: [],
+      location: null,
+    },
+    shows: "Dentist",
+    notFound: "Could not find in-day event ev in published stream ext!",
+    error: "There was an error loading in-day event ev! Please try again!",
   });
 });

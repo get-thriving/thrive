@@ -1,5 +1,4 @@
 import type { BigPlanLoadResult, InboxTask } from "@jupiter/webapi-client";
-import { Typography } from "@mui/material";
 import { NamedEntityTag } from "@jupiter/webapi-client";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useContext, useMemo } from "react";
@@ -10,7 +9,6 @@ import { InboxTaskStack } from "#/core/common/sub/inbox_tasks/component/stack";
 import { BigPlanPropertiesEditor } from "@jupiter/core/apps/big_plans/component/properties-editor";
 import { BigPlanMilestoneStack } from "@jupiter/core/apps/big_plans/sub/milestones/component/stack";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { EntityNoteEditor } from "@jupiter/core/infra/component/entity-note-editor";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
@@ -23,6 +21,7 @@ import {
   buildPublishedPageMeta,
   metaDescriptorsForPublishedPage,
 } from "~/rendering/published-meta";
+import { PublishedNote } from "~/rendering/published-note";
 
 const ParamsSchema = z.object({
   externalId: z.string(),
@@ -146,23 +145,7 @@ export default function PublishedBigPlan() {
         bigPlanInfo={bigPlanInfo}
       />
 
-      <SectionCard title="Note">
-        {loaderData.note ? (
-          <EntityNoteEditor
-            initialNote={loaderData.note}
-            inputsEnabled={false}
-          />
-        ) : (
-          <Typography
-            variant="body2"
-            sx={{
-              color: "text.secondary",
-            }}
-          >
-            No note.
-          </Typography>
-        )}
-      </SectionCard>
+      <PublishedNote note={loaderData.note} />
 
       <SectionCard title="Milestones">
         {loaderData.milestones.length > 0 && (

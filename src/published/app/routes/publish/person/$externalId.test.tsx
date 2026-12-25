@@ -1,10 +1,18 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import {
+  aCircle,
+  anOccasion,
+  aPerson,
+} from "@jupiter/core/apps/prm/testing/prm";
+import { NamedEntityTag } from "@jupiter/webapi-client";
 
-import { loader } from "~/routes/publish/person/$externalId";
+import { itIsAPublishedPage } from "~/testing/published-page";
+import * as page from "~/routes/publish/person/$externalId";
+
+const { loader } = page;
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -85,5 +93,27 @@ describe("the published page of a person", () => {
     await expect(loader(loaderArgs(URL_PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
+  });
+});
+
+describe("the published page of a person, shown", () => {
+  itIsAPublishedPage(page, {
+    path: "/publish/ext",
+    pattern: "/publish/:externalId",
+    entityType: NamedEntityTag.PERSON,
+    loaderData: {
+      person: aPerson("1"),
+      contact: { ref_id: "c1", name: "Grace" },
+      tags: [],
+      location: null,
+      circles: [aCircle("5", "Family")],
+      circleRefIds: ["5"],
+      occasions: [anOccasion("6", "2026-07-01")],
+      occasionTagsByRefId: {},
+      note: null,
+    },
+    shows: "Grace",
+    notFound: "Could not find published person ext!",
+    error: "There was an error loading published person ext! Please try again!",
   });
 });

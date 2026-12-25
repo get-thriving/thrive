@@ -1,10 +1,18 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import {
+  aFullDaysEvent,
+  aStream,
+} from "@jupiter/core/apps/schedule/testing/schedule";
+import { aFullDaysBlock } from "@jupiter/core/common/sub/time_events/testing/full-days-entry";
+import { NamedEntityTag } from "@jupiter/webapi-client";
 
-import { loader } from "~/routes/publish/schedule-event-full-days/$externalId";
+import { itIsAPublishedPage } from "~/testing/published-page";
+import * as page from "~/routes/publish/schedule-event-full-days/$externalId";
+
+const { loader } = page;
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -81,5 +89,26 @@ describe("the published page of a schedule event full days", () => {
     await expect(loader(loaderArgs(URL_PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
+  });
+});
+
+describe("the published page of a schedule event full days, shown", () => {
+  itIsAPublishedPage(page, {
+    path: "/publish/ext",
+    pattern: "/publish/:externalId",
+    entityType: NamedEntityTag.SCHEDULE_EVENT_FULL_DAYS,
+    loaderData: {
+      scheduleEventFullDays: aFullDaysEvent("1"),
+      timeEventFullDaysBlock: aFullDaysBlock(),
+      scheduleStream: aStream("2", "Work"),
+      note: null,
+      tags: [],
+      contacts: [],
+      location: null,
+    },
+    shows: "Conference",
+    notFound: "Could not find published schedule event ext!",
+    error:
+      "There was an error loading published schedule event ext! Please try again!",
   });
 });

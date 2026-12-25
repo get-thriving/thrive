@@ -1,10 +1,14 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import { aChore, aChoreStack } from "@jupiter/core/apps/chores/testing/chore";
+import { NamedEntityTag } from "@jupiter/webapi-client";
 
-import { loader } from "~/routes/publish/chore-stack/$externalId";
+import { itIsAPublishedPage } from "~/testing/published-page";
+import * as page from "~/routes/publish/chore-stack/$externalId";
+
+const { loader } = page;
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -85,5 +89,28 @@ describe("the published page of a chore stack", () => {
     await expect(loader(loaderArgs(URL_PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
+  });
+});
+
+describe("the published page of a chore stack, shown", () => {
+  itIsAPublishedPage(page, {
+    path: "/publish/ext",
+    pattern: "/publish/:externalId",
+    entityType: NamedEntityTag.CHORE_STACK,
+    loaderData: {
+      choreStack: aChoreStack("1", "Mornings"),
+      chores: [aChore("2", "Make the bed")],
+      tags: [],
+      contacts: [],
+      location: null,
+      note: null,
+      aspect: null,
+      chapter: null,
+      goal: null,
+    },
+    shows: "Make the bed",
+    notFound: "Could not find published chore stack ext!",
+    error:
+      "There was an error loading published chore stack ext! Please try again!",
   });
 });

@@ -1,10 +1,14 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import { aHabit, aHabitStack } from "@jupiter/core/apps/habits/testing/habit";
+import { NamedEntityTag } from "@jupiter/webapi-client";
 
-import { loader } from "~/routes/publish/habit-stack/$externalId";
+import { itIsAPublishedPage } from "~/testing/published-page";
+import * as page from "~/routes/publish/habit-stack/$externalId";
+
+const { loader } = page;
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -85,5 +89,28 @@ describe("the published page of a habit stack", () => {
     await expect(loader(loaderArgs(URL_PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
+  });
+});
+
+describe("the published page of a habit stack, shown", () => {
+  itIsAPublishedPage(page, {
+    path: "/publish/ext",
+    pattern: "/publish/:externalId",
+    entityType: NamedEntityTag.HABIT_STACK,
+    loaderData: {
+      habitStack: aHabitStack("1", "Mornings"),
+      habits: [aHabit("2", "Stretch")],
+      tags: [],
+      contacts: [],
+      location: null,
+      note: null,
+      aspect: null,
+      chapter: null,
+      goal: null,
+    },
+    shows: "Stretch",
+    notFound: "Could not find published habit stack ext!",
+    error:
+      "There was an error loading published habit stack ext! Please try again!",
   });
 });

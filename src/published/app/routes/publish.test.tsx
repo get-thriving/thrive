@@ -1,6 +1,9 @@
-// @vitest-environment node
 import { AppCore, AppPlatform } from "@jupiter/webapi-client";
 import { describe, expect, it, vi } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import { Outlet } from "react-router";
+import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
+import { renderRoute } from "@jupiter/core/testing/render";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
 
@@ -15,11 +18,14 @@ vi.mock("~/logic/config.server", () => ({
   SERVICE_PROPERTIES: {},
   serverToClientServiceProperties: (_: unknown, frontDoorInfo: unknown) => ({
     appCore: "published",
+    docsUrl: "https://docs.test",
     frontDoorInfo,
   }),
 }));
 
-import { loader, shouldRevalidate } from "~/routes/publish";
+import * as page from "~/routes/publish";
+
+const { loader, shouldRevalidate } = page;
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)";
 
@@ -97,5 +103,81 @@ describe("the shell of every published page", () => {
 
     expect(at("")).toBe(false);
     expect(at("?invalidateTopLevel=true")).toBe(true);
+  });
+});
+
+describe("the shell of every published page, shown", () => {
+  // A list shared, and one of its items open in a panel next to it.
+  const PANELS = [
+    {
+      path: "smart-list/:externalId",
+      handle: { displayType: DisplayType.TRUNK },
+      Component: () => (
+        <>
+          <p>The list</p>
+          <Outlet />
+        </>
+      ),
+      children: [
+        {
+          path: ":itemId",
+          handle: { displayType: DisplayType.LEAF },
+          Component: () => <p>The item</p>,
+        },
+      ],
+    },
+  ];
+
+  async function show(phone: boolean) {
+    apiClient.application.loadTopLevelInfo.mockResolvedValue(
+      TOP_LEVEL as never,
+    );
+    // Loaded from a phone; on a computer, what the device is is all that differs.
+    const onAPhone = await load();
+    const loaderData = phone
+      ? onAPhone
+      : {
+          ...onAPhone,
+          serviceProperties: {
+            ...onAPhone.serviceProperties,
+            frontDoorInfo: {
+              ...onAPhone.serviceProperties.frontDoorInfo,
+              appPlatform: AppPlatform.DESKTOP_MACOS,
+            },
+          },
+        };
+    renderRoute(page, {
+      path: "/smart-list/ext/it",
+      pattern: "/",
+      loaderData,
+      children: PANELS,
+      phone,
+    });
+  }
+
+  it("shows the page shared under the app bar, with nothing to go back to", async () => {
+    await show(false);
+
+    expect(await screen.findByText("The item")).toBeTruthy();
+    expect(screen.getByText("The list")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Back to the previous panel" }),
+    ).toBeNull();
+  });
+
+  it("goes back a panel on a phone", async () => {
+    await show(true);
+
+    const back = await screen.findByRole("button", {
+      name: "Back to the previous panel",
+    });
+    back.click();
+
+    // Back on the list, the first panel, there is nowhere further back.
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Back to the previous panel" }),
+      ).toBeNull(),
+    );
   });
 });

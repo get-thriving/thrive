@@ -2,15 +2,8 @@ import { NamedEntityTag } from "@jupiter/webapi-client";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { z } from "zod";
 import { parseParams } from "zodix";
-import { Stack } from "@mui/material";
-import { entityLinkStd } from "@jupiter/core/common/entity-link";
-import { EntityLocationMapSection } from "@jupiter/core/common/sub/locations/component/entity-location-map-section";
-import { LocationsEditor } from "@jupiter/core/common/sub/locations/component/locations-editor";
-import { TagsEditor } from "@jupiter/core/common/sub/tags/component/tags-editor";
-import { DocEditor } from "@jupiter/core/apps/docs/component/editor";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
-import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { handleLoaderApiError } from "@jupiter/core/infra/errors.server";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
@@ -20,6 +13,7 @@ import {
   buildPublishedPageMeta,
   metaDescriptorsForPublishedPage,
 } from "~/rendering/published-meta";
+import { PublishedDocView } from "~/rendering/published-doc";
 
 const ParamsSchema = z.object({
   externalId: z.string(),
@@ -67,48 +61,22 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) =>
 
 export default function PublishedDocFromDir() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
-  const { doc, note, tags, location, externalId, dirId } = loaderData;
 
   return (
     <EntityPanel
       kind="leaflet"
-      key={`published-doc-${doc.ref_id}`}
-      fakeKey={`published-doc-${doc.ref_id}`}
+      key={`published-loaderData.doc-${loaderData.doc.ref_id}`}
+      fakeKey={`published-loaderData.doc-${loaderData.doc.ref_id}`}
       inputsEnabled={false}
       entityNotEditable={true}
-      returnLocation={`/doc/dirtree/${externalId}/${dirId}`}
+      returnLocation={`/loaderData.doc/dirtree/${loaderData.externalId}/${loaderData.dirId}`}
     >
-      <SectionCard title="Doc">
-        <DocEditor
-          initialDoc={doc}
-          initialNote={note}
-          inputsEnabled={false}
-          parentDirRefId={doc.parent_dir_ref_id}
-          rightOfName={
-            <Stack
-              direction="row"
-              spacing={1}
-              sx={{ minWidth: 0, width: "100%" }}
-            >
-              <TagsEditor
-                name="tags"
-                allTags={tags}
-                defaultValue={tags.map((tag) => tag.ref_id)}
-                inputsEnabled={false}
-                owner={entityLinkStd(NamedEntityTag.DOC, doc.ref_id)}
-              />
-              <LocationsEditor
-                name="locations"
-                aloneOnLine
-                linkedLocation={location}
-                inputsEnabled={false}
-                owner={entityLinkStd(NamedEntityTag.DOC, doc.ref_id)}
-              />
-            </Stack>
-          }
-        />
-      </SectionCard>
-      <EntityLocationMapSection location={location} />
+      <PublishedDocView
+        doc={loaderData.doc}
+        note={loaderData.note}
+        tags={loaderData.tags}
+        location={loaderData.location}
+      />
     </EntityPanel>
   );
 }

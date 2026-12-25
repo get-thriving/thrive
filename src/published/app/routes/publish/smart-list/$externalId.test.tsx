@@ -1,10 +1,19 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import { aSmartList } from "@jupiter/core/apps/smart_lists/testing/smart-list";
+import { aSmartListItem } from "@jupiter/core/apps/smart_lists/testing/smart-list-item";
+import { NamedEntityTag } from "@jupiter/webapi-client";
+import { screen } from "@testing-library/react";
 
-import { loader } from "~/routes/publish/smart-list/$externalId";
+import * as page from "~/routes/publish/smart-list/$externalId";
+import {
+  itIsAPublishedPage,
+  renderPublishedPage,
+} from "~/testing/published-page";
+
+const { loader } = page;
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -69,5 +78,60 @@ describe("the published smart list", () => {
     );
 
     await expect(load()).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("the published smart list, shown", () => {
+  const SHOWN = {
+    path: "/publish/ext",
+    pattern: "/publish/:externalId",
+    entityType: NamedEntityTag.SMART_LIST,
+    loaderData: {
+      externalId: "ext",
+      smartList: aSmartList("1"),
+      smartListItems: [
+        aSmartListItem("i1"),
+        aSmartListItem("i2", { name: "Read Ulysses" as never, is_done: true }),
+      ],
+      allItemTags: [work],
+      allContacts: [ada],
+      genericTagsByItemRefId: { i1: [work] },
+      contactsByItemRefId: { i2: [ada] },
+    },
+    shows: "Read Middlemarch",
+    notFound: "Could not find published smart list ext!",
+    error:
+      "There was an error loading published smart list ext! Please try again!",
+  };
+
+  itIsAPublishedPage(page, SHOWN);
+
+  it("links each item to its own page in the list", async () => {
+    renderPublishedPage(page, SHOWN);
+
+    const links = await screen.findAllByRole("link", { name: /Read/u });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/smart-list/ext/i1",
+      "/smart-list/ext/i2",
+    ]);
+  });
+
+  it("shows only the items that are done, when asked", async () => {
+    renderPublishedPage(page, {
+      ...SHOWN,
+      path: "/publish/ext?published-smart-list[done]=true",
+    });
+
+    expect(await screen.findByText("Read Ulysses")).toBeTruthy();
+    expect(screen.queryByText("Read Middlemarch")).toBeNull();
+  });
+
+  it("says so when no item has the tags picked", async () => {
+    renderPublishedPage(page, {
+      ...SHOWN,
+      path: "/publish/ext?published-smart-list[tags]=t2",
+    });
+
+    expect(await screen.findByText("Nothing To Show")).toBeTruthy();
   });
 });

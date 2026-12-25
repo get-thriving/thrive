@@ -1,10 +1,14 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import { aDir, aDirLoad, aDocEntry } from "@jupiter/core/apps/docs/testing/dir";
+import { NamedEntityTag } from "@jupiter/webapi-client";
 
-import { loader } from "~/routes/publish/doc/dirtree/$externalId/$dirId";
+import { itIsAPublishedPage } from "~/testing/published-page";
+import * as page from "~/routes/publish/doc/dirtree/$externalId/$dirId";
+
+const { loader } = page;
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -79,5 +83,32 @@ describe("the published folder", () => {
     apiClient.docs.dirLoadPublicFromDir.mockRejectedValue(makeApiError(404));
 
     await expect(load("elsewhere")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("the published folder, shown", () => {
+  itIsAPublishedPage(page, {
+    path: "/publish/ext/d",
+    pattern: "/publish/:externalId/:dirId",
+    entityType: NamedEntityTag.DIR,
+    loaderData: {
+      externalId: "ext",
+      dirLoad: aDirLoad(
+        aDir("d", "Recipes", null),
+        [],
+        [
+          aDocEntry("10", "Bread", {
+            created: "2026-06-01T09:00:00Z",
+            modified: "2026-06-02T09:00:00Z",
+          }),
+        ],
+      ),
+      publishedRootDirRefId: "d",
+      allTags: [],
+      returnLocation: undefined,
+    },
+    shows: "Bread",
+    notFound: "Could not find published folder d!",
+    error: "There was an error loading published folder d! Please try again!",
   });
 });

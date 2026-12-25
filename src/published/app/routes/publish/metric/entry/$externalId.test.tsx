@@ -1,10 +1,15 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import { aMetricEntry } from "@jupiter/core/apps/metrics/testing/metric-entry";
+import { aNote } from "@jupiter/core/common/sub/notes/testing/note";
+import { NamedEntityTag } from "@jupiter/webapi-client";
 
-import { loader } from "~/routes/publish/metric/entry/$externalId";
+import { itIsAPublishedPage } from "~/testing/published-page";
+import * as page from "~/routes/publish/metric/entry/$externalId";
+
+const { loader } = page;
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -75,5 +80,23 @@ describe("the published page of a metric entry", () => {
     await expect(loader(loaderArgs(URL_PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
+  });
+});
+
+describe("the published page of a metric entry, shown", () => {
+  itIsAPublishedPage(page, {
+    path: "/publish/ext",
+    pattern: "/publish/:externalId",
+    entityType: NamedEntityTag.METRIC_ENTRY,
+    loaderData: {
+      metricEntry: aMetricEntry("1"),
+      tags: [],
+      contacts: [],
+      note: aNote(),
+    },
+    shows: "72.5",
+    notFound: "Could not find published metric entry ext!",
+    error:
+      "There was an error loading published metric entry ext! Please try again!",
   });
 });

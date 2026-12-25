@@ -1,10 +1,15 @@
-// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import { aHabit, aHabitStack } from "@jupiter/core/apps/habits/testing/habit";
+import { anInboxTask } from "@jupiter/core/common/sub/inbox_tasks/testing/inbox-task";
+import { NamedEntityTag } from "@jupiter/webapi-client";
 
-import { loader } from "~/routes/publish/habit/$externalId";
+import { itIsAPublishedPage } from "~/testing/published-page";
+import * as page from "~/routes/publish/habit/$externalId";
+
+const { loader } = page;
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -91,5 +96,34 @@ describe("the published habit", () => {
     apiClient.habits.habitLoadPublic.mockRejectedValue(makeApiError(404));
 
     await expect(load()).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("the published page of a habit, shown", () => {
+  itIsAPublishedPage(page, {
+    path: "/publish/ext",
+    pattern: "/publish/:externalId",
+    entityType: NamedEntityTag.HABIT,
+    loaderData: {
+      habit: aHabit("1", "Run"),
+      tags: [],
+      contacts: [],
+      location: null,
+      note: null,
+      aspect: null,
+      chapter: null,
+      goal: null,
+      stack: aHabitStack("3", "Mornings"),
+      inboxTasks: [anInboxTask("40", { name: "Run on Tuesday" as never })],
+      inboxTasksTotalCnt: 1,
+      inboxTasksPageSize: 20,
+      streakMarks: [],
+      streakMarkEarliestDate: "2026-06-01",
+      streakMarkLatestDate: "2026-06-15",
+      streakInactivePeriods: [],
+    },
+    shows: "Run on Tuesday",
+    notFound: "Could not find published habit ext!",
+    error: "There was an error loading published habit ext! Please try again!",
   });
 });

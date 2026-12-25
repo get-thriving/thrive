@@ -1,4 +1,3 @@
-import { Typography } from "@mui/material";
 import { NamedEntityTag } from "@jupiter/webapi-client";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useContext } from "react";
@@ -8,7 +7,6 @@ import { EntityNameComponent } from "@jupiter/core/common/component/entity-name"
 import { EntityCard } from "@jupiter/core/infra/component/entity-card";
 import { EntityStack } from "@jupiter/core/infra/component/entity-stack";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { EntityNoteEditor } from "@jupiter/core/infra/component/entity-note-editor";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
@@ -24,6 +22,7 @@ import {
   buildPublishedPageMeta,
   metaDescriptorsForPublishedPage,
 } from "~/rendering/published-meta";
+import { PublishedNote } from "~/rendering/published-note";
 
 const ParamsSchema = z.object({
   externalId: z.string(),
@@ -121,23 +120,7 @@ export default function PublishedChoreStack() {
         </EntityStack>
       </SectionCard>
 
-      <SectionCard title="Note">
-        {loaderData.note ? (
-          <EntityNoteEditor
-            initialNote={loaderData.note}
-            inputsEnabled={false}
-          />
-        ) : (
-          <Typography
-            variant="body2"
-            sx={{
-              color: "text.secondary",
-            }}
-          >
-            No note.
-          </Typography>
-        )}
-      </SectionCard>
+      <PublishedNote note={loaderData.note} />
     </EntityPanel>
   );
 }

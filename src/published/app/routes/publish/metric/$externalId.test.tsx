@@ -1,10 +1,19 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import { aMetric } from "@jupiter/core/apps/metrics/testing/metric";
+import { aMetricEntry } from "@jupiter/core/apps/metrics/testing/metric-entry";
+import { NamedEntityTag } from "@jupiter/webapi-client";
+import { screen } from "@testing-library/react";
 
-import { loader } from "~/routes/publish/metric/$externalId";
+import * as page from "~/routes/publish/metric/$externalId";
+import {
+  itIsAPublishedPage,
+  renderPublishedPage,
+} from "~/testing/published-page";
+
+const { loader } = page;
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -70,5 +79,63 @@ describe("the published metric", () => {
     apiClient.metrics.metricLoadPublic.mockRejectedValue(makeApiError(404));
 
     await expect(load()).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("the published metric, shown", () => {
+  const SHOWN = {
+    path: "/publish/ext",
+    pattern: "/publish/:externalId",
+    entityType: NamedEntityTag.METRIC,
+    loaderData: {
+      externalId: "ext",
+      metric: aMetric("1"),
+      metricEntries: [
+        aMetricEntry("e1", { collection_time: "2026-06-12" as never }),
+        aMetricEntry("e2", {
+          collection_time: "2026-06-10" as never,
+          value: 74,
+        }),
+      ],
+      tagsByMetricEntryRefId: { e1: [work] },
+      metricEntryContactsByRefId: { e2: [ada] },
+      allEntryTags: [work],
+      allContacts: [ada],
+    },
+    shows: "72.5 at 2026-06-12",
+    notFound: "Could not find published metric ext!",
+    error: "There was an error loading published metric ext! Please try again!",
+  };
+
+  itIsAPublishedPage(page, SHOWN);
+
+  it("links each entry to its own page in the metric, newest first", async () => {
+    renderPublishedPage(page, SHOWN);
+
+    const links = await screen.findAllByRole("link", { name: /at 2026/u });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/metric/ext/e1",
+      "/metric/ext/e2",
+    ]);
+    expect(links[1]).toHaveTextContent("Ada");
+  });
+
+  it("shows only the entries with the tags picked", async () => {
+    renderPublishedPage(page, {
+      ...SHOWN,
+      path: "/publish/ext?published-metric[tags]=t1",
+    });
+
+    expect(await screen.findByText(/72\.5 at 2026-06-12/u)).toBeTruthy();
+    expect(screen.queryByText(/74 at 2026-06-10/u)).toBeNull();
+  });
+
+  it("says so when no entry has the contacts picked", async () => {
+    renderPublishedPage(page, {
+      ...SHOWN,
+      path: "/publish/ext?published-metric[contacts]=c2",
+    });
+
+    expect(await screen.findByText("Nothing To Show")).toBeTruthy();
   });
 });
