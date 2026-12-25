@@ -1,14 +1,15 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { locationOf } from "#/core/testing/route-cases";
-import {
-  action,
-  loader,
-} from "#/core/apps/vacations/routes/vacations/vacation/new-from-wish";
+import { aTravelWish } from "#/core/apps/vacations/testing/vacation";
+import { aTag } from "#/core/common/sub/tags/testing/tag";
+import * as page from "#/core/apps/vacations/routes/vacations/vacation/new-from-wish";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -22,9 +23,11 @@ describe("the page that turns a wish into a vacation", () => {
     apiClient.vacations.travelWishLoad.mockResolvedValue({
       travel_wish: { ref_id: "3" },
       tags: [],
+      contacts: [],
+      locations: [],
     } as never);
 
-    expect(await loader(loaderArgs(`${PATH}?travelWishId=3`))).toEqual({
+    expect(await page.loader(loaderArgs(`${PATH}?travelWishId=3`))).toEqual({
       travelWish: { ref_id: "3" },
       tags: [],
       contacts: [],
@@ -41,7 +44,7 @@ describe("the page that turns a wish into a vacation", () => {
       new_vacation: { ref_id: "5" },
     } as never);
 
-    const result = await action(
+    const result = await page.action(
       actionArgs(PATH, {
         travelWishId: "3",
         startDate: "2026-07-01",
@@ -65,9 +68,49 @@ describe("the page that turns a wish into a vacation", () => {
     );
 
     expect(
-      await action(
+      await page.action(
         actionArgs(PATH, { travelWishId: "3", startDate: "", endDate: "" }),
       ),
     ).toMatchObject({ theType: "some-error-no-data" });
+  });
+});
+
+describe("the page that turns a wish into a vacation, shown", () => {
+  it("shows the wish and posts the vacation to make of it", async () => {
+    const posts = recordPosts();
+    const { user } = renderRoute(page, {
+      path: `${PATH}?travelWishId=3`,
+      pattern: PATH,
+      loaderData: {
+        travelWish: aTravelWish("3"),
+        tags: [aTag("t", "Family")],
+        contacts: [{ ref_id: "c", name: "Grace" }],
+        locations: [{ ref_id: "l", name: "Lisbon" }],
+      },
+      action: posts.action,
+    });
+
+    expect(await screen.findByLabelText("Name")).toHaveValue("See Lisbon");
+    expect(screen.getByText(/Family/u)).toBeTruthy();
+    expect(screen.getByText(/Grace/u)).toBeTruthy();
+    expect(screen.getByText(/Lisbon/u)).toBeTruthy();
+    await user.type(screen.getByLabelText("Start Date"), "2026-09-01");
+    await user.type(screen.getByLabelText("End Date"), "2026-09-08");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({
+        travelWishId: "3",
+        startDate: "2026-09-01",
+        endDate: "2026-09-08",
+      });
+  });
+
+  itExplainsLoadErrors(page, {
+    path: `${PATH}?travelWishId=3`,
+    pattern: PATH,
+    error:
+      "There was an error creating the vacation from the travel wish! Please try again!",
   });
 });

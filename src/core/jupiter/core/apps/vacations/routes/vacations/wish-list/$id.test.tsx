@@ -1,18 +1,20 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { AccessLevel } from "@jupiter/webapi-client";
 
 import { makeApiError } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import {
   ARCHIVE_AND_REMOVE_INTENTS,
   locationOf,
   noTagsOrContacts,
 } from "#/core/testing/route-cases";
-import {
-  action,
-  loader,
-} from "#/core/apps/vacations/routes/vacations/wish-list/$id";
+import { aTravelWish } from "#/core/apps/vacations/testing/vacation";
+import { anAccessStatus } from "#/core/common/sub/access/testing/access-status";
+import * as page from "#/core/apps/vacations/routes/vacations/wish-list/$id";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -28,10 +30,12 @@ describe("the travel wish page", () => {
     apiClient.vacations.travelWishLoad.mockResolvedValue({
       travel_wish: { ref_id: "3" },
       tags: [],
+      contacts: [],
+      locations: [],
       owner: { ref_id: "u" },
     } as never);
 
-    expect(await loader(loaderArgs(PATH, PARAMS))).toMatchObject({
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toMatchObject({
       travelWish: { ref_id: "3" },
       contacts: [],
       locations: [],
@@ -43,7 +47,7 @@ describe("the travel wish page", () => {
     noTagsOrContacts();
     apiClient.vacations.travelWishLoad.mockRejectedValue(makeApiError(404));
 
-    await expect(loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
+    await expect(page.loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
   });
@@ -51,7 +55,7 @@ describe("the travel wish page", () => {
   it("renames the wish", async () => {
     apiClient.vacations.travelWishUpdate.mockResolvedValue({} as never);
 
-    const result = await action(
+    const result = await page.action(
       actionArgs(PATH, { intent: "update", name: "Japan" }, PARAMS),
     );
 
@@ -66,9 +70,67 @@ describe("the travel wish page", () => {
     const method = `travelWish${verb}` as const;
     apiClient.vacations[method].mockResolvedValue({} as never);
 
-    const result = await action(actionArgs(PATH, { intent }, PARAMS));
+    const result = await page.action(actionArgs(PATH, { intent }, PARAMS));
 
     expect(apiClient.vacations[method]).toHaveBeenCalledWith({ ref_id: "3" });
     expect(locationOf(result)).toBe("/app/workspace/apps/vacations/wish-list");
+  });
+});
+
+describe("the travel wish page, shown", () => {
+  const PATTERN = "/app/workspace/apps/vacations/wish-list/:id";
+
+  function show(loaded: object = {}) {
+    const posts = recordPosts();
+    const rendered = renderRoute(page, {
+      path: PATH,
+      pattern: PATTERN,
+      loaderData: {
+        travelWish: aTravelWish("3"),
+        tags: [],
+        contacts: [],
+        locations: [],
+        owner: { ref_id: "1", name: "Ada" },
+        accessStatus: anAccessStatus("TravelWish:std:3"),
+        allTags: [],
+        allContacts: [],
+        ...loaded,
+      },
+      action: posts.action,
+    });
+    return { ...rendered, posts };
+  }
+
+  it("shows the wish, saves it and offers to make a vacation of it", async () => {
+    const { user, posts } = show();
+
+    expect(await screen.findByLabelText("Name")).toHaveValue("See Lisbon");
+    expect(
+      screen
+        .getByRole("link", { name: "Create vacation" })
+        .getAttribute("href"),
+    ).toBe(
+      "/app/workspace/apps/vacations/vacation/new-from-wish?travelWishId=3",
+    );
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "update", name: "See Lisbon" });
+  });
+
+  it("changes nothing for someone who may only read it", async () => {
+    show({
+      accessStatus: anAccessStatus("TravelWish:std:3", AccessLevel.READER),
+    });
+
+    expect(await screen.findByLabelText("Name")).toBeDisabled();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    pattern: PATTERN,
+    notFound: "Could not find travel wish #3!",
+    error: "There was an error loading travel wish #3! Please try again!",
   });
 });

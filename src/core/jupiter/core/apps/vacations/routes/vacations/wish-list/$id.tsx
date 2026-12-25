@@ -68,8 +68,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     return {
       travelWish: result.travel_wish,
       tags: result.tags,
-      contacts: result.contacts ?? [],
-      locations: result.locations ?? [],
+      contacts: result.contacts,
+      locations: result.locations,
       owner: result.owner,
       accessStatus: result.access_status ?? null,
       allTags: allTags.tags as Array<Tag>,

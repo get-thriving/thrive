@@ -1,11 +1,13 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors } from "#/core/testing/route-page";
 import { locationOf } from "#/core/testing/route-cases";
-import { action } from "#/core/apps/vacations/routes/vacations/wish-list/new";
+import * as page from "#/core/apps/vacations/routes/vacations/wish-list/new";
 import { CREATE_AND_ANOTHER_INTENT } from "#/core/infra/create-and-another";
 
 vi.mock(
@@ -21,7 +23,9 @@ describe("the new travel wish page", () => {
       new_travel_wish: { ref_id: "3" },
     } as never);
 
-    const result = await action(actionArgs(PATH, { locations: " 12,13 " }));
+    const result = await page.action(
+      actionArgs(PATH, { locations: " 12,13 " }),
+    );
 
     expect(apiClient.vacations.travelWishCreate).toHaveBeenCalledWith({
       location_ref_id: "12",
@@ -36,7 +40,7 @@ describe("the new travel wish page", () => {
       new_travel_wish: { ref_id: "3" },
     } as never);
 
-    const result = await action(
+    const result = await page.action(
       actionArgs(PATH, { intent: CREATE_AND_ANOTHER_INTENT, locations: "12" }),
     );
 
@@ -48,8 +52,28 @@ describe("the new travel wish page", () => {
       makeApiError(422, validationErrorBody("location_ref_id", "Pick one")),
     );
 
-    expect(await action(actionArgs(PATH, { locations: "" }))).toMatchObject({
+    expect(
+      await page.action(actionArgs(PATH, { locations: "" })),
+    ).toMatchObject({
       theType: "some-error-no-data",
     });
+  });
+});
+
+describe("the new travel wish page, shown", () => {
+  it("waits for a place before it makes the wish", async () => {
+    renderRoute(page, { path: PATH, loaderData: {} });
+
+    expect(
+      await screen.findByRole("button", { name: "Create" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Create & Another" }),
+    ).toBeDisabled();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    error: "There was an error creating the travel wish! Please try again!",
   });
 });

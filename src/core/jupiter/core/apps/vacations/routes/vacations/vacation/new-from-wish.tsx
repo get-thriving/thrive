@@ -1,4 +1,4 @@
-import { Contact, Location, Tag } from "@jupiter/webapi-client";
+import { Tag } from "@jupiter/webapi-client";
 import { FormControl, InputLabel, OutlinedInput, Stack } from "@mui/material";
 import type {
   ActionFunctionArgs,
@@ -61,8 +61,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return {
     travelWish: result.travel_wish,
     tags: result.tags as Array<Tag>,
-    contacts: (result.contacts ?? []) as Array<Contact>,
-    locations: (result.locations ?? []) as Array<Location>,
+    contacts: result.contacts,
+    locations: result.locations,
   };
 }
 

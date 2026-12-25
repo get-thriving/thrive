@@ -1,11 +1,13 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { locationOf } from "#/core/testing/route-cases";
-import { action } from "#/core/apps/vacations/routes/vacations/vacation/new";
+import * as page from "#/core/apps/vacations/routes/vacations/vacation/new";
 import { CREATE_AND_ANOTHER_INTENT } from "#/core/infra/create-and-another";
 
 vi.mock(
@@ -22,7 +24,7 @@ describe("the new vacation page", () => {
       new_vacation: { ref_id: "5" },
     } as never);
 
-    const result = await action(actionArgs(PATH, FORM));
+    const result = await page.action(actionArgs(PATH, FORM));
 
     expect(apiClient.vacations.vacationCreate).toHaveBeenCalledWith({
       name: "Lisbon",
@@ -37,7 +39,7 @@ describe("the new vacation page", () => {
       new_vacation: { ref_id: "5" },
     } as never);
 
-    const result = await action(
+    const result = await page.action(
       actionArgs(PATH, { intent: CREATE_AND_ANOTHER_INTENT, ...FORM }),
     );
 
@@ -49,8 +51,38 @@ describe("the new vacation page", () => {
       makeApiError(422, validationErrorBody("end_date", "Before the start")),
     );
 
-    expect(await action(actionArgs(PATH, FORM))).toMatchObject({
+    expect(await page.action(actionArgs(PATH, FORM))).toMatchObject({
       theType: "some-error-no-data",
     });
+  });
+});
+
+describe("the new vacation page, shown", () => {
+  it("posts the vacation to make", async () => {
+    const posts = recordPosts();
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: {},
+      action: posts.action,
+    });
+
+    await user.type(await screen.findByLabelText("Name"), "Ski week");
+    await user.type(screen.getByLabelText("Start Date"), "2027-01-10");
+    await user.type(screen.getByLabelText("End Date"), "2027-01-17");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({
+        intent: "create",
+        name: "Ski week",
+        startDate: "2027-01-10",
+        endDate: "2027-01-17",
+      });
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    error: "There was an error creating the vacation! Please try again!",
   });
 });

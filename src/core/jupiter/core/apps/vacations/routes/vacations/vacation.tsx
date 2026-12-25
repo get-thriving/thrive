@@ -111,21 +111,18 @@ export default function Vacations() {
 
   const sortedVacations = sortVacationsNaturally(
     entries
-      .map((e) => e.vacation)
-      .filter((vacation) => {
-        const entry = entriesByRefId.get(vacation.ref_id);
-        const tagsOk =
-          selectedTagsRefId.length === 0 ||
-          entry?.tags?.some((tag: Tag) =>
-            selectedTagsRefId.includes(tag.ref_id),
-          );
-        const contactsOk =
-          selectedContactsRefId.length === 0 ||
-          entry?.contacts?.some((contact: Contact) =>
-            selectedContactsRefId.includes(contact.ref_id),
-          );
-        return tagsOk && contactsOk;
-      }),
+      .filter(
+        (entry) =>
+          (selectedTagsRefId.length === 0 ||
+            entry.tags?.some((tag: Tag) =>
+              selectedTagsRefId.includes(tag.ref_id),
+            )) &&
+          (selectedContactsRefId.length === 0 ||
+            entry.contacts?.some((contact: Contact) =>
+              selectedContactsRefId.includes(contact.ref_id),
+            )),
+      )
+      .map((entry) => entry.vacation),
   );
 
   const navigate = useNavigate();
@@ -224,18 +221,16 @@ export default function Vacations() {
 
         <EntityStack>
           {sortedVacations.map((vacation) => {
-            const entry = entriesByRefId.get(vacation.ref_id);
+            const entry = entriesByRefId.get(vacation.ref_id)!;
             return (
               <EntityCard
                 entityId={`vacation-${vacation.ref_id}`}
                 key={`vacation-${vacation.ref_id}`}
               >
-                {entry && (
-                  <UserLightChip
-                    user={entry.owner}
-                    currentUserRefId={topLevelInfo.user.ref_id}
-                  />
-                )}
+                <UserLightChip
+                  user={entry.owner}
+                  currentUserRefId={topLevelInfo.user.ref_id}
+                />
                 <EntityLink
                   to={`/app/workspace/apps/vacations/vacation/${vacation.ref_id}`}
                 >
@@ -246,13 +241,13 @@ export default function Vacations() {
                     date={vacation.end_date}
                     color="success"
                   />
-                  {entry?.tags?.map((tag: Tag) => (
+                  {entry.tags?.map((tag: Tag) => (
                     <TagTag key={tag.ref_id} tag={tag} />
                   ))}
-                  {entry?.contacts?.map((contact: Contact) => (
+                  {entry.contacts?.map((contact: Contact) => (
                     <ContactTag key={contact.ref_id} contact={contact} />
                   ))}
-                  {entry?.locations?.map((location) => (
+                  {entry.locations?.map((location) => (
                     <LocationTag key={location.ref_id} location={location} />
                   ))}
                 </EntityLink>
@@ -331,9 +326,6 @@ function VacationCalendar({ today, sortedVacations }: VacationCalendarProps) {
   const dayClickNavigate = useNavigate();
 
   function handlePrevInterval() {
-    if (currentInterval === firstIntervalRoundDate) {
-      return;
-    }
     setCurrentInterval((ci) =>
       intervalStep === "year"
         ? ci.minus({ years: 1 })
@@ -342,9 +334,6 @@ function VacationCalendar({ today, sortedVacations }: VacationCalendarProps) {
   }
 
   function handleNextInterval() {
-    if (currentInterval === lastIntervalRoundDate) {
-      return;
-    }
     setCurrentInterval((ci) =>
       intervalStep === "year" ? ci.plus({ years: 1 }) : ci.plus({ months: 1 }),
     );
@@ -382,14 +371,16 @@ function VacationCalendar({ today, sortedVacations }: VacationCalendarProps) {
       <IconButton
         disabled={currentInterval.equals(firstIntervalRoundDate)}
         onClick={handlePrevInterval}
-        aria-label="previous-interval"
+        aria-label={`Previous ${intervalStep}`}
         size="large"
       >
         <ArrowBackIosNewIcon fontSize="inherit" />
       </IconButton>
       <Box sx={{ minWidth: isBigScreen ? "900px" : "200px" }}>
         <Typography sx={{ textAlign: "center" }}>
-          Year {currentInterval.toFormat("yyyy")}
+          {intervalStep === "year"
+            ? `Year ${currentInterval.toFormat("yyyy")}`
+            : currentInterval.toFormat("LLLL yyyy")}
         </Typography>
         <ResponsiveTimeRange
           data={data}
@@ -417,7 +408,7 @@ function VacationCalendar({ today, sortedVacations }: VacationCalendarProps) {
           .endOf(intervalStep)
           .equals(lastIntervalRoundDate)}
         onClick={handleNextInterval}
-        aria-label="next-interval"
+        aria-label={`Next ${intervalStep}`}
         size="large"
       >
         <ArrowForwardIosIcon fontSize="inherit" />
