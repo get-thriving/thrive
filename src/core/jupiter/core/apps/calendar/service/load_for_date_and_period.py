@@ -415,7 +415,6 @@ class CalendarLoadForDateAndPeriodService:
         time_events_in_day: list[TimeEventInDayBlock],
     ) -> CalendarEventsEntries:
         """Build calendar entries for the schedule period, from its blocks."""
-
         time_events_full_days_for_schedule_events_full_days: dict[
             EntityId, TimeEventFullDaysBlock
         ] = {

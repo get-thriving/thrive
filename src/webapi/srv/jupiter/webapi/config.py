@@ -166,7 +166,6 @@ def build_web_api_properties(
     a setting that is needed and missing stops the process here, and what comes
     out is something the ports can be built from without checking it again.
     """
-
     service_config_path = find_up_the_dir_tree(Path(__file__).parent, "Config.project")
     load_config_project_env(service_config_path)
 

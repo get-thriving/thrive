@@ -103,7 +103,6 @@ def required_url_from_env(name: str) -> str:
 
 def build_mcp_properties() -> JupiterMcpProperties:
     """Build the MCP properties from the environment."""
-
     project_config_path = find_up_the_dir_tree(Path(__file__).parent, "Config.project")
     dotenv.load_dotenv(dotenv_path=project_config_path, verbose=True)
 

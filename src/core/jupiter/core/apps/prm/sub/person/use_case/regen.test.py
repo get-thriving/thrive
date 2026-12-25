@@ -15,10 +15,10 @@ from jupiter.core.apps.prm.testing.builders import (
     tasks_of,
 )
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
+from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,
 )
-from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.testing.builders import another_user, invite
 from jupiter.core.common.sub.inbox_tasks.testing.builders import (
     inbox_task_collection_ref_id,

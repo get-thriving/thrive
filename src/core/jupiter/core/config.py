@@ -303,7 +303,6 @@ def effective_auth_provider(
 
 def build_global_properties() -> JupiterGlobalProperties:
     """Build the global properties from the environment."""
-
     global_config_path = find_up_the_dir_tree(Path(__file__).parent, "Config.global")
 
     dotenv.load_dotenv(dotenv_path=global_config_path, verbose=True)

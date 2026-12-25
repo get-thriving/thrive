@@ -1,13 +1,12 @@
 """The SQLite repository for docs and directories."""
 
-from sqlalchemy import select
-
 from jupiter.core.apps.docs.sub.dir.root import Dir, DirRepository
 from jupiter.core.apps.docs.sub.doc.root import Doc, DocRepository
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.storage.sqlite.repository import (
     SqliteLeafEntityRepository,
 )
+from sqlalchemy import select
 
 
 class SqliteDocRepository(SqliteLeafEntityRepository[Doc], DocRepository):

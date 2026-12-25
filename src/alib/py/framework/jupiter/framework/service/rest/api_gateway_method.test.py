@@ -705,10 +705,13 @@ def test_the_hints_see_the_models_of_the_package(
     package.not_a_type = 3  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "_sample_models", package)
 
+    # The name, as a generated model writes it, of a type defined nowhere here.
+    sibling = "Shelf"
+
     @attr.define
     class _UsesASibling:
         __module__ = "_sample_models.uses"
-        shelf: "Shelf"  # type: ignore[name-defined]  # noqa: F821
+        shelf: sibling  # type: ignore[valid-type]
 
     assert _resolve_attrs_hints(_UsesASibling) == {"shelf": Dimensions}
 

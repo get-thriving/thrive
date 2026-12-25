@@ -126,6 +126,9 @@ class SmartListFindUseCase(
             else ({}, {})
         )
 
+        smart_list_items_by_smart_list_ref_ids: (
+            dict[EntityId, list[SmartListItem]] | None
+        )
         if include_items:
             smart_list_items_by_smart_list_ref_ids = {}
             item_reader = AclCrownEntityReader(uow, context.user.ref_id)

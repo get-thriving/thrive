@@ -94,7 +94,6 @@ class PersonUpdateUseCase(
         args: PersonUpdateArgs,
     ) -> PersonUpdateResult:
         """Execute the command's action."""
-
         person = await self.load_entity(uow, context.user.ref_id, Person, args.ref_id)
         # Circles and links live under the person's owning PRM, not the caller's.
         prm = await uow.get_for(PRM).load_by_id(person.parent_ref_id)

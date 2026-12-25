@@ -63,7 +63,6 @@ def build_web_api_properties(
     global_properties: JupiterGlobalProperties,
 ) -> JupiterWebApiProperties:
     """Build cron service properties from the environment."""
-
     service_config_path = find_up_the_dir_tree(Path(__file__).parent, "Config.project")
     load_config_project_env(service_config_path)
 

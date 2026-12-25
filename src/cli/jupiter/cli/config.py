@@ -68,7 +68,6 @@ class JupiterCliProperties(ServiceProperties):
 
 def build_cli_properties() -> JupiterCliProperties:
     """Build the CLI properties from the environment."""
-
     service_config_path = find_up_the_dir_tree(Path(__file__).parent, "Config.project")
     dotenv.load_dotenv(dotenv_path=service_config_path, verbose=True)
 

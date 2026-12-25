@@ -98,6 +98,7 @@ export default defineConfig({
       "@mui/icons-material/HelpCenter",
       "@mui/icons-material/HelpOutlineOutlined",
       "@mui/icons-material/History",
+      "@mui/icons-material/Home",
       "@mui/icons-material/InboxOutlined",
       "@mui/icons-material/KeyboardDoubleArrowLeft",
       "@mui/icons-material/KeyboardDoubleArrowRight",
