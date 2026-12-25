@@ -124,6 +124,52 @@ describe("the new todo page, shown", () => {
       });
   });
 
+  function showWithPosts() {
+    const posts = recordPosts();
+    const rendered = renderRoute(page, {
+      path: PATH,
+      loaderData: {
+        lifePlan: aLifePlan(),
+        allAspects: [anAspect("1", "Life", null)],
+        allChapters: [],
+        allGoals: [],
+        allMilestones: [],
+        timePlan: null,
+        initialDueDate: null,
+      },
+      action: posts.action,
+    });
+    return { ...rendered, posts };
+  }
+
+  it("makes it and starts the next one on ↵, from the name, which has the focus", async () => {
+    const { user, posts } = showWithPosts();
+
+    const name = await screen.findByLabelText("Name");
+    expect(name).toHaveFocus();
+    await user.type(name, "Call the bank{Enter}");
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({
+        intent: "create-and-another",
+        name: "Call the bank",
+        eisen: "regular",
+      });
+    expect(posts.all).toHaveLength(1);
+  });
+
+  it("makes it and opens it on ⌘↵", async () => {
+    const { user, posts } = showWithPosts();
+
+    await user.type(await screen.findByLabelText("Name"), "Call the bank");
+    await user.keyboard("{Control>}{Enter}{/Control}");
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create", name: "Call the bank" });
+  });
+
   itExplainsLoadErrors(page, {
     path: PATH,
     error: "There was an error creating the todo task! Please try again!",

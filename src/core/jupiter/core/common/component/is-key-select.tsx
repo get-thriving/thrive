@@ -26,7 +26,10 @@ export function IsKeySelect(props: IsKeySelectProps) {
         title="Key"
         selected={value}
         disabled={!props.inputsEnabled}
-        onChange={() => setValue((prevSelected) => !prevSelected)}
+        onChange={() => {
+          setValue(!value);
+          props.onChange?.(!value);
+        }}
         sx={{ height: "100%", minWidth: "2rem" }}
       >
         <KeyIcon />

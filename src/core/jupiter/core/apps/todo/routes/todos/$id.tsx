@@ -1,4 +1,3 @@
-import { DateTime } from "luxon";
 import type {
   ChapterSummary,
   Contact,
@@ -9,22 +8,16 @@ import type {
   Tag,
   Workspace,
 } from "@jupiter/webapi-client";
-import {
-  NamedEntityTag,
-  Difficulty,
-  Eisen,
-  InboxTaskStatus,
-  WorkspaceFeature,
-} from "@jupiter/webapi-client";
+import { NamedEntityTag, WorkspaceFeature } from "@jupiter/webapi-client";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import { redirect, useActionData, useNavigation } from "react-router";
+import { data, redirect, useActionData, useNavigation } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
-import { CheckboxAsString, parseForm, parseParams } from "zodix";
+import { parseForm, parseParams } from "zodix";
 
 import { saveScoreAction } from "#/core/gamification/scores.server";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
@@ -46,17 +39,18 @@ import {
 import { TimePlanActivityList } from "#/core/apps/time_plans/sub/activity/component/list";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
-import { TodoTaskPropertiesEditor } from "#/core/apps/todo/components/properties-editor";
+import { TodoTaskInlineEditor } from "#/core/apps/todo/components/inline-editor";
+import {
+  TodoTaskRowFormSchema,
+  todoTaskRowUpdateArgs,
+} from "#/core/apps/todo/inline-rows";
+import { noErrorSomeData } from "#/core/infra/action-result";
 import { noteStdOwner } from "#/core/common/sub/notes/note-std-owner";
 import { accessStatusAllowsWriterOrAbove } from "#/core/common/sub/access/access-level";
 import {
   handleActionApiError,
   handleLoaderApiError,
 } from "#/core/infra/errors.server";
-import {
-  SchedulingParamsFormFields,
-  schedulingParamsUpdateArgs,
-} from "#/core/common/scheduling-params-form";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
@@ -67,32 +61,7 @@ const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const CommonParamsSchema = {
-  name: z.string(),
-  status: z.nativeEnum(InboxTaskStatus),
-  aspect: z.string().optional(),
-  chapter: z.string().optional(),
-  goal: z.string().optional(),
-  isKey: CheckboxAsString,
-  eisen: z.nativeEnum(Eisen),
-  difficulty: z.nativeEnum(Difficulty),
-  actionableDate: z.string().optional(),
-  dueDate: z.string().optional(),
-  ...SchedulingParamsFormFields,
-};
-
 const UpdateFormSchema = z.discriminatedUnion("intent", [
-  z.object({ intent: z.literal("mark-done"), ...CommonParamsSchema }),
-  z.object({ intent: z.literal("mark-not-done"), ...CommonParamsSchema }),
-  z.object({ intent: z.literal("start"), ...CommonParamsSchema }),
-  z.object({ intent: z.literal("restart"), ...CommonParamsSchema }),
-  z.object({ intent: z.literal("block"), ...CommonParamsSchema }),
-  z.object({ intent: z.literal("stop"), ...CommonParamsSchema }),
-  z.object({ intent: z.literal("reactivate"), ...CommonParamsSchema }),
-  z.object({ intent: z.literal("update"), ...CommonParamsSchema }),
-  z.object({ intent: z.literal("delay-1-day"), ...CommonParamsSchema }),
-  z.object({ intent: z.literal("delay-1-week"), ...CommonParamsSchema }),
-  z.object({ intent: z.literal("delay-1-month"), ...CommonParamsSchema }),
   z.object({
     intent: z.literal("create-note"),
   }),
@@ -202,140 +171,37 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // One row of the inline editor (ADR 0029): only its fields change, and the
+  // page stays where it is.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, TodoTaskRowFormSchema);
+      const result = await apiClient.todo.todoTaskUpdate(
+        todoTaskRowUpdateArgs(id, row),
+      );
+      const payload = noErrorSomeData({
+        updated_todo_task: result.updated_todo_task,
+        updated_inbox_task: result.updated_inbox_task,
+      });
+      if (result.record_score_result) {
+        return data(payload, {
+          headers: {
+            "Set-Cookie": await saveScoreAction(result.record_score_result),
+          },
+        });
+      }
+      return payload;
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "mark-done":
-      case "mark-not-done":
-      case "start":
-      case "restart":
-      case "block":
-      case "stop":
-      case "reactivate":
-      case "update":
-      case "delay-1-day":
-      case "delay-1-week":
-      case "delay-1-month": {
-        let status = form.status;
-
-        if (form.intent === "mark-done") {
-          status = InboxTaskStatus.DONE;
-        } else if (form.intent === "mark-not-done") {
-          status = InboxTaskStatus.NOT_DONE;
-        } else if (form.intent === "start" || form.intent === "restart") {
-          status = InboxTaskStatus.IN_PROGRESS;
-        } else if (form.intent === "block") {
-          status = InboxTaskStatus.BLOCKED;
-        } else if (form.intent === "stop" || form.intent === "reactivate") {
-          status = InboxTaskStatus.NOT_STARTED;
-        }
-
-        let actionableDate = form.actionableDate;
-        let dueDate = form.dueDate;
-
-        if (
-          form.intent === "delay-1-day" ||
-          form.intent === "delay-1-week" ||
-          form.intent === "delay-1-month"
-        ) {
-          const today = DateTime.now().startOf("day");
-          const delay =
-            form.intent === "delay-1-day"
-              ? { days: 1 }
-              : form.intent === "delay-1-week"
-                ? { weeks: 1 }
-                : { months: 1 };
-          const newActionableDate = today.plus(delay);
-          actionableDate = newActionableDate.toISODate() ?? undefined;
-          if (form.dueDate !== undefined && form.dueDate !== "") {
-            const oldDueDate = DateTime.fromISO(form.dueDate);
-            if (
-              form.actionableDate !== undefined &&
-              form.actionableDate !== ""
-            ) {
-              const oldActionableDate = DateTime.fromISO(form.actionableDate);
-              const gapDays = oldDueDate.diff(oldActionableDate, "days").days;
-              dueDate =
-                newActionableDate.plus({ days: gapDays }).toISODate() ??
-                undefined;
-            } else {
-              dueDate = actionableDate;
-            }
-          }
-        }
-
-        const result = await apiClient.todo.todoTaskUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          status: {
-            should_change: true,
-            value: status,
-          },
-          aspect_ref_id:
-            form.aspect !== undefined
-              ? { should_change: true, value: form.aspect }
-              : { should_change: false },
-          chapter_ref_id:
-            form.aspect !== undefined
-              ? {
-                  should_change: true,
-                  value:
-                    form.chapter !== undefined && form.chapter !== ""
-                      ? form.chapter
-                      : undefined,
-                }
-              : { should_change: false },
-          goal_ref_id:
-            form.aspect !== undefined
-              ? {
-                  should_change: true,
-                  value:
-                    form.goal !== undefined && form.goal !== ""
-                      ? form.goal
-                      : undefined,
-                }
-              : { should_change: false },
-          is_key: {
-            should_change: true,
-            value: form.isKey,
-          },
-          eisen: {
-            should_change: true,
-            value: form.eisen,
-          },
-          difficulty: {
-            should_change: true,
-            value: form.difficulty,
-          },
-          actionable_date: {
-            should_change: true,
-            value:
-              actionableDate !== undefined && actionableDate !== ""
-                ? actionableDate
-                : null,
-          },
-          due_date: {
-            should_change: true,
-            value: dueDate !== undefined && dueDate !== "" ? dueDate : null,
-          },
-          ...schedulingParamsUpdateArgs(form),
-        });
-
-        if (result.record_score_result) {
-          return redirect(`/app/workspace/apps/todos`, {
-            headers: {
-              "Set-Cookie": await saveScoreAction(result.record_score_result),
-            },
-          });
-        }
-
-        return redirect(`/app/workspace/apps/todos`);
-      }
-
       case "create-note": {
         await apiClient.notes.noteCreate({
           owner: noteStdOwner(NamedEntityTag.TODO_TASK, id),
@@ -388,8 +254,15 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 }
 
-export const shouldRevalidate: ShouldRevalidateFunction =
-  standardShouldRevalidate;
+// A row of the inline editor already shows what it saved, so the todo is not
+// loaded again after one (ADR 0029): it is the slow part of a save. The pages
+// around it, the list among them, are.
+export const shouldRevalidate: ShouldRevalidateFunction = (args) => {
+  if (args.formData?.get("intent") === "row") {
+    return false;
+  }
+  return standardShouldRevalidate(args);
+};
 
 export default function TodoTask() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
@@ -435,8 +308,8 @@ export default function TodoTask() {
       accessStatus={loaderData.accessStatus}
     >
       <GlobalError actionResult={actionData} />
-      <TodoTaskPropertiesEditor
-        title="Properties"
+      <TodoTaskInlineEditor
+        action={`/app/workspace/apps/todos/${loaderData.todoTask.ref_id}`}
         topLevelInfo={topLevelInfo}
         lifePlan={loaderData.lifePlan}
         allAspects={loaderData.allAspects ?? []}
@@ -455,7 +328,6 @@ export default function TodoTask() {
         entityOwner={loaderData.owner}
         todoTask={loaderData.todoTask}
         inboxTask={loaderData.inboxTask}
-        actionData={actionData}
       />
 
       <StrataSection

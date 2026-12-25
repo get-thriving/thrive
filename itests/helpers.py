@@ -1,5 +1,6 @@
 """Helpers for the tests."""
 
+from collections.abc import Callable
 from typing import Literal, Type, TypeVar, cast
 
 from jupiter_webapi_client.api.users.web_ui_settings_reset_key_bindings import (
@@ -129,6 +130,28 @@ def fill_after_hydration(
     raise AssertionError(f"Field never kept the value {value!r} after hydration")
 
 
+def inline_row(page: Page, row: str) -> Locator:
+    """A row of an inline editor (ADR 0029), by the name its action knows."""
+    return page.locator(f'[data-inline-row="{row}"]')
+
+
+def edit_inline_row_and_wait_for_save(
+    page: Page, row: str, edit: Callable[[Locator], None]
+) -> None:
+    """Change a row of an inline editor and wait for the save to come back.
+
+    There is no Save to click: a row saves when it changes. Each save that
+    comes back saved counts up on the row, so this waits for the next count,
+    which a save that is quick cannot slip past.
+    """
+    # A row saves from React: a change made before the page hydrates is lost.
+    wait_for_hydration(page)
+    the_row = inline_row(page, row)
+    before = int(the_row.get_attribute("data-inline-saved-count") or "0")
+    edit(the_row)
+    expect(the_row).to_have_attribute("data-inline-saved-count", str(before + 1))
+
+
 def type_entity_note_editor_and_wait_for_save(page: Page, text: str) -> None:
     """``EntityNoteEditor`` submits to ``/app/workspace/core/notes/update``."""
     type_editorjs_content_and_wait_for_save(
@@ -235,8 +258,9 @@ def open_column_menu(page: Page, header_id: str) -> None:
 
     The menu is only in the header of the focused column, or of the one that
     is alone on the screen, so a test that opens a deeper column's menu has to
-    open that column first.
+    open that column first. A click before the page hydrates is lost.
     """
+    wait_for_hydration(page)
     page.locator(f"#{header_id}-menu").click()
     expect(page.locator(f"#{header_id}-menu-list")).to_be_visible()
 

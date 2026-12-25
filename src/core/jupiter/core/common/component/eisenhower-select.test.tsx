@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Eisen } from "@jupiter/webapi-client";
 
 import { EisenhowerSelect } from "#/core/common/component/eisenhower-select";
@@ -38,5 +38,22 @@ describe("EisenhowerSelect", () => {
       await screen.findByRole("button", { name: "Important" }),
     ).toBeDisabled();
     expect(sent()).toBe(Eisen.IMPORTANT);
+  });
+
+  it("says what is picked, for an editor that saves as it goes", async () => {
+    const onChange = vi.fn();
+    const { user } = renderWithProviders(
+      <EisenhowerSelect
+        name="eisen"
+        defaultValue={Eisen.REGULAR}
+        inputsEnabled
+        onChange={onChange}
+      />,
+    );
+
+    await user.click(document.getElementById("eisen-urgent")!);
+
+    expect(onChange).toHaveBeenCalledWith(Eisen.URGENT);
+    expect(sent()).toBe(Eisen.URGENT);
   });
 });

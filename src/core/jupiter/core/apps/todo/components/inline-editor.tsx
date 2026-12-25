@@ -1,0 +1,438 @@
+import type {
+  ADate,
+  Aspect,
+  AspectSummary,
+  Chapter,
+  ChapterSummary,
+  Contact,
+  Goal,
+  GoalSummary,
+  InboxTask,
+  LifePlan,
+  Location,
+  MilestoneSummary,
+  Tag,
+  TodoTask,
+  UserLight,
+} from "@jupiter/webapi-client";
+import {
+  InboxTaskStatus,
+  NamedEntityTag,
+  WorkspaceFeature,
+} from "@jupiter/webapi-client";
+import {
+  Button,
+  ButtonGroup,
+  FormControl,
+  OutlinedInput,
+  Stack,
+  ToggleButton,
+  ToggleButtonGroup,
+} from "@mui/material";
+import { useMemo, useRef } from "react";
+
+import { aDateToDate } from "#/core/common/adate";
+import { DifficultySelect } from "#/core/common/component/difficulty-select";
+import { EisenhowerSelect } from "#/core/common/component/eisenhower-select";
+import { IsKeySelect } from "#/core/common/component/is-key-select";
+import { SchedulingParamsBlock } from "#/core/common/component/scheduling-params-block";
+import { entityLinkStd } from "#/core/common/entity-link";
+import { ContactsEditor } from "#/core/common/sub/contacts/component/contacts-editor";
+import { delayedInboxTaskDates } from "#/core/common/sub/inbox_tasks/intents";
+import { inboxTaskStatusName } from "#/core/common/sub/inbox_tasks/status";
+import { EntityLocationMapSection } from "#/core/common/sub/locations/component/entity-location-map-section";
+import { LocationsEditor } from "#/core/common/sub/locations/component/locations-editor";
+import { TagsEditor } from "#/core/common/sub/tags/component/tags-editor";
+import {
+  getSuggestedDatesForTodoTaskActionableDate,
+  getSuggestedDatesForTodoTaskDueDate,
+} from "#/core/common/suggested-date";
+import { LifePlanAssociations } from "#/core/apps/life_plan/components/life-plan-associations";
+import {
+  linkedOnly,
+  mergeForeignAspectSummaries,
+  mergeForeignChapterSummaries,
+  mergeForeignGoalSummaries,
+} from "#/core/apps/life_plan/foreign-summaries";
+import { lifePlanBirthdayDate } from "#/core/apps/life_plan/root";
+import type { TodoTaskLifePlanValue } from "#/core/apps/todo/inline-rows";
+import {
+  todoTaskDatesProblem,
+  todoTaskNameProblem,
+  todoTaskRowFields,
+  todoTaskRowValues,
+} from "#/core/apps/todo/inline-rows";
+import { DateInputWithSuggestions } from "#/core/infra/component/date-input-with-suggestions";
+import { InlineRowField } from "#/core/infra/component/inline-row";
+import { StrataSection } from "#/core/infra/component/strata-section";
+import { useBigScreen } from "#/core/infra/component/use-big-screen";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
+import type { TopLevelInfo } from "#/core/infra/top-level-context";
+import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
+
+// How long typing in a box must stop for before what is typed is saved.
+const TYPING_SAVE_AFTER_MS = 600;
+
+const STATUSES = [
+  InboxTaskStatus.NOT_STARTED,
+  InboxTaskStatus.IN_PROGRESS,
+  InboxTaskStatus.BLOCKED,
+  InboxTaskStatus.DONE,
+  InboxTaskStatus.NOT_DONE,
+];
+
+interface TodoTaskInlineEditorProps {
+  /** The todo's own page, whose action takes the rows. */
+  action: string;
+  topLevelInfo: TopLevelInfo;
+  lifePlan: LifePlan | null;
+  allAspects: AspectSummary[];
+  allChapters: ChapterSummary[];
+  allGoals: GoalSummary[];
+  allMilestones: MilestoneSummary[];
+  aspect?: Aspect | null;
+  chapter?: Chapter | null;
+  goal?: Goal | null;
+  allTags: Array<Tag>;
+  tags: Array<Tag>;
+  allContacts: Array<Contact>;
+  contacts: Array<Contact>;
+  location?: Location | null;
+  inputsEnabled: boolean;
+  entityOwner?: UserLight;
+  todoTask: TodoTask;
+  inboxTask: InboxTask;
+}
+
+/**
+ * A todo's properties, edited in place (ADR 0029). Each row saves on its own
+ * when it changes, and says whether it is saved; there is no Save.
+ */
+export function TodoTaskInlineEditor(props: TodoTaskInlineEditorProps) {
+  const isBigScreen = useBigScreen();
+  const saved = todoTaskRowValues(props.todoTask, props.inboxTask);
+  const enabled = props.inputsEnabled;
+
+  const name = useInlineRow({
+    action: props.action,
+    row: "name",
+    saved: saved.name,
+    toFields: todoTaskRowFields.name,
+    validate: todoTaskNameProblem,
+  });
+  const status = useInlineRow({
+    action: props.action,
+    row: "status",
+    saved: saved.status,
+    toFields: todoTaskRowFields.status,
+  });
+  const key = useInlineRow({
+    action: props.action,
+    row: "key",
+    saved: saved.key,
+    toFields: todoTaskRowFields.key,
+  });
+  const lifePlan = useInlineRow({
+    action: props.action,
+    row: "life-plan",
+    saved: saved.lifePlan,
+    toFields: todoTaskRowFields.lifePlan,
+  });
+  const eisen = useInlineRow({
+    action: props.action,
+    row: "eisen",
+    saved: saved.eisen,
+    toFields: todoTaskRowFields.eisen,
+  });
+  const difficulty = useInlineRow({
+    action: props.action,
+    row: "difficulty",
+    saved: saved.difficulty,
+    toFields: todoTaskRowFields.difficulty,
+  });
+  const dates = useInlineRow({
+    action: props.action,
+    row: "dates",
+    saved: saved.dates,
+    toFields: todoTaskRowFields.dates,
+    validate: todoTaskDatesProblem,
+  });
+  const calendar = useInlineRow({
+    action: props.action,
+    row: "calendar",
+    saved: saved.calendar,
+    toFields: todoTaskRowFields.calendar,
+  });
+
+  // The life plan picker reports an aspect change as three changes at once
+  // (the aspect, then the chapter and goal it clears): they are put together
+  // here, so the row saves them as one.
+  const lifePlanValue = useRef<TodoTaskLifePlanValue>(lifePlan.value);
+  lifePlanValue.current = lifePlan.value;
+  const changeLifePlan = (patch: Partial<TodoTaskLifePlanValue>) => {
+    lifePlanValue.current = { ...lifePlanValue.current, ...patch };
+    lifePlan.commit(lifePlanValue.current);
+  };
+
+  // Shared todos may reference life-plan entities from another workspace.
+  // Include those for display, but keep associations read-only.
+  const lifePlanAssociationsInWorkspace = props.allAspects.some(
+    (aspect) => aspect.ref_id === props.todoTask.aspect_ref_id,
+  );
+  const allAspects = useMemo(
+    () =>
+      mergeForeignAspectSummaries(
+        props.allAspects,
+        linkedOnly(props.aspect, props.todoTask.aspect_ref_id),
+      ),
+    [props.allAspects, props.aspect, props.todoTask.aspect_ref_id],
+  );
+  const allChapters = useMemo(
+    () =>
+      mergeForeignChapterSummaries(
+        props.allChapters,
+        linkedOnly(props.chapter, props.todoTask.chapter_ref_id),
+      ),
+    [props.allChapters, props.chapter, props.todoTask.chapter_ref_id],
+  );
+  const allGoals = useMemo(
+    () =>
+      mergeForeignGoalSummaries(
+        props.allGoals,
+        linkedOnly(props.goal, props.todoTask.goal_ref_id),
+      ),
+    [props.allGoals, props.goal, props.todoTask.goal_ref_id],
+  );
+  const birthdayDate = props.lifePlan
+    ? lifePlanBirthdayDate(props.lifePlan)
+    : null;
+
+  const owner = entityLinkStd(NamedEntityTag.TODO_TASK, props.todoTask.ref_id);
+  const putOff = (intent: "delay-1-day" | "delay-1-week" | "delay-1-month") =>
+    dates.commit(
+      delayedInboxTaskDates(
+        intent,
+        props.topLevelInfo.today,
+        dates.value.actionableDate,
+        dates.value.dueDate,
+      ),
+    );
+
+  return (
+    <>
+      <StrataSection id="todo-properties-section" fixed title="Properties">
+        <Stack spacing={1.5} useFlexGap>
+          <Stack direction="row" spacing={1} useFlexGap>
+            <FormControl fullWidth sx={{ flexGrow: 3 }}>
+              <InlineRowField id="name" label="Name" row={name}>
+                <OutlinedInput
+                  id="todo-name-input"
+                  name="name"
+                  inputProps={{ "aria-label": "Name" }}
+                  fullWidth
+                  disabled={!enabled}
+                  value={name.value}
+                  onChange={(e) => name.edit(e.target.value)}
+                  onBlur={() => name.commit()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      name.commit();
+                    }
+                  }}
+                />
+              </InlineRowField>
+            </FormControl>
+            <InlineRowField id="key" label="Key" row={key}>
+              <IsKeySelect
+                name="isKey"
+                value={key.value}
+                inputsEnabled={enabled}
+                onChange={(value) => key.commit(value)}
+              />
+            </InlineRowField>
+          </Stack>
+
+          <InlineRowField id="status" label="Status" row={status}>
+            <ToggleButtonGroup
+              value={status.value}
+              exclusive
+              fullWidth
+              size="small"
+              onChange={(_, value: InboxTaskStatus | null) =>
+                value !== null && status.commit(value)
+              }
+            >
+              {STATUSES.map((s) => (
+                <ToggleButton key={s} value={s} disabled={!enabled}>
+                  {inboxTaskStatusName(s)}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+          </InlineRowField>
+
+          <Stack
+            direction={isBigScreen ? "row" : "column"}
+            useFlexGap
+            spacing={1}
+          >
+            <FormControl fullWidth sx={{ flexGrow: 2, minWidth: 0 }}>
+              <TagsEditor
+                name="tags"
+                aloneOnLine
+                allTags={props.allTags}
+                linkedTags={props.tags}
+                defaultValue={props.tags.map((tag) => tag.ref_id)}
+                inputsEnabled={enabled}
+                entityOwnerRefId={props.entityOwner?.ref_id}
+                owner={owner}
+              />
+            </FormControl>
+            <FormControl fullWidth sx={{ flexGrow: 2, minWidth: 0 }}>
+              <ContactsEditor
+                name="contacts_names"
+                aloneOnLine
+                allContacts={props.allContacts}
+                linkedContacts={props.contacts}
+                defaultValue={props.contacts.map((contact) => contact.ref_id)}
+                inputsEnabled={enabled}
+                entityOwnerRefId={props.entityOwner?.ref_id}
+                owner={owner}
+              />
+            </FormControl>
+            <FormControl fullWidth sx={{ flexGrow: 2, minWidth: 0 }}>
+              <LocationsEditor
+                name="locations"
+                aloneOnLine
+                linkedLocation={props.location}
+                inputsEnabled={enabled}
+                entityOwnerRefId={props.entityOwner?.ref_id}
+                owner={owner}
+              />
+            </FormControl>
+          </Stack>
+
+          {isWorkspaceFeatureAvailable(
+            props.topLevelInfo.workspace,
+            WorkspaceFeature.LIFE_PLAN,
+          ) && (
+            <InlineRowField id="life-plan" label="Life plan" row={lifePlan}>
+              <LifePlanAssociations
+                inputsEnabled={enabled && lifePlanAssociationsInWorkspace}
+                allAspects={allAspects}
+                aspectValue={lifePlan.value.aspect}
+                onAspectChange={(aspect) => changeLifePlan({ aspect })}
+                allChapters={allChapters}
+                chapterValue={lifePlan.value.chapter}
+                onChapterChange={(chapter) => changeLifePlan({ chapter })}
+                allGoals={allGoals}
+                goalValue={lifePlan.value.goal}
+                onGoalChange={(goal) => changeLifePlan({ goal })}
+                birthday={birthdayDate!}
+                today={aDateToDate(props.topLevelInfo.today)}
+                allMilestones={props.allMilestones}
+              />
+            </InlineRowField>
+          )}
+
+          <InlineRowField id="eisen" label="Eisenhower" row={eisen}>
+            <EisenhowerSelect
+              name="eisen"
+              defaultValue={eisen.value}
+              inputsEnabled={enabled}
+              onChange={(value) => eisen.commit(value)}
+            />
+          </InlineRowField>
+
+          <InlineRowField id="difficulty" label="Difficulty" row={difficulty}>
+            <DifficultySelect
+              name="difficulty"
+              defaultValue={difficulty.value}
+              inputsEnabled={enabled}
+              onChange={(value) => difficulty.commit(value)}
+            />
+          </InlineRowField>
+
+          <InlineRowField
+            id="dates"
+            label="Dates"
+            row={dates}
+            extra={
+              <ButtonGroup size="small" disabled={!enabled}>
+                <Button
+                  onClick={() => putOff("delay-1-day")}
+                  title="Put off by a day"
+                >
+                  +1d
+                </Button>
+                <Button
+                  onClick={() => putOff("delay-1-week")}
+                  title="Put off by a week"
+                >
+                  +1w
+                </Button>
+                <Button
+                  onClick={() => putOff("delay-1-month")}
+                  title="Put off by a month"
+                >
+                  +1m
+                </Button>
+              </ButtonGroup>
+            }
+          >
+            <Stack direction={isBigScreen ? "row" : "column"} spacing={1}>
+              <FormControl fullWidth>
+                <DateInputWithSuggestions
+                  name="actionableDate"
+                  label="Actionable from"
+                  inputsEnabled={enabled}
+                  value={dates.value.actionableDate}
+                  onChange={(date) =>
+                    dates.commit({
+                      ...dates.value,
+                      actionableDate: (date as ADate | undefined) || null,
+                    })
+                  }
+                  suggestedDates={getSuggestedDatesForTodoTaskActionableDate(
+                    props.topLevelInfo.today,
+                  )}
+                />
+              </FormControl>
+              <FormControl fullWidth>
+                <DateInputWithSuggestions
+                  name="dueDate"
+                  label="Due"
+                  inputsEnabled={enabled}
+                  value={dates.value.dueDate}
+                  onChange={(date) =>
+                    dates.commit({
+                      ...dates.value,
+                      dueDate: (date as ADate | undefined) || null,
+                    })
+                  }
+                  suggestedDates={getSuggestedDatesForTodoTaskDueDate(
+                    props.topLevelInfo.today,
+                  )}
+                />
+              </FormControl>
+            </Stack>
+          </InlineRowField>
+
+          <InlineRowField id="calendar" label="Calendar" row={calendar}>
+            <SchedulingParamsBlock
+              inputsEnabled={enabled}
+              schedulingParams={{
+                schedulability: calendar.value.schedulability,
+                event_duration_mins: calendar.value.eventDurationMins,
+                event_count: calendar.value.eventCount,
+              }}
+              difficulty={difficulty.value}
+              onChange={(value) => calendar.commit(value, TYPING_SAVE_AFTER_MS)}
+            />
+          </InlineRowField>
+        </Stack>
+      </StrataSection>
+      <EntityLocationMapSection location={props.location} />
+    </>
+  );
+}

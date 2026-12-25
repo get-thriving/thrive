@@ -34,6 +34,15 @@ interface SchedulingParamsBlockProps {
   // one. It decides how long a block is until someone says otherwise.
   difficulty?: Difficulty | null;
   actionData?: ActionResult<unknown>;
+  // Told of every change a person makes, with the whole of what the block
+  // shows: for an editor that saves as it goes.
+  onChange?: (edit: SchedulingParamsBlockEdit) => void;
+}
+
+export interface SchedulingParamsBlockEdit {
+  schedulability: Schedulability;
+  eventDurationMins: number | null;
+  eventCount: number | null;
 }
 
 /**
@@ -97,9 +106,17 @@ export function SchedulingParamsBlock(props: SchedulingParamsBlockProps) {
           exclusive
           fullWidth
           size="small"
-          onChange={(_, newSchedulability) =>
-            newSchedulability !== null && setSchedulability(newSchedulability)
-          }
+          onChange={(_, newSchedulability) => {
+            if (newSchedulability === null) {
+              return;
+            }
+            setSchedulability(newSchedulability);
+            props.onChange?.({
+              schedulability: newSchedulability,
+              eventDurationMins,
+              eventCount,
+            });
+          }}
         >
           {Object.values(Schedulability).map((s) => (
             <ToggleButton key={s} value={s} disabled={!props.inputsEnabled}>
@@ -134,6 +151,11 @@ export function SchedulingParamsBlock(props: SchedulingParamsBlockProps) {
             onChange={(newDurationMins) => {
               setEventDurationMinsPicked(true);
               setEventDurationMins(newDurationMins);
+              props.onChange?.({
+                schedulability,
+                eventDurationMins: newDurationMins,
+                eventCount,
+              });
             }}
             minMins={MIN_SCHEDULING_EVENT_DURATION_MINS}
             maxMins={MAX_SCHEDULING_EVENT_DURATION_MINS}
@@ -178,6 +200,13 @@ export function SchedulingParamsBlock(props: SchedulingParamsBlockProps) {
                 const parsed = parseInt(e.target.value, 10);
                 setEventCount(Number.isNaN(parsed) ? null : parsed);
               }}
+              onBlur={() =>
+                props.onChange?.({
+                  schedulability,
+                  eventDurationMins,
+                  eventCount,
+                })
+              }
             />
             <FieldError
               actionResult={props.actionData}

@@ -36,13 +36,15 @@ from jupiter_webapi_client.models.workspace_feature import WorkspaceFeature
 from jupiter_webapi_client.models.workspace_set_feature_args import (
     WorkspaceSetFeatureArgs,
 )
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 from itests.conftest import TestUser
 from itests.helpers import (
     click_entity_archive,
+    edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
     get_parsed_from_response,
+    inline_row,
     open_leaf_publish_panel,
     type_entity_note_editor_and_wait_for_save,
 )
@@ -141,6 +143,26 @@ def test_webui_todo_create(page: Page) -> None:
     expect(page.locator('input[name="name"]')).to_have_value("Created Todo")
 
 
+def test_webui_todo_create_one_after_another_from_the_keyboard(page: Page) -> None:
+    page.goto("/app/workspace/apps/todos/new")
+    page.wait_for_selector("#leaf-panel")
+
+    # The name has the focus; ↵ makes the todo and starts the next one.
+    page.keyboard.type("First from the keyboard")
+    page.keyboard.press("Enter")
+    page.wait_for_url(
+        re.compile(r"/app/workspace/apps/todos/new\?.*createAnotherNonce=1")
+    )
+    expect(page.locator('input[name="name"]')).to_have_value("")
+    expect(page.locator("#trunk-panel")).to_contain_text("First from the keyboard")
+
+    # ⌘↵ makes it and opens it.
+    page.keyboard.type("Second from the keyboard")
+    page.keyboard.press("ControlOrMeta+Enter")
+    page.wait_for_url(re.compile(r"/app/workspace/apps/todos/[^/?]+$"))
+    expect(page.locator('input[name="name"]')).to_have_value("Second from the keyboard")
+
+
 def test_webui_todo_new_keeps_the_selected_view(page: Page, create_todo) -> None:
     create_todo("A todo for the board")
 
@@ -181,23 +203,56 @@ def test_webui_todo_new_closed_keeps_the_selected_view(page: Page, create_todo) 
     expect(page.locator('[data-testid="todo-board-column-todo"]')).to_be_visible()
 
 
+def _rename(row: Locator, name: str) -> None:
+    row.locator('input[name="name"]').fill(name)
+    row.locator('input[name="name"]').press("Enter")
+
+
 def test_webui_todo_update(page: Page, create_todo) -> None:
     todo = create_todo("Original Todo Name")
     page.goto(f"/app/workspace/apps/todos/{todo.ref_id}")
     page.wait_for_selector("#leaf-panel")
 
-    page.locator('input[name="name"]').fill("Updated Todo Name")
-    page.locator("button[id='todo-update']").click()
-
-    page.wait_for_url("/app/workspace/apps/todos")
-
-    page.goto(f"/app/workspace/apps/todos/{todo.ref_id}")
-    page.wait_for_selector("#leaf-panel")
-    expect(page.locator('input[name="name"]')).to_have_value("Updated Todo Name")
+    # There is no Save: each row saves as it changes, and the page stays.
+    expect(page.locator("button[id='todo-update']")).to_have_count(0)
+    edit_inline_row_and_wait_for_save(
+        page, "name", lambda row: _rename(row, "Updated Todo Name")
+    )
+    edit_inline_row_and_wait_for_save(
+        page,
+        "status",
+        lambda row: row.get_by_role("button", name="In Progress").click(),
+    )
+    assert page.url.endswith(f"/app/workspace/apps/todos/{todo.ref_id}")
+    # The list beside it shows the new name too.
+    expect(page.locator("#trunk-panel")).to_contain_text("Updated Todo Name")
 
     page.reload()
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Updated Todo Name")
+    expect(
+        inline_row(page, "status").get_by_role("button", name="In Progress")
+    ).to_have_attribute("aria-pressed", "true")
+
+
+def test_webui_todo_put_off_and_undo(page: Page, create_todo) -> None:
+    todo = create_todo("Todo To Put Off")
+    page.goto(f"/app/workspace/apps/todos/{todo.ref_id}")
+    page.wait_for_selector("#leaf-panel")
+    actionable = inline_row(page, "dates").locator('input[name="actionableDate"]')
+    before = actionable.input_value()
+
+    edit_inline_row_and_wait_for_save(
+        page, "dates", lambda row: row.get_by_role("button", name="+1w").click()
+    )
+    expect(actionable).not_to_have_value(before)
+
+    edit_inline_row_and_wait_for_save(
+        page, "dates", lambda row: row.get_by_role("button", name="↺ Undo").click()
+    )
+    page.reload()
+    page.wait_for_selector("#leaf-panel")
+    expect(actionable).to_have_value(before)
 
 
 def test_webui_todo_edit_note(page: Page, create_todo) -> None:
@@ -240,7 +295,9 @@ def test_webui_todo_archive(page: Page, create_todo) -> None:
     page.wait_for_selector("#leaf-panel")
 
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='todo-update']")).to_be_disabled()
+    expect(
+        inline_row(page, "status").get_by_role("button", name="Done", exact=True)
+    ).to_be_disabled()
     expect(page.locator("button[id='todo-create-note']")).to_be_disabled()
 
 
@@ -400,7 +457,9 @@ def test_webui_todo_acl_reader_can_read_but_not_update_or_archive(
 
     expect(page.locator('input[name="name"]')).to_have_value("Reader ACL Todo")
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='todo-update']")).to_be_disabled()
+    expect(
+        inline_row(page, "status").get_by_role("button", name="Done", exact=True)
+    ).to_be_disabled()
     expect_entity_archive_disabled(page, "leaf")
 
 
@@ -419,12 +478,11 @@ def test_webui_todo_acl_writer_can_read_and_update(
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Writer Update Todo")
 
-    page.locator('input[name="name"]').fill("Updated By Writer")
-    page.locator("button[id='todo-update']").click()
+    edit_inline_row_and_wait_for_save(
+        page, "name", lambda row: _rename(row, "Updated By Writer")
+    )
 
-    page.wait_for_url("/app/workspace/apps/todos")
-
-    page.goto(f"/app/workspace/apps/todos/{todo.ref_id}")
+    page.reload()
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Updated By Writer")
 
@@ -453,7 +511,9 @@ def test_webui_todo_acl_writer_can_read_and_archive(
     page.wait_for_selector("#leaf-panel")
 
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='todo-update']")).to_be_disabled()
+    expect(
+        inline_row(page, "status").get_by_role("button", name="Done", exact=True)
+    ).to_be_disabled()
     expect(page.locator("button[id='todo-create-note']")).to_be_disabled()
 
 
