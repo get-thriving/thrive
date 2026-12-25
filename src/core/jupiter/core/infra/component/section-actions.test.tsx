@@ -18,6 +18,7 @@ import {
   type ActionDesc,
 } from "#/core/infra/component/section-actions";
 import { StrataSectionFormContext } from "#/core/infra/component/strata-section-form-context";
+import { OnAPhone } from "#/core/testing/on-a-phone";
 import { makeTopLevelInfo } from "#/core/testing/top-level-info";
 import { renderWithProviders } from "#/core/testing/render";
 import { aWorkspace } from "#/core/workspaces/testing/workspace";
@@ -28,7 +29,12 @@ const TOP = makeTopLevelInfo({
 
 function show(
   actions: ActionDesc[],
-  options: { inputsEnabled?: boolean; formId?: string; path?: string } = {},
+  options: {
+    inputsEnabled?: boolean;
+    formId?: string;
+    path?: string;
+    phone?: boolean;
+  } = {},
 ) {
   const ui = (
     <SectionActions
@@ -49,6 +55,7 @@ function show(
     {
       path: options.path ?? "/habits",
       routes: [{ path: "/habits/new", Component: () => <p>new habit</p> }],
+      wrapper: options.phone ? OnAPhone : undefined,
     },
   );
 }
@@ -220,5 +227,139 @@ describe("SectionActions", () => {
     const listbox = screen.getByRole("listbox");
     await user.click(within(listbox).getByRole("option", { name: /Work/u }));
     expect(onSelect).toHaveBeenCalledWith(["health", "work"]);
+  });
+
+  it("leaves out what is for a feature the workspace has off", async () => {
+    show([
+      ActionSingle({
+        text: "Book",
+        value: "book",
+        gatedOn: WorkspaceFeature.VACATIONS,
+      }),
+      ActionMultipleSpread({
+        actions: [
+          ActionSingle({ text: "Done", value: "done" }),
+          ActionSingle({
+            text: "To book",
+            value: "book",
+            gatedOn: WorkspaceFeature.VACATIONS,
+          }),
+        ],
+      }),
+      ButtonSingle({
+        text: "Copy",
+        onClick: () => {},
+        gatedOn: WorkspaceFeature.VACATIONS,
+      }),
+      FilterFewOptionsSpread(
+        "Show",
+        "all",
+        [
+          { value: "all", text: "All" },
+          {
+            value: "plans",
+            text: "Plans",
+            gatedOn: WorkspaceFeature.BIG_PLANS,
+          },
+          {
+            value: "trips",
+            text: "Trips",
+            gatedOn: WorkspaceFeature.VACATIONS,
+          },
+        ],
+        () => {},
+      ),
+    ]);
+
+    expect(await screen.findByRole("button", { name: "Done" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Plans" })).toBeTruthy();
+    for (const name of ["Book", "To book", "Copy", "Trips"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+  });
+
+  it("shows nothing for a filter all of whose options are off", async () => {
+    show([
+      ButtonSingle({ text: "Copy", onClick: () => {} }),
+      FilterFewOptionsCompact(
+        "Show",
+        "trips",
+        [
+          {
+            value: "trips",
+            text: "Trips",
+            gatedOn: WorkspaceFeature.VACATIONS,
+          },
+        ],
+        () => {},
+      ),
+    ]);
+
+    await screen.findByRole("button", { name: "Copy" });
+    expect(screen.queryByRole("combobox", { name: "Show" })).toBeNull();
+  });
+
+  it("drops the separators at the ends of a menu and the ones next to each other", async () => {
+    const { user } = show([
+      NavMultipleCompact({
+        navs: [
+          NavSeparator(),
+          NavSingle({ text: "List", link: "/habits" }),
+          NavSeparator(),
+          NavSingle({
+            text: "Trips",
+            link: "/vacations",
+            gatedOn: WorkspaceFeature.VACATIONS,
+          }),
+          NavSeparator(),
+          NavSingle({ text: "Board", link: "/habits/board" }),
+          NavSeparator(),
+        ],
+      }),
+    ]);
+
+    await user.click(
+      await screen.findByRole("button", { name: "More places" }),
+    );
+    const menu = screen.getByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["List", "Board"]);
+    expect(within(menu).getAllByRole("separator")).toHaveLength(1);
+  });
+
+  it("closes the menu of places on a click elsewhere", async () => {
+    const { user } = show([
+      ButtonSingle({ text: "Copy", onClick: () => {} }),
+      NavMultipleCompact({
+        navs: [
+          NavSingle({ text: "List", link: "/habits" }),
+          NavSingle({ text: "Board", link: "/habits/board" }),
+        ],
+      }),
+    ]);
+
+    const more = await screen.findByRole("button", { name: "More places" });
+    await user.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    await user.click(screen.getByRole("button", { name: "Copy" }));
+    expect(more).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("shortens a long label on a phone, but not a short one", async () => {
+    show(
+      [
+        ButtonSingle({ text: "Archive everything", onClick: () => {} }),
+        ButtonSingle({ text: "Copy", onClick: () => {} }),
+      ],
+      { phone: true },
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "Archiv..." }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy();
   });
 });

@@ -14,7 +14,6 @@ import {
   ClickAwayListener,
   Divider,
   FormControl,
-  Grow,
   InputLabel,
   MenuItem,
   MenuList,
@@ -99,7 +98,6 @@ interface ActionSingleDesc {
 
 interface ActionMultipleDesc {
   kind: "action-multiple";
-  approach: "spread" | "compact";
   actions: Array<ActionSingleDesc>;
 }
 
@@ -201,11 +199,10 @@ export function ActionSingle(
 }
 
 export function ActionMultipleSpread(
-  desc: Omit<Omit<ActionMultipleDesc, "kind">, "approach">,
+  desc: Omit<ActionMultipleDesc, "kind">,
 ): ActionMultipleDesc {
   return {
     kind: "action-multiple",
-    approach: "spread",
     ...desc,
   };
 }
@@ -488,11 +485,8 @@ function NavSingleView(props: NavSingleViewProps) {
   const size = useBarSize();
   const preserveFilters = useSectionFiltersPreserver();
 
-  if (props.action.gatedOn) {
-    const workspace = props.topLevelInfo.workspace;
-    if (!isWorkspaceFeatureAvailable(workspace, props.action.gatedOn)) {
-      return <></>;
-    }
+  if (isGatedOff(props.action, props.topLevelInfo.workspace)) {
+    return <></>;
   }
 
   if (props.action.text === undefined) {
@@ -821,11 +815,8 @@ function ActionSingleView(props: ActionSingleViewProps) {
   const isBigScreen = useShowsWholeText();
   const size = useBarSize();
 
-  if (props.action.gatedOn) {
-    const workspace = props.topLevelInfo.workspace;
-    if (!isWorkspaceFeatureAvailable(workspace, props.action.gatedOn)) {
-      return <></>;
-    }
+  if (isGatedOff(props.action, props.topLevelInfo.workspace)) {
+    return <></>;
   }
 
   if (props.action.text === undefined && props.action.icon === undefined) {
@@ -857,26 +848,14 @@ interface ActionMultipleViewProps {
 }
 
 function ActionMultipleView(props: ActionMultipleViewProps) {
-  switch (props.action.approach) {
-    case "spread":
-      return <ActionMultipleSpreadView {...props} />;
-    case "compact":
-      return <ActionMultipleCompactView {...props} />;
-  }
-}
-
-function ActionMultipleSpreadView(props: ActionMultipleViewProps) {
   const isBigScreen = useShowsWholeText();
   const size = useBarSize();
 
   return (
     <ButtonGroup orientation={props.orientation} size={size}>
       {props.action.actions.map((action, index) => {
-        if (action.gatedOn) {
-          const workspace = props.topLevelInfo.workspace;
-          if (!isWorkspaceFeatureAvailable(workspace, action.gatedOn)) {
-            return <Fragment key={`action-multiple-${index}`}></Fragment>;
-          }
+        if (isGatedOff(action, props.topLevelInfo.workspace)) {
+          return <Fragment key={`action-multiple-${index}`}></Fragment>;
         }
 
         if (action.text === undefined && action.icon === undefined) {
@@ -903,120 +882,6 @@ function ActionMultipleSpreadView(props: ActionMultipleViewProps) {
   );
 }
 
-function ActionMultipleCompactView(props: ActionMultipleViewProps) {
-  const [open, setOpen] = useState(false);
-  const anchorRef = useRef<HTMLDivElement>(null);
-  const { paperRef, maxHeight, placement } = useCompactMenuSurface(
-    open,
-    setOpen,
-    anchorRef,
-  );
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const theme = useTheme();
-  const isBigScreen = useBigScreen();
-  const wholeText = useShowsWholeText();
-  const size = useBarSize();
-
-  const realActions: ActionSingleDesc[] = [];
-  for (const action of props.action.actions) {
-    if (action.gatedOn) {
-      const workspace = props.topLevelInfo.workspace;
-      if (!isWorkspaceFeatureAvailable(workspace, action.gatedOn)) {
-        continue;
-      }
-    }
-    realActions.push(action);
-  }
-
-  function handleMenuItemClick(index: number) {
-    setSelectedIndex(index);
-    setOpen(false);
-  }
-
-  function handleClose(event: Event) {
-    if (
-      anchorRef.current &&
-      anchorRef.current.contains(event.target as HTMLElement)
-    ) {
-      return;
-    }
-
-    setOpen(false);
-  }
-
-  if (realActions.length === 0) {
-    return <></>;
-  }
-
-  return (
-    <>
-      <ButtonGroup ref={anchorRef} size={size}>
-        <Button
-          disabled={!props.inputsEnabled || realActions[selectedIndex].disabled}
-          startIcon={realActions[selectedIndex].icon}
-          type="submit"
-          form={realActions[selectedIndex].form}
-          name="intent"
-          value={realActions[selectedIndex].value}
-          id={realActions[selectedIndex].id}
-        >
-          {getRealText(realActions[selectedIndex].text || "", wholeText)}
-        </Button>
-        <Button
-          size="small"
-          aria-label="More actions"
-          aria-haspopup="menu"
-          aria-expanded={open}
-          disabled={!props.inputsEnabled}
-          onClick={() => setOpen((prevOpen) => !prevOpen)}
-        >
-          <ArrowDropDownIcon />
-        </Button>
-      </ButtonGroup>
-      <Popper
-        sx={{
-          zIndex: theme.zIndex.appBar + 20,
-          backgroundColor: theme.palette.background.paper,
-        }}
-        open={open}
-        anchorEl={anchorRef.current}
-        placement={placement}
-        disablePortal={!isBigScreen}
-        modifiers={COMPACT_MENU_POPPER_MODIFIERS}
-        transition
-      >
-        {({ TransitionProps, placement: computedPlacement }) => (
-          <Grow
-            {...TransitionProps}
-            style={{
-              transformOrigin:
-                computedPlacement === "bottom" ? "center top" : "center bottom",
-            }}
-          >
-            <Paper ref={paperRef} sx={compactMenuPaperSx(maxHeight)}>
-              <ClickAwayListener onClickAway={handleClose}>
-                <MenuList id="split-button-menu">
-                  {realActions.map((option, index) => (
-                    <MenuItem
-                      id={option.id}
-                      key={`action-multiple-${index}`}
-                      selected={index === selectedIndex}
-                      disabled={!props.inputsEnabled || option.disabled}
-                      onClick={() => handleMenuItemClick(index)}
-                    >
-                      {option.text}
-                    </MenuItem>
-                  ))}
-                </MenuList>
-              </ClickAwayListener>
-            </Paper>
-          </Grow>
-        )}
-      </Popper>
-    </>
-  );
-}
-
 interface ButtonSingleViewProps {
   topLevelInfo: TopLevelInfo;
   inputsEnabled: boolean;
@@ -1027,11 +892,8 @@ function ButtonSingleView(props: ButtonSingleViewProps) {
   const isBigScreen = useShowsWholeText();
   const size = useBarSize();
 
-  if (props.action.gatedOn) {
-    const workspace = props.topLevelInfo.workspace;
-    if (!isWorkspaceFeatureAvailable(workspace, props.action.gatedOn)) {
-      return <></>;
-    }
+  if (isGatedOff(props.action, props.topLevelInfo.workspace)) {
+    return <></>;
   }
 
   return (
@@ -1073,11 +935,8 @@ function FilterFewOptionsSpreadView<K>(props: FilterFewOptionsViewProps<K>) {
 
   const realOptions: FilterOption<K>[] = [];
   for (const option of props.action.options) {
-    if (option.gatedOn) {
-      const workspace = props.topLevelInfo.workspace;
-      if (!isWorkspaceFeatureAvailable(workspace, option.gatedOn)) {
-        continue;
-      }
+    if (isGatedOff(option, props.topLevelInfo.workspace)) {
+      continue;
     }
     realOptions.push(option);
   }
@@ -1093,11 +952,8 @@ function FilterFewOptionsSpreadView<K>(props: FilterFewOptionsViewProps<K>) {
   return (
     <ButtonGroup orientation={props.orientation} size={size}>
       {props.action.options.map((option, index) => {
-        if (option.gatedOn) {
-          const workspace = props.topLevelInfo.workspace;
-          if (!isWorkspaceFeatureAvailable(workspace, option.gatedOn)) {
-            return <Fragment key={`filter-few-options-${index}`}></Fragment>;
-          }
+        if (isGatedOff(option, props.topLevelInfo.workspace)) {
+          return <Fragment key={`filter-few-options-${index}`}></Fragment>;
         }
 
         return (
@@ -1121,11 +977,8 @@ function FilterFewOptionsSpreadView<K>(props: FilterFewOptionsViewProps<K>) {
 function FilterFewOptionsCompactView<K>(props: FilterFewOptionsViewProps<K>) {
   const realOptions: FilterOption<K>[] = [];
   for (const option of props.action.options) {
-    if (option.gatedOn) {
-      const workspace = props.topLevelInfo.workspace;
-      if (!isWorkspaceFeatureAvailable(workspace, option.gatedOn)) {
-        continue;
-      }
+    if (isGatedOff(option, props.topLevelInfo.workspace)) {
+      continue;
     }
     realOptions.push(option);
   }
@@ -1221,11 +1074,8 @@ function FilterManyOptionsView<K>(props: FilterManyOptionsViewProps<K>) {
       visibleOptions.push({ ...option, key: `separator-${index}` });
       continue;
     }
-    if (option.gatedOn) {
-      const workspace = props.topLevelInfo.workspace;
-      if (!isWorkspaceFeatureAvailable(workspace, option.gatedOn)) {
-        continue;
-      }
+    if (isGatedOff(option, props.topLevelInfo.workspace)) {
+      continue;
     }
     visibleOptions.push(option);
   }
@@ -1437,27 +1287,39 @@ function isFilterOptionSeparator<K>(
 function collapseFilterManyOptions<K>(
   options: Array<FilterManyOption<K>>,
 ): Array<FilterManyOption<K>> {
-  const collapsed: Array<FilterManyOption<K>> = [];
-  for (const option of options) {
-    if (isFilterOptionSeparator(option)) {
-      if (collapsed.length === 0) {
-        continue;
-      }
-      if (isFilterOptionSeparator(collapsed[collapsed.length - 1])) {
-        continue;
-      }
-    }
-    collapsed.push(option);
-  }
+  return collapseSeparators(options, isFilterOptionSeparator);
+}
 
-  if (
-    collapsed.length > 0 &&
-    isFilterOptionSeparator(collapsed[collapsed.length - 1])
-  ) {
+/** Drops the separators that would show first, last, or two in a row. */
+function collapseSeparators<T>(
+  items: Array<T>,
+  isSeparator: (item: T) => boolean,
+): Array<T> {
+  const collapsed: Array<T> = [];
+  for (const item of items) {
+    if (
+      isSeparator(item) &&
+      (collapsed.length === 0 || isSeparator(collapsed[collapsed.length - 1]))
+    ) {
+      continue;
+    }
+    collapsed.push(item);
+  }
+  if (collapsed.length > 0 && isSeparator(collapsed[collapsed.length - 1])) {
     collapsed.pop();
   }
-
   return collapsed;
+}
+
+/** Whether a control is for a feature the workspace has turned off. */
+function isGatedOff(
+  item: { gatedOn?: WorkspaceFeature },
+  workspace: TopLevelInfo["workspace"],
+): boolean {
+  return (
+    item.gatedOn !== undefined &&
+    !isWorkspaceFeatureAvailable(workspace, item.gatedOn)
+  );
 }
 
 function visibleNavItems(
@@ -1470,33 +1332,13 @@ function visibleNavItems(
       visible.push(nav);
       continue;
     }
-    if (nav.gatedOn && !isWorkspaceFeatureAvailable(workspace, nav.gatedOn)) {
+    if (isGatedOff(nav, workspace)) {
       continue;
     }
     visible.push(nav);
   }
 
-  const collapsed: Array<NavItemDesc> = [];
-  for (const nav of visible) {
-    if (nav.kind === "nav-separator") {
-      if (collapsed.length === 0) {
-        continue;
-      }
-      if (collapsed[collapsed.length - 1].kind === "nav-separator") {
-        continue;
-      }
-    }
-    collapsed.push(nav);
-  }
-
-  if (
-    collapsed.length > 0 &&
-    collapsed[collapsed.length - 1].kind === "nav-separator"
-  ) {
-    collapsed.pop();
-  }
-
-  return collapsed;
+  return collapseSeparators(visible, (nav) => nav.kind === "nav-separator");
 }
 
 /** Controls in a bar are small; those in a dialog opened from it are not. */

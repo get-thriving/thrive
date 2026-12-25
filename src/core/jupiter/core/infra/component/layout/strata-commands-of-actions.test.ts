@@ -86,7 +86,6 @@ describe("strataCommandsOfActions", () => {
         },
         {
           kind: "action-multiple",
-          approach: "compact",
           actions: [
             { kind: "action-single", text: "Save", value: "save" },
             { kind: "action-single", text: "Discard", value: "discard" },

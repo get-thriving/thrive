@@ -1316,7 +1316,6 @@ function ViewAsCalendarTimeEventInDayCellContent(
         titleWithTags(scheduleEntry.event.name, scheduleEntry.tags),
         CALENDAR_EVENT_NAME_FONT_PX,
         containerWidth,
-        minutesSinceStartOfDay,
         scheduleEntry.time_event.duration_mins,
       );
 
@@ -1405,7 +1404,6 @@ function ViewAsCalendarTimeEventInDayCellContent(
         nameWithStatus,
         CALENDAR_EVENT_NAME_FONT_PX,
         containerWidth,
-        minutesSinceStartOfDay,
         props.entry.time_event_in_tz.duration_mins,
       );
 
@@ -1492,7 +1490,6 @@ function ViewAsCalendarTimeEventInDayCellContent(
         nameWithStatus,
         CALENDAR_EVENT_NAME_FONT_PX,
         containerWidth,
-        minutesSinceStartOfDay,
         props.entry.time_event_in_tz.duration_mins,
       );
 
@@ -1576,7 +1573,6 @@ function ViewAsCalendarTimeEventInDayCellContent(
         nameWithStatus,
         CALENDAR_EVENT_NAME_FONT_PX,
         containerWidth,
-        minutesSinceStartOfDay,
         props.entry.time_event_in_tz.duration_mins,
       );
 
@@ -1660,7 +1656,6 @@ function ViewAsCalendarTimeEventInDayCellContent(
         nameWithStatus,
         CALENDAR_EVENT_NAME_FONT_PX,
         containerWidth,
-        minutesSinceStartOfDay,
         props.entry.time_event_in_tz.duration_mins,
       );
 
@@ -1744,7 +1739,6 @@ function ViewAsCalendarTimeEventInDayCellContent(
         nameWithStatus,
         CALENDAR_EVENT_NAME_FONT_PX,
         containerWidth,
-        minutesSinceStartOfDay,
         props.entry.time_event_in_tz.duration_mins,
       );
 
