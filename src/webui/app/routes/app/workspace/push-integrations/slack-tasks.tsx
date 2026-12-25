@@ -66,7 +66,7 @@ export default function SlackTasks() {
                 />
                 {entry.slack_task.generation_extra_info.actionable_date && (
                   <ADateTag
-                    label="Actionabel From"
+                    label="Actionable From"
                     date={
                       entry.slack_task.generation_extra_info.actionable_date
                     }

@@ -1,38 +1,19 @@
-import type { InboxTask } from "@jupiter/webapi-client";
 import {
   NamedEntityTag,
   Difficulty,
   Eisen,
   InboxTaskStatus,
 } from "@jupiter/webapi-client";
-import {
-  FormControl,
-  FormLabel,
-  InputLabel,
-  MenuItem,
-  OutlinedInput,
-  Select,
-} from "@mui/material";
+import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import {
-  redirect,
-  useActionData,
-  useFetcher,
-  useNavigation,
-} from "react-router";
+import { redirect, useActionData, useNavigation } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
-import { aDateToDate } from "@jupiter/core/common/adate";
-import { difficultyName } from "@jupiter/core/common/difficulty";
-import { inboxTaskStatusName } from "#/core/common/sub/inbox_tasks/status";
-import { DifficultySelect } from "@jupiter/core/common/component/difficulty-select";
-import { EisenhowerSelect } from "@jupiter/core/common/component/eisenhower-select";
-import { InboxTaskStack } from "@jupiter/core/common/sub/inbox_tasks/component/stack";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
@@ -51,7 +32,8 @@ import {
   SchedulingParamsFormFields,
   schedulingParamsUpdateArgs,
 } from "@jupiter/core/common/scheduling-params-form";
-import { SchedulingParamsBlock } from "@jupiter/core/common/component/scheduling-params-block";
+import { GeneratedInboxTask } from "@jupiter/core/push_integrations/component/generated-inbox-task";
+import { PushGenerationFields } from "@jupiter/core/push_integrations/component/generation-fields";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
@@ -199,34 +181,6 @@ export default function SlackTask() {
   const inputsEnabled =
     navigation.state === "idle" && !loaderData.slackTask.archived;
 
-  const cardActionFetcher = useFetcher();
-
-  function handleCardMarkDone(it: InboxTask) {
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
-
-  function handleCardMarkNotDone(it: InboxTask) {
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.NOT_DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
-
   return (
     <EntityPanel
       kind="leaf"
@@ -302,187 +256,15 @@ export default function SlackTask() {
           <FieldError actionResult={actionData} fieldName="/message" />
         </FormControl>
 
-        <FormControl fullWidth>
-          <InputLabel htmlFor="generationName-input" id="generationName">
-            Generation Name
-          </InputLabel>
-          <OutlinedInput
-            id="generationName-input"
-            label="Generation Name"
-            name="generationName"
-            readOnly={!inputsEnabled}
-            disabled={!inputsEnabled}
-            defaultValue={loaderData.slackTask.generation_extra_info?.name}
-          />
-          <FieldError actionResult={actionData} fieldName="/generation_name" />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <InputLabel id="generationStatus">Generation Status</InputLabel>
-          <Select
-            labelId="generationStatus"
-            name="generationStatus"
-            readOnly={!inputsEnabled}
-            disabled={!inputsEnabled}
-            defaultValue={
-              loaderData.slackTask.generation_extra_info?.status ||
-              InboxTaskStatus.NOT_STARTED
-            }
-            label="Status"
-          >
-            {Object.values(InboxTaskStatus).map((s) => (
-              <MenuItem key={s} value={s}>
-                {inboxTaskStatusName(s)}
-              </MenuItem>
-            ))}
-          </Select>
-          <FieldError
-            actionResult={actionData}
-            fieldName="/generation_status"
-          />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <FormLabel id="generationEisen">Generation Eisenhower</FormLabel>
-          <EisenhowerSelect
-            name="generationEisen"
-            inputsEnabled={inputsEnabled}
-            defaultValue={
-              loaderData.slackTask.generation_extra_info?.eisen || Eisen.REGULAR
-            }
-          />
-          <FieldError actionResult={actionData} fieldName="/generation_eisen" />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <FormLabel id="generationDifficulty">Generation Difficulty</FormLabel>
-          <DifficultySelect
-            name="generationDifficulty"
-            inputsEnabled={inputsEnabled}
-            defaultValue={
-              loaderData.slackTask.generation_extra_info?.difficulty ||
-              Difficulty.EASY
-            }
-          />
-          <FieldError
-            actionResult={actionData}
-            fieldName="/generation_difficulty"
-          />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <InputLabel id="generationDifficulty">
-            Generation Difficulty
-          </InputLabel>
-          <Select
-            labelId="generationDifficulty"
-            name="generationDifficulty"
-            readOnly={!inputsEnabled}
-            disabled={!inputsEnabled}
-            defaultValue={
-              loaderData.slackTask.generation_extra_info?.difficulty ||
-              "default"
-            }
-            label="Generation Difficulty"
-          >
-            <MenuItem value="default">Default</MenuItem>
-            {Object.values(Difficulty).map((e) => (
-              <MenuItem key={e} value={e}>
-                {difficultyName(e)}
-              </MenuItem>
-            ))}
-          </Select>
-          <FieldError
-            actionResult={actionData}
-            fieldName="/generation_difficulty"
-          />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <InputLabel
-            htmlFor="generationActionableDate-input"
-            id="generationActionableDate"
-            shrink
-          >
-            Generation Actionable From
-          </InputLabel>
-          <OutlinedInput
-            id="generationActionableDate-input"
-            type="date"
-            notched
-            label="generationActionableDate"
-            readOnly={!inputsEnabled}
-            disabled={!inputsEnabled}
-            defaultValue={
-              loaderData.slackTask.generation_extra_info?.actionable_date
-                ? aDateToDate(
-                    loaderData.slackTask.generation_extra_info?.actionable_date,
-                  ).toFormat("yyyy-MM-dd")
-                : undefined
-            }
-            name="generationActionableDate"
-          />
-
-          <FieldError
-            actionResult={actionData}
-            fieldName="/generation_actionable_date"
-          />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <InputLabel
-            htmlFor="generationDueDate-input"
-            id="generationDueDate"
-            shrink
-          >
-            Generation Due At
-          </InputLabel>
-          <OutlinedInput
-            id="generationDueDate-input"
-            type="date"
-            notched
-            label="generationDueDate"
-            readOnly={!inputsEnabled}
-            disabled={!inputsEnabled}
-            defaultValue={
-              loaderData.slackTask.generation_extra_info?.due_date
-                ? aDateToDate(
-                    loaderData.slackTask.generation_extra_info?.due_date,
-                  ).toFormat("yyyy-MM-dd")
-                : undefined
-            }
-            name="generationDueDate"
-          />
-          <FieldError
-            actionResult={actionData}
-            fieldName="/generation_due_date"
-          />
-        </FormControl>
-
-        <SchedulingParamsBlock
-          inputsEnabled={inputsEnabled}
+        <PushGenerationFields
+          extraInfo={loaderData.slackTask.generation_extra_info}
           schedulingParams={loaderData.slackTask.scheduling_params}
+          inputsEnabled={inputsEnabled}
           actionData={actionData}
         />
       </SectionCard>
 
-      <SectionCard title="Inbox Task">
-        {loaderData.inboxTask && (
-          <InboxTaskStack
-            topLevelInfo={topLevelInfo}
-            showOptions={{
-              showStatus: true,
-              showDueDate: true,
-              showHandleMarkDone: true,
-              showHandleMarkNotDone: true,
-            }}
-            label="Inbox Task"
-            inboxTasks={[loaderData.inboxTask]}
-            onCardMarkDone={handleCardMarkDone}
-            onCardMarkNotDone={handleCardMarkNotDone}
-          />
-        )}
-      </SectionCard>
+      <GeneratedInboxTask inboxTask={loaderData.inboxTask} />
     </EntityPanel>
   );
 }

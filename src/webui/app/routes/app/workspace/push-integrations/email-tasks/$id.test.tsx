@@ -1,8 +1,13 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { makeApiError } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "@jupiter/core/testing/route-args";
+import { renderRoute } from "@jupiter/core/testing/render";
+import {
+  itExplainsLoadErrors,
+  recordPosts,
+} from "@jupiter/core/testing/route-page";
 import { expectPost } from "@jupiter/core/testing/route-cases";
 import {
   Difficulty,
@@ -10,11 +15,14 @@ import {
   InboxTaskStatus,
   Schedulability,
 } from "@jupiter/webapi-client";
-
+import { anInboxTask } from "@jupiter/core/common/sub/inbox_tasks/testing/inbox-task";
 import {
-  action,
-  loader,
-} from "~/routes/app/workspace/push-integrations/email-tasks/$id";
+  aGenerationExtraInfo,
+  anEmailTask,
+} from "@jupiter/core/push_integrations/testing/push-task";
+import type { ADate } from "@jupiter/webapi-client";
+
+import * as page from "~/routes/app/workspace/push-integrations/email-tasks/$id";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -52,7 +60,7 @@ describe("a push email task", () => {
       inbox_task: { ref_id: "i" },
     } as never);
 
-    expect(await loader(loaderArgs(PATH, PARAMS))).toEqual({
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toEqual({
       emailTask: { ref_id: "t" },
       inboxTask: { ref_id: "i" },
     });
@@ -63,7 +71,7 @@ describe("a push email task", () => {
   });
 
   it("saves it and goes back to the list", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: FORM,
@@ -91,7 +99,7 @@ describe("a push email task", () => {
 
   it("clears the generated task's name and dates left blank", async () => {
     apiClient.pushIntegrations.emailTaskUpdate.mockResolvedValue({} as never);
-    await action(
+    await page.action(
       actionArgs(
         PATH,
         {
@@ -117,7 +125,7 @@ describe("a push email task", () => {
     ["archive", "pushIntegrations.emailTaskArchive"],
     ["remove", "pushIntegrations.emailTaskRemove"],
   ])("does %s and goes back to the list", async (intent, calls) => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent },
@@ -132,8 +140,92 @@ describe("a push email task", () => {
       makeApiError(404),
     );
 
-    await expect(loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
+    await expect(page.loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
+  });
+});
+
+describe("a push email task, shown", () => {
+  const PATTERN = "/app/workspace/push-integrations/email-tasks/:id";
+  const UPDATE = "/app/workspace/core/inbox-tasks/update-status-and-eisen";
+
+  it("saves what it says and what the task made from it is to be like", async () => {
+    const posts = recordPosts();
+    const { user } = renderRoute(page, {
+      path: PATH,
+      pattern: PATTERN,
+      loaderData: {
+        emailTask: anEmailTask("t", {
+          generation_extra_info: aGenerationExtraInfo({
+            due_date: "2026-06-20" as ADate,
+          }),
+        }),
+        inboxTask: null,
+      },
+      action: posts.action,
+    });
+
+    expect(await screen.findByLabelText("From Address")).toHaveValue(
+      "ann@example.com",
+    );
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({
+        intent: "update",
+        fromAddress: "ann@example.com",
+        subject: "The quarterly report",
+        generationName: "",
+        generationStatus: InboxTaskStatus.NOT_STARTED,
+        generationEisen: Eisen.REGULAR,
+        generationDifficulty: Difficulty.EASY,
+        generationActionableDate: "",
+        generationDueDate: "2026-06-20",
+      });
+  });
+
+  it("marks the task made from it done", async () => {
+    const posts = recordPosts();
+    const { user } = renderRoute(page, {
+      path: PATH,
+      pattern: PATTERN,
+      loaderData: {
+        emailTask: anEmailTask("t", { has_generated_task: true }),
+        inboxTask: anInboxTask("9"),
+      },
+      routes: [{ path: UPDATE, action: posts.action }],
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Mark done" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({
+        id: "9",
+        status: InboxTaskStatus.DONE,
+      });
+  });
+
+  it("locks an archived one", async () => {
+    renderRoute(page, {
+      path: PATH,
+      pattern: PATTERN,
+      loaderData: {
+        emailTask: anEmailTask("t", { archived: true }),
+        inboxTask: null,
+      },
+    });
+
+    expect(await screen.findByLabelText("From Address")).toBeDisabled();
+    expect(screen.getByLabelText("Generation Name")).toBeDisabled();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    pattern: PATTERN,
+    notFound: "Could not find email task #t!",
+    error: "There was an error loading email task #t! Please try again!",
   });
 });
