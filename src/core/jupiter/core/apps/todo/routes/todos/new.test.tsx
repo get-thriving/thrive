@@ -1,12 +1,15 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { Difficulty, Eisen } from "@jupiter/webapi-client";
 import { describe, expect, it, vi } from "vitest";
 
-import { action, loader } from "#/core/apps/todo/routes/todos/new";
+import { aLifePlan, anAspect } from "#/core/apps/life_plan/testing/life-plan";
+import * as page from "#/core/apps/todo/routes/todos/new";
 import { CREATE_AND_ANOTHER_INTENT } from "#/core/infra/create-and-another";
 import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { locationOf } from "#/core/testing/route-cases";
 
 vi.mock(
@@ -33,7 +36,9 @@ describe("the new todo page", () => {
       milestones: [],
     } as never);
 
-    expect(await loader(loaderArgs(`${PATH}?initialDueDate=week`))).toEqual(
+    expect(
+      await page.loader(loaderArgs(`${PATH}?initialDueDate=week`)),
+    ).toEqual(
       expect.objectContaining({
         rootAspect: { ref_id: "1" },
         timePlan: null,
@@ -45,7 +50,7 @@ describe("the new todo page", () => {
   it("has no due date when none is asked for", async () => {
     apiClient.application.getSummaries.mockResolvedValue({} as never);
 
-    expect(await loader(loaderArgs(PATH))).toMatchObject({
+    expect(await page.loader(loaderArgs(PATH))).toMatchObject({
       initialDueDate: null,
     });
   });
@@ -55,7 +60,7 @@ describe("the new todo page", () => {
       new_todo_task: { ref_id: "4" },
     } as never);
 
-    const result = await action(
+    const result = await page.action(
       actionArgs(PATH, { intent: "create", ...FORM }),
     );
 
@@ -70,7 +75,7 @@ describe("the new todo page", () => {
       new_todo_task: { ref_id: "4" },
     } as never);
 
-    const result = await action(
+    const result = await page.action(
       actionArgs(`${PATH}?initialDueDate=week`, {
         intent: CREATE_AND_ANOTHER_INTENT,
         ...FORM,
@@ -86,7 +91,41 @@ describe("the new todo page", () => {
     );
 
     expect(
-      await action(actionArgs(PATH, { intent: "create", ...FORM })),
+      await page.action(actionArgs(PATH, { intent: "create", ...FORM })),
     ).toMatchObject({ theType: "some-error-no-data" });
+  });
+});
+
+describe("the new todo page, shown", () => {
+  it("posts the todo to make", async () => {
+    const posts = recordPosts();
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: {
+        lifePlan: aLifePlan(),
+        allAspects: [anAspect("1", "Life", null)],
+        allChapters: [],
+        allGoals: [],
+        allMilestones: [],
+        timePlan: null,
+        initialDueDate: null,
+      },
+      action: posts.action,
+    });
+
+    await user.type(await screen.findByLabelText("Name"), "Call the bank");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({
+        intent: "create",
+        name: "Call the bank",
+      });
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    error: "There was an error creating the todo task! Please try again!",
   });
 });

@@ -1,4 +1,4 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import {
   Difficulty,
   Eisen,
@@ -6,15 +6,38 @@ import {
   WorkspaceFeature,
 } from "@jupiter/webapi-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  EntityLink,
+  InboxTaskName,
+  TodoTaskName,
+} from "@jupiter/webapi-client";
 
-import { action, loader } from "#/core/apps/todo/routes/todos/$id";
+import { aLifePlan, anAspect } from "#/core/apps/life_plan/testing/life-plan";
+import { anActivity } from "#/core/apps/time_plans/testing/activity";
+import { aTimePlan } from "#/core/apps/time_plans/testing/time-plan";
+import { aTodoTask } from "#/core/apps/todo/testing/todo-task";
+import { anAccessStatus } from "#/core/common/sub/access/testing/access-status";
+import { anInboxTask } from "#/core/common/sub/inbox_tasks/testing/inbox-task";
+import { aNote } from "#/core/common/sub/notes/testing/note";
+import { anInDayBlock } from "#/core/common/sub/time_events/testing/in-day-entry";
+import { saveScoreAction } from "#/core/gamification/scores.server";
+import * as page from "#/core/apps/todo/routes/todos/$id";
 import { aScoreOverview } from "#/core/gamification/testing/score";
 import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
+import { renderRoute } from "#/core/testing/render";
+import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { PUBLISH_INTENTS, locationOf } from "#/core/testing/route-cases";
 import { aWorkspace } from "#/core/workspaces/testing/workspace";
 
+// Under the DOM the tests run in a response hides its Set-Cookie, so the
+// score is checked where its cookie is made.
+vi.mock("#/core/gamification/scores.server", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("#/core/gamification/scores.server")>();
+  return { ...actual, saveScoreAction: vi.fn(actual.saveScoreAction) };
+});
 vi.mock(
   "#/core/infra/api-clients.server",
   () => import("#/core/testing/fake-api-clients-server"),
@@ -64,7 +87,7 @@ describe("the todo page's loader", () => {
       entries: [{ time_plan_activity: { ref_id: "7" } }],
     } as never);
 
-    const data = await loader(loaderArgs(PATH, PARAMS));
+    const data = await page.loader(loaderArgs(PATH, PARAMS));
 
     expect(apiClient.todo.todoTaskLoad).toHaveBeenCalledWith({
       ref_id: "4",
@@ -86,7 +109,7 @@ describe("the todo page's loader", () => {
   it("asks for no time plans when the workspace has none", async () => {
     summariesWith([WorkspaceFeature.TIME_PLANS]);
 
-    const data = await loader(loaderArgs(PATH, PARAMS));
+    const data = await page.loader(loaderArgs(PATH, PARAMS));
 
     expect(
       apiClient.timePlans.timePlanActivityFindForTarget,
@@ -101,7 +124,7 @@ describe("the todo page's loader", () => {
     } as never);
     apiClient.todo.todoTaskLoad.mockRejectedValue(makeApiError(404));
 
-    await expect(loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
+    await expect(page.loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
   });
@@ -125,12 +148,15 @@ describe("the todo page's action", () => {
       },
     } as never);
 
-    const result = await action(
+    const result = await page.action(
       actionArgs(PATH, { intent: "mark-done", ...FIELDS }, PARAMS),
     );
 
     expect(locationOf(result)).toBe("/app/workspace/apps/todos");
-    expect((result as Response).headers.get("Set-Cookie")).toBeTruthy();
+    expect(result).toBeInstanceOf(Response);
+    expect(saveScoreAction).toHaveBeenCalledWith(
+      expect.objectContaining({ latest_task_score: 2 }),
+    );
   });
 
   it.each([
@@ -143,7 +169,7 @@ describe("the todo page's action", () => {
     ["reactivate", InboxTaskStatus.NOT_STARTED],
     ["update", InboxTaskStatus.NOT_STARTED],
   ])("%s sets the status to %s", async (intent, status) => {
-    const result = await action(
+    const result = await page.action(
       actionArgs(PATH, { intent, ...FIELDS }, PARAMS),
     );
 
@@ -160,7 +186,7 @@ describe("the todo page's action", () => {
   });
 
   it("files the todo under the aspect, chapter and goal picked", async () => {
-    await action(
+    await page.action(
       actionArgs(
         PATH,
         { intent: "update", ...FIELDS, aspect: "2", chapter: "", goal: "10" },
@@ -185,7 +211,7 @@ describe("the todo page's action", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date(2026, 5, 15, 10));
 
-      await action(
+      await page.action(
         actionArgs(
           PATH,
           {
@@ -209,7 +235,7 @@ describe("the todo page's action", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 5, 15, 10));
 
-    await action(
+    await page.action(
       actionArgs(
         PATH,
         { intent: "delay-1-day", ...FIELDS, dueDate: "2026-06-04" },
@@ -226,7 +252,7 @@ describe("the todo page's action", () => {
   it("adds a note to the todo", async () => {
     apiClient.notes.noteCreate.mockResolvedValue({} as never);
 
-    const result = await action(
+    const result = await page.action(
       actionArgs(PATH, { intent: "create-note" }, PARAMS),
     );
 
@@ -243,7 +269,7 @@ describe("the todo page's action", () => {
   ] as const)("%s goes back to the todos", async (intent, method) => {
     apiClient.todo[method].mockResolvedValue({} as never);
 
-    const result = await action(actionArgs(PATH, { intent }, PARAMS));
+    const result = await page.action(actionArgs(PATH, { intent }, PARAMS));
 
     expect(apiClient.todo[method]).toHaveBeenCalledWith({ ref_id: "4" });
     expect(locationOf(result)).toBe("/app/workspace/apps/todos");
@@ -254,7 +280,7 @@ describe("the todo page's action", () => {
     async (intent, form, method, args) => {
       apiClient.publish[method].mockResolvedValue({} as never);
 
-      const result = await action(
+      const result = await page.action(
         actionArgs(PATH, { intent, ...form }, PARAMS),
       );
 
@@ -269,7 +295,122 @@ describe("the todo page's action", () => {
     );
 
     expect(
-      await action(actionArgs(PATH, { intent: "update", ...FIELDS }, PARAMS)),
+      await page.action(
+        actionArgs(PATH, { intent: "update", ...FIELDS }, PARAMS),
+      ),
     ).toMatchObject({ theType: "some-error-no-data" });
+  });
+});
+
+describe("the todo page, shown", () => {
+  const PATTERN = "/app/workspace/apps/todos/:id";
+  const TODO = aTodoTask("4", { name: "Write the report" as TodoTaskName });
+  const TASK = anInboxTask("9", {
+    name: "Write the report" as InboxTaskName,
+    owner: "TodoTask:std:4" as EntityLink,
+  });
+
+  function show(
+    options: { loaded?: object; without?: WorkspaceFeature[] } = {},
+  ) {
+    const posts = recordPosts();
+    const rendered = renderRoute(page, {
+      path: PATH,
+      pattern: PATTERN,
+      loaderData: {
+        todoTask: TODO,
+        inboxTask: TASK,
+        note: null,
+        publishEntity: null,
+        aspect: null,
+        chapter: null,
+        goal: null,
+        owner: { ref_id: "1", name: "Ada" },
+        accessStatus: anAccessStatus("TodoTask:std:4"),
+        tags: [],
+        contacts: [],
+        location: null,
+        timeEventBlocks: [
+          anInDayBlock({ owner: "TodoTask:std:4" as EntityLink }),
+        ],
+        lifePlan: aLifePlan(),
+        allAspects: [anAspect("1", "Life", null)],
+        allChapters: [],
+        allGoals: [],
+        allMilestones: [],
+        allTags: [],
+        allContacts: [],
+        timePlanActivities: [
+          {
+            time_plan: aTimePlan("2"),
+            time_plan_activity: anActivity("3", "TodoTask:std:4"),
+          },
+        ],
+        ...options.loaded,
+      },
+      action: posts.action,
+      topLevelInfo:
+        options.without === undefined
+          ? {}
+          : { workspace: aWorkspace(options.without) },
+    });
+    return { ...rendered, posts };
+  }
+
+  it("shows the todo, the time plans it is in and its time events", async () => {
+    show();
+
+    expect(await screen.findByLabelText("Name")).toHaveValue(
+      "Write the report",
+    );
+    expect(screen.getByText("Time Plans")).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole("link", { name: /Add/u })
+        .map((link) => link.getAttribute("href")),
+    ).toContain(
+      "/app/workspace/apps/time-plans/add-todo-to-plans?todoTaskRefId=4",
+    );
+    expect(screen.getByText("Time Events")).toBeTruthy();
+  });
+
+  it("offers a note when there is none", async () => {
+    const { user, posts } = show();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Create Note" }),
+    );
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create-note" });
+  });
+
+  it("shows the note there is", async () => {
+    show({ loaded: { note: aNote() } });
+
+    await screen.findByLabelText("Name");
+    expect(screen.queryByRole("button", { name: "Create Note" })).toBeNull();
+  });
+
+  it("changes nothing for someone who may only read it", async () => {
+    show({ loaded: { accessStatus: null } });
+
+    expect(await screen.findByLabelText("Name")).toBeDisabled();
+  });
+
+  it("leaves out the time plans and time events the workspace has not", async () => {
+    show({ without: [WorkspaceFeature.TIME_PLANS, WorkspaceFeature.SCHEDULE] });
+
+    await screen.findByLabelText("Name");
+    expect(screen.queryByText("Time Plans")).toBeNull();
+    expect(screen.queryByText("Time Events")).toBeNull();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    pattern: PATTERN,
+    notFound: "Could not find todo task #4!",
+    error: "There was an error loading todo task #4! Please try again!",
   });
 });
