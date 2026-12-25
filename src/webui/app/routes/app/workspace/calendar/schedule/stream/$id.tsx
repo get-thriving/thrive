@@ -376,7 +376,8 @@ export default function ScheduleStreamViewOne() {
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  (params) => `/app/workspace/calendar/schedule/stream/${params.id}`,
+  (_params, searchParams) =>
+    `/app/workspace/calendar/schedule/stream?${searchParams}`,
   ParamsSchema,
   {
     notFound: (params) => `Could not find stream #${params.id}!`,

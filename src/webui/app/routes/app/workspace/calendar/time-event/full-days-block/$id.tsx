@@ -241,7 +241,7 @@ export default function TimeEventFullDaysBlockViewOne() {
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  (params) => `/app/workspace/calendar/time-event/full-days-block/${params.id}`,
+  (_params, searchParams) => calendarLeafReturnLocation(searchParams),
   ParamsSchema,
   {
     notFound: (params) =>

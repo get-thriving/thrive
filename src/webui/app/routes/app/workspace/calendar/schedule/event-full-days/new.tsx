@@ -257,10 +257,9 @@ export default function ScheduleEventFullDaysNew() {
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  "/app/workspace/calendar",
+  (_params, searchParams) => calendarLeafReturnLocation(searchParams),
   ParamsSchema,
   {
-    notFound: () => `Could not find the event full days!`,
     error: () =>
       `There was an error creating the event full days! Please try again!`,
   },

@@ -316,8 +316,13 @@ export default function ScheduleEventInDayViewOne() {
     );
   }, [loaderData.timeEventInDayBlock, topLevelInfo.user.timezone]);
 
-  const [debounceForeign, setDeoubceForeign] = useState(false);
-  setTimeout(() => setDeoubceForeign(true), 100);
+  // The slot the calendar was opened on wins over the block's own times,
+  // once the block's have been put in place.
+  const [debounceForeign, setDebounceForeign] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounceForeign(true), 100);
+    return () => clearTimeout(timer);
+  }, []);
   useEffect(() => {
     if (!debounceForeign) {
       return;
@@ -413,7 +418,7 @@ export default function ScheduleEventInDayViewOne() {
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  (params) => `/app/workspace/calendar/schedule/event-in-day/${params.id}`,
+  (_params, searchParams) => calendarLeafReturnLocation(searchParams),
   ParamsSchema,
   {
     notFound: (params) => `Could not find event in day #${params.id}!`,

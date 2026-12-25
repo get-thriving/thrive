@@ -326,7 +326,7 @@ export default function ScheduleEventFullDaysViewOne() {
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  "/app/workspace/calendar",
+  (_params, searchParams) => calendarLeafReturnLocation(searchParams),
   ParamsSchema,
   {
     notFound: (params) =>

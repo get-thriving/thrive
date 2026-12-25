@@ -13,7 +13,12 @@ import { ThemeProvider } from "@mui/material";
 import { type RenderResult, render } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { type ComponentType, Fragment, type ReactNode } from "react";
-import { createRoutesStub, Outlet } from "react-router";
+import {
+  createRoutesStub,
+  Outlet,
+  useLocation,
+  useNavigation,
+} from "react-router";
 
 import { StrataColumnsProvider } from "#/core/infra/component/layout/strata-columns-provider";
 import { buildStrataTheme } from "#/core/infra/component/strata-theme";
@@ -138,6 +143,43 @@ export function renderRoute(
   });
 }
 
+// Puts where the page is, and whether React Router is moving, in the
+// document, for routeState to read.
+function RouteProbe() {
+  const location = useLocation();
+  const navigation = useNavigation();
+  return (
+    <span
+      hidden
+      data-route-probe=""
+      data-pathname={location.pathname}
+      data-search={location.search}
+      data-navigation={navigation.state}
+    />
+  );
+}
+
+export interface RouteState {
+  pathname: string;
+  search: string;
+  /** "idle", or "loading" or "submitting" while React Router moves. */
+  navigation: string;
+}
+
+/**
+ * Where the page that renderWithProviders or renderRoute shows is, and
+ * whether React Router is moving: a page that writes to its own query is
+ * busy until the move is done.
+ */
+export function routeState(): RouteState {
+  const probe = document.querySelector("[data-route-probe]");
+  return {
+    pathname: probe?.getAttribute("data-pathname") ?? "",
+    search: probe?.getAttribute("data-search") ?? "",
+    navigation: probe?.getAttribute("data-navigation") ?? "",
+  };
+}
+
 function renderPage(
   content: () => ReactNode,
   options: RenderOptions & {
@@ -175,7 +217,12 @@ function renderPage(
       action: options.action,
       handle: options.handle,
       children: options.children,
-      Component: () => <Frame>{content()}</Frame>,
+      Component: () => (
+        <Frame>
+          <RouteProbe />
+          {content()}
+        </Frame>
+      ),
       ErrorBoundary:
         ErrorBoundary === undefined
           ? undefined

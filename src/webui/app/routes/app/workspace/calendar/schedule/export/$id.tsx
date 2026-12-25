@@ -334,7 +334,8 @@ export default function ScheduleExportViewOne() {
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  (params) => `/app/workspace/calendar/schedule/export/${params.id}`,
+  (_params, searchParams) =>
+    `/app/workspace/calendar/schedule/export?${searchParams}`,
   ParamsSchema,
   {
     notFound: (params) => `Could not find export #${params.id}!`,

@@ -9,7 +9,11 @@ import { screen } from "@testing-library/react";
 import type { ActionFunctionArgs } from "react-router";
 import { expect, it } from "vitest";
 
-import { type RouteModule, renderRoute } from "#/core/testing/render";
+import {
+  type RouteModule,
+  renderRoute,
+  routeState,
+} from "#/core/testing/render";
 
 export interface LoadErrors {
   // The page's own path, and the pattern its route matches it with.
@@ -49,7 +53,14 @@ export interface RecordedPosts {
   last: () => Record<string, string | string[]> | undefined;
 }
 
-export function recordPosts(answer: unknown = null): RecordedPosts {
+/**
+ * An action for the page that records what each post sends. It answers
+ * `answer`, by default that all went well and the page stays: what a real
+ * action answers when it does not move on.
+ */
+export function recordPosts(
+  answer: unknown = { theType: "no-error-no-data" },
+): RecordedPosts {
   const all: Array<Record<string, string | string[]>> = [];
   return {
     all,
@@ -71,4 +82,29 @@ export function recordPosts(answer: unknown = null): RecordedPosts {
       return answer;
     },
   };
+}
+
+/**
+ * Waits until React Router is done moving the page shown, and stays done: a
+ * page that writes to its own query (where a calendar slot starts, say) can
+ * go through more than one move, and is busy during each. `search`, if
+ * given, is a part of the query the page must have written by then.
+ */
+export async function untilSettled(search?: string): Promise<void> {
+  let last = "";
+  await expect
+    .poll(
+      () => {
+        const state = routeState();
+        const now = JSON.stringify(state);
+        const settled =
+          state.navigation === "idle" &&
+          (search === undefined || state.search.includes(search)) &&
+          now === last;
+        last = now;
+        return settled;
+      },
+      { interval: 50 },
+    )
+    .toBe(true);
 }

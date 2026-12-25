@@ -1,4 +1,4 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   makeApiError,
@@ -6,6 +6,12 @@ import {
 } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "@jupiter/core/testing/route-args";
+import { renderRoute } from "@jupiter/core/testing/render";
+import {
+  itExplainsLoadErrors,
+  recordPosts,
+  untilSettled,
+} from "@jupiter/core/testing/route-page";
 import {
   ARCHIVE_AND_REMOVE_INTENTS,
   expectPost,
@@ -14,12 +20,16 @@ import {
   publishPosts,
   withSummaries,
 } from "@jupiter/core/testing/route-cases";
-import { NamedEntityTag } from "@jupiter/webapi-client";
-
+import { NamedEntityTag, ScheduleStreamSource } from "@jupiter/webapi-client";
 import {
-  action,
-  loader,
-} from "~/routes/app/workspace/calendar/schedule/event-in-day/$id";
+  anInDayEvent,
+  aStream,
+} from "@jupiter/core/apps/schedule/testing/schedule";
+import { anInDayBlock } from "@jupiter/core/common/sub/time_events/testing/in-day-entry";
+import { anAccessStatus } from "@jupiter/core/common/sub/access/testing/access-status";
+import { aNote } from "@jupiter/core/common/sub/notes/testing/note";
+
+import * as page from "~/routes/app/workspace/calendar/schedule/event-in-day/$id";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -48,7 +58,7 @@ describe("the schedule event page's loader", () => {
   it("loads the event, its block and the streams it can move to", async () => {
     withEvent("s1");
 
-    expect(await loader(loaderArgs(PATH, PARAMS))).toEqual({
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toEqual({
       allScheduleStreams: [{ ref_id: "s1" }],
       scheduleEventInDay: { ref_id: "e" },
       timeEventInDayBlock: { ref_id: "b" },
@@ -71,7 +81,7 @@ describe("the schedule event page's loader", () => {
   it("adds the event's own stream when it is not among the ones to pick", async () => {
     withEvent("s2");
 
-    expect(await loader(loaderArgs(PATH, PARAMS))).toMatchObject({
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toMatchObject({
       allScheduleStreams: [{ ref_id: "s1" }, { ref_id: "s2" }],
     });
   });
@@ -83,7 +93,7 @@ describe("the schedule event page's loader", () => {
       makeApiError(404),
     );
 
-    await expect(loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
+    await expect(page.loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
       status: 404,
     });
   });
@@ -91,7 +101,7 @@ describe("the schedule event page's loader", () => {
 
 describe("the schedule event page's action", () => {
   it("saves the event and goes back to the calendar", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: {
@@ -119,7 +129,7 @@ describe("the schedule event page's action", () => {
   });
 
   it("moves the event to another stream and stays on it", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "change-schedule-stream", scheduleStreamRefId: "s2" },
@@ -130,7 +140,7 @@ describe("the schedule event page's action", () => {
   });
 
   it("adds a note and stays on the event", async () => {
-    await expectPost(action, {
+    await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "create-note" },
@@ -146,7 +156,7 @@ describe("the schedule event page's action", () => {
   it.each(ARCHIVE_AND_REMOVE_INTENTS)(
     "does %s and goes back to the calendar",
     async (intent, verb) => {
-      await expectPost(action, {
+      await expectPost(page.action, {
         path: PATH,
         params: PARAMS,
         form: { intent },
@@ -160,7 +170,7 @@ describe("the schedule event page's action", () => {
   it("goes back to the time plan that opened it", async () => {
     apiClient.schedule.scheduleEventInDayArchive.mockResolvedValue({} as never);
 
-    const result = await action(
+    const result = await page.action(
       actionArgs(
         "/app/workspace/calendar/schedule/event-in-day/e?timePlanRefId=tp",
         { intent: "archive" },
@@ -176,7 +186,7 @@ describe("the schedule event page's action", () => {
   it.each(publishPosts(PATH, PARAMS))(
     "does %s and stays on the event",
     async (_, post) => {
-      await expectPost(action, post);
+      await expectPost(page.action, post);
     },
   );
 
@@ -186,7 +196,7 @@ describe("the schedule event page's action", () => {
     );
 
     expect(
-      await action(
+      await page.action(
         actionArgs(
           PATH,
           {
@@ -205,5 +215,99 @@ describe("the schedule event page's action", () => {
     ).toMatchObject({
       theType: "some-error-no-data",
     });
+  });
+});
+
+describe("the schedule event page, shown", () => {
+  const PATTERN = "/app/workspace/calendar/schedule/event-in-day/:id";
+
+  function show(data: Record<string, unknown> = {}, path = PATH) {
+    const posts = recordPosts();
+    const rendered = renderRoute(page, {
+      path,
+      pattern: PATTERN,
+      loaderData: {
+        scheduleEventInDay: anInDayEvent("e"),
+        timeEventInDayBlock: anInDayBlock(),
+        allScheduleStreams: [aStream("1", "Personal"), aStream("w", "Work")],
+        note: null,
+        tags: [],
+        contacts: [],
+        location: null,
+        allTags: [],
+        allContacts: [],
+        publishEntity: null,
+        owner: { ref_id: "1" },
+        accessStatus: anAccessStatus("ScheduleEventInDay:std:e"),
+        ...data,
+      },
+      action: posts.action,
+    });
+    return { posts, ...rendered };
+  }
+
+  it("edits one's own event, and saves it", async () => {
+    const { posts, user } = show();
+
+    expect(await screen.findByDisplayValue("Dentist")).toBeEnabled();
+    await untilSettled();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({
+        intent: "update",
+        name: "Dentist",
+      });
+  });
+
+  it("adds a note when there is none", async () => {
+    const { posts, user } = show();
+
+    await untilSettled();
+    await user.click(
+      await screen.findByRole("button", { name: "Create Note" }),
+    );
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create-note" });
+  });
+
+  it("shows the note there is, and offers no other", async () => {
+    show({ note: aNote({ owner: "ScheduleEventInDay:std:e" as never }) });
+
+    expect(
+      await screen.findByRole("button", { name: "Create Note" }),
+    ).toBeDisabled();
+  });
+
+  it.each([
+    [
+      "an archived event",
+      { scheduleEventInDay: anInDayEvent("e", { archived: true }) },
+    ],
+    ["an event one may only read", { accessStatus: null }],
+  ])("only shows %s", async (_, data) => {
+    show(data);
+
+    expect(await screen.findByDisplayValue("Dentist")).toBeDisabled();
+  });
+
+  it("does not let one rename an event from an outside calendar", async () => {
+    show({
+      scheduleEventInDay: anInDayEvent("e", {
+        source: ScheduleStreamSource.EXTERNAL_ICAL,
+      }),
+    });
+
+    expect(await screen.findByDisplayValue("Dentist")).toBeDisabled();
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    pattern: PATTERN,
+    notFound: "Could not find event in day #e!",
+    error: "There was an error loading event in day #e! Please try again!",
   });
 });

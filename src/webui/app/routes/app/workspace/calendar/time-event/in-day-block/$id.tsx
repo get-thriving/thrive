@@ -1041,8 +1041,13 @@ export default function TimeEventInDayBlockViewOne() {
     setBufferAfterMins(loaderData.inDayBlock.buffer_after_mins ?? null);
   }, [loaderData.inDayBlock, topLevelInfo.user.timezone]);
 
-  const [debounceForeign, setDeoubceForeign] = useState(false);
-  setTimeout(() => setDeoubceForeign(true), 100);
+  // The slot the calendar was opened on wins over the block's own times,
+  // once the block's have been put in place.
+  const [debounceForeign, setDebounceForeign] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounceForeign(true), 100);
+    return () => clearTimeout(timer);
+  }, []);
   useEffect(() => {
     if (!debounceForeign) {
       return;
@@ -1317,7 +1322,7 @@ export default function TimeEventInDayBlockViewOne() {
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  (params) => `/app/workspace/calendar/time-event/in-day-block/${params.id}`,
+  (_params, searchParams) => calendarLeafReturnLocation(searchParams),
   ParamsSchema,
   {
     notFound: (params) =>

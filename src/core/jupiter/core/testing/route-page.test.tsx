@@ -1,9 +1,14 @@
 import { screen } from "@testing-library/react";
-import { Form, useRouteError } from "react-router";
+import { useEffect } from "react";
+import { Form, useRouteError, useSearchParams } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { renderRoute } from "#/core/testing/render";
-import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
+import { renderRoute, routeState } from "#/core/testing/render";
+import {
+  itExplainsLoadErrors,
+  recordPosts,
+  untilSettled,
+} from "#/core/testing/route-page";
 
 function Explained() {
   const error = useRouteError() as Response;
@@ -55,5 +60,44 @@ describe("recordPosts", () => {
       tag: ["a", "b"],
       intent: "update",
     });
+  });
+});
+
+// Writes where it was opened into its own query, twice, as a calendar page does.
+function WritesItsQuery() {
+  const [query, setQuery] = useSearchParams();
+  useEffect(() => {
+    if (query.get("step") === null) {
+      setQuery({ step: "1" }, { replace: true });
+    } else if (query.get("step") === "1") {
+      setQuery({ step: "2" }, { replace: true });
+    }
+  }, [query, setQuery]);
+  return <p>Step {query.get("step") ?? "0"}</p>;
+}
+
+describe("untilSettled", () => {
+  it("waits for a page to be done writing its query", async () => {
+    renderRoute(
+      { default: WritesItsQuery },
+      { path: "/slots", loader: () => null },
+    );
+
+    await untilSettled("step=2");
+
+    expect(routeState()).toEqual({
+      pathname: "/slots",
+      search: "?step=2",
+      navigation: "idle",
+    });
+    expect(screen.getByText("Step 2")).toBeTruthy();
+  });
+
+  it("waits for a page that does not move", async () => {
+    renderRoute(PAGE, { path: "/things/1" });
+
+    await untilSettled();
+
+    expect(routeState().pathname).toBe("/things/1");
   });
 });
