@@ -28,7 +28,7 @@ runs:
         version: 2025.9.19
         install: true
         install_args: >-
-          ${{ inputs.lang == 'python' && 'python uv postgres' || 'python node npm:pnpm' }}
+          ${{ inputs.lang == 'python' && 'python uv postgres' || 'python node github:pnpm/pnpm' }}
         cache: true
         # Each set of tools is cached on its own, so that one job's set does
         # not stand for another's.

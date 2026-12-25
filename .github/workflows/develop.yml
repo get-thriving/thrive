@@ -138,7 +138,7 @@ jobs:
         with:
           version: 2025.9.19
           install: true
-          install_args: node npm:pnpm
+          install_args: node github:pnpm/pnpm
           cache: true
           # Its two tools are cached on their own, apart from the Linter's.
           cache_key_prefix: mise-v0-web-source-maps
