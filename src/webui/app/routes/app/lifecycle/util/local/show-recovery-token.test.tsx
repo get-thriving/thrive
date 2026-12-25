@@ -1,11 +1,13 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { loaderArgs } from "@jupiter/core/testing/route-args";
+import { renderRoute } from "@jupiter/core/testing/render";
+import { itExplainsLoadErrors } from "@jupiter/core/testing/route-page";
 import { locationOf } from "@jupiter/core/testing/route-cases";
 import { saveRecoveryToken } from "@jupiter/core/auth/recovery-token.server";
 
-import { loader } from "~/routes/app/lifecycle/util/local/show-recovery-token";
+import * as page from "~/routes/app/lifecycle/util/local/show-recovery-token";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -40,7 +42,7 @@ describe("the page that shows a recovery token", () => {
   it("shows the token the action handed it", async () => {
     signedIn();
 
-    expect(await loader(await withCookie("rt-123"))).toEqual({
+    expect(await page.loader(await withCookie("rt-123"))).toEqual({
       recoveryToken: "rt-123",
     });
   });
@@ -48,7 +50,9 @@ describe("the page that shows a recovery token", () => {
   it("does not take a token from the address", async () => {
     signedIn();
 
-    const result = await loader(loaderArgs(`${PATH}?recoveryToken=rt-123`));
+    const result = await page.loader(
+      loaderArgs(`${PATH}?recoveryToken=rt-123`),
+    );
 
     expect(locationOf(result)).toBe("/app/workspace");
   });
@@ -56,8 +60,30 @@ describe("the page that shows a recovery token", () => {
   it("sends one without a workspace to make one first", async () => {
     signedIn(null);
 
-    expect(locationOf(await loader(await withCookie("rt-123")))).toBe(
+    expect(locationOf(await page.loader(await withCookie("rt-123")))).toBe(
       "/app/lifecycle/init/create-workspace",
     );
+  });
+});
+
+describe("the page that shows a recovery token, shown", () => {
+  it("shows the token, and copies it once", async () => {
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: { recoveryToken: "rt-123" },
+    });
+
+    expect(await screen.findByText("rt-123")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Copy" }));
+
+    // The user events stand in a clipboard of their own.
+    expect(await navigator.clipboard.readText()).toBe("rt-123");
+    const copied = await screen.findByRole("button", { name: "Copied" });
+    expect((copied as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    error: "There was an error showing your recovery token! Please try again!",
   });
 });

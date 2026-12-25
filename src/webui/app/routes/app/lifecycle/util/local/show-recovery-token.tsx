@@ -103,7 +103,8 @@ export default function ShowRecoveryToken() {
 }
 
 export const ErrorBoundary = makeRootErrorBoundary({
-  error: () => `There was an error creating the workspace! Please try again!`,
+  error: () =>
+    `There was an error showing your recovery token! Please try again!`,
 });
 
 const RecoveryTokenBox = styled(Typography)(({ theme }) => ({

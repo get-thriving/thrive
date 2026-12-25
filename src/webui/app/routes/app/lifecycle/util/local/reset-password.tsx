@@ -156,6 +156,7 @@ export default function ResetPassword() {
           <FormControl fullWidth>
             <InputLabel htmlFor="emailAddress">Email Address</InputLabel>
             <OutlinedInput
+              id="emailAddress"
               label="Email Address"
               name="emailAddress"
               type="email"
@@ -170,6 +171,7 @@ export default function ResetPassword() {
           <FormControl fullWidth>
             <InputLabel htmlFor="recoveryToken">Recovery Token</InputLabel>
             <OutlinedInput
+              id="recoveryToken"
               label="Recovery Token"
               name="recoveryToken"
               type="text"

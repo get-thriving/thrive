@@ -1,4 +1,4 @@
-// @vitest-environment node
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   makeApiError,
@@ -6,12 +6,24 @@ import {
 } from "@jupiter/core/testing/api-error";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "@jupiter/core/testing/route-args";
+import { renderRoute } from "@jupiter/core/testing/render";
+import {
+  itExplainsLoadErrors,
+  recordPosts,
+} from "@jupiter/core/testing/route-page";
 import { expectPost, locationOf } from "@jupiter/core/testing/route-cases";
 import { Hosting } from "@jupiter/webapi-client";
 import { AUTH_TOKEN_NAME } from "@jupiter/core/infra/names";
 
 import { getSession, commitSession } from "~/sessions";
-import { action, loader } from "~/routes/app/lifecycle/login/local/login";
+import * as page from "~/routes/app/lifecycle/login/local/login";
+
+// Under the DOM the tests run in, a response hides its Set-Cookie: what is
+// put in the session is read from the session the page commits instead.
+vi.mock("~/sessions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("~/sessions")>();
+  return { ...actual, commitSession: vi.fn(actual.commitSession) };
+});
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
@@ -27,11 +39,9 @@ vi.mock("~/logic/config.server", () => ({
 
 const TOKEN = { auth_token_str: "t" };
 
-async function tokenSet(response: unknown) {
-  const session = await getSession(
-    (response as Response).headers.get("Set-Cookie"),
-  );
-  return session.get(AUTH_TOKEN_NAME);
+async function tokenSet(_response: unknown) {
+  const session = vi.mocked(commitSession).mock.lastCall?.[0];
+  return session?.get(AUTH_TOKEN_NAME);
 }
 
 const PATH = "/app/lifecycle/login/local/login";
@@ -55,7 +65,7 @@ describe("logging in", () => {
       needs_first_user: false,
     } as never);
 
-    expect(await loader(loaderArgs(PATH))).toEqual({
+    expect(await page.loader(loaderArgs(PATH))).toEqual({
       signUpNav: {
         text: "New Workspace",
         link: "/app/lifecycle/init/local/create-user",
@@ -71,9 +81,9 @@ describe("logging in", () => {
       user: { ref_id: "ada" },
     } as never);
 
-    expect(locationOf(await loader(await withSession(loaderArgs(path))))).toBe(
-      to,
-    );
+    expect(
+      locationOf(await page.loader(await withSession(loaderArgs(path)))),
+    ).toBe(to);
   });
 
   it("shows the form to one whose session is gone", async () => {
@@ -82,13 +92,13 @@ describe("logging in", () => {
       needs_first_user: false,
     } as never);
 
-    expect(await loader(await withSession(loaderArgs(PATH)))).toEqual({
+    expect(await page.loader(await withSession(loaderArgs(PATH)))).toEqual({
       signUpNav: null,
     });
   });
 
   it("logs in and goes to the workspace", async () => {
-    const result = await expectPost(action, {
+    const result = await expectPost(page.action, {
       path: PATH,
       form: FORM,
       calls: "application.loginLocal",
@@ -113,7 +123,7 @@ describe("logging in", () => {
 
       expect(
         locationOf(
-          await action(actionArgs(`${PATH}?returnTo=${returnTo}`, FORM)),
+          await page.action(actionArgs(`${PATH}?returnTo=${returnTo}`, FORM)),
         ),
       ).toBe(to);
     },
@@ -124,9 +134,80 @@ describe("logging in", () => {
       makeApiError(422, validationErrorBody(null, "Invalid credentials")),
     );
 
-    expect(await action(actionArgs(PATH, FORM))).toMatchObject({
+    expect(await page.action(actionArgs(PATH, FORM))).toMatchObject({
       theType: "some-error-no-data",
       globalError: expect.stringContaining("Invalid credentials"),
     });
+  });
+});
+
+describe("logging in, shown", () => {
+  async function fill(
+    user: { type: (element: Element, text: string) => Promise<void> },
+    values: Record<string, string>,
+  ) {
+    await screen.findByLabelText(Object.keys(values)[0]);
+    for (const [label, value] of Object.entries(values)) {
+      await user.type(screen.getByLabelText(label), value);
+    }
+  }
+
+  it("posts what is filled in", async () => {
+    const posts = recordPosts();
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: { signUpNav: null },
+      action: posts.action,
+    });
+
+    await fill(user, {
+      "Email Address": "ada@example.com",
+      Password: "secret",
+    });
+    await user.click(screen.getByRole("button", { name: "Login" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({
+        intent: "login",
+        emailAddress: "ada@example.com",
+        password: "secret",
+      });
+  });
+
+  it("says what is wrong with what was filled in", async () => {
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: { signUpNav: null },
+      action: recordPosts({
+        theType: "some-error-no-data",
+        globalError: "Something is off.",
+        fieldErrors: {},
+      }).action,
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Login" }));
+
+    expect(await screen.findByText("Something is off.")).toBeTruthy();
+  });
+
+  it("says why signing in with a provider failed, and links to signing up where one can", async () => {
+    renderRoute(page, {
+      path: `${PATH}?authError=${encodeURIComponent("The provider said no.")}`,
+      loaderData: {
+        signUpNav: {
+          text: "New Account",
+          link: "/app/lifecycle/init/local/create-user",
+        },
+      },
+    });
+
+    expect(await screen.findByText("The provider said no.")).toBeTruthy();
+    expect(screen.getAllByText("New Account").length).toBeGreaterThan(0);
+  });
+
+  itExplainsLoadErrors(page, {
+    path: PATH,
+    error: "There was an error logging in! Please try again!",
   });
 });
