@@ -1,4 +1,3 @@
-import type { InboxTask } from "@jupiter/webapi-client";
 import {
   NamedEntityTag,
   Difficulty,
@@ -22,7 +21,6 @@ import type {
 import {
   redirect,
   useActionData,
-  useFetcher,
   useNavigation,
   useParams,
 } from "react-router";
@@ -31,6 +29,7 @@ import { z } from "zod";
 import { CheckboxAsString, parseForm, parseParams, parseQuery } from "zodix";
 
 import { sortInboxTasksNaturally } from "#/core/common/sub/inbox_tasks/root";
+import { useMarkInboxTask } from "#/core/common/sub/inbox_tasks/use-mark-inbox-task";
 import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
 import { IconSelector } from "#/core/infra/component/icon-selector";
 import { MetricDirectionSelect } from "#/core/apps/metrics/component/direction-select";
@@ -299,17 +298,7 @@ export default function MetricDetails() {
     { dueDateAscending: false },
   );
 
-  const cardActionFetcher = useFetcher();
-
-  function markCard(it: InboxTask, status: InboxTaskStatus) {
-    cardActionFetcher.submit(
-      { id: it.ref_id, status },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
+  const markCard = useMarkInboxTask();
 
   return (
     <EntityPanel

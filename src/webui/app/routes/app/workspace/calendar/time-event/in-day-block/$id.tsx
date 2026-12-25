@@ -17,6 +17,7 @@ import {
   type InboxTaskDelayIntent,
   type InboxTaskStatusIntent,
 } from "@jupiter/core/common/sub/inbox_tasks/intents";
+import { useMarkInboxTask } from "@jupiter/core/common/sub/inbox_tasks/use-mark-inbox-task";
 import { DateTime } from "luxon";
 import {
   BigPlanStatus,
@@ -40,7 +41,6 @@ import type {
 import {
   redirect,
   useActionData,
-  useFetcher,
   useNavigation,
   useSearchParams,
 } from "react-router";
@@ -846,33 +846,7 @@ export default function TimeEventInDayBlockViewOne() {
     loaderData.inDayBlock.owner,
   );
 
-  const cardActionFetcher = useFetcher();
-
-  function handleCardMarkDone(it: InboxTask) {
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
-
-  function handleCardMarkNotDone(it: InboxTask) {
-    cardActionFetcher.submit(
-      {
-        id: it.ref_id,
-        status: InboxTaskStatus.NOT_DONE,
-      },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
+  const markCard = useMarkInboxTask();
 
   const sortedHabitInboxTasks = sortInboxTasksNaturally(
     loaderData.habitInboxTasks,
@@ -1193,8 +1167,8 @@ export default function TimeEventInDayBlockViewOne() {
             }}
             inboxTasks={sortedHabitInboxTasks}
             moreInfoByRefId={habitMoreInfoByRefId}
-            onCardMarkDone={handleCardMarkDone}
-            onCardMarkNotDone={handleCardMarkNotDone}
+            onCardMarkDone={(it) => markCard(it, InboxTaskStatus.DONE)}
+            onCardMarkNotDone={(it) => markCard(it, InboxTaskStatus.NOT_DONE)}
           />
         </SectionCard>
       )}
@@ -1210,8 +1184,8 @@ export default function TimeEventInDayBlockViewOne() {
               showHandleMarkNotDone: true,
             }}
             inboxTasks={sortedBigPlanInboxTasks}
-            onCardMarkDone={handleCardMarkDone}
-            onCardMarkNotDone={handleCardMarkNotDone}
+            onCardMarkDone={(it) => markCard(it, InboxTaskStatus.DONE)}
+            onCardMarkNotDone={(it) => markCard(it, InboxTaskStatus.NOT_DONE)}
           />
         </SectionCard>
       )}
@@ -1227,8 +1201,8 @@ export default function TimeEventInDayBlockViewOne() {
               showHandleMarkNotDone: true,
             }}
             inboxTasks={sortedChoreInboxTasks}
-            onCardMarkDone={handleCardMarkDone}
-            onCardMarkNotDone={handleCardMarkNotDone}
+            onCardMarkDone={(it) => markCard(it, InboxTaskStatus.DONE)}
+            onCardMarkNotDone={(it) => markCard(it, InboxTaskStatus.NOT_DONE)}
           />
         </SectionCard>
       )}

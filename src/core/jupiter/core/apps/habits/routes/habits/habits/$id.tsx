@@ -4,7 +4,6 @@ import type {
   Contact,
   GoalSummary,
   HabitStack,
-  InboxTask,
   LifePlan,
   MilestoneSummary,
 } from "@jupiter/webapi-client";
@@ -24,7 +23,6 @@ import type {
 import {
   redirect,
   useActionData,
-  useFetcher,
   useNavigation,
   useSearchParams,
 } from "react-router";
@@ -34,6 +32,7 @@ import { CheckboxAsString, parseForm, parseParams, parseQuery } from "zodix";
 import { DateTime } from "luxon";
 
 import { noErrorNoData } from "#/core/infra/action-result";
+import { useMarkInboxTask } from "#/core/common/sub/inbox_tasks/use-mark-inbox-task";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import {
   sortInboxTaskTimeEventsNaturally,
@@ -492,17 +491,7 @@ export default function Habit() {
   const sortedTimeEventEntries =
     sortInboxTaskTimeEventsNaturally(timeEventEntries);
 
-  const cardActionFetcher = useFetcher();
-
-  function markCard(it: InboxTask, status: InboxTaskStatus) {
-    cardActionFetcher.submit(
-      { id: it.ref_id, status },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
+  const markCard = useMarkInboxTask();
 
   return (
     <EntityPanel

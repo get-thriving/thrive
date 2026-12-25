@@ -14,7 +14,6 @@ import {
   LoaderFunctionArgs,
   redirect,
   useActionData,
-  useFetcher,
   useNavigation,
 } from "react-router";
 import type { ShouldRevalidateFunction } from "react-router";
@@ -23,6 +22,7 @@ import { z } from "zod";
 import { parseForm, parseParams, parseQuery } from "zodix";
 
 import { parseEntityLinkStd } from "#/core/common/entity-link";
+import { useMarkInboxTask } from "#/core/common/sub/inbox_tasks/use-mark-inbox-task";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import { sortBirthdayTimeEventsNaturally as sortOccasionTimeEventsNaturally } from "#/core/common/sub/time_events/time-event";
 import { sortInboxTasksNaturally } from "#/core/common/sub/inbox_tasks/root";
@@ -373,17 +373,7 @@ export default function Person() {
     !person.archived &&
     accessStatusAllowsWriterOrAbove(loaderData.accessStatus);
 
-  const cardActionFetcher = useFetcher();
-
-  function markCard(it: InboxTask, status: InboxTaskStatus) {
-    cardActionFetcher.submit(
-      { id: it.ref_id, status },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
+  const markCard = useMarkInboxTask();
 
   // What the birthday and the catch up tasks share: their buttons to mark
   // them done or not, which only someone who may change the person has.

@@ -1,9 +1,9 @@
 import type { InboxTask } from "@jupiter/webapi-client";
 import { InboxTaskStatus } from "@jupiter/webapi-client";
 import { useContext } from "react";
-import { useFetcher } from "react-router";
 
 import { InboxTaskStack } from "#/core/common/sub/inbox_tasks/component/stack";
+import { useMarkInboxTask } from "#/core/common/sub/inbox_tasks/use-mark-inbox-task";
 import { SectionCard } from "#/core/infra/component/section-card";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 
@@ -17,17 +17,7 @@ interface GeneratedInboxTaskProps {
  */
 export function GeneratedInboxTask(props: GeneratedInboxTaskProps) {
   const topLevelInfo = useContext(TopLevelInfoContext);
-  const cardActionFetcher = useFetcher();
-
-  function mark(it: InboxTask, status: InboxTaskStatus) {
-    cardActionFetcher.submit(
-      { id: it.ref_id, status },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
+  const mark = useMarkInboxTask();
 
   return (
     <SectionCard title="Inbox Task">

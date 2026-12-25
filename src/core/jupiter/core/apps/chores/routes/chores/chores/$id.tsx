@@ -3,7 +3,6 @@ import type {
   ChapterSummary,
   Contact,
   GoalSummary,
-  InboxTask,
   LifePlan,
   MilestoneSummary,
   ChoreStack,
@@ -21,17 +20,13 @@ import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import {
-  redirect,
-  useActionData,
-  useFetcher,
-  useNavigation,
-} from "react-router";
+import { redirect, useActionData, useNavigation } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
 import { CheckboxAsString, parseForm, parseParams, parseQuery } from "zodix";
 
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
+import { useMarkInboxTask } from "#/core/common/sub/inbox_tasks/use-mark-inbox-task";
 import {
   sortInboxTaskTimeEventsNaturally,
   timeEventInDayBlockToTimezone,
@@ -463,17 +458,7 @@ export default function Chore() {
   const sortedTimeEventEntries =
     sortInboxTaskTimeEventsNaturally(timeEventEntries);
 
-  const cardActionFetcher = useFetcher();
-
-  function markCard(it: InboxTask, status: InboxTaskStatus) {
-    cardActionFetcher.submit(
-      { id: it.ref_id, status },
-      {
-        method: "post",
-        action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-      },
-    );
-  }
+  const markCard = useMarkInboxTask();
 
   return (
     <EntityPanel
