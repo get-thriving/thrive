@@ -744,7 +744,7 @@ def test_webui_habit_edit_waits_for_a_sync(page: Page, create_habit) -> None:
         row.locator('input[name="name"]').press("Enter")
 
     # An edit its tasks copy waits for a sync (ADR 0029), and says what it
-    # would change, on the page and in the top bar.
+    # would change, on the page.
     edit_inline_row_and_wait_for_save(page, "name", rename)
     sync = page.locator("#habit-sync")
     expect(sync).to_contain_text("waiting since")
@@ -753,7 +753,6 @@ def test_webui_habit_edit_waits_for_a_sync(page: Page, create_habit) -> None:
     )
     summary = page.locator("#habit-properties-section [data-strata-section-summary]")
     expect(summary).to_have_text("Daily · not synced")
-    expect(page.locator("#sync-link")).to_be_visible()
 
     page.get_by_role("button", name="Sync now", exact=True).click()
     expect(sync).to_contain_text("in sync")

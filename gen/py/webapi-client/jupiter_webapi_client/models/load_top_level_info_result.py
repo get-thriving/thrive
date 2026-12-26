@@ -53,7 +53,6 @@ class LoadTopLevelInfoResult:
         default_workspace_feature_flags (LoadTopLevelInfoResultDefaultWorkspaceFeatureFlags):
         workspace_feature_hack (WorkspaceFeature): A particular feature of a jupiter workspace.
         user_linked_auth_methods (list[UserAuthMethod]):
-        sync_pending_count (int):
         user (None | Unset | User):
         user_avatar_url (None | str | Unset):
         access (Access | None | Unset):
@@ -79,7 +78,6 @@ class LoadTopLevelInfoResult:
     default_workspace_feature_flags: LoadTopLevelInfoResultDefaultWorkspaceFeatureFlags
     workspace_feature_hack: WorkspaceFeature
     user_linked_auth_methods: list[UserAuthMethod]
-    sync_pending_count: int
     user: None | Unset | User = UNSET
     user_avatar_url: None | str | Unset = UNSET
     access: Access | None | Unset = UNSET
@@ -125,8 +123,6 @@ class LoadTopLevelInfoResult:
         for user_linked_auth_methods_item_data in self.user_linked_auth_methods:
             user_linked_auth_methods_item = user_linked_auth_methods_item_data.value
             user_linked_auth_methods.append(user_linked_auth_methods_item)
-
-        sync_pending_count = self.sync_pending_count
 
         user: dict[str, Any] | None | Unset
         if isinstance(self.user, Unset):
@@ -230,7 +226,6 @@ class LoadTopLevelInfoResult:
                 "default_workspace_feature_flags": default_workspace_feature_flags,
                 "workspace_feature_hack": workspace_feature_hack,
                 "user_linked_auth_methods": user_linked_auth_methods,
-                "sync_pending_count": sync_pending_count,
             }
         )
         if user is not UNSET:
@@ -308,8 +303,6 @@ class LoadTopLevelInfoResult:
             user_linked_auth_methods_item = UserAuthMethod(user_linked_auth_methods_item_data)
 
             user_linked_auth_methods.append(user_linked_auth_methods_item)
-
-        sync_pending_count = d.pop("sync_pending_count")
 
         def _parse_user(data: object) -> None | Unset | User:
             if data is None:
@@ -503,7 +496,6 @@ class LoadTopLevelInfoResult:
             default_workspace_feature_flags=default_workspace_feature_flags,
             workspace_feature_hack=workspace_feature_hack,
             user_linked_auth_methods=user_linked_auth_methods,
-            sync_pending_count=sync_pending_count,
             user=user,
             user_avatar_url=user_avatar_url,
             access=access,

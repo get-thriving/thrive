@@ -215,7 +215,6 @@ export default [
         "core/access/invite",
         "routes/app/workspace/core/access/invite.tsx",
       ),
-      route("core/sync", "routes/app/workspace/core/sync.tsx"),
       route(
         "core/collaboration",
         "routes/app/workspace/core/collaboration.tsx",
