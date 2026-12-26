@@ -21,13 +21,16 @@ import {
   WorkspaceFeature,
 } from "@jupiter/webapi-client";
 import {
+  Box,
   FormControl,
   FormControlLabel,
+  FormLabel,
   InputLabel,
   OutlinedInput,
   Stack,
   Switch,
-  Typography,
+  ToggleButton,
+  ToggleButtonGroup,
 } from "@mui/material";
 import { useMemo, useRef } from "react";
 
@@ -234,12 +237,17 @@ export function HabitInlineEditor(props: HabitInlineEditorProps) {
       >
         <Stack spacing={1.5} useFlexGap>
           <InlineRowField id="name" label="Name" row={name}>
-            <Stack direction="row" spacing={1} useFlexGap>
+            <Stack
+              direction="row"
+              spacing={1}
+              useFlexGap
+              sx={{ flexWrap: "nowrap" }}
+            >
               <OutlinedInput
                 id="habit-name-input"
                 name="name"
                 inputProps={{ "aria-label": "Name" }}
-                fullWidth
+                sx={{ flex: "1 1 0", minWidth: 0 }}
                 disabled={!enabled}
                 value={name.value}
                 onChange={(e) => name.edit(e.target.value)}
@@ -251,6 +259,21 @@ export function HabitInlineEditor(props: HabitInlineEditorProps) {
                   }
                 }}
               />
+              <Box sx={{ flex: "0 1 10rem", minWidth: 0, maxWidth: "10rem" }}>
+                <InlineRowField id="stack" label="Stack" row={stack} compact>
+                  <FormControl fullWidth>
+                    <HabitStackSelectSingle
+                      name="stack"
+                      label="Stack"
+                      allowNone
+                      allStacks={stacksOfPeriod}
+                      value={stack.value}
+                      inputsEnabled={enabled}
+                      onChange={(value) => stack.commit(value ?? null)}
+                    />
+                  </FormControl>
+                </InlineRowField>
+              </Box>
               <InlineRowField id="key" label="Key" row={key} compact>
                 <IsKeySelect
                   name="isKey"
@@ -260,22 +283,6 @@ export function HabitInlineEditor(props: HabitInlineEditorProps) {
                 />
               </InlineRowField>
             </Stack>
-          </InlineRowField>
-
-          <InlineRowField id="suspended" label="Status" row={suspended}>
-            <FormControlLabel
-              control={
-                <Switch
-                  name="suspended"
-                  disabled={!enabled}
-                  checked={suspended.value}
-                  onChange={(_, checked) => suspended.commit(checked)}
-                />
-              }
-              label={
-                suspended.value ? "Suspended: no new tasks are made" : "Active"
-              }
-            />
           </InlineRowField>
 
           <Stack
@@ -342,19 +349,23 @@ export function HabitInlineEditor(props: HabitInlineEditorProps) {
             </InlineRowField>
           )}
 
-          <InlineRowField id="stack" label="Stack" row={stack}>
-            <FormControl fullWidth>
-              <HabitStackSelectSingle
-                name="stack"
-                label={`Stack of ${periodName(period).toLowerCase()} habits`}
-                allowNone
-                allStacks={stacksOfPeriod}
-                value={stack.value}
-                inputsEnabled={enabled}
-                onChange={(value) => stack.commit(value ?? null)}
-              />
-            </FormControl>
-          </InlineRowField>
+          <FormControl fullWidth>
+            <FormLabel id="habit-period">Period</FormLabel>
+            {/* A habit keeps the period it was made with. */}
+            <ToggleButtonGroup
+              value={period}
+              exclusive
+              fullWidth
+              size="small"
+              aria-labelledby="habit-period"
+            >
+              {Object.values(RecurringTaskPeriod).map((p) => (
+                <ToggleButton key={p} value={p} disabled>
+                  {periodName(p, isBigScreen)}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+          </FormControl>
 
           <InlineRowField id="eisen" label="Eisenhower" row={eisen}>
             <EisenhowerSelect
@@ -404,13 +415,30 @@ export function HabitInlineEditor(props: HabitInlineEditorProps) {
             />
           </InlineRowField>
 
+          {isWorkspaceFeatureAvailable(
+            props.topLevelInfo.workspace,
+            WorkspaceFeature.SCHEDULE,
+          ) && (
+            <InlineRowField id="calendar" label="Calendar" row={calendar}>
+              <SchedulingParamsBlock
+                hideLabel
+                inputsEnabled={enabled}
+                schedulingParams={{
+                  schedulability: calendar.value.schedulability,
+                  event_duration_mins: calendar.value.eventDurationMins,
+                  event_count: calendar.value.eventCount,
+                }}
+                difficulty={difficulty.value}
+                onChange={(value) =>
+                  calendar.commit(value, TYPING_SAVE_AFTER_MS)
+                }
+              />
+            </InlineRowField>
+          )}
+
           {period !== RecurringTaskPeriod.DAILY && (
             <InlineRowField id="repeats" label="Repeats" row={repeats}>
-              <Stack
-                direction={isBigScreen ? "row" : "column"}
-                spacing={1}
-                useFlexGap
-              >
+              <Stack direction="row" spacing={1.25} useFlexGap>
                 <FormControl sx={{ flexGrow: 3 }}>
                   <HabitRepeatStrategySelect
                     name="repeatsStrategy"
@@ -460,31 +488,19 @@ export function HabitInlineEditor(props: HabitInlineEditorProps) {
             </InlineRowField>
           )}
 
-          {isWorkspaceFeatureAvailable(
-            props.topLevelInfo.workspace,
-            WorkspaceFeature.SCHEDULE,
-          ) && (
-            <InlineRowField id="calendar" label="Calendar" row={calendar}>
-              <SchedulingParamsBlock
-                hideLabel
-                inputsEnabled={enabled}
-                schedulingParams={{
-                  schedulability: calendar.value.schedulability,
-                  event_duration_mins: calendar.value.eventDurationMins,
-                  event_count: calendar.value.eventCount,
-                }}
-                difficulty={difficulty.value}
-                onChange={(value) =>
-                  calendar.commit(value, TYPING_SAVE_AFTER_MS)
-                }
-              />
-            </InlineRowField>
-          )}
-
-          <Typography variant="body2" color="text.secondary">
-            A habit keeps the period it was made with:{" "}
-            {periodName(period).toLowerCase()}.
-          </Typography>
+          <InlineRowField id="suspended" label="Suspended" row={suspended}>
+            <FormControlLabel
+              control={
+                <Switch
+                  name="suspended"
+                  disabled={!enabled}
+                  checked={suspended.value}
+                  onChange={(_, checked) => suspended.commit(checked)}
+                />
+              }
+              label="Suspended"
+            />
+          </InlineRowField>
         </Stack>
       </StrataSection>
       <EntityLocationMapSection location={props.location} />

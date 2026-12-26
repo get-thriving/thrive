@@ -63,29 +63,34 @@ function row(id: string): HTMLElement {
 }
 
 describe("HabitInlineEditor", () => {
-  it("shows the habit's rows, its period, and no Save", async () => {
+  it("shows the habit's rows in their order, its period fixed, and no Save", async () => {
     show();
 
     expect(await screen.findByRole("textbox", { name: "Name" })).toHaveValue(
       "Run",
     );
-    for (const id of [
+    expect(
+      [...document.querySelectorAll("[data-inline-row]")].map((row) =>
+        row.getAttribute("data-inline-row"),
+      ),
+    ).toEqual([
       "name",
-      "suspended",
-      "life-plan",
       "stack",
+      "key",
+      "life-plan",
       "eisen",
       "difficulty",
       "window",
       "skip-rule",
-      "repeats",
       "calendar",
-    ]) {
-      expect(row(id)).toBeTruthy();
-    }
-    expect(
-      screen.getByText("A habit keeps the period it was made with: weekly."),
-    ).toBeTruthy();
+      "repeats",
+      "suspended",
+    ]);
+    const period = within(
+      screen.getByRole("group", { name: "Period" }),
+    ).getByRole("button", { name: "Weekly" });
+    expect(period).toHaveAttribute("aria-pressed", "true");
+    expect(period).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
@@ -123,7 +128,7 @@ describe("HabitInlineEditor", () => {
     expect(row("life-plan")).toBeNull();
   });
 
-  it("suspends it, saying what that means", async () => {
+  it("suspends it", async () => {
     const { user, posts } = show();
 
     await user.click(within(row("suspended")).getByRole("switch"));
@@ -131,9 +136,7 @@ describe("HabitInlineEditor", () => {
     await expect
       .poll(() => posts.last())
       .toEqual({ intent: "row", row: "suspended", suspended: "true" });
-    expect(
-      within(row("suspended")).getByText("Suspended: no new tasks are made"),
-    ).toBeTruthy();
+    expect(within(row("suspended")).getByRole("switch")).toBeChecked();
   });
 
   it("offers only the stacks of its period", async () => {
