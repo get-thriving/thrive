@@ -42,7 +42,6 @@ import {
 } from "#/core/common/sub/inbox_tasks/root";
 import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
 import { HabitInlineEditor } from "#/core/apps/habits/component/inline-editor";
-import { HabitSyncChip } from "#/core/apps/habits/component/sync-chip";
 import { HabitSyncSection } from "#/core/apps/habits/component/sync-section";
 import { habitPutBackUpdateArgs } from "#/core/apps/habits/sync-changes";
 import type { HabitRow } from "#/core/apps/habits/inline-rows";
@@ -422,7 +421,6 @@ export default function Habit() {
       accessable
       accessOwner={loaderData.owner}
       accessStatus={loaderData.accessStatus}
-      actions={<HabitSyncChip habit={loaderData.habit} />}
     >
       <NestingAwareBlock>
         <GlobalError actionResult={actionData} />

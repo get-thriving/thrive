@@ -1,6 +1,7 @@
 import type {
   AspectSummary,
   EntityId,
+  Timestamp,
   HabitStack,
   HabitStackName,
 } from "@jupiter/webapi-client";
@@ -126,6 +127,22 @@ describe("HabitInlineEditor", () => {
     await screen.findByRole("textbox", { name: "Name" });
     expect(row("calendar")).toBeNull();
     expect(row("life-plan")).toBeNull();
+  });
+
+  it("says beside the period, as text, when the habit is not synced", async () => {
+    const { unmount } = show();
+    await screen.findByRole("textbox", { name: "Name" });
+    expect(screen.queryByText(/not synced/u)).toBeNull();
+    unmount();
+
+    show({
+      habit: aHabitOf("7", "Run", RecurringTaskPeriod.WEEKLY, {
+        sync_pending_since: "2026-06-02T09:00:00Z" as Timestamp,
+      }),
+    });
+
+    expect(await screen.findByText("Weekly · not synced")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /not synced/iu })).toBeNull();
   });
 
   it("suspends it", async () => {

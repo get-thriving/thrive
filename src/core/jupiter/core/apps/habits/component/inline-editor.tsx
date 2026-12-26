@@ -233,7 +233,12 @@ export function HabitInlineEditor(props: HabitInlineEditorProps) {
         id="habit-properties-section"
         fixed
         title="Properties"
-        summary={periodName(period)}
+        // Plain text, like the period: the buttons are in the Sync section.
+        summary={
+          props.habit.sync_pending_since
+            ? `${periodName(period)} · not synced`
+            : periodName(period)
+        }
       >
         <Stack spacing={1.5} useFlexGap>
           <InlineRowField id="name" label="Name" row={name}>

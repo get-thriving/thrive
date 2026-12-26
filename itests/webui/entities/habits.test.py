@@ -751,12 +751,13 @@ def test_webui_habit_edit_waits_for_a_sync(page: Page, create_habit) -> None:
     expect(page.locator("[data-sync-change='Name']")).to_have_text(
         "Name: Sync Habit → Sync Habit Renamed"
     )
-    expect(page.locator(f"[data-habit-sync-pending='{habit.ref_id}']")).to_be_visible()
+    summary = page.locator("#habit-properties-section [data-strata-section-summary]")
+    expect(summary).to_have_text("Daily · not synced")
     expect(page.locator("#sync-link")).to_be_visible()
 
     page.get_by_role("button", name="Sync now", exact=True).click()
     expect(sync).to_contain_text("in sync")
-    expect(page.locator(f"[data-habit-sync-pending='{habit.ref_id}']")).to_have_count(0)
+    expect(summary).to_have_text("Daily")
 
 
 def test_webui_habit_escape_leaves_a_field_for_its_section(
