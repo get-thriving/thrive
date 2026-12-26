@@ -73,9 +73,8 @@ export function HabitSyncSection(props: HabitSyncSectionProps) {
       ) : (
         <Stack spacing={1} useFlexGap>
           <Alert severity="warning" variant="outlined">
-            Its tasks still have what they were made from. Sync now makes this
-            period&apos;s tasks again from the habit, or Put back undoes the
-            edits.
+            This habit&apos;s tasks don&apos;t have these changes yet. Sync now
+            to bring them up to date, or Put back to undo the changes.
           </Alert>
           <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2.5 }}>
             {changes.map((change) => (
