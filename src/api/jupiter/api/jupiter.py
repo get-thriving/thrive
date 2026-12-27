@@ -99,8 +99,8 @@ from jupiter_webapi_client.api.chores.chore_suspend import (
 from jupiter_webapi_client.api.chores.chore_unsuspend import (
     asyncio_detailed as chore_unsuspend,
 )
-from jupiter_webapi_client.api.chores.chore_update import (
-    asyncio_detailed as chore_update,
+from jupiter_webapi_client.api.chores.chore_update_and_sync import (
+    asyncio_detailed as chore_update_and_sync,
 )
 
 # --- Contacts API ---
@@ -1289,7 +1289,7 @@ async def main() -> None:
             JupiterApiResource.build(
                 ":ref_id",
                 JupiterApiGatewayMethod.get(chore_load),
-                JupiterApiGatewayMethod.put(chore_update),
+                JupiterApiGatewayMethod.put(chore_update_and_sync),
                 JupiterApiGatewayMethod.delete(chore_archive),
                 JupiterApiResource.build(
                     "remove",

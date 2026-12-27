@@ -1270,10 +1270,53 @@ class GenService:
         gen_even_if_not_modified: bool,
         gen_log_entry: GenLogEntry,
     ) -> GenLogEntry:
-        if chore.suspended:
+        if period_filter is not None and chore.gen_params.period not in period_filter:
             return gen_log_entry
 
-        if period_filter is not None and chore.gen_params.period not in period_filter:
+        gen_log_entry = await self._generate_inbox_tasks_for_chore_in_period(
+            ctx,
+            workspace=workspace,
+            inbox_task_collection=inbox_task_collection,
+            today=today,
+            all_vacations=all_vacations,
+            chore=chore,
+            all_inbox_tasks_by_chore_ref_id_and_timeline=all_inbox_tasks_by_chore_ref_id_and_timeline,
+            gen_even_if_not_modified=gen_even_if_not_modified,
+            gen_log_entry=gen_log_entry,
+        )
+        await self._mark_chore_synced(ctx, chore)
+        return gen_log_entry
+
+    async def _mark_chore_synced(self, ctx: DomainContext, chore: Chore) -> None:
+        """Note that the chore's tasks are now made from what it was when loaded.
+
+        It is loaded again first: if it was changed since the gen loaded it,
+        its tasks were made from older values, and it stays pending.
+        """
+        async with self._domain_storage_engine.get_unit_of_work() as uow:
+            fresh = await uow.get_for(Chore).load_by_id(chore.ref_id)
+            if not fresh.sync_values().same_values_as(chore.sync_values()):
+                return
+            synced = fresh.mark_synced(ctx)
+            if synced is not fresh:
+                await uow.get_for(Chore).save(synced)
+
+    async def _generate_inbox_tasks_for_chore_in_period(
+        self,
+        ctx: DomainContext,
+        workspace: Workspace,
+        inbox_task_collection: InboxTaskCollection,
+        today: ADate,
+        all_vacations: list[Vacation],
+        chore: Chore,
+        all_inbox_tasks_by_chore_ref_id_and_timeline: dict[
+            tuple[EntityId, str],
+            InboxTask,
+        ],
+        gen_even_if_not_modified: bool,
+        gen_log_entry: GenLogEntry,
+    ) -> GenLogEntry:
+        if chore.suspended:
             return gen_log_entry
 
         schedule = schedules.get_schedule(
@@ -1305,10 +1348,10 @@ class GenService:
         )
 
         if found_task:
-            if (
-                not gen_even_if_not_modified
-                and found_task.last_modified_time >= chore.last_modified_time
-            ):
+            # A chore in sync made its task from what it is now. A pending one
+            # did not, whenever its task last changed: a task marked done after
+            # the chore was edited still takes the edit.
+            if not gen_even_if_not_modified and not chore.is_sync_pending:
                 return gen_log_entry
 
             found_task = found_task.update_link_to_chore(

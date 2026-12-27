@@ -211,6 +211,7 @@ export type { ChoreStackUpdateArgs } from './models/ChoreStackUpdateArgs';
 export type { ChoreStackUpdateResult } from './models/ChoreStackUpdateResult';
 export type { ChoreSummary } from './models/ChoreSummary';
 export type { ChoreSuspendArgs } from './models/ChoreSuspendArgs';
+export type { ChoreSyncedState } from './models/ChoreSyncedState';
 export type { ChoreUnsuspendArgs } from './models/ChoreUnsuspendArgs';
 export type { ChoreUpdateArgs } from './models/ChoreUpdateArgs';
 export type { ChoreUpdateResult } from './models/ChoreUpdateResult';

@@ -590,4 +590,38 @@ export class ChoresService {
             },
         });
     }
+    /**
+     * The command for updating a chore and syncing its inbox tasks, in one call.
+     *
+     * The same change to the chore as its update makes, then its tasks are made
+     * again from it, so it is no longer waiting to be synced. This is the update
+     * the API and MCP use: a caller there wants it done, not fast (ADR 0029).
+     *
+     * @param requestBody The input data
+     * @returns ChoreUpdateResult Successful response
+     * @throws ApiError
+     */
+    public choreUpdateAndSync(
+        requestBody?: ChoreUpdateArgs,
+    ): CancelablePromise<ChoreUpdateResult> {
+        return this.httpRequest.request({
+            method: 'POST',
+            url: '/chore-update-and-sync',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Error response for EntityAlreadyExistsError, InvalidOAuthRequestError, InvalidOAuthGrantError`,
+                401: `Error response for ExpiredAuthTokenError, UserNotAllowedAccessToEntityError`,
+                402: `Error response for LicenseRequiredError`,
+                404: `Error response for EntityNotFoundError`,
+                406: `Error response for UnavailableGloballyError, UnavailableForComponentError, UnavailableForContextError`,
+                409: `Error response for UserAlreadyExistsButIsArchivedError, TimePlanExistsForDatePeriodCombinationError, BigPlanMilestoneAlreadyExistsForDateError, JournalExistsForDatePeriodCombinationError, ContactAlreadyExistsError, TagAlreadyExistsError, EntityIsAlreadyActiveError, EntityIsAlreadyDraftError`,
+                410: `Error response for UserNotFoundError, WorkspaceNotFoundError`,
+                422: `Error response for JSONDecodeError, InputValidationError, MultiInputValidationError, RealmDecodingError, UserAlreadyExistsError, WorkspaceAlreadyExistsError, InvalidLoginCredentialsError, InvalidLoginMethodError, AuthLinkError, InvalidAPIKeyError, UserEmailAlreadyVerifiedError, ContactInSignificantUseError, InvalidEmailAttemptVerificationStateError, EmailAttemptVerificationExpiredError, NoActiveEmailVerificationAttemptError`,
+                426: `Error response for InvalidAuthTokenError`,
+                429: `Error response for TooManyEmailVerificationAttemptsError`,
+                502: `Error response for EmailSendError`,
+            },
+        });
+    }
 }

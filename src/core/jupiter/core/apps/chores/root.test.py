@@ -1,5 +1,7 @@
 """Tests for the chore entity."""
 
+import dataclasses
+
 import pytest
 from jupiter.core.apps.chores.name import ChoreName
 from jupiter.core.apps.chores.testing.builders import (
@@ -7,11 +9,15 @@ from jupiter.core.apps.chores.testing.builders import (
     new_chore,
     update_chore,
 )
+from jupiter.core.common.difficulty import Difficulty
+from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
+from jupiter.core.common.scheduling_params import build_scheduling_params
 from jupiter.core.testing.domain_context import make_domain_context
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
+from jupiter.framework.testing.fixed_time_provider import DEFAULT_TEST_TIME
 
 # The tests' time is 2026-06-15.
 TODAY = ADate.from_components(2026, 6, 15)
@@ -166,3 +172,71 @@ def test_a_chore_that_runs_generates_in_a_plan_of_its_period() -> None:
     chore = new_chore()
 
     assert chore.would_generate_in_time_plan(TODAY, ADate.from_components(2026, 6, 21))
+
+
+def test_a_new_chore_is_in_sync_with_its_first_tasks() -> None:
+    """They are made from what it is when it is created."""
+    chore = new_chore()
+
+    assert chore.sync_pending_since is None
+    assert not chore.is_sync_pending
+    assert chore.synced.same_values_as(chore.sync_values())
+    assert chore.synced.synced_time == DEFAULT_TEST_TIME
+
+
+def test_a_change_its_tasks_copy_leaves_it_pending_from_then() -> None:
+    """Its name, key and gen params are what its tasks are made from."""
+    chore = new_chore()
+
+    renamed = update_chore(chore, name=ChoreName("Feed the cat"))
+    keyed = update_chore(chore, is_key=True)
+    urgent = update_chore(
+        chore,
+        gen_params=dataclasses.replace(chore.gen_params, eisen=Eisen.URGENT),
+    )
+
+    for changed in (renamed, keyed, urgent):
+        assert changed.sync_pending_since == DEFAULT_TEST_TIME
+    assert renamed.synced == chore.synced
+
+
+def test_it_stays_pending_from_the_first_change_until_it_is_back() -> None:
+    """A second change keeps the first time; undoing them all is in sync again."""
+    chore = new_chore()
+    later = make_domain_context(DEFAULT_TEST_TIME.add_minutes(5))
+
+    once = update_chore(chore, name=ChoreName("Feed the cat"))
+    twice = update_chore(once, later, is_key=True)
+    back = update_chore(twice, later, name=ChoreName("Water the plants"), is_key=False)
+
+    assert twice.sync_pending_since == DEFAULT_TEST_TIME
+    assert back.sync_pending_since is None
+
+
+def test_a_change_that_only_says_whether_tasks_are_made_leaves_it_in_sync() -> None:
+    """Its dates, must do and suspension, its calendar and life plan."""
+    chore = new_chore()
+
+    changed = update_chore(
+        chore,
+        aspect_ref_id=EntityId("7"),
+        must_do=True,
+        end_at_date=ADate.from_components(2026, 12, 31),
+        suspended=True,
+        scheduling_params=build_scheduling_params(None, 45, 2, Difficulty.EASY),
+    )
+
+    assert changed.sync_pending_since is None
+
+
+def test_marking_it_synced_takes_what_it_is_now() -> None:
+    """And it is no longer pending; marking it again changes nothing."""
+    chore = update_chore(new_chore(), name=ChoreName("Feed the cat"))
+    later = make_domain_context(DEFAULT_TEST_TIME.add_minutes(5))
+
+    synced = chore.mark_synced(later)
+
+    assert synced.sync_pending_since is None
+    assert synced.synced.name == ChoreName("Feed the cat")
+    assert synced.synced.synced_time == later.action_timestamp
+    assert synced.mark_synced(later) is synced

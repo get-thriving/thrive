@@ -98,8 +98,8 @@ from jupiter_webapi_client.api.chores.chore_suspend import (
 from jupiter_webapi_client.api.chores.chore_unsuspend import (
     asyncio_detailed as chore_unsuspend,
 )
-from jupiter_webapi_client.api.chores.chore_update import (
-    asyncio_detailed as chore_update,
+from jupiter_webapi_client.api.chores.chore_update_and_sync import (
+    asyncio_detailed as chore_update_and_sync,
 )
 
 # --- Contacts API ---
@@ -1258,7 +1258,11 @@ async def main() -> None:
         JupiterMcpTool.tool("find-chores", "Find chores", chore_find),
         JupiterMcpTool.tool("create-chore", "Create a chore", chore_create),
         JupiterMcpTool.tool("load-chore", "Load a chore", chore_load),
-        JupiterMcpTool.tool("update-chore", "Update a chore", chore_update),
+        JupiterMcpTool.tool(
+            "update-chore",
+            "Update a chore, and bring its inbox tasks in line with it",
+            chore_update_and_sync,
+        ),
         JupiterMcpTool.tool("archive-chore", "Archive a chore", chore_archive),
         JupiterMcpTool.tool("remove-chore", "Remove a chore", chore_remove),
         JupiterMcpTool.tool("suspend-chore", "Suspend a chore", chore_suspend),

@@ -4,7 +4,9 @@ import dataclasses
 from typing import Any
 
 import pytest
-from jupiter.core.apps.chores.testing.builders import a_chore
+from jupiter.core.apps.chores.name import ChoreName
+from jupiter.core.apps.chores.root import Chore
+from jupiter.core.apps.chores.testing.builders import a_chore, update_chore
 from jupiter.core.apps.chores.testing.builders import tasks_of as chore_tasks_of
 from jupiter.core.apps.habits.repeats_strategy import HabitRepeatsStrategy
 from jupiter.core.apps.habits.sub.habit.name import HabitName
@@ -745,3 +747,95 @@ async def test_a_habit_repeating_less_loses_its_extra_tasks(world: World) -> Non
         for t in await tasks_of(world, habit)
         if not t.archived
     ) == [0, 1]
+
+
+async def _reload_chore(world: World, chore: Chore) -> Chore:
+    async with world.uow() as uow:
+        return await uow.get_for(Chore).load_by_id(chore.ref_id)
+
+
+async def _rename_chore(world: World, chore: Chore, name: str) -> Chore:
+    """Change a chore as its update does: the chore alone, its tasks left behind."""
+    world.time.advance(minutes=1)
+    async with world.uow() as uow:
+        return await uow.get_for(Chore).save(update_chore(chore, name=ChoreName(name)))
+
+
+async def test_a_pending_chore_is_synced_and_its_task_takes_the_change(
+    world: World,
+) -> None:
+    """Even a task changed after the chore was: the chore is what is pending."""
+    chore = await a_chore(world)
+    [task] = await chore_tasks_of(world, chore)
+    pending = await _rename_chore(world, chore, "Feed the cat")
+    assert pending.is_sync_pending
+    world.time.advance(minutes=1)
+    async with world.uow() as uow:
+        await uow.get_for(InboxTask).save(
+            dataclasses.replace(
+                task, last_modified_time=world.domain_context().action_timestamp
+            )
+        )
+
+    entry = await _gen(world, SyncTarget.CHORES)
+
+    [redone] = await chore_tasks_of(world, chore)
+    assert "Feed the cat" in str(redone.name)
+    assert [r.ref_id for r in entry.entity_updated_records] == [task.ref_id]
+    synced = await _reload_chore(world, chore)
+    assert not synced.is_sync_pending
+    assert synced.synced.name == ChoreName("Feed the cat")
+
+
+async def test_a_chore_in_sync_leaves_its_task_alone(world: World) -> None:
+    """Its task is already made from what it is."""
+    chore = await a_chore(world)
+
+    entry = await _gen(world, SyncTarget.CHORES)
+
+    assert entry.entity_updated_records == []
+    assert not (await _reload_chore(world, chore)).is_sync_pending
+
+
+async def test_a_chore_changed_while_the_gen_ran_stays_pending(world: World) -> None:
+    """Its tasks were made from what it was before, so it is not synced."""
+    chore = await a_chore(world)
+    loaded_by_the_gen = await _rename_chore(world, chore, "Feed the cat")
+    await _rename_chore(world, loaded_by_the_gen, "Feed the dog")
+
+    await GenService(
+        world.ports.domain_storage_engine, concept_registry()
+    )._mark_chore_synced(world.domain_context(), loaded_by_the_gen)
+
+    after = await _reload_chore(world, chore)
+    assert after.is_sync_pending
+    assert after.synced.name == ChoreName("Water the plants")
+
+
+async def test_a_suspended_chore_gets_no_task_but_is_synced(world: World) -> None:
+    """There is nothing of it to catch up: when it is back, its tasks are new."""
+    chore = await a_chore(world)
+    [task] = await chore_tasks_of(world, chore)
+    await _drop(world, task)
+    world.time.advance(minutes=1)
+    async with world.uow() as uow:
+        await uow.get_for(Chore).save(
+            update_chore(chore, name=ChoreName("Feed the cat"), suspended=True)
+        )
+
+    await _gen(world, SyncTarget.CHORES)
+
+    assert [t for t in await chore_tasks_of(world, chore) if not t.archived] == []
+    assert not (await _reload_chore(world, chore)).is_sync_pending
+
+
+async def test_a_chore_outside_the_periods_asked_for_stays_pending(
+    world: World,
+) -> None:
+    """The gen did not look at it."""
+    chore = await a_chore(world)
+    await _rename_chore(world, chore, "Feed the cat")
+
+    await _gen(world, SyncTarget.CHORES, period=[RecurringTaskPeriod.MONTHLY])
+
+    assert (await _reload_chore(world, chore)).is_sync_pending

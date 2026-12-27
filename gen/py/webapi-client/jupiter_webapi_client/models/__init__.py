@@ -233,6 +233,7 @@ from .chore_stack_update_args_name import ChoreStackUpdateArgsName
 from .chore_stack_update_result import ChoreStackUpdateResult
 from .chore_summary import ChoreSummary
 from .chore_suspend_args import ChoreSuspendArgs
+from .chore_synced_state import ChoreSyncedState
 from .chore_unsuspend_args import ChoreUnsuspendArgs
 from .chore_update_args import ChoreUpdateArgs
 from .chore_update_args_actionable_from_day import ChoreUpdateArgsActionableFromDay
@@ -1752,6 +1753,7 @@ __all__ = (
     "ChoreStackUpdateResult",
     "ChoreSummary",
     "ChoreSuspendArgs",
+    "ChoreSyncedState",
     "ChoreUnsuspendArgs",
     "ChoreUpdateArgs",
     "ChoreUpdateArgsActionableFromDay",

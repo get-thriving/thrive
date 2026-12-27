@@ -1,6 +1,9 @@
 """A chore."""
 
+import dataclasses
+
 from jupiter.core.apps.chores.name import ChoreName
+from jupiter.core.apps.chores.synced_state import ChoreSyncedState
 from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
 from jupiter.core.common.scheduling_params import SchedulingParams
 from jupiter.core.common.sub.contacts.sub.link.root import ContactLink
@@ -15,6 +18,7 @@ from jupiter.core.common.sub.time_events.sub.in_day_block.root import (
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
     IsEntityLinkStd,
@@ -47,6 +51,10 @@ class Chore(LeafEntity):
     must_do: bool
     start_at_date: ADate
     end_at_date: ADate | None
+    # What its inbox tasks were last generated from, and since when it has
+    # moved away from that, if it has (ADR 0029).
+    synced: ChoreSyncedState
+    sync_pending_since: Timestamp | None
 
     inbox_tasks = OwnsMany(
         InboxTask,
@@ -115,6 +123,14 @@ class Chore(LeafEntity):
             must_do=must_do,
             start_at_date=start_at_date if start_at_date else today,
             end_at_date=end_at_date,
+            # Creating it generates its first task from these values.
+            synced=ChoreSyncedState(
+                name=name,
+                is_key=is_key,
+                gen_params=gen_params,
+                synced_time=ctx.action_timestamp,
+            ),
+            sync_pending_since=None,
         )
 
     @update_entity_action
@@ -155,20 +171,64 @@ class Chore(LeafEntity):
             the_start_at_date = self.start_at_date
             the_end_at_date = self.end_at_date
 
+        new_name = name.or_else(self.name)
+        new_is_key = is_key.or_else(self.is_key)
+        # Only the chore changes: its tasks catch up when it is synced. Until
+        # then it is pending, from the first change that moved it away from
+        # what they were made from, and it stops being once it is back there.
+        in_sync = self.synced.same_values_as(
+            ChoreSyncedState(
+                name=new_name,
+                is_key=new_is_key,
+                gen_params=the_gen_params,
+                synced_time=self.synced.synced_time,
+            )
+        )
+
         return self._new_version(
             ctx,
-            name=name.or_else(self.name),
+            name=new_name,
             aspect_ref_id=aspect_ref_id.or_else(self.aspect_ref_id),
             chapter_ref_id=chapter_ref_id.or_else(self.chapter_ref_id),
             goal_ref_id=goal_ref_id.or_else(self.goal_ref_id),
             stack_ref_id=stack_ref_id.or_else(self.stack_ref_id),
-            is_key=is_key.or_else(self.is_key),
+            is_key=new_is_key,
             gen_params=the_gen_params,
             scheduling_params=scheduling_params.or_else(self.scheduling_params),
             must_do=must_do.or_else(self.must_do),
             start_at_date=the_start_at_date,
             end_at_date=the_end_at_date,
             suspended=suspended.or_else(self.suspended),
+            sync_pending_since=(
+                None if in_sync else (self.sync_pending_since or ctx.action_timestamp)
+            ),
+        )
+
+    def sync_values(self) -> ChoreSyncedState:
+        """What its tasks would be made from now, taken at the last sync's time."""
+        return ChoreSyncedState(
+            name=self.name,
+            is_key=self.is_key,
+            gen_params=self.gen_params,
+            synced_time=self.synced.synced_time,
+        )
+
+    @property
+    def is_sync_pending(self) -> bool:
+        """Whether it changed in a way its tasks have not caught up with."""
+        return self.sync_pending_since is not None
+
+    @update_entity_action
+    def mark_synced(self, ctx: DomainContext) -> "Chore":
+        """Note that its tasks were just generated from what it is now."""
+        if not self.is_sync_pending and self.synced.same_values_as(self.sync_values()):
+            return self
+        return self._new_version(
+            ctx,
+            synced=dataclasses.replace(
+                self.sync_values(), synced_time=ctx.action_timestamp
+            ),
+            sync_pending_since=None,
         )
 
     @update_entity_action
