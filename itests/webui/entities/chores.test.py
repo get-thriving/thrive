@@ -602,7 +602,8 @@ def test_webui_chore_stack_acl_reader_can_read_but_not_update(
 
     expect(page.locator('input[name="name"]')).to_have_value("Reader ACL Stack")
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='chore-stack-update']")).to_be_disabled()
+    # No Save: each row of the inline editor is off for a reader (ADR 0029).
+    expect(page.locator("[data-inline-row='members'] input").first).to_be_disabled()
     expect_entity_archive_disabled(page, "leaf")
 
 
@@ -621,10 +622,12 @@ def test_webui_chore_stack_acl_writer_can_read_and_update(
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Writer Update Stack")
 
-    page.locator('input[name="name"]').fill("Writer Updated Stack")
-    page.locator("button[id='chore-stack-update']").click()
+    def rename(row: Locator) -> None:
+        row.locator('input[name="name"]').fill("Writer Updated Stack")
+        row.locator('input[name="name"]').press("Enter")
 
-    page.wait_for_url("/app/workspace/apps/chores/stacks")
+    # There is no Save: the row saves as it changes, and the page stays.
+    edit_inline_row_and_wait_for_save(page, "name", rename)
     page.goto(f"/app/workspace/apps/chores/stacks/{stack.ref_id}")
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Writer Updated Stack")
