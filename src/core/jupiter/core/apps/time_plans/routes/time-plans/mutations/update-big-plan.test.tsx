@@ -57,12 +57,12 @@ describe("changing a big plan from a time plan", () => {
           scheduling_event_duration_mins: { should_change: false },
           scheduling_event_count: { should_change: false },
         },
-        returns: { updated_big_plan: { ref_id: "b" }, updated_inbox_tasks: [] },
+        returns: { updated_big_plan: { ref_id: "b" } },
         to: null,
       }),
     ).toEqual({
       theType: "no-error-some-data",
-      data: { updated_big_plan: { ref_id: "b" }, updated_inbox_tasks: [] },
+      data: { updated_big_plan: { ref_id: "b" } },
     });
   });
 

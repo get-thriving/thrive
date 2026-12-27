@@ -1,4 +1,4 @@
-import type { BigPlan, InboxTask } from "@jupiter/webapi-client";
+import type { BigPlan } from "@jupiter/webapi-client";
 import {
   BigPlanStatus,
   Difficulty,
@@ -149,15 +149,11 @@ describe("UPDATE_BIG_PLAN", () => {
     expect(UPDATE_BIG_PLAN.toFormFields(args).dependencyRefIds).toBe("7,8");
   });
 
-  it("merges back the big plan and the inbox tasks it changed", () => {
+  it("merges back the big plan, and nothing of its tasks", () => {
     const updatedBigPlan = bigPlan({ version: 2 });
-    const updatedInboxTasks = [{ ref_id: "100" } as InboxTask];
 
     expect(
-      UPDATE_BIG_PLAN.toDelta({
-        updated_big_plan: updatedBigPlan,
-        updated_inbox_tasks: updatedInboxTasks,
-      }),
-    ).toEqual({ bigPlans: [updatedBigPlan], inboxTasks: updatedInboxTasks });
+      UPDATE_BIG_PLAN.toDelta({ updated_big_plan: updatedBigPlan }),
+    ).toEqual({ bigPlans: [updatedBigPlan] });
   });
 });

@@ -12,8 +12,6 @@ import type {
 } from "@jupiter/webapi-client";
 import {
   NamedEntityTag,
-  BigPlanStatus,
-  Difficulty,
   Eisen,
   InboxTaskStatus,
   WorkspaceFeature,
@@ -27,6 +25,7 @@ import type {
   ShouldRevalidateFunction,
 } from "react-router";
 import {
+  data,
   redirect,
   useActionData,
   useFetcher,
@@ -34,7 +33,7 @@ import {
 } from "react-router";
 import { Fragment, useContext, useState } from "react";
 import { z } from "zod";
-import { CheckboxAsString, parseForm, parseParams } from "zodix";
+import { parseForm, parseParams } from "zodix";
 import ViewKanbanIcon from "@mui/icons-material/ViewKanban";
 import ViewListIcon from "@mui/icons-material/ViewList";
 
@@ -60,7 +59,12 @@ import {
 } from "#/core/common/sub/time_events/time-event";
 import { TimeEventInDayBlockStack } from "#/core/common/sub/time_events/sub/in_day_block/component/stack";
 import { sortInboxTasksNaturally } from "#/core/common/sub/inbox_tasks/root";
-import { BigPlanPropertiesEditor } from "#/core/apps/big_plans/component/properties-editor";
+import { BigPlanInlineEditor } from "#/core/apps/big_plans/component/inline-editor";
+import {
+  BigPlanRowFormSchema,
+  bigPlanRowUpdateArgs,
+} from "#/core/apps/big_plans/inline-rows";
+import { noErrorSomeData } from "#/core/infra/action-result";
 import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
 import { InboxTaskStack } from "#/core/common/sub/inbox_tasks/component/stack";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
@@ -87,11 +91,6 @@ import {
   handleLoaderApiError,
 } from "#/core/infra/errors.server";
 import { accessStatusAllowsWriterOrAbove } from "#/core/common/sub/access/access-level";
-import { fixSelectOutputEntityId, selectZod } from "#/core/common/select-form";
-import {
-  SchedulingParamsFormFields,
-  schedulingParamsUpdateArgs,
-} from "#/core/common/scheduling-params-form";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { basicShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
@@ -116,54 +115,7 @@ const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const CommonParamsSchema = {
-  name: z.string(),
-  status: z.nativeEnum(BigPlanStatus),
-  aspect: z.string().optional(),
-  chapter: z.string().optional(),
-  goal: z.string().optional(),
-  isKey: CheckboxAsString,
-  eisen: z.nativeEnum(Eisen),
-  difficulty: z.nativeEnum(Difficulty),
-  actionableDate: z.string().optional(),
-  dueDate: z.string().optional(),
-  dependencyRefIds: selectZod(z.string()),
-  ...SchedulingParamsFormFields,
-};
-
 const UpdateFormSchema = z.discriminatedUnion("intent", [
-  z.object({
-    intent: z.literal("mark-done"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("mark-not-done"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("start"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("restart"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("block"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("stop"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("reactivate"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("update"),
-    ...CommonParamsSchema,
-  }),
   z.object({
     intent: z.literal("create-note"),
   }),
@@ -282,113 +234,36 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // One row of the inline editor (ADR 0029): only its fields change, and the
+  // page stays where it is.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, BigPlanRowFormSchema);
+      const result = await apiClient.bigPlans.bigPlanUpdate(
+        bigPlanRowUpdateArgs(id, row),
+      );
+      const payload = noErrorSomeData({
+        updated_big_plan: result.updated_big_plan,
+      });
+      if (result.record_score_result) {
+        return data(payload, {
+          headers: {
+            "Set-Cookie": await saveScoreAction(result.record_score_result),
+          },
+        });
+      }
+      return payload;
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "mark-done":
-      case "mark-not-done":
-      case "start":
-      case "restart":
-      case "block":
-      case "stop":
-      case "reactivate":
-      case "update": {
-        let status = form.status;
-        if (form.intent === "mark-done") {
-          status = BigPlanStatus.DONE;
-        } else if (form.intent === "mark-not-done") {
-          status = BigPlanStatus.NOT_DONE;
-        } else if (form.intent === "start") {
-          status = BigPlanStatus.IN_PROGRESS;
-        } else if (form.intent === "restart") {
-          status = BigPlanStatus.IN_PROGRESS;
-        } else if (form.intent === "block") {
-          status = BigPlanStatus.BLOCKED;
-        } else if (form.intent === "stop") {
-          status = BigPlanStatus.NOT_STARTED;
-        } else if (form.intent === "reactivate") {
-          status = BigPlanStatus.NOT_STARTED;
-        }
-
-        const result = await apiClient.bigPlans.bigPlanUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          status: {
-            should_change: true,
-            value: status,
-          },
-          aspect_ref_id:
-            form.aspect !== undefined
-              ? { should_change: true, value: form.aspect }
-              : { should_change: false },
-          chapter_ref_id:
-            form.aspect !== undefined
-              ? {
-                  should_change: true,
-                  value:
-                    form.chapter !== undefined && form.chapter !== ""
-                      ? form.chapter
-                      : undefined,
-                }
-              : { should_change: false },
-          goal_ref_id:
-            form.aspect !== undefined
-              ? {
-                  should_change: true,
-                  value:
-                    form.goal !== undefined && form.goal !== ""
-                      ? form.goal
-                      : undefined,
-                }
-              : { should_change: false },
-          is_key: {
-            should_change: true,
-            value: form.isKey,
-          },
-          eisen: {
-            should_change: true,
-            value: form.eisen,
-          },
-          difficulty: {
-            should_change: true,
-            value: form.difficulty,
-          },
-          actionable_date: {
-            should_change: true,
-            value:
-              form.actionableDate !== undefined && form.actionableDate !== ""
-                ? form.actionableDate
-                : undefined,
-          },
-          due_date: {
-            should_change: true,
-            value:
-              form.dueDate !== undefined && form.dueDate !== ""
-                ? form.dueDate
-                : undefined,
-          },
-          dependency_ref_ids: {
-            should_change: true,
-            value: fixSelectOutputEntityId(form.dependencyRefIds) || [],
-          },
-          ...schedulingParamsUpdateArgs(form),
-        });
-
-        if (result.record_score_result) {
-          return redirect(`/app/workspace/apps/big-plans`, {
-            headers: {
-              "Set-Cookie": await saveScoreAction(result.record_score_result),
-            },
-          });
-        }
-
-        return redirect(`/app/workspace/apps/big-plans`);
-      }
-
       case "create-note": {
         await apiClient.notes.noteCreate({
           owner: noteStdOwner(NamedEntityTag.BIG_PLAN, id),
@@ -453,7 +328,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 }
 
-export const shouldRevalidate: ShouldRevalidateFunction = basicShouldRevalidate;
+// A row of the inline editor already shows what it saved, so the big plan is
+// not loaded again after one (ADR 0029): it is the slow part of a save.
+export const shouldRevalidate: ShouldRevalidateFunction = (args) => {
+  if (args.formData?.get("intent") === "row") {
+    return false;
+  }
+  return basicShouldRevalidate(args);
+};
 
 const PANEL_ID = "big-plan";
 
@@ -632,9 +514,8 @@ export default function BigPlan() {
     >
       <NestingAwareBlock>
         <GlobalError actionResult={actionData} />
-        <BigPlanPropertiesEditor
-          title="Properties"
-          showRefreshStats
+        <BigPlanInlineEditor
+          action={`/app/workspace/apps/big-plans/${loaderData.bigPlan.ref_id}`}
           topLevelInfo={topLevelInfo}
           lifePlan={loaderData.lifePlan}
           allAspects={loaderData.allAspects ?? []}
@@ -651,7 +532,20 @@ export default function BigPlan() {
           entityOwner={loaderData.owner}
           bigPlan={loaderData.bigPlan}
           bigPlanInfo={bigPlanInfo}
-          actionData={actionData}
+          actions={
+            <SectionActions
+              id="big-plan-editor"
+              topLevelInfo={topLevelInfo}
+              inputsEnabled={inputsEnabled}
+              actions={[
+                ActionSingle({
+                  id: "big-plan-editor-refresh-stats",
+                  text: "Refresh Stats",
+                  value: "refresh-stats",
+                }),
+              ]}
+            />
+          }
         />
 
         <StrataSection

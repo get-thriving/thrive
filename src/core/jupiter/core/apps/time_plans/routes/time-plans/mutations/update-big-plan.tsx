@@ -72,7 +72,6 @@ export async function action({ request }: ActionFunctionArgs) {
 
     const payload = noErrorSomeData({
       updated_big_plan: result.updated_big_plan,
-      updated_inbox_tasks: result.updated_inbox_tasks,
     });
 
     if (result.record_score_result) {

@@ -6,6 +6,7 @@ import type {
 } from "@jupiter/webapi-client";
 import { WorkspaceFeature } from "@jupiter/webapi-client";
 import { screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { describe, expect, it } from "vitest";
 
 import type { BigPlanCreateFormData } from "#/core/apps/big_plans/component/create-form";
@@ -24,13 +25,14 @@ const ROOT = anAspect("1", "Life", null) as AspectSummary;
 function show(
   data: Partial<BigPlanCreateFormData> = {},
   closed: WorkspaceFeature[] = [],
+  actionResult?: ComponentProps<typeof BigPlanCreateForm>["actionResult"],
 ) {
   const topLevelInfo = makeTopLevelInfo({ workspace: aWorkspace(closed) });
   return renderWithProviders(
     <BigPlanCreateForm
       topLevelInfo={topLevelInfo}
       inputsEnabled={true}
-      actionResult={undefined}
+      actionResult={actionResult}
       rootAspect={ROOT}
       lifePlan={aLifePlan()}
       allAspects={[ROOT]}
@@ -61,9 +63,36 @@ describe("BigPlanCreateForm", () => {
     expect(screen.queryByText("Time Plan Activity Kind")).toBeNull();
   });
 
+  it("starts at the name, and keeps the rest under More fields", async () => {
+    const { user } = show();
+
+    expect(await screen.findByLabelText("Name")).toHaveFocus();
+    const more = screen.getByRole("button", { name: "More fields" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    await user.click(more);
+    expect(
+      screen.getByRole("button", { name: "Fewer fields" }),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("opens the rest when the WebAPI refused one of them", async () => {
+    show({}, [], {
+      theType: "some-error-no-data",
+      globalError: null,
+      fieldErrors: { "/due_date": "Nope" },
+    });
+
+    expect(
+      await screen.findByRole("button", { name: "Fewer fields" }),
+    ).toBeTruthy();
+  });
+
   it("makes it depend on other big plans", async () => {
     const { user } = show();
 
+    await user.click(
+      await screen.findByRole("button", { name: "More fields" }),
+    );
     await user.click(
       await screen.findByRole("combobox", { name: "Depends On" }),
     );

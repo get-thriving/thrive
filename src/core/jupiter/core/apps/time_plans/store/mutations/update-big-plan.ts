@@ -89,7 +89,7 @@ export function updateBigPlanArgsFromForm(
 
 export const UPDATE_BIG_PLAN: TimePlanMutation<
   UpdateBigPlanArgs,
-  Pick<BigPlanUpdateResult, "updated_big_plan" | "updated_inbox_tasks">
+  Pick<BigPlanUpdateResult, "updated_big_plan">
 > = {
   action: "/app/workspace/apps/time-plans/mutations/update-big-plan",
   toFormFields: (args) => ({
@@ -131,6 +131,5 @@ export const UPDATE_BIG_PLAN: TimePlanMutation<
   },
   toDelta: (result) => ({
     bigPlans: [result.updated_big_plan],
-    inboxTasks: result.updated_inbox_tasks,
   }),
 };

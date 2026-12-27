@@ -1,5 +1,6 @@
+import type { ADate } from "@jupiter/webapi-client";
 import { NamedEntityTag } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, OutlinedInput, Stack } from "@mui/material";
+import { FormControl, OutlinedInput, Stack } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -11,14 +12,13 @@ import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 
 import { getSuggestedDatesForBigPlanMilestoneDate } from "#/core/common/suggested-date";
+import { noErrorSomeData } from "#/core/infra/action-result";
+import { InlineRowField } from "#/core/infra/component/inline-row";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "#/core/infra/component/errors";
+import { GlobalError } from "#/core/infra/component/errors";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { StrataSection } from "#/core/infra/component/strata-section";
-import {
-  ActionSingle,
-  SectionActions,
-} from "#/core/infra/component/section-actions";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import { DateInputWithSuggestions } from "#/core/infra/component/date-input-with-suggestions";
@@ -37,12 +37,13 @@ const ParamsSchema = z.object({
   milestoneId: z.string(),
 });
 
+// Each row of the inline editor (ADR 0029): a milestone makes no tasks.
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("name"), name: z.string() }),
+  z.object({ row: z.literal("date"), date: z.string() }),
+]);
+
 const UpdateFormSchema = z.discriminatedUnion("intent", [
-  z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-    date: z.string(),
-  }),
   z.object({
     intent: z.literal("archive"),
   }),
@@ -77,26 +78,35 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id: bigPlanId, milestoneId } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the milestone; the big plan's list of them reloads.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      const result = await apiClient.bigPlans.bigPlanMilestoneUpdate({
+        ref_id: milestoneId,
+        name:
+          row.row === "name"
+            ? { should_change: true, value: row.name }
+            : { should_change: false },
+        date:
+          row.row === "date"
+            ? { should_change: true, value: row.date }
+            : { should_change: false },
+      });
+      return noErrorSomeData({
+        updated_milestone: result.updated_big_plan_milestone,
+      });
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.bigPlans.bigPlanMilestoneUpdate({
-          ref_id: milestoneId,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          date: {
-            should_change: true,
-            value: form.date,
-          },
-        });
-
-        return redirect(`/app/workspace/apps/big-plans/${bigPlanId}`);
-      }
-
       case "archive": {
         await apiClient.bigPlans.bigPlanMilestoneArchive({
           ref_id: milestoneId,
@@ -126,6 +136,23 @@ export default function BigPlanMilestoneView() {
   const topLevelInfo = useContext(TopLevelInfoContext);
 
   const inputsEnabled = navigation.state === "idle" && !milestone.archived;
+  const rowAction = `/app/workspace/apps/big-plans/${milestone.big_plan_ref_id}/milestones/${milestone.ref_id}`;
+  const name = useInlineRow({
+    action: rowAction,
+    row: "name",
+    saved: milestone.name as string,
+    toFields: (value: string) => ({ name: value }),
+    validate: (value: string) =>
+      value.trim() === "" ? "A milestone needs a name" : null,
+  });
+  const date = useInlineRow({
+    action: rowAction,
+    row: "date",
+    saved: milestone.date as string,
+    toFields: (value: string) => ({ date: value }),
+    validate: (value: string) =>
+      value === "" ? "A milestone needs a day" : null,
+  });
 
   return (
     <EntityPanel
@@ -140,58 +167,43 @@ export default function BigPlanMilestoneView() {
       returnLocation={`/app/workspace/apps/big-plans/${milestone.big_plan_ref_id}`}
     >
       <GlobalError actionResult={actionData} />
-      <StrataSection
-        fixed
-        id="milestone-properties"
-        title="Properties"
-        actions={
-          <SectionActions
-            id="milestone-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
+      <StrataSection fixed id="milestone-properties" title="Properties">
         <Stack direction="row" spacing={1.25}>
-          <FormControl sx={{ flexGrow: 3 }}>
-            <InputLabel htmlFor="name-input" id="name">
-              Name
-            </InputLabel>
+          <InlineRowField id="name" label="Name" row={name}>
             <OutlinedInput
               id="name-input"
-              label="Name"
               name="name"
-              readOnly={!inputsEnabled}
+              inputProps={{ "aria-label": "Name" }}
+              fullWidth
               disabled={!inputsEnabled}
-              defaultValue={milestone.name}
+              value={name.value}
+              onChange={(e) => name.edit(e.target.value)}
+              onBlur={() => name.commit()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  name.commit();
+                }
+              }}
             />
-            <FieldError actionResult={actionData} fieldName="/name" />
-          </FormControl>
+          </InlineRowField>
           <BigPlanMilestoneSourceLink bigPlanId={milestone.big_plan_ref_id} />
         </Stack>
 
-        <FormControl fullWidth>
-          <InputLabel htmlFor="date-input" id="date" shrink margin="dense">
-            Date
-          </InputLabel>
-          <DateInputWithSuggestions
-            name="date"
-            label="Date"
-            inputsEnabled={inputsEnabled}
-            defaultValue={milestone.date}
-            suggestedDates={getSuggestedDatesForBigPlanMilestoneDate(
-              topLevelInfo.today,
-            )}
-          />
-          <FieldError actionResult={actionData} fieldName="/date" />
-        </FormControl>
+        <InlineRowField id="date" label="Date" row={date}>
+          <FormControl fullWidth>
+            <DateInputWithSuggestions
+              name="date"
+              label="Date"
+              inputsEnabled={inputsEnabled}
+              value={date.value as ADate}
+              onChange={(value) => date.commit((value as string) ?? "")}
+              suggestedDates={getSuggestedDatesForBigPlanMilestoneDate(
+                topLevelInfo.today,
+              )}
+            />
+          </FormControl>
+        </InlineRowField>
       </StrataSection>
     </EntityPanel>
   );

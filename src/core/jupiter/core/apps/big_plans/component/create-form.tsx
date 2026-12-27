@@ -15,13 +15,16 @@ import {
   WorkspaceFeature,
 } from "@jupiter/webapi-client";
 import {
+  Button,
+  Collapse,
   FormControl,
   FormLabel,
   InputLabel,
   OutlinedInput,
   Stack,
+  Typography,
 } from "@mui/material";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { BigPlanMultiSelect } from "#/core/apps/big_plans/component/multi-select";
 import { lifePlanBirthdayDate } from "#/core/apps/life_plan/root";
@@ -49,7 +52,10 @@ import {
   ActionsPosition,
   SectionCard,
 } from "#/core/infra/component/section-card";
-import { CREATE_AND_ANOTHER_INTENT } from "#/core/infra/create-and-another";
+import {
+  CREATE_AND_ANOTHER_INTENT,
+  onCreateNameKeyDown,
+} from "#/core/infra/create-and-another";
 import type { TopLevelInfo } from "#/core/infra/top-level-context";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 
@@ -73,9 +79,30 @@ export interface BigPlanCreateFormProps extends BigPlanCreateFormData {
   actionResult: ActionResult<unknown> | undefined;
 }
 
-/** The form for a new big plan, posting "create" or "create and another". */
+/** The fields shown without opening "More fields". */
+const FIELDS_IN_VIEW = ["/name", "/is_key"];
+
+/**
+ * The form for a new big plan, posting "create" or "create and another".
+ *
+ * It is short (ADR 0029), as a todo's is: the name and the key flag, and the
+ * rest under "More fields".
+ */
 export function BigPlanCreateForm(props: BigPlanCreateFormProps) {
   const { topLevelInfo, inputsEnabled, actionResult } = props;
+  // A field the WebAPI refused, other than those in view, is shown.
+  const refusedHiddenField =
+    actionResult?.theType === "some-error-no-data" &&
+    Object.keys(actionResult.fieldErrors).some(
+      (field) => !FIELDS_IN_VIEW.includes(field),
+    );
+  const [moreFields, setMoreFields] = useState(false);
+  const showMoreFields = moreFields || refusedHiddenField;
+  // The form is opened to make a big plan, and starts at its name.
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    nameRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const birthdayDate = props.lifePlan
     ? lifePlanBirthdayDate(props.lifePlan)
@@ -144,8 +171,10 @@ export function BigPlanCreateForm(props: BigPlanCreateFormProps) {
               id="name-input"
               label="Name"
               name="name"
+              inputRef={nameRef}
               readOnly={!inputsEnabled}
               disabled={!inputsEnabled}
+              onKeyDown={onCreateNameKeyDown}
             />
             <FieldError actionResult={actionResult} fieldName="/name" />
           </FormControl>
@@ -160,162 +189,185 @@ export function BigPlanCreateForm(props: BigPlanCreateFormProps) {
           </FormControl>
         </Stack>
 
-        {birthdayDate !== null &&
-          isWorkspaceFeatureAvailable(
-            topLevelInfo.workspace,
-            WorkspaceFeature.LIFE_PLAN,
-          ) && (
-            <FormControl fullWidth>
-              <LifePlanAssociations
-                inputsEnabled={inputsEnabled}
-                allAspects={props.allAspects ?? []}
-                aspectValue={selectedAspectRefId}
-                onAspectChange={setSelectedAspectRefId}
-                aspectDefaultValue={props.rootAspect?.ref_id ?? ""}
-                allChapters={props.allChapters ?? []}
-                allGoals={props.allGoals ?? []}
-                birthday={birthdayDate}
-                today={todayDate}
-                allMilestones={props.allMilestones ?? []}
-              />
-              <FieldError
-                actionResult={actionResult}
-                fieldName="/aspect_ref_id"
-              />
-              <FieldError
-                actionResult={actionResult}
-                fieldName="/chapter_ref_id"
-              />
-              <FieldError
-                actionResult={actionResult}
-                fieldName="/goal_ref_id"
-              />
-            </FormControl>
-          )}
-
-        <FormControl fullWidth>
-          <BigPlanMultiSelect
-            name="dependencyRefIds"
-            label="Depends On"
-            inputsEnabled={inputsEnabled}
-            disabled={!inputsEnabled}
-            allBigPlans={props.allBigPlans ?? []}
-          />
-          <FieldError
-            actionResult={actionResult}
-            fieldName="/dependency_ref_ids"
-          />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <FormLabel id="eisen">Eisenhower</FormLabel>
-          <EisenhowerSelect
-            name="eisen"
-            defaultValue={Eisen.REGULAR}
-            inputsEnabled={inputsEnabled}
-          />
-          <FieldError actionResult={actionResult} fieldName="/eisen" />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <FormLabel id="difficulty">Difficulty</FormLabel>
-          <DifficultySelect
-            name="difficulty"
-            defaultValue={Difficulty.EASY}
-            inputsEnabled={inputsEnabled}
-            onChange={setSelectedDifficulty}
-          />
-          <FieldError actionResult={actionResult} fieldName="/difficulty" />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <InputLabel
-            htmlFor="actionableDate-input"
-            id="actionableDate"
-            shrink
-            margin="dense"
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ flexGrow: 1 }}
           >
-            Actionable From [Optional]
-          </InputLabel>
-          <DateInputWithSuggestions
-            name="actionableDate"
-            label="Actionable From [Optional]"
-            inputsEnabled={inputsEnabled}
-            defaultValue={props.timePlan?.start_date}
-            suggestedDates={getSuggestedDatesForBigPlanActionableDate(
-              topLevelInfo.today,
-              props.timePlan,
-              chaptersForSuggestions,
-            )}
-          />
-          <FieldError
-            actionResult={actionResult}
-            fieldName="/actionable_date"
-          />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <InputLabel
-            htmlFor="dueDate-input"
-            id="dueDate"
-            shrink
-            margin="dense"
+            ↵ creates and starts the next · ⌘↵ creates and opens
+          </Typography>
+          <Button
+            size="small"
+            aria-expanded={showMoreFields}
+            aria-controls="big-plan-create-more-fields"
+            onClick={() => setMoreFields(!showMoreFields)}
           >
-            Due Date [Optional]
-          </InputLabel>
-          <DateInputWithSuggestions
-            name="dueDate"
-            label="Due Date [Optional]"
-            inputsEnabled={inputsEnabled}
-            defaultValue={props.timePlan?.end_date}
-            suggestedDates={getSuggestedDatesForBigPlanDueDate(
-              topLevelInfo.today,
-              props.timePlan,
-              chaptersForSuggestions,
+            {showMoreFields ? "Fewer fields" : "More fields"}
+          </Button>
+        </Stack>
+
+        {/* Kept in the page when closed, so what they hold is posted. */}
+        <Collapse in={showMoreFields} id="big-plan-create-more-fields">
+          <Stack spacing={2} useFlexGap>
+            {birthdayDate !== null &&
+              isWorkspaceFeatureAvailable(
+                topLevelInfo.workspace,
+                WorkspaceFeature.LIFE_PLAN,
+              ) && (
+                <FormControl fullWidth>
+                  <LifePlanAssociations
+                    inputsEnabled={inputsEnabled}
+                    allAspects={props.allAspects ?? []}
+                    aspectValue={selectedAspectRefId}
+                    onAspectChange={setSelectedAspectRefId}
+                    aspectDefaultValue={props.rootAspect?.ref_id ?? ""}
+                    allChapters={props.allChapters ?? []}
+                    allGoals={props.allGoals ?? []}
+                    birthday={birthdayDate}
+                    today={todayDate}
+                    allMilestones={props.allMilestones ?? []}
+                  />
+                  <FieldError
+                    actionResult={actionResult}
+                    fieldName="/aspect_ref_id"
+                  />
+                  <FieldError
+                    actionResult={actionResult}
+                    fieldName="/chapter_ref_id"
+                  />
+                  <FieldError
+                    actionResult={actionResult}
+                    fieldName="/goal_ref_id"
+                  />
+                </FormControl>
+              )}
+
+            <FormControl fullWidth>
+              <BigPlanMultiSelect
+                name="dependencyRefIds"
+                label="Depends On"
+                inputsEnabled={inputsEnabled}
+                disabled={!inputsEnabled}
+                allBigPlans={props.allBigPlans ?? []}
+              />
+              <FieldError
+                actionResult={actionResult}
+                fieldName="/dependency_ref_ids"
+              />
+            </FormControl>
+
+            <FormControl fullWidth>
+              <FormLabel id="eisen">Eisenhower</FormLabel>
+              <EisenhowerSelect
+                name="eisen"
+                defaultValue={Eisen.REGULAR}
+                inputsEnabled={inputsEnabled}
+              />
+              <FieldError actionResult={actionResult} fieldName="/eisen" />
+            </FormControl>
+
+            <FormControl fullWidth>
+              <FormLabel id="difficulty">Difficulty</FormLabel>
+              <DifficultySelect
+                name="difficulty"
+                defaultValue={Difficulty.EASY}
+                inputsEnabled={inputsEnabled}
+                onChange={setSelectedDifficulty}
+              />
+              <FieldError actionResult={actionResult} fieldName="/difficulty" />
+            </FormControl>
+
+            <FormControl fullWidth>
+              <InputLabel
+                htmlFor="actionableDate-input"
+                id="actionableDate"
+                shrink
+                margin="dense"
+              >
+                Actionable From [Optional]
+              </InputLabel>
+              <DateInputWithSuggestions
+                name="actionableDate"
+                label="Actionable From [Optional]"
+                inputsEnabled={inputsEnabled}
+                defaultValue={props.timePlan?.start_date}
+                suggestedDates={getSuggestedDatesForBigPlanActionableDate(
+                  topLevelInfo.today,
+                  props.timePlan,
+                  chaptersForSuggestions,
+                )}
+              />
+              <FieldError
+                actionResult={actionResult}
+                fieldName="/actionable_date"
+              />
+            </FormControl>
+
+            <FormControl fullWidth>
+              <InputLabel
+                htmlFor="dueDate-input"
+                id="dueDate"
+                shrink
+                margin="dense"
+              >
+                Due Date [Optional]
+              </InputLabel>
+              <DateInputWithSuggestions
+                name="dueDate"
+                label="Due Date [Optional]"
+                inputsEnabled={inputsEnabled}
+                defaultValue={props.timePlan?.end_date}
+                suggestedDates={getSuggestedDatesForBigPlanDueDate(
+                  topLevelInfo.today,
+                  props.timePlan,
+                  chaptersForSuggestions,
+                )}
+              />
+              <FieldError actionResult={actionResult} fieldName="/due_date" />
+            </FormControl>
+
+            <SchedulingParamsBlock
+              inputsEnabled={inputsEnabled}
+              difficulty={selectedDifficulty}
+              actionData={actionResult}
+            />
+
+            {props.timePlan !== null && (
+              <>
+                <FormControl fullWidth>
+                  <FormLabel id="timePlanActivityKind">
+                    Time Plan Activity Kind
+                  </FormLabel>
+                  <TimePlanActivitKindSelect
+                    name="timePlanActivityKind"
+                    defaultValue={TimePlanActivityKind.FINISH}
+                    inputsEnabled={inputsEnabled}
+                  />
+                  <FieldError
+                    actionResult={actionResult}
+                    fieldName="/time_plan_activity_kind"
+                  />
+                </FormControl>
+
+                <FormControl fullWidth>
+                  <FormLabel id="timePlanActivityFeasability">
+                    Time Plan Activity Feasability
+                  </FormLabel>
+                  <TimePlanActivityFeasabilitySelect
+                    name="timePlanActivityFeasability"
+                    defaultValue={TimePlanActivityFeasability.NICE_TO_HAVE}
+                    inputsEnabled={inputsEnabled}
+                  />
+                  <FieldError
+                    actionResult={actionResult}
+                    fieldName="/time_plan_activity_feasability"
+                  />
+                </FormControl>
+              </>
             )}
-          />
-          <FieldError actionResult={actionResult} fieldName="/due_date" />
-        </FormControl>
-
-        <SchedulingParamsBlock
-          inputsEnabled={inputsEnabled}
-          difficulty={selectedDifficulty}
-          actionData={actionResult}
-        />
-
-        {props.timePlan !== null && (
-          <>
-            <FormControl fullWidth>
-              <FormLabel id="timePlanActivityKind">
-                Time Plan Activity Kind
-              </FormLabel>
-              <TimePlanActivitKindSelect
-                name="timePlanActivityKind"
-                defaultValue={TimePlanActivityKind.FINISH}
-                inputsEnabled={inputsEnabled}
-              />
-              <FieldError
-                actionResult={actionResult}
-                fieldName="/time_plan_activity_kind"
-              />
-            </FormControl>
-
-            <FormControl fullWidth>
-              <FormLabel id="timePlanActivityFeasability">
-                Time Plan Activity Feasability
-              </FormLabel>
-              <TimePlanActivityFeasabilitySelect
-                name="timePlanActivityFeasability"
-                defaultValue={TimePlanActivityFeasability.NICE_TO_HAVE}
-                inputsEnabled={inputsEnabled}
-              />
-              <FieldError
-                actionResult={actionResult}
-                fieldName="/time_plan_activity_feasability"
-              />
-            </FormControl>
-          </>
-        )}
+          </Stack>
+        </Collapse>
       </SectionCard>
     </>
   );

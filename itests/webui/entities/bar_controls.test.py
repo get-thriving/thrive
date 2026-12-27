@@ -117,8 +117,8 @@ def test_the_buttons_of_a_section_are_small(
     assert header_box["height"] <= _COLUMN_HEADER
 
 
-# A big plan's page still has a Save in its first section. Habits and chores
-# have none since they edit inline (ADR 0029); this moves on when big plans do.
+# A big plan's page keeps Refresh Stats in its first section, with no Save
+# since it edits inline (ADR 0029).
 @pytest.mark.usefixtures("_big_plans_on")
 def test_the_first_sections_controls_are_in_the_columns_header(
     page: Page, logged_in_client: AuthenticatedClient
@@ -130,7 +130,9 @@ def test_the_first_sections_controls_are_in_the_columns_header(
 
     # In the header of the column, which is the height of its row, not of a
     # button that does not fit it.
-    expect(page.locator("#leaf-panel-controls #big-plan-editor-save")).to_be_visible()
+    expect(
+        page.locator("#leaf-panel-controls #big-plan-editor-refresh-stats")
+    ).to_be_visible()
     column_header_box = page.locator("#leaf-panel-controls").bounding_box()
     assert column_header_box is not None
     assert column_header_box["height"] <= _COLUMN_HEADER

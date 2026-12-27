@@ -29,6 +29,7 @@ from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,
 )
 from jupiter.core.common.sub.access.testing.builders import another_user, invite
+from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.inbox_tasks.testing.builders import a_big_plan_task
 from jupiter.core.features import UserFeature, WorkspaceFeature
 from jupiter.core.testing.world import World
@@ -101,7 +102,6 @@ async def test_the_owner_changes_their_big_plan(world: World) -> None:
     assert stored.status == BigPlanStatus.IN_PROGRESS
     assert stored.working_time is not None
     assert stored.due_date == ADate.from_str("2026-07-31")
-    assert result.updated_inbox_tasks == []
     assert result.record_score_result is None
 
 
@@ -143,8 +143,8 @@ async def test_the_dates_must_keep_the_milestones_in(world: World) -> None:
     )
 
 
-async def test_moving_aspect_relinks_the_tasks(world: World) -> None:
-    """Into a chapter and goal of the new aspect."""
+async def test_moving_aspect_leaves_the_tasks_be(world: World) -> None:
+    """A task has no aspect: it is found through its big plan (ADR 0029)."""
     big_plan = await a_big_plan(world)
     task = await a_big_plan_task(world, big_plan)
     aspect = await an_aspect(world)
@@ -162,7 +162,9 @@ async def test_moving_aspect_relinks_the_tasks(world: World) -> None:
     assert result.updated_big_plan.aspect_ref_id == aspect.ref_id
     assert result.updated_big_plan.chapter_ref_id == chapter.ref_id
     assert result.updated_big_plan.goal_ref_id == goal.ref_id
-    assert [it.ref_id for it in result.updated_inbox_tasks] == [task.ref_id]
+    async with world.uow() as uow:
+        stored = await uow.get_for(InboxTask).load_by_id(task.ref_id)
+    assert stored.version == task.version
 
 
 async def test_a_chapter_or_goal_must_be_of_the_aspect(world: World) -> None:
