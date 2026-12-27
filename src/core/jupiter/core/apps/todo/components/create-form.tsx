@@ -23,7 +23,6 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import type { KeyboardEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { lifePlanBirthdayDate } from "#/core/apps/life_plan/root";
@@ -51,7 +50,10 @@ import {
   ActionsPosition,
   SectionCard,
 } from "#/core/infra/component/section-card";
-import { CREATE_AND_ANOTHER_INTENT } from "#/core/infra/create-and-another";
+import {
+  CREATE_AND_ANOTHER_INTENT,
+  onCreateNameKeyDown,
+} from "#/core/infra/create-and-another";
 import type { TopLevelInfo } from "#/core/infra/top-level-context";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 
@@ -73,40 +75,6 @@ export interface TodoTaskCreateFormProps extends TodoTaskCreateFormData {
   topLevelInfo: TopLevelInfo;
   inputsEnabled: boolean;
   actionResult: ActionResult<unknown> | undefined;
-}
-
-/**
- * Submit the form the name is in, as a button with ``intent`` would: the
- * form's own buttons may be tucked in a menu, so one is put in for a moment.
- */
-function submitWithIntent(form: HTMLFormElement, intent: string) {
-  const button = document.createElement("button");
-  button.type = "submit";
-  button.name = "intent";
-  button.value = intent;
-  button.hidden = true;
-  form.appendChild(button);
-  form.requestSubmit(button);
-  button.remove();
-}
-
-/**
- * The keys of the name box (ADR 0029): ↵ makes the todo and starts the next
- * one, ⌘↵ (Ctrl+↵) makes it and opens it.
- */
-export function onTodoTaskNameKeyDown(event: KeyboardEvent<HTMLElement>) {
-  if (event.key !== "Enter") {
-    return;
-  }
-  const form = event.currentTarget.closest("form");
-  if (form === null) {
-    return;
-  }
-  event.preventDefault();
-  submitWithIntent(
-    form,
-    event.metaKey || event.ctrlKey ? "create" : CREATE_AND_ANOTHER_INTENT,
-  );
 }
 
 /**
@@ -220,7 +188,7 @@ export function TodoTaskCreateForm(props: TodoTaskCreateFormProps) {
               inputRef={nameRef}
               readOnly={!inputsEnabled}
               disabled={!inputsEnabled}
-              onKeyDown={onTodoTaskNameKeyDown}
+              onKeyDown={onCreateNameKeyDown}
             />
             <FieldError actionResult={actionResult} fieldName="/name" />
           </FormControl>

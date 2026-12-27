@@ -33,6 +33,8 @@ interface RecurringTaskGenParamsBlockProps {
   // The period is still submitted, it just can't be changed. Defaults to true.
   allowPeriodChange?: boolean;
   onChangePeriod?: (period: RecurringTaskPeriod | "none") => void;
+  // The period is shown elsewhere: it is still submitted, from `period`.
+  hidePeriod?: boolean;
   eisen?: Eisen | null;
   difficulty?: Difficulty | null;
   onChangeDifficulty?: (difficulty: Difficulty) => void;
@@ -82,7 +84,7 @@ export function RecurringTaskGenParamsBlock(
 
   return (
     <>
-      <FormControl fullWidth>
+      <FormControl fullWidth sx={props.hidePeriod ? { display: "none" } : {}}>
         <FormLabel id="period">Period</FormLabel>
         <ToggleButtonGroup
           value={period}

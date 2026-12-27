@@ -16,8 +16,19 @@ import {
   TimePlanActivityKind,
   WorkspaceFeature,
 } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, OutlinedInput, Stack } from "@mui/material";
-import { useState } from "react";
+import {
+  Button,
+  Collapse,
+  FormControl,
+  FormLabel,
+  InputLabel,
+  OutlinedInput,
+  Stack,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from "@mui/material";
+import { useEffect, useRef, useState } from "react";
 
 import { HabitRepeatStrategySelect } from "#/core/apps/habits/component/repeat-strategy-select";
 import { HabitStackSelectSingle } from "#/core/apps/habits/component/stack-select-single";
@@ -28,6 +39,7 @@ import { TimePlanActivitKindSelect } from "#/core/apps/time_plans/sub/activity/c
 import { aDateToDate } from "#/core/common/adate";
 import { IsKeySelect } from "#/core/common/component/is-key-select";
 import { RecurringTaskGenParamsBlock } from "#/core/common/component/recurring-task-gen-params-block";
+import { periodName } from "#/core/common/recurring-task-period";
 import { SchedulingParamsBlock } from "#/core/common/component/scheduling-params-block";
 import type { ActionResult } from "#/core/infra/action-result";
 import { FieldError, GlobalError } from "#/core/infra/component/errors";
@@ -39,7 +51,11 @@ import {
   ActionsPosition,
   SectionCard,
 } from "#/core/infra/component/section-card";
-import { CREATE_AND_ANOTHER_INTENT } from "#/core/infra/create-and-another";
+import {
+  CREATE_AND_ANOTHER_INTENT,
+  onCreateNameKeyDown,
+} from "#/core/infra/create-and-another";
+import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import type { TopLevelInfo } from "#/core/infra/top-level-context";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 
@@ -63,9 +79,32 @@ export interface HabitCreateFormProps extends HabitCreateFormData {
   actionResult: ActionResult<unknown> | undefined;
 }
 
-/** The form for a new habit, posting "create" or "create and another". */
+/** The fields shown without opening "More fields". */
+const FIELDS_IN_VIEW = ["/name", "/stack_ref_id", "/is_key", "/period"];
+
+/**
+ * The form for a new habit, posting "create" or "create and another".
+ *
+ * It is short (ADR 0029), as a todo's is: the name, stack and key, and the
+ * period, which a habit keeps for good; the rest under "More fields".
+ */
 export function HabitCreateForm(props: HabitCreateFormProps) {
   const { topLevelInfo, inputsEnabled, actionResult } = props;
+  const isBigScreen = useBigScreen();
+  // A field the WebAPI refused, other than those in view, is shown.
+  const refusedHiddenField =
+    actionResult?.theType === "some-error-no-data" &&
+    Object.keys(actionResult.fieldErrors).some(
+      (field) => !FIELDS_IN_VIEW.includes(field),
+    );
+  const [moreFields, setMoreFields] = useState(false);
+  const showMoreFields = moreFields || refusedHiddenField;
+  // The form is opened to make a habit, and starts at its name.
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    nameRef.current?.focus({ preventScroll: true });
+  }, []);
+  const prefilled = props.timePlan !== null ? " · In the time plan" : "";
 
   const birthdayDate = props.lifePlan
     ? lifePlanBirthdayDate(props.lifePlan)
@@ -85,6 +124,17 @@ export function HabitCreateForm(props: HabitCreateFormProps) {
   const [selectedRepeatsStrategy, setSelectedRepeatsStrategy] = useState<
     HabitRepeatsStrategy | "none"
   >("none");
+
+  // A stack is of one period: one of another goes when the period changes.
+  const changePeriod = (period: RecurringTaskPeriod) => {
+    setSelectedPeriod(period);
+    const selectedStack = props.allStacks.find(
+      (stack) => stack.ref_id === selectedStackRefId,
+    );
+    if (selectedStack && selectedStack.period !== period) {
+      setSelectedStackRefId(undefined);
+    }
+  };
 
   return (
     <>
@@ -127,9 +177,11 @@ export function HabitCreateForm(props: HabitCreateFormProps) {
               id="name-input"
               label="Name"
               name="name"
+              inputRef={nameRef}
               readOnly={!inputsEnabled}
               disabled={!inputsEnabled}
               defaultValue={""}
+              onKeyDown={onCreateNameKeyDown}
             />
             <FieldError actionResult={actionResult} fieldName="/name" />
           </FormControl>
@@ -161,137 +213,183 @@ export function HabitCreateForm(props: HabitCreateFormProps) {
           </FormControl>
         </Stack>
 
-        {isWorkspaceFeatureAvailable(
-          topLevelInfo.workspace,
-          WorkspaceFeature.LIFE_PLAN,
-        ) && (
-          <FormControl fullWidth>
-            <LifePlanAssociations
-              inputsEnabled={inputsEnabled}
-              allAspects={props.allAspects ?? []}
-              aspectValue={selectedAspect}
-              onAspectChange={setSelectedAspect}
-              allChapters={props.allChapters ?? []}
-              allGoals={props.allGoals ?? []}
-              birthday={birthdayDate!}
-              today={aDateToDate(topLevelInfo.today)}
-              allMilestones={props.allMilestones ?? []}
-            />
-            <FieldError
-              actionResult={actionResult}
-              fieldName="/aspect_ref_id"
-            />
-            <FieldError
-              actionResult={actionResult}
-              fieldName="/chapter_ref_id"
-            />
-            <FieldError actionResult={actionResult} fieldName="/goal_ref_id" />
-          </FormControl>
-        )}
+        <FormControl fullWidth>
+          <FormLabel id="habit-create-period">Period</FormLabel>
+          {/* Posted by the block below: a habit keeps its period for good. */}
+          <ToggleButtonGroup
+            value={selectedPeriod}
+            exclusive
+            fullWidth
+            size="small"
+            aria-labelledby="habit-create-period"
+            onChange={(_, period: RecurringTaskPeriod | null) => {
+              if (period !== null) {
+                changePeriod(period);
+              }
+            }}
+          >
+            {Object.values(RecurringTaskPeriod).map((period) => (
+              <ToggleButton
+                key={period}
+                value={period}
+                disabled={!inputsEnabled}
+              >
+                {periodName(period, isBigScreen)}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+          <FieldError actionResult={actionResult} fieldName="/period" />
+        </FormControl>
 
-        <RecurringTaskGenParamsBlock
-          inputsEnabled={inputsEnabled}
-          allowSkipRule
-          period={selectedPeriod}
-          onChangePeriod={(newPeriod) => {
-            const nextPeriod =
-              newPeriod === "none" ? RecurringTaskPeriod.DAILY : newPeriod;
-            setSelectedPeriod(nextPeriod);
-            const selectedStack = props.allStacks.find(
-              (stack) => stack.ref_id === selectedStackRefId,
-            );
-            if (selectedStack && selectedStack.period !== nextPeriod) {
-              setSelectedStackRefId(undefined);
-            }
-          }}
-          eisen={Eisen.REGULAR}
-          difficulty={selectedDifficulty}
-          onChangeDifficulty={setSelectedDifficulty}
-          actionableFromDay={null}
-          actionableFromMonth={null}
-          dueAtDay={null}
-          dueAtMonth={null}
-          skipRule={null}
-          actionData={actionResult}
-        />
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ flexGrow: 1 }}
+          >
+            ↵ creates and starts the next · ⌘↵ creates and opens{prefilled}
+          </Typography>
+          <Button
+            size="small"
+            aria-expanded={showMoreFields}
+            aria-controls="habit-create-more-fields"
+            onClick={() => setMoreFields(!showMoreFields)}
+          >
+            {showMoreFields ? "Fewer fields" : "More fields"}
+          </Button>
+        </Stack>
 
-        <SchedulingParamsBlock
-          inputsEnabled={inputsEnabled}
-          difficulty={selectedDifficulty}
-          actionData={actionResult}
-        />
-
-        {selectedPeriod !== RecurringTaskPeriod.DAILY && (
-          <Stack direction="row" spacing={1.25}>
-            <FormControl sx={{ flexGrow: 3 }}>
-              <HabitRepeatStrategySelect
-                name="repeatsStrategy"
-                inputsEnabled={inputsEnabled}
-                allowNone
-                value={selectedRepeatsStrategy}
-                onChange={(newStrategy) =>
-                  setSelectedRepeatsStrategy(newStrategy)
-                }
-              />
-            </FormControl>
-            {selectedRepeatsStrategy !== "none" && (
-              <FormControl sx={{ flexGrow: 1 }}>
-                <InputLabel
-                  htmlFor="repeatsInPeriodCount-input"
-                  id="repeatsInPeriodCount"
-                >
-                  Repeats In Period [Optional]
-                </InputLabel>
-                <OutlinedInput
-                  id="repeatsInPeriodCount-input"
-                  label="Repeats In Period"
-                  name="repeatsInPeriodCount"
-                  readOnly={!inputsEnabled}
-                  disabled={!inputsEnabled}
-                  sx={{ height: "100%" }}
+        {/* Kept in the page when closed, so what they hold is posted. */}
+        <Collapse in={showMoreFields} id="habit-create-more-fields">
+          <Stack spacing={2} useFlexGap>
+            {isWorkspaceFeatureAvailable(
+              topLevelInfo.workspace,
+              WorkspaceFeature.LIFE_PLAN,
+            ) && (
+              <FormControl fullWidth>
+                <LifePlanAssociations
+                  inputsEnabled={inputsEnabled}
+                  allAspects={props.allAspects ?? []}
+                  aspectValue={selectedAspect}
+                  onAspectChange={setSelectedAspect}
+                  allChapters={props.allChapters ?? []}
+                  allGoals={props.allGoals ?? []}
+                  birthday={birthdayDate!}
+                  today={aDateToDate(topLevelInfo.today)}
+                  allMilestones={props.allMilestones ?? []}
                 />
                 <FieldError
                   actionResult={actionResult}
-                  fieldName="/repeats_in_period_count"
+                  fieldName="/aspect_ref_id"
+                />
+                <FieldError
+                  actionResult={actionResult}
+                  fieldName="/chapter_ref_id"
+                />
+                <FieldError
+                  actionResult={actionResult}
+                  fieldName="/goal_ref_id"
                 />
               </FormControl>
             )}
-          </Stack>
-        )}
 
-        {props.timePlan !== null && (
-          <Stack direction="row" useFlexGap spacing={1.25}>
-            <FormControl fullWidth>
-              <InputLabel id="timePlanActivityKind">Activity Kind</InputLabel>
-              <TimePlanActivitKindSelect
-                labelId="timePlanActivityKind"
-                name="timePlanActivityKind"
-                defaultValue={TimePlanActivityKind.FINISH}
-                inputsEnabled={inputsEnabled}
-              />
-              <FieldError
-                actionResult={actionResult}
-                fieldName="/time_plan_activity_kind"
-              />
-            </FormControl>
+            <RecurringTaskGenParamsBlock
+              inputsEnabled={inputsEnabled}
+              allowSkipRule
+              period={selectedPeriod}
+              hidePeriod
+              eisen={Eisen.REGULAR}
+              difficulty={selectedDifficulty}
+              onChangeDifficulty={setSelectedDifficulty}
+              actionableFromDay={null}
+              actionableFromMonth={null}
+              dueAtDay={null}
+              dueAtMonth={null}
+              skipRule={null}
+              actionData={actionResult}
+            />
 
-            <FormControl fullWidth>
-              <InputLabel id="timePlanActivityFeasability">
-                Activity Feasability
-              </InputLabel>
-              <TimePlanActivityFeasabilitySelect
-                labelId="timePlanActivityFeasability"
-                name="timePlanActivityFeasability"
-                defaultValue={TimePlanActivityFeasability.NICE_TO_HAVE}
-                inputsEnabled={inputsEnabled}
-              />
-              <FieldError
-                actionResult={actionResult}
-                fieldName="/time_plan_activity_feasability"
-              />
-            </FormControl>
+            <SchedulingParamsBlock
+              inputsEnabled={inputsEnabled}
+              difficulty={selectedDifficulty}
+              actionData={actionResult}
+            />
+
+            {selectedPeriod !== RecurringTaskPeriod.DAILY && (
+              <Stack direction="row" spacing={1.25}>
+                <FormControl sx={{ flexGrow: 3 }}>
+                  <HabitRepeatStrategySelect
+                    name="repeatsStrategy"
+                    inputsEnabled={inputsEnabled}
+                    allowNone
+                    value={selectedRepeatsStrategy}
+                    onChange={(newStrategy) =>
+                      setSelectedRepeatsStrategy(newStrategy)
+                    }
+                  />
+                </FormControl>
+                {selectedRepeatsStrategy !== "none" && (
+                  <FormControl sx={{ flexGrow: 1 }}>
+                    <InputLabel
+                      htmlFor="repeatsInPeriodCount-input"
+                      id="repeatsInPeriodCount"
+                    >
+                      Repeats In Period [Optional]
+                    </InputLabel>
+                    <OutlinedInput
+                      id="repeatsInPeriodCount-input"
+                      label="Repeats In Period"
+                      name="repeatsInPeriodCount"
+                      readOnly={!inputsEnabled}
+                      disabled={!inputsEnabled}
+                      sx={{ height: "100%" }}
+                    />
+                    <FieldError
+                      actionResult={actionResult}
+                      fieldName="/repeats_in_period_count"
+                    />
+                  </FormControl>
+                )}
+              </Stack>
+            )}
+
+            {props.timePlan !== null && (
+              <Stack direction="row" useFlexGap spacing={1.25}>
+                <FormControl fullWidth>
+                  <InputLabel id="timePlanActivityKind">
+                    Activity Kind
+                  </InputLabel>
+                  <TimePlanActivitKindSelect
+                    labelId="timePlanActivityKind"
+                    name="timePlanActivityKind"
+                    defaultValue={TimePlanActivityKind.FINISH}
+                    inputsEnabled={inputsEnabled}
+                  />
+                  <FieldError
+                    actionResult={actionResult}
+                    fieldName="/time_plan_activity_kind"
+                  />
+                </FormControl>
+
+                <FormControl fullWidth>
+                  <InputLabel id="timePlanActivityFeasability">
+                    Activity Feasability
+                  </InputLabel>
+                  <TimePlanActivityFeasabilitySelect
+                    labelId="timePlanActivityFeasability"
+                    name="timePlanActivityFeasability"
+                    defaultValue={TimePlanActivityFeasability.NICE_TO_HAVE}
+                    inputsEnabled={inputsEnabled}
+                  />
+                  <FieldError
+                    actionResult={actionResult}
+                    fieldName="/time_plan_activity_feasability"
+                  />
+                </FormControl>
+              </Stack>
+            )}
           </Stack>
-        )}
+        </Collapse>
       </SectionCard>
     </>
   );
