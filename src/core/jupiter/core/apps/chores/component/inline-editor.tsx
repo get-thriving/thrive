@@ -32,6 +32,7 @@ import {
   ToggleButtonGroup,
 } from "@mui/material";
 import { useMemo, useRef } from "react";
+import type { ReactElement } from "react";
 
 import { aDateToDate } from "#/core/common/adate";
 import { DifficultySelect } from "#/core/common/component/difficulty-select";
@@ -76,6 +77,10 @@ const TYPING_SAVE_AFTER_MS = 600;
 interface ChoreInlineEditorProps {
   /** The chore's own page, whose action takes the rows. */
   action: string;
+  /** The section's title, where the page shows more than this. */
+  title?: string;
+  /** The section's own actions, such as a link to the entity's page. */
+  actions?: ReactElement;
   topLevelInfo: TopLevelInfo;
   lifePlan: LifePlan | null;
   allAspects: AspectSummary[];
@@ -236,7 +241,8 @@ export function ChoreInlineEditor(props: ChoreInlineEditorProps) {
       <StrataSection
         id="chore-properties-section"
         fixed
-        title="Properties"
+        title={props.title ?? "Properties"}
+        actions={props.actions}
         // Plain text, like the period: the buttons are in the Sync section.
         summary={
           props.chore.sync_pending_since

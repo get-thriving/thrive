@@ -261,7 +261,7 @@ def test_webui_journal_acl_reader_can_read_but_not_update_or_archive(
 
     expect(page.locator('input[name="rightNow"]')).to_have_value("2024-10-07")
     expect(page.locator('input[name="rightNow"]')).to_be_disabled()
-    expect(page.locator("button[id='journal-change-time-config']")).to_be_disabled()
+    expect(page.locator("button[id='period-monthly']")).to_be_disabled()
     expect_entity_archive_disabled(page, "leaf")
 
 
@@ -283,10 +283,14 @@ def test_webui_journal_acl_writer_can_read_and_update(
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="rightNow"]')).to_have_value("2024-11-04")
 
-    page.locator('input[name="rightNow"]').fill("2024-11-11")
-    page.locator("button[id='journal-change-time-config']").click()
+    # There is no Save: the row saves as it changes (ADR 0029).
+    edit_inline_row_and_wait_for_save(
+        page,
+        "right-now",
+        lambda row: row.locator('input[name="rightNow"]').fill("2024-11-11"),
+    )
 
-    page.wait_for_url(re.compile(rf"/app/workspace/apps/journals/{journal.ref_id}"))
+    page.reload()
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="rightNow"]')).to_have_value("2024-11-11")
 
@@ -316,7 +320,7 @@ def test_webui_journal_acl_writer_can_read_and_archive(
     page.wait_for_selector("#leaf-panel")
 
     expect(page.locator('input[name="rightNow"]')).to_be_disabled()
-    expect(page.locator("button[id='journal-change-time-config']")).to_be_disabled()
+    expect(page.locator("button[id='period-monthly']")).to_be_disabled()
 
 
 def test_webui_journal_acl_z_denied_without_grant(
@@ -419,8 +423,15 @@ def test_webui_journal_question_create_and_update(page: Page) -> None:
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("What went well?")
 
-    fill_after_hydration(page.locator('input[name="name"]'), "What went better?")
-    page.locator("button[id='journal-question-update']").click()
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.get_by_role("textbox", name="Name").fill("What went better?"),
+            row.get_by_role("textbox", name="Name").press("Enter"),
+        ),
+    )
+    page.reload()
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("What went better?")
 
@@ -483,11 +494,19 @@ def test_webui_journal_change_time_config(page: Page, create_journal) -> None:
     page.goto(f"/app/workspace/apps/journals/{journal.ref_id}")
     page.wait_for_selector("#leaf-panel")
 
-    fill_after_hydration(page.locator('input[name="rightNow"]'), "2025-03-03")
-    page.locator("button[id='period-monthly']").click()
-    page.locator("button[id='journal-change-time-config']").click()
+    # The date and the period are a row each, and save as they change.
+    edit_inline_row_and_wait_for_save(
+        page,
+        "right-now",
+        lambda row: row.locator('input[name="rightNow"]').fill("2025-03-03"),
+    )
+    edit_inline_row_and_wait_for_save(
+        page,
+        "period",
+        lambda row: row.locator("button[id='period-monthly']").click(),
+    )
 
-    page.wait_for_url(re.compile(rf"/app/workspace/apps/journals/{journal.ref_id}"))
+    page.reload()
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="rightNow"]')).to_have_value("2025-03-03")
     expect(page.locator('input[name="period"]')).to_have_value("monthly")
@@ -527,7 +546,7 @@ def test_webui_journal_archive(page: Page, create_journal) -> None:
     page.goto(f"/app/workspace/apps/journals/{journal.ref_id}")
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="rightNow"]')).to_be_disabled()
-    expect(page.locator("button[id='journal-change-time-config']")).to_be_disabled()
+    expect(page.locator("button[id='period-monthly']")).to_be_disabled()
 
     page.goto("/app/workspace/apps/journals")
     page.wait_for_selector("#trunk-panel")
@@ -612,9 +631,14 @@ def test_webui_journal_question_update_archive_and_remove(page: Page) -> None:
     assert question_match is not None
     question_id = question_match.group(1)
 
-    fill_after_hydration(page.locator('input[name="name"]'), updated_name)
-    page.locator("button[id='journal-question-update']").click()
-    page.wait_for_selector("#leaf-panel")
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.get_by_role("textbox", name="Name").fill(updated_name),
+            row.get_by_role("textbox", name="Name").press("Enter"),
+        ),
+    )
     expect(page.locator('input[name="name"]')).to_have_value(updated_name)
 
     click_entity_archive(page, "leaf")

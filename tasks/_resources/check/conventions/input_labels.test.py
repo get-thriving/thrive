@@ -106,9 +106,10 @@ def _labels() -> int:
 
 def test_finds_the_labels() -> None:
     """A check that finds nothing checks nothing."""
-    # Well below the count (296 when this was last set), so that a form that
+    # Well below the count (229 when this was last set, after the inline
+    # editors of ADR 0029 replaced many forms), so that a form that
     # moves into a component shared by several pages does not trip it.
-    assert _labels() > 250
+    assert _labels() > 180
 
 
 def test_each_label_is_tied_to_its_box() -> None:

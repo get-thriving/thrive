@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { EntityName } from "@jupiter/webapi-client";
 import { RecurringTaskPeriod, WorkspaceFeature } from "@jupiter/webapi-client";
 
-import { makeApiError } from "#/core/testing/api-error";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
-import { loaderArgs } from "#/core/testing/route-args";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { expectPost, publishPosts } from "#/core/testing/route-cases";
@@ -93,23 +93,49 @@ describe("the journal page", () => {
     });
   });
 
-  it("moves the journal to another time", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: {
-        intent: "change-time-config",
-        rightNow: "2026-06-22",
-        period: RecurringTaskPeriod.DAILY,
-      },
-      calls: "journals.journalChangeTimeConfig",
-      with: {
-        ref_id: "1",
+  it.each([
+    [
+      { row: "right-now", rightNow: "2026-06-22" },
+      {
         right_now: { should_change: true, value: "2026-06-22" },
+        period: { should_change: false },
+      },
+    ],
+    [
+      { row: "period", period: RecurringTaskPeriod.DAILY },
+      {
+        right_now: { should_change: false },
         period: { should_change: true, value: RecurringTaskPeriod.DAILY },
       },
-      to: PATH,
+    ],
+  ])("saves the row %o alone, and stays", async (row, changes) => {
+    apiClient.journals.journalChangeTimeConfig.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", ...row }, PARAMS),
+    );
+
+    expect(apiClient.journals.journalChangeTimeConfig).toHaveBeenCalledWith({
+      ref_id: "1",
+      ...changes,
     });
+    expect(result).toEqual({ theType: "no-error-no-data" });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.journals.journalChangeTimeConfig.mockRejectedValue(
+      makeApiError(422, validationErrorBody("right_now", "Taken")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(
+          PATH,
+          { intent: "row", row: "right-now", rightNow: "2026-06-22" },
+          PARAMS,
+        ),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it.each([
@@ -206,23 +232,35 @@ describe("the journal page, shown", () => {
     expect(screen.queryByText("Time Plans in this Period")).toBeNull();
   });
 
-  it("moves the journal to another time", async () => {
+  it("moves the journal to another period as a row, with no Save", async () => {
     const { user, posts } = show();
 
-    await user.click(
-      await screen.findByRole("button", { name: "Change Time Config" }),
-    );
+    expect(
+      await screen.findByRole("button", { name: "Refresh Stats" }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Change Time Config" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Daily" }));
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({ intent: "change-time-config" });
+      .toEqual({
+        intent: "row",
+        row: "period",
+        period: RecurringTaskPeriod.DAILY,
+      });
   });
 
   it("changes nothing for someone who may only read it", async () => {
     show({ loaded: { accessStatus: null } });
 
     expect(
-      await screen.findByRole("button", { name: "Change Time Config" }),
+      await screen.findByRole("button", { name: "Refresh Stats" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByLabelText("The Date", { selector: "input" }),
     ).toBeDisabled();
   });
 

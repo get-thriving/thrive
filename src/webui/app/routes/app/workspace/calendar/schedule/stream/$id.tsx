@@ -4,7 +4,13 @@ import {
   ScheduleStreamColor,
   Tag,
 } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, OutlinedInput, Stack } from "@mui/material";
+import {
+  Box,
+  FormControl,
+  InputLabel,
+  OutlinedInput,
+  Stack,
+} from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -19,10 +25,17 @@ import {
 import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
 import { isCorePropertyEditable } from "@jupiter/core/apps/schedule/sub/stream/root";
 import { EntityNoteEditor } from "@jupiter/core/infra/component/entity-note-editor";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
+import { GlobalError } from "@jupiter/core/infra/component/errors";
+import { InlineRowField } from "@jupiter/core/infra/component/inline-row";
+import {
+  InlineTextRow,
+  needsText,
+} from "@jupiter/core/infra/component/inline-text-row";
+import { useInlineRow } from "@jupiter/core/infra/component/use-inline-row";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import {
   ActionSingle,
@@ -50,12 +63,16 @@ const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// Each row of the inline editor (ADR 0029).
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("name"), name: z.string() }),
   z.object({
-    intent: z.literal("update"),
-    name: z.string(),
+    row: z.literal("color"),
     color: z.nativeEnum(ScheduleStreamColor),
   }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("create-note"),
   }),
@@ -118,28 +135,33 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, url, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as the list does.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.schedule.scheduleStreamUpdate({
+        ref_id: id,
+        name:
+          row.row === "name"
+            ? { should_change: true, value: row.name }
+            : { should_change: false },
+        color:
+          row.row === "color"
+            ? { should_change: true, value: row.color }
+            : { should_change: false },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.schedule.scheduleStreamUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          color: {
-            should_change: true,
-            value: form.color,
-          },
-        });
-
-        return redirect(
-          `/app/workspace/calendar/schedule/stream?${url.searchParams}`,
-        );
-      }
-
       case "create-note": {
         await apiClient.notes.noteCreate({
           owner: noteStdOwner(NamedEntityTag.SCHEDULE_STREAM, id),
@@ -234,6 +256,13 @@ export default function ScheduleStreamViewOne() {
   const corePropertyEditable = isCorePropertyEditable(
     loaderData.scheduleStream,
   );
+  const rowAction = `/app/workspace/calendar/schedule/stream/${loaderData.scheduleStream.ref_id}`;
+  const color = useInlineRow({
+    action: rowAction,
+    row: "color",
+    saved: loaderData.scheduleStream.color,
+    toFields: (value: ScheduleStreamColor) => ({ color: value }),
+  });
 
   return (
     <EntityPanel
@@ -264,12 +293,7 @@ export default function ScheduleStreamViewOne() {
             inputsEnabled={inputsEnabled}
             actions={[
               ActionSingle({
-                id: "schedule-stream-update",
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-              ActionSingle({
+                id: "schedule-stream-sync",
                 text: "Sync",
                 value: "sync",
                 disabled:
@@ -301,20 +325,17 @@ export default function ScheduleStreamViewOne() {
           spacing={1.25}
           useFlexGap
         >
-          <FormControl fullWidth={!isBigScreen} sx={{ flexGrow: 1 }}>
-            <InputLabel htmlFor="name-input" id="name">
-              Name
-            </InputLabel>
-            <OutlinedInput
-              id="name-input"
+          <Box sx={{ flexGrow: 1 }}>
+            <InlineTextRow
+              action={rowAction}
+              row="name"
+              field="name"
               label="Name"
-              name="name"
-              readOnly={!inputsEnabled || !corePropertyEditable}
-              disabled={!inputsEnabled || !corePropertyEditable}
-              defaultValue={loaderData.scheduleStream.name}
+              saved={loaderData.scheduleStream.name}
+              inputsEnabled={inputsEnabled && corePropertyEditable}
+              validate={needsText("A stream needs a name")}
             />
-            <FieldError actionResult={actionData} fieldName="/name" />
-          </FormControl>
+          </Box>
 
           <FormControl fullWidth={!isBigScreen} sx={{ minWidth: 0 }}>
             <TagsEditor
@@ -331,17 +352,17 @@ export default function ScheduleStreamViewOne() {
           </FormControl>
         </Stack>
 
-        <FormControl fullWidth>
-          <InputLabel id="color">Color</InputLabel>
-          <ScheduleStreamColorInput
-            labelId="color"
-            label="Color"
-            name="color"
-            value={loaderData.scheduleStream.color}
-            readOnly={!inputsEnabled}
-          />
-          <FieldError actionResult={actionData} fieldName="/color" />
-        </FormControl>
+        <InlineRowField id="color" label="Color" row={color}>
+          <FormControl fullWidth>
+            <ScheduleStreamColorInput
+              labelId="inline-row-color-label"
+              name="color"
+              value={color.value}
+              onChange={(value) => color.commit(value)}
+              readOnly={!inputsEnabled}
+            />
+          </FormControl>
+        </InlineRowField>
       </SectionCard>
 
       <SectionCard

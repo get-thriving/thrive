@@ -17,6 +17,7 @@ import type {
 import { NamedEntityTag, WorkspaceFeature } from "@jupiter/webapi-client";
 import { FormControl, OutlinedInput, Stack } from "@mui/material";
 import { useMemo, useRef } from "react";
+import type { ReactElement } from "react";
 
 import { ChoreSelectMultiple } from "#/core/apps/chores/component/select-multiple";
 import { LifePlanAssociations } from "#/core/apps/life_plan/components/life-plan-associations";
@@ -51,6 +52,10 @@ import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 interface ChoreStackInlineEditorProps {
   /** The stack's own page, whose action takes the rows. */
   action: string;
+  /** The section's title, where the page shows more than this. */
+  title?: string;
+  /** The section's own actions, such as a link to the entity's page. */
+  actions?: ReactElement;
   topLevelInfo: TopLevelInfo;
   lifePlan: LifePlan | null;
   allAspects: AspectSummary[];
@@ -158,7 +163,8 @@ export function ChoreStackInlineEditor(props: ChoreStackInlineEditorProps) {
       <StrataSection
         id="chore-stack-properties-section"
         fixed
-        title="Properties"
+        title={props.title ?? "Properties"}
+        actions={props.actions}
         summary={periodName(props.choreStack.period)}
       >
         <Stack spacing={1.5} useFlexGap>

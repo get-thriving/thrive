@@ -55,8 +55,9 @@ def test_the_account_page_picks_the_scheme(page: Page) -> None:
 
     appearance = page.locator("#appearance-section")
     appearance.get_by_role("combobox", name="Color scheme").click()
+    # There is no Save: the row saves as it changes, and the page loads again
+    # in the new colours (ADR 0029).
     page.get_by_role("option", name="Dark").click()
-    appearance.get_by_role("button", name="Save").click()
 
     expect(page.locator("html")).to_have_attribute("data-color-scheme", "dark")
     expect(page.locator("body")).to_have_css("background-color", _DARK_GROUND)

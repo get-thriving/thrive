@@ -4,16 +4,16 @@
  * Regen isn't a local edit: it can create, change or archive any of the tasks,
  * so once it's done the view reloads.
  */
-import { Button } from "@mui/material";
 import { useRevalidator } from "react-router";
 import { useSnackbar } from "notistack";
 import { useCallback } from "react";
 
 import { postMutation } from "#/core/apps/time_plans/store/mutation";
-import {
-  REGEN_CHORE_ACTION,
-  REGEN_HABIT_ACTION,
-} from "#/core/apps/time_plans/store/regen";
+
+export const REGEN_HABIT_ACTION =
+  "/app/workspace/apps/time-plans/mutations/regen-habit";
+export const REGEN_CHORE_ACTION =
+  "/app/workspace/apps/time-plans/mutations/regen-chore";
 
 export type RegenKind = "habit" | "chore";
 
@@ -26,12 +26,10 @@ const COULD_NOT_REGEN = "Could not regenerate the tasks! Please try again!";
 
 export interface RegenRunner {
   regen: (kind: RegenKind, refId: string) => Promise<void>;
-  // Shows a snackbar offering to regen, for edits that changed generation.
-  offerRegen: (kind: RegenKind, refId: string, name: string) => void;
 }
 
 export function useRegen(): RegenRunner {
-  const { enqueueSnackbar, closeSnackbar } = useSnackbar();
+  const { enqueueSnackbar } = useSnackbar();
   // The panel that asked is usually gone by the time this runs; the revalidator
   // belongs to the router, so it still reloads the view.
   const { revalidate } = useRevalidator();
@@ -53,30 +51,5 @@ export function useRegen(): RegenRunner {
     [enqueueSnackbar, revalidate],
   );
 
-  const offerRegen = useCallback(
-    (kind: RegenKind, refId: string, name: string) => {
-      enqueueSnackbar(
-        `The ${kind === "habit" ? "habit" : "chore"} "${name}" was saved. Its current tasks keep the old settings until they're regenerated.`,
-        {
-          variant: "info",
-          autoHideDuration: 10000,
-          action: (snackbarKey) => (
-            <Button
-              color="inherit"
-              size="small"
-              onClick={() => {
-                closeSnackbar(snackbarKey);
-                void regen(kind, refId);
-              }}
-            >
-              Regenerate
-            </Button>
-          ),
-        },
-      );
-    },
-    [enqueueSnackbar, closeSnackbar, regen],
-  );
-
-  return { regen, offerRegen };
+  return { regen };
 }

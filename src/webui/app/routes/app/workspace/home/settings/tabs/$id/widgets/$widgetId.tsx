@@ -7,7 +7,7 @@ import {
   WidgetType,
   WorkspaceFeature,
 } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, Typography } from "@mui/material";
+import { FormControl, InputLabel, Stack, Typography } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -20,11 +20,14 @@ import {
   useParams,
   useSearchParams,
 } from "react-router";
-import { useContext } from "react";
+import { useContext, useEffect } from "react";
 import { z } from "zod";
 import { parseForm, parseParams, parseQuery } from "zodix";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
+import { InlineRowField } from "@jupiter/core/infra/component/inline-row";
+import { useInlineRow } from "@jupiter/core/infra/component/use-inline-row";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import {
   ActionSingle,
@@ -61,13 +64,18 @@ const QuerySchema = z.object({
   col: z.coerce.number().optional(),
 });
 
+// The one row of the inline editor (ADR 0029): where the widget is and how
+// big, which the WebAPI moves and resizes in one go.
+const RowFormSchema = z.object({
+  row: z.literal("geometry"),
+  widgetRow: z.coerce.number(),
+  widgetCol: z.coerce.number(),
+  widgetDimension: z.nativeEnum(WidgetDimension),
+});
+
+// The properties keep their Update: their editors keep their choice to
+// themselves, for a form to send.
 const UpdateFormSchema = z.discriminatedUnion("intent", [
-  z.object({
-    intent: z.literal("update"),
-    widgetRow: z.coerce.number(),
-    widgetCol: z.coerce.number(),
-    widgetDimension: z.nativeEnum(WidgetDimension),
-  }),
   z.object({
     intent: z.literal("update-properties"),
     propertiesKind: z.union([
@@ -87,6 +95,12 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
     intent: z.literal("remove"),
   }),
 ]);
+
+interface GeometryValue {
+  row: number;
+  col: number;
+  dimension: WidgetDimension;
+}
 
 export const handle = {
   displayType: DisplayType.LEAF,
@@ -178,21 +192,28 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id, widgetId } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as the tab shows the widget.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.home.homeWidgetMoveAndResize({
+        ref_id: widgetId,
+        row: row.widgetRow,
+        col: row.widgetCol,
+        dimension: row.widgetDimension,
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.home.homeWidgetMoveAndResize({
-          ref_id: widgetId,
-          row: form.widgetRow,
-          col: form.widgetCol,
-          dimension: form.widgetDimension,
-        });
-
-        return redirect(`/app/workspace/home/settings/tabs/${id}`);
-      }
-
       case "update-properties": {
         await apiClient.home.homeWidgetUpdateProperties({
           ref_id: widgetId,
@@ -233,6 +254,36 @@ export default function Widget() {
   const [searchParams] = useSearchParams();
   const query = parseQuery(searchParams, QuerySchema);
 
+  const geometry = useInlineRow({
+    action: `/app/workspace/home/settings/tabs/${id}/widgets/${loaderData.widget.ref_id}`,
+    row: "geometry",
+    saved: {
+      row: loaderData.widget.geometry.row,
+      col: loaderData.widget.geometry.col,
+      dimension: loaderData.widget.geometry.dimension,
+    } as GeometryValue,
+    toFields: (value: GeometryValue) => ({
+      widgetRow: String(value.row),
+      widgetCol: String(value.col),
+      widgetDimension: value.dimension,
+    }),
+  });
+
+  // A place picked on the tab, with its Move, is a move made.
+  const { commit: commitGeometry } = geometry;
+  useEffect(() => {
+    if (query.row === undefined || query.col === undefined) {
+      return;
+    }
+    commitGeometry({
+      ...geometry.value,
+      row: query.row,
+      col: query.col,
+    });
+    // Only a new place picked moves it, not each change of the row.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query.row, query.col]);
+
   return (
     <EntityPanel
       kind="leaf"
@@ -245,25 +296,7 @@ export default function Widget() {
       showArchiveAndRemoveButton
     >
       <GlobalError actionResult={actionData} />
-      <SectionCard
-        title="Widget Settings"
-        actions={
-          <SectionActions
-            id="widget-actions"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                id: "widget-update",
-                text: "Update",
-                value: "update",
-                disabled: !inputsEnabled,
-                highlight: false,
-              }),
-            ]}
-          />
-        }
-      >
+      <SectionCard title="Widget Settings">
         <FormControl fullWidth disabled>
           <InputLabel id="type">Type</InputLabel>
           <WidgetTypeSelector
@@ -278,33 +311,40 @@ export default function Widget() {
           />
         </FormControl>
 
-        <FormControl fullWidth disabled>
-          <RowAndColSelector
-            namePrefix="widget"
-            target={loaderData.tab.target}
-            homeTab={loaderData.tab}
-            widgets={loaderData.widgets}
-            row={query.row ?? loaderData.widget.geometry.row}
-            col={query.col ?? loaderData.widget.geometry.col}
-            inputsEnabled={inputsEnabled}
-          />
-          <FieldError actionResult={actionData} fieldName={"/row"} />
-          <FieldError actionResult={actionData} fieldName={"/col"} />
-        </FormControl>
+        <InlineRowField id="geometry" label="Placement" row={geometry}>
+          <Stack spacing={2} useFlexGap>
+            <FormControl fullWidth disabled>
+              <RowAndColSelector
+                namePrefix="widget"
+                target={loaderData.tab.target}
+                homeTab={loaderData.tab}
+                widgets={loaderData.widgets}
+                row={geometry.value.row}
+                col={geometry.value.col}
+                onRowAndColChange={(row, col) =>
+                  geometry.commit({ ...geometry.value, row, col })
+                }
+                inputsEnabled={inputsEnabled}
+              />
+            </FormControl>
 
-        <FormControl fullWidth disabled>
-          <InputLabel id="dimension">Dimension</InputLabel>
-          <WidgetDimensionSelector
-            labelId="dimension"
-            name="widgetDimension"
-            inputsEnabled={inputsEnabled}
-            defaultValue={loaderData.widget.geometry.dimension}
-            target={loaderData.tab.target}
-            widgetType={loaderData.widget.the_type}
-            widgetConstraints={loaderData.widgetConstraints}
-          />
-          <FieldError actionResult={actionData} fieldName={"/dimension"} />
-        </FormControl>
+            <FormControl fullWidth disabled>
+              <InputLabel id="dimension">Dimension</InputLabel>
+              <WidgetDimensionSelector
+                labelId="dimension"
+                name="widgetDimension"
+                inputsEnabled={inputsEnabled}
+                value={geometry.value.dimension}
+                onChange={(dimension) =>
+                  geometry.commit({ ...geometry.value, dimension })
+                }
+                target={loaderData.tab.target}
+                widgetType={loaderData.widget.the_type}
+                widgetConstraints={loaderData.widgetConstraints}
+              />
+            </FormControl>
+          </Stack>
+        </InlineRowField>
       </SectionCard>
 
       {widgetTypeHasProperties(loaderData.widget.the_type) && (

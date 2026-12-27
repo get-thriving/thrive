@@ -11,7 +11,6 @@ import type {
 import { z } from "zod";
 
 import type { TimePlanMutation } from "#/core/apps/time_plans/store/mutation";
-import { editorFormFields } from "#/core/apps/time_plans/store/mutations/form";
 import {
   parseTimeEventBufferMins,
   timeEventInDayBlockParamsToUtc,
@@ -44,7 +43,10 @@ export function updateTimeEventArgsFromForm(
   formData: FormData,
   modifiedTime: string,
 ): UpdateTimeEventArgs {
-  const field = editorFormFields(formData, "");
+  const field = (name: string): string | null => {
+    const value = formData.get(name);
+    return typeof value === "string" ? value : null;
+  };
   const form = TimeEventPropertiesFormSchema.parse({
     timeEventRefId: field("timeEventRefId"),
     userTimezone: field("userTimezone"),

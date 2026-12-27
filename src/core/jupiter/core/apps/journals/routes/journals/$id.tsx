@@ -14,6 +14,7 @@ import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 
+import { noErrorNoData } from "#/core/infra/action-result";
 import { sortJournalsNaturally } from "#/core/apps/journals/root";
 import { allowUserChanges } from "#/core/apps/journals/source";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
@@ -44,12 +45,17 @@ const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// Each row of the inline editor (ADR 0029): the date and the period of the
+// journal, each changed alone.
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("right-now"), rightNow: z.string() }),
   z.object({
-    intent: z.literal("change-time-config"),
-    rightNow: z.string(),
+    row: z.literal("period"),
     period: z.nativeEnum(RecurringTaskPeriod),
   }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("refresh-stats"),
   }),
@@ -146,25 +152,34 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as its name, report and the
+  // time plans shown follow the date and the period.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.journals.journalChangeTimeConfig({
+        ref_id: id,
+        right_now:
+          row.row === "right-now"
+            ? { should_change: true, value: row.rightNow }
+            : { should_change: false },
+        period:
+          row.row === "period"
+            ? { should_change: true, value: row.period }
+            : { should_change: false },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "change-time-config": {
-        await apiClient.journals.journalChangeTimeConfig({
-          ref_id: id,
-          right_now: {
-            should_change: true,
-            value: form.rightNow,
-          },
-          period: {
-            should_change: true,
-            value: form.period,
-          },
-        });
-        return redirect(`/app/workspace/apps/journals/${id}`);
-      }
-
       case "refresh-stats": {
         await apiClient.journals.journalRefreshStats({
           ref_id: id,
@@ -254,6 +269,7 @@ export default function Journal() {
     >
       <GlobalError actionResult={actionData} />
       <JournalEditor
+        action={`/app/workspace/apps/journals/${loaderData.journal.ref_id}`}
         journal={loaderData.journal}
         tags={loaderData.tags}
         allTags={loaderData.allTags}
@@ -261,7 +277,6 @@ export default function Journal() {
         corePropertyEditable={corePropertyEditable}
         topLevelInfo={topLevelInfo}
         entityOwner={loaderData.owner}
-        actionResult={actionData}
       />
 
       <StrataSection

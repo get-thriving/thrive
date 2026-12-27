@@ -1,4 +1,3 @@
-import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -10,19 +9,18 @@ import {
   useLoaderData,
   useNavigation,
 } from "react-router";
-import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
+import { GlobalError } from "@jupiter/core/infra/component/errors";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
+import {
+  InlineTextRow,
+  needsText,
+} from "@jupiter/core/infra/component/inline-text-row";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
-import {
-  ActionSingle,
-  SectionActions,
-} from "@jupiter/core/infra/component/section-actions";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import {
   handleActionApiError,
   handleLoaderApiError,
@@ -35,11 +33,10 @@ const ParamsSchema = z.object({
   id: z.string(),
 });
 
+// Its one row, the name (ADR 0029).
+const RowFormSchema = z.object({ row: z.literal("name"), name: z.string() });
+
 const UpdateFormSchema = z.discriminatedUnion("intent", [
-  z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-  }),
   z.object({
     intent: z.literal("archive"),
   }),
@@ -71,22 +68,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as its title shows the name.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.mcpKey.mCpKeyUpdate({
+        ref_id: id,
+        name: { should_change: true, value: row.name },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.mcpKey.mCpKeyUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-        });
-
-        return redirect(`/app/workspace/access/mcp-keys/${id}`);
-      }
-
       case "archive": {
         await apiClient.mcpKey.mCpKeyArchive({ ref_id: id });
 
@@ -104,7 +105,6 @@ export const shouldRevalidate: ShouldRevalidateFunction =
 export default function McpKeyEdit() {
   const actionData = useActionData<typeof action>();
   const loaderData = useLoaderData<typeof loader>();
-  const topLevelInfo = useContext(TopLevelInfoContext);
   const navigation = useNavigation();
   const inputsEnabled = navigation.state === "idle";
 
@@ -120,40 +120,18 @@ export default function McpKeyEdit() {
       showArchiveButton
       entityArchived={mcpKey.archived}
     >
-      <SectionCard
-        title={`MCP Key: ${mcpKey.name}`}
-        actions={
-          <SectionActions
-            id={`mcp-key-${mcpKey.ref_id}-actions`}
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                id: "mcp-key-update",
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
+      <SectionCard title={`MCP Key: ${mcpKey.name}`}>
         <GlobalError actionResult={actionData} />
 
-        <FormControl fullWidth>
-          <InputLabel htmlFor="name-input" id="name">
-            Name
-          </InputLabel>
-          <OutlinedInput
-            id="name-input"
-            label="Name"
-            name="name"
-            defaultValue={mcpKey.name}
-            readOnly={!inputsEnabled}
-            disabled={!inputsEnabled}
-          />
-          <FieldError actionResult={actionData} fieldName="/name" />
-        </FormControl>
+        <InlineTextRow
+          action={`/app/workspace/access/mcp-keys/${mcpKey.ref_id}`}
+          row="name"
+          field="name"
+          label="Name"
+          saved={mcpKey.name}
+          inputsEnabled={inputsEnabled}
+          validate={needsText("An MCP key needs a name")}
+        />
       </SectionCard>
     </EntityPanel>
   );

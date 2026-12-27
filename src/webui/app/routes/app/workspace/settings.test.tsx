@@ -35,14 +35,17 @@ describe("the workspace settings", () => {
     });
   });
 
-  it("renames the workspace and reloads the app", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      form: { intent: "update", name: "Home" },
-      calls: "workspaces.workspaceUpdate",
-      with: { name: { should_change: true, value: "Home" } },
-      to: PATH,
+  it("saves the name row alone, and stays", async () => {
+    apiClient.workspaces.workspaceUpdate.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", row: "name", name: "Home" }),
+    );
+
+    expect(apiClient.workspaces.workspaceUpdate).toHaveBeenCalledWith({
+      name: { should_change: true, value: "Home" },
     });
+    expect(result).toEqual({ theType: "no-error-no-data" });
   });
 
   it.each([
@@ -59,13 +62,15 @@ describe("the workspace settings", () => {
     });
   });
 
-  it("shows what the WebAPI refused", async () => {
+  it("says what the WebAPI refused about a row", async () => {
     apiClient.workspaces.workspaceUpdate.mockRejectedValue(
       makeApiError(422, validationErrorBody("name", "Too long")),
     );
 
     expect(
-      await page.action(actionArgs(PATH, { intent: "update", name: "x" })),
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "name", name: "x" }),
+      ),
     ).toMatchObject({
       theType: "some-error-no-data",
     });
@@ -97,21 +102,29 @@ describe("the workspace settings, shown", () => {
     return { posts, ...rendered };
   }
 
-  it("renames the workspace", async () => {
+  it("saves the name as a row, with no Save", async () => {
     const { posts, user } = show();
 
-    const name = await screen.findByLabelText("Name");
+    const name = await screen.findByRole("textbox", { name: "Name" });
     expect(name).toHaveValue("Home");
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     await user.clear(name);
-    await user.type(name, "Work");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.type(name, "Work{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toEqual({
-        intent: "update",
-        name: "Work",
-      });
+      .toEqual({ intent: "row", row: "name", name: "Work" });
+  });
+
+  it("posts no empty name", async () => {
+    const { posts, user } = show();
+
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "{Enter}");
+
+    expect(await screen.findByText(/A workspace needs a name/u)).toBeTruthy();
+    expect(posts.all).toHaveLength(0);
   });
 
   it("turns a feature on", async () => {

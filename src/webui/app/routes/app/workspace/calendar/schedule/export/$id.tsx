@@ -1,5 +1,6 @@
 import { NamedEntityTag, Tag } from "@jupiter/webapi-client";
 import {
+  Box,
   Button,
   FormControl,
   InputAdornment,
@@ -21,9 +22,16 @@ import {
 import { useContext, useState } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
 import { EntityNoteEditor } from "@jupiter/core/infra/component/entity-note-editor";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
+import { GlobalError } from "@jupiter/core/infra/component/errors";
+import { InlineRowField } from "@jupiter/core/infra/component/inline-row";
+import {
+  InlineTextRow,
+  needsText,
+} from "@jupiter/core/infra/component/inline-text-row";
+import { useInlineRow } from "@jupiter/core/infra/component/use-inline-row";
 import { PUBLIC_SCHEDULE_EXPORT_PATH } from "@jupiter/core/infra/routes";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import {
@@ -57,12 +65,16 @@ const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// Each row of the inline editor (ADR 0029).
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("name"), name: z.string() }),
   z.object({
-    intent: z.literal("update"),
-    name: z.string(),
+    row: z.literal("streams"),
     scheduleStreamRefIds: selectZod(z.string()),
   }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("archive"),
   }),
@@ -114,28 +126,36 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, url, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as the list does.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.schedule.scheduleExportUpdate({
+        ref_id: id,
+        name:
+          row.row === "name"
+            ? { should_change: true, value: row.name }
+            : { should_change: false },
+        schedule_stream_ref_ids:
+          row.row === "streams"
+            ? {
+                should_change: true,
+                value: fixSelectOutputEntityId(row.scheduleStreamRefIds) ?? [],
+              }
+            : { should_change: false },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.schedule.scheduleExportUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          schedule_stream_ref_ids: {
-            should_change: true,
-            value: fixSelectOutputEntityId(form.scheduleStreamRefIds) ?? [],
-          },
-        });
-
-        return redirect(
-          `/app/workspace/calendar/schedule/export?${url.searchParams}`,
-        );
-      }
-
       case "archive": {
         await apiClient.schedule.scheduleExportArchive({
           ref_id: id,
@@ -186,6 +206,15 @@ export default function ScheduleExportViewOne() {
 
   const inputsEnabled =
     navigation.state === "idle" && !loaderData.scheduleExport.archived;
+  const rowAction = `/app/workspace/calendar/schedule/export/${loaderData.scheduleExport.ref_id}`;
+  const streams = useInlineRow({
+    action: rowAction,
+    row: "streams",
+    saved: loaderData.scheduleExport.schedule_stream_ref_ids as Array<string>,
+    toFields: (value: Array<string>) => ({
+      scheduleStreamRefIds: value.join(","),
+    }),
+  });
   const externalCalendarUrl = `${serviceProperties.webUiUrl}${PUBLIC_SCHEDULE_EXPORT_PATH}/${loaderData.scheduleExport.external_id}`;
 
   async function copyExternalCalendarUrl() {
@@ -206,43 +235,23 @@ export default function ScheduleExportViewOne() {
       returnLocation={`/app/workspace/calendar/schedule/export?${query}`}
     >
       <GlobalError actionResult={actionData} />
-      <SectionCard
-        id="schedule-export-properties"
-        title="Properties"
-        actions={
-          <SectionActions
-            id="schedule-export-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
+      <SectionCard id="schedule-export-properties" title="Properties">
         <Stack
           direction={isBigScreen ? "row" : "column"}
           spacing={1.25}
           useFlexGap
         >
-          <FormControl fullWidth={!isBigScreen} sx={{ flexGrow: 1 }}>
-            <InputLabel htmlFor="name-input" id="name">
-              Name
-            </InputLabel>
-            <OutlinedInput
-              id="name-input"
+          <Box sx={{ flexGrow: 1 }}>
+            <InlineTextRow
+              action={rowAction}
+              row="name"
+              field="name"
               label="Name"
-              name="name"
-              readOnly={!inputsEnabled}
-              disabled={!inputsEnabled}
-              defaultValue={loaderData.scheduleExport.name}
+              saved={loaderData.scheduleExport.name}
+              inputsEnabled={inputsEnabled}
+              validate={needsText("An export needs a name")}
             />
-            <FieldError actionResult={actionData} fieldName="/name" />
-          </FormControl>
+          </Box>
 
           <FormControl fullWidth={!isBigScreen} sx={{ minWidth: 0 }}>
             <TagsEditor
@@ -258,21 +267,18 @@ export default function ScheduleExportViewOne() {
           </FormControl>
         </Stack>
 
-        <FormControl fullWidth>
-          <InputLabel id="scheduleStreamRefIds">Calendar Streams</InputLabel>
-          <ScheduleStreamMultiSelect
-            labelId="scheduleStreamRefIds"
-            label="Calendar Streams"
-            name="scheduleStreamRefIds"
-            readOnly={!inputsEnabled}
-            allScheduleStreams={loaderData.allScheduleStreams}
-            defaultValue={loaderData.scheduleExport.schedule_stream_ref_ids}
-          />
-          <FieldError
-            actionResult={actionData}
-            fieldName="/schedule_stream_ref_ids"
-          />
-        </FormControl>
+        <InlineRowField id="streams" label="Calendar Streams" row={streams}>
+          <FormControl fullWidth>
+            <ScheduleStreamMultiSelect
+              labelId="inline-row-streams-label"
+              name="scheduleStreamRefIds"
+              readOnly={!inputsEnabled}
+              allScheduleStreams={loaderData.allScheduleStreams}
+              defaultValue={streams.value}
+              onChange={(refIds) => streams.commit(refIds)}
+            />
+          </FormControl>
+        </InlineRowField>
 
         <FormControl fullWidth>
           <InputLabel

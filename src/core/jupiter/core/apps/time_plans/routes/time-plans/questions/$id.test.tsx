@@ -7,6 +7,7 @@ import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { expectPost } from "#/core/testing/route-cases";
 import * as page from "#/core/apps/time_plans/routes/time-plans/questions/$id";
 import { renderRoute } from "#/core/testing/render";
+import { recordPosts } from "#/core/testing/route-page";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -37,28 +38,32 @@ describe("the time plan question page", () => {
     });
   });
 
-  it("renames the question", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "update", name: "What went badly?" },
-      calls: "timePlans.timePlanQuestionUpdate",
-      with: {
-        ref_id: "q",
-        name: { should_change: true, value: "What went badly?" },
-      },
-      to: PATH,
+  it("saves the name row alone, and stays", async () => {
+    apiClient.timePlans.timePlanQuestionUpdate.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(
+        PATH,
+        { intent: "row", row: "name", name: "What went badly?" },
+        PARAMS,
+      ),
+    );
+
+    expect(apiClient.timePlans.timePlanQuestionUpdate).toHaveBeenCalledWith({
+      ref_id: "q",
+      name: { should_change: true, value: "What went badly?" },
     });
+    expect(result).toEqual({ theType: "no-error-no-data" });
   });
 
-  it("shows what the WebAPI refused", async () => {
+  it("says what the WebAPI refused about a row", async () => {
     apiClient.timePlans.timePlanQuestionUpdate.mockRejectedValue(
       makeApiError(422, validationErrorBody("name", "Name is too long")),
     );
 
     expect(
       await page.action(
-        actionArgs(PATH, { intent: "update", name: "x" }, PARAMS),
+        actionArgs(PATH, { intent: "row", row: "name", name: "x" }, PARAMS),
       ),
     ).toMatchObject({ theType: "some-error-no-data" });
   });
@@ -98,14 +103,40 @@ const QUESTION = {
 };
 
 function show(question: object = {}) {
-  return renderRoute(page, {
+  const posts = recordPosts();
+  const rendered = renderRoute(page, {
     path: PATH,
     pattern: "/app/workspace/apps/time-plans/questions/:id",
     loaderData: { timePlanQuestion: { ...QUESTION, ...question } },
+    action: posts.action,
   });
+  return { ...rendered, posts };
 }
 
 describe("the page", () => {
+  it("saves the name as a row", async () => {
+    const { user, posts } = show();
+
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "Best hour?{Enter}");
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({ intent: "row", row: "name", name: "Best hour?" });
+  });
+
+  it("posts no empty name", async () => {
+    const { user, posts } = show();
+
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "{Enter}");
+
+    expect(await screen.findByText(/A question needs a name/u)).toBeTruthy();
+    expect(posts.all).toHaveLength(0);
+  });
+
   it("shows the question, to rename it", async () => {
     show();
 
@@ -113,7 +144,8 @@ describe("the page", () => {
       "What went well?",
     );
     expect(screen.getByText("Weekly")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Update" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     expect(screen.getByRole("link", { name: "Close" })).toHaveAttribute(
       "href",
       "/app/workspace/apps/time-plans/questions",

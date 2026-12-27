@@ -46,15 +46,18 @@ describe("the tag page", () => {
     });
   });
 
-  it("renames the tag and stays on it", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "update", name: "home" },
-      calls: "tags.tagUpdate",
-      with: { ref_id: "1", name: { should_change: true, value: "home" } },
-      to: PATH,
+  it("saves the name row alone, and stays", async () => {
+    apiClient.tags.tagUpdate.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", row: "name", name: "work" }, PARAMS),
+    );
+
+    expect(apiClient.tags.tagUpdate).toHaveBeenCalledWith({
+      ref_id: "1",
+      name: { should_change: true, value: "work" },
     });
+    expect(result).toEqual({ theType: "no-error-no-data" });
   });
 
   it("archives the tag and goes back to the list", async () => {
@@ -85,14 +88,14 @@ describe("the tag page", () => {
     ).rejects.toMatchObject({ status: 400 });
   });
 
-  it("shows what the WebAPI refused", async () => {
+  it("says what the WebAPI refused about a row", async () => {
     apiClient.tags.tagUpdate.mockRejectedValue(
       makeApiError(422, validationErrorBody("name", "Taken")),
     );
 
     expect(
       await page.action(
-        actionArgs(PATH, { intent: "update", name: "home" }, PARAMS),
+        actionArgs(PATH, { intent: "row", row: "name", name: "home" }, PARAMS),
       ),
     ).toMatchObject({ theType: "some-error-no-data" });
   });
@@ -110,17 +113,30 @@ describe("the tag page, shown", () => {
     return { posts, ...rendered };
   }
 
-  it("renames the tag", async () => {
+  it("saves the name as a row, with no Save", async () => {
     const { posts, user } = showTag();
 
-    const name = await screen.findByDisplayValue("home");
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    expect(name).toHaveValue("home");
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
     await user.clear(name);
-    await user.type(name, "house");
-    await user.click(screen.getByRole("button", { name: "Update" }));
+    await user.type(name, "house{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toEqual({ intent: "update", name: "house" });
+      .toEqual({ intent: "row", row: "name", name: "house" });
+  });
+
+  it("posts no name that is empty", async () => {
+    const { posts, user } = showTag();
+
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "{Enter}");
+
+    expect(await screen.findByText(/A tag needs a name/u)).toBeTruthy();
+    expect(posts.all).toHaveLength(0);
   });
 
   it.each([

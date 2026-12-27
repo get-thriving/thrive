@@ -24,6 +24,7 @@ import {
   Stack,
 } from "@mui/material";
 import { useMemo, useRef } from "react";
+import type { ReactElement } from "react";
 
 import { aDateToDate } from "#/core/common/adate";
 import { DifficultySelect } from "#/core/common/component/difficulty-select";
@@ -71,6 +72,10 @@ const TYPING_SAVE_AFTER_MS = 600;
 interface TodoTaskInlineEditorProps {
   /** The todo's own page, whose action takes the rows. */
   action: string;
+  /** The section's title, where the page shows more than this. */
+  title?: string;
+  /** The section's own actions, such as a link to the entity's page. */
+  actions?: ReactElement;
   topLevelInfo: TopLevelInfo;
   lifePlan: LifePlan | null;
   allAspects: AspectSummary[];
@@ -207,7 +212,12 @@ export function TodoTaskInlineEditor(props: TodoTaskInlineEditorProps) {
 
   return (
     <>
-      <StrataSection id="todo-properties-section" fixed title="Properties">
+      <StrataSection
+        id="todo-properties-section"
+        fixed
+        title={props.title ?? "Properties"}
+        actions={props.actions}
+      >
         <Stack spacing={1.5} useFlexGap>
           <InlineRowField id="name" label="Name" row={name}>
             <Stack direction="row" spacing={1} useFlexGap>

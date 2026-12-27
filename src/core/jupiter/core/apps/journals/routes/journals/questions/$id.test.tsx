@@ -1,9 +1,9 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { makeApiError } from "#/core/testing/api-error";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
-import { loaderArgs } from "#/core/testing/route-args";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { expectPost } from "#/core/testing/route-cases";
@@ -37,18 +37,33 @@ describe("the journal question page", () => {
     });
   });
 
-  it("renames the question", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "update", name: "What went badly?" },
-      calls: "journals.journalQuestionUpdate",
-      with: {
-        ref_id: "q1",
-        name: { should_change: true, value: "What went badly?" },
-      },
-      to: PATH,
+  it("saves the name row alone, and stays", async () => {
+    apiClient.journals.journalQuestionUpdate.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(
+        PATH,
+        { intent: "row", row: "name", name: "What went badly?" },
+        PARAMS,
+      ),
+    );
+
+    expect(apiClient.journals.journalQuestionUpdate).toHaveBeenCalledWith({
+      ref_id: "q1",
+      name: { should_change: true, value: "What went badly?" },
     });
+    expect(result).toEqual({ theType: "no-error-no-data" });
+  });
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.journals.journalQuestionUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("name", "Name is too long")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "name", name: "x" }, PARAMS),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it.each([
@@ -93,23 +108,35 @@ describe("the journal question page, shown", () => {
     return { ...rendered, posts };
   }
 
-  it("renames the question", async () => {
+  it("saves the name as a row, with no Save", async () => {
     const { user, posts } = show();
 
-    const name = await screen.findByLabelText("Name");
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     await user.clear(name);
-    await user.type(name, "Best hour?");
-    await user.click(screen.getByRole("button", { name: "Update" }));
+    await user.type(name, "Best hour?{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({ intent: "update", name: "Best hour?" });
+      .toEqual({ intent: "row", row: "name", name: "Best hour?" });
+  });
+
+  it("posts no empty name", async () => {
+    const { user, posts } = show();
+
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "{Enter}");
+
+    expect(await screen.findByText(/A question needs a name/u)).toBeTruthy();
+    expect(posts.all).toHaveLength(0);
   });
 
   it("changes nothing of an archived question", async () => {
     show(true);
 
-    expect(await screen.findByLabelText("Name")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   itExplainsLoadErrors(page, {

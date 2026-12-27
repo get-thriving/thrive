@@ -75,25 +75,52 @@ describe("the schedule export page", () => {
   });
 
   it.each([
-    ["s1,s2", ["s1", "s2"]],
-    ["", []],
-  ])(
-    "saves the export with streams %j and goes back to the list",
-    async (streams, ids) => {
-      await expectPost(page.action, {
-        path: PATH,
-        params: PARAMS,
-        form: { intent: "update", name: "Work", scheduleStreamRefIds: streams },
-        calls: "schedule.scheduleExportUpdate",
-        with: {
-          ref_id: "x",
-          name: { should_change: true, value: "Work" },
-          schedule_stream_ref_ids: { should_change: true, value: ids },
-        },
-        to: LIST,
-      });
-    },
-  );
+    [
+      { row: "name", name: "Work" },
+      {
+        name: { should_change: true, value: "Work" },
+        schedule_stream_ref_ids: { should_change: false },
+      },
+    ],
+    [
+      { row: "streams", scheduleStreamRefIds: "s1,s2" },
+      {
+        name: { should_change: false },
+        schedule_stream_ref_ids: { should_change: true, value: ["s1", "s2"] },
+      },
+    ],
+    [
+      { row: "streams", scheduleStreamRefIds: "" },
+      {
+        name: { should_change: false },
+        schedule_stream_ref_ids: { should_change: true, value: [] },
+      },
+    ],
+  ])("saves the row %o alone, and stays", async (row, changes) => {
+    apiClient.schedule.scheduleExportUpdate.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", ...row }, PARAMS),
+    );
+
+    expect(apiClient.schedule.scheduleExportUpdate).toHaveBeenCalledWith({
+      ref_id: "x",
+      ...changes,
+    });
+    expect(result).toEqual({ theType: "no-error-no-data" });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.schedule.scheduleExportUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("name", "Too long")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "name", name: "Work" }, PARAMS),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
+  });
 
   it("adds a note and stays on the export", async () => {
     await expectPost(page.action, {
@@ -153,19 +180,42 @@ describe("the schedule export page, shown", () => {
     return { posts, ...rendered };
   }
 
-  it("edits the export, and saves it", async () => {
+  it("saves the export's name as a row, with no Save", async () => {
     const { posts, user } = show();
 
-    expect(await screen.findByDisplayValue("Work calendar")).toBeEnabled();
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    expect(name).toHaveValue("Work calendar");
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    await user.clear(name);
+    await user.type(name, "Office{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update",
-        name: "Work calendar",
-        scheduleStreamRefIds: "1,2",
-      });
+      .toEqual({ intent: "row", row: "name", name: "Office" });
+  });
+
+  it("saves the streams picked as their row", async () => {
+    const { posts, user } = show();
+
+    await user.click(
+      await screen.findByRole("combobox", { name: "Calendar Streams" }),
+    );
+    await user.click(screen.getByRole("option", { name: "Work" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({ intent: "row", row: "streams", scheduleStreamRefIds: "1" });
+  });
+
+  it("holds a name that is not there", async () => {
+    const { posts, user } = show();
+
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "{Enter}");
+
+    expect(await screen.findByText(/An export needs a name/u)).toBeTruthy();
+    expect(posts.all).toHaveLength(0);
   });
 
   it("gives the link to read the export from, and copies it", async () => {
@@ -214,7 +264,7 @@ describe("the schedule export page, shown", () => {
   it("only shows an archived export", async () => {
     show({ scheduleExport: anExport("x", { archived: true }) });
 
-    expect(await screen.findByDisplayValue("Work calendar")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   itExplainsLoadErrors(page, {

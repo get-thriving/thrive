@@ -11,7 +11,7 @@ import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-import { ChorePropertiesEditor } from "@jupiter/core/apps/chores/component/properties-editor";
+import { ChoreInlineEditor } from "@jupiter/core/apps/chores/component/inline-editor";
 import { handleLoaderApiError } from "@jupiter/core/infra/errors.server";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
@@ -101,16 +101,16 @@ export default function PublishedChore() {
       entityNotEditable={true}
       disabled={true}
     >
-      <ChorePropertiesEditor
-        title="Properties"
-        showLinkToChore={false}
-        showGen={false}
+      <ChoreInlineEditor
+        // Read only: nothing posts its rows.
+        action=""
         topLevelInfo={topLevelInfo}
         lifePlan={null}
         allAspects={allAspects}
         allChapters={allChapters}
         allGoals={allGoals}
         allMilestones={[]}
+        allStacks={[]}
         allTags={loaderData.tags}
         tags={loaderData.tags}
         allContacts={loaderData.contacts}

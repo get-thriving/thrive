@@ -7,7 +7,7 @@ import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-bound
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-import { TodoTaskPropertiesEditor } from "@jupiter/core/apps/todo/components/properties-editor";
+import { TodoTaskInlineEditor } from "@jupiter/core/apps/todo/components/inline-editor";
 import { handleLoaderApiError } from "@jupiter/core/infra/errors.server";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
@@ -74,8 +74,9 @@ export default function PublishedTodoTask() {
       entityNotEditable={true}
       disabled={true}
     >
-      <TodoTaskPropertiesEditor
-        title="Properties"
+      <TodoTaskInlineEditor
+        // Read only: nothing posts its rows.
+        action=""
         topLevelInfo={topLevelInfo}
         lifePlan={null}
         allAspects={[loaderData.aspect]}

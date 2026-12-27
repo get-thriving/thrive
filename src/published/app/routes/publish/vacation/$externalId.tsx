@@ -10,7 +10,10 @@ import { handleLoaderApiError } from "@jupiter/core/infra/errors.server";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
 
-import { buildPublishedPageMeta, metaDescriptorsForPublishedPage } from "~/rendering/published-meta";
+import {
+  buildPublishedPageMeta,
+  metaDescriptorsForPublishedPage,
+} from "~/rendering/published-meta";
 import { PublishedNote } from "~/rendering/published-note";
 
 const ParamsSchema = z.object({

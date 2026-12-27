@@ -68,19 +68,45 @@ describe("the schedule stream page", () => {
     });
   });
 
-  it("saves the stream and goes back to the list", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "update", name: "Gym", color: ScheduleStreamColor.RED },
-      calls: "schedule.scheduleStreamUpdate",
-      with: {
-        ref_id: "s",
+  it.each([
+    [
+      { row: "name", name: "Gym" },
+      {
         name: { should_change: true, value: "Gym" },
+        color: { should_change: false },
+      },
+    ],
+    [
+      { row: "color", color: ScheduleStreamColor.RED },
+      {
+        name: { should_change: false },
         color: { should_change: true, value: ScheduleStreamColor.RED },
       },
-      to: LIST,
+    ],
+  ])("saves the row %o alone, and stays", async (row, changes) => {
+    apiClient.schedule.scheduleStreamUpdate.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", ...row }, PARAMS),
+    );
+
+    expect(apiClient.schedule.scheduleStreamUpdate).toHaveBeenCalledWith({
+      ref_id: "s",
+      ...changes,
     });
+    expect(result).toEqual({ theType: "no-error-no-data" });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.schedule.scheduleStreamUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("name", "Too long")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "name", name: "Gym" }, PARAMS),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it("adds a note and stays on the stream", async () => {
@@ -171,20 +197,43 @@ describe("the schedule stream page, shown", () => {
     return { posts, ...rendered };
   }
 
-  it("edits one's own stream, and saves it", async () => {
+  it("saves the name of one's own stream as a row, with no Save", async () => {
     const { posts, user } = show();
 
-    expect(await screen.findByDisplayValue("Personal")).toBeEnabled();
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    expect(name).toHaveValue("Personal");
+    expect(name).toBeEnabled();
     expect(screen.getByRole("button", { name: "Sync" })).toBeDisabled();
     expect(screen.queryByDisplayValue(/calendar.example/u)).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    await user.clear(name);
+    await user.type(name, "Gym{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update",
-        name: "Personal",
-      });
+      .toEqual({ intent: "row", row: "name", name: "Gym" });
+  });
+
+  it("saves the color picked as its row", async () => {
+    const { posts, user } = show();
+
+    await user.click(await screen.findByRole("combobox", { name: "Color" }));
+    await user.click(screen.getByRole("option", { name: "Red" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({ intent: "row", row: "color", color: ScheduleStreamColor.RED });
+  });
+
+  it("holds a name that is not there", async () => {
+    const { posts, user } = show();
+
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "{Enter}");
+
+    expect(await screen.findByText(/A stream needs a name/u)).toBeTruthy();
+    expect(posts.all).toHaveLength(0);
   });
 
   it("syncs a stream read from an outside calendar, which it names", async () => {
@@ -193,7 +242,7 @@ describe("the schedule stream page, shown", () => {
     expect(
       await screen.findByDisplayValue("https://calendar.example/work.ics"),
     ).toBeTruthy();
-    expect(screen.getByDisplayValue("Office")).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Name" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Sync" }));
 
     await expect.poll(() => posts.last()).toMatchObject({ intent: "sync" });
@@ -234,7 +283,7 @@ describe("the schedule stream page, shown", () => {
   ])("only shows %s", async (_, data) => {
     show(data);
 
-    expect(await screen.findByDisplayValue("Personal")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   itExplainsLoadErrors(page, {

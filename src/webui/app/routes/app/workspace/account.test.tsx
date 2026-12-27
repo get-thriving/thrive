@@ -68,17 +68,41 @@ describe("the account page's loader", () => {
 });
 
 describe("the account page's action", () => {
-  it("saves the name and the time zone", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      form: { intent: "update", name: "Ada", timezone: "Europe/Bucharest" },
-      calls: "users.userUpdate",
-      with: {
+  it.each([
+    [
+      { row: "name", name: "Ada" },
+      {
         name: { should_change: true, value: "Ada" },
+        timezone: KEEP,
+      },
+    ],
+    [
+      { row: "timezone", timezone: "Europe/Bucharest" },
+      {
+        name: KEEP,
         timezone: { should_change: true, value: "Europe/Bucharest" },
       },
+    ],
+  ])("saves the row %o alone, and loads the app again", async (row, with_) => {
+    await expectPost(page.action, {
+      path: PATH,
+      form: { intent: "row", ...row },
+      calls: "users.userUpdate",
+      with: with_,
       to: RELOAD,
     });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.users.userUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("name", "Too long")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "name", name: "x" }),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it.each([
@@ -94,21 +118,35 @@ describe("the account page's action", () => {
     });
   });
 
-  it("changes how the app looks and reloads the whole page", async () => {
+  it("saves the colours as their row, and reloads the whole page", async () => {
     await expectPost(page.action, {
       path: PATH,
       form: {
-        intent: "update-appearance",
+        intent: "row",
+        row: "color-scheme",
         colorScheme: ColorScheme.DARK,
-        useExpandedRail: "on",
       },
       calls: "users.webUiSettingsUpdate",
       with: {
         color_scheme: { should_change: true, value: ColorScheme.DARK },
-        use_expanded_rail: { should_change: true, value: true },
+        use_expanded_rail: KEEP,
         key_bindings: KEEP,
       },
       to: PATH,
+    });
+  });
+
+  it("saves the expanded sidebar as its row, and loads the app again", async () => {
+    await expectPost(page.action, {
+      path: PATH,
+      form: { intent: "row", row: "expanded-rail", useExpandedRail: "true" },
+      calls: "users.webUiSettingsUpdate",
+      with: {
+        color_scheme: KEEP,
+        use_expanded_rail: { should_change: true, value: true },
+        key_bindings: KEEP,
+      },
+      to: RELOAD,
     });
   });
 
@@ -335,26 +373,88 @@ describe("the account page, shown", () => {
     oauth.props = { disabled: false };
   });
 
-  it("saves the user's name", async () => {
+  it("saves the user's name as a row, with no Save", async () => {
     const { posts, user } = show();
 
     expect(await screen.findByLabelText("Your Email Address")).toBeDisabled();
-    const name = screen.getByLabelText("Your Name");
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    const name = screen.getByRole("textbox", { name: "Your Name" });
     await user.clear(name);
-    await user.type(name, "Ann");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[0]);
+    await user.type(name, "Ann{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update",
-        name: "Ann",
+      .toEqual({ intent: "row", row: "name", name: "Ann" });
+  });
+
+  it("posts no empty name", async () => {
+    const { posts, user } = show();
+
+    const name = await screen.findByRole("textbox", { name: "Your Name" });
+    await user.clear(name);
+    await user.type(name, "{Enter}");
+
+    expect(await screen.findByText(/You need a name/u)).toBeTruthy();
+    expect(posts.all).toHaveLength(0);
+  });
+
+  it("saves the time zone as its row", async () => {
+    const { posts, user } = show();
+
+    const timezone = await screen.findByRole("combobox", {
+      name: "Your Timezone",
+    });
+    await user.clear(timezone);
+    await user.type(timezone, "Europe/Bucha");
+    await user.click(
+      await screen.findByRole("option", { name: "Europe/Bucharest" }),
+    );
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({
+        intent: "row",
+        row: "timezone",
+        timezone: "Europe/Bucharest",
+      });
+  });
+
+  it("saves the colours as their row", async () => {
+    const { posts, user } = show();
+
+    await user.click(
+      await screen.findByRole("combobox", { name: /Color scheme/u }),
+    );
+    await user.click(await screen.findByRole("option", { name: "Dark" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({
+        intent: "row",
+        row: "color-scheme",
+        colorScheme: ColorScheme.DARK,
+      });
+  });
+
+  it("saves the expanded sidebar as its row", async () => {
+    const { posts, user } = show();
+
+    await user.click(
+      await screen.findByRole("switch", { name: "Expanded sidebar" }),
+    );
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({
+        intent: "row",
+        row: "expanded-rail",
+        useExpandedRail: "true",
       });
   });
 
   it("offers to take the picture off only when there is one", async () => {
     show();
-    await screen.findByLabelText("Your Name");
+    await screen.findByRole("textbox", { name: "Your Name" });
     expect(screen.queryByRole("button", { name: "Remove picture" })).toBeNull();
   });
 
@@ -373,7 +473,7 @@ describe("the account page, shown", () => {
   it("keeps the one way to sign in, and changes its password", async () => {
     show();
 
-    await screen.findByLabelText("Your Name");
+    await screen.findByRole("textbox", { name: "Your Name" });
     const local = method("Email and password");
     expect(local.getByRole("button", { name: "Unlink" })).toBeDisabled();
     expect(
@@ -388,7 +488,7 @@ describe("the account page, shown", () => {
       linked: [UserAuthMethod.LOCAL, UserAuthMethod.GOOGLE],
     });
 
-    await screen.findByLabelText("Your Name");
+    await screen.findByRole("textbox", { name: "Your Name" });
     expect(
       method("Apple").getByRole("link", { name: "Link" }).getAttribute("href"),
     ).toBe("/app/lifecycle/link/apple/prepare");
@@ -400,7 +500,7 @@ describe("the account page, shown", () => {
   it("links a password to an account without one", async () => {
     show({ providers: true, linked: [UserAuthMethod.GOOGLE] });
 
-    await screen.findByLabelText("Your Name");
+    await screen.findByRole("textbox", { name: "Your Name" });
     expect(
       method("Email and password")
         .getByRole("link", { name: "Link" })
@@ -421,7 +521,7 @@ describe("the account page, shown", () => {
     oauth.props = { disabled: true };
     show({ providers: true });
 
-    await screen.findByLabelText("Your Name");
+    await screen.findByRole("textbox", { name: "Your Name" });
     expect(method("Google").queryByRole("link", { name: "Link" })).toBeNull();
     expect(method("Google").queryByRole("button", { name: "Link" })).toBeNull();
   });
@@ -445,7 +545,7 @@ describe("the account page, shown", () => {
       };
       const { natively, user } = show({ providers: true });
 
-      await screen.findByLabelText("Your Name");
+      await screen.findByRole("textbox", { name: "Your Name" });
       await user.click(method(name).getByRole("button", { name: "Link" }));
 
       await expect.poll(() => natively.last()).toEqual(sent);
@@ -464,7 +564,7 @@ describe("the account page, shown", () => {
     };
     const { natively, user } = show({ providers: true });
 
-    await screen.findByLabelText("Your Name");
+    await screen.findByRole("textbox", { name: "Your Name" });
     const link = method("Google").getByRole("button", { name: "Link" });
     expect(method("Apple").queryByRole("button", { name: "Link" })).toBeNull();
     await user.click(link);

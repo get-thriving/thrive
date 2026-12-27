@@ -1,5 +1,4 @@
 import { WorkspaceFeature } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -11,7 +10,12 @@ import { z } from "zod";
 import { parseForm } from "zodix";
 import { WorkspaceFeatureFlagsEditor } from "@jupiter/core/workspaces/component/feature-flags-editor";
 import { makeTrunkErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
+import { GlobalError } from "@jupiter/core/infra/component/errors";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
+import {
+  InlineTextRow,
+  needsText,
+} from "@jupiter/core/infra/component/inline-text-row";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { StrataSection } from "@jupiter/core/infra/component/strata-section";
 import {
@@ -26,11 +30,11 @@ import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate"
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
+// The one row of the inline editor (ADR 0029). The feature flags keep their
+// button: changing them loads the whole app again.
+const RowFormSchema = z.object({ row: z.literal("name"), name: z.string() });
+
 const UpdateFormSchema = z.discriminatedUnion("intent", [
-  z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-  }),
   z.object({
     intent: z.literal("change-feature-flags"),
     // A form posts a field once for one value and not at all for none.
@@ -58,9 +62,24 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // The name shows nowhere else, so the row stays on the page.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.workspaces.workspaceUpdate({
+        name: { should_change: true, value: row.name },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
-  // We do a hard redirect for all actions here, because changing these
+  // We do a hard redirect for the other actions here, because changing these
   // vary basic properties of the properties, most assuredly will
   // modify topLevelInfo which will need to invalidate all the
   // routes. Since there's some caching over there, we take this
@@ -68,17 +87,6 @@ export async function action({ request }: ActionFunctionArgs) {
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.workspaces.workspaceUpdate({
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-        });
-
-        return redirectDocument(`/app/workspace/settings`);
-      }
-
       case "change-feature-flags": {
         await apiClient.workspaces.workspaceChangeFeatureFlags({
           feature_flags: form.featureFlags,
@@ -113,40 +121,16 @@ export default function Settings() {
       key="settings"
       returnLocation="/app/workspace"
     >
-      <StrataSection
-        id="general-section"
-        fixed
-        title="General"
-        actions={
-          <SectionActions
-            id="general-actions"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
-        <GlobalError intent="update" actionResult={actionData} />
-        <FormControl fullWidth>
-          <InputLabel htmlFor="name-input" id="name">
-            Name
-          </InputLabel>
-          <OutlinedInput
-            id="name-input"
-            label="Name"
-            name="name"
-            readOnly={!inputsEnabled}
-            disabled={!inputsEnabled}
-            defaultValue={loaderData.workspace.name}
-          />
-          <FieldError actionResult={actionData} fieldName="/name" />
-        </FormControl>
+      <StrataSection id="general-section" fixed title="General">
+        <InlineTextRow
+          action="/app/workspace/settings"
+          row="name"
+          field="name"
+          label="Name"
+          saved={loaderData.workspace.name}
+          inputsEnabled={inputsEnabled}
+          validate={needsText("A workspace needs a name")}
+        />
       </StrataSection>
 
       <StrataSection

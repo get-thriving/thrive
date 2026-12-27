@@ -100,25 +100,44 @@ describe("the schedule event page's loader", () => {
 });
 
 describe("the schedule event page's action", () => {
-  it("saves the event and goes back to the calendar", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: {
-        intent: "update",
-        name: "Holiday",
-        startDate: "2026-06-15",
-        durationDays: "3",
-      },
-      calls: "schedule.scheduleEventFullDaysUpdate",
-      with: {
-        ref_id: "e",
+  it.each([
+    [
+      { row: "name", name: "Holiday" },
+      {
         name: { should_change: true, value: "Holiday" },
+        start_date: { should_change: false },
+        duration_days: { should_change: false },
+      },
+    ],
+    [
+      { row: "start-date", startDate: "2026-06-15" },
+      {
+        name: { should_change: false },
         start_date: { should_change: true, value: "2026-06-15" },
+        duration_days: { should_change: false },
+      },
+    ],
+    [
+      { row: "duration", durationDays: "3" },
+      {
+        name: { should_change: false },
+        start_date: { should_change: false },
         duration_days: { should_change: true, value: 3 },
       },
-      to: CALENDAR,
-    });
+    ],
+  ])("saves the row %o alone, and stays", async (row, changes) => {
+    apiClient.schedule.scheduleEventFullDaysUpdate.mockResolvedValue(
+      {} as never,
+    );
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", ...row }, PARAMS),
+    );
+
+    expect(apiClient.schedule.scheduleEventFullDaysUpdate).toHaveBeenCalledWith(
+      { ref_id: "e", ...changes },
+    );
+    expect(result).toEqual({ theType: "no-error-no-data" });
   });
 
   it("moves the event to another stream and stays on it", async () => {
@@ -185,21 +204,16 @@ describe("the schedule event page's action", () => {
     },
   );
 
-  it("shows what the WebAPI refused", async () => {
+  it("says what the WebAPI refused about a row", async () => {
     apiClient.schedule.scheduleEventFullDaysUpdate.mockRejectedValue(
-      makeApiError(422, validationErrorBody("name", "Too long")),
+      makeApiError(422, validationErrorBody("duration_days", "Too long")),
     );
 
     expect(
       await page.action(
         actionArgs(
           PATH,
-          {
-            intent: "update",
-            name: "Holiday",
-            startDate: "2026-06-15",
-            durationDays: "3",
-          },
+          { intent: "row", row: "duration", durationDays: "300" },
           PARAMS,
         ),
       ),
@@ -237,19 +251,43 @@ describe("the schedule event page, shown", () => {
     return { posts, ...rendered };
   }
 
-  it("edits one's own event, and saves it", async () => {
+  it("saves the name of one's own event as a row, with no Save", async () => {
     const { posts, user } = show();
 
-    expect(await screen.findByDisplayValue("Conference")).toBeEnabled();
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    expect(name).toBeEnabled();
     await untilSettled();
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    await user.clear(name);
+    await user.type(name, "Holiday{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update",
-        name: "Conference",
-      });
+      .toEqual({ intent: "row", row: "name", name: "Holiday" });
+  });
+
+  it("saves a length picked as its row", async () => {
+    const { posts, user } = show();
+
+    await screen.findByRole("textbox", { name: "Name" });
+    await untilSettled();
+    await user.click(screen.getByRole("button", { name: "3d" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({ intent: "row", row: "duration", durationDays: "3" });
+  });
+
+  it("holds a name that is not there", async () => {
+    const { posts, user } = show();
+
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    await untilSettled();
+    await user.clear(name);
+    await user.type(name, "{Enter}");
+
+    expect(await screen.findByText(/An event needs a name/u)).toBeTruthy();
+    expect(posts.all).toHaveLength(0);
   });
 
   it("adds a note when there is none", async () => {
@@ -284,7 +322,7 @@ describe("the schedule event page, shown", () => {
   ])("only shows %s", async (_, data) => {
     show(data);
 
-    expect(await screen.findByDisplayValue("Conference")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   it("does not let one rename an event from an outside calendar", async () => {
@@ -294,7 +332,7 @@ describe("the schedule event page, shown", () => {
       }),
     });
 
-    expect(await screen.findByDisplayValue("Conference")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   itExplainsLoadErrors(page, {

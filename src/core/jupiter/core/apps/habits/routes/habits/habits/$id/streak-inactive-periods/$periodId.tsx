@@ -1,4 +1,5 @@
-import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
+import type { HabitStreakInactivePeriod } from "@jupiter/webapi-client";
+import { OutlinedInput, Stack } from "@mui/material";
 import type {
   ActionFunctionArgs,
   ShouldRevalidateFunction,
@@ -11,21 +12,19 @@ import {
   useRouteLoaderData,
   useSearchParams,
 } from "react-router";
-import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 
 import type { loader as habitLoader } from "#/core/apps/habits/routes/habits/habits/$id";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "#/core/infra/component/errors";
+import { GlobalError } from "#/core/infra/component/errors";
+import { InlineRowField } from "#/core/infra/component/inline-row";
+import { needsText } from "#/core/infra/component/inline-text-row";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
+import { noErrorNoData } from "#/core/infra/action-result";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { StrataSection } from "#/core/infra/component/strata-section";
-import {
-  ActionSingle,
-  SectionActions,
-} from "#/core/infra/component/section-actions";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import { handleActionApiError } from "#/core/infra/errors.server";
 import { accessStatusAllowsWriterOrAbove } from "#/core/common/sub/access/access-level";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
@@ -38,13 +37,24 @@ const ParamsSchema = z.object({
   periodId: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// Each row of the inline editor (ADR 0029). The WebAPI takes the whole
+// period, so a row sends what the page has of the rest with its own fields.
+const RowFormSchema = z.discriminatedUnion("row", [
   z.object({
-    intent: z.literal("update"),
+    row: z.literal("name"),
     name: z.string(),
     startDate: z.string(),
     endDate: z.string(),
   }),
+  z.object({
+    row: z.literal("dates"),
+    name: z.string(),
+    startDate: z.string(),
+    endDate: z.string(),
+  }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("archive"),
   }),
@@ -61,20 +71,28 @@ export const handle = {
 export async function action({ request, url, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id: habitId, periodId } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again with the habit.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.habits.habitStreakInactivePeriodUpdate({
+        ref_id: periodId,
+        name: row.name,
+        start_date: row.startDate,
+        end_date: row.endDate,
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.habits.habitStreakInactivePeriodUpdate({
-          ref_id: periodId,
-          name: form.name,
-          start_date: form.startDate,
-          end_date: form.endDate,
-        });
-        return redirect(habitLocation(habitId, url.search));
-      }
-
       case "archive": {
         await apiClient.habits.habitStreakInactivePeriodArchive({
           ref_id: periodId,
@@ -100,7 +118,6 @@ export const shouldRevalidate: ShouldRevalidateFunction =
 export default function StreakInactivePeriodView() {
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
-  const topLevelInfo = useContext(TopLevelInfoContext);
   const { id: habitId, periodId } = useParams();
   const [query] = useSearchParams();
   const habit = useRouteLoaderData<typeof habitLoader>(
@@ -149,76 +166,127 @@ export default function StreakInactivePeriodView() {
       returnLocation={habitLocation(habitId!, query.toString())}
     >
       <GlobalError actionResult={actionData} />
-      <StrataSection
-        fixed
-        id="streak-inactive-period-properties"
-        title="Inactive Period"
-        actions={
-          <SectionActions
-            id="streak-inactive-period-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
-        <FormControl fullWidth>
-          <InputLabel htmlFor="inactive-name">Name</InputLabel>
-          <OutlinedInput
-            id="inactive-name"
-            name="name"
-            label="Name"
-            required
-            readOnly={!inputsEnabled}
-            disabled={!inputsEnabled}
-            defaultValue={period.name}
-          />
-          <FieldError actionResult={actionData} fieldName="/name" />
-        </FormControl>
+      <StreakInactivePeriodProperties
+        action={`/app/workspace/apps/habits/habits/${habitId}/streak-inactive-periods/${period.ref_id}`}
+        period={period}
+        inputsEnabled={inputsEnabled}
+      />
+    </EntityPanel>
+  );
+}
 
-        <FormControl fullWidth>
-          <InputLabel htmlFor="inactive-start-date" shrink>
-            Start
-          </InputLabel>
+export interface InactivePeriodDatesValue {
+  startDate: string;
+  endDate: string;
+}
+
+/** Why dates would be refused, before they are sent: as the WebAPI checks. */
+export function inactivePeriodDatesProblem(
+  value: InactivePeriodDatesValue,
+): string | null {
+  if (value.startDate === "" || value.endDate === "") {
+    return "An inactive period needs a start and an end";
+  }
+  if (value.startDate > value.endDate) {
+    return "The start is after the end";
+  }
+  return null;
+}
+
+const nameProblem = needsText("An inactive period needs a name");
+
+/**
+ * The period's properties, edited in place (ADR 0029): its name is a row, and
+ * its start and end another, as the WebAPI checks them together.
+ */
+function StreakInactivePeriodProperties(props: {
+  action: string;
+  period: HabitStreakInactivePeriod;
+  inputsEnabled: boolean;
+}) {
+  const { period } = props;
+  const name = useInlineRow({
+    action: props.action,
+    row: "name",
+    saved: period.name as string,
+    toFields: (value: string) => ({
+      name: value,
+      startDate: period.start_date,
+      endDate: period.end_date,
+    }),
+    validate: nameProblem,
+  });
+  const dates = useInlineRow({
+    action: props.action,
+    row: "dates",
+    saved: {
+      startDate: period.start_date,
+      endDate: period.end_date,
+    } as InactivePeriodDatesValue,
+    toFields: (value: InactivePeriodDatesValue) => ({
+      name: period.name,
+      startDate: value.startDate,
+      endDate: value.endDate,
+    }),
+    validate: inactivePeriodDatesProblem,
+  });
+
+  return (
+    <StrataSection
+      fixed
+      id="streak-inactive-period-properties"
+      title="Inactive Period"
+    >
+      <InlineRowField id="name" label="Name" row={name}>
+        <OutlinedInput
+          id="inactive-name"
+          name="name"
+          inputProps={{ "aria-label": "Name" }}
+          fullWidth
+          disabled={!props.inputsEnabled}
+          value={name.value}
+          onChange={(e) => name.edit(e.target.value)}
+          onBlur={() => name.commit()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              name.commit();
+            }
+          }}
+        />
+      </InlineRowField>
+
+      <InlineRowField id="dates" label="Dates" row={dates}>
+        <Stack spacing={1}>
           <OutlinedInput
             id="inactive-start-date"
             name="startDate"
-            label="Start"
             type="date"
-            notched
-            required
-            readOnly={!inputsEnabled}
-            disabled={!inputsEnabled}
-            defaultValue={period.start_date}
+            fullWidth
+            inputProps={{ "aria-label": "Start" }}
+            readOnly={!props.inputsEnabled}
+            disabled={!props.inputsEnabled}
+            value={dates.value.startDate}
+            onChange={(e) =>
+              dates.commit({ ...dates.value, startDate: e.target.value })
+            }
           />
-          <FieldError actionResult={actionData} fieldName="/start_date" />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <InputLabel htmlFor="inactive-end-date" shrink>
-            End
-          </InputLabel>
           <OutlinedInput
             id="inactive-end-date"
             name="endDate"
-            label="End"
             type="date"
-            notched
-            required
-            readOnly={!inputsEnabled}
-            disabled={!inputsEnabled}
-            defaultValue={period.end_date}
+            fullWidth
+            inputProps={{ "aria-label": "End" }}
+            readOnly={!props.inputsEnabled}
+            disabled={!props.inputsEnabled}
+            value={dates.value.endDate}
+            onChange={(e) =>
+              dates.commit({ ...dates.value, endDate: e.target.value })
+            }
           />
-          <FieldError actionResult={actionData} fieldName="/end_date" />
-        </FormControl>
-      </StrataSection>
-    </EntityPanel>
+        </Stack>
+      </InlineRowField>
+    </StrataSection>
   );
 }
 

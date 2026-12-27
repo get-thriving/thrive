@@ -11,7 +11,7 @@ import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-import { HabitStackPropertiesEditor } from "@jupiter/core/apps/habits/component/stack-properties-editor";
+import { HabitStackInlineEditor } from "@jupiter/core/apps/habits/component/stack-inline-editor";
 import { PeriodTag } from "@jupiter/core/common/component/period-tag";
 import { sortHabitsNaturally } from "@jupiter/core/apps/habits/root";
 import { handleLoaderApiError } from "@jupiter/core/infra/errors.server";
@@ -84,8 +84,9 @@ export default function PublishedHabitStack() {
       entityNotEditable={true}
       disabled={true}
     >
-      <HabitStackPropertiesEditor
-        title="Properties"
+      <HabitStackInlineEditor
+        // Read only: nothing posts its rows.
+        action=""
         topLevelInfo={topLevelInfo}
         lifePlan={null}
         allAspects={allAspects}

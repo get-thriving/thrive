@@ -101,7 +101,7 @@ describe("the published page of a todo task, shown", () => {
     entityType: NamedEntityTag.TODO_TASK,
     loaderData: {
       todoTask: aTodoTask("1"),
-      inboxTask: anInboxTask("2"),
+      inboxTask: anInboxTask("2", { name: "Todo 1" as never }),
       note: null,
       aspect: anAspect("1", "Life", null, []),
       chapter: null,

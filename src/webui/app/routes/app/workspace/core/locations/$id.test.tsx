@@ -47,47 +47,77 @@ describe("the location page", () => {
     });
   });
 
-  it("changes the location and stays on it", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: {
-        intent: "update",
-        name: " Cafe ",
-        isKey: "on",
-        addressLine: "1 Main St",
-        country: " ",
-        latitude: "44.43",
-        longitude: "26.1",
-      },
-      calls: "locations.locationUpdate",
-      with: {
-        ref_id: "1",
-        name: { should_change: true, value: "Cafe" },
-        is_key: { should_change: true, value: true },
-        address_line: { should_change: true, value: "1 Main St" },
-        country: { should_change: true, value: null },
+  const NO_CHANGE = { should_change: false };
+  const NOTHING = {
+    name: NO_CHANGE,
+    is_key: NO_CHANGE,
+    address_line: NO_CHANGE,
+    country: NO_CHANGE,
+    gps: NO_CHANGE,
+  };
+
+  it.each([
+    [
+      { row: "name", name: " Cafe " },
+      { name: { should_change: true, value: "Cafe" } },
+    ],
+    [
+      { row: "key", isKey: "true" },
+      { is_key: { should_change: true, value: true } },
+    ],
+    [
+      { row: "key", isKey: "false" },
+      { is_key: { should_change: true, value: false } },
+    ],
+    [
+      { row: "address", addressLine: "1 Main St" },
+      { address_line: { should_change: true, value: "1 Main St" } },
+    ],
+    [
+      { row: "country", country: " " },
+      { country: { should_change: true, value: null } },
+    ],
+    [
+      { row: "gps", latitude: "44.43", longitude: "26.1" },
+      {
         gps: {
           should_change: true,
           value: { latitude: 44.43, longitude: 26.1 },
         },
       },
-      to: PATH,
+    ],
+    [
+      { row: "gps", latitude: "", longitude: " " },
+      { gps: { should_change: true, value: null } },
+    ],
+  ])("saves the row %o alone, and stays", async (row, changes) => {
+    apiClient.locations.locationUpdate.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", ...row }, PARAMS),
+    );
+
+    expect(apiClient.locations.locationUpdate).toHaveBeenCalledWith({
+      ref_id: "1",
+      ...NOTHING,
+      ...changes,
     });
+    expect(result).toEqual({ theType: "no-error-no-data" });
   });
 
-  it("takes the position off when both fields are blank", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "update", name: "Cafe", latitude: "", longitude: " " },
-      calls: "locations.locationUpdate",
-      with: expect.objectContaining({
-        is_key: { should_change: true, value: false },
-        gps: { should_change: true, value: null },
-      }),
-      to: PATH,
+  it("asks for the longitude too", async () => {
+    expect(
+      await page.action(
+        actionArgs(
+          PATH,
+          { intent: "row", row: "gps", latitude: "44.4", longitude: "" },
+          PARAMS,
+        ),
+      ),
+    ).toMatchObject({
+      fieldErrors: { "/gps/longitude": expect.any(String) },
     });
+    expect(apiClient.locations.locationUpdate).not.toHaveBeenCalled();
   });
 
   it("archives the location and goes back to the list", async () => {
@@ -112,13 +142,15 @@ describe("the location page", () => {
     });
   });
 
-  it("shows what the WebAPI refused", async () => {
+  it("says what the WebAPI refused about a row", async () => {
     apiClient.locations.locationUpdate.mockRejectedValue(
       makeApiError(422, validationErrorBody("name", "Needed")),
     );
 
     expect(
-      await page.action(actionArgs(PATH, { intent: "update" }, PARAMS)),
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "name", name: "" }, PARAMS),
+      ),
     ).toMatchObject({ theType: "some-error-no-data" });
   });
 });
@@ -147,26 +179,67 @@ describe("the location page, shown", () => {
     return { posts, ...rendered };
   }
 
-  it("shows the location, and saves what is changed", async () => {
+  it("shows the location, and saves its name as a row, with no Save", async () => {
     const { posts, user } = showLocation();
 
-    const name = await screen.findByDisplayValue("Home");
-    expect(screen.getByDisplayValue("1 Main St")).toBeTruthy();
-    expect(screen.getByDisplayValue("44.4")).toBeTruthy();
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    expect(name).toHaveValue("Home");
+    expect(screen.getByRole("textbox", { name: "Address" })).toHaveValue(
+      "1 Main St",
+    );
+    expect(screen.getByRole("spinbutton", { name: "Latitude" })).toHaveValue(
+      44.4,
+    );
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
     await user.clear(name);
-    await user.type(name, "House");
-    await user.click(screen.getByRole("button", { name: "Update" }));
+    await user.type(name, "House{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update",
-        name: "House",
-        addressLine: "1 Main St",
-        country: "RO",
+      .toEqual({ intent: "row", row: "name", name: "House" });
+  });
+
+  it("saves the key as its row", async () => {
+    const { posts, user } = showLocation();
+
+    await user.click(await screen.findByRole("button", { name: "Key" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({ intent: "row", row: "key", isKey: "true" });
+  });
+
+  it("saves the latitude and the longitude together", async () => {
+    const { posts, user } = showLocation();
+
+    const longitude = await screen.findByRole("spinbutton", {
+      name: "Longitude",
+    });
+    await user.clear(longitude);
+    await user.type(longitude, "27{Enter}");
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({
+        intent: "row",
+        row: "gps",
         latitude: "44.4",
-        longitude: "26.1",
+        longitude: "27",
       });
+  });
+
+  it("holds a latitude without a longitude", async () => {
+    const { posts, user } = showLocation();
+
+    const longitude = await screen.findByRole("spinbutton", {
+      name: "Longitude",
+    });
+    await user.clear(longitude);
+    await user.type(longitude, "{Enter}");
+
+    expect(await screen.findByText(/Give the longitude too/u)).toBeTruthy();
+    expect(posts.all).toHaveLength(0);
   });
 
   it("leaves blank what is not known, and says when it was found again", async () => {
@@ -178,8 +251,10 @@ describe("the location page, shown", () => {
     });
 
     expect(await screen.findByText(/already existed/u)).toBeTruthy();
-    expect(screen.getByLabelText("Address")).toHaveValue("");
-    expect(screen.getByLabelText("Latitude")).toHaveValue(null);
+    expect(screen.getByRole("textbox", { name: "Address" })).toHaveValue("");
+    expect(screen.getByRole("spinbutton", { name: "Latitude" })).toHaveValue(
+      null,
+    );
   });
 
   it.each([
@@ -193,20 +268,6 @@ describe("the location page, shown", () => {
     await user.click(await screen.findByRole("button", { name: /Yes/u }));
 
     await expect.poll(() => posts.last()).toMatchObject({ intent });
-  });
-
-  it("asks for the longitude too", async () => {
-    expect(
-      await page.action(
-        actionArgs(
-          PATH,
-          { intent: "update", name: "Home", latitude: "44.4", longitude: "" },
-          PARAMS,
-        ),
-      ),
-    ).toMatchObject({
-      fieldErrors: { "/gps/longitude": expect.any(String) },
-    });
   });
 
   itExplainsLoadErrors(page, {

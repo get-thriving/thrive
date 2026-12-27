@@ -73,6 +73,8 @@ const TYPING_SAVE_AFTER_MS = 600;
 interface BigPlanInlineEditorProps {
   /** The big plan's own page, whose action takes the rows. */
   action: string;
+  /** The section's title, where the page shows more than this. */
+  title?: string;
   topLevelInfo: TopLevelInfo;
   lifePlan: LifePlan | null;
   allAspects: AspectSummary[];
@@ -229,7 +231,7 @@ export function BigPlanInlineEditor(props: BigPlanInlineEditorProps) {
       <StrataSection
         id="big-plan-properties-section"
         fixed
-        title="Properties"
+        title={props.title ?? "Properties"}
         actions={props.actions}
       >
         <Stack spacing={1.5} useFlexGap>

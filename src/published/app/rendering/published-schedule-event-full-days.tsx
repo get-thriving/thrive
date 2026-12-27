@@ -30,6 +30,7 @@ export function PublishedScheduleEventFullDaysView({
   return (
     <>
       <ScheduleEventFullDaysEditor
+        action=""
         scheduleEventFullDays={scheduleEventFullDays}
         timeEventFullDaysBlock={timeEventFullDaysBlock}
         allScheduleStreams={[scheduleStream]}

@@ -1,7 +1,8 @@
 import { ScheduleStreamColor } from "@jupiter/webapi-client";
 import { FormControl, InputLabel } from "@mui/material";
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
 
 import { ScheduleStreamColorInput } from "#/core/apps/schedule/component/color-input";
 import { renderWithProviders } from "#/core/testing/render";
@@ -36,6 +37,35 @@ describe("ScheduleStreamColorInput", () => {
       Object.values(ScheduleStreamColor).length,
     );
     await user.click(screen.getByRole("option", { name: "Purple" }));
+    expect(value()).toBe(ScheduleStreamColor.PURPLE);
+  });
+
+  it("is controlled when it says where a color picked goes", async () => {
+    const picked = vi.fn();
+    function Controlled() {
+      const [color, setColor] = useState(ScheduleStreamColor.GREEN);
+      return (
+        <FormControl>
+          <InputLabel id="color">Color</InputLabel>
+          <ScheduleStreamColorInput
+            labelId="color"
+            name="color"
+            readOnly={false}
+            value={color}
+            onChange={(value) => {
+              picked(value);
+              setColor(value);
+            }}
+          />
+        </FormControl>
+      );
+    }
+    const { user } = renderWithProviders(<Controlled />);
+
+    await user.click(await screen.findByRole("combobox", { name: "Color" }));
+    await user.click(screen.getByRole("option", { name: "Purple" }));
+
+    expect(picked).toHaveBeenCalledWith(ScheduleStreamColor.PURPLE);
     expect(value()).toBe(ScheduleStreamColor.PURPLE);
   });
 

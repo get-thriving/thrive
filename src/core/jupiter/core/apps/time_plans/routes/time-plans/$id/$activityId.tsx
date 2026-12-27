@@ -40,7 +40,7 @@ import { useContext, useMemo, useState } from "react";
 import { z } from "zod";
 import { parseParams } from "zodix";
 
-import { TodoTaskPropertiesEditor } from "#/core/apps/todo/components/properties-editor";
+import { TodoTaskInlineEditor } from "#/core/apps/todo/components/inline-editor";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import {
   sortInboxTaskTimeEventsNaturally,
@@ -51,11 +51,11 @@ import {
   sortInboxTasksNaturally,
   type InboxTaskParent,
 } from "#/core/common/sub/inbox_tasks/root";
-import { BigPlanPropertiesEditor } from "#/core/apps/big_plans/component/properties-editor";
-import { HabitPropertiesEditor } from "#/core/apps/habits/component/properties-editor";
-import { HabitStackPropertiesEditor } from "#/core/apps/habits/component/stack-properties-editor";
+import { BigPlanInlineEditor } from "#/core/apps/big_plans/component/inline-editor";
+import { HabitInlineEditor } from "#/core/apps/habits/component/inline-editor";
+import { HabitStackInlineEditor } from "#/core/apps/habits/component/stack-inline-editor";
 import { sortHabitsNaturally } from "#/core/apps/habits/root";
-import { ChoreStackPropertiesEditor } from "#/core/apps/chores/component/stack-properties-editor";
+import { ChoreStackInlineEditor } from "#/core/apps/chores/component/stack-inline-editor";
 import { sortChoresNaturally } from "#/core/apps/chores/root";
 import { PeriodTag } from "#/core/common/component/period-tag";
 import { EntityNameComponent } from "#/core/common/component/entity-name";
@@ -67,8 +67,9 @@ import {
   choreActivitiesForStackMembers,
   habitActivitiesForStackMembers,
 } from "#/core/apps/time_plans/sub/activity/habit-chore-group";
-import { ChorePropertiesEditor } from "#/core/apps/chores/component/properties-editor";
-import { InboxTaskPropertiesEditor } from "#/core/common/sub/inbox_tasks/component/properties-editor";
+import { ChoreInlineEditor } from "#/core/apps/chores/component/inline-editor";
+import { InboxTaskInlineEditor } from "#/core/common/sub/inbox_tasks/component/inline-editor";
+import { EntityPageLink } from "#/core/infra/component/entity-page-link";
 import { InboxTaskStack } from "#/core/common/sub/inbox_tasks/component/stack";
 import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
 import { withTimePlanView } from "#/core/apps/time_plans/view-mode";
@@ -95,34 +96,6 @@ import {
   updateTimePlanActivityArgsFromForm,
 } from "#/core/apps/time_plans/store/mutations/update-activity";
 import {
-  UPDATE_INBOX_TASK,
-  updateInboxTaskArgsFromForm,
-} from "#/core/apps/time_plans/store/mutations/update-inbox-task";
-import {
-  UPDATE_TODO_TASK,
-  updateTodoTaskArgsFromForm,
-} from "#/core/apps/time_plans/store/mutations/update-todo-task";
-import {
-  UPDATE_BIG_PLAN,
-  updateBigPlanArgsFromForm,
-} from "#/core/apps/time_plans/store/mutations/update-big-plan";
-import {
-  UPDATE_HABIT,
-  updateHabitArgsFromForm,
-} from "#/core/apps/time_plans/store/mutations/update-habit";
-import {
-  UPDATE_HABIT_STACK,
-  updateHabitStackArgsFromForm,
-} from "#/core/apps/time_plans/store/mutations/update-habit-stack";
-import {
-  UPDATE_CHORE,
-  updateChoreArgsFromForm,
-} from "#/core/apps/time_plans/store/mutations/update-chore";
-import {
-  UPDATE_CHORE_STACK,
-  updateChoreStackArgsFromForm,
-} from "#/core/apps/time_plans/store/mutations/update-chore-stack";
-import {
   ARCHIVE_TIME_PLAN_ACTIVITY,
   REMOVE_TIME_PLAN_ACTIVITY,
 } from "#/core/apps/time_plans/store/mutations/archive-activity";
@@ -137,16 +110,7 @@ import {
   updateTimeEventArgsFromForm,
 } from "#/core/apps/time_plans/store/mutations/time-event";
 import { UPDATE_INBOX_TASK_STATUS } from "#/core/apps/time_plans/store/mutations/update-inbox-task-status";
-import {
-  choreEditChangesGeneration,
-  habitEditChangesGeneration,
-} from "#/core/apps/time_plans/store/regen";
 import { useRegen } from "#/core/apps/time_plans/store/regen-offer";
-import { BIG_PLAN_STATUS_INTENTS } from "#/core/apps/big_plans/intents";
-import {
-  INBOX_TASK_DELAY_INTENTS,
-  INBOX_TASK_STATUS_INTENTS,
-} from "#/core/common/sub/inbox_tasks/intents";
 import type { IntentHandler } from "#/core/infra/component/intent-interceptor";
 import {
   latestEntities,
@@ -381,16 +345,9 @@ export default function TimePlanActivity() {
   const { run: runUpdateActivity } = useTimePlanMutation(
     UPDATE_TIME_PLAN_ACTIVITY,
   );
-  const { run: runUpdateInboxTask } = useTimePlanMutation(UPDATE_INBOX_TASK);
-  const { run: runUpdateTodoTask } = useTimePlanMutation(UPDATE_TODO_TASK);
-  const { run: runUpdateBigPlan } = useTimePlanMutation(UPDATE_BIG_PLAN);
-  const { runForResult: runUpdateHabit } = useTimePlanMutation(UPDATE_HABIT);
-  const { run: runUpdateHabitStack } = useTimePlanMutation(UPDATE_HABIT_STACK);
-  const { runForResult: runUpdateChore } = useTimePlanMutation(UPDATE_CHORE);
   // Regen reloads the view. Saving a habit or chore in a way that changes what
   // it generates offers one, since its current tasks keep the old settings.
-  const { regen, offerRegen } = useRegen();
-  const { run: runUpdateChoreStack } = useTimePlanMutation(UPDATE_CHORE_STACK);
+  const { regen } = useRegen();
   const { run: runArchiveActivity } = useTimePlanMutation(
     ARCHIVE_TIME_PLAN_ACTIVITY,
   );
@@ -444,12 +401,8 @@ export default function TimePlanActivity() {
     loaderData.targetChore,
     NamedEntityTag.CHORE,
   );
-  const targetInboxTask = loaderData.targetInboxTask;
-  const targetTodoTask = loaderData.targetTodoTask;
-  const targetTodoInboxTask = loaderData.targetTodoTaskInfo?.inbox_task ?? null;
   const targetHabit = loaderData.targetHabit;
   const targetChore = loaderData.targetChore;
-  const hasTargetBigPlan = Boolean(loaderData.targetBigPlan);
   const activityTarget = loaderData.timePlanActivity.target;
   const intentHandlers = useMemo(() => {
     const timePlanLocation = withTimePlanView(
@@ -464,120 +417,17 @@ export default function TimePlanActivity() {
         navigate(timePlanLocation);
       },
     };
-    if (targetInboxTask) {
-      for (const intent of [
-        ...INBOX_TASK_STATUS_INTENTS,
-        ...INBOX_TASK_DELAY_INTENTS,
-      ]) {
-        handlers[`target-inbox-task-${intent}`] = (formData) => {
-          runUpdateInboxTask(
-            updateInboxTaskArgsFromForm(
-              intent,
-              formData,
-              targetInboxTask,
-              topLevelInfo.today,
-              new Date().toISOString(),
-              "targetInboxTask",
-            ),
-          );
-          navigate(timePlanLocation);
-        };
-      }
-    }
-    if (targetTodoTask && targetTodoInboxTask) {
-      for (const intent of [
-        ...INBOX_TASK_STATUS_INTENTS,
-        ...INBOX_TASK_DELAY_INTENTS,
-      ]) {
-        handlers[`target-todo-task-${intent}`] = (formData) => {
-          runUpdateTodoTask(
-            updateTodoTaskArgsFromForm(
-              intent,
-              formData,
-              { todoTask: targetTodoTask, inboxTask: targetTodoInboxTask },
-              topLevelInfo.today,
-              new Date().toISOString(),
-              "targetTodoTask",
-            ),
-          );
-          navigate(timePlanLocation);
-        };
-      }
-    }
-    if (hasTargetBigPlan) {
-      for (const intent of BIG_PLAN_STATUS_INTENTS) {
-        handlers[`target-big-plan-${intent}`] = (formData) => {
-          runUpdateBigPlan(
-            updateBigPlanArgsFromForm(
-              intent,
-              formData,
-              new Date().toISOString(),
-              "targetBigPlan",
-            ),
-          );
-          navigate(timePlanLocation);
-        };
-      }
-    }
     const modifiedTime = () => new Date().toISOString();
     if (targetHabit) {
-      handlers["target-habit-update"] = (formData) => {
-        const args = updateHabitArgsFromForm(
-          formData,
-          modifiedTime(),
-          "targetHabit",
-        );
-        const changesGeneration = habitEditChangesGeneration(targetHabit, args);
-        void runUpdateHabit(args).then((result) => {
-          if (result !== null && changesGeneration) {
-            offerRegen("habit", args.refId, args.name);
-          }
-        });
-        navigate(timePlanLocation);
-      };
       handlers["target-habit-gen"] = () => {
         void regen("habit", targetHabit.ref_id);
       };
     }
-    handlers["target-habit-stack-update"] = (formData) => {
-      runUpdateHabitStack(
-        updateHabitStackArgsFromForm(
-          formData,
-          modifiedTime(),
-          "targetHabitStack",
-        ),
-      );
-      navigate(timePlanLocation);
-    };
     if (targetChore) {
-      handlers["target-chore-update"] = (formData) => {
-        const args = updateChoreArgsFromForm(
-          formData,
-          modifiedTime(),
-          "targetChore",
-        );
-        const changesGeneration = choreEditChangesGeneration(targetChore, args);
-        void runUpdateChore(args).then((result) => {
-          if (result !== null && changesGeneration) {
-            offerRegen("chore", args.refId, args.name);
-          }
-        });
-        navigate(timePlanLocation);
-      };
       handlers["target-chore-gen"] = () => {
         void regen("chore", targetChore.ref_id);
       };
     }
-    handlers["target-chore-stack-update"] = (formData) => {
-      runUpdateChoreStack(
-        updateChoreStackArgsFromForm(
-          formData,
-          modifiedTime(),
-          "targetChoreStack",
-        ),
-      );
-      navigate(timePlanLocation);
-    };
     handlers["archive"] = () => {
       runArchiveActivity({
         refId: activityId as string,
@@ -628,32 +478,19 @@ export default function TimePlanActivity() {
     return handlers;
   }, [
     runUpdateActivity,
-    runUpdateInboxTask,
-    runUpdateTodoTask,
-    runUpdateBigPlan,
-    runUpdateHabit,
-    runUpdateHabitStack,
-    runUpdateChore,
-    runUpdateChoreStack,
     runArchiveActivity,
     runRemoveActivity,
     runUpdateTimeEvent,
     runArchiveTimeEvent,
     runCreateNote,
     regen,
-    offerRegen,
     activityTarget,
     navigate,
     id,
     activityId,
     timePlanView,
-    targetInboxTask,
-    targetTodoTask,
-    targetTodoInboxTask,
     targetHabit,
     targetChore,
-    hasTargetBigPlan,
-    topLevelInfo.today,
   ]);
   // Every intent is a local edit or a regen, which report their errors in a
   // snackbar; the panel has no action of its own.
@@ -894,18 +731,23 @@ export default function TimePlanActivity() {
 
       {loaderData.targetInboxTask && loaderData.targetInboxTaskInfo && (
         <>
-          <InboxTaskPropertiesEditor
+          <InboxTaskInlineEditor
+            // Its rows save on its own page (ADR 0029); the time plan loads again.
+            action={`/app/workspace/core/inbox-tasks/${loaderData.targetInboxTask.ref_id}`}
+            actions={
+              <EntityPageLink
+                id="target-inbox-task"
+                text="Inbox Task"
+                link={`/app/workspace/core/inbox-tasks/${loaderData.targetInboxTask.ref_id}`}
+              />
+            }
             title="Inbox Task"
-            showLinkToInboxTask
-            intentPrefix="target-inbox-task"
-            namePrefix="targetInboxTask"
             topLevelInfo={topLevelInfo}
             inputsEnabled={
               inputsEnabled && !loaderData.targetInboxTask.archived
             }
             inboxTask={loaderData.targetInboxTask}
             inboxTaskInfo={loaderData.targetInboxTaskInfo}
-            actionData={actionData}
           />
         </>
       )}
@@ -917,11 +759,17 @@ export default function TimePlanActivity() {
         loaderData.targetBigPlan &&
         loaderData.targetBigPlanInfo && (
           <>
-            <BigPlanPropertiesEditor
+            <BigPlanInlineEditor
+              // Its rows save on its own page (ADR 0029); the time plan loads again.
+              action={`/app/workspace/apps/big-plans/${loaderData.targetBigPlan.ref_id}`}
+              actions={
+                <EntityPageLink
+                  id="target-big-plan"
+                  text="Big Plan"
+                  link={`/app/workspace/apps/big-plans/${loaderData.targetBigPlan.ref_id}`}
+                />
+              }
               title="Big Plan"
-              showLinkToBigPlan
-              intentPrefix="target-big-plan"
-              namePrefix="targetBigPlan"
               topLevelInfo={topLevelInfo}
               lifePlan={loaderData.lifePlan}
               allAspects={loaderData.allAspects ?? []}
@@ -940,7 +788,6 @@ export default function TimePlanActivity() {
               entityOwner={loaderData.targetBigPlanInfo.owner}
               bigPlan={loaderData.targetBigPlan}
               bigPlanInfo={loaderData.targetBigPlanInfo}
-              actionData={actionData}
             />
 
             <TargetNoteSection
@@ -1021,11 +868,17 @@ export default function TimePlanActivity() {
         loaderData.targetTodoTask &&
         loaderData.targetTodoTaskInfo && (
           <>
-            <TodoTaskPropertiesEditor
+            <TodoTaskInlineEditor
+              // Its rows save on its own page (ADR 0029); the time plan loads again.
+              action={`/app/workspace/apps/todos/${loaderData.targetTodoTask.ref_id}`}
+              actions={
+                <EntityPageLink
+                  id="target-todo-task"
+                  text="Todo"
+                  link={`/app/workspace/apps/todos/${loaderData.targetTodoTask.ref_id}`}
+                />
+              }
               title="Todo"
-              showLinkToTodoTask
-              intentPrefix="target-todo-task"
-              namePrefix="targetTodoTask"
               topLevelInfo={topLevelInfo}
               lifePlan={loaderData.lifePlan}
               allAspects={loaderData.allAspects ?? []}
@@ -1046,7 +899,6 @@ export default function TimePlanActivity() {
               entityOwner={loaderData.targetTodoTaskInfo.owner}
               todoTask={loaderData.targetTodoTask}
               inboxTask={loaderData.targetTodoTaskInfo.inbox_task}
-              actionData={actionData}
             />
 
             <TargetNoteSection
@@ -1067,12 +919,27 @@ export default function TimePlanActivity() {
         loaderData.targetHabit &&
         loaderData.targetHabitInfo && (
           <>
-            <HabitPropertiesEditor
+            <HabitInlineEditor
+              // Its rows save on its own page (ADR 0029); the time plan loads again.
+              action={`/app/workspace/apps/habits/habits/${loaderData.targetHabit.ref_id}`}
+              actions={
+                <EntityPageLink
+                  id="target-habit"
+                  text="Habit"
+                  link={`/app/workspace/apps/habits/habits/${loaderData.targetHabit.ref_id}`}
+                  actions={[
+                    ActionSingle({
+                      text: "Gen",
+                      value: "target-habit-gen",
+                      highlight: false,
+                    }),
+                  ]}
+                  inputsEnabled={
+                    inputsEnabled && !loaderData.targetHabit.archived
+                  }
+                />
+              }
               title="Habit"
-              showLinkToHabit
-              showGen
-              intentPrefix="target-habit"
-              namePrefix="targetHabit"
               topLevelInfo={topLevelInfo}
               lifePlan={loaderData.lifePlan}
               allAspects={loaderData.allAspects ?? []}
@@ -1091,7 +958,6 @@ export default function TimePlanActivity() {
               aspect={loaderData.targetHabitInfo.aspect}
               chapter={loaderData.targetHabitInfo.chapter}
               goal={loaderData.targetHabitInfo.goal}
-              actionData={actionData}
             />
 
             <TargetNoteSection
@@ -1160,11 +1026,17 @@ export default function TimePlanActivity() {
         loaderData.targetHabitStack &&
         loaderData.targetHabitStackInfo && (
           <>
-            <HabitStackPropertiesEditor
+            <HabitStackInlineEditor
+              // Its rows save on its own page (ADR 0029); the time plan loads again.
+              action={`/app/workspace/apps/habits/stacks/${loaderData.targetHabitStack.ref_id}`}
+              actions={
+                <EntityPageLink
+                  id="target-habit-stack"
+                  text="Habit Stack"
+                  link={`/app/workspace/apps/habits/stacks/${loaderData.targetHabitStack.ref_id}`}
+                />
+              }
               title="Habit Stack"
-              showLinkToHabitStack
-              intentPrefix="target-habit-stack"
-              namePrefix="targetHabitStack"
               topLevelInfo={topLevelInfo}
               lifePlan={loaderData.lifePlan}
               allAspects={loaderData.allAspects ?? []}
@@ -1186,7 +1058,6 @@ export default function TimePlanActivity() {
               aspect={loaderData.targetHabitStackInfo.aspect}
               chapter={loaderData.targetHabitStackInfo.chapter}
               goal={loaderData.targetHabitStackInfo.goal}
-              actionData={actionData}
             />
 
             <StrataSection
@@ -1254,11 +1125,17 @@ export default function TimePlanActivity() {
         loaderData.targetChoreStack &&
         loaderData.targetChoreStackInfo && (
           <>
-            <ChoreStackPropertiesEditor
+            <ChoreStackInlineEditor
+              // Its rows save on its own page (ADR 0029); the time plan loads again.
+              action={`/app/workspace/apps/chores/stacks/${loaderData.targetChoreStack.ref_id}`}
+              actions={
+                <EntityPageLink
+                  id="target-chore-stack"
+                  text="Chore Stack"
+                  link={`/app/workspace/apps/chores/stacks/${loaderData.targetChoreStack.ref_id}`}
+                />
+              }
               title="Chore Stack"
-              showLinkToChoreStack
-              intentPrefix="target-chore-stack"
-              namePrefix="targetChoreStack"
               topLevelInfo={topLevelInfo}
               lifePlan={loaderData.lifePlan}
               allAspects={loaderData.allAspects ?? []}
@@ -1280,7 +1157,6 @@ export default function TimePlanActivity() {
               aspect={loaderData.targetChoreStackInfo.aspect}
               chapter={loaderData.targetChoreStackInfo.chapter}
               goal={loaderData.targetChoreStackInfo.goal}
-              actionData={actionData}
             />
 
             <StrataSection
@@ -1348,12 +1224,27 @@ export default function TimePlanActivity() {
         loaderData.targetChore &&
         loaderData.targetChoreInfo && (
           <>
-            <ChorePropertiesEditor
+            <ChoreInlineEditor
+              // Its rows save on its own page (ADR 0029); the time plan loads again.
+              action={`/app/workspace/apps/chores/chores/${loaderData.targetChore.ref_id}`}
+              actions={
+                <EntityPageLink
+                  id="target-chore"
+                  text="Chore"
+                  link={`/app/workspace/apps/chores/chores/${loaderData.targetChore.ref_id}`}
+                  actions={[
+                    ActionSingle({
+                      text: "Gen",
+                      value: "target-chore-gen",
+                      highlight: false,
+                    }),
+                  ]}
+                  inputsEnabled={
+                    inputsEnabled && !loaderData.targetChore.archived
+                  }
+                />
+              }
               title="Chore"
-              showLinkToChore
-              showGen
-              intentPrefix="target-chore"
-              namePrefix="targetChore"
               topLevelInfo={topLevelInfo}
               lifePlan={loaderData.lifePlan}
               allAspects={loaderData.allAspects ?? []}
@@ -1372,7 +1263,6 @@ export default function TimePlanActivity() {
               aspect={loaderData.targetChoreInfo.aspect}
               chapter={loaderData.targetChoreInfo.chapter}
               goal={loaderData.targetChoreInfo.goal}
-              actionData={actionData}
             />
 
             <TargetNoteSection

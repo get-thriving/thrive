@@ -124,6 +124,7 @@ from playwright.sync_api import Page, expect
 
 from itests.helpers import (
     click_entity_archive,
+    edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
     get_parsed_from_response,
     open_leaf_publish_panel,
@@ -729,7 +730,6 @@ def test_webui_schedule_stream_acl_reader_can_read_but_not_update_or_archive(
 
     expect(page.locator('input[name="name"]')).to_have_value("Reader ACL Stream")
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='schedule-stream-update']")).to_be_disabled()
     expect_entity_archive_disabled(page, "leaf")
 
 
@@ -748,10 +748,14 @@ def test_webui_schedule_stream_acl_writer_can_read_and_update(
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Writer Update Stream")
 
-    page.locator('input[name="name"]').fill("Updated By Writer")
-    page.locator("button[id='schedule-stream-update']").click()
-
-    page.wait_for_url(re.compile(r"/app/workspace/calendar/schedule/stream(\?|$)"))
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.get_by_role("textbox", name="Name").fill("Updated By Writer"),
+            row.get_by_role("textbox", name="Name").press("Enter"),
+        ),
+    )
 
     page.goto(f"/app/workspace/calendar/schedule/stream/{schedule_stream.ref_id}")
     page.wait_for_selector("#leaf-panel")
@@ -782,7 +786,6 @@ def test_webui_schedule_stream_acl_writer_can_read_and_archive(
     page.wait_for_selector("#leaf-panel")
 
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='schedule-stream-update']")).to_be_disabled()
 
 
 def test_webui_schedule_stream_acl_z_denied_without_grant(
@@ -825,7 +828,6 @@ def test_webui_schedule_event_in_day_acl_reader_can_read_but_not_update_or_archi
 
     expect(page.locator('input[name="name"]')).to_have_value("Reader ACL In Day Event")
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='schedule-event-in-day-update']")).to_be_disabled()
     expect_entity_archive_disabled(page, "leaf")
 
 
@@ -854,10 +856,14 @@ def test_webui_schedule_event_in_day_acl_writer_can_read_and_update(
         "Writer Update In Day Event"
     )
 
-    page.locator('input[name="name"]').fill("Updated By Writer")
-    page.locator("button[id='schedule-event-in-day-update']").click()
-
-    page.wait_for_url(re.compile(r"/app/workspace/calendar(\?|$)"))
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.get_by_role("textbox", name="Name").fill("Updated By Writer"),
+            row.get_by_role("textbox", name="Name").press("Enter"),
+        ),
+    )
 
     page.goto(f"/app/workspace/calendar/schedule/event-in-day/{event.ref_id}")
     page.wait_for_selector("#leaf-panel")
@@ -895,7 +901,6 @@ def test_webui_schedule_event_in_day_acl_writer_can_read_and_archive(
     page.wait_for_selector("#leaf-panel")
 
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='schedule-event-in-day-update']")).to_be_disabled()
 
 
 def test_webui_schedule_event_in_day_acl_z_denied_without_grant(
@@ -949,9 +954,6 @@ def test_webui_schedule_event_full_days_acl_reader_can_read_but_not_update_or_ar
         "Reader ACL Full Days Event"
     )
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(
-        page.locator("button[id='schedule-event-full-days-update']")
-    ).to_be_disabled()
     expect_entity_archive_disabled(page, "leaf")
 
 
@@ -979,10 +981,14 @@ def test_webui_schedule_event_full_days_acl_writer_can_read_and_update(
         "Writer Update Full Days Event"
     )
 
-    page.locator('input[name="name"]').fill("Updated By Writer")
-    page.locator("button[id='schedule-event-full-days-update']").click()
-
-    page.wait_for_url(re.compile(r"/app/workspace/calendar(\?|$)"))
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.get_by_role("textbox", name="Name").fill("Updated By Writer"),
+            row.get_by_role("textbox", name="Name").press("Enter"),
+        ),
+    )
 
     page.goto(f"/app/workspace/calendar/schedule/event-full-days/{event.ref_id}")
     page.wait_for_selector("#leaf-panel")
@@ -1019,9 +1025,6 @@ def test_webui_schedule_event_full_days_acl_writer_can_read_and_archive(
     page.wait_for_selector("#leaf-panel")
 
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(
-        page.locator("button[id='schedule-event-full-days-update']")
-    ).to_be_disabled()
 
 
 def test_webui_schedule_event_full_days_acl_z_denied_without_grant(

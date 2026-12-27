@@ -391,24 +391,33 @@ describe("the time plan activity panel's page", () => {
   });
 
   it.each([
-    ["inboxTask", "Mark Done", `${MUTATIONS}/update-inbox-task`],
-    ["todoTask", "Mark Done", `${MUTATIONS}/update-todo-task`],
-    ["bigPlan", "Save", `${MUTATIONS}/update-big-plan`],
-    ["habit", "Save", `${MUTATIONS}/update-habit`],
-    ["chore", "Save", `${MUTATIONS}/update-chore`],
-    ["habitStack", "Save", `${MUTATIONS}/update-habit-stack`],
-    ["choreStack", "Save", `${MUTATIONS}/update-chore-stack`],
-  ] as Array<[Kind, string, string]>)(
-    "saves the %s it is for with %s",
-    async (kind, button, action) => {
-      const run = answerWith();
+    ["inboxTask", "Inbox Task"],
+    ["bigPlan", "Big Plan"],
+    ["todoTask", "Todo"],
+    ["habit", "Habit"],
+    ["chore", "Chore"],
+    ["habitStack", "Habit Stack"],
+    ["choreStack", "Chore Stack"],
+  ] as Array<[Kind, string]>)(
+    "edits the %s it is for in place, and links to its own page",
+    async (kind, link) => {
       const { user } = showPanel(kind);
 
-      const buttons = await screen.findAllByRole("button", { name: button });
-      await user.click(buttons[button === "Save" ? 1 : 0]);
-
-      expect(await screen.findByText("The plan")).toBeTruthy();
-      await waitFor(() => expect(posts(run)).toEqual([action]));
+      // Its rows save on that page (ADR 0029): the only Save is the
+      // activity's.
+      await screen.findByText("Kind");
+      await waitFor(() =>
+        expect(
+          document.querySelectorAll("[data-inline-row]").length,
+        ).toBeGreaterThan(0),
+      );
+      expect(screen.getAllByRole("button", { name: "Save" })).toHaveLength(1);
+      await user.click(screen.getByRole("button", { name: "Menu" }));
+      expect(
+        await screen.findByRole("menuitem", {
+          name: new RegExp(`^${link}`, "u"),
+        }),
+      ).toBeTruthy();
     },
   );
 
@@ -481,50 +490,6 @@ describe("the time plan activity panel's page", () => {
 
     expect(await screen.findByText("Walk at dawn")).toBeTruthy();
   });
-
-  it.each([
-    ["habit", "Run"],
-    ["chore", "Dishes"],
-  ] as Array<[Kind, string]>)(
-    "offers to regenerate a %s saved with other tasks to make",
-    async (kind, name) => {
-      const run = answerWith({
-        theType: "no-error-some-data",
-        data: {
-          [`updated_${kind}`]: kind === "habit" ? RUN : DISHES,
-        },
-      });
-      const { user } = showPanel(kind);
-
-      await user.click(await screen.findByLabelText("Suspended"));
-      await user.click(await save(1));
-
-      expect(
-        await screen.findByText(new RegExp(`"${name}" was saved`, "u")),
-      ).toBeTruthy();
-      await user.click(screen.getByRole("button", { name: "Regenerate" }));
-      await waitFor(() =>
-        expect(posts(run)).toEqual([
-          `${MUTATIONS}/update-${kind}`,
-          `${MUTATIONS}/regen-${kind}`,
-        ]),
-      );
-    },
-  );
-
-  it.each(["habit", "chore"] as Kind[])(
-    "offers nothing when saving the %s fails",
-    async (kind) => {
-      answerWith({ theType: "some-error-no-data", globalError: "Nope" });
-      const { user } = showPanel(kind);
-
-      await user.click(await screen.findByLabelText("Suspended"));
-      await user.click(await save(1));
-
-      expect(await screen.findByText("Nope")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Regenerate" })).toBeNull();
-    },
-  );
 
   it("makes no note when making it fails", async () => {
     answerWith({ theType: "some-error-no-data", globalError: "Nope" });
@@ -699,7 +664,12 @@ describe("the time plan activity panel's page", () => {
   it("shows what the plan's store holds of the target, over the loader's", async () => {
     showPanel("todoTask", {
       snapshot: {
-        todoTasks: [{ ...REPORT, name: "Write the final report" as never }],
+        inboxTasks: [
+          {
+            ...REPORT_TASK,
+            name: "Write the final report" as never,
+          },
+        ],
       },
     });
 
