@@ -78,7 +78,7 @@ from playwright.sync_api import Page, expect
 
 from itests.helpers import (
     click_entity_archive,
-    fill_after_hydration,
+    edit_inline_row_and_wait_for_save,
     get_parsed_from_response,
 )
 from itests.webui.entities.conftest import AnotherUserAndWorkspace
@@ -492,11 +492,15 @@ def test_webui_life_plan_aspects_update(page: Page, create_aspect) -> None:
     aspect = create_aspect("Aspect Lifecycle Initial")
     page.goto(f"/app/workspace/apps/life-plan/aspects/{aspect.ref_id}")
     page.wait_for_selector("#leaflet-panel")
-    fill_after_hydration(
-        page.locator('#leaflet-panel input[name="name"]'), "Aspect Lifecycle Updated"
+    # The name saves as its row, with no Save to click (ADR 0029).
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator("input").fill("Aspect Lifecycle Updated"),
+            row.locator("input").press("Enter"),
+        ),
     )
-    page.locator("button[id='aspect-update']").click()
-    page.wait_for_load_state("networkidle")
 
     # Leave and come back so the leaflet remounts from loader data, matching
     # the todo update test. Reloading the same leaflet URL can keep the
@@ -564,11 +568,14 @@ def test_webui_life_plan_chapters_update(
     )
     page.goto(f"/app/workspace/apps/life-plan/chapters/{chapter.ref_id}")
     page.wait_for_selector("#leaf-panel")
-    fill_after_hydration(
-        page.locator('input[name="name"]'), "Chapter Lifecycle Updated"
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator("input").fill("Chapter Lifecycle Updated"),
+            row.locator("input").press("Enter"),
+        ),
     )
-    page.locator("#chapter-properties button", has_text="Save").click()
-    page.wait_for_url(f"/app/workspace/apps/life-plan/chapters/{chapter.ref_id}")
 
     expect(page.locator('input[name="name"]')).to_have_value(
         "Chapter Lifecycle Updated"
@@ -627,9 +634,14 @@ def test_webui_life_plan_goals_update(page: Page, create_aspect, create_goal) ->
     goal = create_goal("Goal Lifecycle Initial", aspect_ref_id=aspect.ref_id)
     page.goto(f"/app/workspace/apps/life-plan/goals/{goal.ref_id}")
     page.wait_for_selector("#leaf-panel")
-    fill_after_hydration(page.locator('input[name="name"]'), "Goal Lifecycle Updated")
-    page.locator("#goal-properties button", has_text="Save").click()
-    page.wait_for_load_state("networkidle")
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator("input").fill("Goal Lifecycle Updated"),
+            row.locator("input").press("Enter"),
+        ),
+    )
     page.reload()
     page.wait_for_selector("#leaf-panel")
 
@@ -696,11 +708,14 @@ def test_webui_life_plan_milestones_update(
     )
     page.goto(f"/app/workspace/apps/life-plan/milestones/{milestone.ref_id}")
     page.wait_for_selector("#leaf-panel")
-    fill_after_hydration(
-        page.locator('input[name="name"]'), "Milestone Lifecycle Updated"
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator("input").fill("Milestone Lifecycle Updated"),
+            row.locator("input").press("Enter"),
+        ),
     )
-    page.locator("#milestone-properties button", has_text="Save").click()
-    page.wait_for_url(f"/app/workspace/apps/life-plan/milestones/{milestone.ref_id}")
 
     expect(page.locator('input[name="name"]')).to_have_value(
         "Milestone Lifecycle Updated"

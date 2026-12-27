@@ -142,7 +142,7 @@ def test_webui_big_plan_view_all(page: Page, create_big_plan) -> None:
 
 
 def _pick_dependency(page: Page, name: str) -> None:
-    page.get_by_label("Depends On", exact=True).click()
+    page.get_by_role("combobox", name="Depends On", exact=True).click()
     page.keyboard.type(name)
     page.get_by_role("option").filter(has_text=name).first.click()
     page.keyboard.press("Escape")
@@ -194,7 +194,7 @@ def test_webui_big_plan_cannot_depend_on_itself(page: Page, create_big_plan) -> 
     page.goto(f"/app/workspace/apps/big-plans/{big_plan.ref_id}")
     page.wait_for_selector("#leaf-panel")
 
-    page.get_by_label("Depends On", exact=True).click()
+    page.get_by_role("combobox", name="Depends On", exact=True).click()
     page.keyboard.type("Self Dep Owner")
     expect(page.get_by_role("option").filter(has_text="Self Dep Owner")).to_have_count(
         0

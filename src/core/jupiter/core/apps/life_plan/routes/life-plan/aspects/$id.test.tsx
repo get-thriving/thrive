@@ -1,9 +1,9 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { makeApiError } from "#/core/testing/api-error";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
-import { loaderArgs } from "#/core/testing/route-args";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import {
@@ -58,40 +58,49 @@ describe("the aspect page's loader", () => {
 });
 
 describe("the aspect page's action", () => {
-  it("renames the aspect and moves it under another", async () => {
-    apiClient.lifePlan.aspectLoad.mockResolvedValue({
-      aspect: { ref_id: "5", parent_aspect_ref_id: "1" },
-    } as never);
-
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "update", name: "Health", parentAspectRefId: "2" },
-      calls: "lifePlan.aspectUpdate",
-      with: {
-        ref_id: "5",
+  it.each([
+    [
+      { row: "name", name: "Health" },
+      {
         name: { should_change: true, value: "Health" },
+        parent_aspect_ref_id: { should_change: false },
+      },
+    ],
+    [
+      { row: "parent", parentAspectRefId: "2" },
+      {
+        name: { should_change: false },
         parent_aspect_ref_id: { should_change: true, value: "2" },
       },
-      to: PATH,
+    ],
+  ])("saves the row %o alone, and stays", async (row, changes) => {
+    apiClient.lifePlan.aspectUpdate.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", ...row }, PARAMS),
+    );
+
+    expect(apiClient.lifePlan.aspectUpdate).toHaveBeenCalledWith({
+      ref_id: "5",
+      ...changes,
     });
+    expect(result).toEqual({ theType: "no-error-no-data" });
   });
 
-  it("leaves it where it is when the parent is the same", async () => {
-    apiClient.lifePlan.aspectLoad.mockResolvedValue({
-      aspect: { ref_id: "5", parent_aspect_ref_id: "1" },
-    } as never);
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.lifePlan.aspectUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("parent_aspect_ref_id", "A loop")),
+    );
 
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "update", name: "Health", parentAspectRefId: "1" },
-      calls: "lifePlan.aspectUpdate",
-      with: expect.objectContaining({
-        parent_aspect_ref_id: { should_change: false, value: "1" },
-      }),
-      to: PATH,
-    });
+    expect(
+      await page.action(
+        actionArgs(
+          PATH,
+          { intent: "row", row: "parent", parentAspectRefId: "5" },
+          PARAMS,
+        ),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it("adds a note and stays on the Aspect", async () => {
@@ -152,23 +161,47 @@ describe("the aspect page, shown", () => {
     return { ...rendered, posts };
   }
 
-  it("saves what it shows", async () => {
+  it("saves its name as a row, with no Save", async () => {
     const { user, posts } = show();
 
-    const name = await screen.findByLabelText("Name");
+    const name = await screen.findByRole("textbox", { name: "Name" });
     expect(name).toHaveValue("Health stuff");
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     await user.clear(name);
-    await user.type(name, "Fresh");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.type(name, "Fresh{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update",
-        name: "Fresh",
-        parentAspectRefId: "1",
-        tags: "Focus",
-      });
+      .toEqual({ intent: "row", row: "name", name: "Fresh" });
+  });
+
+  it("holds an empty name", async () => {
+    const { user, posts } = show();
+
+    await user.clear(await screen.findByRole("textbox", { name: "Name" }));
+    await user.keyboard("{Enter}");
+
+    await expect
+      .poll(() =>
+        document
+          .querySelector("[data-inline-row='name']")
+          ?.getAttribute("data-inline-state"),
+      )
+      .toBe("held");
+    expect(posts.all).toHaveLength(0);
+  });
+
+  it("moves it under another aspect, as its row", async () => {
+    const { user, posts } = show();
+
+    await user.click(
+      await screen.findByRole("combobox", { name: "Parent Aspect" }),
+    );
+    await user.click(await screen.findByRole("option", { name: /Work/u }));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({ intent: "row", row: "parent", parentAspectRefId: "3" });
   });
 
   it("offers a note when there is none", async () => {
@@ -195,7 +228,7 @@ describe("the aspect page, shown", () => {
   it("does not change an archived aspect", async () => {
     show({ archived: true });
 
-    expect(await screen.findByLabelText("Name")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   itExplainsLoadErrors(page, {

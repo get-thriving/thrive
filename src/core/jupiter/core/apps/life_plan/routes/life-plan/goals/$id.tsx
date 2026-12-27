@@ -4,20 +4,27 @@ import {
   AspectSummary,
   type Tag,
 } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, OutlinedInput, Stack } from "@mui/material";
+import { Box, FormControl, Stack } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
 import { redirect, useActionData, useNavigation } from "react-router";
-import { useContext, useState } from "react";
+import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 
+import { noErrorNoData } from "#/core/infra/action-result";
+import { InlineRowField } from "#/core/infra/component/inline-row";
+import {
+  InlineTextRow,
+  needsText,
+} from "#/core/infra/component/inline-text-row";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
 import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "#/core/infra/component/errors";
+import { GlobalError } from "#/core/infra/component/errors";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
 import { StrataSection } from "#/core/infra/component/strata-section";
@@ -45,13 +52,17 @@ const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// Each row of the inline editor (ADR 0029).
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("name"), name: z.string() }),
   z.object({
-    intent: z.literal("update"),
-    name: z.string(),
+    row: z.literal("placement"),
     aspect: z.string(),
-    parent_goal: z.string().optional().default(""),
+    parentGoal: z.string().optional().default(""),
   }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("create-note"),
   }),
@@ -104,38 +115,40 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as its list shows it.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.lifePlan.goalUpdate({
+        ref_id: id,
+        name:
+          row.row === "name"
+            ? { should_change: true, value: row.name }
+            : { should_change: false },
+        aspect_ref_id:
+          row.row === "placement"
+            ? { should_change: true, value: row.aspect }
+            : { should_change: false },
+        parent_goal_ref_id:
+          row.row === "placement"
+            ? {
+                should_change: true,
+                value: row.parentGoal === "" ? null : row.parentGoal,
+              }
+            : { should_change: false },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        const current = await apiClient.lifePlan.goalLoad({
-          ref_id: id,
-          allow_archived: true,
-        });
-        const nextParentGoalRefId =
-          form.parent_goal === "" ? null : form.parent_goal;
-
-        await apiClient.lifePlan.goalUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          aspect_ref_id: {
-            should_change: form.aspect !== current.goal.aspect_ref_id,
-            value: form.aspect,
-          },
-          parent_goal_ref_id: {
-            should_change:
-              nextParentGoalRefId !== current.goal.parent_goal_ref_id,
-            value: nextParentGoalRefId,
-          },
-        });
-
-        return redirect(`/app/workspace/apps/life-plan/goals/${id}`);
-      }
-
       case "create-note": {
         await apiClient.notes.noteCreate({
           owner: noteStdOwner(NamedEntityTag.GOAL, id),
@@ -178,13 +191,21 @@ export default function GoalView() {
 
   const inputsEnabled =
     navigation.state === "idle" && !loaderData.goal.archived;
-
-  const [selectedAspectRefId, setSelectedAspectRefId] = useState<string>(
-    loaderData.goal.aspect_ref_id,
-  );
-  const [selectedParentGoalRefId, setSelectedParentGoalRefId] = useState<
-    string | null
-  >(loaderData.goal.parent_goal_ref_id ?? null);
+  const rowAction = `/app/workspace/apps/life-plan/goals/${loaderData.goal.ref_id}`;
+  // A goal's parent is of its aspect: moving it to another clears the
+  // parent, so the two save together.
+  const placement = useInlineRow({
+    action: rowAction,
+    row: "placement",
+    saved: {
+      aspect: loaderData.goal.aspect_ref_id as string,
+      parentGoal: (loaderData.goal.parent_goal_ref_id ?? null) as string | null,
+    },
+    toFields: (value: { aspect: string; parentGoal: string | null }) => ({
+      aspect: value.aspect,
+      parentGoal: value.parentGoal ?? "",
+    }),
+  });
 
   const parentGoalCandidates = loaderData.allGoals.filter(
     (g) => g.ref_id !== loaderData.goal.ref_id,
@@ -205,40 +226,19 @@ export default function GoalView() {
     >
       <GlobalError actionResult={actionData} />
 
-      <StrataSection
-        id="goal-properties-section"
-        fixed
-        title="Properties"
-        actions={
-          <SectionActions
-            id="goal-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
+      <StrataSection id="goal-properties-section" fixed title="Properties">
         <Stack direction={isBigScreen ? "row" : "column"} spacing={1}>
-          <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel htmlFor="name-input" id="name">
-              Name
-            </InputLabel>
-            <OutlinedInput
-              id="name-input"
+          <Box sx={{ flexGrow: 3, minWidth: 0 }}>
+            <InlineTextRow
+              action={rowAction}
+              row="name"
+              field="name"
               label="Name"
-              name="name"
-              readOnly={!inputsEnabled}
-              disabled={!inputsEnabled}
-              defaultValue={loaderData.goal.name}
+              saved={loaderData.goal.name}
+              inputsEnabled={inputsEnabled}
+              validate={needsText("A goal needs a name")}
             />
-            <FieldError actionResult={actionData} fieldName="/name" />
-          </FormControl>
+          </Box>
 
           <FormControl fullWidth sx={{ flexGrow: 2, minWidth: 0 }}>
             <TagsEditor
@@ -253,38 +253,42 @@ export default function GoalView() {
           </FormControl>
         </Stack>
 
-        <FormControl fullWidth>
-          <AspectSelect
-            name="aspect"
-            label="Aspect"
-            inputsEnabled={inputsEnabled}
-            disabled={false}
-            allAspects={loaderData.allAspects}
-            value={selectedAspectRefId}
-            onChange={(newAspectRefId) => {
-              setSelectedAspectRefId(newAspectRefId);
-              setSelectedParentGoalRefId(null);
-            }}
-          />
-          <FieldError actionResult={actionData} fieldName="/aspect_ref_id" />
-        </FormControl>
+        <InlineRowField
+          id="placement"
+          label="Aspect and parent"
+          row={placement}
+        >
+          <Stack spacing={1}>
+            <FormControl fullWidth>
+              <AspectSelect
+                name="aspect"
+                label="Aspect"
+                inputsEnabled={inputsEnabled}
+                disabled={false}
+                allAspects={loaderData.allAspects}
+                value={placement.value.aspect}
+                onChange={(aspect) =>
+                  placement.commit({ aspect, parentGoal: null })
+                }
+              />
+            </FormControl>
 
-        <FormControl fullWidth>
-          <GoalSelect
-            name="parent_goal"
-            label="Parent Goal"
-            inputsEnabled={inputsEnabled}
-            disabled={false}
-            onlyForAspect={selectedAspectRefId}
-            allGoals={parentGoalCandidates}
-            value={selectedParentGoalRefId}
-            onChange={(newValue) => setSelectedParentGoalRefId(newValue)}
-          />
-          <FieldError
-            actionResult={actionData}
-            fieldName="/parent_goal_ref_id"
-          />
-        </FormControl>
+            <FormControl fullWidth>
+              <GoalSelect
+                name="parentGoal"
+                label="Parent Goal"
+                inputsEnabled={inputsEnabled}
+                disabled={false}
+                onlyForAspect={placement.value.aspect}
+                allGoals={parentGoalCandidates}
+                value={placement.value.parentGoal}
+                onChange={(parentGoal) =>
+                  placement.commit({ ...placement.value, parentGoal })
+                }
+              />
+            </FormControl>
+          </Stack>
+        </InlineRowField>
       </StrataSection>
 
       <StrataSection

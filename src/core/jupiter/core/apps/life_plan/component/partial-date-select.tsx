@@ -8,7 +8,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from "@mui/material";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { BirthYearSelect } from "#/core/common/component/birth-year-select";
 import {
@@ -29,6 +29,8 @@ interface PartialDateSelectProps {
   initialDate?: PartialDate | null;
   disabled?: boolean;
   inputsEnabled: boolean;
+  /** Told of the date each time it is changed, not when it first shows. */
+  onChange?: (date: PartialDate) => void;
 }
 
 export function PartialDateSelect(props: PartialDateSelectProps) {
@@ -76,35 +78,41 @@ export function PartialDateSelect(props: PartialDateSelectProps) {
   );
 
   const bigStuff = useBigScreen();
+  const shown = useRef(false);
+  const onChangeRef = useRef(props.onChange);
+  onChangeRef.current = props.onChange;
   const locked = !props.inputsEnabled || props.disabled === true;
 
   useEffect(() => {
-    setPartialDate(
-      partialDateEncode(
-        grossType === "present" || grossType === "start" || grossType === "end"
-          ? {
-              grossType,
-              relativeType: undefined,
-              year: "N/A",
-              month: "N/A",
-              day: "N/A",
-              milestoneRefId: undefined,
-            }
-          : {
-              grossType: grossType,
-              relativeType: relativeType,
-              year:
-                grossType === "absolute"
-                  ? yearAbsolute
-                  : grossType === "relative" && relativeType === "year"
-                    ? yearRelative
-                    : decadeRelative,
-              month,
-              day: month === "N/A" ? "N/A" : day,
-              milestoneRefId,
-            },
-      ),
+    const date = partialDateEncode(
+      grossType === "present" || grossType === "start" || grossType === "end"
+        ? {
+            grossType,
+            relativeType: undefined,
+            year: "N/A",
+            month: "N/A",
+            day: "N/A",
+            milestoneRefId: undefined,
+          }
+        : {
+            grossType: grossType,
+            relativeType: relativeType,
+            year:
+              grossType === "absolute"
+                ? yearAbsolute
+                : grossType === "relative" && relativeType === "year"
+                  ? yearRelative
+                  : decadeRelative,
+            month,
+            day: month === "N/A" ? "N/A" : day,
+            milestoneRefId,
+          },
     );
+    setPartialDate(date);
+    if (shown.current) {
+      onChangeRef.current?.(date);
+    }
+    shown.current = true;
   }, [
     grossType,
     relativeType,

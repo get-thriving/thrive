@@ -1,20 +1,27 @@
 import type { AspectSummary, Tag } from "@jupiter/webapi-client";
 import { NamedEntityTag } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, OutlinedInput, Stack } from "@mui/material";
+import { Box, FormControl, Stack } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
 import { redirect, useActionData, useNavigation } from "react-router";
-import { useContext, useEffect, useState } from "react";
+import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 
+import { noErrorNoData } from "#/core/infra/action-result";
+import { InlineRowField } from "#/core/infra/component/inline-row";
+import {
+  InlineTextRow,
+  needsText,
+} from "#/core/infra/component/inline-text-row";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
 import { isRootAspect } from "#/core/apps/life_plan/sub/aspects/root";
 import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "#/core/infra/component/errors";
+import { GlobalError } from "#/core/infra/component/errors";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { AspectSelect } from "#/core/apps/life_plan/sub/aspects/component/select";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
@@ -41,12 +48,13 @@ const ParamsSchema = z.object({
   id: z.string(),
 });
 
+// Each row of the inline editor (ADR 0029).
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("name"), name: z.string() }),
+  z.object({ row: z.literal("parent"), parentAspectRefId: z.string() }),
+]);
+
 const UpdateFormSchema = z.discriminatedUnion("intent", [
-  z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-    parentAspectRefId: z.string().optional(),
-  }),
   z.object({
     intent: z.literal("create-note"),
   }),
@@ -97,33 +105,33 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the aspect; the page loads again, as the tree shows it.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.lifePlan.aspectUpdate({
+        ref_id: id,
+        name:
+          row.row === "name"
+            ? { should_change: true, value: row.name }
+            : { should_change: false },
+        parent_aspect_ref_id:
+          row.row === "parent"
+            ? { should_change: true, value: row.parentAspectRefId }
+            : { should_change: false },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        const current = await apiClient.lifePlan.aspectLoad({
-          ref_id: id,
-          allow_archived: true,
-        });
-        const nextParentAspectRefId = form.parentAspectRefId ?? null;
-
-        await apiClient.lifePlan.aspectUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          parent_aspect_ref_id: {
-            should_change:
-              nextParentAspectRefId !== current.aspect.parent_aspect_ref_id,
-            value: nextParentAspectRefId,
-          },
-        });
-
-        return redirect(`/app/workspace/apps/life-plan/aspects/${id}`);
-      }
-
       case "create-note": {
         await apiClient.notes.noteCreate({
           owner: noteStdOwner(NamedEntityTag.ASPECT, id),
@@ -167,25 +175,14 @@ export default function Aspect() {
   const fieldsEnabled = !loaderData.aspect.archived;
   const inputsEnabled = navigation.state === "idle" && fieldsEnabled;
 
-  const parentAspect = loaderData.allAspects.find(
-    (aspect) => aspect.ref_id === loaderData.aspect.parent_aspect_ref_id,
-  );
-  const [selectedAspect, setSelectedAspect] = useState(
-    parentAspect === undefined
-      ? loaderData.rootAspect.ref_id
-      : parentAspect.ref_id,
-  );
-
-  useEffect(() => {
-    const parentAspect = loaderData.allAspects.find(
-      (aspect) => aspect.ref_id === loaderData.aspect.parent_aspect_ref_id,
-    );
-    setSelectedAspect(
-      parentAspect === undefined
-        ? loaderData.rootAspect.ref_id
-        : parentAspect.ref_id,
-    );
-  }, [loaderData]);
+  const rowAction = `/app/workspace/apps/life-plan/aspects/${loaderData.aspect.ref_id}`;
+  const parent = useInlineRow({
+    action: rowAction,
+    row: "parent",
+    saved:
+      loaderData.aspect.parent_aspect_ref_id ?? loaderData.rootAspect.ref_id,
+    toFields: (parentAspectRefId: string) => ({ parentAspectRefId }),
+  });
 
   return (
     <EntityPanel
@@ -201,41 +198,19 @@ export default function Aspect() {
       returnLocation="/app/workspace/apps/life-plan/aspects"
     >
       <GlobalError actionResult={actionData} />
-      <StrataSection
-        id="aspect-properties-section"
-        fixed
-        title="Properties"
-        actions={
-          <SectionActions
-            id="aspect-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                id: "aspect-update",
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
+      <StrataSection id="aspect-properties-section" fixed title="Properties">
         <Stack direction={isBigScreen ? "row" : "column"} spacing={1}>
-          <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel htmlFor="name-input" id="name">
-              Name
-            </InputLabel>
-            <OutlinedInput
-              id="name-input"
+          <Box sx={{ flexGrow: 3, minWidth: 0 }}>
+            <InlineTextRow
+              action={rowAction}
+              row="name"
+              field="name"
               label="Name"
-              name="name"
-              readOnly={!fieldsEnabled}
-              disabled={!fieldsEnabled}
-              defaultValue={loaderData.aspect.name}
+              saved={loaderData.aspect.name}
+              inputsEnabled={inputsEnabled}
+              validate={needsText("An aspect needs a name")}
             />
-            <FieldError actionResult={actionData} fieldName="/name" />
-          </FormControl>
+          </Box>
 
           <FormControl fullWidth sx={{ flexGrow: 2, minWidth: 0 }}>
             <TagsEditor
@@ -254,22 +229,19 @@ export default function Aspect() {
         </Stack>
 
         {!isRootAspect(loaderData.aspect) && (
-          <FormControl fullWidth>
-            <AspectSelect
-              name="parentAspectRefId"
-              label="Parent Aspect"
-              inputsEnabled={inputsEnabled}
-              disabled={false}
-              allAspects={loaderData.allAspects}
-              value={selectedAspect}
-              onChange={setSelectedAspect}
-            />
-
-            <FieldError
-              actionResult={actionData}
-              fieldName="/parent_aspect_ref_id"
-            />
-          </FormControl>
+          <InlineRowField id="parent" label="Parent Aspect" row={parent}>
+            <FormControl fullWidth>
+              <AspectSelect
+                name="parentAspectRefId"
+                label="Parent Aspect"
+                inputsEnabled={inputsEnabled}
+                disabled={false}
+                allAspects={loaderData.allAspects}
+                value={parent.value}
+                onChange={(value) => parent.commit(value)}
+              />
+            </FormControl>
+          </InlineRowField>
         )}
       </StrataSection>
 
