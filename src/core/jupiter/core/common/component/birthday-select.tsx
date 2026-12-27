@@ -28,6 +28,11 @@ interface BirthdaySelectProps {
   initialValue?: Birthday | null;
   inputsEnabled: boolean;
   allowNoneBirthday?: boolean;
+  /**
+   * Told of each day picked, as a birthday, or "" for none: for an editor
+   * that saves as it goes.
+   */
+  onChange?: (birthday: string) => void;
 }
 
 function ordinal(day: number): string {
@@ -94,11 +99,20 @@ export function BirthdaySelect(props: BirthdaySelectProps) {
   const dayLabelId = `${props.name}-birthdayDay`;
   const monthLabelId = `${props.name}-birthdayMonth`;
 
+  function report(day: BirthdaySelectValue, month: BirthdaySelectValue) {
+    props.onChange?.(
+      day === NONE_BIRTHDAY || month === NONE_BIRTHDAY
+        ? ""
+        : birthdayFromParts(parseInt(day, 10), parseInt(month, 10)),
+    );
+  }
+
   function handleDayChange(event: SelectChangeEvent) {
     if (!allowNoneBirthday && event.target.value === NONE_BIRTHDAY) {
       return;
     }
     setBirthdayDay(event.target.value);
+    report(event.target.value, birthdayMonth);
   }
 
   function handleMonthChange(event: SelectChangeEvent) {
@@ -107,12 +121,15 @@ export function BirthdaySelect(props: BirthdaySelectProps) {
     }
     setBirthdayMonth(event.target.value);
     // A day the new month does not have becomes its last day.
+    let day = birthdayDay;
     if (event.target.value !== NONE_BIRTHDAY && birthdayDay !== NONE_BIRTHDAY) {
       const lastDay = daysInBirthdayMonth(parseInt(event.target.value, 10));
       if (parseInt(birthdayDay, 10) > lastDay) {
-        setBirthdayDay(`${lastDay}`);
+        day = `${lastDay}`;
+        setBirthdayDay(day);
       }
     }
+    report(day, event.target.value);
   }
 
   const daysOfMonth =

@@ -42,10 +42,10 @@ describe("the circle page", () => {
     await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
-      form: { intent: "update", name: "Friends" },
+      form: { intent: "row", row: "name", name: "Friends" },
       calls: "prm.circleUpdate",
       with: { ref_id: "c1", name: { should_change: true, value: "Friends" } },
-      to: PATH,
+      to: null,
     });
   });
 
@@ -81,21 +81,21 @@ describe("the circle page, shown", () => {
   it("renames the circle", async () => {
     const { user, posts } = show(aCircle("c1", "Friends"));
 
-    const name = await screen.findByLabelText("Name");
+    const name = await screen.findByRole("textbox", { name: "Name" });
     expect(name).toHaveValue("Friends");
     await user.clear(name);
-    await user.type(name, "Old friends");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.type(name, "Old friends{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({ intent: "update", name: "Old friends" });
+      .toEqual({ intent: "row", row: "name", name: "Old friends" });
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
   it("changes nothing of an archived circle", async () => {
     show({ ...aCircle("c1", "Friends"), archived: true });
 
-    expect(await screen.findByLabelText("Name")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   itExplainsLoadErrors(page, {
@@ -103,5 +103,33 @@ describe("the circle page, shown", () => {
     pattern: PATTERN,
     notFound: "Could not find circle with ID c1!",
     error: "There was an error loading circle with ID c1! Please try again!",
+  });
+});
+
+describe("the circle page's revalidation", () => {
+  const after = (form: Record<string, string>) => {
+    const formData = new FormData();
+    for (const [key, value] of Object.entries(form)) {
+      formData.set(key, value);
+    }
+    const url = new URL(PATH, "http://localhost");
+    return page.shouldRevalidate!({
+      currentUrl: url,
+      nextUrl: url,
+      currentParams: {},
+      nextParams: {},
+      formMethod: "POST",
+      formAction: PATH,
+      formData,
+      defaultShouldRevalidate: true,
+    } as never);
+  };
+
+  it("does not load it again after its row, as the row shows it", () => {
+    expect(after({ intent: "row", row: "name" })).toBe(false);
+  });
+
+  it("does after anything else", () => {
+    expect(after({ intent: "archive" })).toBe(true);
   });
 });

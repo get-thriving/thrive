@@ -27,6 +27,7 @@ import {
 import { DifficultyTag } from "#/core/common/component/difficulty-tag";
 import { EisenTag } from "#/core/common/component/eisen-tag";
 import { EntityNameComponent } from "#/core/common/component/entity-name";
+import { SyncChip } from "#/core/common/component/sync-chip";
 import { EntityNoNothingCard } from "#/core/infra/component/entity-no-nothing-card";
 import { EntityCard, EntityLink } from "#/core/infra/component/entity-card";
 import { EntityStack } from "#/core/infra/component/entity-stack";
@@ -353,6 +354,7 @@ function PersonCard({ entry, circlesByRefId, topLevelInfo }: PersonCardProps) {
       />
       <EntityLink to={`/app/workspace/apps/prm/persons/${entry.person.ref_id}`}>
         <EntityNameComponent name={entry.contact.name} />
+        <SyncChip kind="person" entity={entry.person} />
         {entry.circle_ref_ids
           .map((circleRefId) => circlesByRefId.get(circleRefId))
           .filter((c): c is NonNullable<typeof c> => Boolean(c))

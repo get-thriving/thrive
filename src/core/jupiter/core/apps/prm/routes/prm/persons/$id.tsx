@@ -1,11 +1,7 @@
 import {
   InboxTask,
-  Difficulty,
-  Eisen,
   InboxTaskStatus,
   NamedEntityTag,
-  RecurringTaskPeriod,
-  Schedulability,
   WorkspaceFeature,
   Tag,
 } from "@jupiter/webapi-client";
@@ -42,20 +38,27 @@ import {
 } from "#/core/infra/component/section-actions";
 import { EntityLocationMapSection } from "#/core/common/sub/locations/component/entity-location-map-section";
 import { StrataSection } from "#/core/infra/component/strata-section";
-import { PersonEditor } from "#/core/apps/prm/sub/person/component/editor";
+import { PersonInlineEditor } from "#/core/apps/prm/sub/person/component/inline-editor";
+import type { PersonRow } from "#/core/apps/prm/sub/person/inline-rows";
+import {
+  PersonRowFormSchema,
+  SYNCED_PERSON_ROWS,
+  personRowUpdateArgs,
+} from "#/core/apps/prm/sub/person/inline-rows";
+import {
+  personPutBackUpdateArgs,
+  personSyncChanges,
+} from "#/core/apps/prm/sub/person/sync-changes";
+import { SyncSection } from "#/core/common/component/sync-section";
+import { noErrorNoData, noErrorSomeData } from "#/core/infra/action-result";
 import { OccasionStack } from "#/core/apps/prm/sub/person/sub/occasion/components/stack";
 import { NestingAwareBlock } from "#/core/infra/component/layout/nesting-aware-block";
 import { noteStdOwner } from "#/core/common/sub/notes/note-std-owner";
-import { fixSelectOutputEntityId, selectZod } from "#/core/common/select-form";
 import {
   handleActionApiError,
   handleLoaderApiError,
 } from "#/core/infra/errors.server";
 import { accessStatusAllowsWriterOrAbove } from "#/core/common/sub/access/access-level";
-import {
-  SchedulingParamsFormFields,
-  schedulingParamsUpdateArgs,
-} from "#/core/common/scheduling-params-form";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
@@ -79,22 +82,10 @@ const QuerySchema = z.object({
 
 const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-    circleRefIds: selectZod(z.string()),
-    catchUpPeriod: z
-      .union([z.nativeEnum(RecurringTaskPeriod), z.literal("none")])
-      .optional(),
-    catchUpEisen: z.nativeEnum(Eisen).optional(),
-    catchUpDifficulty: z.nativeEnum(Difficulty).optional(),
-    catchUpActionableFromDay: z.string().optional(),
-    catchUpActionableFromMonth: z.string().optional(),
-    catchUpDueAtDay: z.string().optional(),
-    catchUpDueAtMonth: z.string().optional(),
-    ...SchedulingParamsFormFields,
+    intent: z.literal("gen"),
   }),
   z.object({
-    intent: z.literal("regen"),
+    intent: z.literal("put-back"),
   }),
   z.object({
     intent: z.literal("create-note"),
@@ -179,100 +170,45 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // One row of the inline editor (ADR 0029): only its fields change, the
+  // person's tasks are left for a sync, and the page stays where it is.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, PersonRowFormSchema);
+      const result = await apiClient.prm.personUpdate(
+        personRowUpdateArgs(id, row),
+      );
+      return noErrorSomeData({ updated_person: result.updated_person });
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.prm.personUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          circle_ref_ids: {
-            should_change: true,
-            value: fixSelectOutputEntityId(form.circleRefIds) || [],
-          },
-          catch_up_period: {
-            should_change: true,
-            value:
-              form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? null
-                : (form.catchUpPeriod ?? null),
-          },
-          catch_up_eisen: {
-            should_change: true,
-            value:
-              form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? null
-                : (form.catchUpEisen ?? null),
-          },
-          catch_up_difficulty: {
-            should_change: true,
-            value:
-              form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? null
-                : (form.catchUpDifficulty ?? null),
-          },
-          catch_up_actionable_from_day: {
-            should_change: true,
-            value:
-              form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? null
-                : form.catchUpActionableFromDay === undefined ||
-                    form.catchUpActionableFromDay === ""
-                  ? null
-                  : parseInt(form.catchUpActionableFromDay),
-          },
-          catch_up_actionable_from_month: {
-            should_change: true,
-            value:
-              form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? null
-                : form.catchUpActionableFromMonth === undefined ||
-                    form.catchUpActionableFromMonth === ""
-                  ? null
-                  : parseInt(form.catchUpActionableFromMonth),
-          },
-          catch_up_due_at_day: {
-            should_change: true,
-            value:
-              form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? null
-                : form.catchUpDueAtDay === undefined ||
-                    form.catchUpDueAtDay === ""
-                  ? null
-                  : parseInt(form.catchUpDueAtDay),
-          },
-          catch_up_due_at_month: {
-            should_change: true,
-            value:
-              form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-                ? null
-                : form.catchUpDueAtMonth === undefined ||
-                    form.catchUpDueAtMonth === ""
-                  ? null
-                  : parseInt(form.catchUpDueAtMonth),
-          },
-          // Without a catch up period nothing gets generated, so there's
-          // nothing to schedule either.
-          ...schedulingParamsUpdateArgs(
-            form.catchUpPeriod === undefined || form.catchUpPeriod === "none"
-              ? { schedulability: Schedulability.NOT_SCHEDULABLE }
-              : form,
-          ),
-        });
-
-        return redirect(`/app/workspace/apps/prm/persons`);
-      }
-
-      case "regen": {
+      case "gen": {
         await apiClient.prm.personRegen({
           ref_id: id,
         });
 
-        return redirect(`/app/workspace/apps/prm/persons/${id}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
+      }
+
+      case "put-back": {
+        // What the person's tasks were made from: it is in sync once more.
+        const { person } = await apiClient.prm.personLoad({
+          ref_id: id,
+          allow_archived: false,
+        });
+        await apiClient.prm.personUpdate(personPutBackUpdateArgs(person));
+
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
 
       case "create-note": {
@@ -281,7 +217,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
           content: [],
         });
 
-        return redirect(`/app/workspace/apps/prm/persons/${id}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
 
       case "archive": {
@@ -305,7 +242,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
           owner: form.publishOwner,
         });
 
-        return redirect(`/app/workspace/apps/prm/persons/${id}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
 
       case "activate-publish": {
@@ -313,7 +251,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
           ref_id: form.publishEntityRefId,
         });
 
-        return redirect(`/app/workspace/apps/prm/persons/${id}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
 
       case "to-draft-publish": {
@@ -321,7 +260,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
           ref_id: form.publishEntityRefId,
         });
 
-        return redirect(`/app/workspace/apps/prm/persons/${id}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
     }
   } catch (error) {
@@ -329,8 +269,18 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 }
 
-export const shouldRevalidate: ShouldRevalidateFunction =
-  standardShouldRevalidate;
+// A row of the inline editor already shows what it saved, so it is not
+// loaded again after (ADR 0029); one its tasks copy is, so the Sync section
+// follows.
+export const shouldRevalidate: ShouldRevalidateFunction = (args) => {
+  if (args.formData?.get("intent") === "row") {
+    const row = args.formData.get("row") as PersonRow | null;
+    if (row === null || !SYNCED_PERSON_ROWS.has(row)) {
+      return false;
+    }
+  }
+  return standardShouldRevalidate(args);
+};
 
 export default function Person() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
@@ -410,47 +360,30 @@ export default function Person() {
     >
       <NestingAwareBlock>
         <GlobalError actionResult={actionData} />
-        <StrataSection
-          id="person-properties-section"
-          fixed
-          title="Properties"
-          actions={
-            <SectionActions
-              id="person-properties"
-              topLevelInfo={topLevelInfo}
-              inputsEnabled={inputsEnabled}
-              actions={[
-                ActionSingle({
-                  id: "person-update",
-                  text: "Save",
-                  value: "update",
-                  highlight: true,
-                }),
-                ActionSingle({
-                  text: "Regen",
-                  value: "regen",
-                  highlight: false,
-                }),
-              ]}
-            />
-          }
-        >
-          <PersonEditor
-            person={person}
-            contact={loaderData.contact}
-            tags={loaderData.tags}
-            allTags={loaderData.allTags}
-            location={loaderData.location}
-            allCircles={loaderData.allCircles}
-            personCircles={loaderData.personCircles}
-            circleRefIds={loaderData.circleRefIds}
-            maxCirclesPerPerson={loaderData.maxCirclesPerPerson}
-            inputsEnabled={inputsEnabled}
-            topLevelInfo={topLevelInfo}
-            entityOwner={loaderData.owner}
-            actionResult={actionData}
-          />
-        </StrataSection>
+        <PersonInlineEditor
+          action={`/app/workspace/apps/prm/persons/${person.ref_id}`}
+          topLevelInfo={topLevelInfo}
+          person={person}
+          contact={loaderData.contact}
+          tags={loaderData.tags}
+          allTags={loaderData.allTags}
+          location={loaderData.location}
+          allCircles={loaderData.allCircles}
+          personCircles={loaderData.personCircles}
+          circleRefIds={loaderData.circleRefIds}
+          maxCirclesPerPerson={loaderData.maxCirclesPerPerson}
+          inputsEnabled={inputsEnabled}
+          entityOwner={loaderData.owner}
+        />
+
+        <SyncSection
+          kind="person"
+          noun="person"
+          topLevelInfo={topLevelInfo}
+          inputsEnabled={inputsEnabled}
+          pendingSince={person.sync_pending_since ?? null}
+          changes={personSyncChanges(person, loaderData.contact)}
+        />
 
         <EntityLocationMapSection location={loaderData.location} />
 

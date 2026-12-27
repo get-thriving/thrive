@@ -14,6 +14,7 @@ import { saveScoreAction } from "@jupiter/core/gamification/scores.server";
 import { anInboxTask } from "@jupiter/core/common/sub/inbox_tasks/testing/inbox-task";
 import { aChore } from "@jupiter/core/apps/chores/testing/chore";
 import { aMetric } from "@jupiter/core/apps/metrics/testing/metric";
+import { anOccasion, aPerson } from "@jupiter/core/apps/prm/testing/prm";
 import { aHabit } from "@jupiter/core/apps/habits/testing/habit";
 import {
   makeApiError,
@@ -348,6 +349,41 @@ describe("the inbox task page, shown", () => {
     ).toBe("/app/workspace/apps/habits/habits/h");
   });
 
+  it("says when its person or occasion was edited and not synced", async () => {
+    const pending = { sync_pending_since: "2026-06-02T09:00:00Z" as Timestamp };
+    showTask({
+      info: {
+        person: aPerson("p", {
+          ...pending,
+          synced: {
+            name: "Grace" as never,
+            catch_up_params: null,
+            synced_time: "2026-06-01T09:00:00Z" as never,
+          },
+        }),
+        occasion: anOccasion("o", "20 Jun", {
+          name: "Birthday" as never,
+          person_ref_id: "p",
+          ...pending,
+        }),
+      },
+    });
+
+    // The person is named as the task has it, by its contact.
+    expect(
+      await screen.findByText(/Its person, Grace, was edited/u),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/Its occasion, Birthday, was edited/u),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Go to person" }).getAttribute("href"),
+    ).toBe("/app/workspace/apps/prm/persons/p");
+    expect(
+      screen.getByRole("link", { name: "Go to occasion" }).getAttribute("href"),
+    ).toBe("/app/workspace/apps/prm/persons/p/occasions/o");
+  });
+
   it("says nothing of a habit or chore in sync", async () => {
     showTask({
       info: { habit: aHabit("h", "Run"), chore: aChore("c", "Sweep") },
@@ -357,6 +393,8 @@ describe("the inbox task page, shown", () => {
     expect(document.getElementById("habit-sync-banner")).toBeNull();
     expect(document.getElementById("chore-sync-banner")).toBeNull();
     expect(document.getElementById("metric-sync-banner")).toBeNull();
+    expect(document.getElementById("person-sync-banner")).toBeNull();
+    expect(document.getElementById("occasion-sync-banner")).toBeNull();
   });
 
   it("lists the time plans the task is in, and adds it to more", async () => {

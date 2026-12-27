@@ -402,6 +402,23 @@ export default function InboxTask() {
         to={(refId) => `/app/workspace/apps/metrics/${refId}/details`}
         entity={info.metric}
       />
+      <SyncBanner
+        kind="person"
+        noun="person"
+        to={(refId) => `/app/workspace/apps/prm/persons/${refId}`}
+        // Its own name is its contact's; the task has the one it was made with.
+        entity={
+          info.person && { ...info.person, name: info.person.synced.name }
+        }
+      />
+      <SyncBanner
+        kind="occasion"
+        noun="occasion"
+        to={(refId) =>
+          `/app/workspace/apps/prm/persons/${info.occasion?.person_ref_id}/occasions/${refId}`
+        }
+        entity={info.occasion}
+      />
       <InboxTaskPropertiesEditor
         title="Properties"
         topLevelInfo={topLevelInfo}

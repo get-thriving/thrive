@@ -1,6 +1,14 @@
 import type { RecurringTaskPeriod } from "@jupiter/webapi-client";
 import { Difficulty, Eisen, Schedulability } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
+import {
+  Button,
+  Collapse,
+  FormControl,
+  InputLabel,
+  OutlinedInput,
+  Stack,
+  Typography,
+} from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -14,7 +22,7 @@ import {
 } from "react-router";
 import { z } from "zod";
 import { parseForm } from "zodix";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "#/core/infra/component/errors";
@@ -41,6 +49,7 @@ import {
   CREATE_AND_ANOTHER_INTENT,
   createAnotherLocation,
   isCreateAndAnother,
+  onCreateNameKeyDown,
 } from "#/core/infra/create-and-another";
 import {
   SchedulingParamsFormFields,
@@ -65,6 +74,9 @@ const CreateFormSchema = z.object({
   catchUpDueAtMonth: z.string().optional(),
   ...SchedulingParamsFormFields,
 });
+
+// The fields of the short form: the rest are under "More fields".
+const FIELDS_IN_VIEW = ["/name"];
 
 export const handle = {
   displayType: DisplayType.LEAF,
@@ -166,6 +178,19 @@ export default function NewPerson() {
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
   const inputsEnabled = navigation.state === "idle";
+  // A field the WebAPI refused, other than those in view, is shown.
+  const refusedHiddenField =
+    actionData?.theType === "some-error-no-data" &&
+    Object.keys(actionData.fieldErrors).some(
+      (field) => !FIELDS_IN_VIEW.includes(field),
+    );
+  const [moreFields, setMoreFields] = useState(false);
+  const showMoreFields = moreFields || refusedHiddenField;
+  // The form is opened to make a person, and starts at its name.
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    nameRef.current?.focus({ preventScroll: true });
+  }, []);
   const [catchUpPeriod, setCatchUpPeriod] = useState<
     RecurringTaskPeriod | "none"
   >("none");
@@ -214,51 +239,79 @@ export default function NewPerson() {
             id="name-input"
             label="Name"
             name="name"
+            inputRef={nameRef}
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
+            onKeyDown={onCreateNameKeyDown}
           />
           <FieldError actionResult={actionData} fieldName="/name" />
         </FormControl>
 
-        <FormControl fullWidth>
-          <CircleMultiSelect
-            name="circleRefIds"
-            label="Circles"
-            inputsEnabled={inputsEnabled}
-            disabled={false}
-            allCircles={loaderData.allCircles}
-            defaultValue={[]}
-            maxSelections={loaderData.maxCirclesPerPerson}
-          />
-          <FieldError actionResult={actionData} fieldName="/circle_ref_ids" />
-        </FormControl>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ flexGrow: 1 }}
+          >
+            ↵ creates and starts the next · ⌘↵ creates and opens
+          </Typography>
+          <Button
+            size="small"
+            aria-expanded={showMoreFields}
+            aria-controls="person-create-more-fields"
+            onClick={() => setMoreFields(!showMoreFields)}
+          >
+            {showMoreFields ? "Fewer fields" : "More fields"}
+          </Button>
+        </Stack>
 
-        <StandardDivider title="Catch Up" size="small" />
+        {/* Kept in the page when closed, so what they hold is posted. */}
+        <Collapse in={showMoreFields} id="person-create-more-fields">
+          <Stack spacing={2} useFlexGap>
+            <FormControl fullWidth>
+              <CircleMultiSelect
+                name="circleRefIds"
+                label="Circles"
+                inputsEnabled={inputsEnabled}
+                disabled={false}
+                allCircles={loaderData.allCircles}
+                defaultValue={[]}
+                maxSelections={loaderData.maxCirclesPerPerson}
+              />
+              <FieldError
+                actionResult={actionData}
+                fieldName="/circle_ref_ids"
+              />
+            </FormControl>
 
-        <RecurringTaskGenParamsBlock
-          namePrefix="catchUp"
-          fieldsPrefix="catch_up"
-          allowNonePeriod
-          period={"none"}
-          onChangePeriod={setCatchUpPeriod}
-          eisen={null}
-          difficulty={null}
-          onChangeDifficulty={setCatchUpDifficulty}
-          actionableFromDay={null}
-          actionableFromMonth={null}
-          dueAtDay={null}
-          dueAtMonth={null}
-          inputsEnabled={inputsEnabled}
-          actionData={actionData}
-        />
+            <StandardDivider title="Catch Up" size="small" />
 
-        {catchUpPeriod !== "none" && (
-          <SchedulingParamsBlock
-            inputsEnabled={inputsEnabled}
-            difficulty={catchUpDifficulty}
-            actionData={actionData}
-          />
-        )}
+            <RecurringTaskGenParamsBlock
+              namePrefix="catchUp"
+              fieldsPrefix="catch_up"
+              allowNonePeriod
+              period={"none"}
+              onChangePeriod={setCatchUpPeriod}
+              eisen={null}
+              difficulty={null}
+              onChangeDifficulty={setCatchUpDifficulty}
+              actionableFromDay={null}
+              actionableFromMonth={null}
+              dueAtDay={null}
+              dueAtMonth={null}
+              inputsEnabled={inputsEnabled}
+              actionData={actionData}
+            />
+
+            {catchUpPeriod !== "none" && (
+              <SchedulingParamsBlock
+                inputsEnabled={inputsEnabled}
+                difficulty={catchUpDifficulty}
+                actionData={actionData}
+              />
+            )}
+          </Stack>
+        </Collapse>
       </SectionCard>
     </EntityPanel>
   );

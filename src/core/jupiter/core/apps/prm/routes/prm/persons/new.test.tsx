@@ -124,6 +124,74 @@ describe("the new person page, shown", () => {
       .toMatchObject({ intent: "create", name: "Grace" });
   });
 
+  it("makes it and starts the next one on ↵, from the name, which has the focus", async () => {
+    const posts = recordPosts();
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: { allCircles: [], maxCirclesPerPerson: 3 },
+      action: posts.action,
+    });
+
+    const name = await screen.findByLabelText("Name");
+    expect(name).toHaveFocus();
+    await user.type(name, "Grace{Enter}");
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create-and-another", name: "Grace" });
+    expect(posts.all).toHaveLength(1);
+  });
+
+  it("makes it and opens it on ⌘↵", async () => {
+    const posts = recordPosts();
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: { allCircles: [], maxCirclesPerPerson: 3 },
+      action: posts.action,
+    });
+
+    await user.type(await screen.findByLabelText("Name"), "Grace");
+    await user.keyboard("{Control>}{Enter}{/Control}");
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create", name: "Grace" });
+  });
+
+  it("keeps the rest of a person under More fields", async () => {
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: { allCircles: [], maxCirclesPerPerson: 3 },
+      action: recordPosts().action,
+    });
+
+    const more = await screen.findByRole("button", { name: "More fields" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    await user.click(more);
+
+    expect(
+      screen.getByRole("button", { name: "Fewer fields" }),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("opens the rest when the WebAPI refused one of them", async () => {
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: { allCircles: [], maxCirclesPerPerson: 3 },
+      action: recordPosts({
+        theType: "some-error-no-data",
+        globalError: null,
+        fieldErrors: { "/circle_ref_ids": "Nope" },
+      }).action,
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Create" }));
+
+    expect(
+      await screen.findByRole("button", { name: "Fewer fields" }),
+    ).toBeTruthy();
+  });
+
   itExplainsLoadErrors(page, {
     path: PATH,
     error: "There was an error creating the person! Please try again!",

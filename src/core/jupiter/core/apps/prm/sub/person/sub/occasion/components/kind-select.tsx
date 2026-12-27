@@ -9,6 +9,8 @@ interface OccasionKindSelectProps {
   name: string;
   defaultValue: OccasionKind;
   inputsEnabled: boolean;
+  /** Told of each kind picked, for an editor that saves as it goes. */
+  onChange?: (kind: OccasionKind) => void;
 }
 
 export function OccasionKindSelect(props: OccasionKindSelectProps) {
@@ -25,7 +27,12 @@ export function OccasionKindSelect(props: OccasionKindSelectProps) {
         value={kind}
         exclusive
         fullWidth
-        onChange={(_, newKind) => newKind !== null && setKind(newKind)}
+        onChange={(_, newKind: OccasionKind | null) => {
+          if (newKind !== null) {
+            setKind(newKind);
+            props.onChange?.(newKind);
+          }
+        }}
       >
         <ToggleButton
           size="small"
