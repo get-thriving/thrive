@@ -46,20 +46,43 @@ describe("the smart list item page", () => {
     });
   });
 
-  it("saves the item and goes back to the list", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "update", name: "Dune", url: "" },
-      calls: "smartLists.smartListItemUpdate",
-      with: {
-        ref_id: "5",
+  it.each([
+    [
+      { row: "name", name: "Dune" },
+      {
         name: { should_change: true, value: "Dune" },
-        is_done: { should_change: true, value: false },
+        is_done: { should_change: false },
+        url: { should_change: false },
+      },
+    ],
+    [
+      { row: "is-done", isDone: "true" },
+      {
+        name: { should_change: false },
+        is_done: { should_change: true, value: true },
+        url: { should_change: false },
+      },
+    ],
+    [
+      { row: "url", url: "" },
+      {
+        name: { should_change: false },
+        is_done: { should_change: false },
         url: { should_change: true, value: undefined },
       },
-      to: LIST,
+    ],
+  ])("saves the row %o alone, and stays", async (row, changes) => {
+    apiClient.smartLists.smartListItemUpdate.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", ...row }, PARAMS),
+    );
+
+    expect(apiClient.smartLists.smartListItemUpdate).toHaveBeenCalledWith({
+      ref_id: "5",
+      ...changes,
     });
+    expect(result).toEqual({ theType: "no-error-no-data" });
   });
 
   it("adds a note to the item", async () => {
@@ -98,7 +121,7 @@ describe("the smart list item page", () => {
 
     expect(
       await page.action(
-        actionArgs(PATH, { intent: "update", name: "Dune" }, PARAMS),
+        actionArgs(PATH, { intent: "row", row: "name", name: "Dune" }, PARAMS),
       ),
     ).toMatchObject({ theType: "some-error-no-data" });
   });
@@ -139,10 +162,23 @@ describe("the smart list item page, shown", () => {
       .toMatchObject({ intent: "create-note" });
   });
 
+  it("saves its name as a row, with no Save", async () => {
+    const { user, posts } = show();
+
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    await user.clear(name);
+    await user.type(name, "Dune{Enter}");
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({ intent: "row", row: "name", name: "Dune" });
+  });
+
   it("changes nothing of an archived item", async () => {
     show(true);
 
-    expect(await screen.findByLabelText("Name")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   itExplainsLoadErrors(page, {

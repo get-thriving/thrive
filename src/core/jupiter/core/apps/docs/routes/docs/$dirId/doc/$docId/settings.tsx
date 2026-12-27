@@ -1,11 +1,5 @@
 import { NamedEntityTag } from "@jupiter/webapi-client";
-import {
-  FormControl,
-  InputLabel,
-  OutlinedInput,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Stack, Typography } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -13,25 +7,26 @@ import type {
 } from "react-router";
 import { redirect, useActionData, useNavigation } from "react-router";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
-import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 
+import { noErrorNoData } from "#/core/infra/action-result";
+import { InlineRowField } from "#/core/infra/component/inline-row";
+import {
+  InlineTextRow,
+  needsText,
+} from "#/core/infra/component/inline-text-row";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
 import { entityLinkStd } from "#/core/common/entity-link";
 import { EntityLocationMapSection } from "#/core/common/sub/locations/component/entity-location-map-section";
 import { LocationsEditor } from "#/core/common/sub/locations/component/locations-editor";
 import { TagsEditor } from "#/core/common/sub/tags/component/tags-editor";
 import { DirSelect } from "#/core/apps/docs/sub/dir/component/select";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "#/core/infra/component/errors";
+import { GlobalError } from "#/core/infra/component/errors";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { SectionCard } from "#/core/infra/component/section-card";
-import {
-  ActionSingle,
-  SectionActions,
-} from "#/core/infra/component/section-actions";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import { accessStatusAllowsWriterOrAbove } from "#/core/common/sub/access/access-level";
 import {
   handleActionApiError,
@@ -46,10 +41,16 @@ const ParamsSchema = z.object({
   docId: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// Each row of the inline editor (ADR 0029).
+const RowFormSchema = z.discriminatedUnion("row", [
   z.object({
-    intent: z.literal("update"),
+    intent: z.literal("row"),
+    row: z.literal("name"),
     name: z.string(),
+  }),
+  z.object({
+    intent: z.literal("row"),
+    row: z.literal("parent"),
     parent_dir_ref_id: z.string(),
   }),
 ]);
@@ -126,49 +127,45 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { dirId, docId } = parseParams(params, ParamsSchema);
-  const form = await parseForm(request, UpdateFormSchema);
+  const form = await parseForm(request, RowFormSchema);
 
   try {
-    switch (form.intent) {
-      case "update": {
-        const docResult = await apiClient.docs.docLoad({
-          ref_id: docId,
-          allow_archived: true,
-        });
-        if (docResult.doc.parent_dir_ref_id !== dirId) {
-          throw new Response(ReasonPhrases.NOT_FOUND, {
-            status: StatusCodes.NOT_FOUND,
-            statusText: ReasonPhrases.NOT_FOUND,
-          });
-        }
-        if (docResult.doc.archived) {
-          return redirect(
-            `/app/workspace/apps/docs/${dirId}/doc/${docId}/settings`,
-          );
-        }
-
-        const parentChanged =
-          form.parent_dir_ref_id !== docResult.doc.parent_dir_ref_id;
-
-        await apiClient.docs.docUpdate({
-          ref_id: docId,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          parent_dir_ref_id: parentChanged
-            ? {
-                should_change: true,
-                value: form.parent_dir_ref_id,
-              }
-            : { should_change: false },
-        });
-
-        return redirect(
-          `/app/workspace/apps/docs/${form.parent_dir_ref_id}/doc/${docId}`,
-        );
-      }
+    const docResult = await apiClient.docs.docLoad({
+      ref_id: docId,
+      allow_archived: true,
+    });
+    if (docResult.doc.parent_dir_ref_id !== dirId) {
+      throw new Response(ReasonPhrases.NOT_FOUND, {
+        status: StatusCodes.NOT_FOUND,
+        statusText: ReasonPhrases.NOT_FOUND,
+      });
     }
+    if (docResult.doc.archived) {
+      return noErrorNoData();
+    }
+
+    const moved =
+      form.row === "parent" &&
+      form.parent_dir_ref_id !== docResult.doc.parent_dir_ref_id;
+
+    await apiClient.docs.docUpdate({
+      ref_id: docId,
+      name:
+        form.row === "name"
+          ? { should_change: true, value: form.name }
+          : { should_change: false },
+      parent_dir_ref_id: moved
+        ? { should_change: true, value: form.parent_dir_ref_id }
+        : { should_change: false },
+    });
+
+    // A doc's folder is in its address: a move goes to the new one.
+    if (moved) {
+      return redirect(
+        `/app/workspace/apps/docs/${form.parent_dir_ref_id}/doc/${docId}/settings`,
+      );
+    }
+    return noErrorNoData();
   } catch (error) {
     return handleActionApiError(error);
   }
@@ -177,17 +174,21 @@ export async function action({ request, params }: ActionFunctionArgs) {
 export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
 
-const DOC_SETTINGS_FORM_ID = "docs-doc-settings-form";
-
 export default function DocSettings() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
-  const topLevelInfo = useContext(TopLevelInfoContext);
   const inputsEnabled =
     navigation.state === "idle" &&
     !loaderData.doc.archived &&
     accessStatusAllowsWriterOrAbove(loaderData.accessStatus);
+  const rowAction = `/app/workspace/apps/docs/${loaderData.dirId}/doc/${loaderData.doc.ref_id}/settings`;
+  const parent = useInlineRow({
+    action: rowAction,
+    row: "parent",
+    saved: loaderData.doc.parent_dir_ref_id,
+    toFields: (value: string) => ({ parent_dir_ref_id: value }),
+  });
 
   return (
     <EntityPanel
@@ -203,29 +204,10 @@ export default function DocSettings() {
       accessable
       accessOwner={loaderData.owner}
       accessStatus={loaderData.accessStatus}
-      // Save is in the header; the fields are in the body's form.
-      actions={
-        !loaderData.doc.archived ? (
-          <SectionActions
-            id="docs-doc-settings-save"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                id: "docs-doc-settings-save",
-                text: "Save",
-                value: "update",
-                highlight: true,
-                form: DOC_SETTINGS_FORM_ID,
-              }),
-            ]}
-          />
-        ) : undefined
-      }
     >
       <GlobalError actionResult={actionData} />
 
-      <SectionCard title="Doc" formId={DOC_SETTINGS_FORM_ID}>
+      <SectionCard title="Doc">
         <Stack spacing={1.25}>
           {loaderData.doc.archived && (
             <Typography
@@ -237,32 +219,27 @@ export default function DocSettings() {
               This doc is archived; settings cannot be edited.
             </Typography>
           )}
-          <FormControl fullWidth>
-            <InputLabel htmlFor="name-input" id="docs-doc-settings-name">
-              Name
-            </InputLabel>
-            <OutlinedInput
-              id="name-input"
-              label="Name"
-              name="name"
-              defaultValue={loaderData.doc.name}
-              readOnly={!inputsEnabled}
-              disabled={!inputsEnabled}
-              inputProps={{
-                "aria-labelledby": "docs-doc-settings-name",
-              }}
-            />
-            <FieldError actionResult={actionData} fieldName="/name" />
-          </FormControl>
-
-          <DirSelect
-            name="parent_dir_ref_id"
-            label="Folder"
-            inputsEnabled={inputsEnabled && loaderData.parentDirAccessible}
-            disabled={!loaderData.parentDirAccessible}
-            allDirs={loaderData.allDirs}
-            defaultValue={loaderData.doc.parent_dir_ref_id}
+          <InlineTextRow
+            action={rowAction}
+            row="name"
+            field="name"
+            label="Name"
+            saved={loaderData.doc.name}
+            inputsEnabled={inputsEnabled}
+            validate={needsText("A doc needs a name")}
           />
+
+          <InlineRowField id="parent" label="Folder" row={parent}>
+            <DirSelect
+              name="parent_dir_ref_id"
+              label="Folder"
+              inputsEnabled={inputsEnabled && loaderData.parentDirAccessible}
+              disabled={!loaderData.parentDirAccessible}
+              allDirs={loaderData.allDirs}
+              value={parent.value}
+              onChange={(value) => parent.commit(value)}
+            />
+          </InlineRowField>
 
           <Stack
             direction="row"

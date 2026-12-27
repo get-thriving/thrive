@@ -1,8 +1,6 @@
 import type { ComponentProps } from "react";
-import { useContext } from "react";
 import type { Note } from "@jupiter/webapi-client";
 import { SmartListItemEditor } from "@jupiter/core/apps/smart_lists/sub/item/component/editor";
-import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 
 import { PublishedNote } from "~/rendering/published-note";
 
@@ -19,10 +17,11 @@ export function PublishedSmartListItemView({
   location,
   note,
 }: PublishedSmartListItemProps) {
-  const topLevelInfo = useContext(TopLevelInfoContext);
   return (
     <>
       <SmartListItemEditor
+        // Read-only: nothing is posted, so the editor needs no action.
+        action=""
         item={item}
         genericTags={genericTags}
         contacts={contacts}
@@ -30,7 +29,6 @@ export function PublishedSmartListItemView({
         allTags={genericTags}
         allContacts={contacts}
         inputsEnabled={false}
-        topLevelInfo={topLevelInfo}
       />
       <PublishedNote note={note} />
     </>

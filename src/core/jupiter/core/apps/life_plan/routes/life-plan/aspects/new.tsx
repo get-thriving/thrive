@@ -1,5 +1,13 @@
 import type { AspectSummary } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
+import {
+  FormControl,
+  InputLabel,
+  OutlinedInput,
+  Stack,
+  Typography,
+  Button,
+  Collapse,
+} from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -8,7 +16,7 @@ import type {
 import { redirect, useActionData, useNavigation } from "react-router";
 import { z } from "zod";
 import { parseForm } from "zodix";
-import { useContext } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "#/core/infra/component/errors";
@@ -29,6 +37,7 @@ import {
   CREATE_AND_ANOTHER_INTENT,
   createAnotherLocation,
   isCreateAndAnother,
+  onCreateNameKeyDown,
 } from "#/core/infra/create-and-another";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
@@ -84,6 +93,13 @@ export async function action({ request, url }: ActionFunctionArgs) {
 export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
 
+/** The fields shown without opening "More fields". */
+const FIELDS_IN_VIEW = ["/name"];
+
+/**
+ * The form for an aspect. It is short (ADR 0029), as a todo's is: ↵ in the name
+ * makes it and starts the next, ⌘↵ makes it and opens it; the optional fields are under "More fields".
+ */
 export default function NewAspect() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
   const actionData = useActionData<typeof action>();
@@ -91,6 +107,19 @@ export default function NewAspect() {
   const navigation = useNavigation();
 
   const inputsEnabled = navigation.state === "idle";
+  // A field the WebAPI refused, other than those in view, is shown.
+  const refusedHiddenField =
+    actionData?.theType === "some-error-no-data" &&
+    Object.keys(actionData.fieldErrors).some(
+      (field) => !FIELDS_IN_VIEW.includes(field),
+    );
+  const [moreFields, setMoreFields] = useState(false);
+  const showMoreFields = moreFields || refusedHiddenField;
+  // The form is opened to make an aspect, and starts at its name.
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    nameRef.current?.focus({ preventScroll: true });
+  }, []);
 
   return (
     <EntityPanel
@@ -133,6 +162,8 @@ export default function NewAspect() {
             id="name-input"
             label="Name"
             name="name"
+            inputRef={nameRef}
+            onKeyDown={onCreateNameKeyDown}
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
             type="text"
@@ -141,20 +172,43 @@ export default function NewAspect() {
           <FieldError actionResult={actionData} fieldName="/name" />
         </FormControl>
 
-        <FormControl fullWidth>
-          <AspectSelect
-            name="parentAspectRefId"
-            label="Parent Aspect"
-            inputsEnabled={inputsEnabled}
-            disabled={false}
-            allAspects={loaderData.allAspects}
-            defaultValue={loaderData.rootAspect.ref_id}
-          />
-          <FieldError
-            actionResult={actionData}
-            fieldName="/parent_aspect_ref_id"
-          />
-        </FormControl>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ flexGrow: 1 }}
+          >
+            ↵ creates and starts the next · ⌘↵ creates and opens
+          </Typography>
+          <Button
+            size="small"
+            aria-expanded={showMoreFields}
+            aria-controls="aspect-create-more-fields"
+            onClick={() => setMoreFields(!showMoreFields)}
+          >
+            {showMoreFields ? "Fewer fields" : "More fields"}
+          </Button>
+        </Stack>
+
+        {/* Kept in the page when closed, so what they hold is posted. */}
+        <Collapse in={showMoreFields} id="aspect-create-more-fields">
+          <Stack spacing={2} useFlexGap>
+            <FormControl fullWidth>
+              <AspectSelect
+                name="parentAspectRefId"
+                label="Parent Aspect"
+                inputsEnabled={inputsEnabled}
+                disabled={false}
+                allAspects={loaderData.allAspects}
+                defaultValue={loaderData.rootAspect.ref_id}
+              />
+              <FieldError
+                actionResult={actionData}
+                fieldName="/parent_aspect_ref_id"
+              />
+            </FormControl>
+          </Stack>
+        </Collapse>
       </SectionCard>
     </EntityPanel>
   );

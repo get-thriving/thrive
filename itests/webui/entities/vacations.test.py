@@ -45,6 +45,7 @@ from playwright.sync_api import Browser, Page, expect
 
 from itests.helpers import (
     click_entity_archive,
+    edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
     get_parsed_from_response,
     open_leaf_publish_panel,
@@ -171,13 +172,25 @@ def test_webui_vacations_vacation_update(page: Page, create_vacation) -> None:
     page.goto(f"/app/workspace/apps/vacations/vacation/{vacation.ref_id}")
     page.wait_for_selector("#leaf-panel")
 
-    page.locator('input[name="name"]').fill("Updated Vacation")
-    page.locator('input[name="startDate"]').fill("2024-12-11")
-    page.locator('input[name="endDate"]').fill("2024-12-16")
-
-    page.locator("button[id='vacation-update']").click()
-
-    page.wait_for_url("/app/workspace/apps/vacations/vacation")
+    # Each row saves as it changes, with no Save to click (ADR 0029).
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator("input").fill("Updated Vacation"),
+            row.locator("input").press("Enter"),
+        ),
+    )
+    edit_inline_row_and_wait_for_save(
+        page,
+        "dates",
+        lambda row: row.locator('input[name="startDate"]').fill("2024-12-11"),
+    )
+    edit_inline_row_and_wait_for_save(
+        page,
+        "dates",
+        lambda row: row.locator('input[name="endDate"]').fill("2024-12-16"),
+    )
 
     page.goto(f"/app/workspace/apps/vacations/vacation/{vacation.ref_id}")
     page.wait_for_selector("#leaf-panel")
@@ -243,7 +256,6 @@ def test_webui_vacations_vacation_archive(page: Page, create_vacation) -> None:
     expect(page.locator('input[name="startDate"]')).to_be_disabled()
     expect(page.locator('input[name="endDate"]')).to_be_disabled()
 
-    expect(page.locator("button[id='vacation-update']")).to_be_disabled()
     expect(page.locator("button[id='vacation-create-note']")).to_be_disabled()
 
     entity_id = page.url.split("/")[-1]
@@ -406,7 +418,6 @@ def test_webui_vacations_vacation_acl_reader_can_read_but_not_update_or_archive(
 
     expect(page.locator('input[name="name"]')).to_have_value("Reader ACL Vacation")
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='vacation-update']")).to_be_disabled()
     expect_entity_archive_disabled(page, "leaf")
 
 
@@ -425,10 +436,14 @@ def test_webui_vacations_vacation_acl_writer_can_read_and_update(
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Writer Update Vacation")
 
-    page.locator('input[name="name"]').fill("Updated By Writer")
-    page.locator("button[id='vacation-update']").click()
-
-    page.wait_for_url("/app/workspace/apps/vacations/vacation")
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator("input").fill("Updated By Writer"),
+            row.locator("input").press("Enter"),
+        ),
+    )
 
     page.goto(f"/app/workspace/apps/vacations/vacation/{vacation.ref_id}")
     page.wait_for_selector("#leaf-panel")
@@ -459,7 +474,6 @@ def test_webui_vacations_vacation_acl_writer_can_read_and_archive(
     page.wait_for_selector("#leaf-panel")
 
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='vacation-update']")).to_be_disabled()
     expect(page.locator("button[id='vacation-create-note']")).to_be_disabled()
 
 
@@ -681,7 +695,6 @@ def test_webui_vacations_travel_wish_acl_reader_can_read_but_not_update_or_archi
 
     expect(page.locator('input[name="name"]')).to_have_value("Reader ACL Wish")
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='travel-wish-update']")).to_be_disabled()
     expect_entity_archive_disabled(page, "leaf")
     expect(page.locator("#travel-wish-create-vacation")).to_be_disabled()
 
@@ -701,10 +714,14 @@ def test_webui_vacations_travel_wish_acl_writer_can_read_and_update(
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Writer Update Wish")
 
-    page.locator('input[name="name"]').fill("Updated By Writer")
-    page.locator("button[id='travel-wish-update']").click()
-
-    page.wait_for_url("/app/workspace/apps/vacations/wish-list")
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator("input").fill("Updated By Writer"),
+            row.locator("input").press("Enter"),
+        ),
+    )
 
     page.goto(f"/app/workspace/apps/vacations/wish-list/{wish.ref_id}")
     page.wait_for_selector("#leaf-panel")
@@ -734,7 +751,6 @@ def test_webui_vacations_travel_wish_acl_writer_can_read_and_archive(
     page.goto(f"/app/workspace/apps/vacations/wish-list/{wish.ref_id}")
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='travel-wish-update']")).to_be_disabled()
 
 
 def test_webui_vacations_travel_wish_acl_z_denied_without_grant(

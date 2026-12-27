@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { EntityLink } from "@jupiter/webapi-client";
 import { AccessLevel, WorkspaceFeature } from "@jupiter/webapi-client";
 
-import { makeApiError } from "#/core/testing/api-error";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
@@ -59,29 +59,56 @@ describe("the vacation page", () => {
     });
   });
 
-  it("saves the name and the dates", async () => {
+  it.each([
+    [
+      { row: "name", name: "Lisbon" },
+      {
+        name: { should_change: true, value: "Lisbon" },
+        start_date: { should_change: false },
+        end_date: { should_change: false },
+      },
+    ],
+    [
+      { row: "dates", startDate: "2026-07-01", endDate: "2026-07-08" },
+      {
+        name: { should_change: false },
+        start_date: { should_change: true, value: "2026-07-01" },
+        end_date: { should_change: true, value: "2026-07-08" },
+      },
+    ],
+  ])("saves the row %o alone, and stays", async (row, changes) => {
     apiClient.vacations.vacationUpdate.mockResolvedValue({} as never);
 
     const result = await page.action(
-      actionArgs(
-        PATH,
-        {
-          intent: "update",
-          name: "Lisbon",
-          startDate: "2026-07-01",
-          endDate: "2026-07-08",
-        },
-        PARAMS,
-      ),
+      actionArgs(PATH, { intent: "row", ...row }, PARAMS),
     );
 
     expect(apiClient.vacations.vacationUpdate).toHaveBeenCalledWith({
       ref_id: "5",
-      name: { should_change: true, value: "Lisbon" },
-      start_date: { should_change: true, value: "2026-07-01" },
-      end_date: { should_change: true, value: "2026-07-08" },
+      ...changes,
     });
-    expect(locationOf(result)).toBe("/app/workspace/apps/vacations/vacation");
+    expect(result).toEqual({ theType: "no-error-no-data" });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.vacations.vacationUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("end_date", "Too early")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(
+          PATH,
+          {
+            intent: "row",
+            row: "dates",
+            startDate: "2026-07-08",
+            endDate: "2026-07-01",
+          },
+          PARAMS,
+        ),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it("adds a note", async () => {
@@ -156,21 +183,19 @@ describe("the vacation page, shown", () => {
     return { ...rendered, posts };
   }
 
-  it("shows the vacation and saves it", async () => {
+  it("shows the vacation and saves its name as a row, with no Save", async () => {
     const { user, posts } = show();
 
-    expect(await screen.findByLabelText("Name")).toHaveValue("By the sea");
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    expect(name).toHaveValue("By the sea");
     expect(screen.getByText("Time Events")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    await user.clear(name);
+    await user.type(name, "Lisbon{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update",
-        name: "By the sea",
-        startDate: "2026-07-01",
-        endDate: "2026-07-08",
-      });
+      .toEqual({ intent: "row", row: "name", name: "Lisbon" });
   });
 
   it("offers a note when there is none", async () => {
@@ -199,13 +224,13 @@ describe("the vacation page, shown", () => {
       },
     });
 
-    expect(await screen.findByLabelText("Name")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   it("leaves out the time events when there is no schedule", async () => {
     show({ without: [WorkspaceFeature.SCHEDULE] });
 
-    await screen.findByLabelText("Name");
+    await screen.findByRole("textbox", { name: "Name" });
     expect(screen.queryByText("Time Events")).toBeNull();
   });
 

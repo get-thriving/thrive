@@ -1,35 +1,30 @@
 import { NamedEntityTag } from "@jupiter/webapi-client";
-import {
-  FormControl,
-  InputLabel,
-  OutlinedInput,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Stack, Typography } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import { redirect, useActionData, useNavigation } from "react-router";
-import { useContext } from "react";
+import { useActionData, useNavigation } from "react-router";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 
+import { noErrorNoData } from "#/core/infra/action-result";
+import { InlineRowField } from "#/core/infra/component/inline-row";
+import {
+  InlineTextRow,
+  needsText,
+} from "#/core/infra/component/inline-text-row";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
 import { entityLinkStd } from "#/core/common/entity-link";
 import { TagsEditor } from "#/core/common/sub/tags/component/tags-editor";
 import { DirSelect } from "#/core/apps/docs/sub/dir/component/select";
 import { isDirRoot } from "#/core/apps/docs/sub/dir/root";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "#/core/infra/component/errors";
+import { GlobalError } from "#/core/infra/component/errors";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { SectionCard } from "#/core/infra/component/section-card";
-import {
-  ActionSingle,
-  SectionActions,
-} from "#/core/infra/component/section-actions";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import { accessStatusAllowsWriterOrAbove } from "#/core/common/sub/access/access-level";
 import {
   handleActionApiError,
@@ -43,10 +38,16 @@ const ParamsSchema = z.object({
   dirId: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// Each row of the inline editor (ADR 0029).
+const RowFormSchema = z.discriminatedUnion("row", [
   z.object({
-    intent: z.literal("update"),
+    intent: z.literal("row"),
+    row: z.literal("name"),
     name: z.string(),
+  }),
+  z.object({
+    intent: z.literal("row"),
+    row: z.literal("parent"),
     parent_dir_ref_id: z.string(),
   }),
 ]);
@@ -120,41 +121,34 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { dirId } = parseParams(params, ParamsSchema);
-  const form = await parseForm(request, UpdateFormSchema);
+  const form = await parseForm(request, RowFormSchema);
 
   try {
-    switch (form.intent) {
-      case "update": {
-        const dirLoad = await apiClient.docs.dirLoad({
-          ref_id: dirId,
-          allow_archived: false,
-          filter_ref_ids: null,
-        });
+    const dirLoad = await apiClient.docs.dirLoad({
+      ref_id: dirId,
+      allow_archived: false,
+      filter_ref_ids: null,
+    });
 
-        if (isDirRoot(dirLoad.dir)) {
-          return redirect(`/app/workspace/apps/docs/${dirId}/settings`);
-        }
-
-        const parentChanged =
-          form.parent_dir_ref_id !== dirLoad.dir.parent_dir_ref_id;
-
-        await apiClient.docs.dirUpdate({
-          ref_id: dirId,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          parent_dir_ref_id: parentChanged
-            ? {
-                should_change: true,
-                value: form.parent_dir_ref_id,
-              }
-            : { should_change: false },
-        });
-
-        return redirect(`/app/workspace/apps/docs/${dirId}`);
-      }
+    // The collection's root is neither renamed nor moved.
+    if (isDirRoot(dirLoad.dir)) {
+      return noErrorNoData();
     }
+
+    await apiClient.docs.dirUpdate({
+      ref_id: dirId,
+      name:
+        form.row === "name"
+          ? { should_change: true, value: form.name }
+          : { should_change: false },
+      parent_dir_ref_id:
+        form.row === "parent" &&
+        form.parent_dir_ref_id !== dirLoad.dir.parent_dir_ref_id
+          ? { should_change: true, value: form.parent_dir_ref_id }
+          : { should_change: false },
+    });
+
+    return noErrorNoData();
   } catch (error) {
     return handleActionApiError(error);
   }
@@ -167,11 +161,17 @@ export default function DirFolderSettings() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
-  const topLevelInfo = useContext(TopLevelInfoContext);
   const inputsEnabled =
     navigation.state === "idle" &&
     accessStatusAllowsWriterOrAbove(loaderData.accessStatus);
   const isRoot = isDirRoot(loaderData.dir);
+  const rowAction = `/app/workspace/apps/docs/${loaderData.dirId}/settings`;
+  const parent = useInlineRow({
+    action: rowAction,
+    row: "parent",
+    saved: loaderData.dir.parent_dir_ref_id ?? "",
+    toFields: (value: string) => ({ parent_dir_ref_id: value }),
+  });
 
   return (
     <EntityPanel
@@ -189,26 +189,7 @@ export default function DirFolderSettings() {
     >
       <GlobalError actionResult={actionData} />
 
-      <SectionCard
-        title="Folder"
-        actions={
-          !isRoot ? (
-            <SectionActions
-              id="docs-dir-settings-save"
-              topLevelInfo={topLevelInfo}
-              inputsEnabled={inputsEnabled}
-              actions={[
-                ActionSingle({
-                  id: "docs-dir-settings-save",
-                  text: "Save",
-                  value: "update",
-                  highlight: true,
-                }),
-              ]}
-            />
-          ) : undefined
-        }
-      >
+      <SectionCard title="Folder">
         <Stack spacing={1.25}>
           {isRoot && (
             <Typography
@@ -221,38 +202,29 @@ export default function DirFolderSettings() {
               still edit tags below.
             </Typography>
           )}
-          <FormControl fullWidth>
-            <InputLabel htmlFor="name-input" id="docs-dir-settings-name">
-              Name
-            </InputLabel>
-            <OutlinedInput
-              id="name-input"
-              label="Name"
-              name="name"
-              defaultValue={loaderData.dir.name}
-              readOnly={!inputsEnabled || isRoot}
-              disabled={!inputsEnabled || isRoot}
-              inputProps={{
-                "aria-labelledby": "docs-dir-settings-name",
-              }}
-            />
-            {(!inputsEnabled || isRoot) && (
-              // A disabled box is not sent, and the save needs the name.
-              <input type="hidden" name="name" value={loaderData.dir.name} />
-            )}
-            <FieldError actionResult={actionData} fieldName="/name" />
-          </FormControl>
+          <InlineTextRow
+            action={rowAction}
+            row="name"
+            field="name"
+            label="Name"
+            saved={loaderData.dir.name}
+            inputsEnabled={inputsEnabled && !isRoot}
+            validate={needsText("A folder needs a name")}
+          />
 
           {!isRoot && (
-            <DirSelect
-              name="parent_dir_ref_id"
-              label="Parent folder"
-              inputsEnabled={inputsEnabled && loaderData.parentDirAccessible}
-              disabled={!loaderData.parentDirAccessible}
-              allDirs={loaderData.allDirs}
-              excludeSubtreeRootRefId={loaderData.dirId}
-              defaultValue={loaderData.dir.parent_dir_ref_id ?? undefined}
-            />
+            <InlineRowField id="parent" label="Parent folder" row={parent}>
+              <DirSelect
+                name="parent_dir_ref_id"
+                label="Parent folder"
+                inputsEnabled={inputsEnabled && loaderData.parentDirAccessible}
+                disabled={!loaderData.parentDirAccessible}
+                allDirs={loaderData.allDirs}
+                excludeSubtreeRootRefId={loaderData.dirId}
+                value={parent.value}
+                onChange={(value) => parent.commit(value)}
+              />
+            </InlineRowField>
           )}
 
           <TagsEditor

@@ -14,6 +14,7 @@ import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 
+import { noErrorNoData } from "#/core/infra/action-result";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
@@ -44,13 +45,17 @@ const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// Each row of the inline editor (ADR 0029).
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("name"), name: z.string() }),
   z.object({
-    intent: z.literal("update"),
-    name: z.string(),
+    row: z.literal("dates"),
     startDate: z.string(),
     endDate: z.string(),
   }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("create-note"),
   }),
@@ -119,30 +124,37 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as its list shows it.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.vacations.vacationUpdate({
+        ref_id: id,
+        name:
+          row.row === "name"
+            ? { should_change: true, value: row.name }
+            : { should_change: false },
+        start_date:
+          row.row === "dates"
+            ? { should_change: true, value: row.startDate }
+            : { should_change: false },
+        end_date:
+          row.row === "dates"
+            ? { should_change: true, value: row.endDate }
+            : { should_change: false },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.vacations.vacationUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          start_date: {
-            should_change: true,
-            value: form.startDate,
-          },
-          end_date: {
-            should_change: true,
-            value: form.endDate,
-          },
-        });
-
-        return redirect(`/app/workspace/apps/vacations/vacation`);
-      }
-
       case "create-note": {
         await apiClient.notes.noteCreate({
           owner: noteStdOwner(NamedEntityTag.VACATION, id),
@@ -237,6 +249,7 @@ export default function Vacation() {
     >
       <GlobalError actionResult={actionData} />
       <VacationEditor
+        action={`/app/workspace/apps/vacations/vacation/${loaderData.vacation.ref_id}`}
         vacation={loaderData.vacation}
         tags={loaderData.tags}
         contacts={loaderData.contacts}
@@ -244,8 +257,6 @@ export default function Vacation() {
         allTags={loaderData.allTags}
         allContacts={loaderData.allContacts}
         inputsEnabled={inputsEnabled}
-        topLevelInfo={topLevelInfo}
-        actionResult={actionData}
       />
 
       <StrataSection

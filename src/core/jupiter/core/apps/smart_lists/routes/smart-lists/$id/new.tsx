@@ -4,6 +4,10 @@ import {
   InputLabel,
   OutlinedInput,
   Switch,
+  Stack,
+  Typography,
+  Button,
+  Collapse,
 } from "@mui/material";
 import type {
   ActionFunctionArgs,
@@ -18,7 +22,7 @@ import {
 } from "react-router";
 import { z } from "zod";
 import { CheckboxAsString, parseForm, parseParams } from "zodix";
-import { useContext } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "#/core/infra/component/errors";
@@ -38,6 +42,7 @@ import {
   CREATE_AND_ANOTHER_INTENT,
   createAnotherLocation,
   isCreateAndAnother,
+  onCreateNameKeyDown,
 } from "#/core/infra/create-and-another";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
@@ -106,12 +111,32 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
 export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
 
+/** The fields shown without opening "More fields". */
+const FIELDS_IN_VIEW = ["/name"];
+
+/**
+ * The form for an item. It is short (ADR 0029), as a todo's is: ↵ in the name
+ * makes it and starts the next, ⌘↵ makes it and opens it; the optional fields are under "More fields".
+ */
 export default function NewSmartListItem() {
   const { id } = useParams();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
   const inputsEnabled = navigation.state === "idle";
+  // A field the WebAPI refused, other than those in view, is shown.
+  const refusedHiddenField =
+    actionData?.theType === "some-error-no-data" &&
+    Object.keys(actionData.fieldErrors).some(
+      (field) => !FIELDS_IN_VIEW.includes(field),
+    );
+  const [moreFields, setMoreFields] = useState(false);
+  const showMoreFields = moreFields || refusedHiddenField;
+  // The form is opened to make an item, and starts at its name.
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    nameRef.current?.focus({ preventScroll: true });
+  }, []);
 
   return (
     <EntityPanel
@@ -154,6 +179,8 @@ export default function NewSmartListItem() {
             id="name-input"
             label="Name"
             name="name"
+            inputRef={nameRef}
+            onKeyDown={onCreateNameKeyDown}
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
             defaultValue={""}
@@ -162,33 +189,55 @@ export default function NewSmartListItem() {
           <FieldError actionResult={actionData} fieldName="/name" />
         </FormControl>
 
-        <FormControl fullWidth>
-          <FormControlLabel
-            control={
-              <Switch
-                name="isDone"
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ flexGrow: 1 }}
+          >
+            ↵ creates and starts the next · ⌘↵ creates and opens
+          </Typography>
+          <Button
+            size="small"
+            aria-expanded={showMoreFields}
+            aria-controls="smart-list-item-create-more-fields"
+            onClick={() => setMoreFields(!showMoreFields)}
+          >
+            {showMoreFields ? "Fewer fields" : "More fields"}
+          </Button>
+        </Stack>
+
+        {/* Kept in the page when closed, so what they hold is posted. */}
+        <Collapse in={showMoreFields} id="smart-list-item-create-more-fields">
+          <Stack spacing={2} useFlexGap>
+            <FormControl fullWidth>
+              <FormControlLabel
+                control={
+                  <Switch
+                    name="isDone"
+                    readOnly={!inputsEnabled}
+                    disabled={!inputsEnabled}
+                  />
+                }
+                label="Is Done"
+              />
+              <FieldError actionResult={actionData} fieldName="/is_done" />
+            </FormControl>
+            <FormControl fullWidth>
+              <InputLabel htmlFor="url-input" id="url">
+                Url [Optional]
+              </InputLabel>
+              <OutlinedInput
+                id="url-input"
+                label="Url"
+                name="url"
                 readOnly={!inputsEnabled}
                 disabled={!inputsEnabled}
               />
-            }
-            label="Is Done"
-          />
-          <FieldError actionResult={actionData} fieldName="/is_done" />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <InputLabel htmlFor="url-input" id="url">
-            Url [Optional]
-          </InputLabel>
-          <OutlinedInput
-            id="url-input"
-            label="Url"
-            name="url"
-            readOnly={!inputsEnabled}
-            disabled={!inputsEnabled}
-          />
-          <FieldError actionResult={actionData} fieldName="/url" />
-        </FormControl>
+              <FieldError actionResult={actionData} fieldName="/url" />
+            </FormControl>
+          </Stack>
+        </Collapse>
       </SectionCard>
     </EntityPanel>
   );

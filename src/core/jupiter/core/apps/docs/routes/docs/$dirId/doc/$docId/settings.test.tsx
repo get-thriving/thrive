@@ -6,7 +6,8 @@ import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
-import { expectPost, locationOf } from "#/core/testing/route-cases";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
+import { expectPost } from "#/core/testing/route-cases";
 import { aDir } from "#/core/apps/docs/testing/dir";
 import { anAccessStatus } from "#/core/common/sub/access/testing/access-status";
 import { aTag } from "#/core/common/sub/tags/testing/tag";
@@ -74,51 +75,66 @@ describe("the doc settings' loader", () => {
 });
 
 describe("the doc settings' action", () => {
-  it("renames the doc, moves it, and opens it in its new folder", async () => {
+  it("renames the doc, as its row, and stays", async () => {
+    apiClient.docs.docLoad.mockResolvedValue({ doc: aDoc("7") } as never);
+    apiClient.docs.docUpdate.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", row: "name", name: "Plans" }, PARAMS),
+    );
+
+    expect(apiClient.docs.docUpdate).toHaveBeenCalledWith({
+      ref_id: "10",
+      name: { should_change: true, value: "Plans" },
+      parent_dir_ref_id: { should_change: false },
+    });
+    expect(result).toEqual({ theType: "no-error-no-data" });
+  });
+
+  it("moves the doc and opens its settings in its new folder", async () => {
     apiClient.docs.docLoad.mockResolvedValue({ doc: aDoc("7") } as never);
 
     await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
-      form: { intent: "update", name: "Plans", parent_dir_ref_id: "2" },
+      form: { intent: "row", row: "parent", parent_dir_ref_id: "2" },
       calls: "docs.docUpdate",
       with: {
         ref_id: "10",
-        name: { should_change: true, value: "Plans" },
+        name: { should_change: false },
         parent_dir_ref_id: { should_change: true, value: "2" },
       },
-      to: "/app/workspace/apps/docs/2/doc/10",
+      to: "/app/workspace/apps/docs/2/doc/10/settings",
     });
   });
 
   it("leaves it where it is when the folder is the same", async () => {
     apiClient.docs.docLoad.mockResolvedValue({ doc: aDoc("7") } as never);
+    apiClient.docs.docUpdate.mockResolvedValue({} as never);
 
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "update", name: "Plans", parent_dir_ref_id: "7" },
-      calls: "docs.docUpdate",
-      with: expect.objectContaining({
-        parent_dir_ref_id: { should_change: false },
-      }),
-      to: "/app/workspace/apps/docs/7/doc/10",
-    });
+    const result = await page.action(
+      actionArgs(
+        PATH,
+        { intent: "row", row: "parent", parent_dir_ref_id: "7" },
+        PARAMS,
+      ),
+    );
+
+    expect(apiClient.docs.docUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ parent_dir_ref_id: { should_change: false } }),
+    );
+    expect(result).toEqual({ theType: "no-error-no-data" });
   });
 
   it("does not change an archived doc", async () => {
     apiClient.docs.docLoad.mockResolvedValue({ doc: aDoc("7", true) } as never);
 
     const result = await page.action(
-      actionArgs(
-        PATH,
-        { intent: "update", name: "Plans", parent_dir_ref_id: "2" },
-        PARAMS,
-      ),
+      actionArgs(PATH, { intent: "row", row: "name", name: "Plans" }, PARAMS),
     );
 
     expect(apiClient.docs.docUpdate).not.toHaveBeenCalled();
-    expect(locationOf(result)).toBe(PATH);
+    expect(result).toEqual({ theType: "no-error-no-data" });
   });
 
   it("is not found in a folder the doc is not in", async () => {
@@ -126,13 +142,22 @@ describe("the doc settings' action", () => {
 
     await expect(
       page.action(
-        actionArgs(
-          PATH,
-          { intent: "update", name: "Plans", parent_dir_ref_id: "2" },
-          PARAMS,
-        ),
+        actionArgs(PATH, { intent: "row", row: "name", name: "Plans" }, PARAMS),
       ),
     ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.docs.docLoad.mockResolvedValue({ doc: aDoc("7") } as never);
+    apiClient.docs.docUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("name", "Too long")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "name", name: "x" }, PARAMS),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 });
 
@@ -173,21 +198,17 @@ describe("the doc settings page, shown", () => {
     return { ...rendered, posts };
   }
 
-  it("renames the doc", async () => {
+  it("renames the doc as its row, with no Save", async () => {
     const { user, posts } = show();
 
     const name = await screen.findByRole("textbox", { name: "Name" });
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     await user.clear(name);
-    await user.type(name, "Big plans");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.type(name, "Big plans{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update",
-        name: "Big plans",
-        parent_dir_ref_id: "7",
-      });
+      .toEqual({ intent: "row", row: "name", name: "Big plans" });
   });
 
   it("says an archived doc cannot change", async () => {

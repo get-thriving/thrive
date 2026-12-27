@@ -123,6 +123,26 @@ describe("the new milestone page, shown", () => {
     expect(await screen.findByText("Something is off.")).toBeTruthy();
   });
 
+  it("starts at the name, and makes the milestone and the next one on Enter", async () => {
+    const posts = recordPosts();
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: LOADED,
+      action: posts.action,
+    });
+
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    expect(name).toHaveFocus();
+    expect(
+      screen.getByText("↵ creates and starts the next · ⌘↵ creates and opens"),
+    ).toBeTruthy();
+    await user.type(name, "Fresh{Enter}");
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create-and-another", name: "Fresh" });
+  });
+
   itExplainsLoadErrors(page, {
     path: PATH,
     notFound: "Could not create the milestone!",

@@ -5,31 +5,25 @@ import type {
   Tag,
 } from "@jupiter/webapi-client";
 import { NamedEntityTag } from "@jupiter/webapi-client";
-import {
-  FormControl,
-  FormControlLabel,
-  InputLabel,
-  OutlinedInput,
-  Stack,
-  Switch,
-} from "@mui/material";
+import { FormControl, FormControlLabel, Stack, Switch } from "@mui/material";
 
 import { entityLinkStd } from "#/core/common/entity-link";
 import { TagsEditor } from "#/core/common/sub/tags/component/tags-editor";
 import { ContactsEditor } from "#/core/common/sub/contacts/component/contacts-editor";
 import { EntityLocationMapSection } from "#/core/common/sub/locations/component/entity-location-map-section";
 import { LocationsEditor } from "#/core/common/sub/locations/component/locations-editor";
-import type { ActionResult } from "#/core/infra/action-result";
-import { FieldError } from "#/core/infra/component/errors";
+import { InlineRowField } from "#/core/infra/component/inline-row";
 import {
-  ActionSingle,
-  SectionActions,
-} from "#/core/infra/component/section-actions";
+  InlineTextRow,
+  needsText,
+} from "#/core/infra/component/inline-text-row";
 import { StrataSection } from "#/core/infra/component/strata-section";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
-import type { TopLevelInfo } from "#/core/infra/top-level-context";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
 
 interface SmartListItemEditorProps {
+  /** The page whose action takes the rows. */
+  action: string;
   item: SmartListItem;
   genericTags: Array<Tag>;
   contacts: Array<Contact>;
@@ -37,13 +31,23 @@ interface SmartListItemEditorProps {
   allTags: Array<Tag>;
   allContacts: Array<Contact>;
   inputsEnabled: boolean;
-  topLevelInfo: TopLevelInfo;
-  actionResult?: ActionResult<unknown>;
 }
 
+/**
+ * A smart list item's properties, edited in place (ADR 0029): its name,
+ * whether it is done and its url each save as a row, with no Save.
+ */
 export function SmartListItemEditor(props: SmartListItemEditorProps) {
   const isBigScreen = useBigScreen();
   const { item, genericTags, contacts, location, allTags, allContacts } = props;
+  const owner = entityLinkStd(NamedEntityTag.SMART_LIST_ITEM, item.ref_id);
+
+  const isDone = useInlineRow({
+    action: props.action,
+    row: "is-done",
+    saved: item.is_done,
+    toFields: (value: boolean) => ({ isDone: value ? "true" : "false" }),
+  });
 
   return (
     <>
@@ -51,41 +55,16 @@ export function SmartListItemEditor(props: SmartListItemEditorProps) {
         id="smart-list-item-properties-section"
         fixed
         title="Properties"
-        actions={
-          props.inputsEnabled ? (
-            <SectionActions
-              id="smart-list-item-properties"
-              topLevelInfo={props.topLevelInfo}
-              inputsEnabled={props.inputsEnabled}
-              actions={[
-                ActionSingle({
-                  id: "smart-list-item-update",
-                  text: "Save",
-                  value: "update",
-                  highlight: true,
-                }),
-              ]}
-            />
-          ) : undefined
-        }
       >
-        <Stack direction="row" useFlexGap spacing={1}>
-          <FormControl fullWidth sx={{ flexGrow: 1 }}>
-            <InputLabel htmlFor="name-input" id="name">
-              Name
-            </InputLabel>
-            <OutlinedInput
-              id="name-input"
-              label="Name"
-              defaultValue={item.name}
-              name="name"
-              readOnly={!props.inputsEnabled}
-              disabled={!props.inputsEnabled}
-            />
-
-            <FieldError actionResult={props.actionResult} fieldName="/name" />
-          </FormControl>
-        </Stack>
+        <InlineTextRow
+          action={props.action}
+          row="name"
+          field="name"
+          label="Name"
+          saved={item.name}
+          inputsEnabled={props.inputsEnabled}
+          validate={needsText("An item needs a name")}
+        />
 
         <Stack direction={isBigScreen ? "row" : "column"} spacing={1.25}>
           <FormControl sx={{ flexGrow: 1, minWidth: 0 }}>
@@ -95,7 +74,7 @@ export function SmartListItemEditor(props: SmartListItemEditorProps) {
               allTags={allTags}
               defaultValue={genericTags.map((t) => t.ref_id)}
               inputsEnabled={props.inputsEnabled}
-              owner={entityLinkStd(NamedEntityTag.SMART_LIST_ITEM, item.ref_id)}
+              owner={owner}
               label="Tags"
             />
           </FormControl>
@@ -107,7 +86,7 @@ export function SmartListItemEditor(props: SmartListItemEditorProps) {
               allContacts={allContacts}
               defaultValue={contacts.map((c) => c.ref_id)}
               inputsEnabled={props.inputsEnabled}
-              owner={entityLinkStd(NamedEntityTag.SMART_LIST_ITEM, item.ref_id)}
+              owner={owner}
               label="Contacts"
             />
           </FormControl>
@@ -118,40 +97,33 @@ export function SmartListItemEditor(props: SmartListItemEditorProps) {
               aloneOnLine
               linkedLocation={location}
               inputsEnabled={props.inputsEnabled}
-              owner={entityLinkStd(NamedEntityTag.SMART_LIST_ITEM, item.ref_id)}
+              owner={owner}
             />
           </FormControl>
         </Stack>
 
-        <FormControl fullWidth>
+        <InlineRowField id="is-done" label="Is Done" row={isDone}>
           <FormControlLabel
             control={
               <Switch
                 name="isDone"
-                readOnly={!props.inputsEnabled}
                 disabled={!props.inputsEnabled}
-                defaultChecked={item.is_done}
+                checked={isDone.value}
+                onChange={(_, checked) => isDone.commit(checked)}
               />
             }
             label="Is Done"
           />
-          <FieldError actionResult={props.actionResult} fieldName="/is_done" />
-        </FormControl>
+        </InlineRowField>
 
-        <FormControl fullWidth>
-          <InputLabel htmlFor="url-input" id="url">
-            Url [Optional]
-          </InputLabel>
-          <OutlinedInput
-            id="url-input"
-            label="Url"
-            name="url"
-            readOnly={!props.inputsEnabled}
-            disabled={!props.inputsEnabled}
-            defaultValue={item.url}
-          />
-          <FieldError actionResult={props.actionResult} fieldName="/url" />
-        </FormControl>
+        <InlineTextRow
+          action={props.action}
+          row="url"
+          field="url"
+          label="Url [Optional]"
+          saved={item.url ?? ""}
+          inputsEnabled={props.inputsEnabled}
+        />
       </StrataSection>
       <EntityLocationMapSection location={location} />
     </>

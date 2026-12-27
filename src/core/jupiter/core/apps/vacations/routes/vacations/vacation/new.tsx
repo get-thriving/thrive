@@ -1,4 +1,10 @@
-import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
+import {
+  FormControl,
+  InputLabel,
+  OutlinedInput,
+  Stack,
+  Typography,
+} from "@mui/material";
 import type {
   ActionFunctionArgs,
   ShouldRevalidateFunction,
@@ -6,7 +12,7 @@ import type {
 import { redirect, useActionData, useNavigation } from "react-router";
 import { z } from "zod";
 import { parseForm } from "zodix";
-import { useContext } from "react";
+import { useContext, useEffect, useRef } from "react";
 
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "#/core/infra/component/errors";
@@ -26,6 +32,7 @@ import {
   CREATE_AND_ANOTHER_INTENT,
   createAnotherLocation,
   isCreateAndAnother,
+  onCreateNameKeyDown,
 } from "#/core/infra/create-and-another";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
@@ -70,11 +77,20 @@ export async function action({ request, url }: ActionFunctionArgs) {
 export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
 
+/**
+ * The form for a vacation. It is short (ADR 0029), as a todo's is: ↵ in the name
+ * makes it and starts the next, ⌘↵ makes it and opens it.
+ */
 export default function NewVacation() {
   const navigation = useNavigation();
   const actionData = useActionData<typeof action>();
   const topLevelInfo = useContext(TopLevelInfoContext);
   const inputsEnabled = navigation.state === "idle";
+  // The form is opened to make a vacation, and starts at its name.
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    nameRef.current?.focus({ preventScroll: true });
+  }, []);
 
   return (
     <EntityPanel
@@ -117,6 +133,8 @@ export default function NewVacation() {
             id="name-input"
             label="Name"
             name="name"
+            inputRef={nameRef}
+            onKeyDown={onCreateNameKeyDown}
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
           />
@@ -154,6 +172,16 @@ export default function NewVacation() {
           />
           <FieldError actionResult={actionData} fieldName="/end_date" />
         </FormControl>
+
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ flexGrow: 1 }}
+          >
+            ↵ creates and starts the next · ⌘↵ creates and opens
+          </Typography>
+        </Stack>
       </SectionCard>
     </EntityPanel>
   );

@@ -40,6 +40,7 @@ from playwright.sync_api import Page, expect
 
 from itests.helpers import (
     click_entity_archive,
+    edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
     get_parsed_from_response,
     open_branch_publish_panel,
@@ -416,7 +417,6 @@ def test_webui_smart_list_acl_reader_can_read_but_not_update_or_archive(
 
     expect(page.locator('input[name="name"]')).to_have_value("Reader ACL List")
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='smart-list-update']")).to_be_disabled()
     expect_entity_archive_disabled(page, "leaf")
 
 
@@ -435,10 +435,14 @@ def test_webui_smart_list_acl_writer_can_read_and_update(
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Writer Update List")
 
-    page.locator('input[name="name"]').fill("Updated By Writer")
-    page.locator("button[id='smart-list-update']").click()
-
-    page.wait_for_url(f"/app/workspace/apps/smart-lists/{smart_list.ref_id}")
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator("input").fill("Updated By Writer"),
+            row.locator("input").press("Enter"),
+        ),
+    )
 
     page.goto(f"/app/workspace/apps/smart-lists/{smart_list.ref_id}/details")
     page.wait_for_selector("#leaf-panel")
@@ -469,7 +473,6 @@ def test_webui_smart_list_acl_writer_can_read_and_archive(
     page.wait_for_selector("#leaf-panel")
 
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='smart-list-update']")).to_be_disabled()
 
 
 def test_webui_smart_list_acl_z_denied_without_grant(

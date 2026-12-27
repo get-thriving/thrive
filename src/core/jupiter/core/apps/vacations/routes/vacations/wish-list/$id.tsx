@@ -9,6 +9,7 @@ import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 
+import { noErrorNoData } from "#/core/infra/action-result";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
 import { GlobalError } from "#/core/infra/component/errors";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
@@ -29,11 +30,10 @@ const ParamsSchema = z.object({
   id: z.string(),
 });
 
+// The one row of the inline editor (ADR 0029).
+const RowFormSchema = z.object({ row: z.literal("name"), name: z.string() });
+
 const UpdateFormSchema = z.discriminatedUnion("intent", [
-  z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-  }),
   z.object({
     intent: z.literal("archive"),
   }),
@@ -83,22 +83,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as its list shows it.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.vacations.travelWishUpdate({
+        ref_id: id,
+        name: { should_change: true, value: row.name },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.vacations.travelWishUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-        });
-
-        return redirect(`/app/workspace/apps/vacations/wish-list`);
-      }
-
       case "archive": {
         await apiClient.vacations.travelWishArchive({
           ref_id: id,
@@ -149,6 +153,7 @@ export default function TravelWish() {
     >
       <GlobalError actionResult={actionData} />
       <TravelWishEditor
+        action={`/app/workspace/apps/vacations/wish-list/${loaderData.travelWish.ref_id}`}
         travelWish={loaderData.travelWish}
         tags={loaderData.tags}
         contacts={loaderData.contacts}
@@ -157,7 +162,6 @@ export default function TravelWish() {
         allContacts={loaderData.allContacts}
         inputsEnabled={inputsEnabled}
         topLevelInfo={topLevelInfo}
-        actionResult={actionData}
       />
     </EntityPanel>
   );
