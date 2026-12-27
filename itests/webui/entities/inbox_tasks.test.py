@@ -21,7 +21,10 @@ from jupiter_webapi_client.models.workspace_set_feature_args import (
 )
 from playwright.sync_api import Page, expect
 
-from itests.helpers import get_parsed_from_response
+from itests.helpers import (
+    edit_inline_row_and_wait_for_save,
+    get_parsed_from_response,
+)
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -86,3 +89,30 @@ def test_webui_inbox_task_view_all(page: Page, create_inbox_task) -> None:
     expect(page.locator(f"#inbox-task-{inbox_task3.ref_id}")).to_contain_text(
         "Inbox Task 3"
     )
+
+
+def test_webui_inbox_task_edits_inline(page: Page, create_inbox_task) -> None:
+    inbox_task = create_inbox_task("Inline Task", Eisen.REGULAR, Difficulty.EASY)
+
+    page.goto(f"/app/workspace/core/inbox-tasks/{inbox_task.ref_id}")
+    page.wait_for_selector("#leaf-panel")
+
+    # Each row saves when it changes, with no Save to click (ADR 0029).
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator("input").fill("Inline Task Renamed"),
+            row.locator("input").press("Enter"),
+        ),
+    )
+    edit_inline_row_and_wait_for_save(
+        page,
+        "status",
+        lambda row: row.get_by_role("button", name="Start").click(),
+    )
+
+    page.goto(f"/app/workspace/core/inbox-tasks/{inbox_task.ref_id}")
+    page.wait_for_selector("#leaf-panel")
+    expect(page.locator('input[name="name"]')).to_have_value("Inline Task Renamed")
+    expect(page.locator("[data-inline-row='status']")).to_contain_text("In Progress")

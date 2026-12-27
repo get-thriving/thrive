@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   basicShouldRevalidate,
+  isRowSavedOn,
   standardShouldRevalidate,
 } from "#/core/infra/should-revalidate";
 
@@ -89,5 +90,25 @@ describe("should revalidate", () => {
 
     expect(standardShouldRevalidate(docs)).toBe(false);
     expect(basicShouldRevalidate(docs)).toBe(true);
+  });
+});
+
+describe("isRowSavedOn", () => {
+  const post = (intent: string, formAction: string) => {
+    const formData = new FormData();
+    formData.set("intent", intent);
+    return args({ formData, formAction });
+  };
+
+  it("is a row saved on the page itself", () => {
+    expect(isRowSavedOn(post("row", "/plans/3"), "/plans/3")).toBe(true);
+  });
+
+  it("is not a row of a page under it, nor anything else", () => {
+    expect(
+      isRowSavedOn(post("row", "/plans/3/milestones/m1"), "/plans/3"),
+    ).toBe(false);
+    expect(isRowSavedOn(post("archive", "/plans/3"), "/plans/3")).toBe(false);
+    expect(isRowSavedOn(args({}), "/plans/3")).toBe(false);
   });
 });

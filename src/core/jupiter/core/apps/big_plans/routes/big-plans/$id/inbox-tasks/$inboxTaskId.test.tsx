@@ -1,13 +1,13 @@
 import { screen } from "@testing-library/react";
+import type { EntityLink } from "@jupiter/webapi-client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Difficulty, Eisen, InboxTaskStatus } from "@jupiter/webapi-client";
+import { Difficulty, InboxTaskStatus } from "@jupiter/webapi-client";
 
-import { makeApiError } from "#/core/testing/api-error";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
-import { loaderArgs } from "#/core/testing/route-args";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
-import { expectPost } from "#/core/testing/route-cases";
 import { aBigPlan } from "#/core/apps/big_plans/testing/big-plan";
 import { anInboxTask } from "#/core/common/sub/inbox_tasks/testing/inbox-task";
 import { saveScoreAction } from "#/core/gamification/scores.server";
@@ -29,13 +29,6 @@ vi.mock(
 const PATH = "/app/workspace/apps/big-plans/3/inbox-tasks/40";
 const PARAMS = { id: "3", inboxTaskId: "40" };
 const BIG_PLAN = "/app/workspace/apps/big-plans/3";
-
-const FIELDS = {
-  name: "Pack",
-  status: InboxTaskStatus.NOT_STARTED,
-  eisen: Eisen.REGULAR,
-  difficulty: Difficulty.EASY,
-};
 
 afterEach(() => {
   vi.useRealTimers();
@@ -61,108 +54,96 @@ describe("the big plan's task page", () => {
     });
   });
 
-  it.each([
-    ["mark-done", InboxTaskStatus.DONE],
-    ["mark-not-done", InboxTaskStatus.NOT_DONE],
-    ["start", InboxTaskStatus.IN_PROGRESS],
-    ["restart", InboxTaskStatus.IN_PROGRESS],
-    ["block", InboxTaskStatus.BLOCKED],
-    ["stop", InboxTaskStatus.NOT_STARTED],
-    ["reactivate", InboxTaskStatus.NOT_STARTED],
-    ["update", InboxTaskStatus.NOT_STARTED],
-  ])("%s sets the status to %s", async (intent, status) => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent, ...FIELDS, dueDate: "2026-06-20" },
-      calls: "inboxTasks.inboxTaskUpdate",
-      with: {
+  it("saves one row, changing only its fields, and stays on the task", async () => {
+    apiClient.inboxTasks.inboxTaskUpdate.mockResolvedValue({
+      updated_inbox_task: { ref_id: "40" },
+    } as never);
+
+    const result = await page.action(
+      actionArgs(
+        PATH,
+        { intent: "row", row: "difficulty", difficulty: Difficulty.HARD },
+        PARAMS,
+      ),
+    );
+
+    expect(apiClient.inboxTasks.inboxTaskUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
         ref_id: "40",
-        name: { should_change: true, value: "Pack" },
-        status: { should_change: true, value: status },
-        is_key: { should_change: true, value: false },
-        eisen: { should_change: true, value: Eisen.REGULAR },
-        difficulty: { should_change: true, value: Difficulty.EASY },
-        actionable_date: { should_change: true, value: undefined },
-        due_date: { should_change: true, value: "2026-06-20" },
-      },
-      to: BIG_PLAN,
+        name: { should_change: false },
+        difficulty: { should_change: true, value: Difficulty.HARD },
+      }),
+    );
+    expect(result).toEqual({
+      theType: "no-error-some-data",
+      data: { updated_inbox_task: { ref_id: "40" } },
     });
   });
 
   it("hands on the score the user earned", async () => {
-    const result = await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "mark-done", ...FIELDS },
-      calls: "inboxTasks.inboxTaskUpdate",
-      with: expect.anything(),
-      returns: {
-        record_score_result: {
-          latest_task_score: 1,
-          has_lucky_puppy_bonus: true,
-          score_overview: aScoreOverview(),
-        },
+    vi.mocked(saveScoreAction).mockClear();
+    apiClient.inboxTasks.inboxTaskUpdate.mockResolvedValue({
+      record_score_result: {
+        latest_task_score: 3,
+        has_lucky_puppy_bonus: false,
+        score_overview: aScoreOverview(),
       },
-      to: BIG_PLAN,
-    });
+    } as never);
 
-    expect(result).toBeInstanceOf(Response);
-    expect(saveScoreAction).toHaveBeenCalledWith(
-      expect.objectContaining({ latest_task_score: 1 }),
+    const result = await page.action(
+      actionArgs(
+        PATH,
+        { intent: "row", row: "status", status: InboxTaskStatus.DONE },
+        PARAMS,
+      ),
     );
+
+    expect(saveScoreAction).toHaveBeenCalledWith(
+      expect.objectContaining({ latest_task_score: 3 }),
+    );
+    expect(result).toMatchObject({ type: "DataWithResponseInit" });
   });
 
-  it.each([
-    ["delay-1-day", "2026-06-16", "2026-06-19"],
-    ["delay-1-week", "2026-06-22", "2026-06-25"],
-    ["delay-1-month", "2026-07-15", "2026-07-18"],
-  ])(
-    "%s moves only the dates, keeping the gap between them",
-    async (intent, actionable, due) => {
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(new Date(2026, 5, 15, 10));
+  it("says what the WebAPI refused", async () => {
+    apiClient.inboxTasks.inboxTaskUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("due_date", "Past the plan")),
+    );
 
-      await expectPost(page.action, {
-        path: PATH,
-        params: PARAMS,
-        form: {
-          intent,
-          ...FIELDS,
-          actionableDate: "2026-06-01",
-          dueDate: "2026-06-04",
-        },
-        calls: "inboxTasks.inboxTaskUpdate",
-        with: {
-          ref_id: "40",
-          name: { should_change: false },
-          status: { should_change: false },
-          is_key: { should_change: false },
-          eisen: { should_change: false },
-          difficulty: { should_change: false },
-          actionable_date: { should_change: true, value: actionable },
-          due_date: { should_change: true, value: due },
-        },
-        to: BIG_PLAN,
-      });
-    },
-  );
+    expect(
+      await page.action(
+        actionArgs(
+          PATH,
+          { intent: "row", row: "dates", dueDate: "2030-01-01" },
+          PARAMS,
+        ),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
+  });
+});
 
-  it("makes the new actionable date the due date when there was none", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 5, 15, 10));
+describe("the big plan's task page's revalidation", () => {
+  const after = (formAction: string) => {
+    const formData = new FormData();
+    formData.set("intent", "row");
+    const url = new URL(PATH, "http://localhost");
+    return page.shouldRevalidate!({
+      currentUrl: url,
+      nextUrl: url,
+      currentParams: PARAMS,
+      nextParams: PARAMS,
+      formMethod: "POST",
+      formAction,
+      formData,
+      defaultShouldRevalidate: true,
+    } as never);
+  };
 
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "delay-1-day", ...FIELDS, dueDate: "2026-06-04" },
-      calls: "inboxTasks.inboxTaskUpdate",
-      with: expect.objectContaining({
-        actionable_date: { should_change: true, value: "2026-06-16" },
-        due_date: { should_change: true, value: "2026-06-16" },
-      }),
-      to: BIG_PLAN,
-    });
+  it("does not load the task again after one of its rows", () => {
+    expect(after(PATH)).toBe(false);
+  });
+
+  it("loads it after a post elsewhere", () => {
+    expect(after(BIG_PLAN)).toBe(true);
   });
 });
 
@@ -177,7 +158,10 @@ describe("the big plan's task page, shown", () => {
       loaderData: {
         bigPlanId: "3",
         info: {
-          inbox_task: anInboxTask("40", task),
+          inbox_task: anInboxTask("40", {
+            owner: "BigPlan:std:3" as EntityLink,
+            ...task,
+          }),
           big_plan: aBigPlan("3", "Marathon"),
           time_plan: null,
         },
@@ -187,16 +171,19 @@ describe("the big plan's task page, shown", () => {
     return { ...rendered, posts };
   }
 
-  it("shows the task, under its big plan, and saves it", async () => {
+  it("shows the task, under its big plan, with no Save", async () => {
     const { user, posts } = show();
 
-    expect(await screen.findByDisplayValue("Task 40")).toBeTruthy();
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    expect(name).toHaveValue("Task 40");
     expect(screen.getByDisplayValue("Marathon")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    await user.clear(name);
+    await user.type(name, "Pack the bags{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({ intent: "update", name: "Task 40" });
+      .toEqual({ intent: "row", row: "name", name: "Pack the bags" });
   });
 
   it("moves the task on from its status", async () => {
@@ -204,13 +191,35 @@ describe("the big plan's task page, shown", () => {
 
     await user.click(await screen.findByRole("button", { name: "Stop" }));
 
-    await expect.poll(() => posts.last()?.intent).toBe("stop");
+    await expect
+      .poll(() => posts.last())
+      .toEqual({
+        intent: "row",
+        row: "status",
+        status: InboxTaskStatus.NOT_STARTED,
+      });
+  });
+
+  it("puts it off by a day, keeping the days between its dates", async () => {
+    const { user, posts } = show({
+      actionable_date: "2026-06-01",
+      due_date: "2026-06-04",
+    });
+
+    await user.click(await screen.findByRole("button", { name: "+1d" }));
+
+    await expect.poll(() => posts.last()?.row).toBe("dates");
+    const { actionableDate, dueDate } = posts.last()!;
+    expect(
+      (Date.parse(dueDate as string) - Date.parse(actionableDate as string)) /
+        86_400_000,
+    ).toBe(3);
   });
 
   it("changes nothing of an archived task", async () => {
     show({ archived: true });
 
-    expect(await screen.findByLabelText("Name")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Mark Done" })).toBeDisabled();
   });
 

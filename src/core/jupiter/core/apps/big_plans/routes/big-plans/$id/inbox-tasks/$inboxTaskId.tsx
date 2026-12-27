@@ -1,119 +1,44 @@
-import { DateTime } from "luxon";
-import { Difficulty, Eisen, InboxTaskStatus } from "@jupiter/webapi-client";
-import {
-  Box,
-  FormControl,
-  FormLabel,
-  InputLabel,
-  OutlinedInput,
-  Stack,
-} from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import {
-  redirect,
-  useActionData,
-  useNavigation,
-  useParams,
-} from "react-router";
+import { data, useActionData, useNavigation } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
-import { CheckboxAsString, parseForm, parseParams } from "zodix";
+import { parseForm, parseParams } from "zodix";
 
+import { InboxTaskInlineEditor } from "#/core/common/sub/inbox_tasks/component/inline-editor";
 import {
-  getSuggestedDatesForInboxTaskActionableDate,
-  getSuggestedDatesForInboxTaskDueDate,
-} from "#/core/common/suggested-date";
-import { DifficultySelect } from "#/core/common/component/difficulty-select";
-import { InboxTaskStatusActions } from "#/core/common/sub/inbox_tasks/component/status-actions";
-import { EisenhowerSelect } from "#/core/common/component/eisenhower-select";
-import { InboxTaskStatusBigTag } from "#/core/common/sub/inbox_tasks/component/status-big-tag";
-import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "#/core/infra/component/errors";
-import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
-import { StrataSection } from "#/core/infra/component/strata-section";
-import {
-  ActionSingle,
-  SectionActions,
-} from "#/core/infra/component/section-actions";
+  InboxTaskRowFormSchema,
+  inboxTaskRowUpdateArgs,
+} from "#/core/common/sub/inbox_tasks/inline-rows";
 import { saveScoreAction } from "#/core/gamification/scores.server";
+import { noErrorSomeData } from "#/core/infra/action-result";
+import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
+import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
+import { GlobalError } from "#/core/infra/component/errors";
+import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
+import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "#/core/infra/top-level-context";
-import { IsKeySelect } from "#/core/common/component/is-key-select";
-import { DateInputWithSuggestions } from "#/core/infra/component/date-input-with-suggestions";
 import {
   handleActionApiError,
   handleLoaderApiError,
 } from "#/core/infra/errors.server";
-import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
-import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
-import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
+import {
+  isRowSavedOn,
+  standardShouldRevalidate,
+} from "#/core/infra/should-revalidate";
 import { strataEntityLabel } from "#/core/infra/strata/strata-entity-label";
+import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 
 const ParamsSchema = z.object({
   id: z.string(),
   inboxTaskId: z.string(),
 });
 
-const CommonParamsSchema = {
-  name: z.string(),
-  status: z.nativeEnum(InboxTaskStatus),
-  isKey: CheckboxAsString,
-  eisen: z.nativeEnum(Eisen),
-  difficulty: z.nativeEnum(Difficulty),
-  actionableDate: z.string().optional(),
-  dueDate: z.string().optional(),
-};
-
-const UpdateFormSchema = z.discriminatedUnion("intent", [
-  z.object({
-    intent: z.literal("mark-done"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("mark-not-done"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("start"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("restart"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("block"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("stop"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("reactivate"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("update"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("delay-1-day"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("delay-1-week"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("delay-1-month"),
-    ...CommonParamsSchema,
-  }),
-]);
+const taskPath = (bigPlanId: string, inboxTaskId: string) =>
+  `/app/workspace/apps/big-plans/${bigPlanId}/inbox-tasks/${inboxTaskId}`;
 
 export const handle = {
   displayType: DisplayType.LEAFLET,
@@ -139,148 +64,50 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 }
 
+/** One row of the inline editor (ADR 0029): only its fields change. */
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
-  const { id: bigPlanId, inboxTaskId } = parseParams(params, ParamsSchema);
-  const form = await parseForm(request, UpdateFormSchema);
+  const { inboxTaskId } = parseParams(params, ParamsSchema);
 
   try {
-    switch (form.intent) {
-      case "mark-done":
-      case "mark-not-done":
-      case "start":
-      case "restart":
-      case "block":
-      case "stop":
-      case "reactivate":
-      case "update": {
-        let status = form.status;
-
-        if (form.intent === "mark-done") {
-          status = InboxTaskStatus.DONE;
-        } else if (form.intent === "mark-not-done") {
-          status = InboxTaskStatus.NOT_DONE;
-        } else if (form.intent === "start") {
-          status = InboxTaskStatus.IN_PROGRESS;
-        } else if (form.intent === "restart") {
-          status = InboxTaskStatus.IN_PROGRESS;
-        } else if (form.intent === "block") {
-          status = InboxTaskStatus.BLOCKED;
-        } else if (form.intent === "stop") {
-          status = InboxTaskStatus.NOT_STARTED;
-        } else if (form.intent === "reactivate") {
-          status = InboxTaskStatus.NOT_STARTED;
-        }
-
-        const result = await apiClient.inboxTasks.inboxTaskUpdate({
-          ref_id: inboxTaskId,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          status: {
-            should_change: true,
-            value: status,
-          },
-          is_key: {
-            should_change: true,
-            value: form.isKey,
-          },
-          eisen: {
-            should_change: true,
-            value: form.eisen,
-          },
-          difficulty: {
-            should_change: true,
-            value: form.difficulty,
-          },
-          actionable_date: {
-            should_change: true,
-            value:
-              form.actionableDate !== undefined && form.actionableDate !== ""
-                ? form.actionableDate
-                : undefined,
-          },
-          due_date: {
-            should_change: true,
-            value:
-              form.dueDate !== undefined && form.dueDate !== ""
-                ? form.dueDate
-                : undefined,
-          },
-        });
-
-        if (result.record_score_result) {
-          return redirect(`/app/workspace/apps/big-plans/${bigPlanId}`, {
-            headers: {
-              "Set-Cookie": await saveScoreAction(result.record_score_result),
-            },
-          });
-        }
-
-        return redirect(`/app/workspace/apps/big-plans/${bigPlanId}`);
-      }
-
-      case "delay-1-day":
-      case "delay-1-week":
-      case "delay-1-month": {
-        const today = DateTime.now().startOf("day");
-        const delay =
-          form.intent === "delay-1-day"
-            ? { days: 1 }
-            : form.intent === "delay-1-week"
-              ? { weeks: 1 }
-              : { months: 1 };
-        const newActionableDate = today.plus(delay);
-
-        let newDueDate: DateTime | undefined;
-        if (form.dueDate !== undefined && form.dueDate !== "") {
-          const oldDueDate = DateTime.fromISO(form.dueDate);
-          if (form.actionableDate !== undefined && form.actionableDate !== "") {
-            const oldActionableDate = DateTime.fromISO(form.actionableDate);
-            const gapDays = oldDueDate.diff(oldActionableDate, "days").days;
-            newDueDate = newActionableDate.plus({ days: gapDays });
-          } else {
-            newDueDate = newActionableDate;
-          }
-        }
-
-        await apiClient.inboxTasks.inboxTaskUpdate({
-          ref_id: inboxTaskId,
-          name: { should_change: false },
-          status: { should_change: false },
-          is_key: { should_change: false },
-          eisen: { should_change: false },
-          difficulty: { should_change: false },
-          actionable_date: {
-            should_change: true,
-            value: newActionableDate.toISODate() ?? undefined,
-          },
-          due_date: {
-            should_change: true,
-            value: newDueDate
-              ? (newDueDate.toISODate() ?? undefined)
-              : undefined,
-          },
-        });
-
-        return redirect(`/app/workspace/apps/big-plans/${bigPlanId}`);
-      }
+    const row = await parseForm(request, InboxTaskRowFormSchema);
+    const result = await apiClient.inboxTasks.inboxTaskUpdate(
+      inboxTaskRowUpdateArgs(inboxTaskId, row),
+    );
+    const payload = noErrorSomeData({
+      updated_inbox_task: result.updated_inbox_task,
+    });
+    if (result.record_score_result) {
+      return data(payload, {
+        headers: {
+          "Set-Cookie": await saveScoreAction(result.record_score_result),
+        },
+      });
     }
+    return payload;
   } catch (error) {
     return handleActionApiError(error);
   }
 }
 
-export const shouldRevalidate: ShouldRevalidateFunction =
-  standardShouldRevalidate;
+// A row shows what it saved; the big plan above lists the task again.
+export const shouldRevalidate: ShouldRevalidateFunction = (args) => {
+  if (
+    isRowSavedOn(
+      args,
+      taskPath(args.currentParams.id!, args.currentParams.inboxTaskId!),
+    )
+  ) {
+    return false;
+  }
+  return standardShouldRevalidate(args);
+};
 
 export default function BigPlanInboxTaskEdit() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
-  const { id: bigPlanId } = useParams();
 
   const inboxTask = loaderData.info.inbox_task;
   const inputsEnabled = navigation.state === "idle" && !inboxTask.archived;
@@ -290,154 +117,19 @@ export default function BigPlanInboxTaskEdit() {
       kind="leaflet"
       key={`big-plan-inbox-task-${inboxTask.ref_id}`}
       fakeKey={`big-plan-inbox-task-${inboxTask.ref_id}`}
-      returnLocation={`/app/workspace/apps/big-plans/${bigPlanId}`}
+      returnLocation={`/app/workspace/apps/big-plans/${loaderData.bigPlanId}`}
       inputsEnabled={inputsEnabled}
       entityArchived={inboxTask.archived}
     >
       <GlobalError actionResult={actionData} />
-      <StrataSection
-        id="big-plan-inbox-task-properties-section"
-        fixed
+      <InboxTaskInlineEditor
+        action={taskPath(loaderData.bigPlanId, inboxTask.ref_id)}
         title="Inbox Task Properties"
-        actions={
-          <SectionActions
-            id="big-plan-inbox-task-editor"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                id: "big-plan-inbox-task-editor-save",
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
-        <Stack spacing={1.25} useFlexGap>
-          <Box sx={{ display: "flex", flexDirection: "row", gap: "0.25rem" }}>
-            <FormControl sx={{ flexGrow: 3 }}>
-              <InputLabel htmlFor="name-input" id="name">
-                Name
-              </InputLabel>
-              <OutlinedInput
-                id="name-input"
-                label="Name"
-                name="name"
-                readOnly={!inputsEnabled}
-                disabled={!inputsEnabled}
-                defaultValue={inboxTask.name}
-              />
-              <FieldError actionResult={actionData} fieldName="/name" />
-            </FormControl>
-
-            <FormControl sx={{ flexGrow: 1 }}>
-              <IsKeySelect
-                name="isKey"
-                defaultValue={inboxTask.is_key}
-                inputsEnabled={inputsEnabled}
-              />
-            </FormControl>
-          </Box>
-
-          <Stack direction="row" useFlexGap spacing={1}>
-            <FormControl sx={{ flexGrow: 1, minWidth: "unset" }}>
-              <InboxTaskStatusBigTag status={inboxTask.status} />
-              <input type="hidden" name="status" value={inboxTask.status} />
-              <FieldError actionResult={actionData} fieldName="/status" />
-            </FormControl>
-
-            <FormControl fullWidth>
-              <InputLabel id="bigPlan" htmlFor="bigPlan-input" shrink>
-                Big Plan
-              </InputLabel>
-              <OutlinedInput
-                id="bigPlan-input"
-                label="Big Plan"
-                readOnly
-                value={loaderData.info.big_plan?.name ?? "Unknown"}
-              />
-            </FormControl>
-          </Stack>
-
-          <FormControl fullWidth>
-            <FormLabel id="eisen">Eisenhower</FormLabel>
-            <EisenhowerSelect
-              name="eisen"
-              inputsEnabled={inputsEnabled}
-              defaultValue={inboxTask.eisen}
-            />
-            <FieldError actionResult={actionData} fieldName="/eisen" />
-          </FormControl>
-
-          <FormControl fullWidth>
-            <FormLabel id="difficulty">Difficulty</FormLabel>
-            <DifficultySelect
-              name="difficulty"
-              inputsEnabled={inputsEnabled}
-              defaultValue={inboxTask.difficulty}
-            />
-            <FieldError actionResult={actionData} fieldName="/difficulty" />
-          </FormControl>
-
-          <FormControl fullWidth>
-            <InputLabel
-              htmlFor="actionableDate-input"
-              id="actionableDate"
-              shrink
-            >
-              Actionable From [Optional]
-            </InputLabel>
-            <DateInputWithSuggestions
-              name="actionableDate"
-              label="Actionable From [Optional]"
-              inputsEnabled={inputsEnabled}
-              defaultValue={inboxTask.actionable_date}
-              suggestedDates={getSuggestedDatesForInboxTaskActionableDate(
-                topLevelInfo.today,
-                loaderData.info.big_plan,
-                loaderData.info.time_plan,
-              )}
-            />
-
-            <FieldError
-              actionResult={actionData}
-              fieldName="/actionable_date"
-            />
-          </FormControl>
-
-          <FormControl fullWidth>
-            <InputLabel
-              htmlFor="dueDate-input"
-              id="dueDate"
-              shrink
-              margin="dense"
-            >
-              Due At [Optional]
-            </InputLabel>
-            <DateInputWithSuggestions
-              name="dueDate"
-              label="Due At [Optional]"
-              inputsEnabled={inputsEnabled}
-              defaultValue={inboxTask.due_date}
-              suggestedDates={getSuggestedDatesForInboxTaskDueDate(
-                topLevelInfo.today,
-                loaderData.info.big_plan,
-                loaderData.info.time_plan,
-              )}
-            />
-
-            <FieldError actionResult={actionData} fieldName="/due_date" />
-          </FormControl>
-        </Stack>
-
-        <InboxTaskStatusActions
-          status={inboxTask.status}
-          inputsEnabled={inputsEnabled}
-          canDelay={true}
-        />
-      </StrataSection>
+        topLevelInfo={topLevelInfo}
+        inputsEnabled={inputsEnabled}
+        inboxTask={inboxTask}
+        inboxTaskInfo={loaderData.info}
+      />
     </EntityPanel>
   );
 }

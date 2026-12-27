@@ -122,3 +122,16 @@ function onlyDifferenceIsInTimeEventParamsSource(
 
   return true;
 }
+
+/**
+ * Whether a post is a row of an inline editor (ADR 0029) saved on the page
+ * at `path`, which shows what it saved and need not load again. A row of a
+ * page under it, such as a milestone's under its big plan, is not: the page
+ * above lists what it changed.
+ */
+export function isRowSavedOn(
+  args: Parameters<ShouldRevalidateFunction>[0],
+  path: string,
+): boolean {
+  return args.formData?.get("intent") === "row" && args.formAction === path;
+}

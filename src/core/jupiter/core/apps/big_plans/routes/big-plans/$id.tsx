@@ -92,7 +92,10 @@ import {
 } from "#/core/infra/errors.server";
 import { accessStatusAllowsWriterOrAbove } from "#/core/common/sub/access/access-level";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
-import { basicShouldRevalidate } from "#/core/infra/should-revalidate";
+import {
+  basicShouldRevalidate,
+  isRowSavedOn,
+} from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { useSectionFilters } from "#/core/infra/component/use-section-filter";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
@@ -331,7 +334,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
 // A row of the inline editor already shows what it saved, so the big plan is
 // not loaded again after one (ADR 0029): it is the slow part of a save.
 export const shouldRevalidate: ShouldRevalidateFunction = (args) => {
-  if (args.formData?.get("intent") === "row") {
+  // A row of the big plan shows what it saved; one of a milestone or a task
+  // under it changes what the page lists.
+  if (
+    isRowSavedOn(args, `/app/workspace/apps/big-plans/${args.currentParams.id}`)
+  ) {
     return false;
   }
   return basicShouldRevalidate(args);

@@ -388,7 +388,7 @@ describe("the person page, shown", () => {
 });
 
 describe("the person page's revalidation", () => {
-  const after = (form: Record<string, string>) => {
+  const after = (form: Record<string, string>, formAction = PATH) => {
     const formData = new FormData();
     for (const [key, value] of Object.entries(form)) {
       formData.set(key, value);
@@ -397,10 +397,10 @@ describe("the person page's revalidation", () => {
     return page.shouldRevalidate!({
       currentUrl: url,
       nextUrl: url,
-      currentParams: {},
+      currentParams: PARAMS,
       nextParams: {},
       formMethod: "POST",
-      formAction: PATH,
+      formAction,
       formData,
       defaultShouldRevalidate: true,
     } as never);
@@ -412,5 +412,11 @@ describe("the person page's revalidation", () => {
 
   it("does not after another row, as the row shows it", () => {
     expect(after({ intent: "row", row: "circles" })).toBe(false);
+  });
+
+  it("loads it again after a row of a page under it, which it lists", () => {
+    expect(
+      after({ intent: "row", row: "name", name: "x" }, PATH + "/occasions/o1"),
+    ).toBe(true);
   });
 });

@@ -4,14 +4,9 @@ import type {
   TimePlan,
   Workspace,
 } from "@jupiter/webapi-client";
-import { DateTime } from "luxon";
+import { WorkspaceFeature } from "@jupiter/webapi-client";
 import {
-  Difficulty,
-  Eisen,
-  InboxTaskStatus,
-  WorkspaceFeature,
-} from "@jupiter/webapi-client";
-import {
+  data,
   redirect,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -20,12 +15,17 @@ import {
 import { useActionData, useNavigation } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
-import { CheckboxAsString, parseForm, parseParams } from "zodix";
+import { parseForm, parseParams } from "zodix";
 import { isWorkspaceFeatureAvailable } from "@jupiter/core/workspaces/root";
 import { isInboxTaskCoreFieldEditable } from "#/core/common/sub/inbox_tasks/root";
 import { SyncBanner } from "#/core/common/component/sync-banner";
 import { parentLinkNamespaceFromEntityLinkWire } from "#/core/common/sub/inbox_tasks/parent-link-namespace";
-import { InboxTaskPropertiesEditor } from "@jupiter/core/common/sub/inbox_tasks/component/properties-editor";
+import { InboxTaskInlineEditor } from "@jupiter/core/common/sub/inbox_tasks/component/inline-editor";
+import {
+  InboxTaskRowFormSchema,
+  inboxTaskRowUpdateArgs,
+} from "@jupiter/core/common/sub/inbox_tasks/inline-rows";
+import { noErrorSomeData } from "@jupiter/core/infra/action-result";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { GlobalError } from "@jupiter/core/infra/component/errors";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
@@ -54,62 +54,7 @@ const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const CommonParamsSchema = {
-  namespace: z.string(),
-  name: z.string(),
-  status: z.nativeEnum(InboxTaskStatus),
-  isKey: CheckboxAsString,
-  eisen: z.nativeEnum(Eisen),
-  difficulty: z.nativeEnum(Difficulty),
-  actionableDate: z.string().optional(),
-  dueDate: z.string().optional(),
-};
-
 const UpdateFormSchema = z.discriminatedUnion("intent", [
-  z.object({
-    intent: z.literal("mark-done"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("mark-not-done"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("start"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("restart"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("block"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("stop"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("reactivate"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("update"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("delay-1-day"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("delay-1-week"),
-    ...CommonParamsSchema,
-  }),
-  z.object({
-    intent: z.literal("delay-1-month"),
-    ...CommonParamsSchema,
-  }),
   z.object({
     intent: z.literal("archive"),
   }),
@@ -172,142 +117,36 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // One row of the inline editor (ADR 0029): only its fields change, and the
+  // page stays where it is.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, InboxTaskRowFormSchema);
+      const result = await apiClient.inboxTasks.inboxTaskUpdate(
+        inboxTaskRowUpdateArgs(id, row),
+      );
+      const payload = noErrorSomeData({
+        updated_inbox_task: result.updated_inbox_task,
+      });
+      if (result.record_score_result) {
+        return data(payload, {
+          headers: {
+            "Set-Cookie": await saveScoreAction(result.record_score_result),
+          },
+        });
+      }
+      return payload;
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "mark-done":
-      case "mark-not-done":
-      case "start":
-      case "restart":
-      case "block":
-      case "stop":
-      case "reactivate":
-      case "update": {
-        let status = form.status;
-        const corePropertyEditable = isInboxTaskCoreFieldEditable(
-          form.namespace,
-        );
-
-        if (form.intent === "mark-done") {
-          status = InboxTaskStatus.DONE;
-        } else if (form.intent === "mark-not-done") {
-          status = InboxTaskStatus.NOT_DONE;
-        } else if (form.intent === "start") {
-          status = InboxTaskStatus.IN_PROGRESS;
-        } else if (form.intent === "restart") {
-          status = InboxTaskStatus.IN_PROGRESS;
-        } else if (form.intent === "block") {
-          status = InboxTaskStatus.BLOCKED;
-        } else if (form.intent === "stop") {
-          status = InboxTaskStatus.NOT_STARTED;
-        } else if (form.intent === "reactivate") {
-          status = InboxTaskStatus.NOT_STARTED;
-        }
-
-        const result = await apiClient.inboxTasks.inboxTaskUpdate({
-          ref_id: id,
-          name: corePropertyEditable
-            ? {
-                should_change: true,
-                value: form.name,
-              }
-            : { should_change: false },
-          status: {
-            should_change: true,
-            value: status,
-          },
-          is_key: corePropertyEditable
-            ? {
-                should_change: true,
-                value: form.isKey,
-              }
-            : { should_change: false },
-          eisen: corePropertyEditable
-            ? {
-                should_change: true,
-                value: form.eisen,
-              }
-            : { should_change: false },
-          difficulty: corePropertyEditable
-            ? {
-                should_change: true,
-                value: form.difficulty,
-              }
-            : { should_change: false },
-          actionable_date: {
-            should_change: true,
-            value:
-              form.actionableDate !== undefined && form.actionableDate !== ""
-                ? form.actionableDate
-                : undefined,
-          },
-          due_date: {
-            should_change: true,
-            value:
-              form.dueDate !== undefined && form.dueDate !== ""
-                ? form.dueDate
-                : undefined,
-          },
-        });
-
-        if (result.record_score_result) {
-          return redirect(`/app/workspace/core/inbox-tasks`, {
-            headers: {
-              "Set-Cookie": await saveScoreAction(result.record_score_result),
-            },
-          });
-        }
-
-        return redirect(`/app/workspace/core/inbox-tasks`);
-      }
-
-      case "delay-1-day":
-      case "delay-1-week":
-      case "delay-1-month": {
-        const today = DateTime.now().startOf("day");
-        const delay =
-          form.intent === "delay-1-day"
-            ? { days: 1 }
-            : form.intent === "delay-1-week"
-              ? { weeks: 1 }
-              : { months: 1 };
-        const newActionableDate = today.plus(delay);
-
-        let newDueDate: DateTime | undefined;
-        if (form.dueDate !== undefined && form.dueDate !== "") {
-          const oldDueDate = DateTime.fromISO(form.dueDate);
-          if (form.actionableDate !== undefined && form.actionableDate !== "") {
-            const oldActionableDate = DateTime.fromISO(form.actionableDate);
-            const gapDays = oldDueDate.diff(oldActionableDate, "days").days;
-            newDueDate = newActionableDate.plus({ days: gapDays });
-          } else {
-            newDueDate = newActionableDate;
-          }
-        }
-
-        await apiClient.inboxTasks.inboxTaskUpdate({
-          ref_id: id,
-          name: { should_change: false },
-          status: { should_change: false },
-          is_key: { should_change: false },
-          eisen: { should_change: false },
-          difficulty: { should_change: false },
-          actionable_date: {
-            should_change: true,
-            value: newActionableDate.toISODate() ?? undefined,
-          },
-          due_date: {
-            should_change: true,
-            value: newDueDate
-              ? (newDueDate.toISODate() ?? undefined)
-              : undefined,
-          },
-        });
-
-        return redirect(`/app/workspace/core/inbox-tasks`);
-      }
-
       case "archive": {
         await apiClient.inboxTasks.inboxTaskArchive({
           ref_id: id,
@@ -329,8 +168,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 }
 
-export const shouldRevalidate: ShouldRevalidateFunction =
-  standardShouldRevalidate;
+export const shouldRevalidate: ShouldRevalidateFunction = (args) => {
+  // A row shows what it saved: the page need not load again.
+  if (args.formData?.get("intent") === "row") {
+    return false;
+  }
+  return standardShouldRevalidate(args);
+};
 
 export default function InboxTask() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
@@ -419,13 +263,12 @@ export default function InboxTask() {
         }
         entity={info.occasion}
       />
-      <InboxTaskPropertiesEditor
-        title="Properties"
+      <InboxTaskInlineEditor
+        action={`/app/workspace/core/inbox-tasks/${inboxTask.ref_id}`}
         topLevelInfo={topLevelInfo}
         inputsEnabled={inputsEnabled}
         inboxTask={inboxTask}
         inboxTaskInfo={info}
-        actionData={actionData}
       />
 
       {isWorkspaceFeatureAvailable(

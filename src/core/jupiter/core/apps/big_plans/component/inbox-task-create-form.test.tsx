@@ -1,6 +1,7 @@
 import type { ADate, EntityId, TimePlan } from "@jupiter/webapi-client";
 import { WorkspaceFeature } from "@jupiter/webapi-client";
 import { screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { describe, expect, it } from "vitest";
 
 import type { BigPlanInboxTaskCreateFormData } from "#/core/apps/big_plans/component/inbox-task-create-form";
@@ -24,13 +25,16 @@ const WEEK = {
 function show(
   data: Partial<BigPlanInboxTaskCreateFormData> = {},
   closed: WorkspaceFeature[] = [],
+  actionResult?: ComponentProps<
+    typeof BigPlanInboxTaskCreateForm
+  >["actionResult"],
 ) {
   const topLevelInfo = makeTopLevelInfo({ workspace: aWorkspace(closed) });
   return renderWithProviders(
     <BigPlanInboxTaskCreateForm
       topLevelInfo={topLevelInfo}
       inputsEnabled={true}
-      actionResult={undefined}
+      actionResult={actionResult}
       bigPlan={MOVE}
       timePlan={null}
       {...data}
@@ -44,6 +48,30 @@ function input(name: string): HTMLInputElement | null {
 }
 
 describe("BigPlanInboxTaskCreateForm", () => {
+  it("starts at the name, and keeps the rest under More fields", async () => {
+    const { user } = show();
+
+    expect(await screen.findByLabelText("Name")).toHaveFocus();
+    const more = screen.getByRole("button", { name: "More fields" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    await user.click(more);
+    expect(
+      screen.getByRole("button", { name: "Fewer fields" }),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("opens the rest when the WebAPI refused one of them", async () => {
+    show({}, [], {
+      theType: "some-error-no-data",
+      globalError: null,
+      fieldErrors: { "/due_date": "Nope" },
+    });
+
+    expect(
+      await screen.findByRole("button", { name: "Fewer fields" }),
+    ).toBeTruthy();
+  });
+
   it("runs a new task over its big plan's dates", async () => {
     show();
 

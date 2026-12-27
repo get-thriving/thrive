@@ -7,12 +7,16 @@ import {
   WorkspaceFeature,
 } from "@jupiter/webapi-client";
 import {
+  Button,
+  Collapse,
   FormControl,
   FormLabel,
   InputLabel,
   OutlinedInput,
   Stack,
+  Typography,
 } from "@mui/material";
+import { useEffect, useRef, useState } from "react";
 
 import { TimePlanActivityFeasabilitySelect } from "#/core/apps/time_plans/sub/activity/component/feasability-select";
 import { TimePlanActivitKindSelect } from "#/core/apps/time_plans/sub/activity/component/kind-select";
@@ -38,7 +42,10 @@ import {
   ActionsPosition,
   SectionCard,
 } from "#/core/infra/component/section-card";
-import { CREATE_AND_ANOTHER_INTENT } from "#/core/infra/create-and-another";
+import {
+  CREATE_AND_ANOTHER_INTENT,
+  onCreateNameKeyDown,
+} from "#/core/infra/create-and-another";
 import type { TopLevelInfo } from "#/core/infra/top-level-context";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 
@@ -57,14 +64,33 @@ export interface BigPlanInboxTaskCreateFormProps extends BigPlanInboxTaskCreateF
   actionResult: ActionResult<unknown> | undefined;
 }
 
+/** The fields shown without opening "More fields". */
+const FIELDS_IN_VIEW = ["/name", "/is_key"];
+
 /**
  * The form for a new inbox task of a big plan, posting "create" or "create
  * and another".
+ *
+ * It is short (ADR 0029), as a todo's is: the name and the key flag, and the
+ * rest under "More fields".
  */
 export function BigPlanInboxTaskCreateForm(
   props: BigPlanInboxTaskCreateFormProps,
 ) {
   const { topLevelInfo, inputsEnabled, actionResult } = props;
+  // A field the WebAPI refused, other than those in view, is shown.
+  const refusedHiddenField =
+    actionResult?.theType === "some-error-no-data" &&
+    Object.keys(actionResult.fieldErrors).some(
+      (field) => !FIELDS_IN_VIEW.includes(field),
+    );
+  const [moreFields, setMoreFields] = useState(false);
+  const showMoreFields = moreFields || refusedHiddenField;
+  // The form is opened to make a task, and starts at its name.
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    nameRef.current?.focus({ preventScroll: true });
+  }, []);
 
   return (
     <>
@@ -102,8 +128,10 @@ export function BigPlanInboxTaskCreateForm(
               id="name-input"
               label="Name"
               name="name"
+              inputRef={nameRef}
               readOnly={!inputsEnabled}
               disabled={!inputsEnabled}
+              onKeyDown={onCreateNameKeyDown}
               {...BetterFieldError({
                 actionResult: actionResult,
                 fieldName: "/name",
@@ -122,110 +150,140 @@ export function BigPlanInboxTaskCreateForm(
           </FormControl>
         </Stack>
 
-        <FormControl fullWidth>
-          <FormLabel id="eisen">Eisenhower</FormLabel>
-          <EisenhowerSelect
-            name="eisen"
-            defaultValue={Eisen.REGULAR}
-            inputsEnabled={inputsEnabled}
-          />
-          <FieldError actionResult={actionResult} fieldName="/eisen" />
-        </FormControl>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ flexGrow: 1 }}
+          >
+            ↵ creates and starts the next · ⌘↵ creates and opens
+          </Typography>
+          <Button
+            size="small"
+            aria-expanded={showMoreFields}
+            aria-controls="big-plan-inbox-task-create-more-fields"
+            onClick={() => setMoreFields(!showMoreFields)}
+          >
+            {showMoreFields ? "Fewer fields" : "More fields"}
+          </Button>
+        </Stack>
 
-        <FormControl fullWidth>
-          <FormLabel id="difficulty">Difficulty</FormLabel>
-          <DifficultySelect
-            name="difficulty"
-            defaultValue={Difficulty.EASY}
-            inputsEnabled={inputsEnabled}
-          />
-          <FieldError actionResult={actionResult} fieldName="/difficulty" />
-        </FormControl>
+        {/* Kept in the page when closed, so what they hold is posted. */}
+        <Collapse
+          in={showMoreFields}
+          id="big-plan-inbox-task-create-more-fields"
+        >
+          <Stack spacing={2} useFlexGap>
+            <FormControl fullWidth>
+              <FormLabel id="eisen">Eisenhower</FormLabel>
+              <EisenhowerSelect
+                name="eisen"
+                defaultValue={Eisen.REGULAR}
+                inputsEnabled={inputsEnabled}
+              />
+              <FieldError actionResult={actionResult} fieldName="/eisen" />
+            </FormControl>
 
-        <FormControl fullWidth>
-          <InputLabel htmlFor="actionableDate-input" id="actionableDate" shrink>
-            Actionable From [Optional]
-          </InputLabel>
-          <DateInputWithSuggestions
-            name="actionableDate"
-            label="Actionable From [Optional]"
-            inputsEnabled={inputsEnabled}
-            defaultValue={
-              props.timePlan !== null
-                ? props.timePlan.start_date
-                : (props.bigPlan.actionable_date ?? undefined)
-            }
-            suggestedDates={getSuggestedDatesForInboxTaskActionableDate(
-              topLevelInfo.today,
-              props.bigPlan,
-              props.timePlan,
-            )}
-          />
+            <FormControl fullWidth>
+              <FormLabel id="difficulty">Difficulty</FormLabel>
+              <DifficultySelect
+                name="difficulty"
+                defaultValue={Difficulty.EASY}
+                inputsEnabled={inputsEnabled}
+              />
+              <FieldError actionResult={actionResult} fieldName="/difficulty" />
+            </FormControl>
 
-          <FieldError
-            actionResult={actionResult}
-            fieldName="/actionable_date"
-          />
-        </FormControl>
+            <FormControl fullWidth>
+              <InputLabel
+                htmlFor="actionableDate-input"
+                id="actionableDate"
+                shrink
+              >
+                Actionable From [Optional]
+              </InputLabel>
+              <DateInputWithSuggestions
+                name="actionableDate"
+                label="Actionable From [Optional]"
+                inputsEnabled={inputsEnabled}
+                defaultValue={
+                  props.timePlan !== null
+                    ? props.timePlan.start_date
+                    : (props.bigPlan.actionable_date ?? undefined)
+                }
+                suggestedDates={getSuggestedDatesForInboxTaskActionableDate(
+                  topLevelInfo.today,
+                  props.bigPlan,
+                  props.timePlan,
+                )}
+              />
 
-        <FormControl fullWidth>
-          <InputLabel htmlFor="dueDate-input" id="dueDate" shrink>
-            Due At [Optional]
-          </InputLabel>
-          <DateInputWithSuggestions
-            name="dueDate"
-            label="Due At [Optional]"
-            inputsEnabled={inputsEnabled}
-            defaultValue={
-              props.timePlan !== null
-                ? props.timePlan.end_date
-                : (props.bigPlan.due_date ?? undefined)
-            }
-            suggestedDates={getSuggestedDatesForInboxTaskDueDate(
-              topLevelInfo.today,
-              props.bigPlan,
-              props.timePlan,
-            )}
-          />
+              <FieldError
+                actionResult={actionResult}
+                fieldName="/actionable_date"
+              />
+            </FormControl>
 
-          <FieldError actionResult={actionResult} fieldName="/due_date" />
-        </FormControl>
+            <FormControl fullWidth>
+              <InputLabel htmlFor="dueDate-input" id="dueDate" shrink>
+                Due At [Optional]
+              </InputLabel>
+              <DateInputWithSuggestions
+                name="dueDate"
+                label="Due At [Optional]"
+                inputsEnabled={inputsEnabled}
+                defaultValue={
+                  props.timePlan !== null
+                    ? props.timePlan.end_date
+                    : (props.bigPlan.due_date ?? undefined)
+                }
+                suggestedDates={getSuggestedDatesForInboxTaskDueDate(
+                  topLevelInfo.today,
+                  props.bigPlan,
+                  props.timePlan,
+                )}
+              />
 
-        {isWorkspaceFeatureAvailable(
-          topLevelInfo.workspace,
-          WorkspaceFeature.TIME_PLANS,
-        ) &&
-          props.timePlan !== null && (
-            <>
-              <FormControl fullWidth>
-                <FormLabel id="timePlanActivityKind">Kind</FormLabel>
-                <TimePlanActivitKindSelect
-                  name="timePlanActivityKind"
-                  defaultValue={TimePlanActivityKind.FINISH}
-                  inputsEnabled={inputsEnabled}
-                />
-                <FieldError
-                  actionResult={actionResult}
-                  fieldName="/time_plan_activity_kind"
-                />
-              </FormControl>
+              <FieldError actionResult={actionResult} fieldName="/due_date" />
+            </FormControl>
 
-              <FormControl fullWidth>
-                <FormLabel id="timePlanActivityFeasability">
-                  Feasability
-                </FormLabel>
-                <TimePlanActivityFeasabilitySelect
-                  name="timePlanActivityFeasability"
-                  defaultValue={TimePlanActivityFeasability.NICE_TO_HAVE}
-                  inputsEnabled={inputsEnabled}
-                />
-                <FieldError
-                  actionResult={actionResult}
-                  fieldName="/time_plan_activity_feasability"
-                />
-              </FormControl>
-            </>
-          )}
+            {isWorkspaceFeatureAvailable(
+              topLevelInfo.workspace,
+              WorkspaceFeature.TIME_PLANS,
+            ) &&
+              props.timePlan !== null && (
+                <>
+                  <FormControl fullWidth>
+                    <FormLabel id="timePlanActivityKind">Kind</FormLabel>
+                    <TimePlanActivitKindSelect
+                      name="timePlanActivityKind"
+                      defaultValue={TimePlanActivityKind.FINISH}
+                      inputsEnabled={inputsEnabled}
+                    />
+                    <FieldError
+                      actionResult={actionResult}
+                      fieldName="/time_plan_activity_kind"
+                    />
+                  </FormControl>
+
+                  <FormControl fullWidth>
+                    <FormLabel id="timePlanActivityFeasability">
+                      Feasability
+                    </FormLabel>
+                    <TimePlanActivityFeasabilitySelect
+                      name="timePlanActivityFeasability"
+                      defaultValue={TimePlanActivityFeasability.NICE_TO_HAVE}
+                      inputsEnabled={inputsEnabled}
+                    />
+                    <FieldError
+                      actionResult={actionResult}
+                      fieldName="/time_plan_activity_feasability"
+                    />
+                  </FormControl>
+                </>
+              )}
+          </Stack>
+        </Collapse>
       </SectionCard>
     </>
   );

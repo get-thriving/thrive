@@ -60,7 +60,10 @@ import {
 } from "#/core/infra/errors.server";
 import { accessStatusAllowsWriterOrAbove } from "#/core/common/sub/access/access-level";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
-import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
+import {
+  isRowSavedOn,
+  standardShouldRevalidate,
+} from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 import { strataEntityLabel } from "#/core/infra/strata/strata-entity-label";
@@ -273,8 +276,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
 // loaded again after (ADR 0029); one its tasks copy is, so the Sync section
 // follows.
 export const shouldRevalidate: ShouldRevalidateFunction = (args) => {
-  if (args.formData?.get("intent") === "row") {
-    const row = args.formData.get("row") as PersonRow | null;
+  // A row of an occasion under the person changes what the page lists.
+  if (
+    isRowSavedOn(
+      args,
+      `/app/workspace/apps/prm/persons/${args.currentParams.id}`,
+    )
+  ) {
+    const row = args.formData!.get("row") as PersonRow | null;
     if (row === null || !SYNCED_PERSON_ROWS.has(row)) {
       return false;
     }
