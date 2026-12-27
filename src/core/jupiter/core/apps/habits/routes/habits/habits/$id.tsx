@@ -42,8 +42,11 @@ import {
 } from "#/core/common/sub/inbox_tasks/root";
 import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
 import { HabitInlineEditor } from "#/core/apps/habits/component/inline-editor";
-import { HabitSyncSection } from "#/core/apps/habits/component/sync-section";
-import { habitPutBackUpdateArgs } from "#/core/apps/habits/sync-changes";
+import { SyncSection } from "#/core/common/component/sync-section";
+import {
+  habitPutBackUpdateArgs,
+  habitSyncChanges,
+} from "#/core/apps/habits/sync-changes";
 import type { HabitRow } from "#/core/apps/habits/inline-rows";
 import {
   HabitRowFormSchema,
@@ -446,10 +449,13 @@ export default function Habit() {
           goal={loaderData.goal}
         />
 
-        <HabitSyncSection
+        <SyncSection
+          kind="habit"
+          noun="habit"
           topLevelInfo={topLevelInfo}
           inputsEnabled={inputsEnabled}
-          habit={loaderData.habit}
+          pendingSince={loaderData.habit.sync_pending_since ?? null}
+          changes={habitSyncChanges(loaderData.habit)}
         />
 
         <StrataSection

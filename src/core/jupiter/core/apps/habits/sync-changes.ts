@@ -7,46 +7,12 @@ import type {
   Habit,
   HabitSyncedState,
   HabitUpdateArgs,
-  RecurringTaskGenParams,
 } from "@jupiter/webapi-client";
 
 import { strategyName } from "#/core/apps/habits/repeats-strategy";
-import { difficultyName } from "#/core/common/difficulty";
-import { eisenName } from "#/core/common/eisen";
 import { noSchedulingParamsUpdateArgs } from "#/core/common/scheduling-params-form";
-
-export interface HabitSyncChange {
-  /** What changed, as a person would call it. */
-  what: string;
-  /** What the tasks have, and what a sync gives them. */
-  from: string;
-  to: string;
-}
-
-const NOT_SET = "not set";
-
-function shown(value: string | number | null | undefined): string {
-  return value === null || value === undefined || value === ""
-    ? NOT_SET
-    : String(value);
-}
-
-function windowPart(
-  day: number | null | undefined,
-  month: number | null | undefined,
-): string {
-  if ((day ?? null) === null && (month ?? null) === null) {
-    return NOT_SET;
-  }
-  const parts = [];
-  if ((month ?? null) !== null) {
-    parts.push(`month ${month}`);
-  }
-  if ((day ?? null) !== null) {
-    parts.push(`day ${day}`);
-  }
-  return parts.join(", ");
-}
+import type { SyncChange } from "#/core/common/sync-change";
+import { NOT_SET, SyncChanges } from "#/core/common/sync-change";
 
 function repeats(
   state: Pick<HabitSyncedState, "repeats_strategy" | "repeats_in_period_count">,
@@ -58,38 +24,10 @@ function repeats(
 }
 
 /** The changes a sync would make, in the order the editor shows the rows. */
-export function habitSyncChanges(habit: Habit): HabitSyncChange[] {
-  const before = habit.synced;
-  const was: RecurringTaskGenParams = before.gen_params;
-  const now: RecurringTaskGenParams = habit.gen_params;
-  const changes: HabitSyncChange[] = [];
-  const add = (what: string, from: string, to: string) => {
-    if (from !== to) {
-      changes.push({ what, from, to });
-    }
-  };
-
-  add("Name", before.name, habit.name);
-  add("Key", before.is_key ? "yes" : "no", habit.is_key ? "yes" : "no");
-  add("Eisenhower", eisenName(was.eisen), eisenName(now.eisen));
-  add(
-    "Difficulty",
-    difficultyName(was.difficulty),
-    difficultyName(now.difficulty),
-  );
-  add(
-    "Actionable from",
-    windowPart(was.actionable_from_day, was.actionable_from_month),
-    windowPart(now.actionable_from_day, now.actionable_from_month),
-  );
-  add(
-    "Due at",
-    windowPart(was.due_at_day, was.due_at_month),
-    windowPart(now.due_at_day, now.due_at_month),
-  );
-  add("Skip rule", shown(was.skip_rule), shown(now.skip_rule));
-  add("Repeats", repeats(before), repeats(habit));
-  return changes;
+export function habitSyncChanges(habit: Habit): SyncChange[] {
+  return new SyncChanges()
+    .addRecurringTask(habit.synced, habit)
+    .add("Repeats", repeats(habit.synced), repeats(habit)).all;
 }
 
 /**

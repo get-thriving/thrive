@@ -23,7 +23,7 @@ import { z } from "zod";
 import { CheckboxAsString, parseForm, parseParams } from "zodix";
 import { isWorkspaceFeatureAvailable } from "@jupiter/core/workspaces/root";
 import { isInboxTaskCoreFieldEditable } from "#/core/common/sub/inbox_tasks/root";
-import { HabitSyncBanner } from "#/core/apps/habits/component/sync-banner";
+import { SyncBanner } from "#/core/common/component/sync-banner";
 import { parentLinkNamespaceFromEntityLinkWire } from "#/core/common/sub/inbox_tasks/parent-link-namespace";
 import { InboxTaskPropertiesEditor } from "@jupiter/core/common/sub/inbox_tasks/component/properties-editor";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
@@ -384,7 +384,18 @@ export default function InboxTask() {
       returnLocation="/app/workspace/core/inbox-tasks"
     >
       <GlobalError actionResult={actionData} />
-      <HabitSyncBanner habit={info.habit} />
+      <SyncBanner
+        kind="habit"
+        noun="habit"
+        to={(refId) => `/app/workspace/apps/habits/habits/${refId}`}
+        entity={info.habit}
+      />
+      <SyncBanner
+        kind="chore"
+        noun="chore"
+        to={(refId) => `/app/workspace/apps/chores/chores/${refId}`}
+        entity={info.chore}
+      />
       <InboxTaskPropertiesEditor
         title="Properties"
         topLevelInfo={topLevelInfo}
