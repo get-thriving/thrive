@@ -914,6 +914,7 @@ from .occasion_kind import OccasionKind
 from .occasion_load_args import OccasionLoadArgs
 from .occasion_load_result import OccasionLoadResult
 from .occasion_remove_args import OccasionRemoveArgs
+from .occasion_synced_state import OccasionSyncedState
 from .occasion_update_args import OccasionUpdateArgs
 from .occasion_update_args_date import OccasionUpdateArgsDate
 from .occasion_update_args_kind import OccasionUpdateArgsKind
@@ -949,6 +950,7 @@ from .person_occasion_entry import PersonOccasionEntry
 from .person_regen_args import PersonRegenArgs
 from .person_remove_args import PersonRemoveArgs
 from .person_summary import PersonSummary
+from .person_synced_state import PersonSyncedState
 from .person_update_args import PersonUpdateArgs
 from .person_update_args_catch_up_actionable_from_day import PersonUpdateArgsCatchUpActionableFromDay
 from .person_update_args_catch_up_actionable_from_month import PersonUpdateArgsCatchUpActionableFromMonth
@@ -2419,6 +2421,7 @@ __all__ = (
     "OccasionLoadArgs",
     "OccasionLoadResult",
     "OccasionRemoveArgs",
+    "OccasionSyncedState",
     "OccasionUpdateArgs",
     "OccasionUpdateArgsDate",
     "OccasionUpdateArgsKind",
@@ -2454,6 +2457,7 @@ __all__ = (
     "PersonRegenArgs",
     "PersonRemoveArgs",
     "PersonSummary",
+    "PersonSyncedState",
     "PersonUpdateArgs",
     "PersonUpdateArgsCatchUpActionableFromDay",
     "PersonUpdateArgsCatchUpActionableFromMonth",

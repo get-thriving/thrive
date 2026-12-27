@@ -4,6 +4,7 @@ import type {
   Birthday,
   Circle,
   CircleName,
+  ContactName,
   EntityId,
   EntityName,
   Occasion,
@@ -20,7 +21,7 @@ export function aPerson(
   refId: string,
   overrides: Partial<Person> = {},
 ): Person {
-  return {
+  const person: Omit<Person, "synced"> = {
     ref_id: refId as EntityId,
     version: 1,
     archived: false,
@@ -30,7 +31,17 @@ export function aPerson(
     prm_ref_id: "1",
     catch_up_params: null,
     scheduling_params: { schedulability: Schedulability.NOT_SCHEDULABLE },
+    sync_pending_since: null,
     ...overrides,
+  };
+  // In sync: its tasks were made from what it is, under its contact's name.
+  return {
+    synced: {
+      name: person.name as string as ContactName,
+      catch_up_params: person.catch_up_params,
+      synced_time: person.last_modified_time,
+    },
+    ...person,
   };
 }
 
@@ -53,7 +64,7 @@ export function anOccasion(
   date: string,
   overrides: Partial<Occasion> = {},
 ): Occasion {
-  return {
+  const occasion: Omit<Occasion, "synced"> = {
     ref_id: refId as EntityId,
     version: 1,
     archived: false,
@@ -64,6 +75,17 @@ export function anOccasion(
     kind: OccasionKind.BIRTHDAY,
     date: date as Birthday,
     scheduling_params: { schedulability: Schedulability.NOT_SCHEDULABLE },
+    sync_pending_since: null,
     ...overrides,
+  };
+  // In sync: its tasks and blocks were made from what it is.
+  return {
+    synced: {
+      name: occasion.name,
+      kind: occasion.kind,
+      date: occasion.date,
+      synced_time: occasion.last_modified_time,
+    },
+    ...occasion,
   };
 }

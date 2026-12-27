@@ -6,6 +6,7 @@ import type { Birthday } from './Birthday';
 import type { EntityId } from './EntityId';
 import type { OccasionKind } from './OccasionKind';
 import type { OccasionName } from './OccasionName';
+import type { OccasionSyncedState } from './OccasionSyncedState';
 import type { SchedulingParams } from './SchedulingParams';
 import type { Timestamp } from './Timestamp';
 /**
@@ -24,5 +25,7 @@ export type Occasion = {
     kind: OccasionKind;
     date: Birthday;
     scheduling_params: SchedulingParams;
+    synced: OccasionSyncedState;
+    sync_pending_since?: (Timestamp | null);
 };
 

@@ -145,6 +145,7 @@ class PersonCreateUseCase(
         new_person = Person.new_person(
             ctx=context.domain_context,
             prm_ref_id=prm.ref_id,
+            contact_name=contact.name,
             catch_up_params=catch_up_params,
             scheduling_params=build_scheduling_params(
                 args.schedulability,

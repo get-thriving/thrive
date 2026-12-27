@@ -35,10 +35,25 @@ from jupiter.core.apps.prm.sub.person.use_case.archive import (
     PersonArchiveArgs,
     PersonArchiveUseCase,
 )
+from jupiter.core.apps.prm.sub.person.root import Person
+from jupiter.core.apps.prm.sub.person.sub.occasion.root import Occasion
+from jupiter.core.apps.prm.sub.person.sub.occasion.use_case.update import (
+    OccasionUpdateArgs,
+    OccasionUpdateUseCase,
+)
+from jupiter.core.apps.prm.sub.person.use_case.update import (
+    PersonUpdateArgs,
+    PersonUpdateUseCase,
+)
 from jupiter.core.apps.prm.testing.builders import (
     a_person,
     an_occasion,
+    blocks_of,
+    load_occasion,
+    load_person,
+    occasion_link,
     person_link,
+    regen,
 )
 from jupiter.core.apps.prm.testing.builders import tasks_of as person_tasks_of
 from jupiter.core.apps.time_plans.domain import TimePlanDomain
@@ -47,7 +62,14 @@ from jupiter.core.apps.vacations.testing.builders import a_vacation
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
+from jupiter.core.common.birthday import Birthday
 from jupiter.core.common.recurring_task_skip_rule import RecurringTaskSkipRule
+from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
+from jupiter.core.common.sub.contacts.sub.contact.use_case.update import (
+    ContactUpdateArgs,
+    ContactUpdateUseCase,
+)
+from jupiter.core.common.sub.contacts.sub.link.root import ContactLinkRepository
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.inbox_tasks.service.remove import InboxTaskRemoveService
 from jupiter.core.common.sub.inbox_tasks.testing.builders import a_todo_task
@@ -963,3 +985,180 @@ async def test_a_metric_changed_while_the_gen_ran_stays_pending(
     )._mark_metric_synced(world.domain_context(), loaded_by_the_gen)
 
     assert (await _reload_metric(world, metric)).is_sync_pending
+
+
+async def _change_person(world: World, person: Person, **changes: Any) -> Person:
+    """Change a person through its update: the person alone, its tasks left behind."""
+    world.time.advance(minutes=1)
+    actions: dict[str, UpdateAction[Any]] = {
+        field: (
+            UpdateAction.change_to(changes[field])
+            if field in changes
+            else UpdateAction.do_nothing()
+        )
+        for field in PersonUpdateArgs.__dataclass_fields__
+        if field != "ref_id"
+    }
+    result = await world.execute(
+        PersonUpdateUseCase, PersonUpdateArgs(ref_id=person.ref_id, **actions)
+    )
+    return result.updated_person
+
+
+async def _change_occasion(
+    world: World, occasion: Occasion, **changes: Any
+) -> Occasion:
+    """Change an occasion through its update: its tasks and blocks left behind."""
+    world.time.advance(minutes=1)
+    actions: dict[str, UpdateAction[Any]] = {
+        field: (
+            UpdateAction.change_to(changes[field])
+            if field in changes
+            else UpdateAction.do_nothing()
+        )
+        for field in OccasionUpdateArgs.__dataclass_fields__
+        if field != "ref_id"
+    }
+    result = await world.execute(
+        OccasionUpdateUseCase, OccasionUpdateArgs(ref_id=occasion.ref_id, **actions)
+    )
+    return result.updated_occasion
+
+
+async def _reload_person(world: World, person: Person) -> Person:
+    reloaded = await load_person(world, person)
+    assert reloaded is not None
+    return reloaded
+
+
+async def _reload_occasion(world: World, occasion: Occasion) -> Occasion:
+    reloaded = await load_occasion(world, occasion)
+    assert reloaded is not None
+    return reloaded
+
+
+async def test_a_pending_person_has_its_tasks_and_its_occasions_made_again(
+    world: World,
+) -> None:
+    """Under its new name, and then it is synced."""
+    grace = await a_person(world, catch_up_period=RecurringTaskPeriod.WEEKLY)
+    birthday = await an_occasion(world, grace)
+    await regen(world, grace)
+    await _change_person(world, grace, name=ContactName("Grace Murray"))
+
+    await _gen(world, SyncTarget.PERSONS)
+
+    [catch_up] = await person_tasks_of(world, person_link(grace))
+    assert "Grace Murray" in str(catch_up.name)
+    occasion_tasks = await person_tasks_of(world, occasion_link(birthday))
+    assert occasion_tasks
+    assert all("Grace Murray" in str(t.name) for t in occasion_tasks)
+    assert not (await _reload_person(world, grace)).is_sync_pending
+
+
+async def test_a_person_renamed_through_its_contact_catches_up_too(
+    world: World,
+) -> None:
+    """It is not marked pending, but its tasks carry its contact's name."""
+    grace = await a_person(world, catch_up_period=RecurringTaskPeriod.WEEKLY)
+    async with world.uow() as uow:
+        link = await uow.get(ContactLinkRepository).load_optional_for_owner(
+            person_link(grace)
+        )
+    assert link is not None
+    world.time.advance(minutes=1)
+    await world.execute(
+        ContactUpdateUseCase,
+        ContactUpdateArgs(
+            ref_id=link.contacts_ref_ids[0],
+            name=UpdateAction.change_to(ContactName("Grace Murray")),
+        ),
+    )
+
+    await _gen(world, SyncTarget.PERSONS)
+
+    [catch_up] = await person_tasks_of(world, person_link(grace))
+    assert "Grace Murray" in str(catch_up.name)
+    assert (await _reload_person(world, grace)).synced.name == ContactName(
+        "Grace Murray"
+    )
+
+
+async def test_a_person_that_stops_catching_up_has_its_tasks_archived(
+    world: World,
+) -> None:
+    """When it is synced, and it makes none after."""
+    grace = await a_person(world, catch_up_period=RecurringTaskPeriod.WEEKLY)
+    await _change_person(world, grace, catch_up_period=None)
+
+    await _gen(world, SyncTarget.PERSONS, period=[RecurringTaskPeriod.WEEKLY])
+
+    [task] = await person_tasks_of(world, person_link(grace))
+    assert task.archived
+    assert not (await _reload_person(world, grace)).is_sync_pending
+
+
+async def test_a_person_outside_the_periods_asked_for_stays_pending(
+    world: World,
+) -> None:
+    """The gen did not look at it."""
+    grace = await a_person(world, catch_up_period=RecurringTaskPeriod.WEEKLY)
+    await _change_person(world, grace, name=ContactName("Grace Murray"))
+
+    await _gen(world, SyncTarget.PERSONS, period=[RecurringTaskPeriod.MONTHLY])
+
+    assert (await _reload_person(world, grace)).is_sync_pending
+
+
+async def test_a_person_changed_while_the_gen_ran_stays_pending(
+    world: World,
+) -> None:
+    """Its tasks were made from what it was before, so it is not synced."""
+    grace = await a_person(world, catch_up_period=RecurringTaskPeriod.WEEKLY)
+    loaded_by_the_gen = await _change_person(world, grace, catch_up_period=None)
+    await _change_person(
+        world, loaded_by_the_gen, catch_up_period=RecurringTaskPeriod.MONTHLY
+    )
+
+    await GenService(
+        world.ports.domain_storage_engine, concept_registry()
+    )._mark_person_synced(
+        world.domain_context(), loaded_by_the_gen, ContactName("Grace Hopper")
+    )
+
+    assert (await _reload_person(world, grace)).is_sync_pending
+
+
+async def test_a_pending_occasion_has_its_tasks_and_blocks_moved(
+    world: World,
+) -> None:
+    """Each to its new day, and then it is synced."""
+    grace = await a_person(world)
+    birthday = await an_occasion(world, grace)
+    await regen(world, grace)
+    await _change_occasion(world, birthday, date=Birthday.build(1, 11))
+
+    await _gen(world, SyncTarget.PERSONS)
+
+    tasks = await person_tasks_of(world, occasion_link(birthday))
+    assert {t.due_date.month for t in tasks if t.due_date} == {11}
+    assert {b.start_date.month for b in await blocks_of(world, birthday)} == {11}
+    assert not (await _reload_occasion(world, birthday)).is_sync_pending
+
+
+async def test_an_occasion_changed_while_the_gen_ran_stays_pending(
+    world: World,
+) -> None:
+    """Its tasks were made from what it was before, so it is not synced."""
+    grace = await a_person(world)
+    birthday = await an_occasion(world, grace)
+    loaded_by_the_gen = await _change_occasion(
+        world, birthday, date=Birthday.build(1, 11)
+    )
+    await _change_occasion(world, loaded_by_the_gen, date=Birthday.build(2, 11))
+
+    await GenService(
+        world.ports.domain_storage_engine, concept_registry()
+    )._mark_occasion_synced(world.domain_context(), loaded_by_the_gen)
+
+    assert (await _reload_occasion(world, birthday)).is_sync_pending

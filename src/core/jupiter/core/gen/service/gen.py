@@ -693,14 +693,25 @@ class GenService:
                         (inbox_task.owner.ref_id, _timeline_of(inbox_task))
                     ] = inbox_task
 
+                # Its contact can be renamed apart from it, and its tasks and its
+                # occasions' carry that name, so the snapshot is what tells.
+                persons_to_remake = {
+                    person.ref_id
+                    for person in all_persons
+                    if person.is_sync_pending
+                    or not person.synced.same_values_as(
+                        person.sync_values(
+                            person_contact_name_by_person_ref_id[person.ref_id]
+                        )
+                    )
+                }
+
                 for person in all_persons:
-                    if person.catch_up_params is None:
-                        continue
                     person_contact_name = person_contact_name_by_person_ref_id[
                         person.ref_id
                     ]
 
-                    gen_log_entry = await self._generate_catch_up_inbox_tasks_for_person(
+                    gen_log_entry = await self._sync_person(
                         ctx,
                         progress_reporter=progress_reporter,
                         user=user,
@@ -709,7 +720,7 @@ class GenService:
                         period_filter=frozenset(period) if period else None,
                         person=person,
                         person_contact_name=person_contact_name,
-                        catch_up_params=person.catch_up_params,
+                        remake=person.ref_id in persons_to_remake,
                         all_inbox_tasks_by_person_ref_id_and_timeline=all_catch_up_inbox_tasks_by_person_ref_id_and_timeline,
                         gen_even_if_not_modified=gen_even_if_not_modified,
                         gen_log_entry=gen_log_entry,
@@ -734,6 +745,19 @@ class GenService:
                 person_contact_name = person_contact_name_by_person_ref_id[
                     person.ref_id
                 ]
+
+                # Its tasks carry its person's name too, so a person waiting
+                # to sync has them made again with it.
+                if occasion.is_sync_pending or person.ref_id in persons_to_remake:
+                    gen_log_entry = await self._remake_existing_occasion_tasks(
+                        ctx,
+                        person=person,
+                        person_contact_name=person_contact_name,
+                        occasion=occasion,
+                        all_inbox_tasks_by_occasion_ref_id_and_timeline=all_occasion_inbox_tasks_by_occasion_ref_id_and_timeline,
+                        all_occasion_time_event_blocks_by_occasion_ref_id_and_start_date=all_occasion_time_event_blocks_by_occasion_ref_id_and_start_date,
+                        gen_log_entry=gen_log_entry,
+                    )
 
                 for idx in range(5):
                     gen_log_entry = await self._generate_time_event_block_for_occasion(
@@ -760,6 +784,8 @@ class GenService:
                         gen_even_if_not_modified=gen_even_if_not_modified,
                         gen_log_entry=gen_log_entry,
                     )
+
+                await self._mark_occasion_synced(ctx, occasion)
 
         if (
             workspace.is_feature_available(WorkspaceFeature.SLACK_TASKS)
@@ -1784,6 +1810,177 @@ class GenService:
 
         return gen_log_entry
 
+    async def _sync_person(
+        self,
+        ctx: DomainContext,
+        progress_reporter: ProgressReporter,
+        user: User,
+        inbox_task_collection: InboxTaskCollection,
+        today: ADate,
+        period_filter: frozenset[RecurringTaskPeriod] | None,
+        person: Person,
+        person_contact_name: ContactName,
+        remake: bool,
+        all_inbox_tasks_by_person_ref_id_and_timeline: dict[
+            tuple[EntityId, str],
+            InboxTask,
+        ],
+        gen_even_if_not_modified: bool,
+        gen_log_entry: GenLogEntry,
+    ) -> GenLogEntry:
+        """Make the person's catch up tasks, and bring the old ones in line.
+
+        A person that changed since its tasks were made (`remake`) has them all
+        made again from it, every period's, or archived if it has no catch ups
+        any more; then it is in sync (ADR 0029). Its occasions' tasks follow,
+        after.
+        """
+        catch_up_params = person.catch_up_params
+        if (
+            period_filter is not None
+            and catch_up_params is not None
+            and catch_up_params.period not in period_filter
+        ):
+            return gen_log_entry
+
+        if remake:
+            gen_log_entry = await self._remake_existing_recurring_tasks(
+                ctx,
+                owner=EntityLink.std(NamedEntityTag.PERSON.value, person.ref_id),
+                name=person_contact_name,
+                params=catch_up_params,
+                relink=InboxTask.update_link_to_person_catch_up,
+                all_inbox_tasks_by_owner_ref_id_and_timeline=all_inbox_tasks_by_person_ref_id_and_timeline,
+                gen_log_entry=gen_log_entry,
+            )
+
+        if catch_up_params is not None:
+            gen_log_entry = await self._generate_catch_up_inbox_tasks_for_person(
+                ctx,
+                progress_reporter=progress_reporter,
+                user=user,
+                inbox_task_collection=inbox_task_collection,
+                today=today,
+                period_filter=period_filter,
+                person=person,
+                person_contact_name=person_contact_name,
+                catch_up_params=catch_up_params,
+                all_inbox_tasks_by_person_ref_id_and_timeline=all_inbox_tasks_by_person_ref_id_and_timeline,
+                gen_even_if_not_modified=gen_even_if_not_modified,
+                gen_log_entry=gen_log_entry,
+            )
+
+        await self._mark_person_synced(ctx, person, person_contact_name)
+        return gen_log_entry
+
+    async def _mark_person_synced(
+        self, ctx: DomainContext, person: Person, person_contact_name: ContactName
+    ) -> None:
+        """Note that the person's tasks are now made from what it was when loaded.
+
+        It is loaded again first: if it was changed since the gen loaded it,
+        its tasks were made from older values, and it stays pending. Its name is
+        its contact's, as the gen loaded it.
+        """
+        async with self._domain_storage_engine.get_unit_of_work() as uow:
+            fresh = await uow.get_for(Person).load_by_id(person.ref_id)
+            if not fresh.sync_values(person_contact_name).same_values_as(
+                person.sync_values(person_contact_name)
+            ):
+                return
+            synced = fresh.mark_synced(ctx, person_contact_name)
+            if synced is not fresh:
+                await uow.get_for(Person).save(synced)
+
+    async def _remake_existing_occasion_tasks(
+        self,
+        ctx: DomainContext,
+        person: Person,
+        person_contact_name: ContactName,
+        occasion: Occasion,
+        all_inbox_tasks_by_occasion_ref_id_and_timeline: dict[
+            tuple[EntityId, str],
+            InboxTask,
+        ],
+        all_occasion_time_event_blocks_by_occasion_ref_id_and_start_date: dict[
+            tuple[EntityId, ADate],
+            TimeEventFullDaysBlock,
+        ],
+        gen_log_entry: GenLogEntry,
+    ) -> GenLogEntry:
+        """Make an occasion's tasks, of every year, and its blocks again from it.
+
+        As its update used to. The ones kept for the gen are the ones saved,
+        under their new day if it moved, so it goes on from them.
+        """
+        owner = EntityLink.std(NamedEntityTag.OCCASION.value, occasion.ref_id)
+        async with self._domain_storage_engine.get_unit_of_work() as uow:
+            inbox_tasks = await uow.get(
+                InboxTaskRepository
+            ).find_all_for_owner_created_desc(allow_archived=True, owner=owner)
+            for inbox_task in inbox_tasks:
+                schedule = schedules.get_schedule(
+                    RecurringTaskPeriod.YEARLY,
+                    occasion.name,
+                    typing.cast(Timestamp, inbox_task.recurring_gen_right_now),
+                    None,
+                    None,
+                    None,
+                    RecurringTaskDueAtDay.build(
+                        RecurringTaskPeriod.YEARLY, occasion.date.day
+                    ),
+                    RecurringTaskDueAtMonth.build(
+                        RecurringTaskPeriod.YEARLY, occasion.date.month
+                    ),
+                )
+                inbox_task = inbox_task.update_link_to_person_occasion(
+                    ctx,
+                    name=schedule.full_name,
+                    recurring_timeline=schedule.timeline,
+                    occasion_kind=occasion.kind,
+                    occasion_person_name=person_contact_name,
+                    preparation_days_cnt=person.preparation_days_cnt_for_birthday,
+                    due_time=schedule.due_date,
+                )
+                inbox_task = await uow.get_for(InboxTask).save(inbox_task)
+                all_inbox_tasks_by_occasion_ref_id_and_timeline[
+                    (occasion.ref_id, _timeline_of(inbox_task))
+                ] = inbox_task
+                gen_log_entry = gen_log_entry.add_entity_updated(ctx, inbox_task)
+
+            for key in [
+                key
+                for key in all_occasion_time_event_blocks_by_occasion_ref_id_and_start_date
+                if key[0] == occasion.ref_id
+            ]:
+                block = all_occasion_time_event_blocks_by_occasion_ref_id_and_start_date.pop(
+                    key
+                )
+                block = block.update_for_person_occasion(
+                    ctx, occasion_date=occasion.date_in_year(block.start_date)
+                )
+                block = await uow.get_for(TimeEventFullDaysBlock).save(block)
+                all_occasion_time_event_blocks_by_occasion_ref_id_and_start_date[
+                    (occasion.ref_id, block.start_date)
+                ] = block
+        return gen_log_entry
+
+    async def _mark_occasion_synced(
+        self, ctx: DomainContext, occasion: Occasion
+    ) -> None:
+        """Note that the occasion's tasks are now made from what it was when loaded.
+
+        It is loaded again first: if it was changed since the gen loaded it,
+        its tasks were made from older values, and it stays pending.
+        """
+        async with self._domain_storage_engine.get_unit_of_work() as uow:
+            fresh = await uow.get_for(Occasion).load_by_id(occasion.ref_id)
+            if not fresh.sync_values().same_values_as(occasion.sync_values()):
+                return
+            synced = fresh.mark_synced(ctx)
+            if synced is not fresh:
+                await uow.get_for(Occasion).save(synced)
+
     async def _generate_catch_up_inbox_tasks_for_person(
         self,
         ctx: DomainContext,
@@ -1802,9 +1999,7 @@ class GenService:
         gen_even_if_not_modified: bool,
         gen_log_entry: GenLogEntry,
     ) -> GenLogEntry:
-        if period_filter is not None and catch_up_params.period not in period_filter:
-            return gen_log_entry
-
+        # The period filter was already checked, by _sync_person.
         schedule = schedules.get_schedule(
             typing.cast(RecurringTaskPeriod, catch_up_params.period),
             person_contact_name,

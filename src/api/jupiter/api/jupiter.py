@@ -524,8 +524,8 @@ from jupiter_webapi_client.api.prm.occasion_load import (
 from jupiter_webapi_client.api.prm.occasion_remove import (
     asyncio_detailed as occasion_remove,
 )
-from jupiter_webapi_client.api.prm.occasion_update import (
-    asyncio_detailed as occasion_update,
+from jupiter_webapi_client.api.prm.occasion_update_and_sync import (
+    asyncio_detailed as occasion_update_and_sync,
 )
 from jupiter_webapi_client.api.prm.person_archive import (
     asyncio_detailed as person_archive,
@@ -545,8 +545,8 @@ from jupiter_webapi_client.api.prm.person_load_settings import (
 from jupiter_webapi_client.api.prm.person_remove import (
     asyncio_detailed as person_remove,
 )
-from jupiter_webapi_client.api.prm.person_update import (
-    asyncio_detailed as person_update,
+from jupiter_webapi_client.api.prm.person_update_and_sync import (
+    asyncio_detailed as person_update_and_sync,
 )
 
 # --- Publish API ---
@@ -1577,7 +1577,7 @@ async def main() -> None:
                 JupiterApiResource.build(
                     ":ref_id",
                     JupiterApiGatewayMethod.get(person_load),
-                    JupiterApiGatewayMethod.put(person_update),
+                    JupiterApiGatewayMethod.put(person_update_and_sync),
                     JupiterApiGatewayMethod.delete(person_archive),
                     JupiterApiResource.build(
                         "remove",
@@ -1589,7 +1589,7 @@ async def main() -> None:
                         JupiterApiResource.build(
                             ":occasions:ref_id",
                             JupiterApiGatewayMethod.get(occasion_load),
-                            JupiterApiGatewayMethod.put(occasion_update),
+                            JupiterApiGatewayMethod.put(occasion_update_and_sync),
                             JupiterApiGatewayMethod.delete(occasion_archive),
                             JupiterApiResource.build(
                                 "remove",

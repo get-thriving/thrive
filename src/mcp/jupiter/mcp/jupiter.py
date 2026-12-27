@@ -511,8 +511,8 @@ from jupiter_webapi_client.api.prm.occasion_load import (
 from jupiter_webapi_client.api.prm.occasion_remove import (
     asyncio_detailed as occasion_remove,
 )
-from jupiter_webapi_client.api.prm.occasion_update import (
-    asyncio_detailed as occasion_update,
+from jupiter_webapi_client.api.prm.occasion_update_and_sync import (
+    asyncio_detailed as occasion_update_and_sync,
 )
 from jupiter_webapi_client.api.prm.person_archive import (
     asyncio_detailed as person_archive,
@@ -532,8 +532,8 @@ from jupiter_webapi_client.api.prm.person_load_settings import (
 from jupiter_webapi_client.api.prm.person_remove import (
     asyncio_detailed as person_remove,
 )
-from jupiter_webapi_client.api.prm.person_update import (
-    asyncio_detailed as person_update,
+from jupiter_webapi_client.api.prm.person_update_and_sync import (
+    asyncio_detailed as person_update_and_sync,
 )
 
 # --- Publish API ---
@@ -1501,7 +1501,11 @@ async def main() -> None:
         JupiterMcpTool.tool("find-persons", "Find persons", person_find),
         JupiterMcpTool.tool("create-person", "Create a person", person_create),
         JupiterMcpTool.tool("load-person", "Load a person", person_load),
-        JupiterMcpTool.tool("update-person", "Update a person", person_update),
+        JupiterMcpTool.tool(
+            "update-person",
+            "Update a person, and bring its catch up and occasion tasks in line with it",
+            person_update_and_sync,
+        ),
         JupiterMcpTool.tool("archive-person", "Archive a person", person_archive),
         JupiterMcpTool.tool("remove-person", "Remove a person", person_remove),
         # --- Occasions ---
@@ -1509,7 +1513,11 @@ async def main() -> None:
             "create-occasion", "Create an occasion for a person", occasion_create
         ),
         JupiterMcpTool.tool("load-occasion", "Load an occasion", occasion_load),
-        JupiterMcpTool.tool("update-occasion", "Update an occasion", occasion_update),
+        JupiterMcpTool.tool(
+            "update-occasion",
+            "Update an occasion, and bring its tasks and blocks in line with it",
+            occasion_update_and_sync,
+        ),
         JupiterMcpTool.tool(
             "archive-occasion", "Archive an occasion", occasion_archive
         ),
