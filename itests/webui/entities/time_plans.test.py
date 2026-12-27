@@ -237,6 +237,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from itests.helpers import (
     click_entity_archive,
     click_entity_remove,
+    edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
     fill_after_hydration,
     get_parsed_from_response,
@@ -3507,12 +3508,8 @@ def test_webui_time_plan_periods_settings_standard(page: Page) -> None:
 def test_webui_time_plan_periods_settings_add_monthly(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("button", has_text="Monthly").click()
-    page.locator("button", has_text="None").click()
-
-    page.locator("#time-plans-settings-save").click()
-
-    page.wait_for_url("/app/workspace/apps/time-plans/settings")
+    _change_settings_row(page, "periods", "Monthly")
+    _change_settings_row(page, "approach", "None")
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3570,15 +3567,37 @@ def test_webui_time_plan_generate_includes_period_questions_in_note(
     assert question.name in headings
 
 
+def _change_settings_row(page: Page, row: str, button: str) -> None:
+    """Click a button of a row of the settings, which saves as it changes.
+
+    There is no Save (ADR 0029): the settings' update makes the plans there
+    and then, so this waits for the row to come back saved.
+    """
+    edit_inline_row_and_wait_for_save(
+        page, row, lambda the_row: the_row.locator("button", has_text=button).click()
+    )
+
+
+def _regen_time_plans(page: Page) -> None:
+    """Make the time plans again from the settings as they are."""
+    wait_for_hydration(page)
+    with page.expect_response(
+        lambda response: response.request.method == "POST"
+        and "/time-plans/settings" in response.url
+        and response.ok
+    ):
+        page.locator("#time-plans-settings-regen").click()
+
+
 def _time_plans_of_period(page: Page, period: str) -> Locator:
     """The rows of the time plans of a period in the tree of them all."""
     return page.locator(f"#time-plans-all [id^='time-plan-'] [data-period='{period}']")
 
 
-def test_webui_time_plan_generate_standard_config_via_save(page: Page) -> None:
+def test_webui_time_plan_generate_standard_config_via_regen(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("#time-plans-settings-save").click()
+    _regen_time_plans(page)
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3595,13 +3614,10 @@ def test_webui_time_plan_generate_standard_config_via_save(page: Page) -> None:
 def test_webui_time_plan_generate_different_config_add_monthly(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("#period-monthly").click()
+    _change_settings_row(page, "periods", "Monthly")
     expect(page.locator("#period-weekly")).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#period-quarterly")).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#period-monthly")).to_have_attribute("aria-pressed", "true")
-
-    page.locator("#time-plans-settings-save").click()
-    page.wait_for_load_state("networkidle")
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3620,9 +3636,7 @@ def test_webui_time_plan_generate_different_config_add_monthly(page: Page) -> No
 def test_webui_time_plan_generate_different_config_remove_quarterly(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("button", has_text="Quarterly").click()
-
-    page.locator("#time-plans-settings-save").click()
+    _change_settings_row(page, "periods", "Quarterly")
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3639,9 +3653,7 @@ def test_webui_time_plan_generate_different_config_remove_quarterly(page: Page) 
 def test_webui_time_plan_generate_no_planning_tasks(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("button", has_text="Only Plan").click()
-
-    page.locator("#time-plans-settings-save").click()
+    _change_settings_row(page, "approach", "Only Plan")
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3658,9 +3670,7 @@ def test_webui_time_plan_generate_no_planning_tasks(page: Page) -> None:
 def test_webui_time_plan_generate_no_nothing(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("button", has_text="None").click()
-
-    page.locator("#time-plans-settings-save").click()
+    _change_settings_row(page, "approach", "None")
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3677,9 +3687,7 @@ def test_webui_time_plan_generate_no_nothing(page: Page) -> None:
 def test_webui_time_plan_generate_no_nothing_and_regenerate(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("button", has_text="None").click()
-
-    page.locator("#time-plans-settings-save").click()
+    _change_settings_row(page, "approach", "None")
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3689,9 +3697,7 @@ def test_webui_time_plan_generate_no_nothing_and_regenerate(page: Page) -> None:
 
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("button", has_text="Both Plan And Task").click()
-
-    page.locator("#time-plans-settings-save").click()
+    _change_settings_row(page, "approach", "Both Plan And Task")
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3723,7 +3729,7 @@ def test_webui_time_plan_generate_does_not_override_existing_time_plans(
 
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("#time-plans-settings-save").click()
+    _regen_time_plans(page)
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3745,9 +3751,7 @@ def test_webui_time_plan_generate_does_not_override_existing_time_plans_with_no_
 
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("button", has_text="Weekly").click()
-
-    page.locator("#time-plans-settings-save").click()
+    _change_settings_row(page, "periods", "Weekly")
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()

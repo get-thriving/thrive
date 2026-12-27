@@ -1,6 +1,4 @@
 import {
-  Difficulty,
-  Eisen,
   LifePlan,
   LifePlanEvalApproach,
   RecurringTaskPeriod,
@@ -11,14 +9,13 @@ import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import { redirect, useActionData, useNavigation } from "react-router";
-import { useContext, useEffect, useState } from "react";
+import { useActionData, useNavigation } from "react-router";
+import { useContext } from "react";
 import { z } from "zod";
 import { parseForm } from "zodix";
 import {
   Divider,
   FormControl,
-  FormLabel,
   InputLabel,
   OutlinedInput,
   Stack,
@@ -29,7 +26,7 @@ import {
 
 import { BirthdaySelect } from "#/core/common/component/birthday-select";
 import { makeBranchErrorBoundary } from "#/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "#/core/infra/component/errors";
+import { GlobalError } from "#/core/infra/component/errors";
 import {
   ActionSingle,
   SectionActions,
@@ -46,61 +43,45 @@ import { EisenhowerSelect } from "#/core/common/component/eisenhower-select";
 import { DifficultySelect } from "#/core/common/component/difficulty-select";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import { InboxTaskStack } from "#/core/common/sub/inbox_tasks/component/stack";
-import {
-  selectZod,
-  fixSelectOutputToEnumStrict,
-} from "#/core/common/select-form";
 import { handleActionApiError } from "#/core/infra/errors.server";
-import {
-  SchedulingParamsFormFields,
-  schedulingParamsUpdateArgs,
-} from "#/core/common/scheduling-params-form";
 import { SchedulingParamsBlock } from "#/core/common/component/scheduling-params-block";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import type { StrataHandle } from "#/core/infra/strata/strata-handle";
+import {
+  DEFAULT_DAYS_IN_ADVANCE,
+  EVAL_PERIODS,
+  EvalSettingsRowFormSchema,
+  evalDaysInAdvanceProblem,
+  evalPeriodsProblem,
+  evalSettingsRowFields,
+  evalSettingsRowUpdateArgs,
+  evalSettingsValues,
+} from "#/core/apps/life_plan/settings-rows";
+import { noErrorNoData } from "#/core/infra/action-result";
+import { InlineRowField } from "#/core/infra/component/inline-row";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
 
 const ParamsSchema = z.object({});
 
-// The periods a life plan may be evaluated over, each with the field that
-// says how many days ahead its eval task is made.
-const IN_ADVANCE_DAYS_FIELD = {
-  [RecurringTaskPeriod.MONTHLY]: "evalTaskGenerationInAdvanceDaysForMonthly",
-  [RecurringTaskPeriod.QUARTERLY]:
-    "evalTaskGenerationInAdvanceDaysForQuarterly",
-  [RecurringTaskPeriod.YEARLY]: "evalTaskGenerationInAdvanceDaysForYearly",
-} as const;
+const SETTINGS = "/app/workspace/apps/life-plan/settings";
 
-type EvalPeriod = keyof typeof IN_ADVANCE_DAYS_FIELD;
+// How long typing must stop for before what is typed is saved.
+const TYPING_SAVE_AFTER_MS = 600;
 
-const ALLOWED_EVAL_PERIODS = Object.keys(IN_ADVANCE_DAYS_FIELD) as EvalPeriod[];
+const IntentSchema = z.object({ intent: z.enum(["row", "regen"]) });
 
-function isEvalPeriod(period: RecurringTaskPeriod): period is EvalPeriod {
-  return period in IN_ADVANCE_DAYS_FIELD;
-}
-
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// The life plan's own rows: when one was born.
+const LifePlanRowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("birthday"), birthday: z.string() }),
   z.object({
-    intent: z.literal("update"),
-    birthday: z.string(),
-    birthYear: z.string().transform((value) => parseInt(value, 10)),
-  }),
-  z.object({
-    intent: z.literal("update-eval-settings"),
-    evalPeriods: selectZod(z.nativeEnum(RecurringTaskPeriod)),
-    evalApproach: z.nativeEnum(LifePlanEvalApproach),
-    evalTaskGenerationInAdvanceDaysForMonthly: z.coerce.number().optional(),
-    evalTaskGenerationInAdvanceDaysForQuarterly: z.coerce.number().optional(),
-    evalTaskGenerationInAdvanceDaysForYearly: z.coerce.number().optional(),
-    evalTaskEisen: z.nativeEnum(Eisen).optional(),
-    evalTaskDifficulty: z.nativeEnum(Difficulty).optional(),
-    ...SchedulingParamsFormFields,
-  }),
-  z.object({
-    intent: z.literal("regen"),
+    row: z.literal("birth-year"),
+    birthYear: z.coerce.number().int(),
   }),
 ]);
+
+const LIFE_PLAN_ROWS = new Set(["birthday", "birth-year"]);
 
 export const handle = {
   displayType: DisplayType.BRANCH,
@@ -119,80 +100,46 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   return {
     lifePlan: summaryResponse.life_plan as LifePlan,
-    evalPeriods: evalSettingsResponse.eval_periods,
-    evalApproach: evalSettingsResponse.eval_approach,
-    evalTaskGenParams: evalSettingsResponse.eval_task_gen_params,
-    evalTaskSchedulingParams: evalSettingsResponse.eval_task_scheduling_params,
-    evalTaskGenerationInAdvanceDays:
-      evalSettingsResponse.eval_task_generation_in_advance_days,
+    evalSettings: evalSettingsResponse,
     evalTasks: evalSettingsResponse.eval_tasks,
   };
 }
 
 export async function action({ request }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
-  const form = await parseForm(request, UpdateFormSchema);
+  const posted = await request.clone().formData();
+  const { intent } = IntentSchema.parse({ intent: posted.get("intent") });
 
   try {
-    switch (form.intent) {
-      case "update": {
-        await apiClient.lifePlan.lifePlanUpdate({
-          birthday: {
-            should_change: true,
-            value: form.birthday,
-          },
-          birth_year: {
-            should_change: true,
-            value: form.birthYear,
-          },
-        });
-
-        return redirect(`/app/workspace/apps/life-plan/settings`);
-      }
-
-      case "update-eval-settings": {
-        const evalTaskGenerationInAdvanceDays: Record<string, number> = {};
-        for (const period of ALLOWED_EVAL_PERIODS) {
-          const days = form[IN_ADVANCE_DAYS_FIELD[period]];
-          if (days !== undefined) {
-            evalTaskGenerationInAdvanceDays[period] = days;
-          }
-        }
-
-        await apiClient.lifePlan.lifePlanUpdateEvalSettings({
-          eval_periods: {
-            should_change: true,
-            value: fixSelectOutputToEnumStrict<RecurringTaskPeriod>(
-              form.evalPeriods,
-            ),
-          },
-          eval_approach: {
-            should_change: true,
-            value: form.evalApproach,
-          },
-          eval_task_eisen: {
-            should_change: true,
-            value: form.evalTaskEisen,
-          },
-          eval_task_difficulty: {
-            should_change: true,
-            value: form.evalTaskDifficulty,
-          },
-          eval_task_generation_in_advance_days: {
-            should_change: true,
-            value: evalTaskGenerationInAdvanceDays,
-          },
-          ...schedulingParamsUpdateArgs(form),
-        });
-
-        return redirect(`/app/workspace/apps/life-plan/settings`);
-      }
-
-      case "regen": {
-        await apiClient.lifePlan.lifePlanRegen({});
-        return redirect(`/app/workspace/apps/life-plan/settings`);
-      }
+    if (intent === "regen") {
+      await apiClient.lifePlan.lifePlanRegen({});
+      return noErrorNoData();
     }
+
+    // A row (ADR 0029). The eval settings' update makes the eval tasks
+    // there and then.
+    if (LIFE_PLAN_ROWS.has(String(posted.get("row")))) {
+      const form = await parseForm(request, LifePlanRowFormSchema);
+      await apiClient.lifePlan.lifePlanUpdate(
+        form.row === "birthday"
+          ? {
+              birthday: { should_change: true, value: form.birthday },
+              birth_year: { should_change: false },
+            }
+          : {
+              birthday: { should_change: false },
+              birth_year: { should_change: true, value: form.birthYear },
+            },
+      );
+      return noErrorNoData();
+    }
+
+    const form = await parseForm(request, EvalSettingsRowFormSchema);
+    const current = await apiClient.lifePlan.lifePlanLoadEvalSettings({});
+    await apiClient.lifePlan.lifePlanUpdateEvalSettings(
+      evalSettingsRowUpdateArgs(current, form),
+    );
+    return noErrorNoData();
   } catch (error) {
     return handleActionApiError(error);
   }
@@ -210,18 +157,59 @@ export default function LifePlanSettings() {
   const topLevelInfo = useContext(TopLevelInfoContext);
 
   const inputsEnabled = navigation.state === "idle";
+  const saved = evalSettingsValues(loaderData.evalSettings);
+  const fields = evalSettingsRowFields;
 
-  const [evalPeriods, setEvalPeriods] = useState<RecurringTaskPeriod[]>(
-    loaderData.evalPeriods.filter(isEvalPeriod),
-  );
-  const [evalApproach, setEvalApproach] = useState<LifePlanEvalApproach>(
-    loaderData.evalApproach,
-  );
-
-  useEffect(() => {
-    setEvalPeriods(loaderData.evalPeriods.filter(isEvalPeriod));
-    setEvalApproach(loaderData.evalApproach);
-  }, [loaderData]);
+  const birthday = useInlineRow({
+    action: SETTINGS,
+    row: "birthday",
+    saved: loaderData.lifePlan.birthday as string,
+    toFields: (value: string) => ({ birthday: value }),
+  });
+  const birthYear = useInlineRow({
+    action: SETTINGS,
+    row: "birth-year",
+    saved: loaderData.lifePlan.birth_year as number,
+    toFields: (value: number) => ({ birthYear: String(value) }),
+  });
+  const approach = useInlineRow({
+    action: SETTINGS,
+    row: "eval-approach",
+    saved: saved.approach,
+    toFields: fields.approach,
+  });
+  const periods = useInlineRow({
+    action: SETTINGS,
+    row: "eval-periods",
+    saved: saved.periods,
+    toFields: fields.periods,
+    validate: evalPeriodsProblem,
+  });
+  const eisen = useInlineRow({
+    action: SETTINGS,
+    row: "eisen",
+    saved: saved.eisen,
+    toFields: fields.eisen,
+  });
+  const difficulty = useInlineRow({
+    action: SETTINGS,
+    row: "difficulty",
+    saved: saved.difficulty,
+    toFields: fields.difficulty,
+  });
+  const calendar = useInlineRow({
+    action: SETTINGS,
+    row: "calendar",
+    saved: saved.calendar,
+    toFields: fields.calendar,
+  });
+  const daysInAdvance = useInlineRow({
+    action: SETTINGS,
+    row: "days-in-advance",
+    saved: saved.daysInAdvance,
+    toFields: fields.daysInAdvance,
+    validate: evalDaysInAdvanceProblem,
+  });
 
   return (
     <EntityPanel
@@ -236,43 +224,35 @@ export default function LifePlanSettings() {
         WorkspaceFeature.LIFE_PLAN,
       ) && (
         <>
-          <SectionCard
-            id="life-plan-settings"
-            title="Settings"
-            actions={
-              <SectionActions
-                id="life-plan-settings-actions"
-                topLevelInfo={topLevelInfo}
-                inputsEnabled={inputsEnabled}
-                actions={[
-                  ActionSingle({
-                    id: "life-plan-settings-save",
-                    text: "Save",
-                    value: "update",
-                    highlight: true,
-                  }),
-                ]}
-              />
-            }
-          >
+          <SectionCard id="life-plan-settings" title="Settings">
             <Stack spacing={1.25} useFlexGap direction="row">
-              <BirthdaySelect
-                name="birthday"
-                allowNoneBirthday={false}
-                inputsEnabled={inputsEnabled}
-                initialValue={loaderData.lifePlan.birthday}
-              />
-              <FormControl fullWidth>
-                <BirthYearSelect
-                  label="Your Birth Year"
-                  name="birthYear"
+              <InlineRowField id="birthday" label="Birthday" row={birthday}>
+                <BirthdaySelect
+                  name="birthday"
+                  allowNoneBirthday={false}
                   inputsEnabled={inputsEnabled}
-                  defaultValue={loaderData.lifePlan.birth_year}
-                  allowNoneBirthYear={false}
+                  initialValue={loaderData.lifePlan.birthday}
+                  onChange={(value) => value !== "" && birthday.commit(value)}
                 />
-              </FormControl>
-              <FieldError actionResult={actionData} fieldName="/birthday" />
-              <FieldError actionResult={actionData} fieldName="/birth_year" />
+              </InlineRowField>
+              <InlineRowField
+                id="birth-year"
+                label="Birth Year"
+                row={birthYear}
+              >
+                <FormControl fullWidth>
+                  <BirthYearSelect
+                    label="Your Birth Year"
+                    name="birthYear"
+                    inputsEnabled={inputsEnabled}
+                    defaultValue={loaderData.lifePlan.birth_year}
+                    allowNoneBirthYear={false}
+                    onChange={(value) =>
+                      value !== null && birthYear.commit(value)
+                    }
+                  />
+                </FormControl>
+              </InlineRowField>
             </Stack>
           </SectionCard>
 
@@ -287,12 +267,6 @@ export default function LifePlanSettings() {
                 inputsEnabled={inputsEnabled}
                 actions={[
                   ActionSingle({
-                    id: "life-plan-eval-settings-save",
-                    text: "Save",
-                    value: "update-eval-settings",
-                    highlight: true,
-                  }),
-                  ActionSingle({
                     id: "life-plan-eval-settings-regen",
                     text: "Regen",
                     value: "regen",
@@ -302,14 +276,17 @@ export default function LifePlanSettings() {
             }
           >
             <Stack direction={isBigScreen ? "row" : "column"} spacing={1.25}>
-              <FormControl fullWidth>
-                <FormLabel id="evalApproach">Generation Approach</FormLabel>
+              <InlineRowField
+                id="eval-approach"
+                label="Generation Approach"
+                row={approach}
+              >
                 <ToggleButtonGroup
-                  value={evalApproach}
+                  value={approach.value}
                   exclusive
                   fullWidth
                   onChange={(_, newApproach) =>
-                    newApproach !== null && setEvalApproach(newApproach)
+                    newApproach !== null && approach.commit(newApproach)
                   }
                 >
                   <ToggleButton
@@ -329,128 +306,143 @@ export default function LifePlanSettings() {
                     None
                   </ToggleButton>
                 </ToggleButtonGroup>
-                <input name="evalApproach" type="hidden" value={evalApproach} />
-                <FieldError
-                  actionResult={actionData}
-                  fieldName="/eval_approach"
-                />
-              </FormControl>
+              </InlineRowField>
 
-              {evalApproach !== LifePlanEvalApproach.NONE && (
-                <FormControl fullWidth>
-                  <FormLabel id="evalPeriods">
-                    Periods You Want To Evaluate
-                  </FormLabel>
+              {approach.value !== LifePlanEvalApproach.NONE && (
+                <InlineRowField
+                  id="eval-periods"
+                  label="Periods You Want To Evaluate"
+                  row={periods}
+                >
                   <PeriodSelect
                     labelId="evalPeriods"
                     label="Periods"
                     name="evalPeriods"
                     multiSelect
                     inputsEnabled={inputsEnabled}
-                    allowedValues={ALLOWED_EVAL_PERIODS}
-                    value={evalPeriods}
-                    onChange={(newPeriods) => {
-                      setEvalPeriods(newPeriods as RecurringTaskPeriod[]);
-                    }}
+                    allowedValues={[...EVAL_PERIODS]}
+                    value={periods.value}
+                    onChange={(newPeriods) =>
+                      periods.commit(newPeriods as RecurringTaskPeriod[])
+                    }
                   />
-                  <FieldError
-                    actionResult={actionData}
-                    fieldName="/eval_periods"
-                  />
-                </FormControl>
+                </InlineRowField>
               )}
             </Stack>
 
-            {evalApproach === LifePlanEvalApproach.TASK && (
-              <>
-                <Stack
-                  direction={isBigScreen ? "row" : "column"}
-                  spacing={1.25}
-                >
-                  <Stack spacing={1.25} sx={{ flex: 1 }}>
-                    <Divider>
-                      <Typography variant="h6">Eval Task Properties</Typography>
-                    </Divider>
+            {approach.value === LifePlanEvalApproach.TASK && (
+              <Stack direction={isBigScreen ? "row" : "column"} spacing={1.25}>
+                <Stack spacing={1.25} sx={{ flex: 1 }}>
+                  <Divider>
+                    <Typography variant="h6">Eval Task Properties</Typography>
+                  </Divider>
 
-                    <FormControl fullWidth>
-                      <FormLabel id="evalTaskEisen">Eval Task Eisen</FormLabel>
-                      <EisenhowerSelect
-                        name="evalTaskEisen"
-                        inputsEnabled={inputsEnabled}
-                        defaultValue={
-                          loaderData.evalTaskGenParams?.eisen ?? Eisen.IMPORTANT
-                        }
-                      />
-                      <FieldError
-                        actionResult={actionData}
-                        fieldName="/eval_task_eisen"
-                      />
-                    </FormControl>
-
-                    <FormControl fullWidth>
-                      <FormLabel id="evalTaskDifficulty">
-                        Eval Task Difficulty
-                      </FormLabel>
-                      <DifficultySelect
-                        name="evalTaskDifficulty"
-                        inputsEnabled={inputsEnabled}
-                        defaultValue={
-                          loaderData.evalTaskGenParams?.difficulty ??
-                          Difficulty.EASY
-                        }
-                      />
-                      <FieldError
-                        actionResult={actionData}
-                        fieldName="/eval_task_difficulty"
-                      />
-                    </FormControl>
-
-                    <SchedulingParamsBlock
+                  <InlineRowField
+                    id="eisen"
+                    label="Eval Task Eisen"
+                    row={eisen}
+                  >
+                    <EisenhowerSelect
+                      name="evalTaskEisen"
                       inputsEnabled={inputsEnabled}
-                      schedulingParams={loaderData.evalTaskSchedulingParams}
-                      actionData={actionData}
+                      defaultValue={eisen.value}
+                      onChange={(value) => eisen.commit(value)}
                     />
-                  </Stack>
+                  </InlineRowField>
 
-                  <Stack spacing={1.25} sx={{ flex: 1 }}>
-                    <Divider>
-                      <Typography variant="h6">
-                        Days To Generate In Advance
-                      </Typography>
-                    </Divider>
+                  <InlineRowField
+                    id="difficulty"
+                    label="Eval Task Difficulty"
+                    row={difficulty}
+                  >
+                    <DifficultySelect
+                      name="evalTaskDifficulty"
+                      inputsEnabled={inputsEnabled}
+                      defaultValue={difficulty.value}
+                      onChange={(value) => difficulty.commit(value)}
+                    />
+                  </InlineRowField>
 
-                    {ALLOWED_EVAL_PERIODS.map((period) => {
-                      if (!evalPeriods.includes(period)) {
-                        return null;
-                      }
+                  {isWorkspaceFeatureAvailable(
+                    topLevelInfo.workspace,
+                    WorkspaceFeature.SCHEDULE,
+                  ) && (
+                    <InlineRowField
+                      id="calendar"
+                      label="Calendar"
+                      row={calendar}
+                    >
+                      <SchedulingParamsBlock
+                        hideLabel
+                        inputsEnabled={inputsEnabled}
+                        schedulingParams={{
+                          schedulability: calendar.value.schedulability,
+                          event_duration_mins: calendar.value.eventDurationMins,
+                          event_count: calendar.value.eventCount,
+                        }}
+                        difficulty={difficulty.value}
+                        onChange={(value) =>
+                          calendar.commit(value, TYPING_SAVE_AFTER_MS)
+                        }
+                      />
+                    </InlineRowField>
+                  )}
+                </Stack>
 
-                      const field = IN_ADVANCE_DAYS_FIELD[period];
-                      return (
+                <Stack spacing={1.25} sx={{ flex: 1 }}>
+                  <Divider>
+                    <Typography variant="h6">
+                      Days To Generate In Advance
+                    </Typography>
+                  </Divider>
+
+                  <InlineRowField
+                    id="days-in-advance"
+                    label="Days In Advance"
+                    row={daysInAdvance}
+                  >
+                    <Stack spacing={1.25}>
+                      {EVAL_PERIODS.filter((period) =>
+                        periods.value.includes(period),
+                      ).map((period) => (
                         <FormControl fullWidth key={period}>
-                          <InputLabel htmlFor={`${field}-input`} id={field}>
+                          <InputLabel htmlFor={`days-in-advance-${period}`}>
                             For {periodName(period)}
                           </InputLabel>
                           <OutlinedInput
-                            id={`${field}-input`}
-                            name={field}
+                            id={`days-in-advance-${period}`}
+                            type="number"
                             label={`For ${periodName(period)}`}
                             disabled={!inputsEnabled}
-                            defaultValue={
-                              loaderData.evalTaskGenerationInAdvanceDays[
-                                period
-                              ] ?? 1
+                            value={
+                              daysInAdvance.value[period] === null
+                                ? ""
+                                : (daysInAdvance.value[period] ??
+                                  DEFAULT_DAYS_IN_ADVANCE)
                             }
-                          />
-                          <FieldError
-                            actionResult={actionData}
-                            fieldName={`/eval_task_generation_in_advance_days`}
+                            onChange={(e) => {
+                              const days =
+                                e.target.value === ""
+                                  ? null
+                                  : parseInt(e.target.value, 10);
+                              if (
+                                days !== null &&
+                                (Number.isNaN(days) || days < 0)
+                              ) {
+                                return;
+                              }
+                              daysInAdvance.commit(
+                                { ...daysInAdvance.value, [period]: days },
+                                TYPING_SAVE_AFTER_MS,
+                              );
+                            }}
                           />
                         </FormControl>
-                      );
-                    })}
-                  </Stack>
+                      ))}
+                    </Stack>
+                  </InlineRowField>
                 </Stack>
-              </>
+              </Stack>
             )}
           </SectionCard>
 

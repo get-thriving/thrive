@@ -9,9 +9,9 @@ import {
 } from "@jupiter/webapi-client";
 
 import { apiClient } from "#/core/testing/fake-api-client";
-import { loaderArgs } from "#/core/testing/route-args";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
-import { expectPost } from "#/core/testing/route-cases";
+import { recordPosts } from "#/core/testing/route-page";
 import { anInboxTask } from "#/core/common/sub/inbox_tasks/testing/inbox-task";
 import { aWorkspace } from "#/core/workspaces/testing/workspace";
 import * as page from "#/core/apps/journals/routes/journals/settings";
@@ -23,95 +23,60 @@ vi.mock(
 
 const PATH = "/app/workspace/apps/journals/settings";
 
+// Journals of a week and a month, the week's made three days ahead.
+const SETTINGS = {
+  periods: [RecurringTaskPeriod.WEEKLY, RecurringTaskPeriod.MONTHLY],
+  generation_approach: JournalGenerationApproach.ONLY_JOURNAL,
+  generation_in_advance_days: { [RecurringTaskPeriod.WEEKLY]: 3 },
+  writing_task_gen_params: null,
+  writing_task_scheduling_params: null,
+  include_aspects_in_note: true,
+  include_goals_in_note: false,
+  writing_tasks: [anInboxTask("1", { name: "Write about the week" } as never)],
+};
+
 describe("the journal settings", () => {
   it("loads the settings", async () => {
-    apiClient.journals.journalLoadSettings.mockResolvedValue({
-      periods: [RecurringTaskPeriod.DAILY],
-      generation_approach: JournalGenerationApproach.BOTH_JOURNAL_AND_TASK,
-      generation_in_advance_days: { daily: 1 },
-      writing_task_gen_params: null,
-      writing_task_scheduling_params: null,
-      include_aspects_in_note: true,
-      include_goals_in_note: false,
-      writing_tasks: [],
-    } as never);
+    apiClient.journals.journalLoadSettings.mockResolvedValue(SETTINGS as never);
 
-    expect(await page.loader(loaderArgs(PATH))).toMatchObject({
-      periods: [RecurringTaskPeriod.DAILY],
-      generationInAdvanceDays: { daily: 1 },
-      includeAspectsInNote: true,
-      writingTasks: [],
+    expect(await page.loader(loaderArgs(PATH))).toEqual({
+      settings: SETTINGS,
+      writingTasks: SETTINGS.writing_tasks,
     });
   });
 
-  it("saves the periods and how far ahead each one is made", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      form: {
-        intent: "update",
-        periods: `${RecurringTaskPeriod.DAILY},${RecurringTaskPeriod.WEEKLY}`,
-        generationApproach: JournalGenerationApproach.BOTH_JOURNAL_AND_TASK,
-        generationInAdvanceDaysForDaily: "1",
-        generationInAdvanceDaysForWeekly: "3",
-        generationInAdvanceDaysForMonthly: "7",
-        generationInAdvanceDaysForQuarterly: "14",
-        generationInAdvanceDaysForYearly: "30",
-        writingTaskEisen: Eisen.REGULAR,
-        writingTaskDifficulty: Difficulty.EASY,
-        includeGoalsInNote: "on",
-      },
-      calls: "journals.journalUpdateSettings",
-      with: expect.objectContaining({
-        periods: {
-          should_change: true,
-          value: [RecurringTaskPeriod.DAILY, RecurringTaskPeriod.WEEKLY],
-        },
+  it("saves a row through the update, from the settings as they are", async () => {
+    apiClient.journals.journalLoadSettings.mockResolvedValue(SETTINGS as never);
+    apiClient.journals.journalUpdateSettings.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(PATH, {
+        intent: "row",
+        row: "periods",
+        periods: RecurringTaskPeriod.WEEKLY,
+      }),
+    );
+
+    expect(apiClient.journals.journalUpdateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({
+        periods: { should_change: true, value: [RecurringTaskPeriod.WEEKLY] },
         generation_in_advance_days: {
           should_change: true,
-          value: {
-            [RecurringTaskPeriod.DAILY]: 1,
-            [RecurringTaskPeriod.WEEKLY]: 3,
-            [RecurringTaskPeriod.MONTHLY]: 7,
-            [RecurringTaskPeriod.QUARTERLY]: 14,
-            [RecurringTaskPeriod.YEARLY]: 30,
-          },
+          value: { [RecurringTaskPeriod.WEEKLY]: 3 },
         },
-        writing_task_eisen: { should_change: true, value: Eisen.REGULAR },
-        include_aspects_in_note: { should_change: true, value: false },
-        include_goals_in_note: { should_change: true, value: true },
+        generation_approach: { should_change: false },
       }),
-      to: PATH,
-    });
+    );
+    expect(result).toMatchObject({ theType: "no-error-no-data" });
   });
 
-  it("leaves out the periods it is not told about", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      form: {
-        intent: "update",
-        periods: RecurringTaskPeriod.DAILY,
-        generationApproach: JournalGenerationApproach.ONLY_JOURNAL,
-        generationInAdvanceDaysForDaily: "2",
-      },
-      calls: "journals.journalUpdateSettings",
-      with: expect.objectContaining({
-        generation_in_advance_days: {
-          should_change: true,
-          value: { [RecurringTaskPeriod.DAILY]: 2 },
-        },
-      }),
-      to: PATH,
-    });
-  });
+  it("makes the journals again, and stays", async () => {
+    apiClient.journals.journalRegen.mockResolvedValue({} as never);
 
-  it("makes the journals again", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      form: { intent: "regen" },
-      calls: "journals.journalRegen",
-      with: {},
-      to: PATH,
-    });
+    expect(
+      await page.action(actionArgs(PATH, { intent: "regen" })),
+    ).toMatchObject({ theType: "no-error-no-data" });
+    expect(apiClient.journals.journalRegen).toHaveBeenCalledWith({});
   });
 });
 
@@ -119,22 +84,8 @@ function field(name: string): HTMLInputElement {
   return document.querySelector(`input[name="${name}"]`) as HTMLInputElement;
 }
 
-async function approach(id: string): Promise<HTMLElement> {
-  await screen.findByRole("button", { name: "Save" });
-  return document.getElementById(id) as HTMLElement;
-}
-
-// Journals of a week and a month, the week's made three days ahead.
-const LOADED = {
-  periods: [RecurringTaskPeriod.WEEKLY, RecurringTaskPeriod.MONTHLY],
-  generationApproach: JournalGenerationApproach.ONLY_JOURNAL,
-  generationInAdvanceDays: { [RecurringTaskPeriod.WEEKLY]: 3 },
-  writingTaskGenParams: null,
-  writingTaskSchedulingParams: null,
-  includeAspectsInNote: true,
-  includeGoalsInNote: false,
-  writingTasks: [anInboxTask("1", { name: "Write about the week" } as never)],
-};
+const days = (period: string) =>
+  document.getElementById(`days-in-advance-${period}`) as HTMLInputElement;
 
 function show(
   options: {
@@ -143,35 +94,55 @@ function show(
     phone?: boolean;
   } = {},
 ) {
-  return renderRoute(page, {
+  const posts = recordPosts();
+  const rendered = renderRoute(page, {
     path: PATH,
     phone: options.phone,
-    loaderData: { ...LOADED, ...options.loaded },
+    loaderData: {
+      settings: { ...SETTINGS, ...options.loaded },
+      writingTasks: SETTINGS.writing_tasks,
+    },
+    action: posts.action,
     topLevelInfo:
       options.without === undefined
         ? {}
         : { workspace: aWorkspace(options.without) },
   });
+  return { ...rendered, posts };
+}
+
+async function approach(id: string): Promise<HTMLElement> {
+  await screen.findByRole("button", { name: "Regen" });
+  return document.getElementById(id) as HTMLElement;
 }
 
 describe("the journals settings page, shown", () => {
-  it("shows how journals are made, and how many days ahead", async () => {
+  it("shows how journals are made, and how many days ahead, with no Save", async () => {
     show();
 
-    expect(await screen.findByRole("button", { name: "Save" })).toBeTruthy();
-    expect(field("generationInAdvanceDaysForWeekly")).toHaveValue("3");
-    expect(field("generationInAdvanceDaysForMonthly")).toHaveValue("1");
-    expect(field("generationInAdvanceDaysForDaily")).toBeNull();
+    expect(await screen.findByRole("button", { name: "Regen" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(days("weekly")).toHaveValue(3);
+    expect(days("monthly")).toHaveValue(1);
+    expect(days("daily")).toBeNull();
     expect(field("includeAspectsInNote")).toBeChecked();
     expect(field("includeGoalsInNote")).not.toBeChecked();
     expect(screen.queryByText("Writing Task Eisen")).toBeNull();
     expect(screen.getByText("Write about the week")).toBeTruthy();
   });
 
-  it("asks of the writing tasks when they are made too", async () => {
-    const { user } = show();
+  it("saves the approach as its row, and asks of the writing tasks", async () => {
+    const { user, posts } = show();
 
     await user.click(await approach("approach-both"));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({
+        intent: "row",
+        row: "approach",
+        generationApproach: JournalGenerationApproach.BOTH_JOURNAL_AND_TASK,
+      });
     expect(await screen.findByText("Writing Task Eisen")).toBeTruthy();
     expect(field("writingTaskEisen")).toHaveValue(Eisen.IMPORTANT);
     expect(field("writingTaskDifficulty")).toHaveValue(Difficulty.EASY);
@@ -180,8 +151,8 @@ describe("the journals settings page, shown", () => {
   it("starts the writing tasks from how they are made now", async () => {
     show({
       loaded: {
-        generationApproach: JournalGenerationApproach.BOTH_JOURNAL_AND_TASK,
-        writingTaskGenParams: {
+        generation_approach: JournalGenerationApproach.BOTH_JOURNAL_AND_TASK,
+        writing_task_gen_params: {
           eisen: Eisen.URGENT,
           difficulty: Difficulty.HARD,
         },
@@ -197,34 +168,67 @@ describe("the journals settings page, shown", () => {
     const { user } = show();
 
     await user.click(await approach("approach-none"));
-    await waitFor(() =>
-      expect(field("generationInAdvanceDaysForWeekly")).toBeNull(),
-    );
+    await waitFor(() => expect(days("weekly")).toBeNull());
   });
 
-  it("asks for the days ahead of a period once it is journaled", async () => {
-    const { user } = show();
+  it("saves a period journaled as its row, and asks for its days ahead", async () => {
+    const { user, posts } = show();
 
     await user.click(await screen.findByRole("button", { name: "Daily" }));
-    expect(field("generationInAdvanceDaysForDaily")).toHaveValue("1");
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({
+        intent: "row",
+        row: "periods",
+        periods: "weekly,monthly,daily",
+      });
+    expect(days("daily")).toHaveValue(1);
+  });
+
+  it("saves the days ahead once typing stops", async () => {
+    const { user, posts } = show();
+
+    const weekly = await screen.findByLabelText("For Weekly");
+    await user.clear(weekly);
+    await user.type(weekly, "5");
+
+    await expect
+      .poll(() => posts.last(), { timeout: 3000 })
+      .toMatchObject({
+        intent: "row",
+        row: "days-in-advance",
+        daysInAdvanceWeekly: "5",
+      });
+  });
+
+  it("saves a switch of the note as its row", async () => {
+    const { user, posts } = show();
+
+    await screen.findByRole("button", { name: "Regen" });
+    await user.click(field("includeGoalsInNote"));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({ intent: "row", row: "goals", include: "true" });
   });
 
   it("stacks the fields on a phone", async () => {
     show({
       phone: true,
       loaded: {
-        generationApproach: JournalGenerationApproach.BOTH_JOURNAL_AND_TASK,
+        generation_approach: JournalGenerationApproach.BOTH_JOURNAL_AND_TASK,
       },
     });
 
     expect(await screen.findByText("Writing Task Eisen")).toBeTruthy();
-    expect(field("generationInAdvanceDaysForWeekly")).toHaveValue("3");
+    expect(days("weekly")).toHaveValue(3);
   });
 
   it("asks nothing of the note without the life plan", async () => {
     show({ without: [WorkspaceFeature.LIFE_PLAN] });
 
-    expect(await screen.findByRole("button", { name: "Save" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Regen" })).toBeTruthy();
     expect(field("includeAspectsInNote")).toBeNull();
   });
 
@@ -232,7 +236,7 @@ describe("the journals settings page, shown", () => {
     show({ without: [WorkspaceFeature.JOURNALS] });
 
     await screen.findByRole("link", { name: "Close" });
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Regen" })).toBeNull();
   });
 
   it("says so when the settings are not there", async () => {

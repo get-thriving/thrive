@@ -45,6 +45,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from itests.helpers import (
     click_entity_archive,
     click_entity_remove,
+    edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
     fill_after_hydration,
     get_parsed_from_response,
@@ -497,13 +498,12 @@ def test_webui_journal_load_and_update_settings(page: Page) -> None:
     page.wait_for_selector("#branch-panel")
     expect(page.locator("#period-weekly")).to_have_attribute("aria-pressed", "true")
 
-    page.locator("#period-monthly").click()
+    # There is no Save: the row saves as it changes (ADR 0029).
+    edit_inline_row_and_wait_for_save(
+        page, "periods", lambda row: row.locator("#period-monthly").click()
+    )
     expect(page.locator("#period-monthly")).to_have_attribute("aria-pressed", "true")
-    expect(
-        page.locator('input[name="generationInAdvanceDaysForMonthly"]')
-    ).to_be_visible()
-    page.locator("button[id='journals-settings-save']").click()
-    page.wait_for_load_state("networkidle")
+    expect(page.locator("#days-in-advance-monthly")).to_be_visible()
 
     page.reload()
     page.wait_for_selector("#branch-panel")

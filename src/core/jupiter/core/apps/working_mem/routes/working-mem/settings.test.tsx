@@ -14,7 +14,6 @@ import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
-import { locationOf } from "#/core/testing/route-cases";
 
 vi.mock(
   "#/core/infra/api-clients.server",
@@ -38,32 +37,53 @@ describe("the working mem settings", () => {
     });
   });
 
-  it("saves the period and the scheduling of the clean up", async () => {
+  it("saves the period as its row, and stays", async () => {
     apiClient.workingMem.workingMemUpdateSettings.mockResolvedValue(
       {} as never,
     );
 
     const result = await page.action(
       actionArgs(PATH, {
-        intent: "update",
+        intent: "row",
+        row: "period",
         generationPeriod: RecurringTaskPeriod.DAILY,
+      }),
+    );
+
+    expect(apiClient.workingMem.workingMemUpdateSettings).toHaveBeenCalledWith({
+      generation_period: {
+        should_change: true,
+        value: RecurringTaskPeriod.DAILY,
+      },
+      schedulability: { should_change: false },
+      scheduling_event_duration_mins: { should_change: false },
+      scheduling_event_count: { should_change: false },
+    });
+    expect(result).toMatchObject({ theType: "no-error-no-data" });
+  });
+
+  it("saves the scheduling of the clean up as its row", async () => {
+    apiClient.workingMem.workingMemUpdateSettings.mockResolvedValue(
+      {} as never,
+    );
+
+    await page.action(
+      actionArgs(PATH, {
+        intent: "row",
+        row: "calendar",
         schedulability: Schedulability.NOT_SCHEDULABLE,
       }),
     );
 
     expect(apiClient.workingMem.workingMemUpdateSettings).toHaveBeenCalledWith(
       expect.objectContaining({
-        generation_period: {
-          should_change: true,
-          value: RecurringTaskPeriod.DAILY,
-        },
+        generation_period: { should_change: false },
         schedulability: {
           should_change: true,
           value: Schedulability.NOT_SCHEDULABLE,
         },
       }),
     );
-    expect(locationOf(result)).toBe(PATH);
   });
 
   it("fails the page when the WebAPI fails", async () => {
@@ -74,7 +94,8 @@ describe("the working mem settings", () => {
     await expect(
       page.action(
         actionArgs(PATH, {
-          intent: "update",
+          intent: "row",
+          row: "period",
           generationPeriod: RecurringTaskPeriod.DAILY,
         }),
       ),
@@ -106,14 +127,16 @@ describe("the working mem settings, shown", () => {
     const { user, posts } = show();
 
     await user.click(await screen.findByRole("button", { name: "Daily" }));
-    await user.click(screen.getByRole("button", { name: "Save" }));
 
+    // As its row, with no Save.
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update",
+      .toEqual({
+        intent: "row",
+        row: "period",
         generationPeriod: RecurringTaskPeriod.DAILY,
       });
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
   it("marks a clean up task done", async () => {
