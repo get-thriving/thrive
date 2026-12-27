@@ -39,10 +39,11 @@ from jupiter_webapi_client.models.workspace_feature import WorkspaceFeature
 from jupiter_webapi_client.models.workspace_set_feature_args import (
     WorkspaceSetFeatureArgs,
 )
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 from itests.helpers import (
     click_entity_archive,
+    edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
     get_parsed_from_response,
     open_branch_publish_panel,
@@ -381,7 +382,8 @@ def test_webui_metric_acl_reader_can_read_but_not_update_or_archive(
 
     expect(page.locator('input[name="name"]')).to_have_value("Reader ACL Metric")
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='metric-update']")).to_be_disabled()
+    # No Save: each row of the inline editor is off (ADR 0029).
+    expect(page.locator("[data-inline-row='key'] button").first).to_be_disabled()
     expect_entity_archive_disabled(page, "leaf")
 
 
@@ -400,11 +402,12 @@ def test_webui_metric_acl_writer_can_read_and_update(
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Writer Update Metric")
 
-    page.locator('input[name="name"]').fill("Updated By Writer")
-    page.locator("button[id='metric-update']").click()
+    def rename(row: Locator) -> None:
+        row.locator('input[name="name"]').fill("Updated By Writer")
+        row.locator('input[name="name"]').press("Enter")
 
-    page.wait_for_url(f"/app/workspace/apps/metrics/{metric.ref_id}")
-
+    # There is no Save: the row saves as it changes, and the page stays.
+    edit_inline_row_and_wait_for_save(page, "name", rename)
     page.goto(f"/app/workspace/apps/metrics/{metric.ref_id}/details")
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Updated By Writer")
@@ -434,7 +437,8 @@ def test_webui_metric_acl_writer_can_read_and_archive(
     page.wait_for_selector("#leaf-panel")
 
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='metric-update']")).to_be_disabled()
+    # No Save: each row of the inline editor is off (ADR 0029).
+    expect(page.locator("[data-inline-row='key'] button").first).to_be_disabled()
 
 
 def test_webui_metric_acl_z_denied_without_grant(

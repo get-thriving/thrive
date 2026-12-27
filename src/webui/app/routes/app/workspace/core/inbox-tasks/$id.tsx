@@ -396,6 +396,12 @@ export default function InboxTask() {
         to={(refId) => `/app/workspace/apps/chores/chores/${refId}`}
         entity={info.chore}
       />
+      <SyncBanner
+        kind="metric"
+        noun="metric"
+        to={(refId) => `/app/workspace/apps/metrics/${refId}/details`}
+        entity={info.metric}
+      />
       <InboxTaskPropertiesEditor
         title="Properties"
         topLevelInfo={topLevelInfo}

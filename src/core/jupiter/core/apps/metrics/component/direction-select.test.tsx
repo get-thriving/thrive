@@ -44,4 +44,21 @@ describe("MetricDirectionSelect", () => {
     expect(await screen.findByRole("button", { name: "None" })).toBeDisabled();
     expect(value()).toBe(MetricDirection.UP_IS_GOOD);
   });
+
+  it("tells of each change", async () => {
+    const changes: MetricDirection[] = [];
+    const { user } = renderWithProviders(
+      <MetricDirectionSelect
+        name="direction"
+        defaultValue={MetricDirection.NONE}
+        inputsEnabled
+        onChange={(direction) => changes.push(direction)}
+      />,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Up Is Good" }));
+    await user.click(screen.getByRole("button", { name: "Up Is Good" }));
+
+    expect(changes).toEqual([MetricDirection.UP_IS_GOOD]);
+  });
 });

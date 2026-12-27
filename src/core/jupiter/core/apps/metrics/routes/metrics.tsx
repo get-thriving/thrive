@@ -11,6 +11,7 @@ import EntityIconComponent from "#/core/infra/component/entity-icon";
 import { EntityNameComponent } from "#/core/common/component/entity-name";
 import { EntityNoNothingCard } from "#/core/infra/component/entity-no-nothing-card";
 import { EntityCard, EntityLink } from "#/core/infra/component/entity-card";
+import { SyncChip } from "#/core/common/component/sync-chip";
 import { EntityStack } from "#/core/infra/component/entity-stack";
 import { makeTrunkErrorBoundary } from "#/core/infra/component/error-boundary";
 import { NestingAwareBlock } from "#/core/infra/component/layout/nesting-aware-block";
@@ -165,6 +166,7 @@ export default function Metrics() {
                 )}
                 <IsKeyTag isKey={entry.metric.is_key} />
                 <EntityNameComponent name={entry.metric.name} />
+                <SyncChip kind="metric" entity={entry.metric} />
                 {entry?.tags?.map((tag: Tag) => (
                   <TagTag key={tag.ref_id} tag={tag} />
                 ))}

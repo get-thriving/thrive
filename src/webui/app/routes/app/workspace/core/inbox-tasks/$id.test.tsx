@@ -13,6 +13,7 @@ import { anActivity } from "@jupiter/core/apps/time_plans/testing/activity";
 import { saveScoreAction } from "@jupiter/core/gamification/scores.server";
 import { anInboxTask } from "@jupiter/core/common/sub/inbox_tasks/testing/inbox-task";
 import { aChore } from "@jupiter/core/apps/chores/testing/chore";
+import { aMetric } from "@jupiter/core/apps/metrics/testing/metric";
 import { aHabit } from "@jupiter/core/apps/habits/testing/habit";
 import {
   makeApiError,
@@ -330,6 +331,7 @@ describe("the inbox task page, shown", () => {
       info: {
         habit: aHabit("h", "Run", pending),
         chore: aChore("c", "Sweep", pending),
+        metric: aMetric("m", { name: "Weight" as never, ...pending }),
       },
     });
 
@@ -338,6 +340,9 @@ describe("the inbox task page, shown", () => {
     expect(
       screen.getByRole("link", { name: "Go to chore" }).getAttribute("href"),
     ).toBe("/app/workspace/apps/chores/chores/c");
+    expect(
+      screen.getByRole("link", { name: "Go to metric" }).getAttribute("href"),
+    ).toBe("/app/workspace/apps/metrics/m/details");
     expect(
       screen.getByRole("link", { name: "Go to habit" }).getAttribute("href"),
     ).toBe("/app/workspace/apps/habits/habits/h");
@@ -351,6 +356,7 @@ describe("the inbox task page, shown", () => {
     await screen.findByDisplayValue("Call mom");
     expect(document.getElementById("habit-sync-banner")).toBeNull();
     expect(document.getElementById("chore-sync-banner")).toBeNull();
+    expect(document.getElementById("metric-sync-banner")).toBeNull();
   });
 
   it("lists the time plans the task is in, and adds it to more", async () => {

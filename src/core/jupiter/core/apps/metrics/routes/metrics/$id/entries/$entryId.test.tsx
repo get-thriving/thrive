@@ -2,7 +2,8 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "#/core/testing/fake-api-client";
-import { loaderArgs } from "#/core/testing/route-args";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import {
@@ -39,19 +40,49 @@ describe("the metric entry page", () => {
     });
   });
 
-  it("saves the entry and goes back to the metric", async () => {
+  it("saves one row and stays on the entry", async () => {
     await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
-      form: { intent: "update", collectionTime: "2026-06-15", value: "72" },
+      form: { intent: "row", row: "value", value: "72" },
       calls: "metrics.metricEntryUpdate",
       with: {
         ref_id: "5",
-        collection_time: { should_change: true, value: "2026-06-15" },
+        collection_time: { should_change: false },
         value: { should_change: true, value: 72 },
       },
-      to: METRIC,
+      to: null,
     });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.metrics.metricEntryUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("value", "Too big")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "value", value: "1" }, PARAMS),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
+  });
+
+  it("is not loaded again after a row, which shows what it saved", () => {
+    const formData = new FormData();
+    formData.set("intent", "row");
+    const url = new URL(PATH, "http://localhost");
+    const args = {
+      currentUrl: url,
+      nextUrl: url,
+      currentParams: {},
+      nextParams: {},
+      formMethod: "POST",
+      formAction: PATH,
+      defaultShouldRevalidate: true,
+    };
+
+    expect(page.shouldRevalidate!({ ...args, formData } as never)).toBe(false);
+    expect(page.shouldRevalidate!(args as never)).toBe(true);
   });
 
   it("adds a note to the entry", async () => {
@@ -61,7 +92,7 @@ describe("the metric entry page", () => {
       form: { intent: "create-note" },
       calls: "notes.noteCreate",
       with: { owner: "MetricEntry:std:5", content: [] },
-      to: PATH,
+      to: null,
     });
   });
 
@@ -79,7 +110,7 @@ describe("the metric entry page", () => {
     });
   });
 
-  it.each(publishPosts(PATH, PARAMS))("does %s", async (_, post) => {
+  it.each(publishPosts(PATH, PARAMS, null))("does %s", async (_, post) => {
     await expectPost(page.action, post);
   });
 });
@@ -121,7 +152,9 @@ describe("the metric entry page, shown", () => {
   it("changes nothing of an archived entry", async () => {
     show(true);
 
-    expect(await screen.findByLabelText("Value")).toBeDisabled();
+    expect(
+      await screen.findByRole("spinbutton", { name: "Value" }),
+    ).toBeDisabled();
   });
 
   itExplainsLoadErrors(page, {

@@ -136,6 +136,60 @@ describe("the new metric page, shown", () => {
     expect(await screen.findByLabelText(/^Due At Day/u)).toBeTruthy();
   });
 
+  it("makes it and starts the next one on ↵, from the name, which has the focus", async () => {
+    const { user, posts } = show();
+
+    const name = await screen.findByLabelText("Name");
+    expect(name).toHaveFocus();
+    await user.type(name, "Weight{Enter}");
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create-and-another", name: "Weight" });
+    expect(posts.all).toHaveLength(1);
+  });
+
+  it("makes it and opens it on ⌘↵", async () => {
+    const { user, posts } = show();
+
+    await user.type(await screen.findByLabelText("Name"), "Weight");
+    await user.keyboard("{Control>}{Enter}{/Control}");
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create", name: "Weight" });
+  });
+
+  it("keeps how it is shown and collected under More fields", async () => {
+    const { user } = show();
+
+    const more = await screen.findByRole("button", { name: "More fields" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    await user.click(more);
+
+    expect(
+      screen.getByRole("button", { name: "Fewer fields" }),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("opens the rest when the WebAPI refused one of them", async () => {
+    const { user } = renderRoute(page, {
+      path: PATH,
+      loaderData: {},
+      action: recordPosts({
+        theType: "some-error-no-data",
+        globalError: null,
+        fieldErrors: { "/collection_period": "Nope" },
+      }).action,
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Create" }));
+
+    expect(
+      await screen.findByRole("button", { name: "Fewer fields" }),
+    ).toBeTruthy();
+  });
+
   itExplainsLoadErrors(page, {
     path: PATH,
     error: "There was an error creating the metric! Please try again!",
