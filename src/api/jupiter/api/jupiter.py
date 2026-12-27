@@ -466,8 +466,8 @@ from jupiter_webapi_client.api.metrics.metric_load_settings import (
 from jupiter_webapi_client.api.metrics.metric_remove import (
     asyncio_detailed as metric_remove,
 )
-from jupiter_webapi_client.api.metrics.metric_update import (
-    asyncio_detailed as metric_update,
+from jupiter_webapi_client.api.metrics.metric_update_and_sync import (
+    asyncio_detailed as metric_update_and_sync,
 )
 
 # --- Notes API ---
@@ -1541,7 +1541,7 @@ async def main() -> None:
             JupiterApiResource.build(
                 ":ref_id",
                 JupiterApiGatewayMethod.get(metric_load),
-                JupiterApiGatewayMethod.put(metric_update),
+                JupiterApiGatewayMethod.put(metric_update_and_sync),
                 JupiterApiGatewayMethod.delete(metric_archive),
                 JupiterApiResource.build(
                     "remove",

@@ -453,8 +453,8 @@ from jupiter_webapi_client.api.metrics.metric_load_settings import (
 from jupiter_webapi_client.api.metrics.metric_remove import (
     asyncio_detailed as metric_remove,
 )
-from jupiter_webapi_client.api.metrics.metric_update import (
-    asyncio_detailed as metric_update,
+from jupiter_webapi_client.api.metrics.metric_update_and_sync import (
+    asyncio_detailed as metric_update_and_sync,
 )
 
 # --- Notes API ---
@@ -1466,7 +1466,11 @@ async def main() -> None:
         JupiterMcpTool.tool("find-metrics", "Find metrics", metric_find),
         JupiterMcpTool.tool("create-metric", "Create a metric", metric_create),
         JupiterMcpTool.tool("load-metric", "Load a metric", metric_load),
-        JupiterMcpTool.tool("update-metric", "Update a metric", metric_update),
+        JupiterMcpTool.tool(
+            "update-metric",
+            "Update a metric, and bring its collection tasks in line with it",
+            metric_update_and_sync,
+        ),
         JupiterMcpTool.tool("archive-metric", "Archive a metric", metric_archive),
         JupiterMcpTool.tool("remove-metric", "Remove a metric", metric_remove),
         JupiterMcpTool.tool(

@@ -11,6 +11,7 @@ from ..models.metric_unit import MetricUnit
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.metric_synced_state import MetricSyncedState
     from ..models.recurring_task_gen_params import RecurringTaskGenParams
     from ..models.scheduling_params import SchedulingParams
 
@@ -33,11 +34,18 @@ class Metric:
         is_key (bool):
         scheduling_params (SchedulingParams): Parameters for scheduling the work an entity generates.
         metric_direction (MetricDirection): The direction for a metric - whether up or down is good.
+        synced (MetricSyncedState): The fields of a metric that its collection tasks are made from, as last synced.
+
+            Exactly what the gen copies onto the tasks: the name and the collection
+            params, whose absence means it has no tasks. The rest (its icon, direction,
+            unit, scheduling params) is not copied onto them, so a change to it leaves
+            the metric in sync.
         archival_reason (None | str | Unset):
         archived_time (None | str | Unset):
         icon (None | str | Unset):
         collection_params (None | RecurringTaskGenParams | Unset):
         metric_unit (MetricUnit | None | Unset):
+        sync_pending_since (None | str | Unset):
     """
 
     ref_id: str
@@ -50,11 +58,13 @@ class Metric:
     is_key: bool
     scheduling_params: SchedulingParams
     metric_direction: MetricDirection
+    synced: MetricSyncedState
     archival_reason: None | str | Unset = UNSET
     archived_time: None | str | Unset = UNSET
     icon: None | str | Unset = UNSET
     collection_params: None | RecurringTaskGenParams | Unset = UNSET
     metric_unit: MetricUnit | None | Unset = UNSET
+    sync_pending_since: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -79,6 +89,8 @@ class Metric:
         scheduling_params = self.scheduling_params.to_dict()
 
         metric_direction = self.metric_direction.value
+
+        synced = self.synced.to_dict()
 
         archival_reason: None | str | Unset
         if isinstance(self.archival_reason, Unset):
@@ -114,6 +126,12 @@ class Metric:
         else:
             metric_unit = self.metric_unit
 
+        sync_pending_since: None | str | Unset
+        if isinstance(self.sync_pending_since, Unset):
+            sync_pending_since = UNSET
+        else:
+            sync_pending_since = self.sync_pending_since
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -128,6 +146,7 @@ class Metric:
                 "is_key": is_key,
                 "scheduling_params": scheduling_params,
                 "metric_direction": metric_direction,
+                "synced": synced,
             }
         )
         if archival_reason is not UNSET:
@@ -140,11 +159,14 @@ class Metric:
             field_dict["collection_params"] = collection_params
         if metric_unit is not UNSET:
             field_dict["metric_unit"] = metric_unit
+        if sync_pending_since is not UNSET:
+            field_dict["sync_pending_since"] = sync_pending_since
 
         return field_dict
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
+        from ..models.metric_synced_state import MetricSyncedState  # noqa: PLC0415
         from ..models.recurring_task_gen_params import RecurringTaskGenParams  # noqa: PLC0415
         from ..models.scheduling_params import SchedulingParams  # noqa: PLC0415
 
@@ -168,6 +190,8 @@ class Metric:
         scheduling_params = SchedulingParams.from_dict(d.pop("scheduling_params"))
 
         metric_direction = MetricDirection(d.pop("metric_direction"))
+
+        synced = MetricSyncedState.from_dict(d.pop("synced"))
 
         def _parse_archival_reason(data: object) -> None | str | Unset:
             if data is None:
@@ -230,6 +254,15 @@ class Metric:
 
         metric_unit = _parse_metric_unit(d.pop("metric_unit", UNSET))
 
+        def _parse_sync_pending_since(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        sync_pending_since = _parse_sync_pending_since(d.pop("sync_pending_since", UNSET))
+
         metric = cls(
             ref_id=ref_id,
             version=version,
@@ -241,11 +274,13 @@ class Metric:
             is_key=is_key,
             scheduling_params=scheduling_params,
             metric_direction=metric_direction,
+            synced=synced,
             archival_reason=archival_reason,
             archived_time=archived_time,
             icon=icon,
             collection_params=collection_params,
             metric_unit=metric_unit,
+            sync_pending_since=sync_pending_since,
         )
 
         metric.additional_properties = d

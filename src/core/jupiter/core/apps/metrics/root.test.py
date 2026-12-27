@@ -72,3 +72,78 @@ def test_an_update_changes_only_what_it_names() -> None:
     assert updated.scheduling_params == metric.scheduling_params
     assert updated.metric_unit == MetricUnit.WEIGHT
     assert updated.metric_direction == MetricDirection.UP_IS_GOOD
+
+
+def _update(metric: Metric, ctx_minutes: int = 1, **changes: object) -> Metric:
+    actions = {
+        name: (
+            UpdateAction.change_to(changes[name])
+            if name in changes
+            else UpdateAction.do_nothing()
+        )
+        for name in (
+            "name",
+            "is_key",
+            "icon",
+            "collection_params",
+            "scheduling_params",
+            "metric_direction",
+        )
+    }
+    return metric.update(
+        make_domain_context(metric.last_modified_time.add_minutes(ctx_minutes)),
+        **actions,  # type: ignore[arg-type]
+    )
+
+
+def test_a_new_metric_is_in_sync() -> None:
+    """Its first tasks are made from what it is."""
+    metric = Metric.new_metric(
+        make_domain_context(),
+        metric_collection_ref_id=EntityId("1"),
+        name=MetricName("Weight"),
+        is_key=False,
+        icon=None,
+        collection_params=_WEEKLY,
+        scheduling_params=SchedulingParams.not_schedulable(),
+        metric_unit=None,
+        metric_direction=MetricDirection.UP_IS_GOOD,
+    )
+
+    assert not metric.is_sync_pending
+    assert metric.synced.same_values_as(metric.sync_values())
+    assert metric.synced.collection_params == _WEEKLY
+
+
+def test_a_change_its_tasks_copy_waits_for_a_sync_from_when_it_was_made() -> None:
+    """A second change keeps the time of the first."""
+    metric = _update(_a_metric(), collection_params=_WEEKLY)
+    again = _update(metric, name=MetricName("Body weight"))
+
+    assert metric.is_sync_pending
+    assert again.sync_pending_since == metric.sync_pending_since
+
+
+def test_a_change_back_is_in_sync() -> None:
+    """Nothing is left for the tasks to catch up with."""
+    metric = _update(_a_metric(), collection_params=_WEEKLY)
+
+    assert not _update(metric, collection_params=None).is_sync_pending
+
+
+def test_a_name_without_collection_is_nothing_to_sync() -> None:
+    """With no tasks, the name is not on any."""
+    assert not _update(_a_metric(), name=MetricName("Body weight")).is_sync_pending
+
+
+def test_marking_it_synced_takes_what_it_is() -> None:
+    """And it waits no more; marking it again changes nothing."""
+    metric = _update(_a_metric(), collection_params=_WEEKLY)
+
+    synced = metric.mark_synced(
+        make_domain_context(metric.last_modified_time.add_minutes(5))
+    )
+
+    assert not synced.is_sync_pending
+    assert synced.synced.collection_params == _WEEKLY
+    assert synced.mark_synced(make_domain_context()) is synced

@@ -833,6 +833,7 @@ from .metric_load_settings_result import MetricLoadSettingsResult
 from .metric_regen_args import MetricRegenArgs
 from .metric_remove_args import MetricRemoveArgs
 from .metric_summary import MetricSummary
+from .metric_synced_state import MetricSyncedState
 from .metric_unit import MetricUnit
 from .metric_update_args import MetricUpdateArgs
 from .metric_update_args_collection_actionable_from_day import MetricUpdateArgsCollectionActionableFromDay
@@ -2337,6 +2338,7 @@ __all__ = (
     "MetricRegenArgs",
     "MetricRemoveArgs",
     "MetricSummary",
+    "MetricSyncedState",
     "MetricUnit",
     "MetricUpdateArgs",
     "MetricUpdateArgsCollectionActionableFromDay",

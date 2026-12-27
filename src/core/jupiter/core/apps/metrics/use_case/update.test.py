@@ -12,7 +12,6 @@ from jupiter.core.apps.metrics.use_case.update import (
     MetricUpdateResult,
     MetricUpdateUseCase,
 )
-from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.access.access_level import AccessLevel
@@ -21,9 +20,6 @@ from jupiter.core.common.sub.access.sub.status.root import (
 )
 from jupiter.core.common.sub.access.testing.builders import another_user, invite
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
-from jupiter.core.common.sub.inbox_tasks.testing.builders import (
-    inbox_task_collection_ref_id,
-)
 from jupiter.core.testing.world import World
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.update_action import UpdateAction
@@ -33,6 +29,7 @@ async def _update(
     world: World,
     ref_id: EntityId,
     *,
+    use_case: type[MetricUpdateUseCase] = MetricUpdateUseCase,
     as_user: EntityId | None = None,
     **changes: Any,
 ) -> MetricUpdateResult:
@@ -61,7 +58,7 @@ async def _update(
         for name in names
     }
     return await world.execute(
-        MetricUpdateUseCase, MetricUpdateArgs(ref_id=ref_id, **fields), as_user=as_user
+        use_case, MetricUpdateArgs(ref_id=ref_id, **fields), as_user=as_user
     )
 
 
@@ -91,43 +88,7 @@ async def test_a_metric_is_renamed_and_turned_around(world: World) -> None:
     assert stored.is_key
     assert stored.metric_direction == MetricDirection.DOWN_IS_GOOD
     assert stored.collection_params is None
-    assert result.updated_inbox_tasks == []
-
-
-async def test_starting_to_collect_makes_a_collection_task(world: World) -> None:
-    """Regular and easy unless told otherwise."""
-    metric = await a_metric(world)
-
-    result = await _update(
-        world, metric.ref_id, collection_period=RecurringTaskPeriod.DAILY
-    )
-
-    params = result.updated_metric.collection_params
-    assert params is not None
-    assert params.period == RecurringTaskPeriod.DAILY
-    assert (params.eisen, params.difficulty) == (Eisen.REGULAR, Difficulty.EASY)
-    assert len(await _tasks(world, metric)) == 1
-
-
-async def test_changing_how_to_collect_changes_the_collection_tasks(
-    world: World,
-) -> None:
-    """Each one takes on the new settings; the period stays."""
-    metric = await a_metric(world, collection_period=RecurringTaskPeriod.DAILY)
-
-    result = await _update(
-        world,
-        metric.ref_id,
-        collection_eisen=Eisen.IMPORTANT,
-        collection_difficulty=Difficulty.HARD,
-    )
-
-    params = result.updated_metric.collection_params
-    assert params is not None
-    assert params.period == RecurringTaskPeriod.DAILY
-    assert (params.eisen, params.difficulty) == (Eisen.IMPORTANT, Difficulty.HARD)
-    (task,) = result.updated_inbox_tasks
-    assert (task.eisen, task.difficulty) == (Eisen.IMPORTANT, Difficulty.HARD)
+    assert not stored.is_sync_pending
 
 
 async def test_a_change_elsewhere_keeps_how_to_collect(world: World) -> None:
@@ -141,18 +102,6 @@ async def test_a_change_elsewhere_keeps_how_to_collect(world: World) -> None:
     result = await _update(world, metric.ref_id, name=MetricName("Body weight"))
 
     assert result.updated_metric.collection_params == metric.collection_params
-
-
-async def test_stopping_collection_archives_the_collection_tasks(
-    world: World,
-) -> None:
-    """None are made again."""
-    metric = await a_metric(world, collection_period=RecurringTaskPeriod.DAILY)
-
-    result = await _update(world, metric.ref_id, collection_period=None)
-
-    assert result.updated_metric.collection_params is None
-    assert [task.archived for task in await _tasks(world, metric)] == [True]
 
 
 async def test_a_writer_updates_it_but_a_reader_cannot(world: World) -> None:
@@ -169,19 +118,35 @@ async def test_a_writer_updates_it_but_a_reader_cannot(world: World) -> None:
     assert result.updated_metric.is_key
 
 
-async def test_a_writer_starting_collection_makes_the_task_for_the_owner(
-    world: World,
-) -> None:
-    """In the owner's workspace, where the metric is."""
-    bob = await another_user(world)
-    metric = await a_metric(world)
-    await invite(world, metric_link(metric), bob, level=AccessLevel.WRITER)
+async def test_a_change_to_how_to_collect_waits_for_a_sync(world: World) -> None:
+    """Its tasks are left as they were, and it says so (ADR 0029)."""
+    metric = await a_metric(world, collection_period=RecurringTaskPeriod.DAILY)
+    (before,) = await _tasks(world, metric)
 
-    await _update(
-        world, metric.ref_id, as_user=bob, collection_period=RecurringTaskPeriod.DAILY
+    result = await _update(
+        world, metric.ref_id, collection_eisen=Eisen.IMPORTANT, is_key=True
     )
 
-    (task,) = await _tasks(world, metric)
-    assert task.inbox_task_collection.ref_id == await inbox_task_collection_ref_id(
-        world
+    assert result.updated_metric.is_sync_pending
+    assert await _tasks(world, metric) == [before]
+
+
+async def test_putting_it_back_is_in_sync_again(world: World) -> None:
+    """Back to what its tasks were made from, nothing waits."""
+    metric = await a_metric(world, collection_period=RecurringTaskPeriod.DAILY)
+
+    await _update(world, metric.ref_id, name=MetricName("Body weight"))
+    result = await _update(world, metric.ref_id, name=metric.name)
+
+    assert not result.updated_metric.is_sync_pending
+
+
+async def test_a_change_elsewhere_stays_in_sync(world: World) -> None:
+    """Its tasks do not copy its direction or icon."""
+    metric = await a_metric(world, collection_period=RecurringTaskPeriod.DAILY)
+
+    result = await _update(
+        world, metric.ref_id, metric_direction=MetricDirection.DOWN_IS_GOOD
     )
+
+    assert not result.updated_metric.is_sync_pending

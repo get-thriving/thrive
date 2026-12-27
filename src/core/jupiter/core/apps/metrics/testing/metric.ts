@@ -12,7 +12,7 @@ export function aMetric(
   refId: string,
   overrides: Partial<Metric> = {},
 ): Metric {
-  return {
+  const metric: Omit<Metric, "synced"> = {
     ref_id: refId as EntityId,
     version: 1,
     archived: false,
@@ -26,6 +26,16 @@ export function aMetric(
     scheduling_params: { schedulability: Schedulability.NOT_SCHEDULABLE },
     metric_unit: null,
     metric_direction: MetricDirection.DOWN_IS_GOOD,
+    sync_pending_since: null,
     ...overrides,
+  };
+  // In sync: its tasks were made from what it is.
+  return {
+    synced: {
+      name: metric.name,
+      collection_params: metric.collection_params,
+      synced_time: metric.last_modified_time,
+    },
+    ...metric,
   };
 }

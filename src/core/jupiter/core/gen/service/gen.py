@@ -38,7 +38,10 @@ from jupiter.core.apps.time_plans.source import TimePlanSource
 from jupiter.core.apps.vacations.collection import VacationCollection
 from jupiter.core.apps.vacations.sub.vacation.root import Vacation
 from jupiter.core.apps.working_mem.collection import WorkingMemCollection
+from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.common import schedules
+from jupiter.core.common.difficulty import Difficulty
+from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_due_at_day import RecurringTaskDueAtDay
 from jupiter.core.common.recurring_task_due_at_month import RecurringTaskDueAtMonth
 from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
@@ -48,6 +51,7 @@ from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
 from jupiter.core.common.sub.contacts.sub.contact.root import Contact
 from jupiter.core.common.sub.contacts.sub.link.root import ContactLinkRepository
 from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
+from jupiter.core.common.sub.inbox_tasks.name import InboxTaskName
 from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
     LIFE_PLAN_EVAL,
     WORKING_MEM_CLEANUP,
@@ -79,6 +83,7 @@ from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.base.entity_name import EntityName
+from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.concepts.registry import ConceptRegistry
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import NoFilter
@@ -568,11 +573,7 @@ class GenService:
                     ] = inbox_task
 
                 for metric in all_metrics:
-                    if metric.collection_params is None:
-                        continue
-
-                    # MyPy not smart enough to infer that if (not A and not B) then (A or B)
-                    gen_log_entry = await self._generate_collection_inbox_tasks_for_metric(
+                    gen_log_entry = await self._sync_metric(
                         ctx,
                         progress_reporter=progress_reporter,
                         user=user,
@@ -580,7 +581,6 @@ class GenService:
                         today=today,
                         period_filter=frozenset(period) if period else None,
                         metric=metric,
-                        collection_params=metric.collection_params,
                         all_inbox_tasks_by_metric_ref_id_and_timeline=all_collection_inbox_tasks_by_metric_ref_id_and_timeline,
                         gen_even_if_not_modified=gen_even_if_not_modified,
                         gen_log_entry=gen_log_entry,
@@ -1564,6 +1564,144 @@ class GenService:
 
         return gen_log_entry
 
+    async def _sync_metric(
+        self,
+        ctx: DomainContext,
+        progress_reporter: ProgressReporter,
+        user: User,
+        inbox_task_collection: InboxTaskCollection,
+        today: ADate,
+        period_filter: frozenset[RecurringTaskPeriod] | None,
+        metric: Metric,
+        all_inbox_tasks_by_metric_ref_id_and_timeline: dict[
+            tuple[EntityId, str],
+            InboxTask,
+        ],
+        gen_even_if_not_modified: bool,
+        gen_log_entry: GenLogEntry,
+    ) -> GenLogEntry:
+        """Make the metric's collection tasks, and bring the old ones in line.
+
+        A metric that changed since its tasks were made has them all made again
+        from it, every period's, or archived if it collects no more; then it is
+        in sync (ADR 0029).
+        """
+        collection_params = metric.collection_params
+        if (
+            period_filter is not None
+            and collection_params is not None
+            and collection_params.period not in period_filter
+        ):
+            return gen_log_entry
+
+        if metric.is_sync_pending:
+            gen_log_entry = await self._remake_existing_recurring_tasks(
+                ctx,
+                owner=EntityLink.std(NamedEntityTag.METRIC.value, metric.ref_id),
+                name=metric.name,
+                params=collection_params,
+                relink=InboxTask.update_link_to_metric,
+                all_inbox_tasks_by_owner_ref_id_and_timeline=all_inbox_tasks_by_metric_ref_id_and_timeline,
+                gen_log_entry=gen_log_entry,
+            )
+
+        if collection_params is not None:
+            gen_log_entry = await self._generate_collection_inbox_tasks_for_metric(
+                ctx,
+                progress_reporter=progress_reporter,
+                user=user,
+                inbox_task_collection=inbox_task_collection,
+                today=today,
+                period_filter=period_filter,
+                metric=metric,
+                collection_params=collection_params,
+                all_inbox_tasks_by_metric_ref_id_and_timeline=all_inbox_tasks_by_metric_ref_id_and_timeline,
+                gen_even_if_not_modified=gen_even_if_not_modified,
+                gen_log_entry=gen_log_entry,
+            )
+
+        await self._mark_metric_synced(ctx, metric)
+        return gen_log_entry
+
+    async def _mark_metric_synced(self, ctx: DomainContext, metric: Metric) -> None:
+        """Note that the metric's tasks are now made from what it was when loaded.
+
+        It is loaded again first: if it was changed since the gen loaded it,
+        its tasks were made from older values, and it stays pending.
+        """
+        async with self._domain_storage_engine.get_unit_of_work() as uow:
+            fresh = await uow.get_for(Metric).load_by_id(metric.ref_id)
+            if not fresh.sync_values().same_values_as(metric.sync_values()):
+                return
+            synced = fresh.mark_synced(ctx)
+            if synced is not fresh:
+                await uow.get_for(Metric).save(synced)
+
+    async def _remake_existing_recurring_tasks(
+        self,
+        ctx: DomainContext,
+        owner: EntityLink,
+        name: EntityName,
+        params: RecurringTaskGenParams | None,
+        relink: "_Relink",
+        all_inbox_tasks_by_owner_ref_id_and_timeline: dict[
+            tuple[EntityId, str],
+            InboxTask,
+        ],
+        gen_log_entry: GenLogEntry,
+    ) -> GenLogEntry:
+        """Make an owner's existing tasks again from what it is now, every period's.
+
+        With no params it makes no more tasks, and those it has are archived.
+        The tasks kept for the gen are the ones saved, under their new period
+        if it changed, so it goes on from them.
+        """
+        async with self._domain_storage_engine.get_unit_of_work() as uow:
+            inbox_tasks = await uow.get(
+                InboxTaskRepository
+            ).find_all_for_owner_created_desc(allow_archived=True, owner=owner)
+            for key in [
+                key
+                for key in all_inbox_tasks_by_owner_ref_id_and_timeline
+                if key[0] == owner.ref_id
+            ]:
+                del all_inbox_tasks_by_owner_ref_id_and_timeline[key]
+            for inbox_task in inbox_tasks:
+                if params is None:
+                    if inbox_task.archived:
+                        continue
+                    inbox_task = inbox_task.mark_archived(
+                        ctx, JupiterArchivalReason.USER
+                    )
+                else:
+                    schedule = schedules.get_schedule(
+                        params.period,
+                        name,
+                        typing.cast(Timestamp, inbox_task.recurring_gen_right_now),
+                        None,
+                        params.actionable_from_day,
+                        params.actionable_from_month,
+                        params.due_at_day,
+                        params.due_at_month,
+                    )
+                    inbox_task = relink(
+                        inbox_task,
+                        ctx,
+                        schedule.full_name,
+                        schedule.timeline,
+                        params.eisen,
+                        params.difficulty,
+                        schedule.actionable_date,
+                        schedule.due_date,
+                    )
+                inbox_task = await uow.get_for(InboxTask).save(inbox_task)
+                # The newest of a period's tasks is the one the gen goes on from.
+                all_inbox_tasks_by_owner_ref_id_and_timeline.setdefault(
+                    (owner.ref_id, _timeline_of(inbox_task)), inbox_task
+                )
+                gen_log_entry = gen_log_entry.add_entity_updated(ctx, inbox_task)
+        return gen_log_entry
+
     async def _generate_collection_inbox_tasks_for_metric(
         self,
         ctx: DomainContext,
@@ -1581,9 +1719,7 @@ class GenService:
         gen_even_if_not_modified: bool,
         gen_log_entry: GenLogEntry,
     ) -> GenLogEntry:
-        if period_filter is not None and collection_params.period not in period_filter:
-            return gen_log_entry
-
+        # The period filter was already checked, by _sync_metric.
         schedule = schedules.get_schedule(
             typing.cast(RecurringTaskPeriod, collection_params.period),
             metric.name,
@@ -2076,6 +2212,25 @@ class GenService:
                 )
 
         return gen_log_entry
+
+
+class _Relink(typing.Protocol):
+    """How an owner's task is made again from it: its `update_link_to_...`."""
+
+    def __call__(
+        self,
+        inbox_task: InboxTask,
+        ctx: DomainContext,
+        name: InboxTaskName,
+        recurring_timeline: str,
+        eisen: Eisen,
+        difficulty: Difficulty,
+        actionable_date: ADate | None,
+        due_time: ADate,
+        /,
+    ) -> InboxTask:
+        """Make the task again."""
+        ...
 
 
 def _timeline_of(inbox_task: InboxTask) -> str:

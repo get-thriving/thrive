@@ -4,6 +4,7 @@ import dataclasses
 from typing import Any
 
 import pytest
+from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.apps.chores.name import ChoreName
 from jupiter.core.apps.chores.root import Chore
 from jupiter.core.apps.chores.testing.builders import a_chore, update_chore
@@ -23,7 +24,13 @@ from jupiter.core.apps.life_plan.testing.builders import (
     change_eval_settings,
     eval_tasks_of,
 )
-from jupiter.core.apps.metrics.testing.builders import a_metric
+from jupiter.core.apps.metrics.name import MetricName
+from jupiter.core.apps.metrics.root import Metric
+from jupiter.core.apps.metrics.testing.builders import a_metric, metric_link
+from jupiter.core.apps.metrics.use_case.update import (
+    MetricUpdateArgs,
+    MetricUpdateUseCase,
+)
 from jupiter.core.apps.prm.sub.person.use_case.archive import (
     PersonArchiveArgs,
     PersonArchiveUseCase,
@@ -839,3 +846,120 @@ async def test_a_chore_outside_the_periods_asked_for_stays_pending(
     await _gen(world, SyncTarget.CHORES, period=[RecurringTaskPeriod.MONTHLY])
 
     assert (await _reload_chore(world, chore)).is_sync_pending
+
+
+async def _reload_metric(world: World, metric: Metric) -> Metric:
+    async with world.uow() as uow:
+        return await uow.get_for(Metric).load_by_id(metric.ref_id)
+
+
+async def _metric_tasks(world: World, metric: Metric) -> list[InboxTask]:
+    async with world.uow() as uow:
+        return await uow.get_for(InboxTask).find_all_generic(
+            allow_archived=True, owner=metric_link(metric)
+        )
+
+
+async def _change_metric(world: World, metric: Metric, **changes: Any) -> Metric:
+    """Change a metric through its update: the metric alone, its tasks left behind."""
+    world.time.advance(minutes=1)
+    actions: dict[str, UpdateAction[Any]] = {
+        field: (
+            UpdateAction.change_to(changes[field])
+            if field in changes
+            else UpdateAction.do_nothing()
+        )
+        for field in MetricUpdateArgs.__dataclass_fields__
+        if field != "ref_id"
+    }
+    result = await world.execute(
+        MetricUpdateUseCase, MetricUpdateArgs(ref_id=metric.ref_id, **actions)
+    )
+    return result.updated_metric
+
+
+async def test_a_pending_metric_has_all_its_tasks_made_again(world: World) -> None:
+    """Every period's, from what it is now, and then it is synced."""
+    metric = await a_metric(world, collection_period=RecurringTaskPeriod.DAILY)
+    [task] = await _metric_tasks(world, metric)
+    pending = await _change_metric(
+        world, metric, name=MetricName("Body weight"), collection_eisen=Eisen.URGENT
+    )
+    assert pending.is_sync_pending
+    assert await _metric_tasks(world, metric) == [task]
+
+    entry = await _gen(world, SyncTarget.METRICS)
+
+    [redone] = await _metric_tasks(world, metric)
+    assert "Body weight" in str(redone.name)
+    assert redone.eisen == Eisen.URGENT
+    assert [r.ref_id for r in entry.entity_updated_records] == [task.ref_id]
+    assert not (await _reload_metric(world, metric)).is_sync_pending
+
+
+async def test_a_metric_that_stops_collecting_has_its_tasks_archived(
+    world: World,
+) -> None:
+    """When it is synced, not when it changes."""
+    metric = await a_metric(world, collection_period=RecurringTaskPeriod.DAILY)
+    [yesterdays] = await _metric_tasks(world, metric)
+    async with world.uow() as uow:
+        await uow.get_for(InboxTask).save(
+            yesterdays.mark_archived(world.domain_context(), JupiterArchivalReason.USER)
+        )
+    world.time.advance(days=1)
+    await _gen(world, SyncTarget.METRICS)
+    await _change_metric(world, metric, collection_period=None)
+    assert sorted(t.archived for t in await _metric_tasks(world, metric)) == [
+        False,
+        True,
+    ]
+
+    await _gen(world, SyncTarget.METRICS)
+    await _gen(world, SyncTarget.METRICS, gen_even_if_not_modified=True)
+
+    assert [t.archived for t in await _metric_tasks(world, metric)] == [True, True]
+    assert not (await _reload_metric(world, metric)).is_sync_pending
+
+
+async def test_a_metric_starting_to_collect_gets_its_task_when_synced(
+    world: World,
+) -> None:
+    """Its update made none."""
+    metric = await a_metric(world)
+    await _change_metric(world, metric, collection_period=RecurringTaskPeriod.DAILY)
+    assert await _metric_tasks(world, metric) == []
+
+    await _gen(world, SyncTarget.METRICS)
+
+    assert len(await _metric_tasks(world, metric)) == 1
+    assert not (await _reload_metric(world, metric)).is_sync_pending
+
+
+async def test_a_metric_outside_the_periods_asked_for_stays_pending(
+    world: World,
+) -> None:
+    """The gen did not look at it."""
+    metric = await a_metric(world, collection_period=RecurringTaskPeriod.DAILY)
+    await _change_metric(world, metric, name=MetricName("Body weight"))
+
+    await _gen(world, SyncTarget.METRICS, period=[RecurringTaskPeriod.MONTHLY])
+
+    assert (await _reload_metric(world, metric)).is_sync_pending
+
+
+async def test_a_metric_changed_while_the_gen_ran_stays_pending(
+    world: World,
+) -> None:
+    """Its tasks were made from what it was before, so it is not synced."""
+    metric = await a_metric(world, collection_period=RecurringTaskPeriod.DAILY)
+    loaded_by_the_gen = await _change_metric(
+        world, metric, name=MetricName("Body weight")
+    )
+    await _change_metric(world, loaded_by_the_gen, name=MetricName("Weight lost"))
+
+    await GenService(
+        world.ports.domain_storage_engine, concept_registry()
+    )._mark_metric_synced(world.domain_context(), loaded_by_the_gen)
+
+    assert (await _reload_metric(world, metric)).is_sync_pending

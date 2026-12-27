@@ -178,7 +178,8 @@ async def test_an_api_key_is_exchanged_for_a_token() -> None:
     def _answer(request: httpx2.Request) -> httpx2.Response:
         assert request.url.path == "/api-key-exchange"
         return httpx2.Response(
-            200, json={"auth_token_ext": "a-token"}  # nosec B105 - not a real secret
+            200,
+            json={"auth_token_ext": "a-token"},  # nosec B105 - not a real secret
         )  # nosec B105 - not a real secret
 
     assert await _gateway(httpx2.MockTransport(_answer))._do_key_exchange("k") == (
