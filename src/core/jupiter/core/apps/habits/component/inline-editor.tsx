@@ -43,6 +43,7 @@ import { RecurringTaskWindowSelect } from "#/core/common/component/recurring-tas
 import { SchedulingParamsBlock } from "#/core/common/component/scheduling-params-block";
 import { entityLinkStd } from "#/core/common/entity-link";
 import { periodName } from "#/core/common/recurring-task-period";
+import { skipRuleProblem } from "#/core/common/recurring-task-skip-rule";
 import { ContactsEditor } from "#/core/common/sub/contacts/component/contacts-editor";
 import { EntityLocationMapSection } from "#/core/common/sub/locations/component/entity-location-map-section";
 import { LocationsEditor } from "#/core/common/sub/locations/component/locations-editor";
@@ -55,7 +56,6 @@ import {
   habitRepeatsProblem,
   habitRowFields,
   habitRowValues,
-  habitSkipRuleProblem,
 } from "#/core/apps/habits/inline-rows";
 import { LifePlanAssociations } from "#/core/apps/life_plan/components/life-plan-associations";
 import {
@@ -163,7 +163,7 @@ export function HabitInlineEditor(props: HabitInlineEditorProps) {
     row: "skip-rule",
     saved: saved.skipRule,
     toFields: habitRowFields.skipRule,
-    validate: habitSkipRuleProblem,
+    validate: skipRuleProblem,
   });
   const repeats = useInlineRow({
     action: props.action,

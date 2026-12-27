@@ -22,7 +22,6 @@ import {
   habitRowFields,
   habitRowUpdateArgs,
   habitRowValues,
-  habitSkipRuleProblem,
 } from "#/core/apps/habits/inline-rows";
 import { aHabitOf } from "#/core/apps/habits/testing/habit";
 
@@ -138,16 +137,6 @@ describe("the problems held back before a save", () => {
   it("is an empty name", () => {
     expect(habitNameProblem("  ")).toBe("A habit needs a name");
     expect(habitNameProblem("Run")).toBeNull();
-  });
-
-  it.each([
-    ["", null],
-    ["even", null],
-    ["every 3 1", null],
-    ["every -1 -1", "Every needs a number of periods above 0"],
-    ["every 3 3", "The offset must be from 0 to one less than the periods"],
-  ])("for the skip rule %j is %j", (rule, problem) => {
-    expect(habitSkipRuleProblem(rule)).toBe(problem);
   });
 
   it.each([

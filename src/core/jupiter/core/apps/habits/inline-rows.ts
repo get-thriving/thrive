@@ -22,10 +22,6 @@ import {
 import { z } from "zod";
 
 import {
-  parseSkipRule,
-  SkipRuleType,
-} from "#/core/common/recurring-task-skip-rule";
-import {
   noSchedulingParamsUpdateArgs,
   schedulingParamsUpdateArgs,
 } from "#/core/common/scheduling-params-form";
@@ -154,21 +150,6 @@ export const habitRowFields = {
 /** Why a name would be refused, before it is sent. */
 export function habitNameProblem(name: string): string | null {
   return name.trim() === "" ? "A habit needs a name" : null;
-}
-
-/** Why a skip rule would be refused, before it is sent: as the WebAPI checks. */
-export function habitSkipRuleProblem(skipRule: string): string | null {
-  const rule = parseSkipRule(skipRule);
-  if (rule.type !== SkipRuleType.EVERY) {
-    return null;
-  }
-  if (!(rule.n > 0)) {
-    return "Every needs a number of periods above 0";
-  }
-  if (!(rule.k >= 0 && rule.k < rule.n)) {
-    return "The offset must be from 0 to one less than the periods";
-  }
-  return null;
 }
 
 /**

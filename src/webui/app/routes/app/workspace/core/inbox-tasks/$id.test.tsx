@@ -1,5 +1,6 @@
 import { screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Timestamp } from "@jupiter/webapi-client";
 import {
   WorkspaceFeature,
   Difficulty,
@@ -11,6 +12,8 @@ import { aTimePlan } from "@jupiter/core/apps/time_plans/testing/time-plan";
 import { anActivity } from "@jupiter/core/apps/time_plans/testing/activity";
 import { saveScoreAction } from "@jupiter/core/gamification/scores.server";
 import { anInboxTask } from "@jupiter/core/common/sub/inbox_tasks/testing/inbox-task";
+import { aChore } from "@jupiter/core/apps/chores/testing/chore";
+import { aHabit } from "@jupiter/core/apps/habits/testing/habit";
 import {
   makeApiError,
   validationErrorBody,
@@ -283,6 +286,7 @@ describe("the inbox task page, shown", () => {
       archived?: boolean;
       timePlanEntries?: unknown[];
       closed?: WorkspaceFeature[];
+      info?: object;
     } = {},
   ) {
     const posts = recordPosts();
@@ -295,6 +299,7 @@ describe("the inbox task page, shown", () => {
           inbox_task: task,
           owner: { ref_id: options.ownerId ?? "1" },
           todo_task: { ref_id: "t" },
+          ...options.info,
         },
         timePlanEntries: options.timePlanEntries,
       },
@@ -317,6 +322,35 @@ describe("the inbox task page, shown", () => {
         intent: "update",
         name: "Call mom",
       });
+  });
+
+  it("says when its habit or chore was edited and not synced", async () => {
+    const pending = { sync_pending_since: "2026-06-02T09:00:00Z" as Timestamp };
+    showTask({
+      info: {
+        habit: aHabit("h", "Run", pending),
+        chore: aChore("c", "Sweep", pending),
+      },
+    });
+
+    expect(await screen.findByText(/Its habit, Run, was edited/u)).toBeTruthy();
+    expect(screen.getByText(/Its chore, Sweep, was edited/u)).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Go to chore" }).getAttribute("href"),
+    ).toBe("/app/workspace/apps/chores/chores/c");
+    expect(
+      screen.getByRole("link", { name: "Go to habit" }).getAttribute("href"),
+    ).toBe("/app/workspace/apps/habits/habits/h");
+  });
+
+  it("says nothing of a habit or chore in sync", async () => {
+    showTask({
+      info: { habit: aHabit("h", "Run"), chore: aChore("c", "Sweep") },
+    });
+
+    await screen.findByDisplayValue("Call mom");
+    expect(document.getElementById("habit-sync-banner")).toBeNull();
+    expect(document.getElementById("chore-sync-banner")).toBeNull();
   });
 
   it("lists the time plans the task is in, and adds it to more", async () => {
