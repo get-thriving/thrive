@@ -230,7 +230,7 @@ def test_webui_home_key_habits_widget_properties(
     page.goto(
         f"/app/workspace/home/settings/tabs/{tab.ref_id}/widgets/{configured.ref_id}"
     )
-    expect(page.get_by_text("Widget Properties")).to_be_visible()
+    expect(page.locator("[data-inline-row='properties']")).to_be_visible()
     expect(page.get_by_text("No habits chosen yet")).to_be_visible()
 
     # Each change saves the list at once: there is no Update.
@@ -291,7 +291,7 @@ def test_webui_home_key_habits_widget_properties(
     href = configure.get_attribute("href")
     assert href is not None
     page.goto(href)
-    expect(page.get_by_text("Widget Properties")).to_be_visible()
+    expect(page.locator("[data-inline-row='properties']")).to_be_visible()
 
 
 def test_webui_home_settings_opens_a_tab(page: Page, create_home_tab) -> None:
@@ -332,7 +332,7 @@ def test_webui_home_key_big_plans_widget_properties(
     page.goto(
         f"/app/workspace/home/settings/tabs/{tab.ref_id}/widgets/{configured.ref_id}"
     )
-    expect(page.get_by_text("Widget Properties")).to_be_visible()
+    expect(page.locator("[data-inline-row='properties']")).to_be_visible()
     expect(page.get_by_text("No big plans chosen yet")).to_be_visible()
 
     # Each change saves the list at once: there is no Update.
@@ -350,7 +350,11 @@ def test_webui_home_key_big_plans_widget_properties(
     rows = page.locator("ol li")
     expect(rows).to_have_text(["Write The Report", "Learn The Piano", "Plan The Trip"])
     # The widget sorts its big plans itself, so there is no order to set.
-    expect(page.get_by_role("button", name=re.compile("^Move "))).to_have_count(0)
+    expect(
+        page.locator("[data-inline-row='properties']").get_by_role(
+            "button", name=re.compile("^Move ")
+        )
+    ).to_have_count(0)
 
     edit_inline_row_and_wait_for_save(
         page,
