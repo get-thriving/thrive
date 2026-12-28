@@ -1253,7 +1253,9 @@ def test_webui_time_plan_create_new_todo_task_activity(
         page.locator("button[id='time-plan-activity-feasability-nice-to-have']")
     ).to_have_attribute("aria-pressed", "true")
 
-    expect(inline_row(page, "name").locator("input")).to_have_value("New Todo Task")
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
+        "New Todo Task"
+    )
 
 
 def test_webui_time_plan_create_new_todo_task_shows_in_activities(
@@ -1313,7 +1315,9 @@ def test_webui_time_plan_create_new_big_plan_activity(
         page.locator("button[id='time-plan-activity-feasability-nice-to-have']")
     ).to_have_attribute("aria-pressed", "true")
 
-    expect(inline_row(page, "name").locator("input")).to_have_value("New Big Plan")
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
+        "New Big Plan"
+    )
 
 
 def test_webui_time_plan_create_new_inbox_task_from_big_plan_activity(
@@ -2715,8 +2719,8 @@ def test_webui_time_plan_activity_inbox_task_update(
         page,
         "name",
         lambda row: (
-            row.locator("input").fill("The Renamed Inbox Task"),
-            row.locator("input").press("Enter"),
+            row.locator('input[name="name"]').fill("The Renamed Inbox Task"),
+            row.locator('input[name="name"]').press("Enter"),
         ),
     )
 
@@ -2729,7 +2733,7 @@ def test_webui_time_plan_activity_inbox_task_update(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{inbox_task_activity.ref_id}"
     )
 
-    expect(inline_row(page, "name").locator("input")).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "The Renamed Inbox Task"
     )
 
@@ -2813,8 +2817,8 @@ def test_webui_time_plan_activity_todo_task_update(
         page,
         "name",
         lambda row: (
-            row.locator("input").fill("The Renamed Todo Task"),
-            row.locator("input").press("Enter"),
+            row.locator('input[name="name"]').fill("The Renamed Todo Task"),
+            row.locator('input[name="name"]').press("Enter"),
         ),
     )
 
@@ -2827,7 +2831,7 @@ def test_webui_time_plan_activity_todo_task_update(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{todo_task_activity.ref_id}"
     )
 
-    expect(inline_row(page, "name").locator("input")).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "The Renamed Todo Task"
     )
 
@@ -2909,8 +2913,8 @@ def test_webui_time_plan_activity_big_plan_update(
         page,
         "name",
         lambda row: (
-            row.locator("input").fill("The Renamed Big Plan"),
-            row.locator("input").press("Enter"),
+            row.locator('input[name="name"]').fill("The Renamed Big Plan"),
+            row.locator('input[name="name"]').press("Enter"),
         ),
     )
 
@@ -2923,7 +2927,7 @@ def test_webui_time_plan_activity_big_plan_update(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{big_plan_activity.ref_id}"
     )
 
-    expect(inline_row(page, "name").locator("input")).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "The Renamed Big Plan"
     )
 
@@ -2977,8 +2981,8 @@ def test_webui_time_plan_activity_habit_update(
         page,
         "name",
         lambda row: (
-            row.locator("input").fill("The Renamed Habit"),
-            row.locator("input").press("Enter"),
+            row.locator('input[name="name"]').fill("The Renamed Habit"),
+            row.locator('input[name="name"]').press("Enter"),
         ),
     )
 
@@ -2987,7 +2991,9 @@ def test_webui_time_plan_activity_habit_update(
 
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{activity.ref_id}")
 
-    expect(inline_row(page, "name").locator("input")).to_have_value("The Renamed Habit")
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
+        "The Renamed Habit"
+    )
 
 
 @pytest.mark.usefixtures("_with_habits_enabled")
@@ -3036,8 +3042,8 @@ def test_webui_time_plan_activity_chore_update(
         page,
         "name",
         lambda row: (
-            row.locator("input").fill("The Renamed Chore"),
-            row.locator("input").press("Enter"),
+            row.locator('input[name="name"]').fill("The Renamed Chore"),
+            row.locator('input[name="name"]').press("Enter"),
         ),
     )
 
@@ -3046,7 +3052,9 @@ def test_webui_time_plan_activity_chore_update(
 
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{activity.ref_id}")
 
-    expect(inline_row(page, "name").locator("input")).to_have_value("The Renamed Chore")
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
+        "The Renamed Chore"
+    )
 
 
 @pytest.mark.usefixtures("_with_habits_enabled")
@@ -3071,8 +3079,8 @@ def test_webui_time_plan_activity_habit_stack_update(
         page,
         "name",
         lambda row: (
-            row.locator("input").fill("The Renamed Habit Stack"),
-            row.locator("input").press("Enter"),
+            row.locator('input[name="name"]').fill("The Renamed Habit Stack"),
+            row.locator('input[name="name"]').press("Enter"),
         ),
     )
 
@@ -3083,7 +3091,7 @@ def test_webui_time_plan_activity_habit_stack_update(
 
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{activity.ref_id}")
 
-    expect(inline_row(page, "name").locator("input")).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "The Renamed Habit Stack"
     )
 
@@ -3110,8 +3118,8 @@ def test_webui_time_plan_activity_chore_stack_update(
         page,
         "name",
         lambda row: (
-            row.locator("input").fill("The Renamed Chore Stack"),
-            row.locator("input").press("Enter"),
+            row.locator('input[name="name"]').fill("The Renamed Chore Stack"),
+            row.locator('input[name="name"]').press("Enter"),
         ),
     )
 
@@ -3122,7 +3130,7 @@ def test_webui_time_plan_activity_chore_stack_update(
 
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{activity.ref_id}")
 
-    expect(inline_row(page, "name").locator("input")).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "The Renamed Chore Stack"
     )
 
@@ -4393,7 +4401,9 @@ def test_webui_time_plan_habit_stack_activity_view(
     )
     page.wait_for_selector("#leaf-panel")
 
-    expect(inline_row(page, "name").locator("input")).to_have_value("Leaf Stack")
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
+        "Leaf Stack"
+    )
     expect(page.locator("#leaf-panel")).to_contain_text("Leaf Habit")
     expect(page.locator("#target-habit-stack-inbox-tasks")).to_be_visible()
 
@@ -4482,7 +4492,9 @@ def test_webui_time_plan_chore_stack_activity_view(
     )
     page.wait_for_selector("#leaf-panel")
 
-    expect(inline_row(page, "name").locator("input")).to_have_value("Leaf Stack")
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
+        "Leaf Stack"
+    )
     expect(page.locator("#leaf-panel")).to_contain_text("Leaf Chore")
     expect(page.locator("#target-chore-stack-inbox-tasks")).to_be_visible()
 
@@ -4511,7 +4523,7 @@ def test_webui_time_plan_activity_no_parent_redirects_to_its_plan(
             rf"/app/workspace/apps/time-plans/{time_plan.ref_id}/{activity.ref_id}"
         )
     )
-    expect(inline_row(page, "name").locator("input")).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "The Unparented Inbox Task"
     )
 
