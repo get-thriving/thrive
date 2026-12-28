@@ -209,7 +209,7 @@ export const RAIL_MORE_GROUPS: Array<RailMoreGroup> = [
     title: "Explore",
     entries: [
       {
-        label: "More Features",
+        label: "More Apps",
         to: `${W}/settings`,
         icon: SettingsOutlinedIcon,
       },
