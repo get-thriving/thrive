@@ -43,7 +43,7 @@ export interface AppMenuInput {
  * does; then what the right of the app bar has (gamification, account, access,
  * settings, billing, admin, community, help). A destination is listed once, in the last place
  * that has it, so the settings page the account menu calls Settings is not
- * also More Features; a group left with nothing is left out.
+ * also More Apps; a group left with nothing is left out.
  */
 export function appMenuGroups(input: AppMenuInput): AppMenuGroup[] {
   const internal = (entry: {
