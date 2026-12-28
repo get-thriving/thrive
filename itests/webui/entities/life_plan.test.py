@@ -80,6 +80,7 @@ from itests.helpers import (
     click_entity_archive,
     edit_inline_row_and_wait_for_save,
     get_parsed_from_response,
+    wait_for_hydration,
 )
 from itests.webui.entities.conftest import AnotherUserAndWorkspace
 
@@ -480,6 +481,8 @@ def test_webui_life_plan_aspects_create(
     page: Page,
 ) -> None:
     page.goto("/app/workspace/apps/life-plan/aspects")
+    # A click before the page hydrates is lost.
+    wait_for_hydration(page)
     page.locator("a[id='new-aspect']").click()
     page.locator('input[name="name"]').fill("Aspect Lifecycle Created")
     page.locator("button[id='aspect-create']").click()
@@ -542,6 +545,8 @@ def test_webui_life_plan_chapters_create(
     page: Page,
 ) -> None:
     page.goto("/app/workspace/apps/life-plan/chapters")
+    # A click before the page hydrates is lost.
+    wait_for_hydration(page)
     page.locator("a[id='new-chapter']").click()
     page.locator('input[name="name"]').fill("Chapter Lifecycle Created")
     page.locator('input[name="startDate"]').evaluate(
@@ -621,6 +626,8 @@ def test_webui_life_plan_goals_create(
     page: Page,
 ) -> None:
     page.goto("/app/workspace/apps/life-plan/goals")
+    # A click before the page hydrates is lost.
+    wait_for_hydration(page)
     page.locator("a[id='new-goal']").click()
     page.locator('input[name="name"]').fill("Goal Lifecycle Created")
     page.locator("button[id='goal-create']").click()
@@ -686,6 +693,8 @@ def test_webui_life_plan_milestones_create(
     page: Page,
 ) -> None:
     page.goto("/app/workspace/apps/life-plan/milestones")
+    # A click before the page hydrates is lost.
+    wait_for_hydration(page)
     page.locator("a[id='new-milestone']").click()
     page.locator('input[name="name"]').fill("Milestone Lifecycle Created")
     page.locator('input[name="date"]').fill("2032-01-01")

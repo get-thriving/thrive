@@ -54,6 +54,7 @@ from itests.helpers import (
     edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
     get_parsed_from_response,
+    open_column_menu,
     open_leaf_publish_panel,
     wait_for_hydration,
 )
@@ -249,7 +250,15 @@ def test_webui_chore_put_back_undoes_the_edit(page: Page, create_chore) -> None:
     expect(page.locator("#chore-sync")).to_contain_text("waiting since")
 
     # Back as its tasks have it, and so in sync with nothing to make.
-    page.get_by_role("button", name="Put back", exact=True).click()
+    # A narrow header folds it into the column's menu.
+    put_back = page.locator("#chore-sync").get_by_role(
+        "button", name="Put back", exact=True
+    )
+    if put_back.is_visible():
+        put_back.click()
+    else:
+        open_column_menu(page, "leaf-panel-controls")
+        page.get_by_role("menuitem", name="Put back").click()
     expect(page.locator("#chore-sync")).to_contain_text("in sync")
     expect(page.locator('input[name="name"]')).to_have_value("Put Back Chore")
 
