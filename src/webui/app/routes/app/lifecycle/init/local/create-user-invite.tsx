@@ -172,7 +172,7 @@ export default function InitCreateUserInvite() {
         <DocsHelp size="medium" subject={DocsHelpSubject.ROOT} />
       </SmartAppBar>
 
-      <LifecyclePanel>
+      <LifecyclePanel narrow>
         {/* A submit that failed because of the invite is explained by the
             problem the reloaded page shows, so the error is not shown twice. */}
         {problem === null && <GlobalError actionResult={actionData} />}

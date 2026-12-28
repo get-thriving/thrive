@@ -22,7 +22,7 @@ prompted with the following:
 
 ![The new account form: email, name, password and the Create button](assets/tutorial-init.png "The new account form: email, name, password and the Create button")
 
-Press `Create`, then tell Thrive your timezone and birthday. Press `Next` to
+Press `Create`, then tell Thrive your birthday and timezone. Press `Next` to
 pick the apps you want to start with. You can [change
 them](concepts/feature-flags.md), and the name of the workspace, at any time
 under `Settings`.

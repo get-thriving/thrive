@@ -208,6 +208,33 @@ export default function InitCreateWorkspace() {
             {/* Both pages stay in the form, as one post makes the workspace. */}
             <Box hidden={step !== "workspace"}>
               <Stack spacing={1.25} useFlexGap>
+                {/* The day and the month are one control. It gets most of the
+                    line, so the longest month fits on a phone too. */}
+                <Box
+                  sx={{
+                    display: "grid",
+                    gridTemplateColumns: "minmax(0, 5fr) minmax(0, 2fr)",
+                    gap: 1.25,
+                  }}
+                >
+                  <BirthdaySelect
+                    name="userBirthday"
+                    allowNoneBirthday={false}
+                    inputsEnabled={inputsEnabled}
+                    initialValue={null}
+                  />
+                  <FormControl fullWidth>
+                    <BirthYearSelect
+                      label="Your Birth Year"
+                      name="userBirthYear"
+                      inputsEnabled={inputsEnabled}
+                      allowNoneBirthYear={false}
+                    />
+                  </FormControl>
+                </Box>
+                <FieldError actionResult={actionData} fieldName="/birthday" />
+                <FieldError actionResult={actionData} fieldName="/birth_year" />
+
                 <FormControl fullWidth>
                   <TimezoneSelect
                     id="userTimezone"
@@ -215,27 +242,6 @@ export default function InitCreateWorkspace() {
                     inputsEnabled={inputsEnabled}
                   />
                   <FieldError actionResult={actionData} fieldName="/timezone" />
-                </FormControl>
-
-                <BirthdaySelect
-                  name="userBirthday"
-                  allowNoneBirthday={false}
-                  inputsEnabled={inputsEnabled}
-                  initialValue={null}
-                />
-                <FieldError actionResult={actionData} fieldName="/birthday" />
-
-                <FormControl fullWidth>
-                  <BirthYearSelect
-                    label="Your Birth Year"
-                    name="userBirthYear"
-                    inputsEnabled={inputsEnabled}
-                    allowNoneBirthYear={false}
-                  />
-                  <FieldError
-                    actionResult={actionData}
-                    fieldName="/birth_year"
-                  />
                 </FormControl>
               </Stack>
             </Box>

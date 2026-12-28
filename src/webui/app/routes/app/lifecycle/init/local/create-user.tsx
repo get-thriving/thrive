@@ -119,7 +119,7 @@ export default function InitCreateUser() {
         <DocsHelp size="medium" subject={DocsHelpSubject.ROOT} />
       </SmartAppBar>
 
-      <LifecyclePanel>
+      <LifecyclePanel narrow>
         <GlobalError actionResult={actionData} />
         <SectionCard
           title="New Account"
