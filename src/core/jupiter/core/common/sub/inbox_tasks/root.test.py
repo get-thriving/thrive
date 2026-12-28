@@ -606,6 +606,27 @@ def test_a_big_plan_task_is_moved_to_another_big_plan() -> None:
         )
 
 
+def test_a_big_plan_task_moved_without_new_dates_keeps_its_own() -> None:
+    """Neither date is checked again when neither changes."""
+    task = _big_plan()
+
+    moved = task.update_link_to_big_plan(
+        _ctx(_LATER),
+        big_plan_ref_id=EntityId("9"),
+        name=UpdateAction.do_nothing(),
+        status=UpdateAction.do_nothing(),
+        is_key=UpdateAction.do_nothing(),
+        actionable_date=UpdateAction.do_nothing(),
+        due_date=UpdateAction.do_nothing(),
+        eisen=UpdateAction.do_nothing(),
+        difficulty=UpdateAction.do_nothing(),
+    )
+
+    assert moved.owner.ref_id == EntityId("9")
+    assert moved.actionable_date == task.actionable_date
+    assert moved.due_date == task.due_date
+
+
 def test_a_generated_task_follows_its_source() -> None:
     """Each kind with the fields its source decides."""
     ctx = _ctx()
