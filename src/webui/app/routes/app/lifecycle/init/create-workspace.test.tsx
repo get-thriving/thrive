@@ -181,16 +181,14 @@ describe("the page that makes the first workspace, shown", () => {
       action: posts.action,
     });
 
-    const name = await screen.findByRole("textbox", { name: "Workspace Name" });
+    await screen.findByRole("combobox", { name: "Your Timezone" });
     expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
     expect(screen.queryByRole("checkbox", { name: "Chores" })).toBeNull();
-    await user.clear(name);
-    await user.type(name, "Home");
     await user.click(screen.getByRole("button", { name: "Next" }));
 
     await user.click(await screen.findByRole("checkbox", { name: "Calendar" }));
     expect(
-      screen.queryByRole("textbox", { name: "Workspace Name" }),
+      screen.queryByRole("combobox", { name: "Your Timezone" }),
     ).toBeNull();
     expect(posts.all).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Create" }));
@@ -199,7 +197,7 @@ describe("the page that makes the first workspace, shown", () => {
       .poll(() => posts.last())
       .toMatchObject({
         intent: "create",
-        workspaceName: "Home",
+        workspaceName: "Work",
         workspaceRootAspectName: "Life",
         workspaceFirstScheduleStreamName: "Main",
         workspaceFeatureFlags: [
@@ -216,7 +214,7 @@ describe("the page that makes the first workspace, shown", () => {
     await user.click(await screen.findByRole("checkbox", { name: "Habits" }));
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(
-      await screen.findByRole("textbox", { name: "Workspace Name" }),
+      await screen.findByRole("combobox", { name: "Your Timezone" }),
     ).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Next" }));
 
@@ -225,18 +223,19 @@ describe("the page that makes the first workspace, shown", () => {
     ).toBeChecked();
   });
 
-  it("does not offer the advanced names", async () => {
+  it("does not ask for names, which have defaults", async () => {
     renderRoute(page, { path: PATH, loaderData: LOADED });
 
     await screen.findByRole("button", { name: "Next" });
 
     expect(screen.queryByText("Advanced")).toBeNull();
+    expect(screen.queryByText("Workspace Name")).toBeNull();
     expect(screen.queryByText("Root Aspect Name")).toBeNull();
     expect(screen.queryByText("First Schedule Stream Name")).toBeNull();
   });
 
   it.each([
-    ["the workspace", "/name", "Next"],
+    ["the workspace", "/timezone", "Next"],
     ["the apps", "/feature_flags", "Create"],
   ])(
     "says what is wrong with %s on the page it is on",

@@ -37,7 +37,7 @@ export function WorkspaceAppsPicker(props: WorkspaceAppsPickerProps) {
       aria-label="Apps"
       sx={{
         display: "grid",
-        gridTemplateColumns: "repeat(auto-fill, minmax(6.5rem, 1fr))",
+        gridTemplateColumns: "repeat(auto-fill, minmax(5.25rem, 1fr))",
         gap: 1,
       }}
     >
@@ -82,8 +82,8 @@ export function WorkspaceAppsPicker(props: WorkspaceAppsPickerProps) {
                 alignItems: "center",
                 justifyContent: "center",
                 gap: 0.75,
-                height: "5.5rem",
-                px: 0.5,
+                height: "5rem",
+                px: 0.25,
                 textAlign: "center",
                 border: `1px solid ${strataColors.lineStrong}`,
                 borderRadius: 1,

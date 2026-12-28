@@ -1,12 +1,5 @@
 import { DocsHelpSubject, WorkspaceFeature } from "@jupiter/webapi-client";
-import {
-  Box,
-  FormControl,
-  InputLabel,
-  OutlinedInput,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Box, FormControl, Stack, Typography } from "@mui/material";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import {
   redirect,
@@ -156,7 +149,7 @@ export default function InitCreateWorkspace() {
         <DocsHelp size="medium" subject={DocsHelpSubject.ROOT} />
       </SmartAppBar>
 
-      <LifecyclePanel>
+      <LifecyclePanel narrow>
         <GlobalError actionResult={actionData} />
         <IntentInterceptorProvider handlers={intentHandlers}>
           <SectionCard
@@ -194,6 +187,13 @@ export default function InitCreateWorkspace() {
               />
             }
           >
+            {/* The names have defaults, not fields, so there is less to fill in
+                before getting going. They can be changed later. */}
+            <input
+              type="hidden"
+              name="workspaceName"
+              value={loaderData.defaultWorkspaceName}
+            />
             <input
               type="hidden"
               name="workspaceRootAspectName"
@@ -217,41 +217,25 @@ export default function InitCreateWorkspace() {
                   <FieldError actionResult={actionData} fieldName="/timezone" />
                 </FormControl>
 
-                <Stack spacing={1.25} useFlexGap direction="row">
-                  <BirthdaySelect
-                    name="userBirthday"
-                    allowNoneBirthday={false}
+                <BirthdaySelect
+                  name="userBirthday"
+                  allowNoneBirthday={false}
+                  inputsEnabled={inputsEnabled}
+                  initialValue={null}
+                />
+                <FieldError actionResult={actionData} fieldName="/birthday" />
+
+                <FormControl fullWidth>
+                  <BirthYearSelect
+                    label="Your Birth Year"
+                    name="userBirthYear"
                     inputsEnabled={inputsEnabled}
-                    initialValue={null}
+                    allowNoneBirthYear={false}
                   />
-                  <FormControl fullWidth>
-                    <BirthYearSelect
-                      label="Your Birth Year"
-                      name="userBirthYear"
-                      inputsEnabled={inputsEnabled}
-                      allowNoneBirthYear={false}
-                    />
-                  </FormControl>
-                  <FieldError actionResult={actionData} fieldName="/birthday" />
                   <FieldError
                     actionResult={actionData}
                     fieldName="/birth_year"
                   />
-                </Stack>
-
-                <FormControl fullWidth>
-                  <InputLabel htmlFor="workspaceName-input" id="workspaceName">
-                    Workspace Name
-                  </InputLabel>
-                  <OutlinedInput
-                    id="workspaceName-input"
-                    label="Workspace Name"
-                    name="workspaceName"
-                    readOnly={!inputsEnabled}
-                    disabled={!inputsEnabled}
-                    defaultValue={loaderData.defaultWorkspaceName}
-                  />
-                  <FieldError actionResult={actionData} fieldName="/name" />
                 </FormControl>
               </Stack>
             </Box>
