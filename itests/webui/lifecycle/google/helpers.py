@@ -60,6 +60,8 @@ def deny_google_access_from_google_link(
 def submit_init_create_workspace(page: Page) -> None:
     """Submit the init create-workspace form and wait for the workspace."""
     expect(page.locator("body")).to_contain_text("New Workspace")
+    page.get_by_role("button", name="Next").click()
+    expect(page.locator("body")).to_contain_text("Choose Your Apps")
     page.get_by_role("button", name="Create").click()
     page.wait_for_url("**/app/workspace")
 

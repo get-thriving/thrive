@@ -22,10 +22,11 @@ prompted with the following:
 
 ![The new account form: email, name, password and the Create button](assets/tutorial-init.png "The new account form: email, name, password and the Create button")
 
-You can check what the advanced and [feature
-flags](concepts/feature-flags.md)accordions if you're curious.
+Press `Create`, then tell Thrive a bit about yourself and name your workspace.
+Press `Next` to pick the apps you want to start with. You can [change
+them](concepts/feature-flags.md) at any time.
 
-Press `Create` and you will be shown an [account recovery
+Press `Create` again and you will be shown an [account recovery
 token](how-tos/recover-your-account.md) thatyou need to store in a safe space.
 Once you do that, you can proceed to _your newly created workspace_.
 
