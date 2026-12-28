@@ -21,13 +21,13 @@ import { HABIT } from "#/core/common/sub/inbox_tasks/parent-link-namespace";
 import type { InboxTaskParent } from "#/core/common/sub/inbox_tasks/root";
 import { anInboxTask } from "#/core/common/sub/inbox_tasks/testing/inbox-task";
 
-/** A daily habit under the root aspect, 1, in no stack. */
+/** A daily habit under the root aspect, 1, in no stack, its tasks in sync. */
 export function aHabit(
   refId: string,
   name: string,
   overrides: Partial<Habit> = {},
 ): Habit {
-  return {
+  const habit: Omit<Habit, "synced"> = {
     ref_id: refId as EntityId,
     version: 1,
     archived: false,
@@ -49,7 +49,19 @@ export function aHabit(
     suspended: false,
     repeats_strategy: null,
     repeats_in_period_count: null,
+    sync_pending_since: null,
     ...overrides,
+  };
+  return {
+    synced: {
+      name: habit.name,
+      is_key: habit.is_key,
+      gen_params: habit.gen_params,
+      repeats_strategy: habit.repeats_strategy,
+      repeats_in_period_count: habit.repeats_in_period_count,
+      synced_time: habit.last_modified_time,
+    },
+    ...habit,
   };
 }
 
@@ -60,8 +72,11 @@ export function aHabitOf(
   period: RecurringTaskPeriod,
   overrides: Partial<Habit> = {},
 ): Habit {
-  const habit = aHabit(refId, name, overrides);
-  return { ...habit, gen_params: { ...habit.gen_params, period } };
+  const genParams = aHabit(refId, name, overrides).gen_params;
+  return aHabit(refId, name, {
+    ...overrides,
+    gen_params: { ...genParams, period },
+  });
 }
 
 /** What a picker of habits is given of a habit. */

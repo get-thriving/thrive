@@ -56,9 +56,9 @@ from jupiter_webapi_client.models.workspace_feature import WorkspaceFeature
 from jupiter_webapi_client.models.workspace_set_feature_args import (
     WorkspaceSetFeatureArgs,
 )
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
-from itests.helpers import get_parsed_from_response
+from itests.helpers import edit_inline_row_and_wait_for_save, get_parsed_from_response
 from itests.webui.entities.conftest import AnotherUserAndWorkspace
 
 
@@ -230,12 +230,17 @@ def test_webui_home_key_habits_widget_properties(
     page.goto(
         f"/app/workspace/home/settings/tabs/{tab.ref_id}/widgets/{configured.ref_id}"
     )
-    expect(page.get_by_text("Widget Properties")).to_be_visible()
+    expect(page.locator("[data-inline-row='properties']")).to_be_visible()
     expect(page.get_by_text("No habits chosen yet")).to_be_visible()
 
+    # Each change saves the list at once: there is no Update.
     for habit in (habit_read, habit_stretch, habit_walk):
-        page.get_by_label("Habits to show").click()
-        page.get_by_role("option").filter(has_text=habit.name).first.click()
+
+        def pick(row: Locator, name: str = habit.name) -> None:
+            page.get_by_label("Habits to show").click()
+            page.get_by_role("option").filter(has_text=name).first.click()
+
+        edit_inline_row_and_wait_for_save(page, "properties", pick)
     rows = page.locator("ol li")
     expect(rows).to_have_text(
         [
@@ -245,17 +250,22 @@ def test_webui_home_key_habits_widget_properties(
         ]
     )
 
-    page.get_by_role("button", name="Move Walk The Dog up").click()
-    page.get_by_role("button", name="Remove Stretch A Bit").click()
+    edit_inline_row_and_wait_for_save(
+        page,
+        "properties",
+        lambda row: row.get_by_role("button", name="Move Walk The Dog up").click(),
+    )
+    edit_inline_row_and_wait_for_save(
+        page,
+        "properties",
+        lambda row: row.get_by_role("button", name="Remove Stretch A Bit").click(),
+    )
     expect(rows).to_have_text(
         [
             re.compile(r"1\.\s*Read A Book"),
             re.compile(r"2\.\s*Walk The Dog"),
         ]
     )
-
-    page.locator("#widget-update-properties").click()
-    page.wait_for_url(re.compile(rf"/home/settings/tabs/{tab.ref_id}(\?.*)?$"))
 
     loaded = get_parsed_from_response(
         HomeWidgetLoadResult,
@@ -281,7 +291,7 @@ def test_webui_home_key_habits_widget_properties(
     href = configure.get_attribute("href")
     assert href is not None
     page.goto(href)
-    expect(page.get_by_text("Widget Properties")).to_be_visible()
+    expect(page.locator("[data-inline-row='properties']")).to_be_visible()
 
 
 def test_webui_home_settings_opens_a_tab(page: Page, create_home_tab) -> None:
@@ -322,24 +332,36 @@ def test_webui_home_key_big_plans_widget_properties(
     page.goto(
         f"/app/workspace/home/settings/tabs/{tab.ref_id}/widgets/{configured.ref_id}"
     )
-    expect(page.get_by_text("Widget Properties")).to_be_visible()
+    expect(page.locator("[data-inline-row='properties']")).to_be_visible()
     expect(page.get_by_text("No big plans chosen yet")).to_be_visible()
 
+    # Each change saves the list at once: there is no Update.
     page.get_by_label("Big plans to include").click()
     for plan in (plan_report, plan_piano, plan_trip):
-        page.get_by_role("option").filter(has_text=plan.name).first.click()
+        edit_inline_row_and_wait_for_save(
+            page,
+            "properties",
+            lambda row, name=plan.name: (
+                page.get_by_role("option").filter(has_text=name).first.click()
+            ),
+        )
     page.keyboard.press("Escape")
 
     rows = page.locator("ol li")
     expect(rows).to_have_text(["Write The Report", "Learn The Piano", "Plan The Trip"])
     # The widget sorts its big plans itself, so there is no order to set.
-    expect(page.get_by_role("button", name=re.compile("^Move "))).to_have_count(0)
+    expect(
+        page.locator("[data-inline-row='properties']").get_by_role(
+            "button", name=re.compile("^Move ")
+        )
+    ).to_have_count(0)
 
-    page.get_by_role("button", name="Remove Learn The Piano").click()
+    edit_inline_row_and_wait_for_save(
+        page,
+        "properties",
+        lambda row: row.get_by_role("button", name="Remove Learn The Piano").click(),
+    )
     expect(rows).to_have_text(["Write The Report", "Plan The Trip"])
-
-    page.locator("#widget-update-properties").click()
-    page.wait_for_url(re.compile(rf"/home/settings/tabs/{tab.ref_id}(\?.*)?$"))
 
     loaded = get_parsed_from_response(
         HomeWidgetLoadResult,

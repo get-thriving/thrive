@@ -8,6 +8,8 @@ import {
   FormLabel,
   InputLabel,
   OutlinedInput,
+  Stack,
+  Typography,
 } from "@mui/material";
 import type {
   ActionFunctionArgs,
@@ -15,7 +17,7 @@ import type {
   ShouldRevalidateFunction,
 } from "react-router";
 import { redirect, useActionData, useNavigation } from "react-router";
-import { useContext } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { z } from "zod";
 import { parseForm } from "zodix";
 
@@ -39,6 +41,7 @@ import {
   CREATE_AND_ANOTHER_INTENT,
   createAnotherLocation,
   isCreateAndAnother,
+  onCreateNameKeyDown,
 } from "#/core/infra/create-and-another";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
@@ -101,6 +104,10 @@ export async function action({ request, url }: ActionFunctionArgs) {
 export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
 
+/**
+ * The form for a chapter. It is short (ADR 0029), as a todo's is: ↵ in the name
+ * makes it and starts the next, ⌘↵ makes it and opens it.
+ */
 export default function NewChapter() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
   const actionData = useActionData<typeof action>();
@@ -108,6 +115,11 @@ export default function NewChapter() {
   const navigation = useNavigation();
 
   const inputsEnabled = navigation.state === "idle";
+  // The form is opened to make a chapter, and starts at its name.
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    nameRef.current?.focus({ preventScroll: true });
+  }, []);
 
   return (
     <EntityPanel
@@ -150,6 +162,8 @@ export default function NewChapter() {
             id="name-input"
             label="Name"
             name="name"
+            inputRef={nameRef}
+            onKeyDown={onCreateNameKeyDown}
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
             type="text"
@@ -192,6 +206,16 @@ export default function NewChapter() {
           />
           <FieldError actionResult={actionData} fieldName="/end_date" />
         </FormControl>
+
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ flexGrow: 1 }}
+          >
+            ↵ creates and starts the next · ⌘↵ creates and opens
+          </Typography>
+        </Stack>
       </SectionCard>
     </EntityPanel>
   );

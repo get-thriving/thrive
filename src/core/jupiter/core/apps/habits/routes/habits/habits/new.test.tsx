@@ -81,9 +81,9 @@ describe("the new habit page", () => {
 });
 
 describe("the new habit page, shown", () => {
-  it("posts the habit to make", async () => {
+  function showWithPosts() {
     const posts = recordPosts();
-    const { user } = renderRoute(page, {
+    const rendered = renderRoute(page, {
       path: PATH,
       loaderData: {
         rootAspect: anAspect("1", "Life", null),
@@ -97,9 +97,44 @@ describe("the new habit page, shown", () => {
       },
       action: posts.action,
     });
+    return { ...rendered, posts };
+  }
+
+  it("posts the habit to make", async () => {
+    const { user, posts } = showWithPosts();
 
     await user.type(await screen.findByLabelText("Name"), "Stretch");
     await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create", name: "Stretch" });
+  });
+
+  it("makes it and starts the next one on ↵, from the name, which has the focus", async () => {
+    const { user, posts } = showWithPosts();
+
+    const name = await screen.findByLabelText("Name");
+    expect(name).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Weekly" }));
+    await user.type(name, "Stretch{Enter}");
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({
+        intent: "create-and-another",
+        name: "Stretch",
+        period: "weekly",
+        eisen: "regular",
+      });
+    expect(posts.all).toHaveLength(1);
+  });
+
+  it("makes it and opens it on ⌘↵", async () => {
+    const { user, posts } = showWithPosts();
+
+    await user.type(await screen.findByLabelText("Name"), "Stretch");
+    await user.keyboard("{Control>}{Enter}{/Control}");
 
     await expect
       .poll(() => posts.last())

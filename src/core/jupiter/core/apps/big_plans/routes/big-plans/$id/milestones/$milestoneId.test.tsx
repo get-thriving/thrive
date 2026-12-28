@@ -1,9 +1,9 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { makeApiError } from "#/core/testing/api-error";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
-import { loaderArgs } from "#/core/testing/route-args";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { expectPost } from "#/core/testing/route-cases";
@@ -40,19 +40,54 @@ describe("the milestone page", () => {
     });
   });
 
-  it("saves the milestone and goes back to the big plan", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "update", name: "Boxes packed", date: "2026-07-02" },
-      calls: "bigPlans.bigPlanMilestoneUpdate",
-      with: {
-        ref_id: "m1",
+  it.each([
+    [
+      { row: "name", name: "Boxes packed" },
+      {
         name: { should_change: true, value: "Boxes packed" },
+        date: { should_change: false },
+      },
+    ],
+    [
+      { row: "date", date: "2026-07-02" },
+      {
+        name: { should_change: false },
         date: { should_change: true, value: "2026-07-02" },
       },
-      to: BIG_PLAN,
+    ],
+  ])("saves the row %o alone, and stays", async (row, changes) => {
+    apiClient.bigPlans.bigPlanMilestoneUpdate.mockResolvedValue({
+      updated_big_plan_milestone: { ref_id: "m1" },
+    } as never);
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", ...row }, PARAMS),
+    );
+
+    expect(apiClient.bigPlans.bigPlanMilestoneUpdate).toHaveBeenCalledWith({
+      ref_id: "m1",
+      ...changes,
     });
+    expect(result).toEqual({
+      theType: "no-error-some-data",
+      data: { updated_milestone: { ref_id: "m1" } },
+    });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.bigPlans.bigPlanMilestoneUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("date", "Past the big plan")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(
+          PATH,
+          { intent: "row", row: "date", date: "2030-01-01" },
+          PARAMS,
+        ),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it.each([
@@ -85,28 +120,40 @@ describe("the milestone page, shown", () => {
     return { ...rendered, posts };
   }
 
-  it("shows the milestone and saves it", async () => {
+  it("shows the milestone, and saves its name as its row, with no Save", async () => {
     const { user, posts } = show();
 
-    const name = await screen.findByLabelText("Name");
+    const name = await screen.findByRole("textbox", { name: "Name" });
     expect(name).toHaveValue("Half way");
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     await user.clear(name);
-    await user.type(name, "Most of the way");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.type(name, "Most of the way{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update",
-        name: "Most of the way",
-        date: "2026-08-01",
-      });
+      .toEqual({ intent: "row", row: "name", name: "Most of the way" });
+  });
+
+  it("holds an empty name", async () => {
+    const { user, posts } = show();
+
+    await user.clear(await screen.findByRole("textbox", { name: "Name" }));
+    await user.keyboard("{Enter}");
+
+    await expect
+      .poll(() =>
+        document
+          .querySelector("[data-inline-row='name']")
+          ?.getAttribute("data-inline-state"),
+      )
+      .toBe("held");
+    expect(posts.all).toHaveLength(0);
   });
 
   it("changes nothing of an archived milestone", async () => {
     show({ ...HALF_WAY, archived: true });
 
-    expect(await screen.findByLabelText("Name")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   itExplainsLoadErrors(page, {

@@ -6,7 +6,6 @@ import {
   makeApiError,
   validationErrorBody,
 } from "@jupiter/core/testing/api-error";
-import { saveScoreAction } from "@jupiter/core/gamification/scores.server";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "@jupiter/core/testing/route-args";
 import { renderRoute } from "@jupiter/core/testing/render";
@@ -18,22 +17,15 @@ import {
 import {
   ARCHIVE_AND_REMOVE_INTENTS,
   expectPost,
-  locationOf,
   noTagsOrContacts,
   withSummaries,
 } from "@jupiter/core/testing/route-cases";
-import {
-  BigPlanStatus,
-  Difficulty,
-  Eisen,
-  InboxTaskStatus,
-} from "@jupiter/webapi-client";
+import { InboxTaskStatus } from "@jupiter/webapi-client";
 import {
   BIG_PLAN,
   CHORE,
   HABIT,
 } from "@jupiter/core/common/sub/inbox_tasks/parent-link-namespace";
-import { aScoreOverview } from "@jupiter/core/gamification/testing/score";
 import {
   aBigPlan,
   aBigPlanLoad,
@@ -75,19 +67,6 @@ const PATH =
   "/app/workspace/calendar/time-event/in-day-block/b?date=2026-06-15";
 const PARAMS = { id: "b" };
 const CALENDAR = "/app/workspace/calendar?date=2026-06-15";
-const UNSCHEDULED = {
-  schedulability: { should_change: false },
-  scheduling_event_duration_mins: { should_change: false },
-  scheduling_event_count: { should_change: false },
-};
-const SCORE = {
-  record_score_result: {
-    latest_task_score: 2,
-    has_lucky_puppy_bonus: false,
-    score_overview: aScoreOverview(),
-  },
-};
-
 function withBlock(response: Record<string, unknown>) {
   withSummaries([], { big_plans: [{ ref_id: "bp" }] });
   noTagsOrContacts();
@@ -206,30 +185,78 @@ describe("the in-day time block page's action", () => {
     vi.useRealTimers();
   });
 
-  it("moves the block, in UTC, and goes back to the calendar", async () => {
+  it("moves the block from its start row, in UTC, and stays", async () => {
     await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: {
-        intent: "update",
+        intent: "row",
+        row: "start",
         userTimezone: "Europe/Bucharest",
         startDate: "2026-06-15",
         startTimeInDay: "10:00",
-        durationMins: "30",
-        bufferBeforeMins: "",
-        bufferAfterMins: "10",
       },
       calls: "timeEvents.timeEventInDayBlockUpdate",
       with: {
         ref_id: "b",
         start_date: { should_change: true, value: "2026-06-15" },
         start_time_in_day: { should_change: true, value: "07:00" },
+        duration_mins: { should_change: false },
+        buffer_before_mins: { should_change: false },
+        buffer_after_mins: { should_change: false },
+      },
+      to: null,
+    });
+  });
+
+  it("changes only the duration from its row", async () => {
+    await expectPost(page.action, {
+      path: PATH,
+      params: PARAMS,
+      form: { intent: "row", row: "duration", durationMins: "30" },
+      calls: "timeEvents.timeEventInDayBlockUpdate",
+      with: expect.objectContaining({
+        start_date: { should_change: false },
         duration_mins: { should_change: true, value: 30 },
+      }),
+      to: null,
+    });
+  });
+
+  it("changes both buffers from their row, empty for none", async () => {
+    await expectPost(page.action, {
+      path: PATH,
+      params: PARAMS,
+      form: {
+        intent: "row",
+        row: "buffers",
+        bufferBeforeMins: "",
+        bufferAfterMins: "10",
+      },
+      calls: "timeEvents.timeEventInDayBlockUpdate",
+      with: expect.objectContaining({
+        duration_mins: { should_change: false },
         buffer_before_mins: { should_change: true, value: null },
         buffer_after_mins: { should_change: true, value: 10 },
-      },
-      to: CALENDAR,
+      }),
+      to: null,
     });
+  });
+
+  it("shows what the WebAPI refused of a row", async () => {
+    apiClient.timeEvents.timeEventInDayBlockUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("duration_mins", "Too long")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(
+          PATH,
+          { intent: "row", row: "duration", durationMins: "9000" },
+          PARAMS,
+        ),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it.each(ARCHIVE_AND_REMOVE_INTENTS)(
@@ -245,218 +272,6 @@ describe("the in-day time block page's action", () => {
       });
     },
   );
-
-  describe("for a big plan", () => {
-    const FIELDS = {
-      bigPlanRefId: "p",
-      bigPlanName: "Garden",
-      bigPlanStatus: BigPlanStatus.NOT_STARTED,
-      bigPlanAspect: "1",
-      bigPlanChapter: "",
-      bigPlanIsKey: "on",
-      bigPlanEisen: Eisen.IMPORTANT,
-      bigPlanDifficulty: Difficulty.HARD,
-      bigPlanActionableDate: "2026-06-15",
-      bigPlanDueDate: "",
-      bigPlanDependencyRefIds: "d1,d2",
-    };
-
-    it("saves the plan", async () => {
-      await expectPost(page.action, {
-        path: PATH,
-        params: PARAMS,
-        form: { intent: "big-plan-update", ...FIELDS },
-        calls: "bigPlans.bigPlanUpdate",
-        with: {
-          ref_id: "p",
-          name: { should_change: true, value: "Garden" },
-          status: { should_change: true, value: BigPlanStatus.NOT_STARTED },
-          aspect_ref_id: { should_change: true, value: "1" },
-          chapter_ref_id: { should_change: true, value: null },
-          goal_ref_id: { should_change: false, value: null },
-          is_key: { should_change: true, value: true },
-          eisen: { should_change: true, value: Eisen.IMPORTANT },
-          difficulty: { should_change: true, value: Difficulty.HARD },
-          actionable_date: { should_change: true, value: "2026-06-15" },
-          due_date: { should_change: true, value: undefined },
-          dependency_ref_ids: { should_change: true, value: ["d1", "d2"] },
-          ...UNSCHEDULED,
-        },
-        to: CALENDAR,
-      });
-    });
-
-    it.each([
-      ["big-plan-mark-done", BigPlanStatus.DONE],
-      ["big-plan-mark-not-done", BigPlanStatus.NOT_DONE],
-      ["big-plan-start", BigPlanStatus.IN_PROGRESS],
-      ["big-plan-restart", BigPlanStatus.IN_PROGRESS],
-      ["big-plan-block", BigPlanStatus.BLOCKED],
-      ["big-plan-stop", BigPlanStatus.NOT_STARTED],
-      ["big-plan-reactivate", BigPlanStatus.NOT_STARTED],
-    ])("does %s by moving the plan to %s", async (intent, status) => {
-      await expectPost(page.action, {
-        path: PATH,
-        params: PARAMS,
-        form: { ...FIELDS, intent },
-        calls: "bigPlans.bigPlanUpdate",
-        with: expect.objectContaining({
-          status: { should_change: true, value: status },
-        }),
-        to: CALENDAR,
-      });
-    });
-
-    it("hands the score it earned to the calendar in a cookie", async () => {
-      apiClient.bigPlans.bigPlanUpdate.mockResolvedValue(SCORE as never);
-
-      const result = await page.action(
-        actionArgs(PATH, { ...FIELDS, intent: "big-plan-mark-done" }, PARAMS),
-      );
-
-      expect(locationOf(result)).toBe(CALENDAR);
-      expect(saveScoreAction).toHaveBeenCalledWith(SCORE.record_score_result);
-    });
-  });
-
-  describe("for a todo task", () => {
-    const FIELDS = {
-      todoTaskRefId: "td",
-      todoTaskName: "Call Bob",
-      todoTaskStatus: InboxTaskStatus.NOT_STARTED,
-      todoTaskEisen: Eisen.REGULAR,
-      todoTaskDifficulty: Difficulty.EASY,
-      todoTaskActionableDate: "2026-06-10",
-      todoTaskDueDate: "2026-06-12",
-    };
-
-    it("saves the task, leaving the life plan alone when it is off", async () => {
-      await expectPost(page.action, {
-        path: PATH,
-        params: PARAMS,
-        form: { intent: "todo-task-update", ...FIELDS },
-        calls: "todo.todoTaskUpdate",
-        with: {
-          ref_id: "td",
-          name: { should_change: true, value: "Call Bob" },
-          status: { should_change: true, value: InboxTaskStatus.NOT_STARTED },
-          aspect_ref_id: { should_change: false },
-          chapter_ref_id: { should_change: false },
-          goal_ref_id: { should_change: false },
-          is_key: { should_change: true, value: false },
-          eisen: { should_change: true, value: Eisen.REGULAR },
-          difficulty: { should_change: true, value: Difficulty.EASY },
-          actionable_date: { should_change: true, value: "2026-06-10" },
-          due_date: { should_change: true, value: "2026-06-12" },
-          ...UNSCHEDULED,
-        },
-        to: CALENDAR,
-      });
-    });
-
-    it("links the task to the life plan when it is on", async () => {
-      await expectPost(page.action, {
-        path: PATH,
-        params: PARAMS,
-        form: {
-          intent: "todo-task-mark-done",
-          ...FIELDS,
-          todoTaskAspect: "1",
-          todoTaskChapter: "c",
-          todoTaskGoal: "",
-        },
-        calls: "todo.todoTaskUpdate",
-        with: expect.objectContaining({
-          status: { should_change: true, value: InboxTaskStatus.DONE },
-          aspect_ref_id: { should_change: true, value: "1" },
-          chapter_ref_id: { should_change: true, value: "c" },
-          goal_ref_id: { should_change: true, value: undefined },
-        }),
-        to: CALENDAR,
-      });
-    });
-
-    it("delays the task a week from today, keeping the days between", async () => {
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(new Date(2026, 5, 15, 12));
-
-      await expectPost(page.action, {
-        path: PATH,
-        params: PARAMS,
-        form: { intent: "todo-task-delay-1-week", ...FIELDS },
-        calls: "todo.todoTaskUpdate",
-        with: expect.objectContaining({
-          name: { should_change: false },
-          actionable_date: { should_change: true, value: "2026-06-22" },
-          due_date: { should_change: true, value: "2026-06-24" },
-        }),
-        to: CALENDAR,
-      });
-    });
-  });
-
-  describe("for an inbox task", () => {
-    const FIELDS = {
-      inboxTaskRefId: "it",
-      inboxTaskNamespace: HABIT,
-      inboxTaskName: "Run",
-      inboxTaskStatus: InboxTaskStatus.NOT_STARTED,
-      inboxTaskIsKey: "on",
-      inboxTaskEisen: Eisen.URGENT,
-      inboxTaskDifficulty: Difficulty.MEDIUM,
-      inboxTaskActionableDate: "",
-      inboxTaskDueDate: "2026-06-16",
-    };
-
-    it("changes only the status and dates of a generated task", async () => {
-      await expectPost(page.action, {
-        path: PATH,
-        params: PARAMS,
-        form: { intent: "inbox-task-start", ...FIELDS },
-        calls: "inboxTasks.inboxTaskUpdate",
-        with: {
-          ref_id: "it",
-          name: { should_change: false },
-          status: { should_change: true, value: InboxTaskStatus.IN_PROGRESS },
-          is_key: { should_change: false },
-          eisen: { should_change: false },
-          difficulty: { should_change: false },
-          actionable_date: { should_change: true, value: undefined },
-          due_date: { should_change: true, value: "2026-06-16" },
-        },
-        to: CALENDAR,
-      });
-    });
-
-    it("hands the score a done task earned to the calendar in a cookie", async () => {
-      apiClient.inboxTasks.inboxTaskUpdate.mockResolvedValue(SCORE as never);
-
-      const result = await page.action(
-        actionArgs(PATH, { ...FIELDS, intent: "inbox-task-mark-done" }, PARAMS),
-      );
-
-      expect(locationOf(result)).toBe(CALENDAR);
-      expect(saveScoreAction).toHaveBeenCalledWith(SCORE.record_score_result);
-    });
-
-    it("delays a task with only a due date to the day after", async () => {
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(new Date(2026, 5, 15, 12));
-
-      await expectPost(page.action, {
-        path: PATH,
-        params: PARAMS,
-        form: { intent: "inbox-task-delay-1-day", ...FIELDS },
-        calls: "inboxTasks.inboxTaskUpdate",
-        with: expect.objectContaining({
-          status: { should_change: false },
-          actionable_date: { should_change: true, value: "2026-06-16" },
-          due_date: { should_change: true, value: "2026-06-16" },
-        }),
-        to: CALENDAR,
-      });
-    });
-  });
 
   it("shows what the WebAPI refused", async () => {
     apiClient.timeEvents.timeEventInDayBlockArchive.mockRejectedValue(
@@ -557,7 +372,7 @@ describe("the in-day time block page, shown", () => {
 
     expect(await screen.findByDisplayValue("Stand-up")).toBeTruthy();
     expect(screen.getByDisplayValue("2026-06-15")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
   it("moves a habit's block, in the user's timezone", async () => {
@@ -567,30 +382,29 @@ describe("the in-day time block page, shown", () => {
 
     await untilSettled("sourceDurationMins");
     expect(screen.getByDisplayValue("Run")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "60m" }));
-    await untilSettled("sourceDurationMins=60");
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     fireEvent.change(screen.getByLabelText("Start Date"), {
       target: { value: "2026-06-16" },
     });
-    fireEvent.change(screen.getByLabelText("Start Time"), {
-      target: { value: "11:00" },
-    });
-    await untilSettled("sourceStartTimeInDay=11");
-    await user.click(screen.getByRole("button", { name: "Save" }));
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update",
+      .toEqual({
+        intent: "row",
+        row: "start",
         userTimezone: "UTC",
         startDate: "2026-06-16",
-        startTimeInDay: "11:00",
-        durationMins: "60",
+        startTimeInDay: "09:30",
       });
+
+    await user.click(screen.getByRole("button", { name: "60m" }));
+    await expect
+      .poll(() => posts.last(), { timeout: 2000 })
+      .toEqual({ intent: "row", row: "duration", durationMins: "60" });
   });
 
-  it("follows the block as it is dragged on the calendar", async () => {
-    const { user } = show(
+  it("saves the block as it is dragged on the calendar", async () => {
+    const { posts, user } = show(
       "Habit:std:h",
       { habit: aHabit("h", "Run") },
       PATH,
@@ -605,6 +419,14 @@ describe("the in-day time block page, shown", () => {
     expect(
       screen.getByRole("spinbutton", { name: "Duration (Mins)" }),
     ).toHaveValue(60);
+    await expect
+      .poll(() => posts.all, { timeout: 2000 })
+      .toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ row: "start", startDate: "2026-06-18" }),
+          expect.objectContaining({ row: "duration", durationMins: "60" }),
+        ]),
+      );
   });
 
   it.each([

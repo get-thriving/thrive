@@ -54,6 +54,7 @@ from playwright.sync_api import Page, expect
 
 from itests.helpers import (
     click_entity_archive,
+    edit_inline_row_and_wait_for_save,
     click_entity_remove,
     expect_entity_archive_disabled,
     get_parsed_from_response,
@@ -264,9 +265,14 @@ def test_webui_docs_doc_rename_via_settings(page: Page, create_doc) -> None:
     page.goto(
         f"/app/workspace/apps/docs/{doc.parent_dir_ref_id}/doc/{doc.ref_id}/settings"
     )
-    page.locator('#leaf-panel input[name="name"]').nth(1).fill(new_name)
-    page.locator("#docs-doc-settings-save").nth(1).click()
-    page.wait_for_url(re.compile(rf".*/docs/{doc.parent_dir_ref_id}/doc/{doc.ref_id}$"))
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator("input").fill(new_name),
+            row.locator("input").press("Enter"),
+        ),
+    )
 
     page.goto(f"/app/workspace/apps/docs/{doc.parent_dir_ref_id}")
     expect(page.locator("#trunk-panel-content")).to_contain_text(new_name)
@@ -330,10 +336,15 @@ def test_webui_docs_dir_move_folder_via_settings(page: Page, create_dir) -> None
 
     page.goto(f"/app/workspace/apps/docs/{child.ref_id}/settings")
     wait_for_hydration(page)
-    page.get_by_label("Parent folder", exact=True).click()
-    _choose_dir_autocomplete_option(page, "Parent UI")
-    page.locator("button[id='docs-dir-settings-save']").click()
-    page.wait_for_url(re.compile(rf".*/docs/{child.ref_id}$"))
+    # The folder saves as it is picked, with no Save to click (ADR 0029).
+    edit_inline_row_and_wait_for_save(
+        page,
+        "parent",
+        lambda row: (
+            row.get_by_role("combobox", name="Parent folder").click(),
+            _choose_dir_autocomplete_option(page, "Parent UI"),
+        ),
+    )
 
     page.goto(f"/app/workspace/apps/docs/{parent.ref_id}")
     expect(page.locator(f"#dir-{child.ref_id}")).to_contain_text("Child UI")
@@ -348,11 +359,12 @@ def test_webui_docs_doc_move_doc_via_settings(
 
     page.goto(f"/app/workspace/apps/docs/{dir_a.ref_id}/doc/{doc.ref_id}/settings")
     wait_for_hydration(page)
-    page.get_by_label("Folder", exact=True).click()
+    # The folder saves as it is picked, and the settings follow the doc to
+    # its new folder (ADR 0029).
+    page.get_by_role("combobox", name="Folder", exact=True).click()
     _choose_dir_autocomplete_option(page, "Move Doc Dir B")
-    page.locator("button[id='docs-doc-settings-save']").click()
     page.wait_for_url(
-        re.compile(rf".*/docs/{dir_b.ref_id}/doc/{doc.ref_id}$"),
+        re.compile(rf".*/docs/{dir_b.ref_id}/doc/{doc.ref_id}/settings$"),
     )
 
     page.goto(f"/app/workspace/apps/docs/{dir_b.ref_id}")
@@ -365,9 +377,14 @@ def test_webui_docs_dir_rename_via_settings(
     d = create_dir("Old Dir Name")
     new_name = f"RenamedDir{uuid.uuid4().hex[:6]}"
     page.goto(f"/app/workspace/apps/docs/{d.ref_id}/settings")
-    page.locator('input[name="name"]').fill(new_name)
-    page.locator("button[id='docs-dir-settings-save']").click()
-    page.wait_for_url(re.compile(rf".*/docs/{d.ref_id}$"))
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator("input").fill(new_name),
+            row.locator("input").press("Enter"),
+        ),
+    )
 
     page.goto(f"/app/workspace/apps/docs/{root_dir_ref_id}")
     expect(page.locator(f"#dir-{d.ref_id}")).to_contain_text(new_name)
@@ -701,12 +718,13 @@ def test_webui_docs_doc_acl_writer_can_read_and_update(
         "Writer Update Doc"
     )
 
-    page.locator('#leaflet-panel input[name="name"]').fill("Updated By Writer")
-    page.locator("button[id='docs-doc-settings-save']").click()
-    page.wait_for_url(
-        re.compile(
-            rf"/app/workspace/apps/docs/{doc.parent_dir_ref_id}/doc/{doc.ref_id}$"
-        )
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator("input").fill("Updated By Writer"),
+            row.locator("input").press("Enter"),
+        ),
     )
 
     page.goto(
@@ -771,11 +789,7 @@ def test_webui_docs_dir_acl_reader_can_read_but_not_update(
     expect(page.locator('#leaf-panel input[name="name"]')).to_have_value(
         "Reader ACL Folder"
     )
-    # Settings name uses readOnly (not disabled) for readers.
-    expect(page.locator('#leaf-panel input[name="name"]')).to_have_attribute(
-        "readonly", ""
-    )
-    expect(page.locator("button[id='docs-dir-settings-save']")).to_be_disabled()
+    expect(page.locator('#leaf-panel input[name="name"]')).to_be_disabled()
 
 
 def test_webui_docs_dir_acl_writer_can_read_and_update(
@@ -791,9 +805,14 @@ def test_webui_docs_dir_acl_writer_can_read_and_update(
 
     page.goto(f"/app/workspace/apps/docs/{folder.ref_id}/settings")
     page.wait_for_selector("#leaf-panel")
-    page.locator('#leaf-panel input[name="name"]').fill("Updated By Writer")
-    page.locator("button[id='docs-dir-settings-save']").click()
-    page.wait_for_url(re.compile(rf"/app/workspace/apps/docs/{folder.ref_id}$"))
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator("input").fill("Updated By Writer"),
+            row.locator("input").press("Enter"),
+        ),
+    )
 
     page.goto(f"/app/workspace/apps/docs/{folder.ref_id}/settings")
     page.wait_for_selector("#leaf-panel")

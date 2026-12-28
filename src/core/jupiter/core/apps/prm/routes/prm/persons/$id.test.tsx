@@ -10,12 +10,11 @@ import {
   InboxTaskStatus,
   WorkspaceFeature,
   RecurringTaskPeriod,
-  Schedulability,
 } from "@jupiter/webapi-client";
 
-import { makeApiError } from "#/core/testing/api-error";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
-import { loaderArgs } from "#/core/testing/route-args";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { expectPost, publishPosts } from "#/core/testing/route-cases";
@@ -90,85 +89,129 @@ describe("the person page", () => {
     });
   });
 
-  it("saves the person and how often to catch up", async () => {
+  it("saves one row, changing only its fields, and stays on the person", async () => {
     await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
-      form: {
-        intent: "update",
-        name: "Ada",
-        circleRefIds: "c1",
-        catchUpPeriod: RecurringTaskPeriod.WEEKLY,
-        catchUpDueAtDay: "3",
-        schedulability: Schedulability.NOT_SCHEDULABLE,
-      },
+      form: { intent: "row", row: "name", name: "Ada" },
       calls: "prm.personUpdate",
       with: expect.objectContaining({
         ref_id: "1",
         name: { should_change: true, value: "Ada" },
-        circle_ref_ids: { should_change: true, value: ["c1"] },
-        catch_up_period: {
-          should_change: true,
-          value: RecurringTaskPeriod.WEEKLY,
-        },
-        catch_up_due_at_day: { should_change: true, value: 3 },
-        catch_up_due_at_month: { should_change: true, value: null },
+        circle_ref_ids: { should_change: false },
+        catch_up_period: { should_change: false },
       }),
-      to: PERSONS,
+      to: null,
     });
   });
 
-  it("stops catching up, with nothing to schedule", async () => {
+  it("puts the person in its circles", async () => {
+    await expectPost(page.action, {
+      path: PATH,
+      params: PARAMS,
+      form: { intent: "row", row: "circles", circleRefIds: "c1,c2" },
+      calls: "prm.personUpdate",
+      with: expect.objectContaining({
+        circle_ref_ids: { should_change: true, value: ["c1", "c2"] },
+      }),
+      to: null,
+    });
+  });
+
+  it("catches up on a new period, its window cleared", async () => {
     await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: {
-        intent: "update",
-        name: "Ada",
-        circleRefIds: "",
-        catchUpPeriod: "none",
-        catchUpDueAtDay: "3",
+        intent: "row",
+        row: "catch-up",
+        catchUpPeriod: RecurringTaskPeriod.WEEKLY,
       },
       calls: "prm.personUpdate",
       with: expect.objectContaining({
-        catch_up_period: { should_change: true, value: null },
-        catch_up_due_at_day: { should_change: true, value: null },
-        schedulability: {
+        catch_up_period: {
           should_change: true,
-          value: Schedulability.NOT_SCHEDULABLE,
+          value: RecurringTaskPeriod.WEEKLY,
         },
+        catch_up_due_at_day: { should_change: true, value: null },
+        catch_up_eisen: { should_change: false },
       }),
-      to: PERSONS,
+      to: null,
+    });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.prm.personUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("name", "Taken")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "name", name: "x" }, PARAMS),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
+  });
+
+  it("syncs the person's tasks and stays", async () => {
+    await expectPost(page.action, {
+      path: PATH,
+      params: PARAMS,
+      form: { intent: "gen" },
+      calls: "prm.personRegen",
+      with: { ref_id: "1" },
+      to: null,
+    });
+  });
+
+  it("puts the person back as its tasks have it", async () => {
+    apiClient.prm.personLoad.mockResolvedValue({
+      person: aPerson("1", {
+        catch_up_params: { period: RecurringTaskPeriod.WEEKLY } as never,
+        sync_pending_since: "2026-06-02T09:00:00Z" as never,
+      }),
+    } as never);
+    apiClient.prm.personUpdate.mockResolvedValue({} as never);
+
+    await expectPost(page.action, {
+      path: PATH,
+      params: PARAMS,
+      form: { intent: "put-back" },
+      calls: "prm.personUpdate",
+      with: expect.objectContaining({
+        ref_id: "1",
+        name: { should_change: true, value: "Person 1" },
+        circle_ref_ids: { should_change: false },
+      }),
+      to: null,
     });
   });
 
   it.each([
-    ["regen", "personRegen", PATH],
-    ["archive", "personArchive", PERSONS],
-    ["remove", "personRemove", PERSONS],
-  ])("does %s", async (intent, method, to) => {
+    ["archive", "personArchive"],
+    ["remove", "personRemove"],
+  ])("does %s", async (intent, method) => {
     await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent },
       calls: `prm.${method}`,
       with: { ref_id: "1" },
-      to,
+      to: PERSONS,
     });
   });
 
-  it("adds a note", async () => {
+  it("adds a note and stays", async () => {
     await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: { intent: "create-note" },
       calls: "notes.noteCreate",
       with: { owner: "Person:std:1", content: [] },
-      to: PATH,
+      to: null,
     });
   });
 
-  it.each(publishPosts(PATH, PARAMS))("does %s", async (_, post) => {
+  it.each(publishPosts(PATH, PARAMS, null))("does %s", async (_, post) => {
     await expectPost(page.action, post);
   });
 });
@@ -248,7 +291,9 @@ describe("the person page, shown", () => {
   it("shows the person, their occasions, tasks and time events", async () => {
     show();
 
-    expect(await screen.findByLabelText("Name")).toHaveValue("Grace");
+    expect(await screen.findByRole("textbox", { name: "Name" })).toHaveValue(
+      "Grace",
+    );
     expect(screen.getByText(/Grace's birthday/u)).toBeTruthy();
     expect(screen.getByText(/Call Grace/u)).toBeTruthy();
     expect(screen.getByText(/Send a card/u)).toBeTruthy();
@@ -275,15 +320,37 @@ describe("the person page, shown", () => {
       .toMatchObject({ id: refId, status: InboxTaskStatus.DONE });
   });
 
-  it("saves the person", async () => {
+  it("saves the name as its row alone, with no Save", async () => {
     const { user, posts } = show();
 
-    await screen.findByLabelText("Name");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "Grace Murray{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({ intent: "update", name: "Grace" });
+      .toEqual({ intent: "row", row: "name", name: "Grace Murray" });
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it("says what a sync would change, once the person has moved on", async () => {
+    show({
+      loaded: {
+        person: aPerson("1", {
+          catch_up_params: { period: RecurringTaskPeriod.WEEKLY } as never,
+          sync_pending_since: "2026-06-02T09:00:00Z" as never,
+          synced: {
+            name: "Grace" as never,
+            catch_up_params: null,
+            synced_time: "2026-06-01T09:00:00Z" as never,
+          },
+        }),
+      },
+    });
+
+    expect(await screen.findByText(/Weekly · not synced/u)).toBeTruthy();
+    expect(document.querySelector("#person-sync-now")).toBeTruthy();
+    expect(screen.getByText("Catch up")).toBeTruthy();
   });
 
   it("offers a note when there is none", async () => {
@@ -300,7 +367,7 @@ describe("the person page, shown", () => {
   it("changes nothing for someone who may only read them", async () => {
     show({ loaded: { accessStatus: null, note: aNote() } });
 
-    expect(await screen.findByLabelText("Name")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Mark done" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Create Note" })).toBeNull();
   });
@@ -308,7 +375,7 @@ describe("the person page, shown", () => {
   it("leaves out the time events when there is no schedule", async () => {
     show({ without: [WorkspaceFeature.SCHEDULE] });
 
-    await screen.findByLabelText("Name");
+    await screen.findByRole("textbox", { name: "Name" });
     expect(screen.queryByText("Occasion Time Events")).toBeNull();
   });
 
@@ -317,5 +384,39 @@ describe("the person page, shown", () => {
     pattern: PATTERN,
     notFound: "Could not find person with ID 1!",
     error: "There was an error loading person with ID 1! Please try again!",
+  });
+});
+
+describe("the person page's revalidation", () => {
+  const after = (form: Record<string, string>, formAction = PATH) => {
+    const formData = new FormData();
+    for (const [key, value] of Object.entries(form)) {
+      formData.set(key, value);
+    }
+    const url = new URL(PATH, "http://localhost");
+    return page.shouldRevalidate!({
+      currentUrl: url,
+      nextUrl: url,
+      currentParams: PARAMS,
+      nextParams: {},
+      formMethod: "POST",
+      formAction,
+      formData,
+      defaultShouldRevalidate: true,
+    } as never);
+  };
+
+  it("loads it again after a row its tasks copy, for the Sync section", () => {
+    expect(after({ intent: "row", row: "catch-up" })).toBe(true);
+  });
+
+  it("does not after another row, as the row shows it", () => {
+    expect(after({ intent: "row", row: "circles" })).toBe(false);
+  });
+
+  it("loads it again after a row of a page under it, which it lists", () => {
+    expect(
+      after({ intent: "row", row: "name", name: "x" }, PATH + "/occasions/o1"),
+    ).toBe(true);
   });
 });

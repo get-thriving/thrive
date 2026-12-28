@@ -1,16 +1,16 @@
 import type { Timezone } from "@jupiter/webapi-client";
 import { Autocomplete, TextField } from "@mui/material";
-import { useState } from "react";
 
 interface AdditionalTimezonesSelectProps {
   id: string;
-  name: string;
   label: string;
-  initialValues: Array<Timezone>;
+  value: Array<Timezone>;
+  onChange: (value: Array<Timezone>) => void;
   maxTimezones: number;
   inputsEnabled: boolean;
 }
 
+/** Picks the extra time zones, up to as many as are allowed. */
 export function AdditionalTimezonesSelect(
   props: AdditionalTimezonesSelectProps,
 ) {
@@ -19,27 +19,22 @@ export function AdditionalTimezonesSelect(
     "timeZone",
   ) as Array<string>;
 
-  const [timezones, setTimezones] = useState<Array<string>>(
-    props.initialValues,
-  );
-
   return (
-    <>
-      <Autocomplete
-        id={props.id}
-        multiple
-        options={allTimezonesAsOptions}
-        readOnly={!props.inputsEnabled}
-        value={timezones}
-        onChange={(event, newValues) =>
-          setTimezones(newValues.slice(0, props.maxTimezones))
-        }
-        getOptionDisabled={() => timezones.length >= props.maxTimezones}
-        renderInput={(params) => (
-          <TextField {...params} autoComplete="off" label={props.label} />
-        )}
-      />
-      <input type="hidden" name={props.name} value={timezones.join(",")} />
-    </>
+    <Autocomplete
+      id={props.id}
+      multiple
+      options={allTimezonesAsOptions}
+      readOnly={!props.inputsEnabled}
+      value={props.value as Array<string>}
+      onChange={(event, newValues) =>
+        props.onChange(
+          newValues.slice(0, props.maxTimezones) as Array<Timezone>,
+        )
+      }
+      getOptionDisabled={() => props.value.length >= props.maxTimezones}
+      renderInput={(params) => (
+        <TextField {...params} autoComplete="off" label={props.label} />
+      )}
+    />
   );
 }

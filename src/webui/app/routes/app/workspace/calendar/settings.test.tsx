@@ -91,13 +91,13 @@ describe("the calendar settings", () => {
   it.each([
     ["Asia/Tokyo,UTC", ["Asia/Tokyo", "UTC"]],
     ["", []],
-  ])("sets the extra time zones to %j and reloads", async (zones, value) => {
+  ])("sets the extra time zones to %j, and stays", async (zones, value) => {
     await expectPost(page.action, {
       path: PATH,
-      form: { intent: "update-timezones", additionalTimezones: zones },
+      form: { intent: "row", row: "timezones", additionalTimezones: zones },
       calls: "calendar.calendarUpdateSettings",
       with: { additional_timezones: { should_change: true, value } },
-      to: PATH,
+      to: null,
     });
   });
 
@@ -112,7 +112,8 @@ describe("the calendar settings", () => {
     expect(
       await page.action(
         actionArgs(PATH, {
-          intent: "update-timezones",
+          intent: "row",
+          row: "timezones",
           additionalTimezones: "Mars",
         }),
       ),
@@ -159,19 +160,17 @@ describe("the calendar settings, shown", () => {
     return { posts, ...rendered };
   }
 
-  it("saves the other timezones", async () => {
-    const { posts, user } = show();
+  it("saves the other timezones as they change, with no Save", async () => {
+    show();
 
-    await user.click(
-      (await screen.findAllByRole("button", { name: "Save" }))[0],
-    );
-
-    await expect
-      .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update-timezones",
-        additionalTimezones: "Europe/Lisbon",
-      });
+    expect(
+      await screen.findByRole("combobox", { name: "Other Timezones" }),
+    ).toBeTruthy();
+    expect(
+      document.querySelector("[data-inline-row='timezones']"),
+    ).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.getByText("Europe/Lisbon")).toBeTruthy();
   });
 
   it("syncs only the outside streams picked, forced if asked", async () => {

@@ -51,25 +51,52 @@ describe("a grant one gave", () => {
     });
   });
 
-  it("changes what the grant allows and stays on it", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: {
-        intent: "update",
-        accessLevel: AccessLevel.COMMENTER,
-        entityType: NamedEntityTag.DOC,
-        entityRefId: "7",
-      },
-      calls: "application.updateGrantForEntity",
-      with: {
-        entity_type: NamedEntityTag.DOC,
-        entity_ref_id: "7",
-        access_grant_ref_id: "g",
-        access_level: AccessLevel.COMMENTER,
-      },
-      to: PATH,
+  it("saves what the grant allows as its row, and stays", async () => {
+    apiClient.application.updateGrantForEntity.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(
+        PATH,
+        {
+          intent: "row",
+          row: "access",
+          accessLevel: AccessLevel.COMMENTER,
+          entityType: NamedEntityTag.DOC,
+          entityRefId: "7",
+        },
+        PARAMS,
+      ),
+    );
+
+    expect(apiClient.application.updateGrantForEntity).toHaveBeenCalledWith({
+      entity_type: NamedEntityTag.DOC,
+      entity_ref_id: "7",
+      access_grant_ref_id: "g",
+      access_level: AccessLevel.COMMENTER,
     });
+    expect(result).toEqual({ theType: "no-error-no-data" });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.application.updateGrantForEntity.mockRejectedValue(
+      makeApiError(422, validationErrorBody("access_level", "Not allowed")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(
+          PATH,
+          {
+            intent: "row",
+            row: "access",
+            accessLevel: AccessLevel.READER,
+            entityType: NamedEntityTag.DOC,
+            entityRefId: "7",
+          },
+          PARAMS,
+        ),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it("takes the grant back and goes back to the collaborations", async () => {
@@ -137,18 +164,20 @@ describe("the page of a grant one gave, shown", () => {
     return { posts, ...rendered };
   }
 
-  it("says what is shared with whom, and saves the access", async () => {
+  it("says what is shared with whom, and saves the access as a row, with no Save", async () => {
     const { posts, user } = show();
 
     expect(await screen.findByDisplayValue("Walk")).toBeTruthy();
     expect(screen.getByDisplayValue(/Bob/u)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Commenter" }));
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update",
-        accessLevel: AccessLevel.WRITER,
+      .toEqual({
+        intent: "row",
+        row: "access",
+        accessLevel: AccessLevel.COMMENTER,
         entityType: NamedEntityTag.HABIT,
         entityRefId: "3",
       });

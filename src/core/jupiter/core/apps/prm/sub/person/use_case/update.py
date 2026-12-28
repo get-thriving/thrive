@@ -1,13 +1,9 @@
 """Update a person."""
 
-import typing
-
 from jupiter.core.apps.prm.root import PRM
 from jupiter.core.apps.prm.sub.circle.root import Circle
 from jupiter.core.apps.prm.sub.person.root import Person
 from jupiter.core.apps.prm.sub.person_circle_links.root import PersonCircleLink
-from jupiter.core.archival_reason import JupiterArchivalReason
-from jupiter.core.common import schedules
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_due_at_day import RecurringTaskDueAtDay
@@ -23,23 +19,15 @@ from jupiter.core.common.scheduling_params import (
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
 from jupiter.core.common.sub.contacts.sub.contact.root import Contact
 from jupiter.core.common.sub.contacts.sub.link.root import ContactLinkRepository
-from jupiter.core.common.sub.inbox_tasks.root import (
-    InboxTask,
-    InboxTaskRepository,
-)
-from jupiter.core.common.sub.inbox_tasks.service.archive import InboxTaskArchiveService
 from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
     JupiterUpdateCrownEntityUseCase,
 )
 from jupiter.core.features import WorkspaceFeature
-from jupiter.core.gen.service.gen import GenService
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.sync_target import SyncTarget
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
-from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
@@ -77,7 +65,6 @@ class PersonUpdateResult(UseCaseResultBase):
 
     updated_person: Person
     updated_contact: Contact
-    updated_inbox_tasks: list[InboxTask]
 
 
 @mutation_use_case(WorkspaceFeature.PRM)
@@ -169,13 +156,6 @@ class PersonUpdateUseCase(
             args.catch_up_due_at_month,
         )
 
-        person_catch_up_tasks = await uow.get(
-            InboxTaskRepository
-        ).find_all_for_owner_created_desc(
-            allow_archived=True,
-            owner=EntityLink.std(NamedEntityTag.PERSON.value, person.ref_id),
-        )
-
         person_scheduling_params = build_scheduling_params_update(
             person.scheduling_params,
             args.schedulability,
@@ -186,93 +166,20 @@ class PersonUpdateUseCase(
             ),
         )
 
-        person = person.update(
-            ctx=context.domain_context,
-            catch_up_params=catch_up_params,
-            scheduling_params=person_scheduling_params,
-        )
-
         if args.name.should_change:
             contact = contact.update(ctx=context.domain_context, name=args.name)
             contact = await uow.get_for(Contact).save(contact)
 
+        person = person.update(
+            ctx=context.domain_context,
+            contact_name=contact.name,
+            catch_up_params=catch_up_params,
+            scheduling_params=person_scheduling_params,
+        )
+
         person = await uow.get_for(Person).save(person)
         await progress_reporter.mark_updated(person)
 
-        updated_inbox_tasks: list[InboxTask] = []
-        # TODO(horia141): also create tasks here!
-        # TODO(horia141): what if we change other person properties not just catch up params?
-        # Change the catch up inbox tasks
-        if person.catch_up_params is None:
-            # Situation 1: we need to get rid of any existing catch ups persons because there's no collection catch ups.
-            inbox_task_archive_service = InboxTaskArchiveService()
-            for inbox_task in person_catch_up_tasks:
-                await inbox_task_archive_service.do_it(
-                    context.domain_context,
-                    uow,
-                    inbox_task,
-                    JupiterArchivalReason.USER,
-                )
-        else:
-            # Situation 2: we need to update the existing persons.
-            for inbox_task in person_catch_up_tasks:
-                schedule = schedules.get_schedule(
-                    person.catch_up_params.period,
-                    contact.name,
-                    typing.cast(Timestamp, inbox_task.recurring_gen_right_now),
-                    None,
-                    person.catch_up_params.actionable_from_day,
-                    person.catch_up_params.actionable_from_month,
-                    person.catch_up_params.due_at_day,
-                    person.catch_up_params.due_at_month,
-                )
-
-                inbox_task = inbox_task.update_link_to_person_catch_up(
-                    ctx=context.domain_context,
-                    name=schedule.full_name,
-                    recurring_timeline=schedule.timeline,
-                    eisen=person.catch_up_params.eisen,
-                    difficulty=person.catch_up_params.difficulty,
-                    actionable_date=schedule.actionable_date,
-                    due_time=schedule.due_date,
-                )
-                # Situation 2a: we're handling the same aspect.
-                inbox_task = await uow.get_for(InboxTask).save(inbox_task)
-                updated_inbox_tasks.append(inbox_task)
-
-        return PersonUpdateResult(
-            updated_person=person,
-            updated_contact=contact,
-            updated_inbox_tasks=updated_inbox_tasks,
-        )
-
-    async def _perform_post_transactional_mutation_work(
-        self,
-        progress_reporter: ProgressReporter,
-        context: JupiterLoggedInMutationContext,
-        args: PersonUpdateArgs,
-        result: PersonUpdateResult,
-    ) -> None:
-        """Generate the person's tasks, once the transaction has let go of the database.
-
-        They are generated in the workspace the person sits in, which for a
-        shared one is its owner's and not that of the one asking.
-        """
-        async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-            person = await uow.get_for(Person).load_by_id(args.ref_id)
-            workspace = await self.load_entity_workspace(uow, context.workspace, person)
-
-        await GenService(
-            self._ports.domain_storage_engine,
-            self._concept_registry,
-        ).do_it(
-            context.domain_context,
-            progress_reporter=progress_reporter,
-            user=context.user,
-            workspace=workspace,
-            gen_even_if_not_modified=False,
-            today=self._time_provider.get_current_date(),
-            gen_targets=[SyncTarget.PERSONS],
-            period=[],
-            filter_person_ref_ids=[args.ref_id],
-        )
+        # Only the person changes: its tasks catch up when it is synced
+        # (ADR 0029).
+        return PersonUpdateResult(updated_person=person, updated_contact=contact)

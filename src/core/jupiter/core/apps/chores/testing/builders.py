@@ -44,6 +44,7 @@ from jupiter.core.common.time_in_day import TimeInDay
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.testing.domain_context import make_domain_context
 from jupiter.core.testing.world import World
+from jupiter.framework.context import DomainContext
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.update_action import UpdateAction
@@ -115,8 +116,10 @@ def new_chore(**overrides: Any) -> Chore:
     return Chore.new_chore(make_domain_context(), **fields)
 
 
-def update_chore(chore: Chore, **changes: Any) -> Chore:
-    """Update a chore, changing only what is given."""
+def update_chore(
+    chore: Chore, ctx: DomainContext | None = None, **changes: Any
+) -> Chore:
+    """Update a chore, changing only what is given, at the tests' time or `ctx`'s."""
     actions: dict[str, UpdateAction[Any]] = {
         name: UpdateAction.do_nothing()
         for name in (
@@ -136,7 +139,7 @@ def update_chore(chore: Chore, **changes: Any) -> Chore:
     }
     for name, value in changes.items():
         actions[name] = UpdateAction.change_to(value)
-    return chore.update(make_domain_context(), **actions)
+    return chore.update(ctx or make_domain_context(), **actions)
 
 
 async def a_chore(

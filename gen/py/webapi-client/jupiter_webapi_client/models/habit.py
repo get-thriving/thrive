@@ -10,6 +10,7 @@ from ..models.habit_repeats_strategy import HabitRepeatsStrategy
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.habit_synced_state import HabitSyncedState
     from ..models.recurring_task_gen_params import RecurringTaskGenParams
     from ..models.scheduling_params import SchedulingParams
 
@@ -34,6 +35,11 @@ class Habit:
         gen_params (RecurringTaskGenParams): Parameters for metric collection.
         scheduling_params (SchedulingParams): Parameters for scheduling the work an entity generates.
         suspended (bool):
+        synced (HabitSyncedState): The fields of a habit that its inbox tasks are made from, as last synced.
+
+            Exactly what the gen copies onto the tasks: the name, the gen params, whether
+            it is key and how it repeats. Its scheduling params are not copied onto the
+            tasks, nor is its life plan, so a change to them leaves the habit in sync.
         archival_reason (None | str | Unset):
         archived_time (None | str | Unset):
         chapter_ref_id (None | str | Unset):
@@ -41,6 +47,7 @@ class Habit:
         stack_ref_id (None | str | Unset):
         repeats_strategy (HabitRepeatsStrategy | None | Unset):
         repeats_in_period_count (int | None | Unset):
+        sync_pending_since (None | str | Unset):
     """
 
     ref_id: str
@@ -55,6 +62,7 @@ class Habit:
     gen_params: RecurringTaskGenParams
     scheduling_params: SchedulingParams
     suspended: bool
+    synced: HabitSyncedState
     archival_reason: None | str | Unset = UNSET
     archived_time: None | str | Unset = UNSET
     chapter_ref_id: None | str | Unset = UNSET
@@ -62,6 +70,7 @@ class Habit:
     stack_ref_id: None | str | Unset = UNSET
     repeats_strategy: HabitRepeatsStrategy | None | Unset = UNSET
     repeats_in_period_count: int | None | Unset = UNSET
+    sync_pending_since: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -88,6 +97,8 @@ class Habit:
         scheduling_params = self.scheduling_params.to_dict()
 
         suspended = self.suspended
+
+        synced = self.synced.to_dict()
 
         archival_reason: None | str | Unset
         if isinstance(self.archival_reason, Unset):
@@ -133,6 +144,12 @@ class Habit:
         else:
             repeats_in_period_count = self.repeats_in_period_count
 
+        sync_pending_since: None | str | Unset
+        if isinstance(self.sync_pending_since, Unset):
+            sync_pending_since = UNSET
+        else:
+            sync_pending_since = self.sync_pending_since
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -149,6 +166,7 @@ class Habit:
                 "gen_params": gen_params,
                 "scheduling_params": scheduling_params,
                 "suspended": suspended,
+                "synced": synced,
             }
         )
         if archival_reason is not UNSET:
@@ -165,11 +183,14 @@ class Habit:
             field_dict["repeats_strategy"] = repeats_strategy
         if repeats_in_period_count is not UNSET:
             field_dict["repeats_in_period_count"] = repeats_in_period_count
+        if sync_pending_since is not UNSET:
+            field_dict["sync_pending_since"] = sync_pending_since
 
         return field_dict
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
+        from ..models.habit_synced_state import HabitSyncedState  # noqa: PLC0415
         from ..models.recurring_task_gen_params import RecurringTaskGenParams  # noqa: PLC0415
         from ..models.scheduling_params import SchedulingParams  # noqa: PLC0415
 
@@ -197,6 +218,8 @@ class Habit:
         scheduling_params = SchedulingParams.from_dict(d.pop("scheduling_params"))
 
         suspended = d.pop("suspended")
+
+        synced = HabitSyncedState.from_dict(d.pop("synced"))
 
         def _parse_archival_reason(data: object) -> None | str | Unset:
             if data is None:
@@ -269,6 +292,15 @@ class Habit:
 
         repeats_in_period_count = _parse_repeats_in_period_count(d.pop("repeats_in_period_count", UNSET))
 
+        def _parse_sync_pending_since(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        sync_pending_since = _parse_sync_pending_since(d.pop("sync_pending_since", UNSET))
+
         habit = cls(
             ref_id=ref_id,
             version=version,
@@ -282,6 +314,7 @@ class Habit:
             gen_params=gen_params,
             scheduling_params=scheduling_params,
             suspended=suspended,
+            synced=synced,
             archival_reason=archival_reason,
             archived_time=archived_time,
             chapter_ref_id=chapter_ref_id,
@@ -289,6 +322,7 @@ class Habit:
             stack_ref_id=stack_ref_id,
             repeats_strategy=repeats_strategy,
             repeats_in_period_count=repeats_in_period_count,
+            sync_pending_since=sync_pending_since,
         )
 
         habit.additional_properties = d

@@ -1,11 +1,10 @@
 import { screen } from "@testing-library/react";
 import {
-  Difficulty,
   Eisen,
   InboxTaskStatus,
   WorkspaceFeature,
 } from "@jupiter/webapi-client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   EntityLink,
   InboxTaskName,
@@ -45,15 +44,6 @@ vi.mock(
 
 const PATH = "/app/workspace/apps/todos/4";
 const PARAMS = { id: "4" };
-
-const FIELDS = {
-  name: "Write the report",
-  status: InboxTaskStatus.NOT_STARTED,
-  eisen: Eisen.IMPORTANT,
-  difficulty: Difficulty.MEDIUM,
-  actionableDate: "",
-  dueDate: "",
-};
 
 function updateArgs() {
   return apiClient.todo.todoTaskUpdate.mock.calls[0][0];
@@ -135,61 +125,47 @@ describe("the todo page's action", () => {
     apiClient.todo.todoTaskUpdate.mockResolvedValue({} as never);
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("keeps the score earned, to show it", async () => {
+  it("saves one row, changing only its fields, and stays on the todo", async () => {
     apiClient.todo.todoTaskUpdate.mockResolvedValue({
-      record_score_result: {
-        latest_task_score: 2,
-        has_lucky_puppy_bonus: false,
-        score_overview: aScoreOverview(),
-      },
+      updated_todo_task: { ref_id: "4" },
+      updated_inbox_task: { ref_id: "40" },
     } as never);
 
     const result = await page.action(
-      actionArgs(PATH, { intent: "mark-done", ...FIELDS }, PARAMS),
-    );
-
-    expect(locationOf(result)).toBe("/app/workspace/apps/todos");
-    expect(result).toBeInstanceOf(Response);
-    expect(saveScoreAction).toHaveBeenCalledWith(
-      expect.objectContaining({ latest_task_score: 2 }),
-    );
-  });
-
-  it.each([
-    ["mark-done", InboxTaskStatus.DONE],
-    ["mark-not-done", InboxTaskStatus.NOT_DONE],
-    ["start", InboxTaskStatus.IN_PROGRESS],
-    ["restart", InboxTaskStatus.IN_PROGRESS],
-    ["block", InboxTaskStatus.BLOCKED],
-    ["stop", InboxTaskStatus.NOT_STARTED],
-    ["reactivate", InboxTaskStatus.NOT_STARTED],
-    ["update", InboxTaskStatus.NOT_STARTED],
-  ])("%s sets the status to %s", async (intent, status) => {
-    const result = await page.action(
-      actionArgs(PATH, { intent, ...FIELDS }, PARAMS),
+      actionArgs(
+        PATH,
+        { intent: "row", row: "eisen", eisen: Eisen.URGENT },
+        PARAMS,
+      ),
     );
 
     expect(updateArgs()).toMatchObject({
       ref_id: "4",
-      name: { should_change: true, value: "Write the report" },
-      status: { should_change: true, value: status },
-      is_key: { should_change: true, value: false },
-      aspect_ref_id: { should_change: false },
-      actionable_date: { should_change: true, value: null },
-      due_date: { should_change: true, value: null },
+      eisen: { should_change: true, value: Eisen.URGENT },
+      name: { should_change: false },
+      status: { should_change: false },
+      due_date: { should_change: false },
     });
-    expect(locationOf(result)).toBe("/app/workspace/apps/todos");
+    expect(result).toEqual({
+      theType: "no-error-some-data",
+      data: {
+        updated_todo_task: { ref_id: "4" },
+        updated_inbox_task: { ref_id: "40" },
+      },
+    });
   });
 
-  it("files the todo under the aspect, chapter and goal picked", async () => {
+  it("files the todo under the aspect, chapter and goal picked, in one save", async () => {
     await page.action(
       actionArgs(
         PATH,
-        { intent: "update", ...FIELDS, aspect: "2", chapter: "", goal: "10" },
+        {
+          intent: "row",
+          row: "life-plan",
+          aspect: "2",
+          chapter: "",
+          goal: "10",
+        },
         PARAMS,
       ),
     );
@@ -201,52 +177,44 @@ describe("the todo page's action", () => {
     });
   });
 
-  it.each([
-    ["delay-1-day", "2026-06-16", "2026-06-19"],
-    ["delay-1-week", "2026-06-22", "2026-06-25"],
-    ["delay-1-month", "2026-07-15", "2026-07-18"],
-  ])(
-    "%s moves it from today, keeping the gap to its due date",
-    async (intent, actionable, due) => {
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(new Date(2026, 5, 15, 10));
+  it("keeps the score earned by marking it done, to show it", async () => {
+    apiClient.todo.todoTaskUpdate.mockResolvedValue({
+      updated_todo_task: { ref_id: "4" },
+      updated_inbox_task: { ref_id: "40" },
+      record_score_result: {
+        latest_task_score: 2,
+        has_lucky_puppy_bonus: false,
+        score_overview: aScoreOverview(),
+      },
+    } as never);
 
-      await page.action(
-        actionArgs(
-          PATH,
-          {
-            intent,
-            ...FIELDS,
-            actionableDate: "2026-06-01",
-            dueDate: "2026-06-04",
-          },
-          PARAMS,
-        ),
-      );
-
-      expect(updateArgs()).toMatchObject({
-        actionable_date: { should_change: true, value: actionable },
-        due_date: { should_change: true, value: due },
-      });
-    },
-  );
-
-  it("makes the due date the new actionable date when there was none", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 5, 15, 10));
-
-    await page.action(
+    const result = await page.action(
       actionArgs(
         PATH,
-        { intent: "delay-1-day", ...FIELDS, dueDate: "2026-06-04" },
+        { intent: "row", row: "status", status: InboxTaskStatus.DONE },
         PARAMS,
       ),
     );
 
     expect(updateArgs()).toMatchObject({
-      actionable_date: { value: "2026-06-16" },
-      due_date: { value: "2026-06-16" },
+      status: { should_change: true, value: InboxTaskStatus.DONE },
     });
+    expect(saveScoreAction).toHaveBeenCalledWith(
+      expect.objectContaining({ latest_task_score: 2 }),
+    );
+    expect(result).toMatchObject({ type: "DataWithResponseInit" });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.todo.todoTaskUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("name", "Too long")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "name", name: "x" }, PARAMS),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it("adds a note to the todo", async () => {
@@ -288,17 +256,33 @@ describe("the todo page's action", () => {
       expect(locationOf(result)).toBe(PATH);
     },
   );
+});
 
-  it("shows what the WebAPI refused on the form", async () => {
-    apiClient.todo.todoTaskUpdate.mockRejectedValue(
-      makeApiError(422, validationErrorBody("name", "Too long")),
-    );
+describe("the todo page's revalidation", () => {
+  const after = (form: Record<string, string>) => {
+    const formData = new FormData();
+    for (const [key, value] of Object.entries(form)) {
+      formData.set(key, value);
+    }
+    const url = new URL(PATH, "http://localhost");
+    return page.shouldRevalidate!({
+      currentUrl: url,
+      nextUrl: url,
+      currentParams: {},
+      nextParams: {},
+      formMethod: "POST",
+      formAction: PATH,
+      formData,
+      defaultShouldRevalidate: true,
+    } as never);
+  };
 
-    expect(
-      await page.action(
-        actionArgs(PATH, { intent: "update", ...FIELDS }, PARAMS),
-      ),
-    ).toMatchObject({ theType: "some-error-no-data" });
+  it("does not load the todo again after a row is saved, as the row shows it", () => {
+    expect(after({ intent: "row", row: "eisen", eisen: "urgent" })).toBe(false);
+  });
+
+  it("loads it again after anything else", () => {
+    expect(after({ intent: "create-note" })).toBe(true);
   });
 });
 
@@ -360,7 +344,7 @@ describe("the todo page, shown", () => {
   it("shows the todo, the time plans it is in and its time events", async () => {
     show();
 
-    expect(await screen.findByLabelText("Name")).toHaveValue(
+    expect(await screen.findByRole("textbox", { name: "Name" })).toHaveValue(
       "Write the report",
     );
     expect(screen.getByText("Time Plans")).toBeTruthy();
@@ -389,20 +373,20 @@ describe("the todo page, shown", () => {
   it("shows the note there is", async () => {
     show({ loaded: { note: aNote() } });
 
-    await screen.findByLabelText("Name");
+    await screen.findByRole("textbox", { name: "Name" });
     expect(screen.queryByRole("button", { name: "Create Note" })).toBeNull();
   });
 
   it("changes nothing for someone who may only read it", async () => {
     show({ loaded: { accessStatus: null } });
 
-    expect(await screen.findByLabelText("Name")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   it("leaves out the time plans and time events the workspace has not", async () => {
     show({ without: [WorkspaceFeature.TIME_PLANS, WorkspaceFeature.SCHEDULE] });
 
-    await screen.findByLabelText("Name");
+    await screen.findByRole("textbox", { name: "Name" });
     expect(screen.queryByText("Time Plans")).toBeNull();
     expect(screen.queryByText("Time Events")).toBeNull();
   });

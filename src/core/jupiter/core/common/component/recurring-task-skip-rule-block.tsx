@@ -30,6 +30,13 @@ interface RecurringTaskSkipRuleBlockProps {
   name: string;
   period: RecurringTaskPeriod;
   skipRule?: RecurringTaskSkipRule | null;
+  /** Leaves out the "Skip Rule" label, for a row that has its own. */
+  hideLabel?: boolean;
+  /**
+   * Told the rule each time it is changed, as the hidden input has it. A
+   * change typed in a box says so, for a caller that waits for typing to stop.
+   */
+  onChange?: (skipRule: RecurringTaskSkipRule, typing: boolean) => void;
 }
 
 interface EditingInfo {
@@ -129,6 +136,15 @@ export function RecurringTaskSkipRuleBlock(
     );
   }, [props.skipRule, props.period]);
 
+  function change(
+    toNext: (old: EditingInfo) => EditingInfo,
+    typing: boolean = false,
+  ) {
+    const next = toNext(editingInfo);
+    setEditingInfo(next);
+    props.onChange?.(assembleSkipRule(editingInfoToSkipRule(next)), typing);
+  }
+
   function handleNewSkipRule(
     event: React.MouseEvent<HTMLElement>,
     newSkipRuleType: SkipRuleType | null,
@@ -136,28 +152,34 @@ export function RecurringTaskSkipRuleBlock(
     if (newSkipRuleType === null) {
       return;
     }
-    setEditingInfo((oldEditingInfo: EditingInfo) => ({
+    change((oldEditingInfo: EditingInfo) => ({
       ...oldEditingInfo,
       theType: newSkipRuleType,
     }));
   }
 
   function handleChangeEveryNewN(newN: string) {
-    setEditingInfo((oldEditingInfo: EditingInfo) => ({
-      ...oldEditingInfo,
-      n: newN,
-    }));
+    change(
+      (oldEditingInfo: EditingInfo) => ({
+        ...oldEditingInfo,
+        n: newN,
+      }),
+      true,
+    );
   }
 
   function handleChangeEveryNewK(newK: string) {
-    setEditingInfo((oldEditingInfo: EditingInfo) => ({
-      ...oldEditingInfo,
-      k: newK,
-    }));
+    change(
+      (oldEditingInfo: EditingInfo) => ({
+        ...oldEditingInfo,
+        k: newK,
+      }),
+      true,
+    );
   }
 
   function handleChangeCustomDailyRelWeekly(day: number, include: boolean) {
-    setEditingInfo((oldEditingInfo: EditingInfo) => ({
+    change((oldEditingInfo: EditingInfo) => ({
       ...oldEditingInfo,
       daysRelWeek: include
         ? [...oldEditingInfo.daysRelWeek, day]
@@ -166,7 +188,7 @@ export function RecurringTaskSkipRuleBlock(
   }
 
   function handleChangeCustomDailyRelMonthly(day: number, include: boolean) {
-    setEditingInfo((oldEditingInfo: EditingInfo) => ({
+    change((oldEditingInfo: EditingInfo) => ({
       ...oldEditingInfo,
       daysRelMonth: include
         ? [...oldEditingInfo.daysRelMonth, day]
@@ -175,7 +197,7 @@ export function RecurringTaskSkipRuleBlock(
   }
 
   function handleChangeCustomWeeklyRelYearly(week: number, include: boolean) {
-    setEditingInfo((oldEditingInfo: EditingInfo) => ({
+    change((oldEditingInfo: EditingInfo) => ({
       ...oldEditingInfo,
       weeks: include
         ? [...oldEditingInfo.weeks, week]
@@ -184,7 +206,7 @@ export function RecurringTaskSkipRuleBlock(
   }
 
   function handleChangeCustomMonthlyRelYearly(month: number, include: boolean) {
-    setEditingInfo((oldEditingInfo: EditingInfo) => ({
+    change((oldEditingInfo: EditingInfo) => ({
       ...oldEditingInfo,
       months: include
         ? [...oldEditingInfo.months, month]
@@ -196,7 +218,7 @@ export function RecurringTaskSkipRuleBlock(
     quarter: number,
     include: boolean,
   ) {
-    setEditingInfo((oldEditingInfo: EditingInfo) => ({
+    change((oldEditingInfo: EditingInfo) => ({
       ...oldEditingInfo,
       quarters: include
         ? [...oldEditingInfo.quarters, quarter]
@@ -434,7 +456,7 @@ export function RecurringTaskSkipRuleBlock(
     case RecurringTaskPeriod.DAILY:
       return (
         <Stack spacing={1.25} useFlexGap>
-          <FormLabel id="period">Skip Rule</FormLabel>
+          {!props.hideLabel && <FormLabel id="period">Skip Rule</FormLabel>}
           <ToggleButtonGroup
             value={editingInfo.theType}
             exclusive
@@ -503,7 +525,7 @@ export function RecurringTaskSkipRuleBlock(
     case RecurringTaskPeriod.WEEKLY:
       return (
         <Stack spacing={1.25} useFlexGap>
-          <FormLabel id="period">Skip Rule</FormLabel>
+          {!props.hideLabel && <FormLabel id="period">Skip Rule</FormLabel>}
           <ToggleButtonGroup
             value={editingInfo.theType}
             exclusive
@@ -561,7 +583,7 @@ export function RecurringTaskSkipRuleBlock(
     case RecurringTaskPeriod.MONTHLY:
       return (
         <Stack spacing={1.25} useFlexGap>
-          <FormLabel id="period">Skip Rule</FormLabel>
+          {!props.hideLabel && <FormLabel id="period">Skip Rule</FormLabel>}
           <ToggleButtonGroup
             value={editingInfo.theType}
             exclusive
@@ -619,7 +641,7 @@ export function RecurringTaskSkipRuleBlock(
     case RecurringTaskPeriod.QUARTERLY:
       return (
         <Stack spacing={1.25} useFlexGap>
-          <FormLabel id="period">Skip Rule</FormLabel>
+          {!props.hideLabel && <FormLabel id="period">Skip Rule</FormLabel>}
           <ToggleButtonGroup
             value={editingInfo.theType}
             exclusive
@@ -677,7 +699,7 @@ export function RecurringTaskSkipRuleBlock(
     case RecurringTaskPeriod.YEARLY:
       return (
         <Stack spacing={1.25} useFlexGap>
-          <FormLabel id="period">Skip Rule</FormLabel>
+          {!props.hideLabel && <FormLabel id="period">Skip Rule</FormLabel>}
           <ToggleButtonGroup
             value={editingInfo.theType}
             exclusive

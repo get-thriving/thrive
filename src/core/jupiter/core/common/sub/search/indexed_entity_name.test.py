@@ -32,6 +32,7 @@ def _person() -> Person:
     return Person.new_person(
         ctx=_ctx(),
         prm_ref_id=EntityId("1"),
+        contact_name=ContactName("Grace Hopper"),
         catch_up_params=None,
         scheduling_params=SchedulingParams.default(),
     )

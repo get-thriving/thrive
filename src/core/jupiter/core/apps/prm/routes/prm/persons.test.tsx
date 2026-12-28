@@ -153,6 +153,26 @@ describe("the persons page, shown", () => {
     expect(screen.getByText(/Send a birthday card/u)).toBeTruthy();
   });
 
+  it("marks a person whose tasks wait for a sync", async () => {
+    show({
+      entries: [
+        anEntry("1", "Grace", {
+          person: aPerson("1", {
+            sync_pending_since: "2026-06-02T09:00:00Z" as never,
+          }),
+        }),
+        anEntry("2", "Alan"),
+      ],
+    });
+
+    await screen.findByRole("link", { name: /Grace/u });
+    expect(
+      [...document.querySelectorAll("[data-person-sync-pending]")].map((chip) =>
+        chip.getAttribute("data-person-sync-pending"),
+      ),
+    ).toEqual(["1"]);
+  });
+
   it("marks a birthday's task done", async () => {
     const { user, posts } = show();
 

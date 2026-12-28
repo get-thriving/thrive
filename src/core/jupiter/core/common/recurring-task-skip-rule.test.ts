@@ -8,6 +8,7 @@ import {
   isCompatibleWithPeriod,
   parseSkipRule,
   type SkipRule,
+  skipRuleProblem,
   skipRuleShouldKeep,
   SkipRuleType,
   skipRuleTypeName,
@@ -257,5 +258,17 @@ describe("skip rules", () => {
         day,
       ),
     ).toBe(false);
+  });
+});
+
+describe("skipRuleProblem", () => {
+  it.each([
+    ["", null],
+    ["even", null],
+    ["every 3 1", null],
+    ["every -1 -1", "Every needs a number of periods above 0"],
+    ["every 3 3", "The offset must be from 0 to one less than the periods"],
+  ])("for the skip rule %j is %j", (rule, problem) => {
+    expect(skipRuleProblem(rule)).toBe(problem);
   });
 });

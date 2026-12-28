@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AccessLevel } from "@jupiter/webapi-client";
 
-import { makeApiError } from "#/core/testing/api-error";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
@@ -52,18 +52,30 @@ describe("the travel wish page", () => {
     });
   });
 
-  it("renames the wish", async () => {
+  it("renames the wish, as its row, and stays", async () => {
     apiClient.vacations.travelWishUpdate.mockResolvedValue({} as never);
 
     const result = await page.action(
-      actionArgs(PATH, { intent: "update", name: "Japan" }, PARAMS),
+      actionArgs(PATH, { intent: "row", row: "name", name: "Japan" }, PARAMS),
     );
 
     expect(apiClient.vacations.travelWishUpdate).toHaveBeenCalledWith({
       ref_id: "3",
       name: { should_change: true, value: "Japan" },
     });
-    expect(locationOf(result)).toBe("/app/workspace/apps/vacations/wish-list");
+    expect(result).toEqual({ theType: "no-error-no-data" });
+  });
+
+  it("says what the WebAPI refused about the name", async () => {
+    apiClient.vacations.travelWishUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("name", "Too long")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "name", name: "x" }, PARAMS),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it.each(ARCHIVE_AND_REMOVE_INTENTS)("does %s", async (intent, verb) => {
@@ -101,10 +113,12 @@ describe("the travel wish page, shown", () => {
     return { ...rendered, posts };
   }
 
-  it("shows the wish, saves it and offers to make a vacation of it", async () => {
+  it("shows the wish, saves its name and offers to make a vacation of it", async () => {
     const { user, posts } = show();
 
-    expect(await screen.findByLabelText("Name")).toHaveValue("See Lisbon");
+    expect(await screen.findByRole("textbox", { name: "Name" })).toHaveValue(
+      "See Lisbon",
+    );
     expect(
       screen
         .getByRole("link", { name: "Create vacation" })
@@ -112,11 +126,14 @@ describe("the travel wish page, shown", () => {
     ).toBe(
       "/app/workspace/apps/vacations/vacation/new-from-wish?travelWishId=3",
     );
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    const name = screen.getByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "See Porto{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({ intent: "update", name: "See Lisbon" });
+      .toEqual({ intent: "row", row: "name", name: "See Porto" });
   });
 
   it("changes nothing for someone who may only read it", async () => {
@@ -124,7 +141,7 @@ describe("the travel wish page, shown", () => {
       accessStatus: anAccessStatus("TravelWish:std:3", AccessLevel.READER),
     });
 
-    expect(await screen.findByLabelText("Name")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   itExplainsLoadErrors(page, {

@@ -11,7 +11,7 @@ import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-import { ChoreStackPropertiesEditor } from "@jupiter/core/apps/chores/component/stack-properties-editor";
+import { ChoreStackInlineEditor } from "@jupiter/core/apps/chores/component/stack-inline-editor";
 import { PeriodTag } from "@jupiter/core/common/component/period-tag";
 import { sortChoresNaturally } from "@jupiter/core/apps/chores/root";
 import { handleLoaderApiError } from "@jupiter/core/infra/errors.server";
@@ -84,8 +84,9 @@ export default function PublishedChoreStack() {
       entityNotEditable={true}
       disabled={true}
     >
-      <ChoreStackPropertiesEditor
-        title="Properties"
+      <ChoreStackInlineEditor
+        // Read only: nothing posts its rows.
+        action=""
         topLevelInfo={topLevelInfo}
         lifePlan={null}
         allAspects={allAspects}

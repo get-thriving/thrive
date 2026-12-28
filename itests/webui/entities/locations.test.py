@@ -44,6 +44,7 @@ from playwright.sync_api import Page, expect
 from itests.helpers import (
     click_entity_archive,
     click_entity_remove,
+    edit_inline_row_and_wait_for_save,
     fill_after_hydration,
     get_parsed_from_response,
 )
@@ -294,18 +295,30 @@ def test_webui_location_update(page: Page, create_location) -> None:
     page.goto(f"{_LOCATIONS_PATH}/{location.ref_id}")
     page.wait_for_selector("#leaf-panel")
 
-    fill_after_hydration(page.locator('input[name="name"]'), "Updated Location")
-    fill_after_hydration(page.locator('input[name="addressLine"]'), "New Address")
-    fill_after_hydration(page.locator('input[name="country"]'), "FR")
-    fill_after_hydration(page.locator('input[name="latitude"]'), "48.8")
-    fill_after_hydration(page.locator('input[name="longitude"]'), "2.3")
-
-    with page.expect_response(
-        lambda resp: resp.request.method == "POST"
-        and f"{_LOCATIONS_PATH}/{location.ref_id}" in resp.url
-        and resp.ok
-    ):
-        page.locator("button[id='location-update']").click()
+    # Each row saves as it changes, with no Save to click (ADR 0029).
+    for row_name, label, value in [
+        ("name", "Name", "Updated Location"),
+        ("address", "Address", "New Address"),
+        ("country", "Country", "FR"),
+    ]:
+        edit_inline_row_and_wait_for_save(
+            page,
+            row_name,
+            lambda row, label=label, value=value: (
+                row.get_by_role("textbox", name=label).fill(value),
+                row.get_by_role("textbox", name=label).press("Enter"),
+            ),
+        )
+    # The latitude and the longitude are one row, saved as either changes.
+    for field, value in [("latitude", "48.8"), ("longitude", "2.3")]:
+        edit_inline_row_and_wait_for_save(
+            page,
+            "gps",
+            lambda row, field=field, value=value: (
+                row.locator(f'input[name="{field}"]').fill(value),
+                row.locator(f'input[name="{field}"]').press("Enter"),
+            ),
+        )
 
     page.reload()
     page.wait_for_selector("#leaf-panel")

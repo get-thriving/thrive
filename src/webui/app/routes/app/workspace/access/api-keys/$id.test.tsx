@@ -46,15 +46,18 @@ describe("the API key page under access", () => {
     });
   });
 
-  it("renames the key and stays on it", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "update", name: "Laptop" },
-      calls: "apiKey.aPiKeyUpdate",
-      with: { ref_id: "k", name: { should_change: true, value: "Laptop" } },
-      to: PATH,
+  it("saves the name row alone, and stays", async () => {
+    apiClient.apiKey.aPiKeyUpdate.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", row: "name", name: "Laptop" }, PARAMS),
+    );
+
+    expect(apiClient.apiKey.aPiKeyUpdate).toHaveBeenCalledWith({
+      ref_id: "k",
+      name: { should_change: true, value: "Laptop" },
     });
+    expect(result).toEqual({ theType: "no-error-no-data" });
   });
 
   it("archives the key and goes back to the access page", async () => {
@@ -68,14 +71,18 @@ describe("the API key page under access", () => {
     });
   });
 
-  it("shows what the WebAPI refused", async () => {
+  it("says what the WebAPI refused about a row", async () => {
     apiClient.apiKey.aPiKeyUpdate.mockRejectedValue(
       makeApiError(422, validationErrorBody("name", "Too long")),
     );
 
     expect(
       await page.action(
-        actionArgs(PATH, { intent: "update", name: "Laptop" }, PARAMS),
+        actionArgs(
+          PATH,
+          { intent: "row", row: "name", name: "Laptop" },
+          PARAMS,
+        ),
       ),
     ).toMatchObject({ theType: "some-error-no-data" });
   });
@@ -95,21 +102,29 @@ describe("the API key page", () => {
     return { posts, ...rendered };
   }
 
-  it("shows the key's name, and saves a new one", async () => {
+  it("shows the key's name, and saves a new one as a row, with no Save", async () => {
     const { posts, user } = showKey();
 
-    expect(await screen.findByDisplayValue("Laptop")).toBeTruthy();
-    const name = screen.getByLabelText("Name");
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    expect(name).toHaveValue("Laptop");
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     await user.clear(name);
-    await user.type(name, "Desktop");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.type(name, "Desktop{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toEqual({
-        intent: "update",
-        name: "Desktop",
-      });
+      .toEqual({ intent: "row", row: "name", name: "Desktop" });
+  });
+
+  it("posts no empty name", async () => {
+    const { posts, user } = showKey();
+
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "{Enter}");
+
+    expect(await screen.findByText(/An API key needs a name/u)).toBeTruthy();
+    expect(posts.all).toHaveLength(0);
   });
 
   it("archives the key, once asked to confirm", async () => {

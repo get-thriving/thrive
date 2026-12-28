@@ -1,3 +1,4 @@
+import type { Timezone } from "@jupiter/webapi-client";
 import { ScheduleStreamSource } from "@jupiter/webapi-client";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
@@ -17,12 +18,7 @@ import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import {
-  redirect,
-  useActionData,
-  useNavigation,
-  useSearchParams,
-} from "react-router";
+import { useActionData, useNavigation, useSearchParams } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
 import { CheckboxAsString, parseForm } from "zodix";
@@ -43,6 +39,8 @@ import { TimeDiffTag } from "@jupiter/core/common/component/time-diff-tag";
 import { noErrorNoData } from "@jupiter/core/infra/action-result";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { StrataSection } from "@jupiter/core/infra/component/strata-section";
+import { InlineRowField } from "@jupiter/core/infra/component/inline-row";
+import { useInlineRow } from "@jupiter/core/infra/component/use-inline-row";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import {
   SectionActions,
@@ -63,7 +61,8 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
     syncEvenIfNotModified: CheckboxAsString,
   }),
   z.object({
-    intent: z.literal("update-timezones"),
+    intent: z.literal("row"),
+    row: z.literal("timezones"),
     additionalTimezones: selectZod(z.string()),
   }),
 ]);
@@ -105,7 +104,7 @@ export async function action({ request }: ActionFunctionArgs) {
         return noErrorNoData();
       }
 
-      case "update-timezones": {
+      case "row": {
         await apiClient.calendar.calendarUpdateSettings({
           additional_timezones: {
             should_change: true,
@@ -113,7 +112,7 @@ export async function action({ request }: ActionFunctionArgs) {
           },
         });
 
-        return redirect(`/app/workspace/calendar/settings`);
+        return noErrorNoData();
       }
     }
   } catch (error) {
@@ -134,6 +133,15 @@ export default function CalendarSettings() {
 
   const [query] = useSearchParams();
 
+  const timezones = useInlineRow({
+    action: "/app/workspace/calendar/settings",
+    row: "timezones",
+    saved: loaderData.additionalTimezones,
+    toFields: (value: Array<Timezone>) => ({
+      additionalTimezones: value.join(","),
+    }),
+  });
+
   const scheduleStreamsByRefId = new Map(
     loaderData.scheduleStreams.map((stream) => [stream.ref_id, stream]),
   );
@@ -151,38 +159,26 @@ export default function CalendarSettings() {
         id="calendar-timezones-section"
         title="Timezones"
         items={1}
-        actions={
-          <SectionActions
-            id="calendar-timezones"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                text: "Save",
-                value: "update-timezones",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
       >
         <FormControl fullWidth>
-          <AdditionalTimezonesSelect
-            id="additionalTimezones"
-            name="additionalTimezones"
+          <InlineRowField
+            id="timezones"
             label="Other Timezones"
-            initialValues={loaderData.additionalTimezones}
-            maxTimezones={MAX_ADDITIONAL_TIMEZONES}
-            inputsEnabled={inputsEnabled}
-          />
+            row={timezones}
+          >
+            <AdditionalTimezonesSelect
+              id="additionalTimezones"
+              label="Other Timezones"
+              value={timezones.value}
+              onChange={(value) => timezones.commit(value)}
+              maxTimezones={MAX_ADDITIONAL_TIMEZONES}
+              inputsEnabled={inputsEnabled}
+            />
+          </InlineRowField>
           <FormHelperText>
             Up to {MAX_ADDITIONAL_TIMEZONES} timezones shown next to the hours
             in the daily and weekly calendar, besides your own one.
           </FormHelperText>
-          <FieldError
-            actionResult={actionData}
-            fieldName="/additional_timezones"
-          />
         </FormControl>
       </StrataSection>
 

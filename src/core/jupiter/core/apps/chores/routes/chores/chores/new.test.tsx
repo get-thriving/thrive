@@ -81,6 +81,55 @@ describe("the new chore page", () => {
 });
 
 describe("the new chore page, shown", () => {
+  function showWithPosts() {
+    const posts = recordPosts();
+    const rendered = renderRoute(page, {
+      path: PATH,
+      loaderData: {
+        rootAspect: anAspect("1", "Life", null),
+        lifePlan: aLifePlan(),
+        allAspects: [anAspect("1", "Life", null)],
+        allChapters: [],
+        allGoals: [],
+        allMilestones: [],
+        allStacks: [],
+        timePlan: null,
+      },
+      action: posts.action,
+    });
+    return { ...rendered, posts };
+  }
+
+  it("makes it and starts the next one on ↵, from the name, which has the focus", async () => {
+    const { user, posts } = showWithPosts();
+
+    const name = await screen.findByLabelText("Name");
+    expect(name).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Weekly" }));
+    await user.type(name, "Stretch{Enter}");
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({
+        intent: "create-and-another",
+        name: "Stretch",
+        period: "weekly",
+        eisen: "regular",
+      });
+    expect(posts.all).toHaveLength(1);
+  });
+
+  it("makes it and opens it on ⌘↵", async () => {
+    const { user, posts } = showWithPosts();
+
+    await user.type(await screen.findByLabelText("Name"), "Stretch");
+    await user.keyboard("{Control>}{Enter}{/Control}");
+
+    await expect
+      .poll(() => posts.last())
+      .toMatchObject({ intent: "create", name: "Stretch" });
+  });
+
   it("posts the chore to make", async () => {
     const posts = recordPosts();
     const { user } = renderRoute(page, {

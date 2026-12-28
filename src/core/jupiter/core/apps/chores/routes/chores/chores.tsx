@@ -83,6 +83,7 @@ import { TagTag } from "#/core/common/sub/tags/component/tag-tag";
 import { ContactTag } from "#/core/common/sub/contacts/component/contact-tag";
 import { LocationTag } from "#/core/common/sub/locations/component/location-tag";
 import { ChoreStackTag } from "#/core/apps/chores/component/chore-stack-tag";
+import { SyncChip } from "#/core/common/component/sync-chip";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { basicShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
@@ -524,6 +525,7 @@ function ChoreRow(props: ChoreRowProps) {
           ) &&
           entry.goal && <GoalTag goal={entry.goal as Goal} />}
         <IsSuspendedTag isSuspended={chore.suspended} />
+        <SyncChip kind="chore" entity={chore} />
         {props.showPeriodTag && <PeriodTag period={chore.gen_params.period} />}
         {props.showStackTag !== false && entry.stack && (
           <ChoreStackTag choreStack={entry.stack} />

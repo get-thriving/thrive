@@ -1,6 +1,6 @@
 import type { Tag } from "@jupiter/webapi-client";
 import { NamedEntityTag } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, OutlinedInput, Stack } from "@mui/material";
+import { Box, FormControl, Stack } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -16,10 +16,17 @@ import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 import { useContext } from "react";
 
+import { noErrorNoData } from "#/core/infra/action-result";
+import { InlineRowField } from "#/core/infra/component/inline-row";
+import {
+  InlineTextRow,
+  needsText,
+} from "#/core/infra/component/inline-text-row";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
 import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
 import { IconSelector } from "#/core/infra/component/icon-selector";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "#/core/infra/component/errors";
+import { GlobalError } from "#/core/infra/component/errors";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
 import { StrataSection } from "#/core/infra/component/strata-section";
@@ -45,12 +52,19 @@ const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// Each row of the inline editor (ADR 0029).
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("name"), name: z.string() }),
   z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-    icon: z.string().optional(),
+    row: z.literal("icon"),
+    icon: z
+      .string()
+      .transform((s) => (s === "" ? undefined : s))
+      .optional(),
   }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("create-note"),
   }),
@@ -100,26 +114,33 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as its list shows it.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.smartLists.smartListUpdate({
+        ref_id: id,
+        name:
+          row.row === "name"
+            ? { should_change: true, value: row.name }
+            : { should_change: false },
+        icon:
+          row.row === "icon"
+            ? { should_change: true, value: row.icon }
+            : { should_change: false },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.smartLists.smartListUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          icon: {
-            should_change: true,
-            value: form.icon,
-          },
-        });
-
-        return redirect(`/app/workspace/apps/smart-lists/${id}`);
-      }
-
       case "create-note": {
         await apiClient.notes.noteCreate({
           owner: noteStdOwner(NamedEntityTag.SMART_LIST, id),
@@ -165,6 +186,13 @@ export default function SmartListDetails() {
     navigation.state === "idle" &&
     !loaderData.smartList.archived &&
     accessStatusAllowsWriterOrAbove(loaderData.accessStatus);
+  const rowAction = `/app/workspace/apps/smart-lists/${loaderData.smartList.ref_id}/details`;
+  const icon = useInlineRow({
+    action: rowAction,
+    row: "icon",
+    saved: loaderData.smartList.icon ?? "",
+    toFields: (value: string) => ({ icon: value }),
+  });
 
   return (
     <EntityPanel
@@ -187,41 +215,23 @@ export default function SmartListDetails() {
         id="smart-list-properties-section"
         fixed
         title="Properties"
-        actions={
-          <SectionActions
-            id="smart-list-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                id: "smart-list-update",
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
       >
         <Stack
           direction={isBigScreen ? "row" : "column"}
           useFlexGap
           spacing={1}
         >
-          <FormControl fullWidth sx={{ flexGrow: 1 }}>
-            <InputLabel htmlFor="name-input" id="name">
-              Name
-            </InputLabel>
-            <OutlinedInput
-              id="name-input"
+          <Box sx={{ flexGrow: 1, minWidth: 0, width: "100%" }}>
+            <InlineTextRow
+              action={rowAction}
+              row="name"
+              field="name"
               label="Name"
-              name="name"
-              readOnly={!inputsEnabled}
-              disabled={!inputsEnabled}
-              defaultValue={loaderData.smartList.name}
+              saved={loaderData.smartList.name}
+              inputsEnabled={inputsEnabled}
+              validate={needsText("A smart list needs a name")}
             />
-            <FieldError actionResult={actionData} fieldName="/name" />
-          </FormControl>
+          </Box>
 
           <FormControl fullWidth sx={{ flexGrow: 1 }}>
             <TagsEditor
@@ -239,16 +249,13 @@ export default function SmartListDetails() {
           </FormControl>
         </Stack>
 
-        <FormControl fullWidth>
-          <InputLabel htmlFor="icon-input" id="icon">
-            Icon
-          </InputLabel>
+        <InlineRowField id="icon" label="Icon" row={icon}>
           <IconSelector
             readOnly={!inputsEnabled}
             defaultIcon={loaderData.smartList.icon}
+            onChange={(value) => icon.commit(value)}
           />
-          <FieldError actionResult={actionData} fieldName="/icon" />
-        </FormControl>
+        </InlineRowField>
       </StrataSection>
 
       <StrataSection

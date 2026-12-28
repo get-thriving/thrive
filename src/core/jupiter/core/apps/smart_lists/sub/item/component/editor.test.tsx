@@ -5,9 +5,10 @@ import { describe, expect, it } from "vitest";
 import { SmartListItemEditor } from "#/core/apps/smart_lists/sub/item/component/editor";
 import { aSmartListItem } from "#/core/apps/smart_lists/testing/smart-list-item";
 import { HOME } from "#/core/common/sub/locations/testing/location-routes";
-import { aFieldError } from "#/core/infra/action-result";
 import { renderWithProviders } from "#/core/testing/render";
-import { makeTopLevelInfo } from "#/core/testing/top-level-info";
+import { recordPosts } from "#/core/testing/route-page";
+
+const PATH = "/app/workspace/apps/smart-lists/2/6";
 
 const HEALTH = { ref_id: "9", name: "Health" } as Tag;
 const GRACE = { ref_id: "5", name: "Grace" } as Contact;
@@ -17,8 +18,10 @@ function input(name: string): HTMLInputElement {
 }
 
 function show(inputsEnabled: boolean) {
-  return renderWithProviders(
+  const posts = recordPosts();
+  const rendered = renderWithProviders(
     <SmartListItemEditor
+      action={PATH}
       item={aSmartListItem("6")}
       genericTags={[HEALTH]}
       contacts={[GRACE]}
@@ -26,18 +29,19 @@ function show(inputsEnabled: boolean) {
       allTags={[HEALTH]}
       allContacts={[GRACE]}
       inputsEnabled={inputsEnabled}
-      topLevelInfo={makeTopLevelInfo()}
-      actionResult={aFieldError("/url", "Not a link")}
     />,
+    { path: PATH, action: posts.action },
   );
+  return { ...rendered, posts };
 }
 
 describe("SmartListItemEditor", () => {
-  it("edits an item, whether it is done, and its link", async () => {
-    const { user } = show(true);
+  it("edits an item, whether it is done, and its link, a row at a time", async () => {
+    const { user, posts } = show(true);
 
-    expect(await screen.findByText("Not a link")).toBeTruthy();
-    expect(screen.getByLabelText("Name")).toHaveValue("Read Middlemarch");
+    expect(await screen.findByRole("textbox", { name: "Name" })).toHaveValue(
+      "Read Middlemarch",
+    );
     expect(input("url").value).toBe("https://books.example/middlemarch");
     expect(input("generic_tags_names").value).toBe("Health");
     expect(input("contacts_names").value).toBe("Grace");
@@ -45,17 +49,29 @@ describe("SmartListItemEditor", () => {
     expect(done).not.toBeChecked();
     await user.click(done);
     expect(done).toBeChecked();
-    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    await expect
+      .poll(() => posts.last())
+      .toEqual({ intent: "row", row: "is-done", isDone: "true" });
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+
+    const url = screen.getByRole("textbox", { name: "Url [Optional]" });
+    await user.clear(url);
+    await user.type(url, "https://books.example/m{Enter}");
+    await expect
+      .poll(() => posts.last())
+      .toEqual({ intent: "row", row: "url", url: "https://books.example/m" });
   });
 
-  it("offers no save, and changes nothing, when inputs are off", async () => {
+  it("changes nothing when inputs are off", async () => {
     show(false);
 
     await screen.findByText("Properties");
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     // Disabled, so they don't look as if they could be typed in.
-    expect(screen.getByLabelText("Name")).toBeDisabled();
-    expect(screen.getByLabelText("Url [Optional]")).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Name" })).toBeDisabled();
+    expect(
+      screen.getByRole("textbox", { name: "Url [Optional]" }),
+    ).toBeDisabled();
     expect(screen.getByRole("switch", { name: "Is Done" })).toBeDisabled();
   });
 });

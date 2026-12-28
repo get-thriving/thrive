@@ -1,9 +1,9 @@
 import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { makeApiError } from "#/core/testing/api-error";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
-import { loaderArgs } from "#/core/testing/route-args";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import {
@@ -64,35 +64,57 @@ describe("the goal page's action", () => {
     } as never);
   });
 
-  it("moves the goal to another aspect and makes it a top goal", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "update", name: "Run", aspect: "4" },
-      calls: "lifePlan.goalUpdate",
-      with: {
-        ref_id: "5",
+  it.each([
+    [
+      { row: "name", name: "Run" },
+      {
         name: { should_change: true, value: "Run" },
+        aspect_ref_id: { should_change: false },
+        parent_goal_ref_id: { should_change: false },
+      },
+    ],
+    [
+      { row: "placement", aspect: "4", parentGoal: "" },
+      {
+        name: { should_change: false },
         aspect_ref_id: { should_change: true, value: "4" },
         parent_goal_ref_id: { should_change: true, value: null },
       },
-      to: PATH,
+    ],
+    [
+      { row: "placement", aspect: "2", parentGoal: "3" },
+      {
+        name: { should_change: false },
+        aspect_ref_id: { should_change: true, value: "2" },
+        parent_goal_ref_id: { should_change: true, value: "3" },
+      },
+    ],
+  ])("saves the row %o alone, and stays", async (row, changes) => {
+    apiClient.lifePlan.goalUpdate.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", ...row }, PARAMS),
+    );
+
+    expect(apiClient.lifePlan.goalUpdate).toHaveBeenCalledWith({
+      ref_id: "5",
+      ...changes,
     });
+    expect(result).toEqual({ theType: "no-error-no-data" });
   });
 
-  it("changes neither when they are the same", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "update", name: "Run", aspect: "2", parent_goal: "3" },
-      calls: "lifePlan.goalUpdate",
-      with: expect.objectContaining({
-        aspect_ref_id: { should_change: false, value: "2" },
-        parent_goal_ref_id: { should_change: false, value: "3" },
-      }),
-      to: PATH,
-    });
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.lifePlan.goalUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("name", "Too long")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "name", name: "x" }, PARAMS),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
+
   it("adds a note and stays on the Goal", async () => {
     await expectPost(page.action, {
       path: PATH,
@@ -152,23 +174,49 @@ describe("the goal page, shown", () => {
     return { ...rendered, posts };
   }
 
-  it("saves what it shows", async () => {
+  it("saves its name as a row, with no Save", async () => {
     const { user, posts } = show();
 
-    const name = await screen.findByLabelText("Name");
+    const name = await screen.findByRole("textbox", { name: "Name" });
     expect(name).toHaveValue("Health stuff");
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     await user.clear(name);
-    await user.type(name, "Fresh");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.type(name, "Fresh{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update",
-        name: "Fresh",
-        aspect: "2",
-        parent_goal: "g",
-        tags: "Focus",
+      .toEqual({ intent: "row", row: "name", name: "Fresh" });
+  });
+
+  it("holds an empty name", async () => {
+    const { user, posts } = show();
+
+    await user.clear(await screen.findByRole("textbox", { name: "Name" }));
+    await user.keyboard("{Enter}");
+
+    await expect
+      .poll(() =>
+        document
+          .querySelector("[data-inline-row='name']")
+          ?.getAttribute("data-inline-state"),
+      )
+      .toBe("held");
+    expect(posts.all).toHaveLength(0);
+  });
+
+  it("moves it to another aspect, as its row", async () => {
+    const { user, posts } = show();
+
+    await user.click(await screen.findByRole("combobox", { name: "Aspect" }));
+    await user.click(await screen.findByRole("option", { name: /Work/u }));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({
+        intent: "row",
+        row: "placement",
+        aspect: "3",
+        parentGoal: "",
       });
   });
 
@@ -196,7 +244,7 @@ describe("the goal page, shown", () => {
   it("does not change an archived goal", async () => {
     show({ archived: true });
 
-    expect(await screen.findByLabelText("Name")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   itExplainsLoadErrors(page, {

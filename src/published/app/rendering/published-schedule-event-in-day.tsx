@@ -42,6 +42,7 @@ export function PublishedScheduleEventInDayView({
   return (
     <>
       <ScheduleEventInDayEditor
+        action=""
         scheduleEventInDay={scheduleEventInDay}
         timeEventInDayBlock={timeEventInDayBlock}
         allScheduleStreams={[scheduleStream]}

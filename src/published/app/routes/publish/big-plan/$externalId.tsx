@@ -6,7 +6,7 @@ import { z } from "zod";
 import { parseParams, parseQuery } from "zodix";
 import { sortInboxTasksNaturally } from "#/core/common/sub/inbox_tasks/root";
 import { InboxTaskStack } from "#/core/common/sub/inbox_tasks/component/stack";
-import { BigPlanPropertiesEditor } from "@jupiter/core/apps/big_plans/component/properties-editor";
+import { BigPlanInlineEditor } from "@jupiter/core/apps/big_plans/component/inline-editor";
 import { BigPlanMilestoneStack } from "@jupiter/core/apps/big_plans/sub/milestones/component/stack";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
@@ -126,14 +126,16 @@ export default function PublishedBigPlan() {
       entityNotEditable={true}
       disabled={true}
     >
-      <BigPlanPropertiesEditor
-        title="Properties"
+      <BigPlanInlineEditor
+        // Read only: nothing posts its rows.
+        action=""
         topLevelInfo={topLevelInfo}
         lifePlan={null}
         allAspects={allAspects}
         allChapters={allChapters}
         allGoals={allGoals}
         allMilestones={[]}
+        allBigPlans={[]}
         allTags={loaderData.tags}
         tags={loaderData.tags}
         allContacts={loaderData.contacts}

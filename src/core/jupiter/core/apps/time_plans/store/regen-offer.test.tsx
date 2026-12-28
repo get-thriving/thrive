@@ -5,17 +5,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   REGEN_CHORE_ACTION,
   REGEN_HABIT_ACTION,
-} from "#/core/apps/time_plans/store/regen";
-import { useRegen } from "#/core/apps/time_plans/store/regen-offer";
+  useRegen,
+} from "#/core/apps/time_plans/store/regen-offer";
 import { renderWithProviders } from "#/core/testing/render";
 
 function Offer() {
-  const { regen, offerRegen } = useRegen();
+  const { regen } = useRegen();
   return (
     <>
-      <button onClick={() => offerRegen("habit", "5", "Meditate")}>
-        Offer
-      </button>
+      <button onClick={() => void regen("habit", "5")}>Regen habit</button>
       <button onClick={() => void regen("chore", "6")}>Regen</button>
     </>
   );
@@ -46,17 +44,11 @@ describe("useRegen", () => {
     vi.unstubAllGlobals();
   });
 
-  it("offers to regenerate a habit's tasks once it was saved, and does on a click", async () => {
+  it("regenerates a habit's tasks", async () => {
     const fetchMock = answerWith({ theType: "no-error-no-data" });
     const { user } = show();
 
-    await user.click(screen.getByRole("button", { name: "Offer" }));
-    expect(
-      await screen.findByText(
-        `The habit "Meditate" was saved. Its current tasks keep the old settings until they're regenerated.`,
-      ),
-    ).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Regenerate" }));
+    await user.click(screen.getByRole("button", { name: "Regen habit" }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const [action, init] = fetchMock.mock.calls[0];

@@ -47,13 +47,16 @@ from jupiter_webapi_client.models.workspace_feature import WorkspaceFeature
 from jupiter_webapi_client.models.workspace_set_feature_args import (
     WorkspaceSetFeatureArgs,
 )
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 from itests.helpers import (
     click_entity_archive,
+    edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
     get_parsed_from_response,
+    open_column_menu,
     open_leaf_publish_panel,
+    wait_for_hydration,
 )
 from itests.webui.entities.conftest import AnotherUserAndWorkspace
 
@@ -190,7 +193,7 @@ def test_webui_chore_publish_and_view_public(page: Page, create_chore) -> None:
     expect(page.locator('input[name="name"]')).to_have_value("Published Chore")
 
 
-def test_webui_chore_action_that_redirects_keeps_the_layout(
+def test_webui_chore_action_that_stays_keeps_the_layout(
     page: Page, create_chore
 ) -> None:
     chore = create_chore("Layout Chore")
@@ -198,14 +201,66 @@ def test_webui_chore_action_that_redirects_keeps_the_layout(
         f"/app/workspace/apps/chores/chores/{chore.ref_id}"
         "?chore%5Bcollapsed%5D=chore-note-section"
     )
-    page.wait_for_selector("#leaf-panel")
-
-    # An action that ends in a redirect to the same page hands back the
-    # collapsed sections it was posted with, so the page looks as it did.
-    open_leaf_publish_panel(page, "Chore-publish")
-    page.locator("button[id='Chore-publish-create']").click()
-    page.wait_for_url(re.compile(r"chore%5Bcollapsed%5D=chore-note-section"))
+    wait_for_hydration(page)
     expect(page.locator("#chore-note-section-body")).to_have_attribute("hidden", "")
+
+    # Syncing its tasks does not leave the page, so the layout in its URL is
+    # left as it was.
+    page.get_by_role("button", name="Sync now", exact=True).click()
+    expect(page).to_have_url(re.compile(r"chore%5Bcollapsed%5D=chore-note-section"))
+    expect(page.locator("#chore-note-section-body")).to_have_attribute("hidden", "")
+
+
+def test_webui_chore_edit_waits_for_a_sync(page: Page, create_chore) -> None:
+    chore = create_chore("Sync Chore")
+    page.goto(f"/app/workspace/apps/chores/chores/{chore.ref_id}")
+    expect(page.locator("#chore-sync")).to_contain_text("in sync")
+
+    def rename(row: Locator) -> None:
+        row.locator('input[name="name"]').fill("Sync Chore Renamed")
+        row.locator('input[name="name"]').press("Enter")
+
+    # An edit its tasks copy waits for a sync (ADR 0029), and says what it
+    # would change, on the page.
+    edit_inline_row_and_wait_for_save(page, "name", rename)
+    sync = page.locator("#chore-sync")
+    expect(sync).to_contain_text("waiting since")
+    expect(page.locator("[data-sync-change='Name']")).to_have_text(
+        "Name: Sync Chore → Sync Chore Renamed"
+    )
+    # The properties are the first section, so the column's header is theirs,
+    # and says it beside the period.
+    not_synced = page.locator("#leaf-panel").get_by_text("Weekly · not synced")
+    expect(not_synced).to_be_visible()
+
+    page.get_by_role("button", name="Sync now", exact=True).click()
+    expect(sync).to_contain_text("in sync")
+    expect(not_synced).to_have_count(0)
+
+
+def test_webui_chore_put_back_undoes_the_edit(page: Page, create_chore) -> None:
+    chore = create_chore("Put Back Chore")
+    page.goto(f"/app/workspace/apps/chores/chores/{chore.ref_id}")
+
+    def rename(row: Locator) -> None:
+        row.locator('input[name="name"]').fill("Put Back Chore Renamed")
+        row.locator('input[name="name"]').press("Enter")
+
+    edit_inline_row_and_wait_for_save(page, "name", rename)
+    expect(page.locator("#chore-sync")).to_contain_text("waiting since")
+
+    # Back as its tasks have it, and so in sync with nothing to make.
+    # A narrow header folds it into the column's menu.
+    put_back = page.locator("#chore-sync").get_by_role(
+        "button", name="Put back", exact=True
+    )
+    if put_back.is_visible():
+        put_back.click()
+    else:
+        open_column_menu(page, "leaf-panel-controls")
+        page.get_by_role("menuitem", name="Put back").click()
+    expect(page.locator("#chore-sync")).to_contain_text("in sync")
+    expect(page.locator('input[name="name"]')).to_have_value("Put Back Chore")
 
 
 @pytest.fixture()
@@ -301,7 +356,7 @@ def test_webui_chore_acl_reader_can_read_but_not_update_or_archive(
 
     expect(page.locator('input[name="name"]')).to_have_value("Reader ACL Chore")
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='chore-update']")).to_be_disabled()
+    expect(page.locator("button[id='chore-sync-now']")).to_be_disabled()
     expect_entity_archive_disabled(page, "leaf")
 
 
@@ -320,10 +375,12 @@ def test_webui_chore_acl_writer_can_read_and_update(
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Writer Update Chore")
 
-    page.locator('input[name="name"]').fill("Writer Updated Chore")
-    page.locator("button[id='chore-update']").click()
+    def rename(row: Locator) -> None:
+        row.locator('input[name="name"]').fill("Writer Updated Chore")
+        row.locator('input[name="name"]').press("Enter")
 
-    page.wait_for_url("/app/workspace/apps/chores/chores")
+    # There is no Save: the row saves as it changes, and the page stays.
+    edit_inline_row_and_wait_for_save(page, "name", rename)
     page.goto(f"/app/workspace/apps/chores/chores/{chore.ref_id}")
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Writer Updated Chore")
@@ -351,7 +408,7 @@ def test_webui_chore_acl_writer_can_read_and_archive(
     page.wait_for_selector("#leaf-panel")
 
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='chore-update']")).to_be_disabled()
+    expect(page.locator("button[id='chore-sync-now']")).to_be_disabled()
 
 
 def test_webui_chore_acl_z_denied_without_grant(
@@ -556,7 +613,8 @@ def test_webui_chore_stack_acl_reader_can_read_but_not_update(
 
     expect(page.locator('input[name="name"]')).to_have_value("Reader ACL Stack")
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='chore-stack-update']")).to_be_disabled()
+    # No Save: each row of the inline editor is off for a reader (ADR 0029).
+    expect(page.locator("[data-inline-row='members'] input").first).to_be_disabled()
     expect_entity_archive_disabled(page, "leaf")
 
 
@@ -575,10 +633,12 @@ def test_webui_chore_stack_acl_writer_can_read_and_update(
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Writer Update Stack")
 
-    page.locator('input[name="name"]').fill("Writer Updated Stack")
-    page.locator("button[id='chore-stack-update']").click()
+    def rename(row: Locator) -> None:
+        row.locator('input[name="name"]').fill("Writer Updated Stack")
+        row.locator('input[name="name"]').press("Enter")
 
-    page.wait_for_url("/app/workspace/apps/chores/stacks")
+    # There is no Save: the row saves as it changes, and the page stays.
+    edit_inline_row_and_wait_for_save(page, "name", rename)
     page.goto(f"/app/workspace/apps/chores/stacks/{stack.ref_id}")
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Writer Updated Stack")

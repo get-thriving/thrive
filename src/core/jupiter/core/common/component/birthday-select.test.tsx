@@ -65,4 +65,23 @@ describe("BirthdaySelect", () => {
 
     expect(hiddenValue(container)).toBe("30 Apr");
   });
+
+  it("tells of each day picked, as the box sends it", async () => {
+    const changes: string[] = [];
+    const { user } = renderWithProviders(
+      <BirthdaySelect
+        name="birthday"
+        initialValue={"31 Jan" as Birthday}
+        inputsEnabled
+        onChange={(birthday) => changes.push(birthday)}
+      />,
+    );
+
+    await user.click(screen.getByRole("combobox", { name: "Birthday Month" }));
+    await user.click(screen.getByRole("option", { name: "April" }));
+    await user.click(screen.getByRole("combobox", { name: "Birthday Day" }));
+    await user.click(screen.getByRole("option", { name: "N/A" }));
+
+    expect(changes).toEqual(["30 Apr", ""]);
+  });
 });

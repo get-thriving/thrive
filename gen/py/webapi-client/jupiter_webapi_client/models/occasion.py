@@ -10,6 +10,7 @@ from ..models.occasion_kind import OccasionKind
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.occasion_synced_state import OccasionSyncedState
     from ..models.scheduling_params import SchedulingParams
 
 
@@ -31,8 +32,13 @@ class Occasion:
         kind (OccasionKind): The kind of an occasion.
         date (str): The birthday of a person.
         scheduling_params (SchedulingParams): Parameters for scheduling the work an entity generates.
+        synced (OccasionSyncedState): The fields of an occasion that its tasks and blocks are made from.
+
+            Its name, kind and date, as last synced. Its scheduling params are not
+            copied onto them, so a change to them leaves the occasion in sync.
         archival_reason (None | str | Unset):
         archived_time (None | str | Unset):
+        sync_pending_since (None | str | Unset):
     """
 
     ref_id: str
@@ -45,8 +51,10 @@ class Occasion:
     kind: OccasionKind
     date: str
     scheduling_params: SchedulingParams
+    synced: OccasionSyncedState
     archival_reason: None | str | Unset = UNSET
     archived_time: None | str | Unset = UNSET
+    sync_pending_since: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -70,6 +78,8 @@ class Occasion:
 
         scheduling_params = self.scheduling_params.to_dict()
 
+        synced = self.synced.to_dict()
+
         archival_reason: None | str | Unset
         if isinstance(self.archival_reason, Unset):
             archival_reason = UNSET
@@ -81,6 +91,12 @@ class Occasion:
             archived_time = UNSET
         else:
             archived_time = self.archived_time
+
+        sync_pending_since: None | str | Unset
+        if isinstance(self.sync_pending_since, Unset):
+            sync_pending_since = UNSET
+        else:
+            sync_pending_since = self.sync_pending_since
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -96,17 +112,21 @@ class Occasion:
                 "kind": kind,
                 "date": date,
                 "scheduling_params": scheduling_params,
+                "synced": synced,
             }
         )
         if archival_reason is not UNSET:
             field_dict["archival_reason"] = archival_reason
         if archived_time is not UNSET:
             field_dict["archived_time"] = archived_time
+        if sync_pending_since is not UNSET:
+            field_dict["sync_pending_since"] = sync_pending_since
 
         return field_dict
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
+        from ..models.occasion_synced_state import OccasionSyncedState  # noqa: PLC0415
         from ..models.scheduling_params import SchedulingParams  # noqa: PLC0415
 
         d = dict(src_dict)
@@ -130,6 +150,8 @@ class Occasion:
 
         scheduling_params = SchedulingParams.from_dict(d.pop("scheduling_params"))
 
+        synced = OccasionSyncedState.from_dict(d.pop("synced"))
+
         def _parse_archival_reason(data: object) -> None | str | Unset:
             if data is None:
                 return data
@@ -148,6 +170,15 @@ class Occasion:
 
         archived_time = _parse_archived_time(d.pop("archived_time", UNSET))
 
+        def _parse_sync_pending_since(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        sync_pending_since = _parse_sync_pending_since(d.pop("sync_pending_since", UNSET))
+
         occasion = cls(
             ref_id=ref_id,
             version=version,
@@ -159,8 +190,10 @@ class Occasion:
             kind=kind,
             date=date,
             scheduling_params=scheduling_params,
+            synced=synced,
             archival_reason=archival_reason,
             archived_time=archived_time,
+            sync_pending_since=sync_pending_since,
         )
 
         occasion.additional_properties = d

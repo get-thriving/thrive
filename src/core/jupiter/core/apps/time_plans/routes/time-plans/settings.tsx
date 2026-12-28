@@ -1,7 +1,5 @@
 import {
   RecurringTaskPeriod,
-  Difficulty,
-  Eisen,
   WorkspaceFeature,
   TimePlanGenerationApproach,
 } from "@jupiter/webapi-client";
@@ -9,18 +7,16 @@ import { z } from "zod";
 import {
   ActionFunctionArgs,
   LoaderFunctionArgs,
-  redirect,
   ShouldRevalidateFunction,
   useActionData,
   useNavigation,
 } from "react-router";
-import { CheckboxAsString, parseForm } from "zodix";
-import { useContext, useEffect, useState } from "react";
+import { parseForm } from "zodix";
+import { useContext } from "react";
 import {
   Stack,
   FormControl,
   FormControlLabel,
-  FormLabel,
   InputLabel,
   OutlinedInput,
   Divider,
@@ -29,32 +25,35 @@ import {
 } from "@mui/material";
 
 import { periodName } from "#/core/common/recurring-task-period";
+import {
+  DEFAULT_DAYS_IN_ADVANCE,
+  TimePlanSettingsRowFormSchema,
+  daysInAdvanceProblem,
+  timePlanSettingsRowFields,
+  timePlanSettingsRowUpdateArgs,
+  timePlanSettingsValues,
+} from "#/core/apps/time_plans/settings-rows";
+import { noErrorNoData } from "#/core/infra/action-result";
+import { InlineRowField } from "#/core/infra/component/inline-row";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
+import { TimePlanGenerationApproachSelect } from "#/core/apps/time_plans/component/generation-approach-select";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
-import { FieldError, GlobalError } from "#/core/infra/component/errors";
+import { GlobalError } from "#/core/infra/component/errors";
 import { makeBranchErrorBoundary } from "#/core/infra/component/error-boundary";
 import { PeriodSelect } from "#/core/common/component/period-select";
 import { EisenhowerSelect } from "#/core/common/component/eisenhower-select";
 import { DifficultySelect } from "#/core/common/component/difficulty-select";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
-import { TimePlanGenerationApproachSelect } from "#/core/apps/time_plans/component/generation-approach-select";
 import { StrataSection } from "#/core/infra/component/strata-section";
 import {
   ActionSingle,
   SectionActions,
 } from "#/core/infra/component/section-actions";
 import { InboxTaskStack } from "#/core/common/sub/inbox_tasks/component/stack";
-import {
-  selectZod,
-  fixSelectOutputToEnumStrict,
-} from "#/core/common/select-form";
 import { handleActionApiError } from "#/core/infra/errors.server";
-import {
-  SchedulingParamsFormFields,
-  schedulingParamsUpdateArgs,
-} from "#/core/common/scheduling-params-form";
 import { SchedulingParamsBlock } from "#/core/common/component/scheduling-params-block";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
@@ -62,26 +61,12 @@ import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 
 const ParamsSchema = z.object({});
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
-  z.object({
-    intent: z.literal("update"),
-    periods: selectZod(z.nativeEnum(RecurringTaskPeriod)),
-    generationApproach: z.nativeEnum(TimePlanGenerationApproach),
-    generationInAdvanceDaysForDaily: z.coerce.number().optional(),
-    generationInAdvanceDaysForWeekly: z.coerce.number().optional(),
-    generationInAdvanceDaysForMonthly: z.coerce.number().optional(),
-    generationInAdvanceDaysForQuarterly: z.coerce.number().optional(),
-    generationInAdvanceDaysForYearly: z.coerce.number().optional(),
-    planningTaskEisen: z.nativeEnum(Eisen).optional(),
-    planningTaskDifficulty: z.nativeEnum(Difficulty).optional(),
-    includeAspectsInNote: CheckboxAsString,
-    includeGoalsInNote: CheckboxAsString,
-    ...SchedulingParamsFormFields,
-  }),
-  z.object({
-    intent: z.literal("regen"),
-  }),
-]);
+const SETTINGS = "/app/workspace/apps/time-plans/settings";
+
+// How long typing must stop for before what is typed is saved.
+const TYPING_SAVE_AFTER_MS = 600;
+
+const IntentSchema = z.object({ intent: z.enum(["row", "regen"]) });
 
 export const handle = {
   displayType: DisplayType.BRANCH,
@@ -95,90 +80,29 @@ export async function loader({ request }: LoaderFunctionArgs) {
     await apiClient.timePlans.timePlanLoadSettings({});
 
   return {
-    periods: timePlanSettingsResponse.periods,
-    generationApproach: timePlanSettingsResponse.generation_approach,
-    generationInAdvanceDays:
-      timePlanSettingsResponse.generation_in_advance_days,
-    planningTaskGenParams: timePlanSettingsResponse.planning_task_gen_params,
-    planningTaskSchedulingParams:
-      timePlanSettingsResponse.planning_task_scheduling_params,
-    includeAspectsInNote: timePlanSettingsResponse.include_aspects_in_note,
-    includeGoalsInNote: timePlanSettingsResponse.include_goals_in_note,
+    settings: timePlanSettingsResponse,
     planningTasks: timePlanSettingsResponse.planning_tasks,
   };
 }
 
 export async function action({ request }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
-  const form = await parseForm(request, UpdateFormSchema);
+  const { intent } = await parseForm(request.clone(), IntentSchema);
 
   try {
-    switch (form.intent) {
-      case "update": {
-        const generationInAdvanceDays: Record<string, number> = {};
-        if (form.generationInAdvanceDaysForDaily !== undefined) {
-          generationInAdvanceDays[RecurringTaskPeriod.DAILY] =
-            form.generationInAdvanceDaysForDaily;
-        }
-        if (form.generationInAdvanceDaysForWeekly !== undefined) {
-          generationInAdvanceDays[RecurringTaskPeriod.WEEKLY] =
-            form.generationInAdvanceDaysForWeekly;
-        }
-        if (form.generationInAdvanceDaysForMonthly !== undefined) {
-          generationInAdvanceDays[RecurringTaskPeriod.MONTHLY] =
-            form.generationInAdvanceDaysForMonthly;
-        }
-        if (form.generationInAdvanceDaysForQuarterly !== undefined) {
-          generationInAdvanceDays[RecurringTaskPeriod.QUARTERLY] =
-            form.generationInAdvanceDaysForQuarterly;
-        }
-        if (form.generationInAdvanceDaysForYearly !== undefined) {
-          generationInAdvanceDays[RecurringTaskPeriod.YEARLY] =
-            form.generationInAdvanceDaysForYearly;
-        }
-
-        await apiClient.timePlans.timePlanUpdateSettings({
-          periods: {
-            should_change: true,
-            value: fixSelectOutputToEnumStrict<RecurringTaskPeriod>(
-              form.periods,
-            ),
-          },
-          generation_approach: {
-            should_change: true,
-            value: form.generationApproach,
-          },
-          generation_in_advance_days: {
-            should_change: true,
-            value: generationInAdvanceDays,
-          },
-          planning_task_eisen: {
-            should_change: true,
-            value: form.planningTaskEisen,
-          },
-          planning_task_difficulty: {
-            should_change: true,
-            value: form.planningTaskDifficulty,
-          },
-          include_aspects_in_note: {
-            should_change: true,
-            value: form.includeAspectsInNote,
-          },
-          include_goals_in_note: {
-            should_change: true,
-            value: form.includeGoalsInNote,
-          },
-          ...schedulingParamsUpdateArgs(form),
-        });
-
-        return redirect(`/app/workspace/apps/time-plans/settings`);
-      }
-
-      case "regen": {
-        await apiClient.timePlans.timePlanRegen({});
-        return redirect(`/app/workspace/apps/time-plans/settings`);
-      }
+    if (intent === "regen") {
+      await apiClient.timePlans.timePlanRegen({});
+      return noErrorNoData();
     }
+
+    // A row (ADR 0029), through the settings' update, which makes the
+    // time plans and their tasks there and then.
+    const form = await parseForm(request, TimePlanSettingsRowFormSchema);
+    const current = await apiClient.timePlans.timePlanLoadSettings({});
+    await apiClient.timePlans.timePlanUpdateSettings(
+      timePlanSettingsRowUpdateArgs(current, form),
+    );
+    return noErrorNoData();
   } catch (error) {
     return handleActionApiError(error);
   }
@@ -196,20 +120,59 @@ export default function TimePlansSettings() {
 
   const topLevelInfo = useContext(TopLevelInfoContext);
 
-  const [periods, setPeriods] = useState<RecurringTaskPeriod[]>(
-    loaderData.periods,
-  );
-
-  const [approach, setApproach] = useState<TimePlanGenerationApproach>(
-    loaderData.generationApproach,
-  );
-
   const inputsEnabled = navigation.state === "idle";
+  const saved = timePlanSettingsValues(loaderData.settings);
 
-  useEffect(() => {
-    setPeriods(loaderData.periods);
-    setApproach(loaderData.generationApproach);
-  }, [loaderData]);
+  const fields = timePlanSettingsRowFields;
+  const periods = useInlineRow({
+    action: SETTINGS,
+    row: "periods",
+    saved: saved.periods,
+    toFields: fields.periods,
+  });
+  const approach = useInlineRow({
+    action: SETTINGS,
+    row: "approach",
+    saved: saved.approach,
+    toFields: fields.approach,
+  });
+  const aspects = useInlineRow({
+    action: SETTINGS,
+    row: "aspects",
+    saved: saved.aspects,
+    toFields: fields.aspects,
+  });
+  const goals = useInlineRow({
+    action: SETTINGS,
+    row: "goals",
+    saved: saved.goals,
+    toFields: fields.goals,
+  });
+  const eisen = useInlineRow({
+    action: SETTINGS,
+    row: "eisen",
+    saved: saved.eisen,
+    toFields: fields.eisen,
+  });
+  const difficulty = useInlineRow({
+    action: SETTINGS,
+    row: "difficulty",
+    saved: saved.difficulty,
+    toFields: fields.difficulty,
+  });
+  const calendar = useInlineRow({
+    action: SETTINGS,
+    row: "calendar",
+    saved: saved.calendar,
+    toFields: fields.calendar,
+  });
+  const daysInAdvance = useInlineRow({
+    action: SETTINGS,
+    row: "days-in-advance",
+    saved: saved.daysInAdvance,
+    toFields: fields.daysInAdvance,
+    validate: daysInAdvanceProblem,
+  });
 
   return (
     <EntityPanel
@@ -236,12 +199,6 @@ export default function TimePlansSettings() {
                 inputsEnabled={inputsEnabled}
                 actions={[
                   ActionSingle({
-                    id: "time-plans-settings-save",
-                    text: "Save",
-                    value: "update",
-                    highlight: true,
-                  }),
-                  ActionSingle({
                     id: "time-plans-settings-regen",
                     text: "Regen",
                     value: "regen",
@@ -251,37 +208,36 @@ export default function TimePlansSettings() {
             }
           >
             <Stack direction={isBigScreen ? "row" : "column"} spacing={1.25}>
-              <FormControl fullWidth>
-                <FormLabel id="periods">Periods You Want To Plan</FormLabel>
+              <InlineRowField
+                id="periods"
+                label="Periods You Want To Plan"
+                row={periods}
+              >
                 <PeriodSelect
                   labelId="periods"
                   label="Periods"
                   name="periods"
                   multiSelect
                   inputsEnabled={inputsEnabled}
-                  value={periods}
-                  onChange={(newPeriods) => {
-                    setPeriods(newPeriods as RecurringTaskPeriod[]);
-                  }}
+                  value={periods.value}
+                  onChange={(newPeriods) =>
+                    periods.commit(newPeriods as RecurringTaskPeriod[])
+                  }
                 />
-                <FieldError actionResult={actionData} fieldName="/periods" />
-              </FormControl>
+              </InlineRowField>
 
-              <FormControl fullWidth>
-                <FormLabel id="generationApproach">
-                  Generation Approach
-                </FormLabel>
+              <InlineRowField
+                id="approach"
+                label="Generation Approach"
+                row={approach}
+              >
                 <TimePlanGenerationApproachSelect
                   name="generationApproach"
                   inputsEnabled={inputsEnabled}
-                  value={approach}
-                  onChange={setApproach}
+                  value={approach.value}
+                  onChange={(value) => approach.commit(value)}
                 />
-                <FieldError
-                  actionResult={actionData}
-                  fieldName="/generation_approach"
-                />
-              </FormControl>
+              </InlineRowField>
             </Stack>
 
             {isWorkspaceFeatureAvailable(
@@ -297,46 +253,39 @@ export default function TimePlansSettings() {
                   direction={isBigScreen ? "row" : "column"}
                   spacing={1.25}
                 >
-                  <FormControl fullWidth>
+                  <InlineRowField id="aspects" label="Aspects" row={aspects}>
                     <FormControlLabel
                       control={
                         <Switch
                           name="includeAspectsInNote"
-                          readOnly={!inputsEnabled}
                           disabled={!inputsEnabled}
-                          defaultChecked={loaderData.includeAspectsInNote}
+                          checked={aspects.value}
+                          onChange={(_, checked) => aspects.commit(checked)}
                         />
                       }
                       label="Include Aspects Of The Life Plan (Monthly And Up)"
                     />
-                    <FieldError
-                      actionResult={actionData}
-                      fieldName="/include_aspects_in_note"
-                    />
-                  </FormControl>
+                  </InlineRowField>
 
-                  <FormControl fullWidth>
+                  <InlineRowField id="goals" label="Goals" row={goals}>
                     <FormControlLabel
                       control={
                         <Switch
                           name="includeGoalsInNote"
-                          readOnly={!inputsEnabled}
                           disabled={!inputsEnabled}
-                          defaultChecked={loaderData.includeGoalsInNote}
+                          checked={goals.value}
+                          onChange={(_, checked) => goals.commit(checked)}
                         />
                       }
                       label="Include Goals Of The Life Plan (Quarterly And Up)"
                     />
-                    <FieldError
-                      actionResult={actionData}
-                      fieldName="/include_goals_in_note"
-                    />
-                  </FormControl>
+                  </InlineRowField>
                 </Stack>
               </>
             )}
 
-            {approach === TimePlanGenerationApproach.BOTH_PLAN_AND_TASK && (
+            {approach.value ===
+              TimePlanGenerationApproach.BOTH_PLAN_AND_TASK && (
               <>
                 <Divider>
                   <Typography variant="h6">
@@ -348,53 +297,57 @@ export default function TimePlansSettings() {
                   direction={isBigScreen ? "row" : "column"}
                   spacing={1.25}
                 >
-                  <FormControl fullWidth sx={{ alignSelf: "flex-end" }}>
-                    <FormLabel id="planningTaskEisen">
-                      Planning Task Eisen
-                    </FormLabel>
+                  <InlineRowField
+                    id="eisen"
+                    label="Planning Task Eisen"
+                    row={eisen}
+                  >
                     <EisenhowerSelect
                       name="planningTaskEisen"
                       inputsEnabled={inputsEnabled}
-                      defaultValue={
-                        loaderData.planningTaskGenParams?.eisen ??
-                        Eisen.IMPORTANT
-                      }
+                      defaultValue={eisen.value}
+                      onChange={(value) => eisen.commit(value)}
                     />
-                    <FieldError
-                      actionResult={actionData}
-                      fieldName="/planning_task_eisen"
-                    />
-                  </FormControl>
+                  </InlineRowField>
 
-                  <FormControl fullWidth sx={{ alignSelf: "flex-end" }}>
-                    <FormLabel id="planningTaskDifficulty">
-                      Planning Task Difficulty
-                    </FormLabel>
+                  <InlineRowField
+                    id="difficulty"
+                    label="Planning Task Difficulty"
+                    row={difficulty}
+                  >
                     <DifficultySelect
                       name="planningTaskDifficulty"
                       inputsEnabled={inputsEnabled}
-                      defaultValue={
-                        loaderData.planningTaskGenParams?.difficulty ??
-                        Difficulty.EASY
-                      }
+                      defaultValue={difficulty.value}
+                      onChange={(value) => difficulty.commit(value)}
                     />
-                    <FieldError
-                      actionResult={actionData}
-                      fieldName="/planning_task_difficulty"
-                    />
-                  </FormControl>
+                  </InlineRowField>
                 </Stack>
 
-                <SchedulingParamsBlock
-                  inputsEnabled={inputsEnabled}
-                  schedulingParams={loaderData.planningTaskSchedulingParams}
-                  actionData={actionData}
-                />
+                {isWorkspaceFeatureAvailable(
+                  topLevelInfo.workspace,
+                  WorkspaceFeature.SCHEDULE,
+                ) && (
+                  <InlineRowField id="calendar" label="Calendar" row={calendar}>
+                    <SchedulingParamsBlock
+                      hideLabel
+                      inputsEnabled={inputsEnabled}
+                      schedulingParams={{
+                        schedulability: calendar.value.schedulability,
+                        event_duration_mins: calendar.value.eventDurationMins,
+                        event_count: calendar.value.eventCount,
+                      }}
+                      difficulty={difficulty.value}
+                      onChange={(value) =>
+                        calendar.commit(value, TYPING_SAVE_AFTER_MS)
+                      }
+                    />
+                  </InlineRowField>
+                )}
               </>
             )}
 
-            {(approach === TimePlanGenerationApproach.BOTH_PLAN_AND_TASK ||
-              approach === TimePlanGenerationApproach.ONLY_PLAN) && (
+            {approach.value !== TimePlanGenerationApproach.NONE && (
               <>
                 <Divider>
                   <Typography variant="h6">
@@ -402,37 +355,54 @@ export default function TimePlansSettings() {
                   </Typography>
                 </Divider>
 
-                <Stack
-                  direction={isBigScreen ? "row" : "column"}
-                  spacing={1.25}
+                <InlineRowField
+                  id="days-in-advance"
+                  label="Days In Advance"
+                  row={daysInAdvance}
                 >
-                  {Object.values(RecurringTaskPeriod).map((period) => {
-                    if (!periods.includes(period)) {
-                      return null;
-                    }
-                    const name = `generationInAdvanceDaysFor${period.charAt(0).toUpperCase() + period.slice(1)}`;
-                    return (
-                      <FormControl fullWidth key={period}>
-                        <InputLabel htmlFor={`${name}-input`} id={name}>
-                          For {periodName(period)}
-                        </InputLabel>
-                        <OutlinedInput
-                          id={`${name}-input`}
-                          name={name}
-                          label={`For ${periodName(period)}`}
-                          disabled={!inputsEnabled}
-                          defaultValue={
-                            loaderData.generationInAdvanceDays[period] ?? 1
-                          }
-                        />
-                        <FieldError
-                          actionResult={actionData}
-                          fieldName={`/generation_in_advance_days`}
-                        />
-                      </FormControl>
-                    );
-                  })}
-                </Stack>
+                  <Stack
+                    direction={isBigScreen ? "row" : "column"}
+                    spacing={1.25}
+                  >
+                    {Object.values(RecurringTaskPeriod)
+                      .filter((period) => periods.value.includes(period))
+                      .map((period) => (
+                        <FormControl fullWidth key={period}>
+                          <InputLabel htmlFor={`days-in-advance-${period}`}>
+                            For {periodName(period)}
+                          </InputLabel>
+                          <OutlinedInput
+                            id={`days-in-advance-${period}`}
+                            type="number"
+                            label={`For ${periodName(period)}`}
+                            disabled={!inputsEnabled}
+                            value={
+                              daysInAdvance.value[period] === null
+                                ? ""
+                                : (daysInAdvance.value[period] ??
+                                  DEFAULT_DAYS_IN_ADVANCE)
+                            }
+                            onChange={(e) => {
+                              const days =
+                                e.target.value === ""
+                                  ? null
+                                  : parseInt(e.target.value, 10);
+                              if (
+                                days !== null &&
+                                (Number.isNaN(days) || days < 0)
+                              ) {
+                                return;
+                              }
+                              daysInAdvance.commit(
+                                { ...daysInAdvance.value, [period]: days },
+                                TYPING_SAVE_AFTER_MS,
+                              );
+                            }}
+                          />
+                        </FormControl>
+                      ))}
+                  </Stack>
+                </InlineRowField>
               </>
             )}
           </StrataSection>

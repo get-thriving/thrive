@@ -10,8 +10,6 @@ import type {
 } from "@jupiter/webapi-client";
 import {
   NamedEntityTag,
-  Difficulty,
-  Eisen,
   InboxTaskStatus,
   WorkspaceFeature,
 } from "@jupiter/webapi-client";
@@ -23,7 +21,7 @@ import type {
 import { redirect, useActionData, useNavigation } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
-import { CheckboxAsString, parseForm, parseParams, parseQuery } from "zodix";
+import { parseForm, parseParams, parseQuery } from "zodix";
 
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import { useMarkInboxTask } from "#/core/common/sub/inbox_tasks/use-mark-inbox-task";
@@ -37,7 +35,19 @@ import {
   type InboxTaskParent,
 } from "#/core/common/sub/inbox_tasks/root";
 import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
-import { ChorePropertiesEditor } from "#/core/apps/chores/component/properties-editor";
+import { ChoreInlineEditor } from "#/core/apps/chores/component/inline-editor";
+import type { ChoreRow } from "#/core/apps/chores/inline-rows";
+import {
+  ChoreRowFormSchema,
+  SYNCED_CHORE_ROWS,
+  choreRowUpdateArgs,
+} from "#/core/apps/chores/inline-rows";
+import {
+  chorePutBackUpdateArgs,
+  choreSyncChanges,
+} from "#/core/apps/chores/sync-changes";
+import { SyncSection } from "#/core/common/component/sync-section";
+import { noErrorNoData, noErrorSomeData } from "#/core/infra/action-result";
 import { InboxTaskStack } from "#/core/common/sub/inbox_tasks/component/stack";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
 import { GlobalError } from "#/core/infra/component/errors";
@@ -58,10 +68,6 @@ import {
 } from "#/core/infra/errors.server";
 import { accessStatusAllowsWriterOrAbove } from "#/core/common/sub/access/access-level";
 import { TimePlanActivityList } from "#/core/apps/time_plans/sub/activity/component/list";
-import {
-  SchedulingParamsFormFields,
-  schedulingParamsUpdateArgs,
-} from "#/core/common/scheduling-params-form";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { basicShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
@@ -81,28 +87,10 @@ const QuerySchema = z.object({
 
 const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-    aspect: z.string().optional(),
-    chapter: z.string().optional(),
-    goal: z.string().optional(),
-    isKey: CheckboxAsString,
-    eisen: z.nativeEnum(Eisen),
-    difficulty: z.nativeEnum(Difficulty),
-    actionableFromDay: z.string().optional(),
-    actionableFromMonth: z.string().optional(),
-    dueAtDay: z.string().optional(),
-    dueAtMonth: z.string().optional(),
-    mustDo: CheckboxAsString,
-    suspended: CheckboxAsString,
-    skipRule: z.string().optional(),
-    startAtDate: z.string().optional(),
-    endAtDate: z.string().optional(),
-    stack: z.string().optional(),
-    ...SchedulingParamsFormFields,
+    intent: z.literal("gen"),
   }),
   z.object({
-    intent: z.literal("gen"),
+    intent: z.literal("put-back"),
   }),
   z.object({
     intent: z.literal("create-note"),
@@ -236,129 +224,45 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // One row of the inline editor (ADR 0029): only its fields change, the
+  // chore's tasks are left for a sync, and the page stays where it is.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, ChoreRowFormSchema);
+      const result = await apiClient.chores.choreUpdate(
+        choreRowUpdateArgs(id, row),
+      );
+      return noErrorSomeData({ updated_chore: result.updated_chore });
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.chores.choreUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          is_key: {
-            should_change: true,
-            value: form.isKey,
-          },
-          aspect_ref_id:
-            form.aspect !== undefined
-              ? { should_change: true, value: form.aspect }
-              : { should_change: false },
-          chapter_ref_id:
-            form.aspect !== undefined
-              ? {
-                  should_change: true,
-                  value:
-                    form.chapter !== undefined && form.chapter !== ""
-                      ? form.chapter
-                      : undefined,
-                }
-              : { should_change: false },
-          goal_ref_id:
-            form.aspect !== undefined
-              ? {
-                  should_change: true,
-                  value:
-                    form.goal !== undefined && form.goal !== ""
-                      ? form.goal
-                      : undefined,
-                }
-              : { should_change: false },
-          stack_ref_id: {
-            should_change: true,
-            value:
-              form.stack !== undefined && form.stack !== "" ? form.stack : null,
-          },
-          eisen: {
-            should_change: true,
-            value: form.eisen,
-          },
-          difficulty: {
-            should_change: true,
-            value: form.difficulty,
-          },
-          actionable_from_day: {
-            should_change: true,
-            value:
-              form.actionableFromDay === undefined ||
-              form.actionableFromDay === ""
-                ? undefined
-                : parseInt(form.actionableFromDay),
-          },
-          actionable_from_month: {
-            should_change: true,
-            value:
-              form.actionableFromMonth === undefined ||
-              form.actionableFromMonth === ""
-                ? undefined
-                : parseInt(form.actionableFromMonth),
-          },
-          due_at_day: {
-            should_change: true,
-            value:
-              form.dueAtDay === undefined || form.dueAtDay === ""
-                ? undefined
-                : parseInt(form.dueAtDay),
-          },
-          due_at_month: {
-            should_change: true,
-            value:
-              form.dueAtMonth === undefined || form.dueAtMonth === ""
-                ? undefined
-                : parseInt(form.dueAtMonth),
-          },
-          must_do: {
-            should_change: true,
-            value: form.mustDo,
-          },
-          suspended: {
-            should_change: true,
-            value: form.suspended,
-          },
-          skip_rule: {
-            should_change: true,
-            value:
-              form.skipRule === undefined || form.skipRule === ""
-                ? undefined
-                : form.skipRule,
-          },
-          start_at_date: {
-            should_change: true,
-            value:
-              form.startAtDate === undefined || form.startAtDate === ""
-                ? undefined
-                : form.startAtDate,
-          },
-          end_at_date: {
-            should_change: true,
-            value:
-              form.endAtDate === undefined || form.endAtDate === ""
-                ? undefined
-                : form.endAtDate,
-          },
-          ...schedulingParamsUpdateArgs(form),
-        });
-
-        return redirect(`/app/workspace/apps/chores/chores`);
-      }
-
       case "gen": {
         await apiClient.chores.choreRegen({
           ref_id: id,
         });
 
-        return redirect(`/app/workspace/apps/chores/chores/${id}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
+      }
+
+      case "put-back": {
+        // What the chore's tasks were made from: it is in sync once more.
+        const { chore } = await apiClient.chores.choreLoad({
+          ref_id: id,
+          allow_archived: false,
+        });
+        await apiClient.chores.choreUpdate(chorePutBackUpdateArgs(chore));
+
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
 
       case "create-note": {
@@ -367,7 +271,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
           content: [],
         });
 
-        return redirect(`/app/workspace/apps/chores/chores/${id}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
 
       case "archive": {
@@ -391,7 +296,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
           owner: form.publishOwner,
         });
 
-        return redirect(`/app/workspace/apps/chores/chores/${id}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
 
       case "activate-publish": {
@@ -399,7 +305,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
           ref_id: form.publishEntityRefId,
         });
 
-        return redirect(`/app/workspace/apps/chores/chores/${id}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
 
       case "to-draft-publish": {
@@ -407,7 +314,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
           ref_id: form.publishEntityRefId,
         });
 
-        return redirect(`/app/workspace/apps/chores/chores/${id}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
     }
   } catch (error) {
@@ -415,7 +323,18 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 }
 
-export const shouldRevalidate: ShouldRevalidateFunction = basicShouldRevalidate;
+// A row of the inline editor already shows what it saved. One the chore's
+// tasks don't copy is not loaded again after (ADR 0029). One they do is, so
+// the Sync section can say the chore is waiting to be synced.
+export const shouldRevalidate: ShouldRevalidateFunction = (args) => {
+  if (args.formData?.get("intent") === "row") {
+    const row = args.formData.get("row") as ChoreRow | null;
+    if (row === null || !SYNCED_CHORE_ROWS.has(row)) {
+      return false;
+    }
+  }
+  return basicShouldRevalidate(args);
+};
 
 export default function Chore() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
@@ -479,8 +398,8 @@ export default function Chore() {
       accessStatus={loaderData.accessStatus}
     >
       <GlobalError actionResult={actionData} />
-      <ChorePropertiesEditor
-        title="Properties"
+      <ChoreInlineEditor
+        action={`/app/workspace/apps/chores/chores/${loaderData.chore.ref_id}`}
         topLevelInfo={topLevelInfo}
         lifePlan={loaderData.lifePlan}
         allAspects={loaderData.allAspects ?? []}
@@ -499,7 +418,15 @@ export default function Chore() {
         aspect={loaderData.aspect}
         chapter={loaderData.chapter}
         goal={loaderData.goal}
-        actionData={actionData}
+      />
+
+      <SyncSection
+        kind="chore"
+        noun="chore"
+        topLevelInfo={topLevelInfo}
+        inputsEnabled={inputsEnabled}
+        pendingSince={loaderData.chore.sync_pending_since ?? null}
+        changes={choreSyncChanges(loaderData.chore)}
       />
 
       <StrataSection

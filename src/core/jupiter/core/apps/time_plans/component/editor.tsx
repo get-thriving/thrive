@@ -1,4 +1,5 @@
 import type {
+  ADate,
   Aspect,
   AspectSummary,
   Chapter,
@@ -7,11 +8,12 @@ import type {
   GoalSummary,
   LifePlan,
   MilestoneSummary,
+  RecurringTaskPeriod,
   Tag,
   TimePlan,
 } from "@jupiter/webapi-client";
 import { NamedEntityTag, WorkspaceFeature } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, OutlinedInput, Stack } from "@mui/material";
+import { FormControl, OutlinedInput, Stack } from "@mui/material";
 import { useMemo } from "react";
 
 import { aDateToDate } from "#/core/common/adate";
@@ -19,14 +21,10 @@ import { entityLinkStd } from "#/core/common/entity-link";
 import { PeriodSelect } from "#/core/common/component/period-select";
 import { TagsEditor } from "#/core/common/sub/tags/component/tags-editor";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
-import type { ActionResult } from "#/core/infra/action-result";
-import { FieldError } from "#/core/infra/component/errors";
-import {
-  ActionSingle,
-  SectionActions,
-} from "#/core/infra/component/section-actions";
+import { InlineRowField } from "#/core/infra/component/inline-row";
 import { StrataSection } from "#/core/infra/component/strata-section";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
 import type { TopLevelInfo } from "#/core/infra/top-level-context";
 import { ChapterMultiSelect } from "#/core/apps/life_plan/sub/chapters/components/multi-select";
 import { AspectMultiSelect } from "#/core/apps/life_plan/sub/aspects/component/multi-select";
@@ -39,6 +37,11 @@ import {
 } from "#/core/apps/life_plan/foreign-summaries";
 
 interface TimePlanEditorProps {
+  /**
+   * The page whose action takes the rows. A published time plan has none: it
+   * is shown with its inputs off, so it never saves.
+   */
+  action?: string;
   timePlan: TimePlan;
   tags: Array<Tag>;
   allTags: Array<Tag>;
@@ -53,16 +56,58 @@ interface TimePlanEditorProps {
   inputsEnabled: boolean;
   corePropertyEditable: boolean;
   topLevelInfo: TopLevelInfo;
-  actionResult?: ActionResult<unknown>;
 }
 
+const refIdsToField = (refIds: Array<string>) => refIds.join(",");
+
+/**
+ * A time plan's properties, edited in place (ADR 0029): its date, its period
+ * and each kind of life plan link are a row each, and save as they change. A
+ * generated time plan keeps its date and period.
+ */
 export function TimePlanEditor(props: TimePlanEditorProps) {
   const isBigScreen = useBigScreen();
   const { timePlan, tags, allTags, aspects, chapters, goals } = props;
   const timeConfigEditable = props.inputsEnabled && props.corePropertyEditable;
-  const changeTimeConfigIntent = props.corePropertyEditable
-    ? "change-time-config"
-    : "change-time-config-for-generated";
+  const action = props.action ?? "";
+
+  const rightNow = useInlineRow({
+    action,
+    row: "right-now",
+    saved: timePlan.right_now,
+    toFields: (value: ADate) => ({ rightNow: value }),
+    validate: (value: ADate) => (value ? null : "A time plan needs a date"),
+  });
+  const period = useInlineRow({
+    action,
+    row: "period",
+    saved: timePlan.period,
+    toFields: (value: RecurringTaskPeriod) => ({ period: value }),
+  });
+  const aspectLinks = useInlineRow({
+    action,
+    row: "aspects",
+    saved: aspects.map((p) => p.ref_id),
+    toFields: (value: Array<string>) => ({
+      aspectRefIds: refIdsToField(value),
+    }),
+  });
+  const chapterLinks = useInlineRow({
+    action,
+    row: "chapters",
+    saved: chapters.map((c) => c.ref_id),
+    toFields: (value: Array<string>) => ({
+      chapterRefIds: refIdsToField(value),
+    }),
+  });
+  const goalLinks = useInlineRow({
+    action,
+    row: "goals",
+    saved: goals.map((g) => g.ref_id),
+    toFields: (value: Array<string>) => ({
+      goalRefIds: refIdsToField(value),
+    }),
+  });
 
   // Shared time plans may reference life-plan entities from another workspace.
   // Include those for display, but keep associations read-only.
@@ -85,65 +130,39 @@ export function TimePlanEditor(props: TimePlanEditorProps) {
     props.inputsEnabled && lifePlanAssociationsInWorkspace;
 
   return (
-    <StrataSection
-      id="time-plan-properties-section"
-      fixed
-      title="Properties"
-      actions={
-        <SectionActions
-          id="time-plan-properties"
-          topLevelInfo={props.topLevelInfo}
-          inputsEnabled={props.inputsEnabled}
-          actions={[
-            ActionSingle({
-              id: "time-plan-change-time-config",
-              text: "Change Time Config",
-              value: changeTimeConfigIntent,
-              disabled: !props.inputsEnabled,
-              highlight: true,
-            }),
-          ]}
-        />
-      }
-    >
+    <StrataSection id="time-plan-properties-section" fixed title="Properties">
       <Stack
         direction={isBigScreen ? "row" : "column"}
         spacing={1.25}
         useFlexGap
       >
         <FormControl fullWidth={!isBigScreen}>
-          <InputLabel
-            htmlFor="rightNow-input"
-            id="rightNow"
-            shrink
-            margin="dense"
-          >
-            The Date
-          </InputLabel>
-          <OutlinedInput
-            id="rightNow-input"
-            type="date"
-            notched
-            label="The Date"
-            name="rightNow"
-            readOnly={!timeConfigEditable}
-            disabled={!timeConfigEditable}
-            defaultValue={timePlan.right_now}
-          />
-
-          <FieldError actionResult={props.actionResult} fieldName="/rightNow" />
+          <InlineRowField id="right-now" label="The Date" row={rightNow}>
+            <OutlinedInput
+              id="rightNow-input"
+              type="date"
+              name="rightNow"
+              fullWidth
+              inputProps={{ "aria-label": "The Date" }}
+              disabled={!timeConfigEditable}
+              value={rightNow.value}
+              onChange={(e) => rightNow.commit(e.target.value as ADate)}
+            />
+          </InlineRowField>
         </FormControl>
 
         <FormControl fullWidth={!isBigScreen}>
-          <PeriodSelect
-            labelId="period"
-            label="Period"
-            name="period"
-            inputsEnabled={timeConfigEditable}
-            defaultValue={timePlan.period}
-            compact
-          />
-          <FieldError actionResult={props.actionResult} fieldName="/period" />
+          <InlineRowField id="period" label="Period" row={period}>
+            <PeriodSelect
+              labelId="period"
+              label="Period"
+              name="period"
+              inputsEnabled={timeConfigEditable}
+              value={period.value}
+              onChange={(value) => period.commit(value as RecurringTaskPeriod)}
+              compact
+            />
+          </InlineRowField>
         </FormControl>
 
         <FormControl fullWidth={!isBigScreen} sx={{ minWidth: 0 }}>
@@ -167,61 +186,62 @@ export function TimePlanEditor(props: TimePlanEditorProps) {
                 fullWidth={!isBigScreen}
                 sx={{ width: isBigScreen ? "15%" : "100%" }}
               >
-                <AspectMultiSelect
-                  name="aspectRefIds"
-                  label="Aspect"
-                  inputsEnabled={lifePlanInputsEnabled}
-                  disabled={!lifePlanAssociationsInWorkspace}
-                  allAspects={allAspects}
-                  maxSelections={props.lifePlan.time_plan_max_life_plan_links}
-                  defaultValue={aspects.map((p) => p.ref_id)}
-                />
-                <FieldError
-                  actionResult={props.actionResult}
-                  fieldName="/aspectRefIds"
-                />
+                <InlineRowField id="aspects" label="Aspect" row={aspectLinks}>
+                  <AspectMultiSelect
+                    name="aspectRefIds"
+                    label="Aspect"
+                    inputsEnabled={lifePlanInputsEnabled}
+                    disabled={!lifePlanAssociationsInWorkspace}
+                    allAspects={allAspects}
+                    maxSelections={props.lifePlan.time_plan_max_life_plan_links}
+                    value={aspectLinks.value}
+                    onChange={(value) => aspectLinks.commit(value)}
+                  />
+                </InlineRowField>
               </FormControl>
 
               <FormControl
                 fullWidth={!isBigScreen}
                 sx={{ width: isBigScreen ? "15%" : "100%" }}
               >
-                <ChapterMultiSelect
-                  name="chapterRefIds"
+                <InlineRowField
+                  id="chapters"
                   label="Chapter"
-                  inputsEnabled={lifePlanInputsEnabled}
-                  disabled={!lifePlanAssociationsInWorkspace}
-                  allChapters={allChapters}
-                  maxSelections={props.lifePlan.time_plan_max_life_plan_links}
-                  defaultValue={chapters.map((c) => c.ref_id)}
-                  birthday={lifePlanBirthdayDate(props.lifePlan)}
-                  today={aDateToDate(props.topLevelInfo.today)}
-                  allMilestones={props.allMilestones ?? []}
-                  allAspects={allAspects}
-                />
-                <FieldError
-                  actionResult={props.actionResult}
-                  fieldName="/chapterRefIds"
-                />
+                  row={chapterLinks}
+                >
+                  <ChapterMultiSelect
+                    name="chapterRefIds"
+                    label="Chapter"
+                    inputsEnabled={lifePlanInputsEnabled}
+                    disabled={!lifePlanAssociationsInWorkspace}
+                    allChapters={allChapters}
+                    maxSelections={props.lifePlan.time_plan_max_life_plan_links}
+                    value={chapterLinks.value}
+                    onChange={(value) => chapterLinks.commit(value)}
+                    birthday={lifePlanBirthdayDate(props.lifePlan)}
+                    today={aDateToDate(props.topLevelInfo.today)}
+                    allMilestones={props.allMilestones ?? []}
+                    allAspects={allAspects}
+                  />
+                </InlineRowField>
               </FormControl>
 
               <FormControl
                 fullWidth={!isBigScreen}
                 sx={{ width: isBigScreen ? "15%" : "100%" }}
               >
-                <GoalMultiSelect
-                  name="goalRefIds"
-                  label="Goal"
-                  inputsEnabled={lifePlanInputsEnabled}
-                  disabled={!lifePlanAssociationsInWorkspace}
-                  allGoals={allGoals}
-                  maxSelections={props.lifePlan.time_plan_max_life_plan_links}
-                  defaultValue={goals.map((g) => g.ref_id)}
-                />
-                <FieldError
-                  actionResult={props.actionResult}
-                  fieldName="/goalRefIds"
-                />
+                <InlineRowField id="goals" label="Goal" row={goalLinks}>
+                  <GoalMultiSelect
+                    name="goalRefIds"
+                    label="Goal"
+                    inputsEnabled={lifePlanInputsEnabled}
+                    disabled={!lifePlanAssociationsInWorkspace}
+                    allGoals={allGoals}
+                    maxSelections={props.lifePlan.time_plan_max_life_plan_links}
+                    value={goalLinks.value}
+                    onChange={(value) => goalLinks.commit(value)}
+                  />
+                </InlineRowField>
               </FormControl>
             </>
           )}

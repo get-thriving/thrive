@@ -9,6 +9,7 @@ import type {
 import { NamedEntityTag } from "@jupiter/webapi-client";
 import { FormControl, InputLabel, OutlinedInput, Stack } from "@mui/material";
 import type { JSX } from "react";
+import { useEffect, useRef } from "react";
 
 import { entityLinkStd } from "#/core/common/entity-link";
 import { TimeEventBuffersEditor } from "#/core/common/sub/time_events/component/buffers-editor";
@@ -18,18 +19,63 @@ import { EntityLocationMapSection } from "#/core/common/sub/locations/component/
 import { LocationsEditor } from "#/core/common/sub/locations/component/locations-editor";
 import type { ActionResult } from "#/core/infra/action-result";
 import { FieldError } from "#/core/infra/component/errors";
+import { InlineRowField } from "#/core/infra/component/inline-row";
 import {
-  ActionMultipleSpread,
+  InlineTextRow,
+  needsText,
+} from "#/core/infra/component/inline-text-row";
+import {
   ActionSingle,
   SectionActions,
 } from "#/core/infra/component/section-actions";
 import { StrataSection } from "#/core/infra/component/strata-section";
 import { ScheduleStreamSelect } from "#/core/apps/schedule/component/select";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
 import type { TopLevelInfo } from "#/core/infra/top-level-context";
 import { DurationMinsSelect } from "#/core/common/component/duration-mins-select";
 
+/** How long a number box waits after the last change before it saves. */
+const TYPING_SAVE_AFTER_MS = 600;
+
+/** When an event starts, in the user's time zone: one row, as one time. */
+export interface InDayStartValue {
+  startDate: string;
+  startTimeInDay: string;
+}
+
+/** The buffers around an event, in minutes: none is null. */
+export interface InDayBuffersValue {
+  before: number | null;
+  after: number | null;
+}
+
+/** Why a start would be refused, before it is sent. */
+export function inDayStartProblem(value: InDayStartValue): string | null {
+  if (value.startDate === "" || value.startTimeInDay === "") {
+    return "An event needs a start date and time";
+  }
+  return null;
+}
+
+/** Why a duration would be refused, before it is sent. */
+export function inDayDurationProblem(value: number | null): string | null {
+  if (value === null) {
+    return "An event needs a duration";
+  }
+  if (value < 1) {
+    return "An event lasts at least a minute";
+  }
+  return null;
+}
+
+function bufferField(value: number | null): string {
+  return value === null ? "" : String(value);
+}
+
 interface ScheduleEventInDayEditorProps {
+  /** The page whose action takes the rows; none where it is only shown. */
+  action?: string;
   scheduleEventInDay: ScheduleEventInDay;
   timeEventInDayBlock: TimeEventInDayBlock;
   allScheduleStreams: Array<ScheduleStreamSummary>;
@@ -41,21 +87,29 @@ interface ScheduleEventInDayEditorProps {
   inputsEnabled: boolean;
   corePropertyEditable: boolean;
   topLevelInfo: TopLevelInfo;
+  /** What the WebAPI said of a change of stream. */
   actionResult?: ActionResult<unknown>;
   entityOwnerRefId?: string;
+  /** The start as saved, in the user's time zone. */
   startDate: string;
   startTimeInDay: string;
   durationMins: number;
   bufferBeforeMins: number | null;
   bufferAfterMins: number | null;
-  onStartDateChange?: (value: string) => void;
-  onStartTimeInDayChange?: (value: string) => void;
-  onDurationMinsChange?: (value: number) => void;
-  onBufferBeforeMinsChange?: (value: number | null) => void;
-  onBufferAfterMinsChange?: (value: number | null) => void;
+  /**
+   * A start the calendar asks for, when a slot of it is double clicked: the
+   * start row takes it, and saves. The one the editor opens with is not
+   * taken, as it may be left in the query from before.
+   */
+  calendarStart?: InDayStartValue | null;
   actions?: JSX.Element;
 }
 
+/**
+ * An in-day event's properties, edited in place (ADR 0029): a row a save,
+ * with no Save. Its start date and time are one row, as they are one time in
+ * the user's time zone. Moving it to another stream stays a command.
+ */
 export function ScheduleEventInDayEditor(props: ScheduleEventInDayEditorProps) {
   const isBigScreen = useBigScreen();
   const {
@@ -66,13 +120,62 @@ export function ScheduleEventInDayEditor(props: ScheduleEventInDayEditorProps) {
     allTags,
     allContacts,
     allScheduleStreams,
-    startDate,
-    startTimeInDay,
-    durationMins,
-    bufferBeforeMins,
-    bufferAfterMins,
   } = props;
+  const action = props.action ?? "";
   const editable = props.inputsEnabled && props.corePropertyEditable;
+  const timezone = props.topLevelInfo.user.timezone;
+
+  const start = useInlineRow({
+    action,
+    row: "start",
+    saved: {
+      startDate: props.startDate,
+      startTimeInDay: props.startTimeInDay,
+    } as InDayStartValue,
+    toFields: (value: InDayStartValue) => ({
+      startDate: value.startDate,
+      startTimeInDay: value.startTimeInDay,
+      userTimezone: timezone,
+    }),
+    validate: inDayStartProblem,
+  });
+  const duration = useInlineRow<number | null>({
+    action,
+    row: "duration",
+    saved: props.durationMins,
+    toFields: (value) => ({ durationMins: String(value) }),
+    validate: inDayDurationProblem,
+  });
+  const buffers = useInlineRow({
+    action,
+    row: "buffers",
+    saved: {
+      before: props.bufferBeforeMins,
+      after: props.bufferAfterMins,
+    } as InDayBuffersValue,
+    toFields: (value: InDayBuffersValue) => ({
+      bufferBeforeMins: bufferField(value.before),
+      bufferAfterMins: bufferField(value.after),
+    }),
+  });
+
+  // A slot double clicked on the calendar moves the event there.
+  const calendarKey = props.calendarStart
+    ? JSON.stringify({
+        startDate: props.calendarStart.startDate,
+        startTimeInDay: props.calendarStart.startTimeInDay,
+      })
+    : null;
+  const openedWith = useRef<string | null>(calendarKey);
+  const startRef = useRef(start);
+  startRef.current = start;
+  useEffect(() => {
+    if (calendarKey === null || calendarKey === openedWith.current) {
+      return;
+    }
+    openedWith.current = null;
+    startRef.current.commit(JSON.parse(calendarKey) as InDayStartValue);
+  }, [calendarKey]);
 
   const allScheduleStreamsByRefId = new Map(
     allScheduleStreams.map((st) => [st.ref_id, st]),
@@ -94,32 +197,17 @@ export function ScheduleEventInDayEditor(props: ScheduleEventInDayEditorProps) {
               topLevelInfo={props.topLevelInfo}
               inputsEnabled={props.inputsEnabled}
               actions={[
-                ActionMultipleSpread({
-                  actions: [
-                    ActionSingle({
-                      id: "schedule-event-in-day-update",
-                      text: "Save",
-                      value: "update",
-                      highlight: true,
-                      disabled: !props.corePropertyEditable,
-                    }),
-                    ActionSingle({
-                      text: "Change Stream",
-                      value: "change-schedule-stream",
-                      disabled: !props.corePropertyEditable,
-                    }),
-                  ],
+                ActionSingle({
+                  id: "schedule-event-in-day-change-stream",
+                  text: "Change Stream",
+                  value: "change-schedule-stream",
+                  disabled: !props.corePropertyEditable,
                 }),
               ]}
             />
           )
         }
       >
-        <input
-          type="hidden"
-          name="userTimezone"
-          value={props.topLevelInfo.user.timezone}
-        />
         <FormControl fullWidth>
           <InputLabel id="scheduleStreamRefId">Schedule Stream</InputLabel>
           {selectedScheduleStream ? (
@@ -145,20 +233,15 @@ export function ScheduleEventInDayEditor(props: ScheduleEventInDayEditorProps) {
           />
         </FormControl>
 
-        <FormControl fullWidth={!isBigScreen} sx={{ flexGrow: 1 }}>
-          <InputLabel htmlFor="name-input" id="name">
-            Name
-          </InputLabel>
-          <OutlinedInput
-            id="name-input"
-            label="Name"
-            name="name"
-            readOnly={!editable}
-            disabled={!editable}
-            defaultValue={scheduleEventInDay.name}
-          />
-          <FieldError actionResult={props.actionResult} fieldName="/name" />
-        </FormControl>
+        <InlineTextRow
+          action={action}
+          row="name"
+          field="name"
+          label="Name"
+          saved={scheduleEventInDay.name}
+          inputsEnabled={editable}
+          validate={needsText("An event needs a name")}
+        />
 
         <Stack
           direction={isBigScreen ? "row" : "column"}
@@ -212,86 +295,77 @@ export function ScheduleEventInDayEditor(props: ScheduleEventInDayEditorProps) {
           </FormControl>
         </Stack>
 
-        <Stack
-          direction="row"
-          useFlexGap
-          sx={{
-            gap: 2,
-          }}
-        >
-          <FormControl fullWidth>
-            <InputLabel
-              htmlFor="startDate-input"
-              id="startDate"
-              shrink
-              margin="dense"
-            >
-              Start Date
-            </InputLabel>
+        <InlineRowField id="start" label="Start" row={start}>
+          <Stack
+            direction="row"
+            useFlexGap
+            sx={{
+              gap: 2,
+            }}
+          >
             <OutlinedInput
               id="startDate-input"
               type="date"
-              notched
-              label="Start Date"
               name="startDate"
+              fullWidth
+              inputProps={{ "aria-label": "Start Date" }}
               readOnly={!editable}
               disabled={!editable}
-              value={startDate}
-              onChange={(e) => props.onStartDateChange?.(e.target.value)}
+              value={start.value.startDate}
+              onChange={(e) =>
+                start.commit({ ...start.value, startDate: e.target.value })
+              }
             />
 
-            <FieldError
-              actionResult={props.actionResult}
-              fieldName="/start_date"
-            />
-          </FormControl>
-
-          <FormControl fullWidth>
-            <InputLabel
-              htmlFor="startTimeInDay-input"
-              id="startTimeInDay"
-              shrink
-              margin="dense"
-            >
-              Start Time
-            </InputLabel>
             <OutlinedInput
               id="startTimeInDay-input"
               type="time"
-              label="Start Time"
               name="startTimeInDay"
+              fullWidth
+              inputProps={{ "aria-label": "Start Time" }}
               readOnly={!editable}
               disabled={!editable}
-              value={startTimeInDay}
-              onChange={(e) => props.onStartTimeInDayChange?.(e.target.value)}
+              value={start.value.startTimeInDay}
+              onChange={(e) =>
+                start.commit(
+                  { ...start.value, startTimeInDay: e.target.value },
+                  TYPING_SAVE_AFTER_MS,
+                )
+              }
             />
+          </Stack>
+        </InlineRowField>
 
-            <FieldError
-              actionResult={props.actionResult}
-              fieldName="/start_time_in_day"
+        <InlineRowField id="duration" label="Duration" row={duration}>
+          <DurationMinsSelect
+            name="durationMins"
+            inputsEnabled={editable}
+            value={duration.value}
+            onChange={(value) => duration.commit(value, TYPING_SAVE_AFTER_MS)}
+          />
+        </InlineRowField>
+
+        <InlineRowField id="buffers" label="Buffers" row={buffers}>
+          <Stack spacing={1}>
+            <TimeEventBuffersEditor
+              inputsEnabled={editable}
+              bufferBeforeMins={buffers.value.before}
+              bufferAfterMins={buffers.value.after}
+              onBufferBeforeMinsChange={(before) =>
+                buffers.commit(
+                  { ...buffers.value, before },
+                  TYPING_SAVE_AFTER_MS,
+                )
+              }
+              onBufferAfterMinsChange={(after) =>
+                buffers.commit(
+                  { ...buffers.value, after },
+                  TYPING_SAVE_AFTER_MS,
+                )
+              }
             />
-          </FormControl>
-        </Stack>
-
-        <DurationMinsSelect
-          name="durationMins"
-          inputsEnabled={editable}
-          value={durationMins}
-          onChange={(newDurationMins) =>
-            props.onDurationMinsChange?.(newDurationMins ?? 0)
-          }
-          actionData={props.actionResult}
-          fieldName="/duration_mins"
-        />
-
-        <TimeEventBuffersEditor
-          inputsEnabled={editable}
-          bufferBeforeMins={bufferBeforeMins}
-          bufferAfterMins={bufferAfterMins}
-          onBufferBeforeMinsChange={props.onBufferBeforeMinsChange}
-          onBufferAfterMinsChange={props.onBufferAfterMinsChange}
-          actionResult={props.actionResult}
-        />
+          </Stack>
+        </InlineRowField>
       </StrataSection>
       <EntityLocationMapSection location={location} />
     </>

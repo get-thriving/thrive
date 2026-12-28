@@ -1,11 +1,11 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Occasion, OccasionName } from "@jupiter/webapi-client";
-import { OccasionKind, Schedulability } from "@jupiter/webapi-client";
+import { OccasionKind } from "@jupiter/webapi-client";
 
-import { makeApiError } from "#/core/testing/api-error";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
-import { loaderArgs } from "#/core/testing/route-args";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { expectPost } from "#/core/testing/route-cases";
@@ -46,25 +46,77 @@ describe("the occasion page", () => {
     });
   });
 
-  it("saves the occasion and goes back to the person", async () => {
+  it("saves one row, changing only its fields, and stays", async () => {
     await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
-      form: {
-        intent: "update",
-        name: "Wedding",
-        kind: OccasionKind.ANNIVERSARY,
-        date: "2020-06-15",
-        schedulability: Schedulability.NOT_SCHEDULABLE,
-      },
+      form: { intent: "row", row: "date", date: "15 Jun" },
       calls: "prm.occasionUpdate",
       with: expect.objectContaining({
         ref_id: "o1",
-        name: { should_change: true, value: "Wedding" },
-        kind: { should_change: true, value: OccasionKind.ANNIVERSARY },
-        date: { should_change: true, value: "2020-06-15" },
+        date: { should_change: true, value: "15 Jun" },
+        name: { should_change: false },
+        kind: { should_change: false },
       }),
-      to: PERSON,
+      to: null,
+    });
+  });
+
+  it("changes its kind", async () => {
+    await expectPost(page.action, {
+      path: PATH,
+      params: PARAMS,
+      form: { intent: "row", row: "kind", kind: OccasionKind.ANNIVERSARY },
+      calls: "prm.occasionUpdate",
+      with: expect.objectContaining({
+        kind: { should_change: true, value: OccasionKind.ANNIVERSARY },
+      }),
+      to: null,
+    });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.prm.occasionUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("name", "Too long")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "name", name: "x" }, PARAMS),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
+  });
+
+  it("syncs through its person, and stays", async () => {
+    await expectPost(page.action, {
+      path: PATH,
+      params: PARAMS,
+      form: { intent: "gen" },
+      calls: "prm.personRegen",
+      with: { ref_id: "1" },
+      to: null,
+    });
+  });
+
+  it("puts the occasion back as its tasks have it", async () => {
+    apiClient.prm.occasionLoad.mockResolvedValue({
+      occasion: anOccasion("o1", "20 Jun", {
+        date: "1 Nov" as never,
+        sync_pending_since: "2026-06-02T09:00:00Z" as never,
+      }),
+    } as never);
+    apiClient.prm.occasionUpdate.mockResolvedValue({} as never);
+
+    await expectPost(page.action, {
+      path: PATH,
+      params: PARAMS,
+      form: { intent: "put-back" },
+      calls: "prm.occasionUpdate",
+      with: expect.objectContaining({
+        ref_id: "o1",
+        date: { should_change: true, value: "1 Nov" },
+      }),
+      to: null,
     });
   });
 
@@ -97,25 +149,39 @@ describe("the occasion page, shown", () => {
     return { ...rendered, posts };
   }
 
-  it("shows the occasion and saves it", async () => {
+  it("saves the name as its row alone, with no Save", async () => {
     const { user, posts } = show(
       anOccasion("o1", "20 Jun", { name: "Grace's birthday" as OccasionName }),
     );
 
-    expect(await screen.findByLabelText("Name")).toHaveValue(
-      "Grace's birthday",
-    );
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    expect(name).toHaveValue("Grace's birthday");
+    await user.clear(name);
+    await user.type(name, "Name day{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({ intent: "update", name: "Grace's birthday" });
+      .toEqual({ intent: "row", row: "name", name: "Name day" });
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it("says what a sync would change, once the occasion has moved on", async () => {
+    const moved = anOccasion("o1", "20 Jun", {
+      sync_pending_since: "2026-06-02T09:00:00Z" as never,
+    });
+    show({ ...moved, synced: { ...moved.synced, date: "1 Nov" as never } });
+
+    expect(await screen.findByText(/Birthday · not synced/u)).toBeTruthy();
+    expect(document.querySelector("#occasion-sync-now")).toBeTruthy();
+    // The row and the change list both name it.
+    expect(screen.getAllByText("Date")).toHaveLength(2);
+    expect(screen.getByText(/1 Nov/u)).toBeTruthy();
   });
 
   it("changes nothing of an archived occasion", async () => {
     show(anOccasion("o1", "20 Jun", { archived: true }));
 
-    expect(await screen.findByLabelText("Name")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   itExplainsLoadErrors(page, {
@@ -123,5 +189,33 @@ describe("the occasion page, shown", () => {
     pattern: PATTERN,
     notFound: "Could not find occasion #o1!",
     error: "There was an error loading occasion #o1! Please try again!",
+  });
+});
+
+describe("the occasion page's revalidation", () => {
+  const after = (form: Record<string, string>) => {
+    const formData = new FormData();
+    for (const [key, value] of Object.entries(form)) {
+      formData.set(key, value);
+    }
+    const url = new URL(PATH, "http://localhost");
+    return page.shouldRevalidate!({
+      currentUrl: url,
+      nextUrl: url,
+      currentParams: {},
+      nextParams: {},
+      formMethod: "POST",
+      formAction: PATH,
+      formData,
+      defaultShouldRevalidate: true,
+    } as never);
+  };
+
+  it("loads it again after a row its tasks copy, for the Sync section", () => {
+    expect(after({ intent: "row", row: "date" })).toBe(true);
+  });
+
+  it("does not after another row, as the row shows it", () => {
+    expect(after({ intent: "row", row: "calendar" })).toBe(false);
   });
 });

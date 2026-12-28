@@ -1,5 +1,6 @@
 """Tests for the habit entity."""
 
+import dataclasses
 from typing import Any
 
 import pytest
@@ -10,11 +11,15 @@ from jupiter.core.apps.habits.testing.builders import (
     new_habit,
     update_habit,
 )
+from jupiter.core.common.difficulty import Difficulty
+from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
+from jupiter.core.common.scheduling_params import build_scheduling_params
 from jupiter.core.testing.domain_context import make_domain_context
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
+from jupiter.framework.testing.fixed_time_provider import DEFAULT_TEST_TIME
 from jupiter.framework.update_action import UpdateAction
 
 # The tests' time is Monday 2026-06-15.
@@ -254,3 +259,99 @@ def test_the_update_action_for_nothing_changes_nothing() -> None:
     assert same.name == habit.name
     assert same.gen_params == habit.gen_params
     assert same.suspended == habit.suspended
+
+
+def test_a_new_habit_is_in_sync_with_its_first_tasks() -> None:
+    """They are made from what it is when it is created."""
+    habit = new_habit()
+
+    assert habit.sync_pending_since is None
+    assert not habit.is_sync_pending
+    assert habit.synced.same_values_as(habit.sync_values())
+    assert habit.synced.synced_time == DEFAULT_TEST_TIME
+
+
+def test_a_change_its_tasks_copy_leaves_it_pending_from_then() -> None:
+    """Its name, key, gen params and repeats are what its tasks are made from."""
+    habit = new_habit()
+
+    renamed = update_habit(habit, name=HabitName("Read two books"))
+    keyed = update_habit(habit, is_key=True)
+    urgent = update_habit(
+        habit,
+        gen_params=dataclasses.replace(habit.gen_params, eisen=Eisen.URGENT),
+    )
+
+    for changed in (renamed, keyed, urgent):
+        assert changed.sync_pending_since == DEFAULT_TEST_TIME
+    assert renamed.synced == habit.synced
+
+
+def test_it_stays_pending_from_the_first_change_until_it_is_back() -> None:
+    """A second change keeps the first time; undoing them all is in sync again."""
+    habit = new_habit()
+    later = make_domain_context(DEFAULT_TEST_TIME.add_minutes(5))
+
+    once = update_habit(habit, name=HabitName("Read two books"))
+    twice = once.update(
+        later,
+        **_only(is_key=UpdateAction.change_to(True)),
+    )
+    back = twice.update(
+        later,
+        **_only(
+            name=UpdateAction.change_to(HabitName("Read a book")),
+            is_key=UpdateAction.change_to(False),
+        ),
+    )
+
+    assert twice.sync_pending_since == DEFAULT_TEST_TIME
+    assert back.sync_pending_since is None
+
+
+def test_a_change_its_tasks_do_not_copy_leaves_it_in_sync() -> None:
+    """Its calendar and life plan are not on its tasks."""
+    habit = new_habit()
+
+    changed = update_habit(
+        habit,
+        aspect_ref_id=EntityId("7"),
+        scheduling_params=build_scheduling_params(None, 45, 2, Difficulty.EASY),
+    )
+
+    assert changed.sync_pending_since is None
+
+
+def test_marking_it_synced_takes_what_it_is_now() -> None:
+    """And it is no longer pending; marking it again changes nothing."""
+    habit = update_habit(new_habit(), name=HabitName("Read two books"))
+    later = make_domain_context(DEFAULT_TEST_TIME.add_minutes(5))
+
+    synced = habit.mark_synced(later)
+
+    assert synced.sync_pending_since is None
+    assert synced.synced.name == HabitName("Read two books")
+    assert synced.synced.synced_time == later.action_timestamp
+    assert synced.mark_synced(later) is synced
+
+
+def _only(**changes: UpdateAction[Any]) -> dict[str, UpdateAction[Any]]:
+    """Every argument of `Habit.update`, doing nothing but what is given."""
+    actions: dict[str, UpdateAction[Any]] = {
+        name: UpdateAction.do_nothing()
+        for name in (
+            "name",
+            "aspect_ref_id",
+            "chapter_ref_id",
+            "goal_ref_id",
+            "stack_ref_id",
+            "is_key",
+            "gen_params",
+            "scheduling_params",
+            "repeats_in_period_count",
+            "repeats_strategy",
+            "suspended",
+        )
+    }
+    actions.update(changes)
+    return actions

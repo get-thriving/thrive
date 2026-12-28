@@ -10,12 +10,12 @@ import { noErrorSomeData } from "#/core/infra/action-result";
 import { handleActionApiError } from "#/core/infra/errors.server";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 
-// Changes what a time plan activity asks for, and how much it's needed,
-// returning the updated activity for the time plan view to merge in.
+// Changes what a time plan activity asks for, or how much it's needed: the
+// activity view's rows post here, each with its one field (ADR 0029).
 const UpdateActivityFormSchema = z.object({
   refId: z.string(),
-  kind: z.nativeEnum(TimePlanActivityKind),
-  feasability: z.nativeEnum(TimePlanActivityFeasability),
+  kind: z.nativeEnum(TimePlanActivityKind).optional(),
+  feasability: z.nativeEnum(TimePlanActivityFeasability).optional(),
 });
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -25,14 +25,14 @@ export async function action({ request }: ActionFunctionArgs) {
   try {
     const result = await apiClient.timePlans.timePlanActivityUpdate({
       ref_id: form.refId,
-      kind: {
-        should_change: true,
-        value: form.kind,
-      },
-      feasability: {
-        should_change: true,
-        value: form.feasability,
-      },
+      kind:
+        form.kind === undefined
+          ? { should_change: false }
+          : { should_change: true, value: form.kind },
+      feasability:
+        form.feasability === undefined
+          ? { should_change: false }
+          : { should_change: true, value: form.feasability },
     });
 
     return noErrorSomeData({

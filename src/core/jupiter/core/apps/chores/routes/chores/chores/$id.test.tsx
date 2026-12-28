@@ -1,15 +1,11 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ADate } from "@jupiter/webapi-client";
-import {
-  Difficulty,
-  Eisen,
-  InboxTaskStatus,
-  WorkspaceFeature,
-} from "@jupiter/webapi-client";
+import { InboxTaskStatus, WorkspaceFeature } from "@jupiter/webapi-client";
 
 import { apiClient } from "#/core/testing/fake-api-client";
-import { loaderArgs } from "#/core/testing/route-args";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import {
@@ -19,6 +15,7 @@ import {
   withSummaries,
 } from "#/core/testing/route-cases";
 import { aChore, aChoreTask } from "#/core/apps/chores/testing/chore";
+import { chorePutBackUpdateArgs } from "#/core/apps/chores/sync-changes";
 import { aLifePlan, anAspect } from "#/core/apps/life_plan/testing/life-plan";
 import { anAccessStatus } from "#/core/common/sub/access/testing/access-status";
 import { aNote } from "#/core/common/sub/notes/testing/note";
@@ -50,13 +47,6 @@ function withChore(closed: WorkspaceFeature[], stack: unknown = null) {
     time_event_blocks: [],
   } as never);
 }
-
-const FIELDS = {
-  intent: "update",
-  name: "Sweep the porch",
-  eisen: Eisen.REGULAR,
-  difficulty: Difficulty.EASY,
-};
 
 describe("the chore page's loader", () => {
   it("loads the chore, the page of its tasks and its time plan activities", async () => {
@@ -106,58 +96,71 @@ describe("the chore page's loader", () => {
 });
 
 describe("the chore page's action", () => {
-  it("saves the chore, the blanks left unset", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { ...FIELDS, actionableFromDay: "", dueAtDay: "3", stack: "" },
-      calls: "chores.choreUpdate",
-      with: expect.objectContaining({
-        ref_id: "1",
-        name: { should_change: true, value: "Sweep the porch" },
-        aspect_ref_id: { should_change: false },
-        stack_ref_id: { should_change: true, value: null },
-        actionable_from_day: { should_change: true, value: undefined },
-        due_at_day: { should_change: true, value: 3 },
-        must_do: { should_change: true, value: false },
-        skip_rule: { should_change: true, value: undefined },
-        start_at_date: { should_change: true, value: undefined },
-      }),
-      to: CHORES,
+  it("saves one row, changing only its fields, and stays on the chore", async () => {
+    apiClient.chores.choreUpdate.mockResolvedValue({
+      updated_chore: { ref_id: "1" },
+    } as never);
+
+    const result = await page.action(
+      actionArgs(
+        PATH,
+        {
+          intent: "row",
+          row: "dates",
+          startAtDate: "2026-06-01",
+          endAtDate: "",
+        },
+        PARAMS,
+      ),
+    );
+
+    expect(apiClient.chores.choreUpdate.mock.lastCall![0]).toMatchObject({
+      ref_id: "1",
+      start_at_date: { should_change: true, value: "2026-06-01" },
+      end_at_date: { should_change: true, value: null },
+      name: { should_change: false },
+      must_do: { should_change: false },
+      eisen: { should_change: false },
+    });
+    expect(result).toEqual({
+      theType: "no-error-some-data",
+      data: { updated_chore: { ref_id: "1" } },
     });
   });
 
-  it("files the chore under its aspect and stack, with its dates", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: {
-        ...FIELDS,
-        aspect: "2",
-        goal: "10",
-        stack: "s1",
-        skipRule: "even",
-        startAtDate: "2026-06-01",
-        endAtDate: "2026-12-31",
-        suspended: "on",
-      },
-      calls: "chores.choreUpdate",
-      with: expect.objectContaining({
-        aspect_ref_id: { should_change: true, value: "2" },
-        chapter_ref_id: { should_change: true, value: undefined },
-        goal_ref_id: { should_change: true, value: "10" },
-        stack_ref_id: { should_change: true, value: "s1" },
-        skip_rule: { should_change: true, value: "even" },
-        start_at_date: { should_change: true, value: "2026-06-01" },
-        end_at_date: { should_change: true, value: "2026-12-31" },
-        suspended: { should_change: true, value: true },
-      }),
-      to: CHORES,
+  it("puts the chore back as its tasks have it, and stays on it", async () => {
+    const chore = aChore("1", "Sweep");
+    apiClient.chores.choreLoad.mockResolvedValue({ chore } as never);
+    apiClient.chores.choreUpdate.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "put-back" }, PARAMS),
+    );
+
+    expect(apiClient.chores.choreLoad).toHaveBeenCalledWith({
+      ref_id: "1",
+      allow_archived: false,
     });
+    expect(apiClient.chores.choreUpdate).toHaveBeenCalledWith(
+      chorePutBackUpdateArgs(chore),
+    );
+    expect(result).toMatchObject({ theType: "no-error-no-data" });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.chores.choreUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("name", "Too long")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "name", name: "x" }, PARAMS),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it.each([
-    ["gen", "choreRegen", PATH],
+    ["gen", "choreRegen", null],
     ["archive", "choreArchive", CHORES],
     ["remove", "choreRemove", CHORES],
   ])("does %s", async (intent, method, to) => {
@@ -178,12 +181,52 @@ describe("the chore page's action", () => {
       form: { intent: "create-note" },
       calls: "notes.noteCreate",
       with: { owner: "Chore:std:1", content: [] },
-      to: PATH,
+      to: null,
     });
   });
 
-  it.each(publishPosts(PATH, PARAMS))("does %s", async (_, post) => {
-    await expectPost(page.action, post);
+  it.each(publishPosts(PATH, PARAMS, null))(
+    "does %s and stays where it is",
+    async (_, post) => {
+      expect(await expectPost(page.action, post)).toEqual({
+        theType: "no-error-no-data",
+      });
+    },
+  );
+});
+
+describe("the chore page's revalidation", () => {
+  const after = (form: Record<string, string>) => {
+    const formData = new FormData();
+    for (const [key, value] of Object.entries(form)) {
+      formData.set(key, value);
+    }
+    const url = new URL(PATH, "http://localhost");
+    return page.shouldRevalidate!({
+      currentUrl: url,
+      nextUrl: url,
+      currentParams: {},
+      nextParams: {},
+      formMethod: "POST",
+      formAction: PATH,
+      formData,
+      defaultShouldRevalidate: true,
+    } as never);
+  };
+
+  it("loads the chore again after a row its tasks copy, for the Sync section", () => {
+    expect(after({ intent: "row", row: "eisen", eisen: "urgent" })).toBe(true);
+  });
+
+  it("does not after one they don't, as the row shows it", () => {
+    expect(after({ intent: "row", row: "must-do", mustDo: "true" })).toBe(
+      false,
+    );
+    expect(after({ intent: "row" })).toBe(false);
+  });
+
+  it("loads it again after anything else", () => {
+    expect(after({ intent: "create-note" })).toBe(true);
   });
 });
 
@@ -251,6 +294,31 @@ describe("the chore page, shown", () => {
         .map((link) => link.getAttribute("href")),
     ).toContain(
       "/app/workspace/apps/time-plans/add-chore-to-plans?choreRefId=1",
+    );
+  });
+
+  it("says what a sync of the chore would change", async () => {
+    show({
+      loaded: {
+        chore: {
+          ...CHORE,
+          name: "Sweep the porch",
+          sync_pending_since: "2026-06-02T09:00:00Z",
+        },
+      },
+    });
+
+    expect(
+      (await screen.findByText(/This chore's tasks don't have/u)).closest(
+        "#chore-sync",
+      ),
+    ).toBeTruthy();
+    expect(
+      document.querySelector("[data-sync-change='Name']")!.textContent,
+    ).toBe("Name: Sweep → Sweep the porch");
+    expect(screen.getByRole("button", { name: "Put back" })).toHaveAttribute(
+      "value",
+      "put-back",
     );
   });
 

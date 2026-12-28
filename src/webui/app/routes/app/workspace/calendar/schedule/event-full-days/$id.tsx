@@ -11,9 +11,10 @@ import {
   useNavigation,
   useSearchParams,
 } from "react-router";
-import { useContext, useEffect, useState } from "react";
+import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
 import { isCorePropertyEditable } from "@jupiter/core/apps/schedule/sub/event_full_days/root";
 import { EntityNoteEditor } from "@jupiter/core/infra/component/entity-note-editor";
 import { calendarLeafReturnLocation } from "@jupiter/core/apps/calendar/component/calendar-navigation";
@@ -44,13 +45,17 @@ const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// Each row of the inline editor (ADR 0029).
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("name"), name: z.string() }),
+  z.object({ row: z.literal("start-date"), startDate: z.string() }),
   z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-    startDate: z.string(),
+    row: z.literal("duration"),
     durationDays: z.string().transform((v) => parseInt(v, 10)),
   }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("change-schedule-stream"),
     scheduleStreamRefId: z.string(),
@@ -142,29 +147,37 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, url, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as the calendar does.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.schedule.scheduleEventFullDaysUpdate({
+        ref_id: id,
+        name:
+          row.row === "name"
+            ? { should_change: true, value: row.name }
+            : { should_change: false },
+        start_date:
+          row.row === "start-date"
+            ? { should_change: true, value: row.startDate }
+            : { should_change: false },
+        duration_days:
+          row.row === "duration"
+            ? { should_change: true, value: row.durationDays }
+            : { should_change: false },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.schedule.scheduleEventFullDaysUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          start_date: {
-            should_change: true,
-            value: form.startDate,
-          },
-          duration_days: {
-            should_change: true,
-            value: form.durationDays,
-          },
-        });
-        return redirect(calendarLeafReturnLocation(url.searchParams));
-      }
-
       case "change-schedule-stream": {
         await apiClient.schedule.scheduleEventFullDaysChangeScheduleStream({
           ref_id: id,
@@ -250,13 +263,6 @@ export default function ScheduleEventFullDaysViewOne() {
     loaderData.scheduleEventFullDays,
   );
 
-  const [durationDays, setDurationDays] = useState(
-    loaderData.timeEventFullDaysBlock.duration_days,
-  );
-  useEffect(() => {
-    setDurationDays(loaderData.timeEventFullDaysBlock.duration_days);
-  }, [loaderData.timeEventFullDaysBlock.duration_days]);
-
   return (
     <EntityPanel
       kind="leaf"
@@ -277,6 +283,7 @@ export default function ScheduleEventFullDaysViewOne() {
     >
       <GlobalError actionResult={actionData} />
       <ScheduleEventFullDaysEditor
+        action={`/app/workspace/calendar/schedule/event-full-days/${loaderData.scheduleEventFullDays.ref_id}`}
         scheduleEventFullDays={loaderData.scheduleEventFullDays}
         timeEventFullDaysBlock={loaderData.timeEventFullDaysBlock}
         allScheduleStreams={loaderData.allScheduleStreams}
@@ -290,8 +297,6 @@ export default function ScheduleEventFullDaysViewOne() {
         topLevelInfo={topLevelInfo}
         actionResult={actionData}
         entityOwnerRefId={loaderData.owner?.ref_id}
-        durationDays={durationDays}
-        onDurationDaysChange={setDurationDays}
       />
 
       <SectionCard

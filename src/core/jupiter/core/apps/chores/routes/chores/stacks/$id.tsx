@@ -22,7 +22,12 @@ import { EntityNameComponent } from "#/core/common/component/entity-name";
 import { EntityCard, EntityLink } from "#/core/infra/component/entity-card";
 import { EntityStack } from "#/core/infra/component/entity-stack";
 import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
-import { ChoreStackPropertiesEditor } from "#/core/apps/chores/component/stack-properties-editor";
+import { ChoreStackInlineEditor } from "#/core/apps/chores/component/stack-inline-editor";
+import {
+  StackRowFormSchema,
+  stackRowChanges,
+} from "#/core/common/stack-inline-rows";
+import { noErrorNoData, noErrorSomeData } from "#/core/infra/action-result";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
 import { GlobalError } from "#/core/infra/component/errors";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
@@ -55,14 +60,6 @@ const ParamsSchema = z.object({
 });
 
 const UpdateFormSchema = z.discriminatedUnion("intent", [
-  z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-    choreRefIds: z.string().optional(),
-    aspect: z.string().optional(),
-    chapter: z.string().optional(),
-    goal: z.string().optional(),
-  }),
   z.object({
     intent: z.literal("create-note"),
   }),
@@ -188,62 +185,41 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // One row of the inline editor (ADR 0029): only its fields change, and the
+  // page stays where it is.
+  if (intent === "row") {
+    try {
+      const row = stackRowChanges(await parseForm(request, StackRowFormSchema));
+      const result = await apiClient.chores.choreStackUpdate({
+        ref_id: id,
+        name: row.name,
+        chore_ref_ids: row.members,
+        aspect_ref_id: row.aspect_ref_id,
+        chapter_ref_id: row.chapter_ref_id,
+        goal_ref_id: row.goal_ref_id,
+      });
+      return noErrorSomeData({
+        updated_chore_stack: result.updated_chore_stack,
+      });
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        const choreRefIds = (form.choreRefIds ?? "")
-          .split(",")
-          .map((refId) => refId.trim())
-          .filter((refId) => refId.length > 0);
-
-        await apiClient.chores.choreStackUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          chore_ref_ids: {
-            should_change: true,
-            value: choreRefIds,
-          },
-          aspect_ref_id:
-            form.aspect !== undefined
-              ? { should_change: true, value: form.aspect }
-              : { should_change: false },
-          chapter_ref_id:
-            form.aspect !== undefined
-              ? {
-                  should_change: true,
-                  value:
-                    form.chapter !== undefined && form.chapter !== ""
-                      ? form.chapter
-                      : undefined,
-                }
-              : { should_change: false },
-          goal_ref_id:
-            form.aspect !== undefined
-              ? {
-                  should_change: true,
-                  value:
-                    form.goal !== undefined && form.goal !== ""
-                      ? form.goal
-                      : undefined,
-                }
-              : { should_change: false },
-        });
-
-        return redirect(`/app/workspace/apps/chores/stacks`);
-      }
-
       case "create-note": {
         await apiClient.notes.noteCreate({
           owner: noteStdOwner(NamedEntityTag.CHORE_STACK, id),
           content: [],
         });
 
-        return redirect(`/app/workspace/apps/chores/stacks/${id}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
 
       case "archive": {
@@ -267,7 +243,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
           owner: form.publishOwner,
         });
 
-        return redirect(`/app/workspace/apps/chores/stacks/${id}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
 
       case "activate-publish": {
@@ -275,7 +252,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
           ref_id: form.publishEntityRefId,
         });
 
-        return redirect(`/app/workspace/apps/chores/stacks/${id}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
 
       case "to-draft-publish": {
@@ -283,7 +261,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
           ref_id: form.publishEntityRefId,
         });
 
-        return redirect(`/app/workspace/apps/chores/stacks/${id}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
     }
   } catch (error) {
@@ -291,7 +270,18 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 }
 
-export const shouldRevalidate: ShouldRevalidateFunction = basicShouldRevalidate;
+// A row of the inline editor already shows what it saved, so it is not
+// loaded again after (ADR 0029). The chores in the stack are, as the page
+// lists them.
+export const shouldRevalidate: ShouldRevalidateFunction = (args) => {
+  if (
+    args.formData?.get("intent") === "row" &&
+    args.formData.get("row") !== "members"
+  ) {
+    return false;
+  }
+  return basicShouldRevalidate(args);
+};
 
 export default function ChoreStackView() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
@@ -325,8 +315,8 @@ export default function ChoreStackView() {
       accessStatus={loaderData.accessStatus}
     >
       <GlobalError actionResult={actionData} />
-      <ChoreStackPropertiesEditor
-        title="Properties"
+      <ChoreStackInlineEditor
+        action={`/app/workspace/apps/chores/stacks/${loaderData.choreStack.ref_id}`}
         topLevelInfo={topLevelInfo}
         lifePlan={loaderData.lifePlan}
         allAspects={loaderData.allAspects ?? []}
@@ -346,7 +336,6 @@ export default function ChoreStackView() {
         aspect={loaderData.aspect}
         chapter={loaderData.chapter}
         goal={loaderData.goal}
-        actionData={actionData}
       />
 
       <StrataSection

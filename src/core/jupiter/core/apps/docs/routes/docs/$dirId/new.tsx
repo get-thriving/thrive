@@ -1,4 +1,10 @@
-import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
+import {
+  FormControl,
+  InputLabel,
+  OutlinedInput,
+  Stack,
+  Typography,
+} from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -10,7 +16,7 @@ import {
   useLoaderData,
   useNavigation,
 } from "react-router";
-import { useContext } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 
@@ -32,6 +38,7 @@ import {
   CREATE_AND_ANOTHER_INTENT,
   createAnotherLocation,
   isCreateAndAnother,
+  onCreateNameKeyDown,
 } from "#/core/infra/create-and-another";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
@@ -91,12 +98,21 @@ export const handle = {
 export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
 
+/**
+ * The form for a doc. It is short (ADR 0029), as a todo's is: ↵ in the name
+ * makes it and starts the next, ⌘↵ makes it and opens it.
+ */
 export default function NewDirectory() {
   const actionData = useActionData<typeof action>();
   const { dirId } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
   const inputsEnabled = navigation.state === "idle";
+  // The form is opened to make a doc, and starts at its name.
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    nameRef.current?.focus({ preventScroll: true });
+  }, []);
 
   return (
     <EntityPanel
@@ -139,12 +155,24 @@ export default function NewDirectory() {
             id="name-input"
             label="Name"
             name="name"
+            inputRef={nameRef}
+            onKeyDown={onCreateNameKeyDown}
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
             inputProps={{ "aria-labelledby": "docs-new-dir-name" }}
           />
           <FieldError actionResult={actionData} fieldName="/name" />
         </FormControl>
+
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ flexGrow: 1 }}
+          >
+            ↵ creates and starts the next · ⌘↵ creates and opens
+          </Typography>
+        </Stack>
       </SectionCard>
     </EntityPanel>
   );

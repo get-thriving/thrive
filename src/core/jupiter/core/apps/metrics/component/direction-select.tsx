@@ -8,6 +8,8 @@ interface MetricDirectionSelectProps {
   name: string;
   defaultValue: MetricDirection;
   inputsEnabled: boolean;
+  /** Told of each change, as it is made. */
+  onChange?: (direction: MetricDirection) => void;
 }
 
 export function MetricDirectionSelect(props: MetricDirectionSelectProps) {
@@ -25,9 +27,12 @@ export function MetricDirectionSelect(props: MetricDirectionSelectProps) {
         value={direction}
         exclusive
         fullWidth
-        onChange={(_, newDirection) =>
-          newDirection !== null && setDirection(newDirection)
-        }
+        onChange={(_, newDirection: MetricDirection | null) => {
+          if (newDirection !== null) {
+            setDirection(newDirection);
+            props.onChange?.(newDirection);
+          }
+        }}
       >
         <ToggleButton
           size="small"

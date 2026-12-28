@@ -4,9 +4,13 @@ import dataclasses
 from typing import Any
 
 import pytest
-from jupiter.core.apps.chores.testing.builders import a_chore
+from jupiter.core.archival_reason import JupiterArchivalReason
+from jupiter.core.apps.chores.name import ChoreName
+from jupiter.core.apps.chores.root import Chore
+from jupiter.core.apps.chores.testing.builders import a_chore, update_chore
 from jupiter.core.apps.chores.testing.builders import tasks_of as chore_tasks_of
 from jupiter.core.apps.habits.repeats_strategy import HabitRepeatsStrategy
+from jupiter.core.apps.habits.sub.habit.name import HabitName
 from jupiter.core.apps.habits.sub.habit.root import Habit
 from jupiter.core.apps.habits.testing.builders import a_habit, tasks_of, update_habit
 from jupiter.core.apps.journals.collection import JournalCollection
@@ -20,15 +24,36 @@ from jupiter.core.apps.life_plan.testing.builders import (
     change_eval_settings,
     eval_tasks_of,
 )
-from jupiter.core.apps.metrics.testing.builders import a_metric
+from jupiter.core.apps.metrics.name import MetricName
+from jupiter.core.apps.metrics.root import Metric
+from jupiter.core.apps.metrics.testing.builders import a_metric, metric_link
+from jupiter.core.apps.metrics.use_case.update import (
+    MetricUpdateArgs,
+    MetricUpdateUseCase,
+)
 from jupiter.core.apps.prm.sub.person.use_case.archive import (
     PersonArchiveArgs,
     PersonArchiveUseCase,
 )
+from jupiter.core.apps.prm.sub.person.root import Person
+from jupiter.core.apps.prm.sub.person.sub.occasion.root import Occasion
+from jupiter.core.apps.prm.sub.person.sub.occasion.use_case.update import (
+    OccasionUpdateArgs,
+    OccasionUpdateUseCase,
+)
+from jupiter.core.apps.prm.sub.person.use_case.update import (
+    PersonUpdateArgs,
+    PersonUpdateUseCase,
+)
 from jupiter.core.apps.prm.testing.builders import (
     a_person,
     an_occasion,
+    blocks_of,
+    load_occasion,
+    load_person,
+    occasion_link,
     person_link,
+    regen,
 )
 from jupiter.core.apps.prm.testing.builders import tasks_of as person_tasks_of
 from jupiter.core.apps.time_plans.domain import TimePlanDomain
@@ -37,7 +62,14 @@ from jupiter.core.apps.vacations.testing.builders import a_vacation
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
+from jupiter.core.common.birthday import Birthday
 from jupiter.core.common.recurring_task_skip_rule import RecurringTaskSkipRule
+from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
+from jupiter.core.common.sub.contacts.sub.contact.use_case.update import (
+    ContactUpdateArgs,
+    ContactUpdateUseCase,
+)
+from jupiter.core.common.sub.contacts.sub.link.root import ContactLinkRepository
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.inbox_tasks.service.remove import InboxTaskRemoveService
 from jupiter.core.common.sub.inbox_tasks.testing.builders import a_todo_task
@@ -625,6 +657,88 @@ async def test_without_vacations_a_chore_gets_its_task_while_away(
     assert len(await chore_tasks_of(world, chore)) == 1
 
 
+async def _reload(world: World, habit: Habit) -> Habit:
+    async with world.uow() as uow:
+        return await uow.get_for(Habit).load_by_id(habit.ref_id)
+
+
+async def _rename(world: World, habit: Habit, name: str) -> Habit:
+    """Change a habit as its update does: the habit alone, its tasks left behind."""
+    world.time.advance(minutes=1)
+    async with world.uow() as uow:
+        return await uow.get_for(Habit).save(update_habit(habit, name=HabitName(name)))
+
+
+async def test_a_pending_habit_is_synced_and_its_task_takes_the_change(
+    world: World,
+) -> None:
+    """Even a task changed after the habit was: the habit is what is pending."""
+    habit = await a_habit(world)
+    [task] = await tasks_of(world, habit)
+    pending = await _rename(world, habit, "Read two books")
+    assert pending.is_sync_pending
+    world.time.advance(minutes=1)
+    async with world.uow() as uow:
+        await uow.get_for(InboxTask).save(
+            dataclasses.replace(
+                task, last_modified_time=world.domain_context().action_timestamp
+            )
+        )
+
+    entry = await _gen(world, SyncTarget.HABITS)
+
+    [redone] = await tasks_of(world, habit)
+    assert "Read two books" in str(redone.name)
+    assert [r.ref_id for r in entry.entity_updated_records] == [task.ref_id]
+    synced = await _reload(world, habit)
+    assert not synced.is_sync_pending
+    assert synced.synced.name == HabitName("Read two books")
+
+
+async def test_a_habit_changed_while_the_gen_ran_stays_pending(world: World) -> None:
+    """Its tasks were made from what it was before, so it is not synced."""
+    habit = await a_habit(world)
+    loaded_by_the_gen = await _rename(world, habit, "Read two books")
+    await _rename(world, loaded_by_the_gen, "Read three books")
+
+    await GenService(
+        world.ports.domain_storage_engine, concept_registry()
+    )._mark_habit_synced(world.domain_context(), loaded_by_the_gen)
+
+    after = await _reload(world, habit)
+    assert after.is_sync_pending
+    assert after.synced.name == HabitName("Read a book")
+
+
+async def test_a_suspended_habit_gets_no_task_but_is_synced(world: World) -> None:
+    """There is nothing of it to catch up: when it is back, its tasks are new."""
+    habit = await a_habit(world)
+    [task] = await tasks_of(world, habit)
+    await _drop(world, task)
+    world.time.advance(minutes=1)
+    async with world.uow() as uow:
+        await uow.get_for(Habit).save(
+            update_habit(habit, name=HabitName("Read two books"), suspended=True)
+        )
+
+    await _gen(world, SyncTarget.HABITS)
+
+    assert [t for t in await tasks_of(world, habit) if not t.archived] == []
+    assert not (await _reload(world, habit)).is_sync_pending
+
+
+async def test_a_habit_outside_the_periods_asked_for_stays_pending(
+    world: World,
+) -> None:
+    """The gen did not look at it."""
+    habit = await a_habit(world)
+    await _rename(world, habit, "Read two books")
+
+    await _gen(world, SyncTarget.HABITS, period=[RecurringTaskPeriod.MONTHLY])
+
+    assert (await _reload(world, habit)).is_sync_pending
+
+
 async def test_a_habit_skipping_this_week_gets_no_task(world: World) -> None:
     """By its skip rule."""
     habit = await a_habit(
@@ -662,3 +776,389 @@ async def test_a_habit_repeating_less_loses_its_extra_tasks(world: World) -> Non
         for t in await tasks_of(world, habit)
         if not t.archived
     ) == [0, 1]
+
+
+async def _reload_chore(world: World, chore: Chore) -> Chore:
+    async with world.uow() as uow:
+        return await uow.get_for(Chore).load_by_id(chore.ref_id)
+
+
+async def _rename_chore(world: World, chore: Chore, name: str) -> Chore:
+    """Change a chore as its update does: the chore alone, its tasks left behind."""
+    world.time.advance(minutes=1)
+    async with world.uow() as uow:
+        return await uow.get_for(Chore).save(update_chore(chore, name=ChoreName(name)))
+
+
+async def test_a_pending_chore_is_synced_and_its_task_takes_the_change(
+    world: World,
+) -> None:
+    """Even a task changed after the chore was: the chore is what is pending."""
+    chore = await a_chore(world)
+    [task] = await chore_tasks_of(world, chore)
+    pending = await _rename_chore(world, chore, "Feed the cat")
+    assert pending.is_sync_pending
+    world.time.advance(minutes=1)
+    async with world.uow() as uow:
+        await uow.get_for(InboxTask).save(
+            dataclasses.replace(
+                task, last_modified_time=world.domain_context().action_timestamp
+            )
+        )
+
+    entry = await _gen(world, SyncTarget.CHORES)
+
+    [redone] = await chore_tasks_of(world, chore)
+    assert "Feed the cat" in str(redone.name)
+    assert [r.ref_id for r in entry.entity_updated_records] == [task.ref_id]
+    synced = await _reload_chore(world, chore)
+    assert not synced.is_sync_pending
+    assert synced.synced.name == ChoreName("Feed the cat")
+
+
+async def test_a_chore_in_sync_leaves_its_task_alone(world: World) -> None:
+    """Its task is already made from what it is."""
+    chore = await a_chore(world)
+
+    entry = await _gen(world, SyncTarget.CHORES)
+
+    assert entry.entity_updated_records == []
+    assert not (await _reload_chore(world, chore)).is_sync_pending
+
+
+async def test_a_chore_changed_while_the_gen_ran_stays_pending(world: World) -> None:
+    """Its tasks were made from what it was before, so it is not synced."""
+    chore = await a_chore(world)
+    loaded_by_the_gen = await _rename_chore(world, chore, "Feed the cat")
+    await _rename_chore(world, loaded_by_the_gen, "Feed the dog")
+
+    await GenService(
+        world.ports.domain_storage_engine, concept_registry()
+    )._mark_chore_synced(world.domain_context(), loaded_by_the_gen)
+
+    after = await _reload_chore(world, chore)
+    assert after.is_sync_pending
+    assert after.synced.name == ChoreName("Water the plants")
+
+
+async def test_a_suspended_chore_gets_no_task_but_is_synced(world: World) -> None:
+    """There is nothing of it to catch up: when it is back, its tasks are new."""
+    chore = await a_chore(world)
+    [task] = await chore_tasks_of(world, chore)
+    await _drop(world, task)
+    world.time.advance(minutes=1)
+    async with world.uow() as uow:
+        await uow.get_for(Chore).save(
+            update_chore(chore, name=ChoreName("Feed the cat"), suspended=True)
+        )
+
+    await _gen(world, SyncTarget.CHORES)
+
+    assert [t for t in await chore_tasks_of(world, chore) if not t.archived] == []
+    assert not (await _reload_chore(world, chore)).is_sync_pending
+
+
+async def test_a_chore_outside_the_periods_asked_for_stays_pending(
+    world: World,
+) -> None:
+    """The gen did not look at it."""
+    chore = await a_chore(world)
+    await _rename_chore(world, chore, "Feed the cat")
+
+    await _gen(world, SyncTarget.CHORES, period=[RecurringTaskPeriod.MONTHLY])
+
+    assert (await _reload_chore(world, chore)).is_sync_pending
+
+
+async def _reload_metric(world: World, metric: Metric) -> Metric:
+    async with world.uow() as uow:
+        return await uow.get_for(Metric).load_by_id(metric.ref_id)
+
+
+async def _metric_tasks(world: World, metric: Metric) -> list[InboxTask]:
+    async with world.uow() as uow:
+        return await uow.get_for(InboxTask).find_all_generic(
+            allow_archived=True, owner=metric_link(metric)
+        )
+
+
+async def _change_metric(world: World, metric: Metric, **changes: Any) -> Metric:
+    """Change a metric through its update: the metric alone, its tasks left behind."""
+    world.time.advance(minutes=1)
+    actions: dict[str, UpdateAction[Any]] = {
+        field: (
+            UpdateAction.change_to(changes[field])
+            if field in changes
+            else UpdateAction.do_nothing()
+        )
+        for field in MetricUpdateArgs.__dataclass_fields__
+        if field != "ref_id"
+    }
+    result = await world.execute(
+        MetricUpdateUseCase, MetricUpdateArgs(ref_id=metric.ref_id, **actions)
+    )
+    return result.updated_metric
+
+
+async def test_a_pending_metric_has_all_its_tasks_made_again(world: World) -> None:
+    """Every period's, from what it is now, and then it is synced."""
+    metric = await a_metric(world, collection_period=RecurringTaskPeriod.DAILY)
+    [task] = await _metric_tasks(world, metric)
+    pending = await _change_metric(
+        world, metric, name=MetricName("Body weight"), collection_eisen=Eisen.URGENT
+    )
+    assert pending.is_sync_pending
+    assert await _metric_tasks(world, metric) == [task]
+
+    entry = await _gen(world, SyncTarget.METRICS)
+
+    [redone] = await _metric_tasks(world, metric)
+    assert "Body weight" in str(redone.name)
+    assert redone.eisen == Eisen.URGENT
+    assert [r.ref_id for r in entry.entity_updated_records] == [task.ref_id]
+    assert not (await _reload_metric(world, metric)).is_sync_pending
+
+
+async def test_a_metric_that_stops_collecting_has_its_tasks_archived(
+    world: World,
+) -> None:
+    """When it is synced, not when it changes."""
+    metric = await a_metric(world, collection_period=RecurringTaskPeriod.DAILY)
+    [yesterdays] = await _metric_tasks(world, metric)
+    async with world.uow() as uow:
+        await uow.get_for(InboxTask).save(
+            yesterdays.mark_archived(world.domain_context(), JupiterArchivalReason.USER)
+        )
+    world.time.advance(days=1)
+    await _gen(world, SyncTarget.METRICS)
+    await _change_metric(world, metric, collection_period=None)
+    assert sorted(t.archived for t in await _metric_tasks(world, metric)) == [
+        False,
+        True,
+    ]
+
+    await _gen(world, SyncTarget.METRICS)
+    await _gen(world, SyncTarget.METRICS, gen_even_if_not_modified=True)
+
+    assert [t.archived for t in await _metric_tasks(world, metric)] == [True, True]
+    assert not (await _reload_metric(world, metric)).is_sync_pending
+
+
+async def test_a_metric_starting_to_collect_gets_its_task_when_synced(
+    world: World,
+) -> None:
+    """Its update made none."""
+    metric = await a_metric(world)
+    await _change_metric(world, metric, collection_period=RecurringTaskPeriod.DAILY)
+    assert await _metric_tasks(world, metric) == []
+
+    await _gen(world, SyncTarget.METRICS)
+
+    assert len(await _metric_tasks(world, metric)) == 1
+    assert not (await _reload_metric(world, metric)).is_sync_pending
+
+
+async def test_a_metric_outside_the_periods_asked_for_stays_pending(
+    world: World,
+) -> None:
+    """The gen did not look at it."""
+    metric = await a_metric(world, collection_period=RecurringTaskPeriod.DAILY)
+    await _change_metric(world, metric, name=MetricName("Body weight"))
+
+    await _gen(world, SyncTarget.METRICS, period=[RecurringTaskPeriod.MONTHLY])
+
+    assert (await _reload_metric(world, metric)).is_sync_pending
+
+
+async def test_a_metric_changed_while_the_gen_ran_stays_pending(
+    world: World,
+) -> None:
+    """Its tasks were made from what it was before, so it is not synced."""
+    metric = await a_metric(world, collection_period=RecurringTaskPeriod.DAILY)
+    loaded_by_the_gen = await _change_metric(
+        world, metric, name=MetricName("Body weight")
+    )
+    await _change_metric(world, loaded_by_the_gen, name=MetricName("Weight lost"))
+
+    await GenService(
+        world.ports.domain_storage_engine, concept_registry()
+    )._mark_metric_synced(world.domain_context(), loaded_by_the_gen)
+
+    assert (await _reload_metric(world, metric)).is_sync_pending
+
+
+async def _change_person(world: World, person: Person, **changes: Any) -> Person:
+    """Change a person through its update: the person alone, its tasks left behind."""
+    world.time.advance(minutes=1)
+    actions: dict[str, UpdateAction[Any]] = {
+        field: (
+            UpdateAction.change_to(changes[field])
+            if field in changes
+            else UpdateAction.do_nothing()
+        )
+        for field in PersonUpdateArgs.__dataclass_fields__
+        if field != "ref_id"
+    }
+    result = await world.execute(
+        PersonUpdateUseCase, PersonUpdateArgs(ref_id=person.ref_id, **actions)
+    )
+    return result.updated_person
+
+
+async def _change_occasion(
+    world: World, occasion: Occasion, **changes: Any
+) -> Occasion:
+    """Change an occasion through its update: its tasks and blocks left behind."""
+    world.time.advance(minutes=1)
+    actions: dict[str, UpdateAction[Any]] = {
+        field: (
+            UpdateAction.change_to(changes[field])
+            if field in changes
+            else UpdateAction.do_nothing()
+        )
+        for field in OccasionUpdateArgs.__dataclass_fields__
+        if field != "ref_id"
+    }
+    result = await world.execute(
+        OccasionUpdateUseCase, OccasionUpdateArgs(ref_id=occasion.ref_id, **actions)
+    )
+    return result.updated_occasion
+
+
+async def _reload_person(world: World, person: Person) -> Person:
+    reloaded = await load_person(world, person)
+    assert reloaded is not None
+    return reloaded
+
+
+async def _reload_occasion(world: World, occasion: Occasion) -> Occasion:
+    reloaded = await load_occasion(world, occasion)
+    assert reloaded is not None
+    return reloaded
+
+
+async def test_a_pending_person_has_its_tasks_and_its_occasions_made_again(
+    world: World,
+) -> None:
+    """Under its new name, and then it is synced."""
+    grace = await a_person(world, catch_up_period=RecurringTaskPeriod.WEEKLY)
+    birthday = await an_occasion(world, grace)
+    await regen(world, grace)
+    await _change_person(world, grace, name=ContactName("Grace Murray"))
+
+    await _gen(world, SyncTarget.PERSONS)
+
+    [catch_up] = await person_tasks_of(world, person_link(grace))
+    assert "Grace Murray" in str(catch_up.name)
+    occasion_tasks = await person_tasks_of(world, occasion_link(birthday))
+    assert occasion_tasks
+    assert all("Grace Murray" in str(t.name) for t in occasion_tasks)
+    assert not (await _reload_person(world, grace)).is_sync_pending
+
+
+async def test_a_person_renamed_through_its_contact_catches_up_too(
+    world: World,
+) -> None:
+    """It is not marked pending, but its tasks carry its contact's name."""
+    grace = await a_person(world, catch_up_period=RecurringTaskPeriod.WEEKLY)
+    async with world.uow() as uow:
+        link = await uow.get(ContactLinkRepository).load_optional_for_owner(
+            person_link(grace)
+        )
+    assert link is not None
+    world.time.advance(minutes=1)
+    await world.execute(
+        ContactUpdateUseCase,
+        ContactUpdateArgs(
+            ref_id=link.contacts_ref_ids[0],
+            name=UpdateAction.change_to(ContactName("Grace Murray")),
+        ),
+    )
+
+    await _gen(world, SyncTarget.PERSONS)
+
+    [catch_up] = await person_tasks_of(world, person_link(grace))
+    assert "Grace Murray" in str(catch_up.name)
+    assert (await _reload_person(world, grace)).synced.name == ContactName(
+        "Grace Murray"
+    )
+
+
+async def test_a_person_that_stops_catching_up_has_its_tasks_archived(
+    world: World,
+) -> None:
+    """When it is synced, and it makes none after."""
+    grace = await a_person(world, catch_up_period=RecurringTaskPeriod.WEEKLY)
+    await _change_person(world, grace, catch_up_period=None)
+
+    await _gen(world, SyncTarget.PERSONS, period=[RecurringTaskPeriod.WEEKLY])
+
+    [task] = await person_tasks_of(world, person_link(grace))
+    assert task.archived
+    assert not (await _reload_person(world, grace)).is_sync_pending
+
+
+async def test_a_person_outside_the_periods_asked_for_stays_pending(
+    world: World,
+) -> None:
+    """The gen did not look at it."""
+    grace = await a_person(world, catch_up_period=RecurringTaskPeriod.WEEKLY)
+    await _change_person(world, grace, name=ContactName("Grace Murray"))
+
+    await _gen(world, SyncTarget.PERSONS, period=[RecurringTaskPeriod.MONTHLY])
+
+    assert (await _reload_person(world, grace)).is_sync_pending
+
+
+async def test_a_person_changed_while_the_gen_ran_stays_pending(
+    world: World,
+) -> None:
+    """Its tasks were made from what it was before, so it is not synced."""
+    grace = await a_person(world, catch_up_period=RecurringTaskPeriod.WEEKLY)
+    loaded_by_the_gen = await _change_person(world, grace, catch_up_period=None)
+    await _change_person(
+        world, loaded_by_the_gen, catch_up_period=RecurringTaskPeriod.MONTHLY
+    )
+
+    await GenService(
+        world.ports.domain_storage_engine, concept_registry()
+    )._mark_person_synced(
+        world.domain_context(), loaded_by_the_gen, ContactName("Grace Hopper")
+    )
+
+    assert (await _reload_person(world, grace)).is_sync_pending
+
+
+async def test_a_pending_occasion_has_its_tasks_and_blocks_moved(
+    world: World,
+) -> None:
+    """Each to its new day, and then it is synced."""
+    grace = await a_person(world)
+    birthday = await an_occasion(world, grace)
+    await regen(world, grace)
+    await _change_occasion(world, birthday, date=Birthday.build(1, 11))
+
+    await _gen(world, SyncTarget.PERSONS)
+
+    tasks = await person_tasks_of(world, occasion_link(birthday))
+    assert {t.due_date.month for t in tasks if t.due_date} == {11}
+    assert {b.start_date.month for b in await blocks_of(world, birthday)} == {11}
+    assert not (await _reload_occasion(world, birthday)).is_sync_pending
+
+
+async def test_an_occasion_changed_while_the_gen_ran_stays_pending(
+    world: World,
+) -> None:
+    """Its tasks were made from what it was before, so it is not synced."""
+    grace = await a_person(world)
+    birthday = await an_occasion(world, grace)
+    loaded_by_the_gen = await _change_occasion(
+        world, birthday, date=Birthday.build(1, 11)
+    )
+    await _change_occasion(world, loaded_by_the_gen, date=Birthday.build(2, 11))
+
+    await GenService(
+        world.ports.domain_storage_engine, concept_registry()
+    )._mark_occasion_synced(world.domain_context(), loaded_by_the_gen)
+
+    assert (await _reload_occasion(world, birthday)).is_sync_pending

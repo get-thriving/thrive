@@ -6,7 +6,6 @@ import {
   DialogContent,
   DialogTitle,
   FormControl,
-  FormLabel,
   InputLabel,
   OutlinedInput,
   Stack,
@@ -28,11 +27,13 @@ import { parseForm, parseParams } from "zodix";
 import { AccessLevelSelect } from "@jupiter/core/common/sub/access/components/access-level-select";
 import { workspacePathForEntityTag } from "@jupiter/core/common/workspace-entity-path";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
+import { GlobalError } from "@jupiter/core/infra/component/errors";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
+import { InlineRowField } from "@jupiter/core/infra/component/inline-row";
+import { useInlineRow } from "@jupiter/core/infra/component/use-inline-row";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import {
-  ActionSingle,
   ButtonSingle,
   NavSingle,
   SectionActions,
@@ -58,12 +59,15 @@ const EntityFieldsSchema = {
   entityRefId: z.string().min(1),
 };
 
+// The one row of the inline editor (ADR 0029): what the grant allows. It
+// names the entity, as the WebAPI changes a grant through it.
+const RowFormSchema = z.object({
+  row: z.literal("access"),
+  accessLevel: z.nativeEnum(AccessLevel),
+  ...EntityFieldsSchema,
+});
+
 const UpdateFormSchema = z.discriminatedUnion("intent", [
-  z.object({
-    intent: z.literal("update"),
-    accessLevel: z.nativeEnum(AccessLevel),
-    ...EntityFieldsSchema,
-  }),
   z.object({
     intent: z.literal("revoke"),
     ...EntityFieldsSchema,
@@ -102,22 +106,27 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.application.updateGrantForEntity({
+        entity_type: row.entityType,
+        entity_ref_id: row.entityRefId,
+        access_grant_ref_id: id,
+        access_level: row.accessLevel,
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.application.updateGrantForEntity({
-          entity_type: form.entityType,
-          entity_ref_id: form.entityRefId,
-          access_grant_ref_id: id,
-          access_level: form.accessLevel,
-        });
-        return redirect(
-          `/app/workspace/core/collaboration/grants/from-me/${id}`,
-        );
-      }
-
       case "revoke": {
         await apiClient.application.removeGrantForEntity({
           entity_type: form.entityType,
@@ -149,6 +158,17 @@ export default function CollaborationGrantFromMe() {
     entity.ref_id,
   );
 
+  const access = useInlineRow({
+    action: `/app/workspace/core/collaboration/grants/from-me/${accessGrant.ref_id}`,
+    row: "access",
+    saved: accessGrant.access_level,
+    toFields: (value: AccessLevel) => ({
+      accessLevel: value,
+      entityType: entity.entity_tag,
+      entityRefId: entity.ref_id,
+    }),
+  });
+
   return (
     <EntityPanel
       kind="leaf"
@@ -167,12 +187,6 @@ export default function CollaborationGrantFromMe() {
             topLevelInfo={topLevelInfo}
             inputsEnabled={inputsEnabled}
             actions={[
-              ActionSingle({
-                id: "collaboration-grant-update",
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
               ButtonSingle({
                 text: "Revoke",
                 onClick: () => setConfirmRevoke(true),
@@ -236,16 +250,15 @@ export default function CollaborationGrantFromMe() {
             />
           </FormControl>
 
-          <FormControl fullWidth>
-            <FormLabel id="access-level">Access</FormLabel>
+          <InlineRowField id="access" label="Access" row={access}>
             <AccessLevelSelect
               name="accessLevel"
-              defaultValue={accessGrant.access_level}
+              defaultValue={access.value}
               inputsEnabled={inputsEnabled}
               forSharing
+              onChange={(value) => access.commit(value)}
             />
-            <FieldError actionResult={actionData} fieldName="/access_level" />
-          </FormControl>
+          </InlineRowField>
         </Stack>
 
         <Dialog

@@ -41,6 +41,7 @@ from playwright.sync_api import Page, expect
 
 from itests.helpers import (
     click_entity_archive,
+    edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
     get_parsed_from_response,
     open_leaf_publish_panel,
@@ -141,7 +142,7 @@ def test_webui_big_plan_view_all(page: Page, create_big_plan) -> None:
 
 
 def _pick_dependency(page: Page, name: str) -> None:
-    page.get_by_label("Depends On", exact=True).click()
+    page.get_by_role("combobox", name="Depends On", exact=True).click()
     page.keyboard.type(name)
     page.get_by_role("option").filter(has_text=name).first.click()
     page.keyboard.press("Escape")
@@ -154,6 +155,8 @@ def test_webui_big_plan_create_with_dependency(page: Page, create_big_plan) -> N
     page.wait_for_selector("#leaf-panel")
 
     page.locator('input[name="name"]').fill("Create Dep Owner")
+    # The short form keeps the dependencies under More fields (ADR 0029).
+    page.get_by_role("button", name="More fields").click()
     _pick_dependency(page, "Create Dep Target")
     page.locator("button[id='big-plan-create']").click()
 
@@ -171,10 +174,13 @@ def test_webui_big_plan_update_dependencies(page: Page, create_big_plan) -> None
     page.goto(f"/app/workspace/apps/big-plans/{dependent.ref_id}")
     page.wait_for_selector("#leaf-panel")
 
-    _pick_dependency(page, "Update Dep Target")
-    page.locator("button[id='big-plan-editor-save']").click()
+    # The row saves a moment after the pick, with no Save to click.
+    edit_inline_row_and_wait_for_save(
+        page,
+        "dependencies",
+        lambda _row: _pick_dependency(page, "Update Dep Target"),
+    )
 
-    page.wait_for_url("/app/workspace/apps/big-plans")
     page.goto(f"/app/workspace/apps/big-plans/{dependent.ref_id}")
     page.wait_for_selector("#leaf-panel")
 
@@ -188,7 +194,7 @@ def test_webui_big_plan_cannot_depend_on_itself(page: Page, create_big_plan) -> 
     page.goto(f"/app/workspace/apps/big-plans/{big_plan.ref_id}")
     page.wait_for_selector("#leaf-panel")
 
-    page.get_by_label("Depends On", exact=True).click()
+    page.get_by_role("combobox", name="Depends On", exact=True).click()
     page.keyboard.type("Self Dep Owner")
     expect(page.get_by_role("option").filter(has_text="Self Dep Owner")).to_have_count(
         0
@@ -357,7 +363,7 @@ def test_webui_big_plan_acl_reader_can_read_but_not_update_or_archive(
 
     expect(page.locator('input[name="name"]')).to_have_value("Reader ACL Plan")
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='big-plan-editor-save']")).to_be_disabled()
+    expect(page.locator("[data-inline-row='status'] button").first).to_be_disabled()
     expect_entity_archive_disabled(page, "leaf")
 
 
@@ -376,10 +382,15 @@ def test_webui_big_plan_acl_writer_can_read_and_update(
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Writer Update Plan")
 
-    page.locator('input[name="name"]').fill("Writer Updated Plan")
-    page.locator("button[id='big-plan-editor-save']").click()
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator("input").fill("Writer Updated Plan"),
+            row.locator("input").press("Enter"),
+        ),
+    )
 
-    page.wait_for_url("/app/workspace/apps/big-plans")
     page.goto(f"/app/workspace/apps/big-plans/{big_plan.ref_id}")
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("Writer Updated Plan")
@@ -407,7 +418,7 @@ def test_webui_big_plan_acl_writer_can_read_and_archive(
     page.wait_for_selector("#leaf-panel")
 
     expect(page.locator('input[name="name"]')).to_be_disabled()
-    expect(page.locator("button[id='big-plan-editor-save']")).to_be_disabled()
+    expect(page.locator("[data-inline-row='status'] button").first).to_be_disabled()
 
 
 def test_webui_big_plan_acl_z_denied_without_grant(

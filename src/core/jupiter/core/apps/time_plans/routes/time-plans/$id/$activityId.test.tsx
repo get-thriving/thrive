@@ -332,10 +332,6 @@ const AT_NINE = anInDayBlock({
 const MUTATIONS = "/app/workspace/apps/time-plans/mutations";
 const STATUS_ACTION = "/app/workspace/core/inbox-tasks/update-status-and-eisen";
 
-async function save(index: number): Promise<HTMLElement> {
-  return (await screen.findAllByRole("button", { name: "Save" }))[index];
-}
-
 function answerWith(body: unknown = { theType: "no-error-no-data" }) {
   const run = vi.fn(
     async () => new Response(JSON.stringify(body), { status: 200 }),
@@ -380,35 +376,47 @@ describe("the time plan activity panel's page", () => {
     },
   );
 
-  it("saves the activity, and goes back to the plan", async () => {
-    const run = answerWith();
-    const { user } = showPanel("inboxTask");
+  it("edits the activity's kind and feasability in place, with no Save", async () => {
+    showPanel("inboxTask");
 
-    await user.click(await save(0));
-
-    expect(await screen.findByText("The plan")).toBeTruthy();
-    expect(posts(run)).toEqual([`${MUTATIONS}/update-activity`]);
+    await screen.findByText("Kind");
+    expect(document.querySelector("[data-inline-row='kind']")).not.toBeNull();
+    expect(
+      document.querySelector("[data-inline-row='feasability']"),
+    ).not.toBeNull();
+    expect(
+      document.getElementById("time-plan-activity-kind-finish"),
+    ).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
   it.each([
-    ["inboxTask", "Mark Done", `${MUTATIONS}/update-inbox-task`],
-    ["todoTask", "Mark Done", `${MUTATIONS}/update-todo-task`],
-    ["bigPlan", "Save", `${MUTATIONS}/update-big-plan`],
-    ["habit", "Save", `${MUTATIONS}/update-habit`],
-    ["chore", "Save", `${MUTATIONS}/update-chore`],
-    ["habitStack", "Save", `${MUTATIONS}/update-habit-stack`],
-    ["choreStack", "Save", `${MUTATIONS}/update-chore-stack`],
-  ] as Array<[Kind, string, string]>)(
-    "saves the %s it is for with %s",
-    async (kind, button, action) => {
-      const run = answerWith();
+    ["inboxTask", "Inbox Task"],
+    ["bigPlan", "Big Plan"],
+    ["todoTask", "Todo"],
+    ["habit", "Habit"],
+    ["chore", "Chore"],
+    ["habitStack", "Habit Stack"],
+    ["choreStack", "Chore Stack"],
+  ] as Array<[Kind, string]>)(
+    "edits the %s it is for in place, and links to its own page",
+    async (kind, link) => {
       const { user } = showPanel(kind);
 
-      const buttons = await screen.findAllByRole("button", { name: button });
-      await user.click(buttons[button === "Save" ? 1 : 0]);
-
-      expect(await screen.findByText("The plan")).toBeTruthy();
-      await waitFor(() => expect(posts(run)).toEqual([action]));
+      // Its rows save on that page (ADR 0029): there is no Save.
+      await screen.findByText("Kind");
+      await waitFor(() =>
+        expect(
+          document.querySelectorAll("[data-inline-row]").length,
+        ).toBeGreaterThan(0),
+      );
+      expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Menu" }));
+      expect(
+        await screen.findByRole("menuitem", {
+          name: new RegExp(`^${link}`, "u"),
+        }),
+      ).toBeTruthy();
     },
   );
 
@@ -482,50 +490,6 @@ describe("the time plan activity panel's page", () => {
     expect(await screen.findByText("Walk at dawn")).toBeTruthy();
   });
 
-  it.each([
-    ["habit", "Run"],
-    ["chore", "Dishes"],
-  ] as Array<[Kind, string]>)(
-    "offers to regenerate a %s saved with other tasks to make",
-    async (kind, name) => {
-      const run = answerWith({
-        theType: "no-error-some-data",
-        data: {
-          [`updated_${kind}`]: kind === "habit" ? RUN : DISHES,
-        },
-      });
-      const { user } = showPanel(kind);
-
-      await user.click(await screen.findByLabelText("Suspended"));
-      await user.click(await save(1));
-
-      expect(
-        await screen.findByText(new RegExp(`"${name}" was saved`, "u")),
-      ).toBeTruthy();
-      await user.click(screen.getByRole("button", { name: "Regenerate" }));
-      await waitFor(() =>
-        expect(posts(run)).toEqual([
-          `${MUTATIONS}/update-${kind}`,
-          `${MUTATIONS}/regen-${kind}`,
-        ]),
-      );
-    },
-  );
-
-  it.each(["habit", "chore"] as Kind[])(
-    "offers nothing when saving the %s fails",
-    async (kind) => {
-      answerWith({ theType: "some-error-no-data", globalError: "Nope" });
-      const { user } = showPanel(kind);
-
-      await user.click(await screen.findByLabelText("Suspended"));
-      await user.click(await save(1));
-
-      expect(await screen.findByText("Nope")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Regenerate" })).toBeNull();
-    },
-  );
-
   it("makes no note when making it fails", async () => {
     answerWith({ theType: "some-error-no-data", globalError: "Nope" });
     const { user } = showPanel("habit");
@@ -559,7 +523,10 @@ describe("the time plan activity panel's page", () => {
   it("can't change an archived activity", async () => {
     showPanel("inboxTask", { activity: { archived: true } });
 
-    expect(await save(0)).toBeDisabled();
+    await screen.findByText("Kind");
+    expect(
+      document.getElementById("time-plan-activity-kind-finish"),
+    ).toBeDisabled();
   });
 
   it("can't change the activity of a plan only shared to read", async () => {
@@ -569,14 +536,30 @@ describe("the time plan activity panel's page", () => {
       },
     });
 
-    expect(await save(0)).toBeDisabled();
+    await screen.findByText("Kind");
+    expect(
+      document.getElementById("time-plan-activity-kind-finish"),
+    ).toBeDisabled();
   });
 
-  it.each([
-    ["Save", "update-time-event"],
-    ["Remove Event", "archive-time-event"],
-  ])(
-    "edits the time event the calendar opened it on, with %s",
+  it("edits the time event the calendar opened it on in place", async () => {
+    showPanel("inboxTask", {
+      loaded: { activityTimeEventBlocks: [AT_NINE] },
+      query: "?timeEventRefId=60",
+    });
+
+    expect(await screen.findByText("Time Event")).toBeTruthy();
+    // Its rows save on the time block's own page (ADR 0029).
+    for (const row of ["start", "duration", "buffers"]) {
+      expect(
+        document.querySelector(`[data-inline-row='${row}']`),
+      ).not.toBeNull();
+    }
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it.each([["Remove Event", "archive-time-event"]])(
+    "removes the time event the calendar opened it on, with %s",
     async (button, action) => {
       const run = answerWith();
       showPanel("inboxTask", {
@@ -699,7 +682,12 @@ describe("the time plan activity panel's page", () => {
   it("shows what the plan's store holds of the target, over the loader's", async () => {
     showPanel("todoTask", {
       snapshot: {
-        todoTasks: [{ ...REPORT, name: "Write the final report" as never }],
+        inboxTasks: [
+          {
+            ...REPORT_TASK,
+            name: "Write the final report" as never,
+          },
+        ],
       },
     });
 

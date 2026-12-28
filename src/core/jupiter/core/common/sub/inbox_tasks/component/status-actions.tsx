@@ -28,6 +28,35 @@ const MOVES_BY_STATUS: Record<
   [InboxTaskStatus.NOT_DONE]: [["reactivate", "Reactivate"]],
 };
 
+/** The status each move of an inbox task leads to. */
+const STATUS_AFTER_MOVE: Record<string, InboxTaskStatus> = {
+  "mark-done": InboxTaskStatus.DONE,
+  "mark-not-done": InboxTaskStatus.NOT_DONE,
+  start: InboxTaskStatus.IN_PROGRESS,
+  restart: InboxTaskStatus.IN_PROGRESS,
+  block: InboxTaskStatus.BLOCKED,
+  stop: InboxTaskStatus.NOT_STARTED,
+  reactivate: InboxTaskStatus.NOT_STARTED,
+};
+
+export interface InboxTaskStatusMove {
+  intent: string;
+  text: string;
+  /** The status the task is in after it. */
+  to: InboxTaskStatus;
+}
+
+/** What an inbox task in a status can be moved to, the leading one first. */
+export function inboxTaskStatusMoves(
+  status: InboxTaskStatus,
+): InboxTaskStatusMove[] {
+  return MOVES_BY_STATUS[status].map(([intent, text]) => ({
+    intent,
+    text,
+    to: STATUS_AFTER_MOVE[intent],
+  }));
+}
+
 const DELAYS = [
   ["delay-1-day", "Delay by 1 Day"],
   ["delay-1-week", "Delay by 1 Week"],

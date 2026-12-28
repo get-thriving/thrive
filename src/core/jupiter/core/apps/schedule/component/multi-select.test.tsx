@@ -1,6 +1,7 @@
 import { FormControl, InputLabel } from "@mui/material";
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
 
 import { ScheduleStreamMultiSelect } from "#/core/apps/schedule/component/multi-select";
 import { aStream } from "#/core/apps/schedule/testing/schedule";
@@ -37,6 +38,36 @@ describe("ScheduleStreamMultiSelect", () => {
     expect(field.textContent).toBe("Work");
     await user.click(field);
     await user.click(screen.getByRole("option", { name: "Home" }));
+    expect(value()).toBe("1,2");
+  });
+
+  it("is controlled when it says where the streams picked go", async () => {
+    const picked = vi.fn();
+    function Controlled() {
+      const [refIds, setRefIds] = useState(["1"]);
+      return (
+        <FormControl>
+          <InputLabel id="streams">Streams</InputLabel>
+          <ScheduleStreamMultiSelect
+            labelId="streams"
+            name="streams"
+            readOnly={false}
+            allScheduleStreams={STREAMS}
+            defaultValue={refIds}
+            onChange={(value) => {
+              picked(value);
+              setRefIds(value);
+            }}
+          />
+        </FormControl>
+      );
+    }
+    const { user } = renderWithProviders(<Controlled />);
+
+    await user.click(await screen.findByRole("combobox", { name: "Streams" }));
+    await user.click(screen.getByRole("option", { name: "Home" }));
+
+    expect(picked).toHaveBeenCalledWith(["1", "2"]);
     expect(value()).toBe("1,2");
   });
 

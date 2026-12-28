@@ -2,9 +2,9 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { WorkspaceFeature } from "@jupiter/webapi-client";
 
-import { makeApiError } from "#/core/testing/api-error";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
-import { loaderArgs } from "#/core/testing/route-args";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import {
@@ -82,37 +82,50 @@ describe("the chore stack page", () => {
     });
   });
 
-  it("saves the stack and its chores", async () => {
+  it("saves one row, changing only its fields, and stays on the stack", async () => {
     await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
-      form: { intent: "update", name: "Saturday", choreRefIds: "2,1" },
+      form: { intent: "row", row: "members", members: "2, 1" },
       calls: "chores.choreStackUpdate",
       with: {
         ref_id: "s1",
-        name: { should_change: true, value: "Saturday" },
+        name: { should_change: false },
         chore_ref_ids: { should_change: true, value: ["2", "1"] },
         aspect_ref_id: { should_change: false },
         chapter_ref_id: { should_change: false },
         goal_ref_id: { should_change: false },
       },
-      to: STACKS,
+      to: null,
     });
   });
 
-  it("files the stack under an aspect", async () => {
+  it("files the stack under an aspect, its chapter and goal with it", async () => {
     await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
-      form: { intent: "update", name: "Saturday", aspect: "2", goal: "" },
+      form: { intent: "row", row: "life-plan", aspect: "2", goal: "" },
       calls: "chores.choreStackUpdate",
       with: expect.objectContaining({
-        chore_ref_ids: { should_change: true, value: [] },
+        name: { should_change: false },
         aspect_ref_id: { should_change: true, value: "2" },
-        goal_ref_id: { should_change: true, value: undefined },
+        chapter_ref_id: { should_change: true, value: null },
+        goal_ref_id: { should_change: true, value: null },
       }),
-      to: STACKS,
+      to: null,
     });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.chores.choreStackUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("name", "Too long")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "name", name: "x" }, PARAMS),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it("adds a note", async () => {
@@ -122,7 +135,7 @@ describe("the chore stack page", () => {
       form: { intent: "create-note" },
       calls: "notes.noteCreate",
       with: { owner: "ChoreStack:std:s1", content: [] },
-      to: PATH,
+      to: null,
     });
   });
 
@@ -140,8 +153,45 @@ describe("the chore stack page", () => {
     });
   });
 
-  it.each(publishPosts(PATH, PARAMS))("does %s", async (_, post) => {
-    await expectPost(page.action, post);
+  it.each(publishPosts(PATH, PARAMS, null))(
+    "does %s and stays where it is",
+    async (_, post) => {
+      expect(await expectPost(page.action, post)).toEqual({
+        theType: "no-error-no-data",
+      });
+    },
+  );
+});
+
+describe("the chore stack page's revalidation", () => {
+  const after = (form: Record<string, string>) => {
+    const formData = new FormData();
+    for (const [key, value] of Object.entries(form)) {
+      formData.set(key, value);
+    }
+    const url = new URL(PATH, "http://localhost");
+    return page.shouldRevalidate!({
+      currentUrl: url,
+      nextUrl: url,
+      currentParams: {},
+      nextParams: {},
+      formMethod: "POST",
+      formAction: PATH,
+      formData,
+      defaultShouldRevalidate: true,
+    } as never);
+  };
+
+  it("loads the stack again after its chores change, as the page lists them", () => {
+    expect(after({ intent: "row", row: "members", members: "1" })).toBe(true);
+  });
+
+  it("does not after another row, as the row shows it", () => {
+    expect(after({ intent: "row", row: "name", name: "x" })).toBe(false);
+  });
+
+  it("loads it again after anything else", () => {
+    expect(after({ intent: "create-note" })).toBe(true);
   });
 });
 

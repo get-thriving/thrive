@@ -14,6 +14,8 @@ interface KeyHabitsStreaksPropertiesEditorProps {
   allHabits: Habit[];
   defaultValue: EntityId[];
   inputsEnabled: boolean;
+  /** Called with the whole list each time it changes, to save it. */
+  onChange?: (refIds: EntityId[]) => void;
 }
 
 export function KeyHabitsStreaksPropertiesEditor(
@@ -26,7 +28,7 @@ export function KeyHabitsStreaksPropertiesEditor(
 
   // Habits that were archived, or are no longer shared with the user, cannot
   // be shown or reordered. They are left out of the list from the start, so
-  // saving drops them for good.
+  // saving the list drops them for good.
   const [initialHabitRefIds] = useState(() =>
     props.defaultValue.filter((refId) => habitsByRefId.has(refId)),
   );
@@ -35,6 +37,10 @@ export function KeyHabitsStreaksPropertiesEditor(
 
   const [habitRefIds, setHabitRefIds] =
     useState<EntityId[]>(initialHabitRefIds);
+  function change(refIds: EntityId[]) {
+    setHabitRefIds(refIds);
+    props.onChange?.(refIds);
+  }
 
   return (
     <Stack spacing={2}>
@@ -43,7 +49,7 @@ export function KeyHabitsStreaksPropertiesEditor(
         label="Habits to show"
         allHabits={props.allHabits}
         value={habitRefIds}
-        onChange={setHabitRefIds}
+        onChange={change}
         inputsEnabled={props.inputsEnabled}
       />
 
@@ -52,7 +58,7 @@ export function KeyHabitsStreaksPropertiesEditor(
           {unavailableCount === 1
             ? "A habit this widget showed is archived or no longer available to you, so it is not listed."
             : `${unavailableCount} habits this widget showed are archived or no longer available to you, so they are not listed.`}{" "}
-          Update the widget to remove them.
+          Changing the list removes them for good.
         </Alert>
       )}
 
@@ -65,12 +71,8 @@ export function KeyHabitsStreaksPropertiesEditor(
             tag: <PeriodTag period={habit.gen_params.period} />,
           };
         })}
-        onMove={(index, delta) =>
-          setHabitRefIds(moveItem(habitRefIds, index, delta))
-        }
-        onRemove={(refId) =>
-          setHabitRefIds(habitRefIds.filter((id) => id !== refId))
-        }
+        onMove={(index, delta) => change(moveItem(habitRefIds, index, delta))}
+        onRemove={(refId) => change(habitRefIds.filter((id) => id !== refId))}
         inputsEnabled={props.inputsEnabled}
         emptyMessage="No habits chosen yet. The widget will stay empty until you add some."
       />

@@ -98,8 +98,8 @@ from jupiter_webapi_client.api.chores.chore_suspend import (
 from jupiter_webapi_client.api.chores.chore_unsuspend import (
     asyncio_detailed as chore_unsuspend,
 )
-from jupiter_webapi_client.api.chores.chore_update import (
-    asyncio_detailed as chore_update,
+from jupiter_webapi_client.api.chores.chore_update_and_sync import (
+    asyncio_detailed as chore_update_and_sync,
 )
 
 # --- Contacts API ---
@@ -218,8 +218,8 @@ from jupiter_webapi_client.api.habits.habit_suspend import (
 from jupiter_webapi_client.api.habits.habit_unsuspend import (
     asyncio_detailed as habit_unsuspend,
 )
-from jupiter_webapi_client.api.habits.habit_update import (
-    asyncio_detailed as habit_update,
+from jupiter_webapi_client.api.habits.habit_update_and_sync import (
+    asyncio_detailed as habit_update_and_sync,
 )
 
 # --- Inbox Tasks API ---
@@ -453,8 +453,8 @@ from jupiter_webapi_client.api.metrics.metric_load_settings import (
 from jupiter_webapi_client.api.metrics.metric_remove import (
     asyncio_detailed as metric_remove,
 )
-from jupiter_webapi_client.api.metrics.metric_update import (
-    asyncio_detailed as metric_update,
+from jupiter_webapi_client.api.metrics.metric_update_and_sync import (
+    asyncio_detailed as metric_update_and_sync,
 )
 
 # --- Notes API ---
@@ -511,8 +511,8 @@ from jupiter_webapi_client.api.prm.occasion_load import (
 from jupiter_webapi_client.api.prm.occasion_remove import (
     asyncio_detailed as occasion_remove,
 )
-from jupiter_webapi_client.api.prm.occasion_update import (
-    asyncio_detailed as occasion_update,
+from jupiter_webapi_client.api.prm.occasion_update_and_sync import (
+    asyncio_detailed as occasion_update_and_sync,
 )
 from jupiter_webapi_client.api.prm.person_archive import (
     asyncio_detailed as person_archive,
@@ -532,8 +532,8 @@ from jupiter_webapi_client.api.prm.person_load_settings import (
 from jupiter_webapi_client.api.prm.person_remove import (
     asyncio_detailed as person_remove,
 )
-from jupiter_webapi_client.api.prm.person_update import (
-    asyncio_detailed as person_update,
+from jupiter_webapi_client.api.prm.person_update_and_sync import (
+    asyncio_detailed as person_update_and_sync,
 )
 
 # --- Publish API ---
@@ -1203,7 +1203,11 @@ async def main() -> None:
         JupiterMcpTool.tool("find-habits", "Find habits", habit_find),
         JupiterMcpTool.tool("create-habit", "Create a habit", habit_create),
         JupiterMcpTool.tool("load-habit", "Load a habit", habit_load),
-        JupiterMcpTool.tool("update-habit", "Update a habit", habit_update),
+        JupiterMcpTool.tool(
+            "update-habit",
+            "Update a habit, and bring its inbox tasks in line with it",
+            habit_update_and_sync,
+        ),
         JupiterMcpTool.tool("archive-habit", "Archive a habit", habit_archive),
         JupiterMcpTool.tool("remove-habit", "Remove a habit", habit_remove),
         JupiterMcpTool.tool("suspend-habit", "Suspend a habit", habit_suspend),
@@ -1254,7 +1258,11 @@ async def main() -> None:
         JupiterMcpTool.tool("find-chores", "Find chores", chore_find),
         JupiterMcpTool.tool("create-chore", "Create a chore", chore_create),
         JupiterMcpTool.tool("load-chore", "Load a chore", chore_load),
-        JupiterMcpTool.tool("update-chore", "Update a chore", chore_update),
+        JupiterMcpTool.tool(
+            "update-chore",
+            "Update a chore, and bring its inbox tasks in line with it",
+            chore_update_and_sync,
+        ),
         JupiterMcpTool.tool("archive-chore", "Archive a chore", chore_archive),
         JupiterMcpTool.tool("remove-chore", "Remove a chore", chore_remove),
         JupiterMcpTool.tool("suspend-chore", "Suspend a chore", chore_suspend),
@@ -1458,7 +1466,11 @@ async def main() -> None:
         JupiterMcpTool.tool("find-metrics", "Find metrics", metric_find),
         JupiterMcpTool.tool("create-metric", "Create a metric", metric_create),
         JupiterMcpTool.tool("load-metric", "Load a metric", metric_load),
-        JupiterMcpTool.tool("update-metric", "Update a metric", metric_update),
+        JupiterMcpTool.tool(
+            "update-metric",
+            "Update a metric, and bring its collection tasks in line with it",
+            metric_update_and_sync,
+        ),
         JupiterMcpTool.tool("archive-metric", "Archive a metric", metric_archive),
         JupiterMcpTool.tool("remove-metric", "Remove a metric", metric_remove),
         JupiterMcpTool.tool(
@@ -1489,7 +1501,11 @@ async def main() -> None:
         JupiterMcpTool.tool("find-persons", "Find persons", person_find),
         JupiterMcpTool.tool("create-person", "Create a person", person_create),
         JupiterMcpTool.tool("load-person", "Load a person", person_load),
-        JupiterMcpTool.tool("update-person", "Update a person", person_update),
+        JupiterMcpTool.tool(
+            "update-person",
+            "Update a person, and bring its catch up and occasion tasks in line with it",
+            person_update_and_sync,
+        ),
         JupiterMcpTool.tool("archive-person", "Archive a person", person_archive),
         JupiterMcpTool.tool("remove-person", "Remove a person", person_remove),
         # --- Occasions ---
@@ -1497,7 +1513,11 @@ async def main() -> None:
             "create-occasion", "Create an occasion for a person", occasion_create
         ),
         JupiterMcpTool.tool("load-occasion", "Load an occasion", occasion_load),
-        JupiterMcpTool.tool("update-occasion", "Update an occasion", occasion_update),
+        JupiterMcpTool.tool(
+            "update-occasion",
+            "Update an occasion, and bring its tasks and blocks in line with it",
+            occasion_update_and_sync,
+        ),
         JupiterMcpTool.tool(
             "archive-occasion", "Archive an occasion", occasion_archive
         ),

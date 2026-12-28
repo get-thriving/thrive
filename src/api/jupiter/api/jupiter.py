@@ -99,8 +99,8 @@ from jupiter_webapi_client.api.chores.chore_suspend import (
 from jupiter_webapi_client.api.chores.chore_unsuspend import (
     asyncio_detailed as chore_unsuspend,
 )
-from jupiter_webapi_client.api.chores.chore_update import (
-    asyncio_detailed as chore_update,
+from jupiter_webapi_client.api.chores.chore_update_and_sync import (
+    asyncio_detailed as chore_update_and_sync,
 )
 
 # --- Contacts API ---
@@ -222,8 +222,8 @@ from jupiter_webapi_client.api.habits.habit_suspend import (
 from jupiter_webapi_client.api.habits.habit_unsuspend import (
     asyncio_detailed as habit_unsuspend,
 )
-from jupiter_webapi_client.api.habits.habit_update import (
-    asyncio_detailed as habit_update,
+from jupiter_webapi_client.api.habits.habit_update_and_sync import (
+    asyncio_detailed as habit_update_and_sync,
 )
 
 # --- Inbox Tasks API ---
@@ -466,8 +466,8 @@ from jupiter_webapi_client.api.metrics.metric_load_settings import (
 from jupiter_webapi_client.api.metrics.metric_remove import (
     asyncio_detailed as metric_remove,
 )
-from jupiter_webapi_client.api.metrics.metric_update import (
-    asyncio_detailed as metric_update,
+from jupiter_webapi_client.api.metrics.metric_update_and_sync import (
+    asyncio_detailed as metric_update_and_sync,
 )
 
 # --- Notes API ---
@@ -524,8 +524,8 @@ from jupiter_webapi_client.api.prm.occasion_load import (
 from jupiter_webapi_client.api.prm.occasion_remove import (
     asyncio_detailed as occasion_remove,
 )
-from jupiter_webapi_client.api.prm.occasion_update import (
-    asyncio_detailed as occasion_update,
+from jupiter_webapi_client.api.prm.occasion_update_and_sync import (
+    asyncio_detailed as occasion_update_and_sync,
 )
 from jupiter_webapi_client.api.prm.person_archive import (
     asyncio_detailed as person_archive,
@@ -545,8 +545,8 @@ from jupiter_webapi_client.api.prm.person_load_settings import (
 from jupiter_webapi_client.api.prm.person_remove import (
     asyncio_detailed as person_remove,
 )
-from jupiter_webapi_client.api.prm.person_update import (
-    asyncio_detailed as person_update,
+from jupiter_webapi_client.api.prm.person_update_and_sync import (
+    asyncio_detailed as person_update_and_sync,
 )
 
 # --- Publish API ---
@@ -1250,7 +1250,7 @@ async def main() -> None:
             JupiterApiResource.build(
                 ":ref_id",
                 JupiterApiGatewayMethod.get(habit_load),
-                JupiterApiGatewayMethod.put(habit_update),
+                JupiterApiGatewayMethod.put(habit_update_and_sync),
                 JupiterApiGatewayMethod.delete(habit_archive),
                 JupiterApiResource.build(
                     "remove",
@@ -1289,7 +1289,7 @@ async def main() -> None:
             JupiterApiResource.build(
                 ":ref_id",
                 JupiterApiGatewayMethod.get(chore_load),
-                JupiterApiGatewayMethod.put(chore_update),
+                JupiterApiGatewayMethod.put(chore_update_and_sync),
                 JupiterApiGatewayMethod.delete(chore_archive),
                 JupiterApiResource.build(
                     "remove",
@@ -1541,7 +1541,7 @@ async def main() -> None:
             JupiterApiResource.build(
                 ":ref_id",
                 JupiterApiGatewayMethod.get(metric_load),
-                JupiterApiGatewayMethod.put(metric_update),
+                JupiterApiGatewayMethod.put(metric_update_and_sync),
                 JupiterApiGatewayMethod.delete(metric_archive),
                 JupiterApiResource.build(
                     "remove",
@@ -1577,7 +1577,7 @@ async def main() -> None:
                 JupiterApiResource.build(
                     ":ref_id",
                     JupiterApiGatewayMethod.get(person_load),
-                    JupiterApiGatewayMethod.put(person_update),
+                    JupiterApiGatewayMethod.put(person_update_and_sync),
                     JupiterApiGatewayMethod.delete(person_archive),
                     JupiterApiResource.build(
                         "remove",
@@ -1589,7 +1589,7 @@ async def main() -> None:
                         JupiterApiResource.build(
                             ":occasions:ref_id",
                             JupiterApiGatewayMethod.get(occasion_load),
-                            JupiterApiGatewayMethod.put(occasion_update),
+                            JupiterApiGatewayMethod.put(occasion_update_and_sync),
                             JupiterApiGatewayMethod.delete(occasion_archive),
                             JupiterApiResource.build(
                                 "remove",

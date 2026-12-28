@@ -25,26 +25,6 @@ export const timePlansRoutes: RouteConfigEntry[] = [
       { id: "apps/time-plans/mutations/archive-time-event" },
     ),
     route(
-      "mutations/update-chore-stack",
-      "routes/time-plans/mutations/update-chore-stack.tsx",
-      { id: "apps/time-plans/mutations/update-chore-stack" },
-    ),
-    route(
-      "mutations/update-habit-stack",
-      "routes/time-plans/mutations/update-habit-stack.tsx",
-      { id: "apps/time-plans/mutations/update-habit-stack" },
-    ),
-    route(
-      "mutations/update-inbox-task",
-      "routes/time-plans/mutations/update-inbox-task.tsx",
-      { id: "apps/time-plans/mutations/update-inbox-task" },
-    ),
-    route(
-      "mutations/update-time-event",
-      "routes/time-plans/mutations/update-time-event.tsx",
-      { id: "apps/time-plans/mutations/update-time-event" },
-    ),
-    route(
       "mutations/archive-activity",
       "routes/time-plans/mutations/archive-activity.tsx",
       { id: "apps/time-plans/mutations/archive-activity" },
@@ -53,11 +33,6 @@ export const timePlansRoutes: RouteConfigEntry[] = [
       "mutations/create-todo-task",
       "routes/time-plans/mutations/create-todo-task.tsx",
       { id: "apps/time-plans/mutations/create-todo-task" },
-    ),
-    route(
-      "mutations/update-todo-task",
-      "routes/time-plans/mutations/update-todo-task.tsx",
-      { id: "apps/time-plans/mutations/update-todo-task" },
     ),
     route(
       "mutations/create-big-plan",
@@ -73,11 +48,6 @@ export const timePlansRoutes: RouteConfigEntry[] = [
       "mutations/update-activity",
       "routes/time-plans/mutations/update-activity.tsx",
       { id: "apps/time-plans/mutations/update-activity" },
-    ),
-    route(
-      "mutations/update-big-plan",
-      "routes/time-plans/mutations/update-big-plan.tsx",
-      { id: "apps/time-plans/mutations/update-big-plan" },
     ),
     route(
       "place-activity-time-event",
@@ -108,16 +78,6 @@ export const timePlansRoutes: RouteConfigEntry[] = [
       "mutations/create-habit",
       "routes/time-plans/mutations/create-habit.tsx",
       { id: "apps/time-plans/mutations/create-habit" },
-    ),
-    route(
-      "mutations/update-chore",
-      "routes/time-plans/mutations/update-chore.tsx",
-      { id: "apps/time-plans/mutations/update-chore" },
-    ),
-    route(
-      "mutations/update-habit",
-      "routes/time-plans/mutations/update-habit.tsx",
-      { id: "apps/time-plans/mutations/update-habit" },
     ),
     route(
       "add-big-plan-to-plans",

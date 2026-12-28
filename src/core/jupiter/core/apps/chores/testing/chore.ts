@@ -21,13 +21,13 @@ import { CHORE } from "#/core/common/sub/inbox_tasks/parent-link-namespace";
 import type { InboxTaskParent } from "#/core/common/sub/inbox_tasks/root";
 import { anInboxTask } from "#/core/common/sub/inbox_tasks/testing/inbox-task";
 
-/** A daily chore under the root aspect, 1, in no stack. */
+/** A daily chore under the root aspect, 1, in no stack, its tasks in sync. */
 export function aChore(
   refId: string,
   name: string,
   overrides: Partial<Chore> = {},
 ): Chore {
-  return {
+  const chore: Omit<Chore, "synced"> = {
     ref_id: refId as EntityId,
     version: 1,
     archived: false,
@@ -50,7 +50,17 @@ export function aChore(
     must_do: false,
     start_at_date: "2026-06-01" as ADate,
     end_at_date: null,
+    sync_pending_since: null,
     ...overrides,
+  };
+  return {
+    synced: {
+      name: chore.name,
+      is_key: chore.is_key,
+      gen_params: chore.gen_params,
+      synced_time: chore.last_modified_time,
+    },
+    ...chore,
   };
 }
 
@@ -61,8 +71,11 @@ export function aChoreOf(
   period: RecurringTaskPeriod,
   overrides: Partial<Chore> = {},
 ): Chore {
-  const chore = aChore(refId, name, overrides);
-  return { ...chore, gen_params: { ...chore.gen_params, period } };
+  const genParams = aChore(refId, name, overrides).gen_params;
+  return aChore(refId, name, {
+    ...overrides,
+    gen_params: { ...genParams, period },
+  });
 }
 
 /** A stack of chores of a period, under the root aspect, 1. */

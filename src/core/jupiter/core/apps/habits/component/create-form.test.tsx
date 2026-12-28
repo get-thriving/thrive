@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import type { HabitCreateFormData } from "#/core/apps/habits/component/create-form";
 import { HabitCreateForm } from "#/core/apps/habits/component/create-form";
 import { strategyName } from "#/core/apps/habits/repeats-strategy";
+import { aFieldError } from "#/core/infra/action-result";
 import { aHabitStack } from "#/core/apps/habits/testing/habit";
 import { aLifePlan, anAspect } from "#/core/apps/life_plan/testing/life-plan";
 import { renderWithProviders } from "#/core/testing/render";
@@ -68,6 +69,7 @@ describe("HabitCreateForm", () => {
     const { user } = show();
 
     await user.click(await screen.findByRole("button", { name: "Weekly" }));
+    await user.click(screen.getByRole("button", { name: "More fields" }));
     expect(input("repeatsStrategy")!.value).toBe("none");
     expect(input("repeatsInPeriodCount")).toBeNull();
     await user.click(
@@ -95,6 +97,42 @@ describe("HabitCreateForm", () => {
     expect(
       (await screen.findAllByRole("option")).map((o) => o.textContent),
     ).toEqual([expect.stringContaining("Weekend")]);
+  });
+
+  it("keeps the period in view, and the rest under More fields", async () => {
+    const { user } = show({ timePlan: { ref_id: "9" } as TimePlan });
+
+    expect(await screen.findByRole("group", { name: "Period" })).toBeVisible();
+    const more = screen.getByRole("button", { name: "More fields" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.getByText(/⌘↵ creates and opens · In the time plan/u),
+    ).toBeTruthy();
+    // Closed, what they hold is still posted.
+    expect(input("eisen")!.value).toBe("regular");
+
+    await user.click(more);
+
+    expect(
+      screen.getByRole("button", { name: "Fewer fields" }),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("opens the rest when the WebAPI refused one of them, not one in view", async () => {
+    const { unmount } = show(
+      {},
+      { actionResult: aFieldError("/period", "Nope") },
+    );
+    expect(
+      await screen.findByRole("button", { name: "More fields" }),
+    ).toBeTruthy();
+    unmount();
+
+    show({}, { actionResult: aFieldError("/skip_rule", "Nope") });
+
+    expect(
+      await screen.findByRole("button", { name: "Fewer fields" }),
+    ).toBeTruthy();
   });
 
   it("asks what activity it is in the time plan it is made in", async () => {

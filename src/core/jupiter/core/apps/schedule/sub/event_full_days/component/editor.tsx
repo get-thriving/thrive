@@ -24,17 +24,46 @@ import { EntityLocationMapSection } from "#/core/common/sub/locations/component/
 import { LocationsEditor } from "#/core/common/sub/locations/component/locations-editor";
 import type { ActionResult } from "#/core/infra/action-result";
 import { FieldError } from "#/core/infra/component/errors";
+import { InlineRowField } from "#/core/infra/component/inline-row";
 import {
-  ActionMultipleSpread,
+  InlineTextRow,
+  needsText,
+} from "#/core/infra/component/inline-text-row";
+import {
   ActionSingle,
   SectionActions,
 } from "#/core/infra/component/section-actions";
 import { StrataSection } from "#/core/infra/component/strata-section";
 import { ScheduleStreamSelect } from "#/core/apps/schedule/component/select";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
 import type { TopLevelInfo } from "#/core/infra/top-level-context";
 
+/** How long the number box waits after the last key before it saves. */
+const TYPING_SAVE_AFTER_MS = 600;
+
+/** The lengths worth one tap; anything else is typed in the box. */
+const DURATION_DAYS_PRESETS = [1, 3, 7];
+
+/** Why a start date would be refused, before it is sent. */
+export function fullDaysStartDateProblem(value: string): string | null {
+  return value === "" ? "An event needs a start date" : null;
+}
+
+/** Why a length would be refused, before it is sent: as the WebAPI checks. */
+export function fullDaysDurationProblem(value: number | null): string | null {
+  if (value === null || Number.isNaN(value)) {
+    return "An event needs a length";
+  }
+  if (value < 1) {
+    return "An event lasts at least a day";
+  }
+  return null;
+}
+
 interface ScheduleEventFullDaysEditorProps {
+  /** The page whose action takes the rows; none where it is only shown. */
+  action?: string;
   scheduleEventFullDays: ScheduleEventFullDays;
   timeEventFullDaysBlock: TimeEventFullDaysBlock;
   allScheduleStreams: Array<ScheduleStreamSummary>;
@@ -46,13 +75,16 @@ interface ScheduleEventFullDaysEditorProps {
   inputsEnabled: boolean;
   corePropertyEditable: boolean;
   topLevelInfo: TopLevelInfo;
+  /** What the WebAPI said of a change of stream. */
   actionResult?: ActionResult<unknown>;
   entityOwnerRefId?: string;
-  durationDays?: number;
-  onDurationDaysChange?: (value: number) => void;
   actions?: JSX.Element;
 }
 
+/**
+ * A full-days event's properties, edited in place (ADR 0029): a row a save,
+ * with no Save. Moving it to another stream stays a command of its own.
+ */
 export function ScheduleEventFullDaysEditor(
   props: ScheduleEventFullDaysEditorProps,
 ) {
@@ -67,9 +99,23 @@ export function ScheduleEventFullDaysEditor(
     allTags,
     allContacts,
   } = props;
+  const action = props.action ?? "";
   const editable = props.inputsEnabled && props.corePropertyEditable;
-  const durationDays =
-    props.durationDays ?? timeEventFullDaysBlock.duration_days;
+
+  const startDate = useInlineRow({
+    action,
+    row: "start-date",
+    saved: timeEventFullDaysBlock.start_date as string,
+    toFields: (value: string) => ({ startDate: value }),
+    validate: fullDaysStartDateProblem,
+  });
+  const duration = useInlineRow<number | null>({
+    action,
+    row: "duration",
+    saved: timeEventFullDaysBlock.duration_days,
+    toFields: (value) => ({ durationDays: String(value) }),
+    validate: fullDaysDurationProblem,
+  });
 
   const allScheduleStreamsByRefId = new Map(
     allScheduleStreams.map((st) => [st.ref_id, st]),
@@ -91,21 +137,11 @@ export function ScheduleEventFullDaysEditor(
               topLevelInfo={props.topLevelInfo}
               inputsEnabled={props.inputsEnabled}
               actions={[
-                ActionMultipleSpread({
-                  actions: [
-                    ActionSingle({
-                      id: "schedule-event-full-days-update",
-                      text: "Save",
-                      value: "update",
-                      highlight: true,
-                      disabled: !props.corePropertyEditable,
-                    }),
-                    ActionSingle({
-                      text: "Change Stream",
-                      value: "change-schedule-stream",
-                      disabled: !props.corePropertyEditable,
-                    }),
-                  ],
+                ActionSingle({
+                  id: "schedule-event-full-days-change-stream",
+                  text: "Change Stream",
+                  value: "change-schedule-stream",
+                  disabled: !props.corePropertyEditable,
                 }),
               ]}
             />
@@ -137,26 +173,15 @@ export function ScheduleEventFullDaysEditor(
           />
         </FormControl>
 
-        <Stack
-          direction={isBigScreen ? "row" : "column"}
-          spacing={1.25}
-          useFlexGap
-        >
-          <FormControl fullWidth={!isBigScreen} sx={{ flexGrow: 1 }}>
-            <InputLabel htmlFor="name-input" id="name">
-              Name
-            </InputLabel>
-            <OutlinedInput
-              id="name-input"
-              label="Name"
-              name="name"
-              readOnly={!editable}
-              disabled={!editable}
-              defaultValue={scheduleEventFullDays.name}
-            />
-            <FieldError actionResult={props.actionResult} fieldName="/name" />
-          </FormControl>
-        </Stack>
+        <InlineTextRow
+          action={action}
+          row="name"
+          field="name"
+          label="Name"
+          saved={scheduleEventFullDays.name}
+          inputsEnabled={editable}
+          validate={needsText("An event needs a name")}
+        />
 
         <Stack
           direction={isBigScreen ? "row" : "column"}
@@ -210,85 +235,54 @@ export function ScheduleEventFullDaysEditor(
           </FormControl>
         </Stack>
 
-        <FormControl fullWidth>
-          <InputLabel
-            htmlFor="startDate-input"
-            id="startDate"
-            shrink
-            margin="dense"
-          >
-            Start Date
-          </InputLabel>
+        <InlineRowField id="start-date" label="Start Date" row={startDate}>
           <OutlinedInput
             id="startDate-input"
             type="date"
-            notched
-            label="Start Date"
             name="startDate"
+            fullWidth
+            inputProps={{ "aria-label": "Start Date" }}
             readOnly={!editable}
             disabled={!editable}
-            defaultValue={timeEventFullDaysBlock.start_date}
+            value={startDate.value}
+            onChange={(e) => startDate.commit(e.target.value)}
           />
+        </InlineRowField>
 
-          <FieldError
-            actionResult={props.actionResult}
-            fieldName="/start_date"
-          />
-        </FormControl>
+        <InlineRowField id="duration" label="Duration (Days)" row={duration}>
+          <Stack spacing={1.25} direction="row">
+            <ButtonGroup variant="outlined" disabled={!editable}>
+              {DURATION_DAYS_PRESETS.map((preset) => (
+                <Button
+                  key={preset}
+                  disabled={!editable}
+                  variant={duration.value === preset ? "contained" : "outlined"}
+                  onClick={() => duration.commit(preset)}
+                >
+                  {preset}d
+                </Button>
+              ))}
+            </ButtonGroup>
 
-        <Stack spacing={1.25} direction="row">
-          <ButtonGroup variant="outlined" disabled={!editable}>
-            <Button
-              disabled={!editable}
-              variant={durationDays === 1 ? "contained" : "outlined"}
-              onClick={() => props.onDurationDaysChange?.(1)}
-            >
-              1d
-            </Button>
-            <Button
-              disabled={!editable}
-              variant={durationDays === 3 ? "contained" : "outlined"}
-              onClick={() => props.onDurationDaysChange?.(3)}
-            >
-              3d
-            </Button>
-            <Button
-              disabled={!editable}
-              variant={durationDays === 7 ? "contained" : "outlined"}
-              onClick={() => props.onDurationDaysChange?.(7)}
-            >
-              7d
-            </Button>
-          </ButtonGroup>
-
-          <FormControl fullWidth>
-            <InputLabel
-              htmlFor="durationDays-input"
-              id="durationDays"
-              shrink
-              margin="dense"
-            >
-              Duration (Days)
-            </InputLabel>
             <OutlinedInput
               id="durationDays-input"
               type="number"
-              label="Duration (Days)"
               name="durationDays"
+              fullWidth
+              inputProps={{ "aria-label": "Duration (Days)", min: 1 }}
               readOnly={!editable}
               disabled={!editable}
-              value={durationDays}
-              onChange={(e) =>
-                props.onDurationDaysChange?.(parseInt(e.target.value, 10))
-              }
+              value={duration.value ?? ""}
+              onChange={(e) => {
+                const parsed = parseInt(e.target.value, 10);
+                duration.commit(
+                  Number.isNaN(parsed) ? null : parsed,
+                  TYPING_SAVE_AFTER_MS,
+                );
+              }}
             />
-
-            <FieldError
-              actionResult={props.actionResult}
-              fieldName="/duration_days"
-            />
-          </FormControl>
-        </Stack>
+          </Stack>
+        </InlineRowField>
       </StrataSection>
       <EntityLocationMapSection location={location} />
     </>

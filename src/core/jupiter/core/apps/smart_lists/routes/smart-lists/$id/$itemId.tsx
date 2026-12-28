@@ -12,9 +12,10 @@ import {
   useParams,
 } from "react-router";
 import { z } from "zod";
-import { CheckboxAsString, parseForm, parseParams } from "zodix";
+import { parseForm, parseParams } from "zodix";
 import { useContext } from "react";
 
+import { noErrorNoData } from "#/core/infra/action-result";
 import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
 import { GlobalError } from "#/core/infra/component/errors";
@@ -43,16 +44,20 @@ const ParamsSchema = z.object({
   itemId: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// Each row of the inline editor (ADR 0029).
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("name"), name: z.string() }),
+  z.object({ row: z.literal("is-done"), isDone: z.enum(["true", "false"]) }),
   z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-    isDone: CheckboxAsString,
+    row: z.literal("url"),
     url: z
       .string()
       .transform((s) => (s === "" ? undefined : s))
       .optional(),
   }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("create-note"),
   }),
@@ -121,30 +126,37 @@ export const shouldRevalidate: ShouldRevalidateFunction =
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id, itemId } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as its list shows it.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.smartLists.smartListItemUpdate({
+        ref_id: itemId,
+        name:
+          row.row === "name"
+            ? { should_change: true, value: row.name }
+            : { should_change: false },
+        is_done:
+          row.row === "is-done"
+            ? { should_change: true, value: row.isDone === "true" }
+            : { should_change: false },
+        url:
+          row.row === "url"
+            ? { should_change: true, value: row.url }
+            : { should_change: false },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.smartLists.smartListItemUpdate({
-          ref_id: itemId,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          is_done: {
-            should_change: true,
-            value: form.isDone,
-          },
-          url: {
-            should_change: true,
-            value: form.url,
-          },
-        });
-
-        return redirect(`/app/workspace/apps/smart-lists/${id}`);
-      }
-
       case "create-note": {
         await apiClient.notes.noteCreate({
           owner: noteStdOwner(NamedEntityTag.SMART_LIST_ITEM, itemId),
@@ -226,6 +238,7 @@ export default function SmartListItem() {
     >
       <GlobalError actionResult={actionData} />
       <SmartListItemEditor
+        action={`/app/workspace/apps/smart-lists/${loaderData.item.smart_list_ref_id}/${loaderData.item.ref_id}`}
         item={loaderData.item}
         genericTags={loaderData.genericTags}
         contacts={loaderData.contacts}
@@ -233,8 +246,6 @@ export default function SmartListItem() {
         allTags={loaderData.allTags}
         allContacts={loaderData.allContacts}
         inputsEnabled={inputsEnabled}
-        topLevelInfo={topLevelInfo}
-        actionResult={actionData}
       />
 
       <StrataSection

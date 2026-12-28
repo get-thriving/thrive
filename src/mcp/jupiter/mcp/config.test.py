@@ -135,7 +135,9 @@ def _tool_builder(
 
     args, result = _extract_types_from_api_call(todo_task_update, Unset, ErrorResponse)
 
-    def build_it(ports: Any, global_properties: Any, service_properties: Any) -> _FakeTool:  # type: ignore[explicit-any]
+    def build_it(
+        ports: Any, global_properties: Any, service_properties: Any
+    ) -> _FakeTool:  # type: ignore[explicit-any]
         return _FakeTool(
             "update-todo", "Update", args, result, fake_call, global_properties
         )
@@ -161,7 +163,9 @@ def _server(
     return service._mcp_server
 
 
-def _error(status: HTTPStatus, reason: str, detail: Any) -> Callable[[dict[str, Any]], Any]:  # type: ignore[explicit-any]
+def _error(
+    status: HTTPStatus, reason: str, detail: Any
+) -> Callable[[dict[str, Any]], Any]:  # type: ignore[explicit-any]
     return lambda _body: SimpleNamespace(
         status_code=status,
         parsed=ErrorResponse(reason=reason, detail=detail),
@@ -358,7 +362,8 @@ async def test_an_mcp_key_is_exchanged_for_a_token() -> None:
     def _answer(request: httpx2.Request) -> httpx2.Response:
         assert request.url.path == "/mcp-key-exchange"
         return httpx2.Response(
-            200, json={"auth_token_ext": "a-token"}  # nosec B105 - not a real secret
+            200,
+            json={"auth_token_ext": "a-token"},  # nosec B105 - not a real secret
         )  # nosec B105 - not a real secret
 
     assert await _jupiter_service(_answer)._do_key_exchange("k") == "a-token"

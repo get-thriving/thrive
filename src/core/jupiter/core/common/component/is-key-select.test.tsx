@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { IsKeySelect } from "#/core/common/component/is-key-select";
 import { renderWithProviders } from "#/core/testing/render";
@@ -35,5 +35,17 @@ describe("IsKeySelect", () => {
 
     expect(await screen.findByRole("button", { name: "Key" })).toBeDisabled();
     expect(sent()).toBe("on");
+  });
+
+  it("says when it is turned on or off", async () => {
+    const onChange = vi.fn();
+    const { user } = renderWithProviders(
+      <IsKeySelect name="isKey" inputsEnabled onChange={onChange} />,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Key" }));
+    await user.click(screen.getByRole("button", { name: "Key" }));
+
+    expect(onChange.mock.calls).toEqual([[true], [false]]);
   });
 });

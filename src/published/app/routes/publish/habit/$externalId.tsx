@@ -12,7 +12,7 @@ import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-import { HabitPropertiesEditor } from "@jupiter/core/apps/habits/component/properties-editor";
+import { HabitInlineEditor } from "@jupiter/core/apps/habits/component/inline-editor";
 import { HabitStreakCalendar } from "@jupiter/core/apps/habits/component/streak-calendar";
 import { handleLoaderApiError } from "@jupiter/core/infra/errors.server";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
@@ -120,10 +120,9 @@ export default function PublishedHabit() {
       entityNotEditable={true}
       disabled={true}
     >
-      <HabitPropertiesEditor
-        title="Properties"
-        showLinkToHabit={false}
-        showGen={false}
+      <HabitInlineEditor
+        // Read only: nothing posts its rows.
+        action=""
         topLevelInfo={topLevelInfo}
         lifePlan={null}
         allAspects={allAspects}

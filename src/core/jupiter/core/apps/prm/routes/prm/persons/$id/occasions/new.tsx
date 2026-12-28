@@ -1,9 +1,13 @@
 import { OccasionKind } from "@jupiter/webapi-client";
 import {
+  Button,
+  Collapse,
   FormControl,
   FormLabel,
   InputLabel,
   OutlinedInput,
+  Stack,
+  Typography,
 } from "@mui/material";
 import type {
   ActionFunctionArgs,
@@ -15,7 +19,7 @@ import {
   useNavigation,
   useParams,
 } from "react-router";
-import { useContext } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 
@@ -39,6 +43,7 @@ import {
   CREATE_AND_ANOTHER_INTENT,
   createAnotherLocation,
   isCreateAndAnother,
+  onCreateNameKeyDown,
 } from "#/core/infra/create-and-another";
 import {
   SchedulingParamsFormFields,
@@ -60,6 +65,9 @@ const CreateFormSchema = z.object({
   date: z.string(),
   ...SchedulingParamsFormFields,
 });
+
+// The fields of the short form: the rest are under "More fields".
+const FIELDS_IN_VIEW = ["/name"];
 
 export const handle = {
   displayType: DisplayType.LEAFLET,
@@ -102,6 +110,19 @@ export default function OccasionNew() {
   const { id: personId } = useParams();
 
   const inputsEnabled = navigation.state === "idle";
+  // A field the WebAPI refused, other than those in view, is shown.
+  const refusedHiddenField =
+    actionData?.theType === "some-error-no-data" &&
+    Object.keys(actionData.fieldErrors).some(
+      (field) => !FIELDS_IN_VIEW.includes(field),
+    );
+  const [moreFields, setMoreFields] = useState(false);
+  const showMoreFields = moreFields || refusedHiddenField;
+  // The form is opened to make an occasion, and starts at its name.
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    nameRef.current?.focus({ preventScroll: true });
+  }, []);
 
   return (
     <EntityPanel
@@ -143,37 +164,62 @@ export default function OccasionNew() {
             id="name-input"
             label="Name"
             name="name"
+            inputRef={nameRef}
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
+            onKeyDown={onCreateNameKeyDown}
           />
           <FieldError actionResult={actionData} fieldName="/name" />
         </FormControl>
 
-        <FormControl fullWidth>
-          <FormLabel id="kind">Kind</FormLabel>
-          <OccasionKindSelect
-            name="kind"
-            defaultValue={OccasionKind.BIRTHDAY}
-            inputsEnabled={inputsEnabled}
-          />
-          <FieldError actionResult={actionData} fieldName="/kind" />
-        </FormControl>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ flexGrow: 1 }}
+          >
+            ↵ creates and starts the next · ⌘↵ creates and opens
+          </Typography>
+          <Button
+            size="small"
+            aria-expanded={showMoreFields}
+            aria-controls="occasion-create-more-fields"
+            onClick={() => setMoreFields(!showMoreFields)}
+          >
+            {showMoreFields ? "Fewer fields" : "More fields"}
+          </Button>
+        </Stack>
 
-        <FormControl fullWidth>
-          <FormLabel id="date">Date</FormLabel>
-          <BirthdaySelect
-            name="date"
-            inputsEnabled={inputsEnabled}
-            allowNoneBirthday={false}
-          />
-          <FieldError actionResult={actionData} fieldName="/birthday" />
-        </FormControl>
+        {/* Kept in the page when closed, so what they hold is posted. */}
+        <Collapse in={showMoreFields} id="occasion-create-more-fields">
+          <Stack spacing={2} useFlexGap>
+            <FormControl fullWidth>
+              <FormLabel id="kind">Kind</FormLabel>
+              <OccasionKindSelect
+                name="kind"
+                defaultValue={OccasionKind.BIRTHDAY}
+                inputsEnabled={inputsEnabled}
+              />
+              <FieldError actionResult={actionData} fieldName="/kind" />
+            </FormControl>
 
-        <SchedulingParamsBlock
-          inputsEnabled={inputsEnabled}
-          difficulty={OCCASION_TASK_DIFFICULTY}
-          actionData={actionData}
-        />
+            <FormControl fullWidth>
+              <FormLabel id="date">Date</FormLabel>
+              <BirthdaySelect
+                name="date"
+                inputsEnabled={inputsEnabled}
+                allowNoneBirthday={false}
+              />
+              <FieldError actionResult={actionData} fieldName="/birthday" />
+            </FormControl>
+
+            <SchedulingParamsBlock
+              inputsEnabled={inputsEnabled}
+              difficulty={OCCASION_TASK_DIFFICULTY}
+              actionData={actionData}
+            />
+          </Stack>
+        </Collapse>
       </SectionCard>
     </EntityPanel>
   );

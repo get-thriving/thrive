@@ -7,6 +7,7 @@ import {
 } from "@jupiter/webapi-client";
 import {
   Alert,
+  Autocomplete,
   Box,
   Button,
   Dialog,
@@ -40,16 +41,22 @@ import {
   useSearchParams,
   useSubmit,
 } from "react-router";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { z } from "zod";
 import { parseForm, parseQuery } from "zodix";
 import { UserFeatureFlagsEditor } from "@jupiter/core/workspaces/component/feature-flags-editor";
 import { makeTrunkErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
+import { GlobalError } from "@jupiter/core/infra/component/errors";
 import { NestedOutlet } from "@jupiter/core/infra/component/layout/nested-outlet";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
-import { TimezoneSelect } from "@jupiter/core/common/component/timezone-select";
+import { autocompleteSingleLineSx } from "@jupiter/core/common/component/autocomplete";
+import { InlineRowField } from "@jupiter/core/infra/component/inline-row";
+import {
+  InlineTextRow,
+  needsText,
+} from "@jupiter/core/infra/component/inline-text-row";
+import { useInlineRow } from "@jupiter/core/infra/component/use-inline-row";
 import { GlobalPropertiesContext } from "@jupiter/core/config-client";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import { isUserAdminAvailable } from "@jupiter/core/users/root";
@@ -72,12 +79,21 @@ import type { NativeSignInCode } from "@jupiter/core/auth/component/lifecycle-oa
 
 import { useOAuthProviderButtonProps } from "~/logic/native-sign-in";
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// Each row of the inline editor (ADR 0029).
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("name"), name: z.string() }),
+  z.object({ row: z.literal("timezone"), timezone: z.string() }),
   z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-    timezone: z.string(),
+    row: z.literal("color-scheme"),
+    colorScheme: z.nativeEnum(ColorScheme),
   }),
+  z.object({
+    row: z.literal("expanded-rail"),
+    useExpandedRail: z.enum(["true", "false"]),
+  }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("change-feature-flags"),
     featureFlags: z
@@ -85,14 +101,6 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
       .optional()
       .or(z.array(z.nativeEnum(UserFeature)))
       .transform((v) => (v ? (Array.isArray(v) ? v : [v]) : [])),
-  }),
-  z.object({
-    intent: z.literal("update-appearance"),
-    colorScheme: z.nativeEnum(ColorScheme),
-    useExpandedRail: z
-      .string()
-      .optional()
-      .transform((v) => v === "on"),
   }),
   // The rail's own toggle, sent from any page by a fetcher.
   z.object({
@@ -147,6 +155,53 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row saves alone, and then the app loads again, as the rest of the app
+  // shows these too: from the top for the name, the time zone and the rail,
+  // and the whole document for the colours.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      switch (row.row) {
+        case "name":
+        case "timezone":
+          await apiClient.users.userUpdate({
+            name:
+              row.row === "name"
+                ? { should_change: true, value: row.name }
+                : { should_change: false },
+            timezone:
+              row.row === "timezone"
+                ? { should_change: true, value: row.timezone }
+                : { should_change: false },
+          });
+          return redirect(`/app/workspace/account?invalidateTopLevel=true`);
+
+        case "color-scheme":
+          await apiClient.users.webUiSettingsUpdate({
+            color_scheme: { should_change: true, value: row.colorScheme },
+            use_expanded_rail: { should_change: false },
+            key_bindings: { should_change: false },
+          });
+          return redirectDocument(`/app/workspace/account`);
+
+        case "expanded-rail":
+          await apiClient.users.webUiSettingsUpdate({
+            color_scheme: { should_change: false },
+            use_expanded_rail: {
+              should_change: true,
+              value: row.useExpandedRail === "true",
+            },
+            key_bindings: { should_change: false },
+          });
+          return redirect(`/app/workspace/account?invalidateTopLevel=true`);
+      }
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   // We do a hard redirect for all actions here, because changing these
@@ -202,40 +257,12 @@ export async function action({ request }: ActionFunctionArgs) {
         return redirect(`/app/workspace/account?invalidateTopLevel=true`);
       }
 
-      case "update": {
-        await apiClient.users.userUpdate({
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          timezone: {
-            should_change: true,
-            value: form.timezone,
-          },
-        });
-
-        return redirect(`/app/workspace/account?invalidateTopLevel=true`);
-      }
-
       case "change-feature-flags": {
         await apiClient.users.userChangeFeatureFlags({
           feature_flags: form.featureFlags,
         });
 
         return redirect(`/app/workspace/account?invalidateTopLevel=true`);
-      }
-
-      case "update-appearance": {
-        await apiClient.users.webUiSettingsUpdate({
-          color_scheme: { should_change: true, value: form.colorScheme },
-          use_expanded_rail: {
-            should_change: true,
-            value: form.useExpandedRail,
-          },
-          key_bindings: { should_change: false },
-        });
-
-        return redirectDocument(`/app/workspace/account`);
       }
 
       case "set-expanded-rail": {
@@ -297,6 +324,9 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const ALL_TIMEZONES: string[] = (Intl as any).supportedValuesOf("timeZone");
+
 const LINK_PATHS: Partial<Record<UserAuthMethod, string>> = {
   [UserAuthMethod.GOOGLE]: "/app/lifecycle/link/google/prepare",
   [UserAuthMethod.APPLE]: "/app/lifecycle/link/apple/prepare",
@@ -321,6 +351,34 @@ export default function Account() {
   );
 
   const [showCloseAccountDialog, setShowCloseAccountDialog] = useState(false);
+
+  const rowAction = "/app/workspace/account";
+  const timezone = useInlineRow({
+    action: rowAction,
+    row: "timezone",
+    saved: loaderData.user.timezone ?? "",
+    toFields: (value: string) => ({ timezone: value }),
+  });
+  // The browser's time zone is a guess for someone who has none yet, shown
+  // and not saved: a time zone already chosen stays where it is.
+  const [guessedTimezone, setGuessedTimezone] = useState("Europe/London");
+  useEffect(() => {
+    setGuessedTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  }, []);
+  const colorScheme = useInlineRow({
+    action: rowAction,
+    row: "color-scheme",
+    saved: loaderData.webUiSettings.color_scheme,
+    toFields: (value: ColorScheme) => ({ colorScheme: value }),
+  });
+  const expandedRail = useInlineRow({
+    action: rowAction,
+    row: "expanded-rail",
+    saved: loaderData.webUiSettings.use_expanded_rail,
+    toFields: (value: boolean) => ({
+      useExpandedRail: value ? "true" : "false",
+    }),
+  });
 
   const [queryRaw] = useSearchParams();
   const query = parseQuery(queryRaw, QuerySchema);
@@ -410,25 +468,7 @@ export default function Account() {
         />
       </StrataSection>
 
-      <StrataSection
-        id="account-section"
-        fixed
-        title="Account"
-        actions={
-          <SectionActions
-            id="account-actions"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
+      <StrataSection id="account-section" fixed title="Account">
         <FormControl fullWidth>
           <InputLabel htmlFor="emailAddress-input" id="emailAddress">
             Your Email Address
@@ -451,25 +491,40 @@ export default function Account() {
           />
         </FormControl>
 
-        <FormControl fullWidth>
-          <TextField
-            name="name"
-            label="Your Name"
-            defaultValue={loaderData.user.name ?? ""}
-            disabled={!inputsEnabled}
-          />
-          <FieldError actionResult={actionData} fieldName="/name" />
-        </FormControl>
-        <FormControl fullWidth>
-          <TimezoneSelect
+        <InlineTextRow
+          action={rowAction}
+          row="name"
+          field="name"
+          label="Your Name"
+          saved={loaderData.user.name ?? ""}
+          inputsEnabled={inputsEnabled}
+          validate={needsText("You need a name")}
+        />
+        <InlineRowField id="timezone" label="Your Timezone" row={timezone}>
+          <Autocomplete
             id="timezone"
-            name="timezone"
-            inputsEnabled={inputsEnabled}
-            initialValue={loaderData.user.timezone ?? ""}
+            options={ALL_TIMEZONES}
+            readOnly={!inputsEnabled}
+            sx={autocompleteSingleLineSx}
+            value={timezone.value || guessedTimezone}
+            onChange={(_event, value) => timezone.commit(value)}
+            disableClearable={true}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                name="timezone"
+                autoComplete="off"
+                slotProps={{
+                  ...params.slotProps,
+                  htmlInput: {
+                    ...params.slotProps.htmlInput,
+                    "aria-label": "Your Timezone",
+                  },
+                }}
+              />
+            )}
           />
-
-          <FieldError actionResult={actionData} fieldName="/timezone" />
-        </FormControl>
+        </InlineRowField>
       </StrataSection>
 
       <StrataSection id="sign-in-methods-section" title="Sign-in Methods">
@@ -581,63 +636,65 @@ export default function Account() {
         />
       </StrataSection>
 
-      <StrataSection
-        id="appearance-section"
-        title="Appearance"
-        actions={
-          <SectionActions
-            id="appearance-actions"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                text: "Save",
-                value: "update-appearance",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
-        <GlobalError intent="update-appearance" actionResult={actionData} />
+      <StrataSection id="appearance-section" title="Appearance">
         <Stack
           direction="row"
           spacing={2}
           useFlexGap
           sx={{ flexWrap: "wrap", alignItems: "flex-start" }}
         >
-          <FormControl sx={{ flex: "1 1 12rem" }} disabled={!inputsEnabled}>
-            <InputLabel id="color-scheme-label">Color scheme</InputLabel>
-            <Select
-              labelId="color-scheme-label"
+          <Box sx={{ flex: "1 1 12rem" }}>
+            <InlineRowField
               id="color-scheme"
-              name="colorScheme"
               label="Color scheme"
-              defaultValue={loaderData.webUiSettings.color_scheme}
+              row={colorScheme}
             >
-              <MenuItem value={ColorScheme.SYSTEM}>Same as the device</MenuItem>
-              <MenuItem value={ColorScheme.LIGHT}>Light</MenuItem>
-              <MenuItem value={ColorScheme.DARK}>Dark</MenuItem>
-            </Select>
-            <FormHelperText>
-              Light or dark, or whichever the device is set to.
-            </FormHelperText>
-          </FormControl>
-          <FormControl sx={{ flex: "1 1 12rem" }}>
-            <FormControlLabel
-              control={
-                <Switch
-                  name="useExpandedRail"
-                  disabled={!inputsEnabled}
-                  defaultChecked={loaderData.webUiSettings.use_expanded_rail}
-                />
-              }
+              <FormControl fullWidth disabled={!inputsEnabled}>
+                <Select
+                  labelId="inline-row-color-scheme-label"
+                  id="color-scheme"
+                  name="colorScheme"
+                  value={colorScheme.value}
+                  onChange={(e) =>
+                    colorScheme.commit(e.target.value as ColorScheme)
+                  }
+                >
+                  <MenuItem value={ColorScheme.SYSTEM}>
+                    Same as the device
+                  </MenuItem>
+                  <MenuItem value={ColorScheme.LIGHT}>Light</MenuItem>
+                  <MenuItem value={ColorScheme.DARK}>Dark</MenuItem>
+                </Select>
+                <FormHelperText>
+                  Light or dark, or whichever the device is set to.
+                </FormHelperText>
+              </FormControl>
+            </InlineRowField>
+          </Box>
+          <Box sx={{ flex: "1 1 12rem" }}>
+            <InlineRowField
+              id="expanded-rail"
               label="Expanded sidebar"
-            />
-            <FormHelperText>
-              Shows labels beside the icons on the sidebar, on wide windows.
-            </FormHelperText>
-          </FormControl>
+              row={expandedRail}
+            >
+              <FormControl fullWidth>
+                <FormControlLabel
+                  control={
+                    <Switch
+                      name="useExpandedRail"
+                      disabled={!inputsEnabled}
+                      checked={expandedRail.value}
+                      onChange={(e) => expandedRail.commit(e.target.checked)}
+                    />
+                  }
+                  label="Expanded sidebar"
+                />
+                <FormHelperText>
+                  Shows labels beside the icons on the sidebar, on wide windows.
+                </FormHelperText>
+              </FormControl>
+            </InlineRowField>
+          </Box>
         </Stack>
       </StrataSection>
 

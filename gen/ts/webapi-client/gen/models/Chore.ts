@@ -4,6 +4,7 @@
 /* eslint-disable */
 import type { ADate } from './ADate';
 import type { ChoreName } from './ChoreName';
+import type { ChoreSyncedState } from './ChoreSyncedState';
 import type { EntityId } from './EntityId';
 import type { RecurringTaskGenParams } from './RecurringTaskGenParams';
 import type { SchedulingParams } from './SchedulingParams';
@@ -32,5 +33,7 @@ export type Chore = {
     must_do: boolean;
     start_at_date: ADate;
     end_at_date?: (ADate | null);
+    synced: ChoreSyncedState;
+    sync_pending_since?: (Timestamp | null);
 };
 

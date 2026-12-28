@@ -1,9 +1,9 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { makeApiError } from "#/core/testing/api-error";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
-import { loaderArgs } from "#/core/testing/route-args";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import {
@@ -62,28 +62,60 @@ describe("the chapter page's loader", () => {
 });
 
 describe("the chapter page's action", () => {
-  it("saves the chapter", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: {
-        intent: "update",
-        name: "University",
-        aspect: "2",
-        startDate: "2026-09-01",
-        endDate: "2030-06-30",
+  it.each([
+    [
+      { row: "name", name: "Health" },
+      {
+        name: { should_change: true, value: "Health" },
+        aspect_ref_id: { should_change: false },
+        start_date: { should_change: false },
+        end_date: { should_change: false },
       },
-      calls: "lifePlan.chapterUpdate",
-      with: {
-        ref_id: "5",
-        name: { should_change: true, value: "University" },
-        aspect_ref_id: { should_change: true, value: "2" },
-        start_date: { should_change: true, value: "2026-09-01" },
-        end_date: { should_change: true, value: "2030-06-30" },
+    ],
+    [
+      { row: "aspect", aspect: "3" },
+      {
+        name: { should_change: false },
+        aspect_ref_id: { should_change: true, value: "3" },
+        start_date: { should_change: false },
+        end_date: { should_change: false },
       },
-      to: PATH,
+    ],
+    [
+      { row: "dates", startDate: "absolute-year 2020", endDate: "present" },
+      {
+        name: { should_change: false },
+        aspect_ref_id: { should_change: false },
+        start_date: { should_change: true, value: "absolute-year 2020" },
+        end_date: { should_change: true, value: "present" },
+      },
+    ],
+  ])("saves the row %o alone, and stays", async (row, changes) => {
+    apiClient.lifePlan.chapterUpdate.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", ...row }, PARAMS),
+    );
+
+    expect(apiClient.lifePlan.chapterUpdate).toHaveBeenCalledWith({
+      ref_id: "5",
+      ...changes,
     });
+    expect(result).toEqual({ theType: "no-error-no-data" });
   });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.lifePlan.chapterUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("name", "Too long")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "name", name: "x" }, PARAMS),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
+  });
+
   it("adds a note and stays on the Chapter", async () => {
     await expectPost(page.action, {
       path: PATH,
@@ -147,22 +179,61 @@ describe("the chapter page, shown", () => {
     return { ...rendered, posts };
   }
 
-  it("saves what it shows", async () => {
+  it("saves its name as a row, with no Save", async () => {
     const { user, posts } = show();
 
-    const name = await screen.findByLabelText("Name");
+    const name = await screen.findByRole("textbox", { name: "Name" });
     expect(name).toHaveValue("Health stuff");
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     await user.clear(name);
-    await user.type(name, "Fresh");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.type(name, "Fresh{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update",
-        name: "Fresh",
-        aspect: "2",
-        tags: "Focus",
+      .toEqual({ intent: "row", row: "name", name: "Fresh" });
+  });
+
+  it("holds an empty name", async () => {
+    const { user, posts } = show();
+
+    await user.clear(await screen.findByRole("textbox", { name: "Name" }));
+    await user.keyboard("{Enter}");
+
+    await expect
+      .poll(() =>
+        document
+          .querySelector("[data-inline-row='name']")
+          ?.getAttribute("data-inline-state"),
+      )
+      .toBe("held");
+    expect(posts.all).toHaveLength(0);
+  });
+
+  it("moves it to another aspect, as its row", async () => {
+    const { user, posts } = show();
+
+    await user.click(await screen.findByRole("combobox", { name: "Aspect" }));
+    await user.click(await screen.findByRole("option", { name: /Work/u }));
+
+    await expect
+      .poll(() => posts.last())
+      .toEqual({ intent: "row", row: "aspect", aspect: "3" });
+  });
+
+  it("saves the start and the end together, as one row", async () => {
+    const { user, posts } = show();
+
+    await user.click(
+      (await screen.findAllByRole("button", { name: "Present" }))[0]!,
+    );
+
+    await expect
+      .poll(() => posts.last(), { timeout: 3000 })
+      .toEqual({
+        intent: "row",
+        row: "dates",
+        startDate: "present",
+        endDate: "present",
       });
   });
 
@@ -190,7 +261,7 @@ describe("the chapter page, shown", () => {
   it("does not change an archived chapter", async () => {
     show({ archived: true });
 
-    expect(await screen.findByLabelText("Name")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   itExplainsLoadErrors(page, {

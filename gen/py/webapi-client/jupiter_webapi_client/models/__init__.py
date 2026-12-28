@@ -233,6 +233,7 @@ from .chore_stack_update_args_name import ChoreStackUpdateArgsName
 from .chore_stack_update_result import ChoreStackUpdateResult
 from .chore_summary import ChoreSummary
 from .chore_suspend_args import ChoreSuspendArgs
+from .chore_synced_state import ChoreSyncedState
 from .chore_unsuspend_args import ChoreUnsuspendArgs
 from .chore_update_args import ChoreUpdateArgs
 from .chore_update_args_actionable_from_day import ChoreUpdateArgsActionableFromDay
@@ -497,6 +498,7 @@ from .habit_streak_mark import HabitStreakMark
 from .habit_streak_mark_statuses import HabitStreakMarkStatuses
 from .habit_summary import HabitSummary
 from .habit_suspend_args import HabitSuspendArgs
+from .habit_synced_state import HabitSyncedState
 from .habit_unsuspend_args import HabitUnsuspendArgs
 from .habit_update_args import HabitUpdateArgs
 from .habit_update_args_actionable_from_day import HabitUpdateArgsActionableFromDay
@@ -831,6 +833,7 @@ from .metric_load_settings_result import MetricLoadSettingsResult
 from .metric_regen_args import MetricRegenArgs
 from .metric_remove_args import MetricRemoveArgs
 from .metric_summary import MetricSummary
+from .metric_synced_state import MetricSyncedState
 from .metric_unit import MetricUnit
 from .metric_update_args import MetricUpdateArgs
 from .metric_update_args_collection_actionable_from_day import MetricUpdateArgsCollectionActionableFromDay
@@ -911,6 +914,7 @@ from .occasion_kind import OccasionKind
 from .occasion_load_args import OccasionLoadArgs
 from .occasion_load_result import OccasionLoadResult
 from .occasion_remove_args import OccasionRemoveArgs
+from .occasion_synced_state import OccasionSyncedState
 from .occasion_update_args import OccasionUpdateArgs
 from .occasion_update_args_date import OccasionUpdateArgsDate
 from .occasion_update_args_kind import OccasionUpdateArgsKind
@@ -946,6 +950,7 @@ from .person_occasion_entry import PersonOccasionEntry
 from .person_regen_args import PersonRegenArgs
 from .person_remove_args import PersonRemoveArgs
 from .person_summary import PersonSummary
+from .person_synced_state import PersonSyncedState
 from .person_update_args import PersonUpdateArgs
 from .person_update_args_catch_up_actionable_from_day import PersonUpdateArgsCatchUpActionableFromDay
 from .person_update_args_catch_up_actionable_from_month import PersonUpdateArgsCatchUpActionableFromMonth
@@ -1751,6 +1756,7 @@ __all__ = (
     "ChoreStackUpdateResult",
     "ChoreSummary",
     "ChoreSuspendArgs",
+    "ChoreSyncedState",
     "ChoreUnsuspendArgs",
     "ChoreUpdateArgs",
     "ChoreUpdateArgsActionableFromDay",
@@ -2015,6 +2021,7 @@ __all__ = (
     "HabitStreakMarkStatuses",
     "HabitSummary",
     "HabitSuspendArgs",
+    "HabitSyncedState",
     "HabitUnsuspendArgs",
     "HabitUpdateArgs",
     "HabitUpdateArgsActionableFromDay",
@@ -2333,6 +2340,7 @@ __all__ = (
     "MetricRegenArgs",
     "MetricRemoveArgs",
     "MetricSummary",
+    "MetricSyncedState",
     "MetricUnit",
     "MetricUpdateArgs",
     "MetricUpdateArgsCollectionActionableFromDay",
@@ -2413,6 +2421,7 @@ __all__ = (
     "OccasionLoadArgs",
     "OccasionLoadResult",
     "OccasionRemoveArgs",
+    "OccasionSyncedState",
     "OccasionUpdateArgs",
     "OccasionUpdateArgsDate",
     "OccasionUpdateArgsKind",
@@ -2448,6 +2457,7 @@ __all__ = (
     "PersonRegenArgs",
     "PersonRemoveArgs",
     "PersonSummary",
+    "PersonSyncedState",
     "PersonUpdateArgs",
     "PersonUpdateArgsCatchUpActionableFromDay",
     "PersonUpdateArgsCatchUpActionableFromMonth",

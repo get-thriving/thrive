@@ -32,11 +32,7 @@ from jupiter.core.common.sub.access.testing.builders import another_user, invite
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
 from jupiter.core.common.sub.contacts.sub.contact.root import ContactAlreadyExistsError
 from jupiter.core.common.sub.contacts.testing.builders import create_contact
-from jupiter.core.common.sub.inbox_tasks.testing.builders import (
-    inbox_task_collection_ref_id,
-)
 from jupiter.core.testing.world import World
-from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.update_action import UpdateAction
@@ -76,15 +72,22 @@ async def _update(
     )
 
 
-async def test_a_rename_renames_the_contact_and_the_catch_ups(world: World) -> None:
-    """The catch up tasks carry the name."""
+async def test_a_change_leaves_the_tasks_and_the_person_pending(
+    world: World,
+) -> None:
+    """The contact is renamed, the catch ups wait for a sync (ADR 0029)."""
     grace = await a_person(world, catch_up_period=RecurringTaskPeriod.WEEKLY)
+    [before] = await tasks_of(world, person_link(grace))
 
-    result = await _update(world, grace.ref_id, name=ContactName("Grace Murray"))
+    result = await _update(
+        world, grace.ref_id, name=ContactName("Grace Murray"), catch_up_period=None
+    )
 
     assert str(result.updated_contact.name) == "Grace Murray"
-    [task] = result.updated_inbox_tasks
-    assert "Grace Murray" in str(task.name)
+    assert result.updated_person.is_sync_pending
+    assert result.updated_person.synced.name == ContactName("Grace Hopper")
+    [task] = await tasks_of(world, person_link(grace))
+    assert (task.name, task.archived) == (before.name, False)
 
 
 async def test_a_rename_to_another_contacts_name_is_refused(world: World) -> None:
@@ -94,32 +97,6 @@ async def test_a_rename_to_another_contacts_name_is_refused(world: World) -> Non
 
     with pytest.raises(ContactAlreadyExistsError):
         await _update(world, grace.ref_id, name=ContactName("Alan Turing"))
-
-
-async def test_dropping_the_catch_up_archives_its_tasks(world: World) -> None:
-    """They are kept, archived."""
-    grace = await a_person(world, catch_up_period=RecurringTaskPeriod.WEEKLY)
-
-    result = await _update(world, grace.ref_id, catch_up_period=None)
-
-    assert result.updated_person.catch_up_params is None
-    [task] = await tasks_of(world, person_link(grace))
-    assert task.archived
-
-
-async def test_a_new_period_reschedules_the_catch_ups(world: World) -> None:
-    """The task becomes the month's."""
-    grace = await a_person(world, catch_up_period=RecurringTaskPeriod.WEEKLY)
-
-    result = await _update(
-        world, grace.ref_id, catch_up_period=RecurringTaskPeriod.MONTHLY
-    )
-
-    assert result.updated_person.catch_up_params is not None
-    assert result.updated_person.catch_up_params.period == RecurringTaskPeriod.MONTHLY
-    [task] = result.updated_inbox_tasks
-    assert task.recurring_timeline == "2026,Q2,Jun"
-    assert task.due_date == ADate.from_str("2026-06-30")
 
 
 async def test_the_circles_are_changed_up_to_three(world: World) -> None:
@@ -166,24 +143,6 @@ async def test_a_writer_keeps_the_owners_circles_but_adds_only_theirs(
     with pytest.raises(UserNotAllowedAccessToEntityError):
         await _update(world, grace.ref_id, name=ContactName("G"), as_user=carol)
     assert await circles_of(world, grace) == {friends.ref_id}
-
-
-async def test_a_writer_starting_catch_ups_makes_the_task_for_the_owner(
-    world: World,
-) -> None:
-    """In the owner's workspace, where the person is."""
-    bob = await another_user(world)
-    grace = await a_person(world)
-    await invite(world, person_link(grace), bob, level=AccessLevel.WRITER)
-
-    await _update(
-        world, grace.ref_id, as_user=bob, catch_up_period=RecurringTaskPeriod.WEEKLY
-    )
-
-    (task,) = await tasks_of(world, person_link(grace))
-    assert task.inbox_task_collection.ref_id == await inbox_task_collection_ref_id(
-        world
-    )
 
 
 async def test_a_catch_up_keeps_what_is_not_changed(world: World) -> None:

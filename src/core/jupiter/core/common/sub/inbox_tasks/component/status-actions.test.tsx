@@ -3,7 +3,10 @@ import { InboxTaskStatus } from "@jupiter/webapi-client";
 import { describe, expect, it } from "vitest";
 
 import { renderWithProviders } from "#/core/testing/render";
-import { InboxTaskStatusActions } from "#/core/common/sub/inbox_tasks/component/status-actions";
+import {
+  InboxTaskStatusActions,
+  inboxTaskStatusMoves,
+} from "#/core/common/sub/inbox_tasks/component/status-actions";
 
 function buttons() {
   return screen
@@ -100,5 +103,36 @@ describe("InboxTaskStatusActions", () => {
     for (const button of screen.getAllByRole("button")) {
       expect(button).toBeDisabled();
     }
+  });
+});
+
+describe("inboxTaskStatusMoves", () => {
+  it("says where each move leads", () => {
+    expect(
+      inboxTaskStatusMoves(InboxTaskStatus.NOT_STARTED).map((m) => [
+        m.text,
+        m.to,
+      ]),
+    ).toEqual([
+      ["Mark Done", InboxTaskStatus.DONE],
+      ["Mark Not Done", InboxTaskStatus.NOT_DONE],
+      ["Start", InboxTaskStatus.IN_PROGRESS],
+      ["Block", InboxTaskStatus.BLOCKED],
+    ]);
+    expect(
+      inboxTaskStatusMoves(InboxTaskStatus.BLOCKED).map((m) => m.to),
+    ).toEqual([
+      InboxTaskStatus.DONE,
+      InboxTaskStatus.NOT_DONE,
+      InboxTaskStatus.IN_PROGRESS,
+      InboxTaskStatus.NOT_STARTED,
+    ]);
+    expect(inboxTaskStatusMoves(InboxTaskStatus.DONE)).toEqual([
+      {
+        intent: "reactivate",
+        text: "Reactivate",
+        to: InboxTaskStatus.NOT_STARTED,
+      },
+    ]);
   });
 });

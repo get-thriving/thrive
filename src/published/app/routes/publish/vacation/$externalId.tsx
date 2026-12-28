@@ -1,12 +1,10 @@
 import { NamedEntityTag } from "@jupiter/webapi-client";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
-import { useContext } from "react";
 import { z } from "zod";
 import { parseParams } from "zodix";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import { VacationEditor } from "@jupiter/core/apps/vacations/sub/vacation/component/editor";
 import { handleLoaderApiError } from "@jupiter/core/infra/errors.server";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
@@ -60,7 +58,6 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) =>
 
 export default function PublishedVacation() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
-  const topLevelInfo = useContext(TopLevelInfoContext);
   const { vacation, note, tags, contacts, locations } = loaderData;
 
   return (
@@ -73,6 +70,8 @@ export default function PublishedVacation() {
       disabled={true}
     >
       <VacationEditor
+        // Read-only: nothing is posted, so the editor needs no action.
+        action=""
         vacation={vacation}
         tags={tags}
         contacts={contacts}
@@ -80,7 +79,6 @@ export default function PublishedVacation() {
         allTags={tags}
         allContacts={contacts}
         inputsEnabled={false}
-        topLevelInfo={topLevelInfo}
       />
 
       <PublishedNote note={note} />

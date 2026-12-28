@@ -9,6 +9,7 @@ from attrs import field as _attrs_field
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.person_synced_state import PersonSyncedState
     from ..models.recurring_task_gen_params import RecurringTaskGenParams
     from ..models.scheduling_params import SchedulingParams
 
@@ -29,9 +30,16 @@ class Person:
         name (str): The name for an entity which acts as both name and unique identifier.
         prm_ref_id (str):
         scheduling_params (SchedulingParams): Parameters for scheduling the work an entity generates.
+        synced (PersonSyncedState): The fields of a person that its tasks are made from, as last synced.
+
+            Its name, which is its contact's and is on its catch up tasks and those of
+            its occasions, and its catch up params, whose absence means it has no
+            catch up tasks. Its scheduling params are not copied onto the tasks, so a
+            change to them leaves the person in sync.
         archival_reason (None | str | Unset):
         archived_time (None | str | Unset):
         catch_up_params (None | RecurringTaskGenParams | Unset):
+        sync_pending_since (None | str | Unset):
     """
 
     ref_id: str
@@ -42,9 +50,11 @@ class Person:
     name: str
     prm_ref_id: str
     scheduling_params: SchedulingParams
+    synced: PersonSyncedState
     archival_reason: None | str | Unset = UNSET
     archived_time: None | str | Unset = UNSET
     catch_up_params: None | RecurringTaskGenParams | Unset = UNSET
+    sync_pending_since: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -66,6 +76,8 @@ class Person:
 
         scheduling_params = self.scheduling_params.to_dict()
 
+        synced = self.synced.to_dict()
+
         archival_reason: None | str | Unset
         if isinstance(self.archival_reason, Unset):
             archival_reason = UNSET
@@ -86,6 +98,12 @@ class Person:
         else:
             catch_up_params = self.catch_up_params
 
+        sync_pending_since: None | str | Unset
+        if isinstance(self.sync_pending_since, Unset):
+            sync_pending_since = UNSET
+        else:
+            sync_pending_since = self.sync_pending_since
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -98,6 +116,7 @@ class Person:
                 "name": name,
                 "prm_ref_id": prm_ref_id,
                 "scheduling_params": scheduling_params,
+                "synced": synced,
             }
         )
         if archival_reason is not UNSET:
@@ -106,11 +125,14 @@ class Person:
             field_dict["archived_time"] = archived_time
         if catch_up_params is not UNSET:
             field_dict["catch_up_params"] = catch_up_params
+        if sync_pending_since is not UNSET:
+            field_dict["sync_pending_since"] = sync_pending_since
 
         return field_dict
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
+        from ..models.person_synced_state import PersonSyncedState  # noqa: PLC0415
         from ..models.recurring_task_gen_params import RecurringTaskGenParams  # noqa: PLC0415
         from ..models.scheduling_params import SchedulingParams  # noqa: PLC0415
 
@@ -130,6 +152,8 @@ class Person:
         prm_ref_id = d.pop("prm_ref_id")
 
         scheduling_params = SchedulingParams.from_dict(d.pop("scheduling_params"))
+
+        synced = PersonSyncedState.from_dict(d.pop("synced"))
 
         def _parse_archival_reason(data: object) -> None | str | Unset:
             if data is None:
@@ -166,6 +190,15 @@ class Person:
 
         catch_up_params = _parse_catch_up_params(d.pop("catch_up_params", UNSET))
 
+        def _parse_sync_pending_since(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        sync_pending_since = _parse_sync_pending_since(d.pop("sync_pending_since", UNSET))
+
         person = cls(
             ref_id=ref_id,
             version=version,
@@ -175,9 +208,11 @@ class Person:
             name=name,
             prm_ref_id=prm_ref_id,
             scheduling_params=scheduling_params,
+            synced=synced,
             archival_reason=archival_reason,
             archived_time=archived_time,
             catch_up_params=catch_up_params,
+            sync_pending_since=sync_pending_since,
         )
 
         person.additional_properties = d

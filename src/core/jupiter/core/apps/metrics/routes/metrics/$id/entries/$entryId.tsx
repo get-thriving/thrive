@@ -25,7 +25,12 @@ import {
   SectionActions,
 } from "#/core/infra/component/section-actions";
 import { StrataSection } from "#/core/infra/component/strata-section";
-import { MetricEntryEditor } from "#/core/apps/metrics/sub/entry/component/editor";
+import { MetricEntryInlineEditor } from "#/core/apps/metrics/sub/entry/component/inline-editor";
+import {
+  MetricEntryRowFormSchema,
+  metricEntryRowUpdateArgs,
+} from "#/core/apps/metrics/sub/entry/inline-rows";
+import { noErrorNoData, noErrorSomeData } from "#/core/infra/action-result";
 import { noteStdOwner } from "#/core/common/sub/notes/note-std-owner";
 import {
   handleActionApiError,
@@ -43,11 +48,6 @@ const ParamsSchema = z.object({
 });
 
 const UpdateFormSchema = z.discriminatedUnion("intent", [
-  z.object({
-    intent: z.literal("update"),
-    collectionTime: z.string(),
-    value: z.string().transform(parseFloat),
-  }),
   z.object({
     intent: z.literal("create-note"),
   }),
@@ -112,33 +112,36 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id, entryId } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // One row of the inline editor (ADR 0029): only its fields change, and the
+  // page stays where it is.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, MetricEntryRowFormSchema);
+      const result = await apiClient.metrics.metricEntryUpdate(
+        metricEntryRowUpdateArgs(entryId, row),
+      );
+      return noErrorSomeData({
+        updated_metric_entry: result.updated_metric_entry,
+      });
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.metrics.metricEntryUpdate({
-          ref_id: entryId,
-          collection_time: {
-            should_change: true,
-            value: form.collectionTime,
-          },
-          value: {
-            should_change: true,
-            value: form.value,
-          },
-        });
-
-        return redirect(`/app/workspace/apps/metrics/${id}`);
-      }
-
       case "create-note": {
         await apiClient.notes.noteCreate({
           owner: noteStdOwner(NamedEntityTag.METRIC_ENTRY, entryId),
           content: [],
         });
 
-        return redirect(`/app/workspace/apps/metrics/${id}/entries/${entryId}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
 
       case "archive": {
@@ -162,7 +165,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
           owner: form.publishOwner,
         });
 
-        return redirect(`/app/workspace/apps/metrics/${id}/entries/${entryId}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
 
       case "activate-publish": {
@@ -170,7 +174,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
           ref_id: form.publishEntityRefId,
         });
 
-        return redirect(`/app/workspace/apps/metrics/${id}/entries/${entryId}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
 
       case "to-draft-publish": {
@@ -178,7 +183,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
           ref_id: form.publishEntityRefId,
         });
 
-        return redirect(`/app/workspace/apps/metrics/${id}/entries/${entryId}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
     }
   } catch (error) {
@@ -186,8 +192,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 }
 
-export const shouldRevalidate: ShouldRevalidateFunction =
-  standardShouldRevalidate;
+// A row of the inline editor already shows what it saved, so it is not
+// loaded again after (ADR 0029).
+export const shouldRevalidate: ShouldRevalidateFunction = (args) => {
+  if (args.formData?.get("intent") === "row") {
+    return false;
+  }
+  return standardShouldRevalidate(args);
+};
 
 export default function MetricEntry() {
   const { id, entryId } = useParams();
@@ -215,7 +227,8 @@ export default function MetricEntry() {
       publishEntity={loaderData.publishEntity ?? undefined}
     >
       <GlobalError actionResult={actionData} />
-      <MetricEntryEditor
+      <MetricEntryInlineEditor
+        action={`/app/workspace/apps/metrics/${id}/entries/${entryId}`}
         metricEntry={loaderData.metricEntry}
         tags={loaderData.tags}
         contacts={loaderData.contacts}
@@ -223,7 +236,6 @@ export default function MetricEntry() {
         allContacts={loaderData.allContacts}
         inputsEnabled={inputsEnabled}
         topLevelInfo={topLevelInfo}
-        actionResult={actionData}
       />
 
       <StrataSection

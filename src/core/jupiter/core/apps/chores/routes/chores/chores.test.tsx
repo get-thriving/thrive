@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ADate, EntityId } from "@jupiter/webapi-client";
+import type { ADate, EntityId, Timestamp } from "@jupiter/webapi-client";
 import { InboxTaskStatus, RecurringTaskPeriod } from "@jupiter/webapi-client";
 
 import { apiClient } from "#/core/testing/fake-api-client";
@@ -64,7 +64,10 @@ describe("the chores page, shown", () => {
     aspect_ref_id: "2" as EntityId,
     goal_ref_id: "g1" as EntityId,
   });
-  const LAUNDRY = aChoreOf("h2", "Laundry", RecurringTaskPeriod.WEEKLY);
+  // Edited since its tasks were made.
+  const LAUNDRY = aChoreOf("h2", "Laundry", RecurringTaskPeriod.WEEKLY, {
+    sync_pending_since: "2026-06-14T09:00:00Z" as Timestamp,
+  });
   const TAXES = aChoreOf("h3", "Taxes", RecurringTaskPeriod.YEARLY, {
     aspect_ref_id: "9" as EntityId,
   });
@@ -147,6 +150,17 @@ describe("the chores page, shown", () => {
     ).toBe("/app/workspace/apps/chores/stacks/s");
     expect(screen.getByText("From @Grace")).toBeTruthy();
     expect(screen.getByText("Task 7")).toBeTruthy();
+  });
+
+  it("marks the chores edited since their tasks were made", async () => {
+    show();
+
+    await screen.findByText("🎯 A tidy home");
+    expect(
+      [...document.querySelectorAll("[data-chore-sync-pending]")].map((chip) =>
+        chip.getAttribute("data-chore-sync-pending"),
+      ),
+    ).toEqual(["h2"]);
   });
 
   it("shows the goals with no chores too, when asked", async () => {

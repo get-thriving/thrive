@@ -5,13 +5,7 @@ import {
   AspectSummary,
   type Tag,
 } from "@jupiter/webapi-client";
-import {
-  FormControl,
-  FormLabel,
-  InputLabel,
-  OutlinedInput,
-  Stack,
-} from "@mui/material";
+import { Box, FormControl, FormLabel, Stack } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -22,9 +16,16 @@ import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 
+import { noErrorNoData } from "#/core/infra/action-result";
+import { InlineRowField } from "#/core/infra/component/inline-row";
+import {
+  InlineTextRow,
+  needsText,
+} from "#/core/infra/component/inline-text-row";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
 import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "#/core/infra/component/errors";
+import { GlobalError } from "#/core/infra/component/errors";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
 import { StrataSection } from "#/core/infra/component/strata-section";
@@ -48,18 +49,25 @@ import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { strataEntityLabel } from "#/core/infra/strata/strata-entity-label";
 
+// How long typing a year must stop for before the dates are saved.
+const TYPING_SAVE_AFTER_MS = 600;
+
 const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// Each row of the inline editor (ADR 0029).
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("name"), name: z.string() }),
+  z.object({ row: z.literal("aspect"), aspect: z.string() }),
   z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-    aspect: z.string(),
+    row: z.literal("dates"),
     startDate: z.string(),
     endDate: z.string(),
   }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("create-note"),
   }),
@@ -114,34 +122,41 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as its list shows it.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.lifePlan.chapterUpdate({
+        ref_id: id,
+        name:
+          row.row === "name"
+            ? { should_change: true, value: row.name }
+            : { should_change: false },
+        aspect_ref_id:
+          row.row === "aspect"
+            ? { should_change: true, value: row.aspect }
+            : { should_change: false },
+        start_date:
+          row.row === "dates"
+            ? { should_change: true, value: row.startDate }
+            : { should_change: false },
+        end_date:
+          row.row === "dates"
+            ? { should_change: true, value: row.endDate }
+            : { should_change: false },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.lifePlan.chapterUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          aspect_ref_id: {
-            should_change: true,
-            value: form.aspect,
-          },
-          start_date: {
-            should_change: true,
-            value: form.startDate,
-          },
-          end_date: {
-            should_change: true,
-            value: form.endDate,
-          },
-        });
-
-        return redirect(`/app/workspace/apps/life-plan/chapters/${id}`);
-      }
-
       case "create-note": {
         await apiClient.notes.noteCreate({
           owner: noteStdOwner(NamedEntityTag.CHAPTER, id),
@@ -184,6 +199,23 @@ export default function Chapter() {
 
   const inputsEnabled =
     navigation.state === "idle" && !loaderData.chapter.archived;
+  const rowAction = `/app/workspace/apps/life-plan/chapters/${loaderData.chapter.ref_id}`;
+  const aspect = useInlineRow({
+    action: rowAction,
+    row: "aspect",
+    saved: loaderData.chapter.aspect_ref_id as string,
+    toFields: (value: string) => ({ aspect: value }),
+  });
+  // The start and the end are checked together, so they save together.
+  const dates = useInlineRow({
+    action: rowAction,
+    row: "dates",
+    saved: {
+      startDate: loaderData.chapter.start_date as string,
+      endDate: loaderData.chapter.end_date as string,
+    },
+    toFields: (value: { startDate: string; endDate: string }) => value,
+  });
 
   return (
     <EntityPanel
@@ -199,40 +231,19 @@ export default function Chapter() {
       returnLocation="/app/workspace/apps/life-plan/chapters"
     >
       <GlobalError actionResult={actionData} />
-      <StrataSection
-        id="chapter-properties-section"
-        fixed
-        title="Properties"
-        actions={
-          <SectionActions
-            id="chapter-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
+      <StrataSection id="chapter-properties-section" fixed title="Properties">
         <Stack direction={isBigScreen ? "row" : "column"} spacing={1}>
-          <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel htmlFor="name-input" id="name">
-              Name
-            </InputLabel>
-            <OutlinedInput
-              id="name-input"
+          <Box sx={{ flexGrow: 3, minWidth: 0 }}>
+            <InlineTextRow
+              action={rowAction}
+              row="name"
+              field="name"
               label="Name"
-              name="name"
-              readOnly={!inputsEnabled}
-              disabled={!inputsEnabled}
-              defaultValue={loaderData.chapter.name}
+              saved={loaderData.chapter.name}
+              inputsEnabled={inputsEnabled}
+              validate={needsText("A chapter needs a name")}
             />
-            <FieldError actionResult={actionData} fieldName="/name" />
-          </FormControl>
+          </Box>
 
           <FormControl fullWidth sx={{ flexGrow: 2, minWidth: 0 }}>
             <TagsEditor
@@ -250,40 +261,57 @@ export default function Chapter() {
           </FormControl>
         </Stack>
 
-        <FormControl fullWidth>
-          <AspectSelect
-            name="aspect"
-            label="Aspect"
-            inputsEnabled={inputsEnabled}
-            disabled={false}
-            allAspects={loaderData.allAspects}
-            defaultValue={loaderData.chapter.aspect_ref_id}
-          />
-        </FormControl>
+        <InlineRowField id="aspect" label="Aspect" row={aspect}>
+          <FormControl fullWidth>
+            <AspectSelect
+              name="aspect"
+              label="Aspect"
+              inputsEnabled={inputsEnabled}
+              disabled={false}
+              allAspects={loaderData.allAspects}
+              value={aspect.value}
+              onChange={(value) => aspect.commit(value)}
+            />
+          </FormControl>
+        </InlineRowField>
 
-        <FormControl fullWidth>
-          <FormLabel id="startDate">Start Date</FormLabel>
-          <PartialDateSelect
-            maxAge={loaderData.lifePlan.max_age}
-            name="startDate"
-            initialDate={loaderData.chapter.start_date}
-            inputsEnabled={inputsEnabled}
-            allMilestones={loaderData.allMilestones}
-          />
-          <FieldError actionResult={actionData} fieldName="/start_date" />
-        </FormControl>
+        <InlineRowField id="dates" label="Dates" row={dates}>
+          <Stack spacing={1}>
+            <FormControl fullWidth>
+              <FormLabel id="startDate">Start Date</FormLabel>
+              <PartialDateSelect
+                maxAge={loaderData.lifePlan.max_age}
+                name="startDate"
+                initialDate={loaderData.chapter.start_date}
+                inputsEnabled={inputsEnabled}
+                allMilestones={loaderData.allMilestones}
+                onChange={(startDate) =>
+                  dates.commit(
+                    { ...dates.value, startDate },
+                    TYPING_SAVE_AFTER_MS,
+                  )
+                }
+              />
+            </FormControl>
 
-        <FormControl fullWidth>
-          <FormLabel id="endDate">End Date</FormLabel>
-          <PartialDateSelect
-            maxAge={loaderData.lifePlan.max_age}
-            name="endDate"
-            initialDate={loaderData.chapter.end_date}
-            inputsEnabled={inputsEnabled}
-            allMilestones={loaderData.allMilestones}
-          />
-          <FieldError actionResult={actionData} fieldName="/end_date" />
-        </FormControl>
+            <FormControl fullWidth>
+              <FormLabel id="endDate">End Date</FormLabel>
+              <PartialDateSelect
+                maxAge={loaderData.lifePlan.max_age}
+                name="endDate"
+                initialDate={loaderData.chapter.end_date}
+                inputsEnabled={inputsEnabled}
+                allMilestones={loaderData.allMilestones}
+                onChange={(endDate) =>
+                  dates.commit(
+                    { ...dates.value, endDate },
+                    TYPING_SAVE_AFTER_MS,
+                  )
+                }
+              />
+            </FormControl>
+          </Stack>
+        </InlineRowField>
       </StrataSection>
 
       <StrataSection

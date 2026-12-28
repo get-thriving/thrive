@@ -47,4 +47,22 @@ describe("OccasionKindSelect", () => {
     ).toBeDisabled();
     expect(value()).toBe(OccasionKind.HOLIDAY);
   });
+
+  it("tells of each kind picked", async () => {
+    const changes: OccasionKind[] = [];
+    const { user } = renderWithProviders(
+      <OccasionKindSelect
+        name="kind"
+        defaultValue={OccasionKind.BIRTHDAY}
+        inputsEnabled
+        onChange={(kind) => changes.push(kind)}
+      />,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Holiday" }));
+    // Picked again, it stays picked: nothing changes.
+    await user.click(screen.getByRole("button", { name: "Holiday" }));
+
+    expect(changes).toEqual([OccasionKind.HOLIDAY]);
+  });
 });

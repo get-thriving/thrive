@@ -21,8 +21,6 @@ from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.status.service.check_for_acl import (
     CheckForAclService,
 )
-from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
-from jupiter.core.common.sub.inbox_tasks.root import InboxTask, InboxTaskRepository
 from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.crown_entity_support import (
     JupiterUpdateCrownEntityArgs,
@@ -33,10 +31,8 @@ from jupiter.core.gamification.service.record_score import (
     RecordScoreResult,
     RecordScoreService,
 )
-from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
-from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
@@ -79,8 +75,6 @@ class BigPlanUpdateResult(UseCaseResultBase):
 
     record_score_result: RecordScoreResult | None
     updated_big_plan: BigPlan
-    # The big plan's inbox tasks re-linked because its aspect changed.
-    updated_inbox_tasks: list[InboxTask]
 
 
 @mutation_use_case(WorkspaceFeature.BIG_PLANS)
@@ -265,36 +259,6 @@ class BigPlanUpdateUseCase(
         big_plan = await uow.get_for(BigPlan).save(big_plan)
         await progress_reporter.mark_updated(big_plan)
 
-        updated_inbox_tasks: list[InboxTask] = []
-        if (
-            workspace.is_feature_available(WorkspaceFeature.LIFE_PLAN)
-            and args.aspect_ref_id.should_change
-        ):
-            await uow.get_for(InboxTaskCollection).load_by_parent(
-                workspace.ref_id,
-            )
-            all_inbox_tasks = await uow.get(
-                InboxTaskRepository
-            ).find_all_for_owner_created_desc(
-                allow_archived=True,
-                owner=EntityLink.std(NamedEntityTag.BIG_PLAN.value, big_plan.ref_id),
-            )
-
-            for inbox_task in all_inbox_tasks:
-                inbox_task = inbox_task.update_link_to_big_plan(
-                    context.domain_context,
-                    big_plan_ref_id=big_plan.ref_id,
-                    name=UpdateAction.do_nothing(),
-                    status=UpdateAction.do_nothing(),
-                    is_key=UpdateAction.do_nothing(),
-                    actionable_date=UpdateAction.do_nothing(),
-                    due_date=UpdateAction.do_nothing(),
-                    eisen=UpdateAction.do_nothing(),
-                    difficulty=UpdateAction.do_nothing(),
-                )
-                inbox_task = await uow.get_for(InboxTask).save(inbox_task)
-                updated_inbox_tasks.append(inbox_task)
-
         record_score_result = None
         if context.user.is_feature_available(UserFeature.GAMIFICATION):
             record_score_result = await RecordScoreService().record_task(
@@ -304,5 +268,4 @@ class BigPlanUpdateUseCase(
         return BigPlanUpdateResult(
             record_score_result=record_score_result,
             updated_big_plan=big_plan,
-            updated_inbox_tasks=updated_inbox_tasks,
         )

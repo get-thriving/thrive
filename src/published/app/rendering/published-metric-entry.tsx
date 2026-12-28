@@ -1,13 +1,13 @@
 import type { ComponentProps } from "react";
 import { useContext } from "react";
 import type { Note } from "@jupiter/webapi-client";
-import { MetricEntryEditor } from "@jupiter/core/apps/metrics/sub/entry/component/editor";
+import { MetricEntryInlineEditor } from "@jupiter/core/apps/metrics/sub/entry/component/inline-editor";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 
 import { PublishedNote } from "~/rendering/published-note";
 
 type PublishedMetricEntryProps = Pick<
-  ComponentProps<typeof MetricEntryEditor>,
+  ComponentProps<typeof MetricEntryInlineEditor>,
   "metricEntry" | "tags" | "contacts"
 > & { note: Note | null | undefined };
 
@@ -21,7 +21,9 @@ export function PublishedMetricEntryView({
   const topLevelInfo = useContext(TopLevelInfoContext);
   return (
     <>
-      <MetricEntryEditor
+      <MetricEntryInlineEditor
+        // Read only: nothing posts its rows.
+        action=""
         metricEntry={metricEntry}
         tags={tags}
         contacts={contacts}

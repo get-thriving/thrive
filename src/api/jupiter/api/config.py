@@ -130,7 +130,9 @@ class JupiterApiGatewayMethod(
 ):
     """The Jupiter API gateway method."""
 
-    def get_authenticated_client(self, trace_id: TraceId, token: str) -> AuthenticatedClient:  # type: ignore[explicit-any]
+    def get_authenticated_client(
+        self, trace_id: TraceId, token: str
+    ) -> AuthenticatedClient:  # type: ignore[explicit-any]
         """Get the authenticated client."""
         return AuthenticatedClient(
             base_url=self._ports.webapi_client.client._base_url,

@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { AccessLevel } from "@jupiter/webapi-client";
 
 import { apiClient } from "#/core/testing/fake-api-client";
-import { loaderArgs } from "#/core/testing/route-args";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import { expectPost } from "#/core/testing/route-cases";
@@ -37,19 +38,52 @@ describe("the smart list details", () => {
     });
   });
 
-  it("saves the name and icon", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "update", name: "Books", icon: "📚" },
-      calls: "smartLists.smartListUpdate",
-      with: {
-        ref_id: "1",
+  it.each([
+    [
+      { row: "name", name: "Books" },
+      {
         name: { should_change: true, value: "Books" },
+        icon: { should_change: false },
+      },
+    ],
+    [
+      { row: "icon", icon: "📚" },
+      {
+        name: { should_change: false },
         icon: { should_change: true, value: "📚" },
       },
-      to: LIST,
+    ],
+    [
+      { row: "icon", icon: "" },
+      {
+        name: { should_change: false },
+        icon: { should_change: true, value: undefined },
+      },
+    ],
+  ])("saves the row %o alone, and stays", async (row, changes) => {
+    apiClient.smartLists.smartListUpdate.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", ...row }, PARAMS),
+    );
+
+    expect(apiClient.smartLists.smartListUpdate).toHaveBeenCalledWith({
+      ref_id: "1",
+      ...changes,
     });
+    expect(result).toEqual({ theType: "no-error-no-data" });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.smartLists.smartListUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("name", "Too long")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "row", row: "name", name: "x" }, PARAMS),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it("adds a note to the list", async () => {
@@ -107,17 +141,17 @@ describe("the smart list details, shown", () => {
     return { ...rendered, posts };
   }
 
-  it("saves the smart list's name", async () => {
+  it("saves the smart list's name as a row, with no Save", async () => {
     const { user, posts } = show();
 
-    const name = await screen.findByLabelText("Name");
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     await user.clear(name);
-    await user.type(name, "Novels");
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.type(name, "Novels{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({ intent: "update", name: "Novels" });
+      .toEqual({ intent: "row", row: "name", name: "Novels" });
   });
 
   it("adds a note when there is none", async () => {
@@ -135,7 +169,7 @@ describe("the smart list details, shown", () => {
   it("changes nothing for a reader", async () => {
     show(anAccessStatus("SmartList:1", AccessLevel.READER));
 
-    expect(await screen.findByLabelText("Name")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   itExplainsLoadErrors(page, {

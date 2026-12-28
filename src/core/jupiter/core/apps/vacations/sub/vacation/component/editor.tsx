@@ -1,24 +1,46 @@
-import type { Contact, Location, Tag, Vacation } from "@jupiter/webapi-client";
+import type {
+  ADate,
+  Contact,
+  Location,
+  Tag,
+  Vacation,
+} from "@jupiter/webapi-client";
 import { NamedEntityTag } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, OutlinedInput, Stack } from "@mui/material";
+import { Box, FormControl, OutlinedInput, Stack } from "@mui/material";
 
-import { aDateToDate } from "#/core/common/adate";
 import { entityLinkStd } from "#/core/common/entity-link";
 import { ContactsEditor } from "#/core/common/sub/contacts/component/contacts-editor";
 import { EntityLocationMapSection } from "#/core/common/sub/locations/component/entity-location-map-section";
 import { LocationsMultiEditor } from "#/core/common/sub/locations/component/locations-multi-editor";
 import { TagsEditor } from "#/core/common/sub/tags/component/tags-editor";
-import type { ActionResult } from "#/core/infra/action-result";
-import { FieldError } from "#/core/infra/component/errors";
+import { InlineRowField } from "#/core/infra/component/inline-row";
 import {
-  ActionSingle,
-  SectionActions,
-} from "#/core/infra/component/section-actions";
+  InlineTextRow,
+  needsText,
+} from "#/core/infra/component/inline-text-row";
 import { StrataSection } from "#/core/infra/component/strata-section";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
-import type { TopLevelInfo } from "#/core/infra/top-level-context";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
+
+export interface VacationDatesValue {
+  startDate: ADate;
+  endDate: ADate;
+}
+
+/** Why dates would be refused, before they are sent: as the WebAPI checks. */
+export function vacationDatesProblem(value: VacationDatesValue): string | null {
+  if (!value.startDate || !value.endDate) {
+    return "A vacation needs a start and an end";
+  }
+  if (value.startDate > value.endDate) {
+    return "The start is after the end";
+  }
+  return null;
+}
 
 interface VacationEditorProps {
+  /** The page whose action takes the rows. */
+  action: string;
   vacation: Vacation;
   tags: Array<Tag>;
   contacts: Array<Contact>;
@@ -26,52 +48,43 @@ interface VacationEditorProps {
   allTags: Array<Tag>;
   allContacts: Array<Contact>;
   inputsEnabled: boolean;
-  topLevelInfo: TopLevelInfo;
-  actionResult?: ActionResult<unknown>;
 }
 
+/**
+ * A vacation's properties, edited in place (ADR 0029): a row a save, with no
+ * Save. Its start and end are one row, as the WebAPI checks them together.
+ */
 export function VacationEditor(props: VacationEditorProps) {
   const isBigScreen = useBigScreen();
   const { vacation, tags, contacts, locations, allTags, allContacts } = props;
+  const owner = entityLinkStd(NamedEntityTag.VACATION, vacation.ref_id);
+
+  const dates = useInlineRow({
+    action: props.action,
+    row: "dates",
+    saved: {
+      startDate: vacation.start_date,
+      endDate: vacation.end_date,
+    } as VacationDatesValue,
+    toFields: (value: VacationDatesValue) => ({
+      startDate: value.startDate,
+      endDate: value.endDate,
+    }),
+    validate: vacationDatesProblem,
+  });
 
   return (
     <>
-      <StrataSection
-        id="vacation-properties-section"
-        fixed
-        title="Properties"
-        actions={
-          <SectionActions
-            id="vacation-update"
-            topLevelInfo={props.topLevelInfo}
-            inputsEnabled={props.inputsEnabled}
-            actions={[
-              ActionSingle({
-                id: "vacation-update",
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
-        <Stack direction="row" spacing={1}>
-          <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel htmlFor="name-input" id="name">
-              Name
-            </InputLabel>
-            <OutlinedInput
-              id="name-input"
-              label="Name"
-              name="name"
-              readOnly={!props.inputsEnabled}
-              disabled={!props.inputsEnabled}
-              defaultValue={vacation.name}
-            />
-            <FieldError actionResult={props.actionResult} fieldName="/name" />
-          </FormControl>
-        </Stack>
+      <StrataSection id="vacation-properties-section" fixed title="Properties">
+        <InlineTextRow
+          action={props.action}
+          row="name"
+          field="name"
+          label="Name"
+          saved={vacation.name}
+          inputsEnabled={props.inputsEnabled}
+          validate={needsText("A vacation needs a name")}
+        />
 
         <Stack
           direction={isBigScreen ? "row" : "column"}
@@ -85,7 +98,7 @@ export function VacationEditor(props: VacationEditorProps) {
               allTags={allTags}
               defaultValue={tags.map((tag) => tag.ref_id)}
               inputsEnabled={props.inputsEnabled}
-              owner={entityLinkStd(NamedEntityTag.VACATION, vacation.ref_id)}
+              owner={owner}
             />
           </FormControl>
 
@@ -96,7 +109,7 @@ export function VacationEditor(props: VacationEditorProps) {
               allContacts={allContacts}
               defaultValue={contacts.map((contact) => contact.ref_id)}
               inputsEnabled={props.inputsEnabled}
-              owner={entityLinkStd(NamedEntityTag.VACATION, vacation.ref_id)}
+              owner={owner}
             />
           </FormControl>
 
@@ -107,51 +120,47 @@ export function VacationEditor(props: VacationEditorProps) {
               linkedLocations={locations}
               defaultValue={locations.map((location) => location.ref_id)}
               inputsEnabled={props.inputsEnabled}
-              owner={entityLinkStd(NamedEntityTag.VACATION, vacation.ref_id)}
+              owner={owner}
             />
           </FormControl>
         </Stack>
 
-        <FormControl fullWidth>
-          <InputLabel htmlFor="startDate-input" id="startDate" shrink>
-            Start Date
-          </InputLabel>
-          <OutlinedInput
-            id="startDate-input"
-            type="date"
-            notched
-            label="Start Date"
-            defaultValue={aDateToDate(vacation.start_date).toFormat(
-              "yyyy-MM-dd",
-            )}
-            name="startDate"
-            readOnly={!props.inputsEnabled}
-            disabled={!props.inputsEnabled}
-          />
-
-          <FieldError
-            actionResult={props.actionResult}
-            fieldName="/start_date"
-          />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <InputLabel htmlFor="endDate-input" id="endDate" shrink>
-            End Date
-          </InputLabel>
-          <OutlinedInput
-            id="endDate-input"
-            type="date"
-            notched
-            label="End Date"
-            defaultValue={aDateToDate(vacation.end_date).toFormat("yyyy-MM-dd")}
-            name="endDate"
-            readOnly={!props.inputsEnabled}
-            disabled={!props.inputsEnabled}
-          />
-
-          <FieldError actionResult={props.actionResult} fieldName="/end_date" />
-        </FormControl>
+        <InlineRowField id="dates" label="Dates" row={dates}>
+          <Box>
+            <Stack direction={isBigScreen ? "row" : "column"} spacing={1}>
+              <OutlinedInput
+                id="startDate-input"
+                type="date"
+                name="startDate"
+                fullWidth
+                inputProps={{ "aria-label": "Start Date" }}
+                disabled={!props.inputsEnabled}
+                value={dates.value.startDate}
+                onChange={(e) =>
+                  dates.commit({
+                    ...dates.value,
+                    startDate: e.target.value as ADate,
+                  })
+                }
+              />
+              <OutlinedInput
+                id="endDate-input"
+                type="date"
+                name="endDate"
+                fullWidth
+                inputProps={{ "aria-label": "End Date" }}
+                disabled={!props.inputsEnabled}
+                value={dates.value.endDate}
+                onChange={(e) =>
+                  dates.commit({
+                    ...dates.value,
+                    endDate: e.target.value as ADate,
+                  })
+                }
+              />
+            </Stack>
+          </Box>
+        </InlineRowField>
       </StrataSection>
       <EntityLocationMapSection locations={locations} />
     </>

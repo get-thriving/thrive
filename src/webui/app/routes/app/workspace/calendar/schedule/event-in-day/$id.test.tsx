@@ -100,32 +100,68 @@ describe("the schedule event page's loader", () => {
 });
 
 describe("the schedule event page's action", () => {
-  it("saves the event and goes back to the calendar", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: {
-        intent: "update",
+  it.each([
+    [
+      { row: "name", name: "Gym" },
+      {
+        name: { should_change: true, value: "Gym" },
+        start_date: { should_change: false },
+        start_time_in_day: { should_change: false },
+        duration_mins: { should_change: false },
+        buffer_before_mins: { should_change: false },
+        buffer_after_mins: { should_change: false },
+      },
+    ],
+    [
+      {
+        row: "start",
         userTimezone: "Europe/Bucharest",
-        name: "Gym",
         startDate: "2026-06-15",
         startTimeInDay: "10:00",
-        durationMins: "60",
-        bufferBeforeMins: "",
-        bufferAfterMins: "5",
       },
-      calls: "schedule.scheduleEventInDayUpdate",
-      with: {
-        ref_id: "e",
-        name: { should_change: true, value: "Gym" },
+      {
+        name: { should_change: false },
         start_date: { should_change: true, value: "2026-06-15" },
         start_time_in_day: { should_change: true, value: "07:00" },
+        duration_mins: { should_change: false },
+        buffer_before_mins: { should_change: false },
+        buffer_after_mins: { should_change: false },
+      },
+    ],
+    [
+      { row: "duration", durationMins: "60" },
+      {
+        name: { should_change: false },
+        start_date: { should_change: false },
+        start_time_in_day: { should_change: false },
         duration_mins: { should_change: true, value: 60 },
+        buffer_before_mins: { should_change: false },
+        buffer_after_mins: { should_change: false },
+      },
+    ],
+    [
+      { row: "buffers", bufferBeforeMins: "", bufferAfterMins: "5" },
+      {
+        name: { should_change: false },
+        start_date: { should_change: false },
+        start_time_in_day: { should_change: false },
+        duration_mins: { should_change: false },
         buffer_before_mins: { should_change: true, value: null },
         buffer_after_mins: { should_change: true, value: 5 },
       },
-      to: CALENDAR,
+    ],
+  ])("saves the row %o alone, and stays", async (row, changes) => {
+    apiClient.schedule.scheduleEventInDayUpdate.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", ...row }, PARAMS),
+    );
+
+    expect(apiClient.schedule.scheduleEventInDayUpdate).toHaveBeenCalledWith({
+      ref_id: "e",
+      ...changes,
     });
+    expect(result).toEqual({ theType: "no-error-no-data" });
   });
 
   it("moves the event to another stream and stays on it", async () => {
@@ -190,27 +226,14 @@ describe("the schedule event page's action", () => {
     },
   );
 
-  it("shows what the WebAPI refused", async () => {
+  it("says what the WebAPI refused about a row", async () => {
     apiClient.schedule.scheduleEventInDayUpdate.mockRejectedValue(
       makeApiError(422, validationErrorBody("name", "Too long")),
     );
 
     expect(
       await page.action(
-        actionArgs(
-          PATH,
-          {
-            intent: "update",
-            userTimezone: "Europe/Bucharest",
-            name: "Gym",
-            startDate: "2026-06-15",
-            startTimeInDay: "10:00",
-            durationMins: "60",
-            bufferBeforeMins: "",
-            bufferAfterMins: "5",
-          },
-          PARAMS,
-        ),
+        actionArgs(PATH, { intent: "row", row: "name", name: "Gym" }, PARAMS),
       ),
     ).toMatchObject({
       theType: "some-error-no-data",
@@ -246,19 +269,39 @@ describe("the schedule event page, shown", () => {
     return { posts, ...rendered };
   }
 
-  it("edits one's own event, and saves it", async () => {
+  it("saves the name of one's own event as a row, with no Save", async () => {
     const { posts, user } = show();
 
-    expect(await screen.findByDisplayValue("Dentist")).toBeEnabled();
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    expect(name).toBeEnabled();
     await untilSettled();
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    await user.clear(name);
+    await user.type(name, "Gym{Enter}");
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update",
-        name: "Dentist",
-      });
+      .toEqual({ intent: "row", row: "name", name: "Gym" });
+  });
+
+  it("holds a name that is not there", async () => {
+    const { posts, user } = show();
+
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    await untilSettled();
+    await user.clear(name);
+    await user.type(name, "{Enter}");
+
+    expect(await screen.findByText(/An event needs a name/u)).toBeTruthy();
+    expect(posts.all).toHaveLength(0);
+  });
+
+  it("puts the start as saved in the query, for the calendar", async () => {
+    const { posts } = show();
+
+    await screen.findByRole("textbox", { name: "Name" });
+    await untilSettled("sourceStartTimeInDay=09%3A30");
+    expect(posts.all).toHaveLength(0);
   });
 
   it("adds a note when there is none", async () => {
@@ -291,7 +334,7 @@ describe("the schedule event page, shown", () => {
   ])("only shows %s", async (_, data) => {
     show(data);
 
-    expect(await screen.findByDisplayValue("Dentist")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   it("does not let one rename an event from an outside calendar", async () => {
@@ -301,7 +344,7 @@ describe("the schedule event page, shown", () => {
       }),
     });
 
-    expect(await screen.findByDisplayValue("Dentist")).toBeDisabled();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
   });
 
   itExplainsLoadErrors(page, {

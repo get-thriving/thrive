@@ -8,7 +8,6 @@ from attrs import field as _attrs_field
 
 if TYPE_CHECKING:
     from ..models.contact import Contact
-    from ..models.inbox_task import InboxTask
     from ..models.person import Person
 
 
@@ -22,12 +21,10 @@ class PersonUpdateResult:
     Attributes:
         updated_person (Person): A person.
         updated_contact (Contact): A contact.
-        updated_inbox_tasks (list[InboxTask]):
     """
 
     updated_person: Person
     updated_contact: Contact
-    updated_inbox_tasks: list[InboxTask]
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -35,18 +32,12 @@ class PersonUpdateResult:
 
         updated_contact = self.updated_contact.to_dict()
 
-        updated_inbox_tasks = []
-        for updated_inbox_tasks_item_data in self.updated_inbox_tasks:
-            updated_inbox_tasks_item = updated_inbox_tasks_item_data.to_dict()
-            updated_inbox_tasks.append(updated_inbox_tasks_item)
-
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
             {
                 "updated_person": updated_person,
                 "updated_contact": updated_contact,
-                "updated_inbox_tasks": updated_inbox_tasks,
             }
         )
 
@@ -55,7 +46,6 @@ class PersonUpdateResult:
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
         from ..models.contact import Contact  # noqa: PLC0415
-        from ..models.inbox_task import InboxTask  # noqa: PLC0415
         from ..models.person import Person  # noqa: PLC0415
 
         d = dict(src_dict)
@@ -63,17 +53,9 @@ class PersonUpdateResult:
 
         updated_contact = Contact.from_dict(d.pop("updated_contact"))
 
-        updated_inbox_tasks = []
-        _updated_inbox_tasks = d.pop("updated_inbox_tasks")
-        for updated_inbox_tasks_item_data in _updated_inbox_tasks:
-            updated_inbox_tasks_item = InboxTask.from_dict(updated_inbox_tasks_item_data)
-
-            updated_inbox_tasks.append(updated_inbox_tasks_item)
-
         person_update_result = cls(
             updated_person=updated_person,
             updated_contact=updated_contact,
-            updated_inbox_tasks=updated_inbox_tasks,
         )
 
         person_update_result.additional_properties = d

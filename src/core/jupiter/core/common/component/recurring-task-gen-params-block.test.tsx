@@ -120,6 +120,14 @@ describe("RecurringTaskGenParamsBlock", () => {
     expect(screen.getByRole("button", { name: "Urgent" })).toBeEnabled();
   });
 
+  it("hides the period shown elsewhere, and still posts it", async () => {
+    show({ hidePeriod: true, period: RecurringTaskPeriod.WEEKLY });
+
+    expect(await screen.findByRole("button", { name: "Urgent" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Weekly" })).toBeNull();
+    expect(input("period")!.value).toBe(RecurringTaskPeriod.WEEKLY);
+  });
+
   it("names its fields and errors under a prefix, and shows the skip rule", async () => {
     show({
       namePrefix: "catchUp",

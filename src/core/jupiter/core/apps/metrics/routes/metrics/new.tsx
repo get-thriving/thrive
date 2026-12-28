@@ -6,6 +6,8 @@ import {
 } from "@jupiter/webapi-client";
 import type { SelectChangeEvent } from "@mui/material";
 import {
+  Button,
+  Collapse,
   FormControl,
   FormLabel,
   InputLabel,
@@ -13,13 +15,14 @@ import {
   OutlinedInput,
   Select,
   Stack,
+  Typography,
 } from "@mui/material";
 import type {
   ActionFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
 import { redirect, useActionData, useNavigation } from "react-router";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { CheckboxAsString, parseForm } from "zodix";
 
@@ -48,6 +51,7 @@ import {
   CREATE_AND_ANOTHER_INTENT,
   createAnotherLocation,
   isCreateAndAnother,
+  onCreateNameKeyDown,
 } from "#/core/infra/create-and-another";
 import {
   SchedulingParamsFormFields,
@@ -149,11 +153,31 @@ export async function action({ request, url }: ActionFunctionArgs) {
 export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
 
+/** The fields shown without opening "More fields". */
+const FIELDS_IN_VIEW = ["/name", "/is_key"];
+
+/**
+ * The form for a new metric. It is short (ADR 0029), as a todo's is: the
+ * name and key; the rest, how it is shown and collected, under "More fields".
+ */
 export default function NewMetric() {
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
   const inputsEnabled = navigation.state === "idle";
+  // A field the WebAPI refused, other than those in view, is shown.
+  const refusedHiddenField =
+    actionData?.theType === "some-error-no-data" &&
+    Object.keys(actionData.fieldErrors).some(
+      (field) => !FIELDS_IN_VIEW.includes(field),
+    );
+  const [moreFields, setMoreFields] = useState(false);
+  const showMoreFields = moreFields || refusedHiddenField;
+  // The form is opened to make a metric, and starts at its name.
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    nameRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const [showCollectionParams, setShowCollectionParams] = useState(false);
   const [collectionDifficulty, setCollectionDifficulty] = useState<Difficulty>(
@@ -206,8 +230,10 @@ export default function NewMetric() {
               id="name-input"
               label="Name"
               name="name"
+              inputRef={nameRef}
               readOnly={!inputsEnabled}
               disabled={!inputsEnabled}
+              onKeyDown={onCreateNameKeyDown}
             />
             <FieldError actionResult={actionData} fieldName="/name" />
           </FormControl>
@@ -222,174 +248,200 @@ export default function NewMetric() {
           </FormControl>
         </Stack>
 
-        <FormControl fullWidth>
-          <InputLabel htmlFor="icon-input" id="icon">
-            Icon
-          </InputLabel>
-          <IconSelector readOnly={!inputsEnabled} />
-          <FieldError actionResult={actionData} fieldName="/icon" />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <FormLabel id="metricDirection">Direction</FormLabel>
-          <MetricDirectionSelect
-            name="metricDirection"
-            defaultValue={MetricDirection.NONE}
-            inputsEnabled={inputsEnabled}
-          />
-          <FieldError actionResult={actionData} fieldName="/metric_direction" />
-        </FormControl>
-
-        <StandardDivider title="Collection" size="large" />
-
-        <FormControl fullWidth>
-          <InputLabel id="collectionPeriod">Collection Period</InputLabel>
-          <Select
-            labelId="collectionPeriod"
-            name="collectionPeriod"
-            readOnly={!inputsEnabled}
-            disabled={!inputsEnabled}
-            onChange={handleChangeCollectionPeriod}
-            defaultValue={"none"}
-            label="Collection Period"
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ flexGrow: 1 }}
           >
-            <MenuItem value={"none"}>None</MenuItem>
-            {Object.values(RecurringTaskPeriod).map((period) => (
-              <MenuItem key={period} value={period}>
-                {periodName(period)}
-              </MenuItem>
-            ))}
-          </Select>
-          <FieldError
-            actionResult={actionData}
-            fieldName="/collection_period"
-          />
-        </FormControl>
+            ↵ creates and starts the next · ⌘↵ creates and opens
+          </Typography>
+          <Button
+            size="small"
+            aria-expanded={showMoreFields}
+            aria-controls="metric-create-more-fields"
+            onClick={() => setMoreFields(!showMoreFields)}
+          >
+            {showMoreFields ? "Fewer fields" : "More fields"}
+          </Button>
+        </Stack>
 
-        {showCollectionParams && (
-          <>
+        {/* Kept in the page when closed, so what they hold is posted. */}
+        <Collapse in={showMoreFields} id="metric-create-more-fields">
+          <Stack spacing={2} useFlexGap>
             <FormControl fullWidth>
-              <FormLabel id="collectionEisen">Eisenhower</FormLabel>
-              <EisenhowerSelect
-                name="collectionEisen"
-                defaultValue={Eisen.REGULAR}
+              <InputLabel htmlFor="icon-input" id="icon">
+                Icon
+              </InputLabel>
+              <IconSelector readOnly={!inputsEnabled} />
+              <FieldError actionResult={actionData} fieldName="/icon" />
+            </FormControl>
+
+            <FormControl fullWidth>
+              <FormLabel id="metricDirection">Direction</FormLabel>
+              <MetricDirectionSelect
+                name="metricDirection"
+                defaultValue={MetricDirection.NONE}
                 inputsEnabled={inputsEnabled}
               />
               <FieldError
                 actionResult={actionData}
-                fieldName="/collection_eisen"
+                fieldName="/metric_direction"
               />
             </FormControl>
 
-            <FormControl fullWidth>
-              <FormLabel id="collectionDifficulty">Difficulty</FormLabel>
-              <DifficultySelect
-                name="collectionDifficulty"
-                defaultValue={Difficulty.EASY}
-                inputsEnabled={inputsEnabled}
-                onChange={setCollectionDifficulty}
-              />
-              <FieldError
-                actionResult={actionData}
-                fieldName="/collection_difficulty"
-              />
-            </FormControl>
+            <StandardDivider title="Collection" size="large" />
 
             <FormControl fullWidth>
-              <InputLabel
-                htmlFor="collectionActionableFromDay-input"
-                id="collectionActionableFromDay"
-              >
-                Actionable From Day [Optional]
-              </InputLabel>
-              <OutlinedInput
-                id="collectionActionableFromDay-input"
-                type="number"
-                label="Actionable From Day"
-                name="collectionActionableFromDay"
+              <InputLabel id="collectionPeriod">Collection Period</InputLabel>
+              <Select
+                labelId="collectionPeriod"
+                name="collectionPeriod"
                 readOnly={!inputsEnabled}
                 disabled={!inputsEnabled}
-                defaultValue={""}
-              />
-              <FieldError
-                actionResult={actionData}
-                fieldName="/collection_actionable_from_day"
-              />
-            </FormControl>
-
-            <FormControl fullWidth>
-              <InputLabel
-                htmlFor="collectionActionableFromMonth-input"
-                id="collectionActionableFromMonth"
+                onChange={handleChangeCollectionPeriod}
+                defaultValue={"none"}
+                label="Collection Period"
               >
-                Actionable From Month [Optional]
-              </InputLabel>
-              <OutlinedInput
-                id="collectionActionableFromMonth-input"
-                type="number"
-                label="Actionable From Month"
-                name="collectionActionableFromMonth"
-                readOnly={!inputsEnabled}
-                disabled={!inputsEnabled}
-                defaultValue={""}
-              />
+                <MenuItem value={"none"}>None</MenuItem>
+                {Object.values(RecurringTaskPeriod).map((period) => (
+                  <MenuItem key={period} value={period}>
+                    {periodName(period)}
+                  </MenuItem>
+                ))}
+              </Select>
               <FieldError
                 actionResult={actionData}
-                fieldName="/collection_actionable_from_month"
+                fieldName="/collection_period"
               />
             </FormControl>
 
-            <FormControl fullWidth>
-              <InputLabel
-                htmlFor="collectionDueAtDay-input"
-                id="collectionDueAtDay"
-              >
-                Due At Day [Optional]
-              </InputLabel>
-              <OutlinedInput
-                id="collectionDueAtDay-input"
-                type="number"
-                label="Due At Day"
-                name="collectionDueAtDay"
-                readOnly={!inputsEnabled}
-                disabled={!inputsEnabled}
-                defaultValue={""}
-              />
-              <FieldError
-                actionResult={actionData}
-                fieldName="/collection_due_at_day"
-              />
-            </FormControl>
+            {showCollectionParams && (
+              <>
+                <FormControl fullWidth>
+                  <FormLabel id="collectionEisen">Eisenhower</FormLabel>
+                  <EisenhowerSelect
+                    name="collectionEisen"
+                    defaultValue={Eisen.REGULAR}
+                    inputsEnabled={inputsEnabled}
+                  />
+                  <FieldError
+                    actionResult={actionData}
+                    fieldName="/collection_eisen"
+                  />
+                </FormControl>
 
-            <FormControl fullWidth>
-              <InputLabel
-                htmlFor="collectionDueAtMonth-input"
-                id="collectionDueAtMonth"
-              >
-                Due At Month [Optional]
-              </InputLabel>
-              <OutlinedInput
-                id="collectionDueAtMonth-input"
-                type="number"
-                label="Due At Month"
-                name="collectionDueAtMonth"
-                readOnly={!inputsEnabled}
-                disabled={!inputsEnabled}
-                defaultValue={""}
-              />
-              <FieldError
-                actionResult={actionData}
-                fieldName="/collection_due_at_month"
-              />
-            </FormControl>
-          </>
-        )}
+                <FormControl fullWidth>
+                  <FormLabel id="collectionDifficulty">Difficulty</FormLabel>
+                  <DifficultySelect
+                    name="collectionDifficulty"
+                    defaultValue={Difficulty.EASY}
+                    inputsEnabled={inputsEnabled}
+                    onChange={setCollectionDifficulty}
+                  />
+                  <FieldError
+                    actionResult={actionData}
+                    fieldName="/collection_difficulty"
+                  />
+                </FormControl>
 
-        <SchedulingParamsBlock
-          inputsEnabled={inputsEnabled}
-          difficulty={showCollectionParams ? collectionDifficulty : null}
-          actionData={actionData}
-        />
+                <FormControl fullWidth>
+                  <InputLabel
+                    htmlFor="collectionActionableFromDay-input"
+                    id="collectionActionableFromDay"
+                  >
+                    Actionable From Day [Optional]
+                  </InputLabel>
+                  <OutlinedInput
+                    id="collectionActionableFromDay-input"
+                    type="number"
+                    label="Actionable From Day"
+                    name="collectionActionableFromDay"
+                    readOnly={!inputsEnabled}
+                    disabled={!inputsEnabled}
+                    defaultValue={""}
+                  />
+                  <FieldError
+                    actionResult={actionData}
+                    fieldName="/collection_actionable_from_day"
+                  />
+                </FormControl>
+
+                <FormControl fullWidth>
+                  <InputLabel
+                    htmlFor="collectionActionableFromMonth-input"
+                    id="collectionActionableFromMonth"
+                  >
+                    Actionable From Month [Optional]
+                  </InputLabel>
+                  <OutlinedInput
+                    id="collectionActionableFromMonth-input"
+                    type="number"
+                    label="Actionable From Month"
+                    name="collectionActionableFromMonth"
+                    readOnly={!inputsEnabled}
+                    disabled={!inputsEnabled}
+                    defaultValue={""}
+                  />
+                  <FieldError
+                    actionResult={actionData}
+                    fieldName="/collection_actionable_from_month"
+                  />
+                </FormControl>
+
+                <FormControl fullWidth>
+                  <InputLabel
+                    htmlFor="collectionDueAtDay-input"
+                    id="collectionDueAtDay"
+                  >
+                    Due At Day [Optional]
+                  </InputLabel>
+                  <OutlinedInput
+                    id="collectionDueAtDay-input"
+                    type="number"
+                    label="Due At Day"
+                    name="collectionDueAtDay"
+                    readOnly={!inputsEnabled}
+                    disabled={!inputsEnabled}
+                    defaultValue={""}
+                  />
+                  <FieldError
+                    actionResult={actionData}
+                    fieldName="/collection_due_at_day"
+                  />
+                </FormControl>
+
+                <FormControl fullWidth>
+                  <InputLabel
+                    htmlFor="collectionDueAtMonth-input"
+                    id="collectionDueAtMonth"
+                  >
+                    Due At Month [Optional]
+                  </InputLabel>
+                  <OutlinedInput
+                    id="collectionDueAtMonth-input"
+                    type="number"
+                    label="Due At Month"
+                    name="collectionDueAtMonth"
+                    readOnly={!inputsEnabled}
+                    disabled={!inputsEnabled}
+                    defaultValue={""}
+                  />
+                  <FieldError
+                    actionResult={actionData}
+                    fieldName="/collection_due_at_month"
+                  />
+                </FormControl>
+              </>
+            )}
+
+            <SchedulingParamsBlock
+              inputsEnabled={inputsEnabled}
+              difficulty={showCollectionParams ? collectionDifficulty : null}
+              actionData={actionData}
+            />
+          </Stack>
+        </Collapse>
       </SectionCard>
     </EntityPanel>
   );

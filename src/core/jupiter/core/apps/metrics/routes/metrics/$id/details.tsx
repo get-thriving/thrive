@@ -1,18 +1,4 @@
-import {
-  NamedEntityTag,
-  Difficulty,
-  Eisen,
-  InboxTaskStatus,
-  MetricDirection,
-  RecurringTaskPeriod,
-} from "@jupiter/webapi-client";
-import {
-  FormControl,
-  FormLabel,
-  InputLabel,
-  OutlinedInput,
-  Stack,
-} from "@mui/material";
+import { NamedEntityTag, InboxTaskStatus } from "@jupiter/webapi-client";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -26,41 +12,41 @@ import {
 } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
-import { CheckboxAsString, parseForm, parseParams, parseQuery } from "zodix";
+import { parseForm, parseParams, parseQuery } from "zodix";
 
+import { MetricInlineEditor } from "#/core/apps/metrics/component/inline-editor";
+import type { MetricRow } from "#/core/apps/metrics/inline-rows";
+import {
+  MetricRowFormSchema,
+  SYNCED_METRIC_ROWS,
+  metricRowUpdateArgs,
+} from "#/core/apps/metrics/inline-rows";
+import {
+  metricPutBackUpdateArgs,
+  metricSyncChanges,
+} from "#/core/apps/metrics/sync-changes";
+import { SyncSection } from "#/core/common/component/sync-section";
+import { noErrorNoData, noErrorSomeData } from "#/core/infra/action-result";
 import { sortInboxTasksNaturally } from "#/core/common/sub/inbox_tasks/root";
 import { useMarkInboxTask } from "#/core/common/sub/inbox_tasks/use-mark-inbox-task";
 import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
-import { IconSelector } from "#/core/infra/component/icon-selector";
-import { MetricDirectionSelect } from "#/core/apps/metrics/component/direction-select";
 import { InboxTaskStack } from "#/core/common/sub/inbox_tasks/component/stack";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "#/core/infra/component/errors";
+import { GlobalError } from "#/core/infra/component/errors";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
-import { RecurringTaskGenParamsBlock } from "#/core/common/component/recurring-task-gen-params-block";
-import { StandardDivider } from "#/core/infra/component/standard-divider";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
-import { IsKeySelect } from "#/core/common/component/is-key-select";
 import { StrataSection } from "#/core/infra/component/strata-section";
 import {
   SectionActions,
   ActionSingle,
 } from "#/core/infra/component/section-actions";
-import { entityLinkStd } from "#/core/common/entity-link";
-import { TagsEditor } from "#/core/common/sub/tags/component/tags-editor";
-import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import { noteStdOwner } from "#/core/common/sub/notes/note-std-owner";
 import { accessStatusAllowsWriterOrAbove } from "#/core/common/sub/access/access-level";
 import {
   handleActionApiError,
   handleLoaderApiError,
 } from "#/core/infra/errors.server";
-import {
-  SchedulingParamsFormFields,
-  schedulingParamsUpdateArgs,
-} from "#/core/common/scheduling-params-form";
-import { SchedulingParamsBlock } from "#/core/common/component/scheduling-params-block";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
@@ -78,24 +64,10 @@ const QuerySchema = z.object({
 
 const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-    isKey: CheckboxAsString,
-    icon: z.string().optional(),
-    metricDirection: z.nativeEnum(MetricDirection),
-    collectionPeriod: z
-      .union([z.nativeEnum(RecurringTaskPeriod), z.literal("none")])
-      .optional(),
-    collectionEisen: z.nativeEnum(Eisen).optional(),
-    collectionDifficulty: z.nativeEnum(Difficulty).optional(),
-    collectionActionableFromDay: z.string().optional(),
-    collectionActionableFromMonth: z.string().optional(),
-    collectionDueAtDay: z.string().optional(),
-    collectionDueAtMonth: z.string().optional(),
-    ...SchedulingParamsFormFields,
+    intent: z.literal("gen"),
   }),
   z.object({
-    intent: z.literal("regen"),
+    intent: z.literal("put-back"),
   }),
   z.object({
     intent: z.literal("archive"),
@@ -149,102 +121,46 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // One row of the inline editor (ADR 0029): only its fields change, the
+  // metric's tasks are left for a sync, and the page stays where it is.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, MetricRowFormSchema);
+      const result = await apiClient.metrics.metricUpdate(
+        metricRowUpdateArgs(id, row),
+      );
+      return noErrorSomeData({ updated_metric: result.updated_metric });
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.metrics.metricUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          is_key: {
-            should_change: true,
-            value: form.isKey,
-          },
-          icon: {
-            should_change: true,
-            value: form.icon ?? null,
-          },
-          metric_direction: {
-            should_change: true,
-            value: form.metricDirection,
-          },
-          collection_period: {
-            should_change: true,
-            value:
-              form.collectionPeriod === "none"
-                ? null
-                : (form.collectionPeriod ?? null),
-          },
-          collection_eisen: {
-            should_change: true,
-            value:
-              form.collectionPeriod === "none"
-                ? null
-                : (form.collectionEisen ?? null),
-          },
-          collection_difficulty: {
-            should_change: true,
-            value:
-              form.collectionPeriod === "none"
-                ? null
-                : (form.collectionDifficulty ?? null),
-          },
-          collection_actionable_from_day: {
-            should_change: true,
-            value:
-              form.collectionPeriod === "none"
-                ? null
-                : form.collectionActionableFromDay === undefined ||
-                    form.collectionActionableFromDay === ""
-                  ? null
-                  : parseInt(form.collectionActionableFromDay),
-          },
-          collection_actionable_from_month: {
-            should_change: true,
-            value:
-              form.collectionPeriod === "none"
-                ? null
-                : form.collectionActionableFromMonth === undefined ||
-                    form.collectionActionableFromMonth === ""
-                  ? null
-                  : parseInt(form.collectionActionableFromMonth),
-          },
-          collection_due_at_day: {
-            should_change: true,
-            value:
-              form.collectionPeriod === "none"
-                ? null
-                : form.collectionDueAtDay === undefined ||
-                    form.collectionDueAtDay === ""
-                  ? null
-                  : parseInt(form.collectionDueAtDay),
-          },
-          collection_due_at_month: {
-            should_change: true,
-            value:
-              form.collectionPeriod === "none"
-                ? null
-                : form.collectionDueAtMonth === undefined ||
-                    form.collectionDueAtMonth === ""
-                  ? null
-                  : parseInt(form.collectionDueAtMonth),
-          },
-          ...schedulingParamsUpdateArgs(form),
-        });
-
-        return redirect(`/app/workspace/apps/metrics/${id}`);
-      }
-
-      case "regen": {
+      case "gen": {
         await apiClient.metrics.metricRegen({
           ref_id: id,
         });
 
-        return redirect(`/app/workspace/apps/metrics/${id}/details`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
+      }
+
+      case "put-back": {
+        // What the metric's tasks were made from: it is in sync once more.
+        const { metric } = await apiClient.metrics.metricLoad({
+          ref_id: id,
+          allow_archived: false,
+          allow_archived_entries: false,
+        });
+        await apiClient.metrics.metricUpdate(metricPutBackUpdateArgs(metric));
+
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
 
       case "archive": {
@@ -269,7 +185,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
           content: [],
         });
 
-        return redirect(`/app/workspace/apps/metrics/${id}/details`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
     }
   } catch (error) {
@@ -277,8 +194,18 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 }
 
-export const shouldRevalidate: ShouldRevalidateFunction =
-  standardShouldRevalidate;
+// A row of the inline editor already shows what it saved, so it is not
+// loaded again after (ADR 0029); one its tasks copy is, so the Sync section
+// follows.
+export const shouldRevalidate: ShouldRevalidateFunction = (args) => {
+  if (args.formData?.get("intent") === "row") {
+    const row = args.formData.get("row") as MetricRow | null;
+    if (row === null || !SYNCED_METRIC_ROWS.has(row)) {
+      return false;
+    }
+  }
+  return standardShouldRevalidate(args);
+};
 
 export default function MetricDetails() {
   const { id } = useParams();
@@ -286,7 +213,6 @@ export default function MetricDetails() {
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
-  const isBigScreen = useBigScreen();
 
   const inputsEnabled =
     navigation.state === "idle" &&
@@ -317,122 +243,24 @@ export default function MetricDetails() {
       accessStatus={loaderData.accessStatus}
     >
       <GlobalError actionResult={actionData} />
-      <StrataSection
-        id="metric-properties-section"
-        fixed
-        title="Properties"
-        actions={
-          <SectionActions
-            id="metric-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                id: "metric-update",
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-              ActionSingle({
-                id: "metric-regen",
-                text: "Regen",
-                value: "regen",
-                highlight: false,
-              }),
-            ]}
-          />
-        }
-      >
-        <Stack direction={isBigScreen ? "row" : "column"} spacing={1.25}>
-          <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel htmlFor="name-input" id="name">
-              Name
-            </InputLabel>
-            <OutlinedInput
-              id="name-input"
-              label="Name"
-              name="name"
-              readOnly={!inputsEnabled}
-              disabled={!inputsEnabled}
-              defaultValue={loaderData.metric.name}
-            />
-            <FieldError actionResult={actionData} fieldName="/name" />
-          </FormControl>
+      <MetricInlineEditor
+        action={`/app/workspace/apps/metrics/${loaderData.metric.ref_id}/details`}
+        topLevelInfo={topLevelInfo}
+        allTags={loaderData.allTags}
+        tags={loaderData.tags}
+        inputsEnabled={inputsEnabled}
+        entityOwner={loaderData.owner}
+        metric={loaderData.metric}
+      />
 
-          <FormControl fullWidth sx={{ flexGrow: 2, minWidth: 0 }}>
-            <TagsEditor
-              name="tags"
-              label={null}
-              aloneOnLine={!isBigScreen}
-              allTags={loaderData.allTags}
-              defaultValue={loaderData.tags.map((tag) => tag.ref_id)}
-              inputsEnabled={inputsEnabled}
-              entityOwnerRefId={loaderData.owner?.ref_id}
-              owner={entityLinkStd(
-                NamedEntityTag.METRIC,
-                loaderData.metric.ref_id,
-              )}
-            />
-          </FormControl>
-
-          <FormControl sx={{ flexGrow: 1 }}>
-            <IsKeySelect
-              name="isKey"
-              defaultValue={loaderData.metric.is_key}
-              inputsEnabled={inputsEnabled}
-            />
-            <FieldError actionResult={actionData} fieldName="/is_key" />
-          </FormControl>
-        </Stack>
-
-        <FormControl fullWidth>
-          <InputLabel htmlFor="icon-input" id="icon">
-            Icon
-          </InputLabel>
-          <IconSelector
-            readOnly={!inputsEnabled}
-            defaultIcon={loaderData.metric.icon}
-          />
-          <FieldError actionResult={actionData} fieldName="/icon" />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <FormLabel id="metricDirection">Direction</FormLabel>
-          <MetricDirectionSelect
-            name="metricDirection"
-            defaultValue={loaderData.metric.metric_direction}
-            inputsEnabled={inputsEnabled}
-          />
-          <FieldError actionResult={actionData} fieldName="/metric_direction" />
-        </FormControl>
-
-        <StandardDivider title="Collection" size="large" />
-
-        <RecurringTaskGenParamsBlock
-          namePrefix="collection"
-          fieldsPrefix="collection"
-          allowNonePeriod
-          period={loaderData.metric.collection_params?.period || "none"}
-          eisen={loaderData.metric.collection_params?.eisen}
-          difficulty={loaderData.metric.collection_params?.difficulty}
-          actionableFromDay={
-            loaderData.metric.collection_params?.actionable_from_day
-          }
-          actionableFromMonth={
-            loaderData.metric.collection_params?.actionable_from_month
-          }
-          dueAtDay={loaderData.metric.collection_params?.due_at_day}
-          dueAtMonth={loaderData.metric.collection_params?.due_at_month}
-          inputsEnabled={inputsEnabled}
-          actionData={actionData}
-        />
-
-        <SchedulingParamsBlock
-          inputsEnabled={inputsEnabled}
-          schedulingParams={loaderData.metric.scheduling_params}
-          actionData={actionData}
-        />
-      </StrataSection>
+      <SyncSection
+        kind="metric"
+        noun="metric"
+        topLevelInfo={topLevelInfo}
+        inputsEnabled={inputsEnabled}
+        pendingSince={loaderData.metric.sync_pending_since ?? null}
+        changes={metricSyncChanges(loaderData.metric)}
+      />
 
       <StrataSection
         id="metric-note-section"

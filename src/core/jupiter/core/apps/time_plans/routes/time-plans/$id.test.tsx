@@ -160,88 +160,67 @@ describe("the time plan page's loader", () => {
 });
 
 describe("the time plan page's action", () => {
-  it("moves the plan and links it to the life plan, staying on it", async () => {
+  it("moves the plan to another date, staying on it", async () => {
     expect(
       await expectPost(page.action, {
         path: PATH,
         params: PARAMS,
-        form: {
-          intent: "change-time-config",
-          rightNow: "2026-06-22",
-          period: RecurringTaskPeriod.WEEKLY,
-          aspectRefIds: "1, 2",
-          chapterRefIds: "c",
-          goalRefIds: "g",
-        },
+        form: { intent: "row", row: "right-now", rightNow: "2026-06-22" },
         calls: "timePlans.timePlanChangeTimeConfig",
         with: {
           ref_id: "tp",
           right_now: { should_change: true, value: "2026-06-22" },
-          period: { should_change: true, value: RecurringTaskPeriod.WEEKLY },
-          chapter_ref_ids: { should_change: true, value: ["c"] },
-          aspect_ref_ids: { should_change: true, value: ["1", "2"] },
-          goal_ref_ids: { should_change: true, value: ["g"] },
+          period: { should_change: false },
+          chapter_ref_ids: { should_change: false },
+          aspect_ref_ids: { should_change: false },
+          goal_ref_ids: { should_change: false },
         },
         to: null,
       }),
     ).toEqual({ theType: "no-error-no-data" });
   });
 
-  it("takes off every aspect, chapter and goal when none are picked", async () => {
+  it("changes only the period from its row", async () => {
     await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
-      form: {
-        intent: "change-time-config",
-        rightNow: "2026-06-22",
-        period: RecurringTaskPeriod.WEEKLY,
-        aspectRefIds: "",
-        chapterRefIds: "",
-        goalRefIds: "",
-      },
+      form: { intent: "row", row: "period", period: RecurringTaskPeriod.DAILY },
       calls: "timePlans.timePlanChangeTimeConfig",
       with: expect.objectContaining({
-        chapter_ref_ids: { should_change: true, value: [] },
-        aspect_ref_ids: { should_change: true, value: [] },
-        goal_ref_ids: { should_change: true, value: [] },
-      }),
-      to: null,
-    });
-  });
-
-  it("leaves the life plan alone when it is off", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: {
-        intent: "change-time-config",
-        rightNow: "2026-06-22",
-        period: RecurringTaskPeriod.WEEKLY,
-      },
-      calls: "timePlans.timePlanChangeTimeConfig",
-      with: expect.objectContaining({
-        chapter_ref_ids: { should_change: false },
-        aspect_ref_ids: { should_change: false },
-        goal_ref_ids: { should_change: false },
-      }),
-      to: null,
-    });
-  });
-
-  it("changes only the life plan of a generated plan", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "change-time-config-for-generated", aspectRefIds: "1" },
-      calls: "timePlans.timePlanChangeTimeConfig",
-      with: {
-        ref_id: "tp",
         right_now: { should_change: false },
-        period: { should_change: false },
-        chapter_ref_ids: { should_change: false },
-        aspect_ref_ids: { should_change: true, value: ["1"] },
-        goal_ref_ids: { should_change: false },
-      },
+        period: { should_change: true, value: RecurringTaskPeriod.DAILY },
+      }),
+      to: null,
+    });
+  });
+
+  it.each([
+    ["aspects", "aspectRefIds", "aspect_ref_ids"],
+    ["chapters", "chapterRefIds", "chapter_ref_ids"],
+    ["goals", "goalRefIds", "goal_ref_ids"],
+  ])("links the plan to its %s alone", async (row, field, arg) => {
+    await expectPost(page.action, {
+      path: PATH,
+      params: PARAMS,
+      form: { intent: "row", row, [field]: "1, 2" },
+      calls: "timePlans.timePlanChangeTimeConfig",
+      with: expect.objectContaining({
+        right_now: { should_change: false },
+        [arg]: { should_change: true, value: ["1", "2"] },
+      }),
+      to: null,
+    });
+  });
+
+  it("takes off every aspect when none are picked", async () => {
+    await expectPost(page.action, {
+      path: PATH,
+      params: PARAMS,
+      form: { intent: "row", row: "aspects", aspectRefIds: "" },
+      calls: "timePlans.timePlanChangeTimeConfig",
+      with: expect.objectContaining({
+        aspect_ref_ids: { should_change: true, value: [] },
+      }),
       to: null,
     });
   });
@@ -278,11 +257,7 @@ describe("the time plan page's action", () => {
       await page.action(
         actionArgs(
           PATH,
-          {
-            intent: "change-time-config",
-            rightNow: "2026-06-22",
-            period: RecurringTaskPeriod.WEEKLY,
-          },
+          { intent: "row", row: "right-now", rightNow: "2026-06-22" },
           PARAMS,
         ),
       ),

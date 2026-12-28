@@ -1,3 +1,5 @@
+import type { KeyboardEvent } from "react";
+
 // The "Create & Another" button of the creation pages. It makes the same
 // entity the regular "Create" one does, but instead of going to the freshly
 // made entity it comes back to the creation page, ready for the next one.
@@ -49,4 +51,38 @@ function nextCreateAnotherNonce(current: string | null): string {
   }
 
   return `${currentAsNumber + 1}`;
+}
+
+/**
+ * Submit the form the name is in, as a button with ``intent`` would: the
+ * form's own buttons may be tucked in a menu, so one is put in for a moment.
+ */
+function submitWithIntent(form: HTMLFormElement, intent: string) {
+  const button = document.createElement("button");
+  button.type = "submit";
+  button.name = "intent";
+  button.value = intent;
+  button.hidden = true;
+  form.appendChild(button);
+  form.requestSubmit(button);
+  button.remove();
+}
+
+/**
+ * The keys of a short create form's name box (ADR 0029): ↵ makes the entity
+ * and starts the next one, ⌘↵ (Ctrl+↵) makes it and opens it.
+ */
+export function onCreateNameKeyDown(event: KeyboardEvent<HTMLElement>) {
+  if (event.key !== "Enter") {
+    return;
+  }
+  const form = event.currentTarget.closest("form");
+  if (form === null) {
+    return;
+  }
+  event.preventDefault();
+  submitWithIntent(
+    form,
+    event.metaKey || event.ctrlKey ? "create" : CREATE_AND_ANOTHER_INTENT,
+  );
 }

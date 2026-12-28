@@ -1,5 +1,5 @@
 import { NamedEntityTag } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
+import { OutlinedInput } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -8,18 +8,15 @@ import type {
 import { redirect, useActionData, useNavigation } from "react-router";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
-import { useContext } from "react";
 
+import { noErrorSomeData } from "#/core/infra/action-result";
+import { InlineRowField } from "#/core/infra/component/inline-row";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "#/core/infra/component/errors";
+import { GlobalError } from "#/core/infra/component/errors";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
 import { StrataSection } from "#/core/infra/component/strata-section";
-import {
-  ActionSingle,
-  SectionActions,
-} from "#/core/infra/component/section-actions";
-import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import {
   handleActionApiError,
   handleLoaderApiError,
@@ -34,11 +31,11 @@ const ParamsSchema = z.object({
   id: z.string(),
 });
 
+// Its one row, the name (ADR 0029): a circle makes no tasks, so nothing
+// waits for a sync.
+const RowFormSchema = z.object({ row: z.literal("name"), name: z.string() });
+
 const UpdateFormSchema = z.discriminatedUnion("intent", [
-  z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-  }),
   z.object({
     intent: z.literal("archive"),
   }),
@@ -74,21 +71,25 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      const result = await apiClient.prm.circleUpdate({
+        ref_id: id,
+        name: { should_change: true, value: row.name },
+      });
+      return noErrorSomeData({ updated_circle: result.updated_circle });
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.prm.circleUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-        });
-        return redirect(`/app/workspace/apps/prm/circles/${id}`);
-      }
-
       case "archive": {
         await apiClient.prm.circleArchive({
           ref_id: id,
@@ -108,17 +109,27 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 }
 
-export const shouldRevalidate: ShouldRevalidateFunction =
-  standardShouldRevalidate;
+// The row already shows what it saved, so it is not loaded again after.
+export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
+  args.formData?.get("intent") === "row"
+    ? false
+    : standardShouldRevalidate(args);
 
 export default function Circle() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
-  const topLevelInfo = useContext(TopLevelInfoContext);
 
   const circle = loaderData.circle;
   const inputsEnabled = navigation.state === "idle" && !circle.archived;
+  const name = useInlineRow({
+    action: `/app/workspace/apps/prm/circles/${circle.ref_id}`,
+    row: "name",
+    saved: circle.name as string,
+    toFields: (value: string) => ({ name: value }),
+    validate: (value: string) =>
+      value.trim() === "" ? "A circle needs a name" : null,
+  });
 
   return (
     <EntityPanel
@@ -133,39 +144,25 @@ export default function Circle() {
       returnLocation="/app/workspace/apps/prm/circles"
     >
       <GlobalError actionResult={actionData} />
-      <StrataSection
-        id="circle-properties-section"
-        fixed
-        title="Properties"
-        actions={
-          <SectionActions
-            id="circle-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
-        <FormControl fullWidth>
-          <InputLabel htmlFor="name-input" id="name">
-            Name
-          </InputLabel>
+      <StrataSection id="circle-properties-section" fixed title="Properties">
+        <InlineRowField id="name" label="Name" row={name}>
           <OutlinedInput
             id="name-input"
-            label="Name"
             name="name"
-            readOnly={!inputsEnabled}
+            inputProps={{ "aria-label": "Name" }}
+            fullWidth
             disabled={!inputsEnabled}
-            defaultValue={circle.name}
+            value={name.value}
+            onChange={(e) => name.edit(e.target.value)}
+            onBlur={() => name.commit()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                name.commit();
+              }
+            }}
           />
-          <FieldError actionResult={actionData} fieldName="/name" />
-        </FormControl>
+        </InlineRowField>
       </StrataSection>
     </EntityPanel>
   );

@@ -1,7 +1,11 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { apiClient } from "@jupiter/core/testing/fake-api-client";
-import { loaderArgs } from "@jupiter/core/testing/route-args";
+import {
+  makeApiError,
+  validationErrorBody,
+} from "@jupiter/core/testing/api-error";
+import { actionArgs, loaderArgs } from "@jupiter/core/testing/route-args";
 import { renderRoute } from "@jupiter/core/testing/render";
 import {
   itExplainsLoadErrors,
@@ -107,20 +111,52 @@ describe("a widget of a home tab", () => {
     },
   );
 
-  it("moves and resizes it", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: {
-        intent: "update",
-        widgetRow: "1",
-        widgetCol: "2",
-        widgetDimension: WidgetDimension.DIM_2X1,
-      },
-      calls: "home.homeWidgetMoveAndResize",
-      with: { ref_id: "w", row: 1, col: 2, dimension: WidgetDimension.DIM_2X1 },
-      to: "/app/workspace/home/settings/tabs/t",
+  it("moves and resizes it, as its one row, and stays", async () => {
+    apiClient.home.homeWidgetMoveAndResize.mockResolvedValue({} as never);
+
+    const result = await page.action(
+      actionArgs(
+        PATH,
+        {
+          intent: "row",
+          row: "geometry",
+          widgetRow: "1",
+          widgetCol: "2",
+          widgetDimension: WidgetDimension.DIM_2X1,
+        },
+        PARAMS,
+      ),
+    );
+
+    expect(apiClient.home.homeWidgetMoveAndResize).toHaveBeenCalledWith({
+      ref_id: "w",
+      row: 1,
+      col: 2,
+      dimension: WidgetDimension.DIM_2X1,
     });
+    expect(result).toEqual({ theType: "no-error-no-data" });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.home.homeWidgetMoveAndResize.mockRejectedValue(
+      makeApiError(422, validationErrorBody("row", "Taken")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(
+          PATH,
+          {
+            intent: "row",
+            row: "geometry",
+            widgetRow: "0",
+            widgetCol: "0",
+            widgetDimension: WidgetDimension.DIM_1X1,
+          },
+          PARAMS,
+        ),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it("sets the habits it shows", async () => {
@@ -128,7 +164,8 @@ describe("a widget of a home tab", () => {
       path: PATH,
       params: PARAMS,
       form: {
-        intent: "update-properties",
+        intent: "row",
+        row: "properties",
         propertiesKind: "key-habits-streaks",
         habitRefIds: "h1, h2,h1",
       },
@@ -137,7 +174,7 @@ describe("a widget of a home tab", () => {
         ref_id: "w",
         properties: { kind: "key-habits-streaks", habit_ref_ids: ["h1", "h2"] },
       },
-      to: "/app/workspace/home/settings/tabs/t",
+      to: null,
     });
   });
 
@@ -146,7 +183,8 @@ describe("a widget of a home tab", () => {
       path: PATH,
       params: PARAMS,
       form: {
-        intent: "update-properties",
+        intent: "row",
+        row: "properties",
         propertiesKind: "key-big-plans-progress",
         bigPlanRefIds: "b1",
       },
@@ -158,7 +196,7 @@ describe("a widget of a home tab", () => {
           big_plan_ref_ids: ["b1"],
         },
       },
-      to: "/app/workspace/home/settings/tabs/t",
+      to: null,
     });
   });
 
@@ -224,24 +262,34 @@ describe("a widget of a home tab, shown", () => {
     return { posts, ...rendered };
   }
 
-  it("moves a widget to where it was asked to go", async () => {
-    const { posts, user } = show(
+  it("moves a widget to where it was asked to go, with no Save", async () => {
+    const { posts } = show(
       aWidget("w", WidgetType.MOTD, WidgetDimension.DIM_1X1),
       {},
       "?action=move&row=1&col=1",
     );
 
-    await user.click(await screen.findByRole("button", { name: "Update" }));
-
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update",
+      .toEqual({
+        intent: "row",
+        row: "geometry",
         widgetRow: "1",
         widgetCol: "1",
         widgetDimension: WidgetDimension.DIM_1X1,
       });
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
     expect(screen.queryByText("Widget Properties")).toBeNull();
+  });
+
+  it("moves nothing when it is shown where it is", async () => {
+    const { posts } = show(
+      aWidget("w", WidgetType.MOTD, WidgetDimension.DIM_1X1),
+    );
+
+    expect(await screen.findByText("Placement")).toBeTruthy();
+    expect(posts.all).toHaveLength(0);
   });
 
   it("sets what a key habits widget shows", async () => {
@@ -250,17 +298,18 @@ describe("a widget of a home tab, shown", () => {
     expect(
       await screen.findByRole("button", { name: "Remove Run" }),
     ).toBeTruthy();
-    const updates = screen.getAllByRole("button", { name: "Update" });
-    expect(updates).toHaveLength(2);
-    await user.click(updates[1]);
+    expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
+    // Taking a habit off saves the list at once.
+    await user.click(screen.getByRole("button", { name: "Remove Run" }));
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update-properties",
+      .toEqual({
+        intent: "row",
+        row: "properties",
         propertiesKind:
           KeyHabitsStreaksHomeWidgetProperties.kind.KEY_HABITS_STREAKS,
-        habitRefIds: "5",
+        habitRefIds: "",
       });
   });
 
@@ -272,7 +321,7 @@ describe("a widget of a home tab, shown", () => {
     expect(
       await screen.findByText("The habits feature is not enabled"),
     ).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Update" })[1]).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
   });
 
   itExplainsLoadErrors(page, {

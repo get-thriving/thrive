@@ -11,9 +11,10 @@ import {
   useNavigation,
   useSearchParams,
 } from "react-router";
-import { useContext, useEffect, useState } from "react";
+import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
 import {
   parseTimeEventBufferMins,
   timeEventInDayBlockParamsToTimezone,
@@ -50,17 +51,28 @@ const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// Each row of the inline editor (ADR 0029). The start is one row, as its
+// date and time are one time in the user's time zone.
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("name"), name: z.string() }),
   z.object({
-    intent: z.literal("update"),
+    row: z.literal("start"),
     userTimezone: z.string(),
-    name: z.string(),
     startDate: z.string(),
-    startTimeInDay: z.string().optional(),
+    startTimeInDay: z.string(),
+  }),
+  z.object({
+    row: z.literal("duration"),
     durationMins: z.string().transform((v) => parseInt(v, 10)),
+  }),
+  z.object({
+    row: z.literal("buffers"),
     bufferBeforeMins: z.string().optional(),
     bufferAfterMins: z.string().optional(),
   }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("change-schedule-stream"),
     scheduleStreamRefId: z.string(),
@@ -152,45 +164,59 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, url, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as the calendar does.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      const start =
+        row.row === "start"
+          ? timeEventInDayBlockParamsToUtc(row, row.userTimezone)
+          : null;
+      await apiClient.schedule.scheduleEventInDayUpdate({
+        ref_id: id,
+        name:
+          row.row === "name"
+            ? { should_change: true, value: row.name }
+            : { should_change: false },
+        start_date:
+          start !== null
+            ? { should_change: true, value: start.startDate }
+            : { should_change: false },
+        start_time_in_day:
+          start !== null
+            ? { should_change: true, value: start.startTimeInDay ?? "" }
+            : { should_change: false },
+        duration_mins:
+          row.row === "duration"
+            ? { should_change: true, value: row.durationMins }
+            : { should_change: false },
+        buffer_before_mins:
+          row.row === "buffers"
+            ? {
+                should_change: true,
+                value: parseTimeEventBufferMins(row.bufferBeforeMins),
+              }
+            : { should_change: false },
+        buffer_after_mins:
+          row.row === "buffers"
+            ? {
+                should_change: true,
+                value: parseTimeEventBufferMins(row.bufferAfterMins),
+              }
+            : { should_change: false },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        const { startDate, startTimeInDay } = timeEventInDayBlockParamsToUtc(
-          form,
-          form.userTimezone,
-        );
-        await apiClient.schedule.scheduleEventInDayUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          start_date: {
-            should_change: true,
-            value: startDate,
-          },
-          start_time_in_day: {
-            should_change: true,
-            value: startTimeInDay ?? "",
-          },
-          duration_mins: {
-            should_change: true,
-            value: form.durationMins,
-          },
-          buffer_before_mins: {
-            should_change: true,
-            value: parseTimeEventBufferMins(form.bufferBeforeMins),
-          },
-          buffer_after_mins: {
-            should_change: true,
-            value: parseTimeEventBufferMins(form.bufferAfterMins),
-          },
-        });
-        return redirect(calendarLeafReturnLocation(url.searchParams));
-      }
-
       case "change-schedule-stream": {
         await apiClient.schedule.scheduleEventInDayChangeScheduleStream({
           ref_id: id,
@@ -276,6 +302,7 @@ export default function ScheduleEventInDayViewOne() {
     loaderData.scheduleEventInDay,
   );
 
+  // The start as saved, in the user's time zone.
   const blockParamsInTz = timeEventInDayBlockParamsToTimezone(
     {
       startDate: loaderData.timeEventInDayBlock.start_date,
@@ -283,58 +310,14 @@ export default function ScheduleEventInDayViewOne() {
     },
     topLevelInfo.user.timezone,
   );
-  const [startDate, setStartDate] = useState(blockParamsInTz.startDate);
-  const [startTimeInDay, setStartTimeInDay] = useState(
-    blockParamsInTz.startTimeInDay!,
-  );
-  const [durationMins, setDurationMins] = useState(
-    loaderData.timeEventInDayBlock.duration_mins,
-  );
-  const [bufferBeforeMins, setBufferBeforeMins] = useState<number | null>(
-    loaderData.timeEventInDayBlock.buffer_before_mins ?? null,
-  );
-  const [bufferAfterMins, setBufferAfterMins] = useState<number | null>(
-    loaderData.timeEventInDayBlock.buffer_after_mins ?? null,
-  );
 
-  useEffect(() => {
-    const blockParamsInTz = timeEventInDayBlockParamsToTimezone(
-      {
-        startDate: loaderData.timeEventInDayBlock.start_date,
-        startTimeInDay: loaderData.timeEventInDayBlock.start_time_in_day,
-      },
-      topLevelInfo.user.timezone,
-    );
-    setStartDate(blockParamsInTz.startDate);
-    setStartTimeInDay(blockParamsInTz.startTimeInDay!);
-    setDurationMins(loaderData.timeEventInDayBlock.duration_mins);
-    setBufferBeforeMins(
-      loaderData.timeEventInDayBlock.buffer_before_mins ?? null,
-    );
-    setBufferAfterMins(
-      loaderData.timeEventInDayBlock.buffer_after_mins ?? null,
-    );
-  }, [loaderData.timeEventInDayBlock, topLevelInfo.user.timezone]);
-
-  // The slot the calendar was opened on wins over the block's own times,
-  // once the block's have been put in place.
-  const [debounceForeign, setDebounceForeign] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounceForeign(true), 100);
-    return () => clearTimeout(timer);
-  }, []);
-  useEffect(() => {
-    if (!debounceForeign) {
-      return;
-    }
-    if (query.get("sourceStartDate") && query.get("sourceStartTimeInDay")) {
-      setStartDate(query.get("sourceStartDate")!);
-      setStartTimeInDay(query.get("sourceStartTimeInDay")!);
-    }
-    if (query.get("sourceDurationMins")) {
-      setDurationMins(parseInt(query.get("sourceDurationMins")!, 10));
-    }
-  }, [query, debounceForeign]);
+  // A slot double clicked on the calendar, which the start row takes.
+  const slotStartDate = query.get("sourceStartDate");
+  const slotStartTimeInDay = query.get("sourceStartTimeInDay");
+  const calendarStart =
+    slotStartDate && slotStartTimeInDay
+      ? { startDate: slotStartDate, startTimeInDay: slotStartTimeInDay }
+      : null;
 
   return (
     <EntityPanel
@@ -355,12 +338,13 @@ export default function ScheduleEventInDayViewOne() {
       accessStatus={loaderData.accessStatus}
     >
       <TimeEventParamsSource
-        startDate={startDate}
-        startTimeInDay={startTimeInDay}
-        durationMins={durationMins}
+        startDate={blockParamsInTz.startDate}
+        startTimeInDay={blockParamsInTz.startTimeInDay!}
+        durationMins={loaderData.timeEventInDayBlock.duration_mins}
       />
       <GlobalError actionResult={actionData} />
       <ScheduleEventInDayEditor
+        action={`/app/workspace/calendar/schedule/event-in-day/${loaderData.scheduleEventInDay.ref_id}`}
         scheduleEventInDay={loaderData.scheduleEventInDay}
         timeEventInDayBlock={loaderData.timeEventInDayBlock}
         allScheduleStreams={loaderData.allScheduleStreams}
@@ -374,16 +358,16 @@ export default function ScheduleEventInDayViewOne() {
         topLevelInfo={topLevelInfo}
         actionResult={actionData}
         entityOwnerRefId={loaderData.owner?.ref_id}
-        startDate={startDate}
-        startTimeInDay={startTimeInDay}
-        durationMins={durationMins}
-        bufferBeforeMins={bufferBeforeMins}
-        bufferAfterMins={bufferAfterMins}
-        onStartDateChange={setStartDate}
-        onStartTimeInDayChange={setStartTimeInDay}
-        onDurationMinsChange={setDurationMins}
-        onBufferBeforeMinsChange={setBufferBeforeMins}
-        onBufferAfterMinsChange={setBufferAfterMins}
+        startDate={blockParamsInTz.startDate}
+        startTimeInDay={blockParamsInTz.startTimeInDay!}
+        durationMins={loaderData.timeEventInDayBlock.duration_mins}
+        bufferBeforeMins={
+          loaderData.timeEventInDayBlock.buffer_before_mins ?? null
+        }
+        bufferAfterMins={
+          loaderData.timeEventInDayBlock.buffer_after_mins ?? null
+        }
+        calendarStart={calendarStart}
       />
 
       <SectionCard

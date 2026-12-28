@@ -253,6 +253,9 @@ def test_api_habit_update(api_url: str, api_key: str, create_habit) -> None:
     assert response.status_code == 200
 
     assert response.json()["updated_habit"]["name"] == "New Habit"
+    # The API's update syncs the habit's tasks too (ADR 0029).
+    assert response.json()["updated_habit"].get("sync_pending_since") is None
+    assert response.json()["updated_habit"]["synced"]["name"] == "New Habit"
 
     response2 = requests.get(
         f"{api_url}/v1/habits/{created.ref_id}?allow_archived=false",

@@ -1,12 +1,7 @@
 import type { TimeEventInDayBlock } from "@jupiter/webapi-client";
 import { describe, expect, it } from "vitest";
 
-import {
-  ARCHIVE_TIME_EVENT,
-  UPDATE_TIME_EVENT,
-  archiveTimeEventArgsFromForm,
-  updateTimeEventArgsFromForm,
-} from "#/core/apps/time_plans/store/mutations/time-event";
+import { ARCHIVE_TIME_EVENT } from "#/core/apps/time_plans/store/mutations/time-event";
 import {
   createTimePlanStore,
   seedTimePlanSource,
@@ -34,70 +29,9 @@ function entities() {
   );
 }
 
-function editorForm(fields: Record<string, string> = {}): FormData {
-  const formData = new FormData();
-  const values = {
-    timeEventRefId: "30",
-    userTimezone: "Europe/Bucharest",
-    startDate: "2026-09-15",
-    startTimeInDay: "09:15",
-    durationMins: "45",
-    bufferBeforeMins: "",
-    bufferAfterMins: "10",
-    ...fields,
-  };
-  for (const [name, value] of Object.entries(values)) {
-    formData.set(name, value);
-  }
-  return formData;
-}
-
-describe("UPDATE_TIME_EVENT", () => {
-  it("saves the editor's times, kept in UTC", () => {
-    const args = updateTimeEventArgsFromForm(editorForm(), MODIFIED);
-    const updated = UPDATE_TIME_EVENT.applyOptimistic(entities(), args)
-      .timeEventBlocks["30"];
-
-    expect(updated).toMatchObject({
-      start_date: "2026-09-15",
-      start_time_in_day: "06:15",
-      duration_mins: 45,
-      buffer_before_mins: null,
-      buffer_after_mins: 10,
-      last_modified_time: MODIFIED,
-    });
-  });
-
-  it("posts back what the editor had", () => {
-    const args = updateTimeEventArgsFromForm(editorForm(), MODIFIED);
-
-    expect(UPDATE_TIME_EVENT.toFormFields(args)).toEqual({
-      timeEventRefId: "30",
-      userTimezone: "Europe/Bucharest",
-      startDate: "2026-09-15",
-      startTimeInDay: "09:15",
-      durationMins: "45",
-      bufferBeforeMins: "",
-      bufferAfterMins: "10",
-    });
-  });
-
-  it("shows nothing until the server has turned down an event without a time", () => {
-    const args = updateTimeEventArgsFromForm(
-      editorForm({ startTimeInDay: "" }),
-      MODIFIED,
-    );
-
-    expect(
-      UPDATE_TIME_EVENT.applyOptimistic(entities(), args).timeEventBlocks["30"]
-        .start_time_in_day,
-    ).toBe("08:00");
-  });
-});
-
 describe("ARCHIVE_TIME_EVENT", () => {
   it("archives the editor's event right away", () => {
-    const args = archiveTimeEventArgsFromForm(editorForm(), MODIFIED);
+    const args = { refId: "30", modifiedTime: MODIFIED };
 
     expect(
       ARCHIVE_TIME_EVENT.applyOptimistic(entities(), args).timeEventBlocks[

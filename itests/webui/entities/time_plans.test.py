@@ -237,9 +237,11 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from itests.helpers import (
     click_entity_archive,
     click_entity_remove,
+    edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
     fill_after_hydration,
     get_parsed_from_response,
+    inline_row,
     open_branch_publish_panel,
     type_entity_note_editor_and_wait_for_save,
     wait_for_hydration,
@@ -841,9 +843,15 @@ def test_webui_time_plan_question_create_and_update(page: Page) -> None:
     page.wait_for_selector("#leaf-panel")
     expect(page.locator('input[name="name"]')).to_have_value("What went well?")
 
-    fill_after_hydration(page.locator('input[name="name"]'), "What went better?")
-    page.locator("button[id='time-plan-question-update']").click()
-    page.wait_for_selector("#leaf-panel")
+    # There is no Save: the row saves as it changes (ADR 0029).
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.get_by_role("textbox", name="Name").fill("What went better?"),
+            row.get_by_role("textbox", name="Name").press("Enter"),
+        ),
+    )
     expect(page.locator('input[name="name"]')).to_have_value("What went better?")
 
 
@@ -920,9 +928,15 @@ def test_webui_time_plan_question_update_archive_and_remove(page: Page) -> None:
     assert question_match is not None
     question_id = question_match.group(1)
 
-    fill_after_hydration(page.locator('input[name="name"]'), updated_name)
-    page.locator("button[id='time-plan-question-update']").click()
-    page.wait_for_selector("#leaf-panel")
+    # There is no Save: the row saves as it changes (ADR 0029).
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.get_by_role("textbox", name="Name").fill(updated_name),
+            row.get_by_role("textbox", name="Name").press("Enter"),
+        ),
+    )
     expect(page.locator('input[name="name"]')).to_have_value(updated_name)
 
     click_entity_archive(page, "leaf")
@@ -1079,17 +1093,25 @@ def test_webui_time_plan_update(page: Page, create_time_plan) -> None:
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}")
     page.wait_for_selector("#branch-panel")
 
-    page.locator('input[name="rightNow"]').fill("2024-06-19")
-    page.get_by_label("Period").click()
-    page.get_by_role("option", name="Daily").click()
-    page.locator("#time-plan-change-time-config").click()
+    edit_inline_row_and_wait_for_save(
+        page,
+        "right-now",
+        lambda row: row.locator('input[name="rightNow"]').fill("2024-06-19"),
+    )
+    edit_inline_row_and_wait_for_save(
+        page,
+        "period",
+        lambda row: (
+            row.get_by_label("Period").click(),
+            page.get_by_role("option", name="Weekly").click(),
+        ),
+    )
 
-    page.wait_for_url(re.compile(r"/app/workspace/apps/time-plans/\d+"))
-
+    page.reload()
     page.wait_for_selector("#branch-panel")
     expect(page.locator('input[name="rightNow"]')).to_have_value("2024-06-19")
     # Check the Select has the correct value
-    expect(page.locator('input[name="period"]')).to_have_value("daily")
+    expect(page.locator('input[name="period"]')).to_have_value("weekly")
 
 
 def test_webui_time_plan_change_note(page: Page, create_time_plan) -> None:
@@ -1130,7 +1152,7 @@ def test_webui_time_plan_archive(page: Page, create_time_plan) -> None:
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}")
     page.wait_for_selector("#branch-panel")
 
-    expect(page.locator("#time-plan-change-time-config")).to_be_disabled()
+    expect(page.locator('input[name="rightNow"]')).to_be_disabled()
 
     entity_id = page.url.split("/")[-1]
     expect(page.locator(f"#time-plan-{entity_id}")).to_have_count(0)
@@ -1239,7 +1261,7 @@ def test_webui_time_plan_create_new_todo_task_activity(
         page.locator("button[id='time-plan-activity-feasability-nice-to-have']")
     ).to_have_attribute("aria-pressed", "true")
 
-    expect(page.locator("input[name='targetTodoTaskName']")).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "New Todo Task"
     )
 
@@ -1301,7 +1323,7 @@ def test_webui_time_plan_create_new_big_plan_activity(
         page.locator("button[id='time-plan-activity-feasability-nice-to-have']")
     ).to_have_attribute("aria-pressed", "true")
 
-    expect(page.locator("input[name='targetBigPlanName']")).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "New Big Plan"
     )
 
@@ -2652,15 +2674,16 @@ def test_webui_time_plan_activity_update(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{inbox_task_activity.ref_id}"
     )
 
-    wait_for_hydration(page)
-    page.locator("#time-plan-activity-kind-make-progress").click()
-    page.locator("#time-plan-activity-feasability-stretch").click()
-    page.locator("#time-plan-activity-properties").locator(
-        "button", has_text="Save"
-    ).click()
-
-    page.wait_for_url(
-        re.compile(rf"/app/workspace/apps/time-plans/{time_plan.ref_id}$")
+    # Each saves as it is picked: there is no Save.
+    edit_inline_row_and_wait_for_save(
+        page,
+        "kind",
+        lambda row: row.locator("#time-plan-activity-kind-make-progress").click(),
+    )
+    edit_inline_row_and_wait_for_save(
+        page,
+        "feasability",
+        lambda row: row.locator("#time-plan-activity-feasability-stretch").click(),
     )
 
     page.goto(
@@ -2700,14 +2723,17 @@ def test_webui_time_plan_activity_inbox_task_update(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{inbox_task_activity.ref_id}"
     )
 
-    fill_after_hydration(
-        page.locator('input[name="targetInboxTaskName"]'), "The Renamed Inbox Task"
+    # The row saves on the target's own page (ADR 0029).
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator('input[name="name"]').fill("The Renamed Inbox Task"),
+            row.locator('input[name="name"]').press("Enter"),
+        ),
     )
-    page.locator("#inbox-task-editor").locator("button", has_text="Save").click()
 
-    page.wait_for_url(
-        re.compile(rf"/app/workspace/apps/time-plans/{time_plan.ref_id}$")
-    )
+    page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}")
     expect(page.locator("#time-plan-activities")).to_contain_text(
         "The Renamed Inbox Task"
     )
@@ -2716,7 +2742,7 @@ def test_webui_time_plan_activity_inbox_task_update(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{inbox_task_activity.ref_id}"
     )
 
-    expect(page.locator('input[name="targetInboxTaskName"]')).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "The Renamed Inbox Task"
     )
 
@@ -2737,18 +2763,19 @@ def test_webui_time_plan_activity_inbox_task_mark_done(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{inbox_task_activity.ref_id}"
     )
 
-    wait_for_hydration(page)
-    page.locator('button[value="target-inbox-task-mark-done"]').click()
-
-    page.wait_for_url(
-        re.compile(rf"/app/workspace/apps/time-plans/{time_plan.ref_id}$")
+    edit_inline_row_and_wait_for_save(
+        page,
+        "status",
+        lambda row: row.get_by_role("button", name="Mark Done").click(),
     )
 
     page.goto(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{inbox_task_activity.ref_id}"
     )
 
-    expect(page.locator('button[value="target-inbox-task-reactivate"]')).to_be_visible()
+    expect(
+        inline_row(page, "status").get_by_role("button", name="Reactivate")
+    ).to_be_visible()
 
 
 def test_webui_time_plan_activity_inbox_task_delay(
@@ -2767,20 +2794,17 @@ def test_webui_time_plan_activity_inbox_task_delay(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{inbox_task_activity.ref_id}"
     )
 
-    wait_for_hydration(page)
-    page.locator('button[value="target-inbox-task-delay-1-week"]').click()
-
-    page.wait_for_url(
-        re.compile(rf"/app/workspace/apps/time-plans/{time_plan.ref_id}$")
+    edit_inline_row_and_wait_for_save(
+        page, "dates", lambda row: row.get_by_role("button", name="+1w").click()
     )
 
     page.goto(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{inbox_task_activity.ref_id}"
     )
 
-    expect(page.locator('input[name="targetInboxTaskActionableDate"]')).to_have_value(
-        re.compile(r"^\d{4}-\d{2}-\d{2}$")
-    )
+    expect(
+        inline_row(page, "dates").locator('input[name="actionableDate"]')
+    ).to_have_value(re.compile(r"^\d{4}-\d{2}-\d{2}$"))
 
 
 def test_webui_time_plan_activity_todo_task_update(
@@ -2797,14 +2821,17 @@ def test_webui_time_plan_activity_todo_task_update(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{todo_task_activity.ref_id}"
     )
 
-    fill_after_hydration(
-        page.locator('input[name="targetTodoTaskName"]'), "The Renamed Todo Task"
+    # The row saves on the target's own page (ADR 0029).
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator('input[name="name"]').fill("The Renamed Todo Task"),
+            row.locator('input[name="name"]').press("Enter"),
+        ),
     )
-    page.locator("button#todo-update").click()
 
-    page.wait_for_url(
-        re.compile(rf"/app/workspace/apps/time-plans/{time_plan.ref_id}$")
-    )
+    page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}")
     expect(page.locator("#time-plan-activities")).to_contain_text(
         "The Renamed Todo Task"
     )
@@ -2813,7 +2840,7 @@ def test_webui_time_plan_activity_todo_task_update(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{todo_task_activity.ref_id}"
     )
 
-    expect(page.locator('input[name="targetTodoTaskName"]')).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "The Renamed Todo Task"
     )
 
@@ -2832,18 +2859,19 @@ def test_webui_time_plan_activity_todo_task_mark_done(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{todo_task_activity.ref_id}"
     )
 
-    wait_for_hydration(page)
-    page.locator('button[value="target-todo-task-mark-done"]').click()
-
-    page.wait_for_url(
-        re.compile(rf"/app/workspace/apps/time-plans/{time_plan.ref_id}$")
+    edit_inline_row_and_wait_for_save(
+        page,
+        "status",
+        lambda row: row.get_by_role("button", name="Mark Done").click(),
     )
 
     page.goto(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{todo_task_activity.ref_id}"
     )
 
-    expect(page.locator('button[value="target-todo-task-reactivate"]')).to_be_visible()
+    expect(
+        inline_row(page, "status").get_by_role("button", name="Reactivate")
+    ).to_be_visible()
 
 
 def test_webui_time_plan_activity_todo_task_delay(
@@ -2860,20 +2888,17 @@ def test_webui_time_plan_activity_todo_task_delay(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{todo_task_activity.ref_id}"
     )
 
-    wait_for_hydration(page)
-    page.locator('button[value="target-todo-task-delay-1-week"]').click()
-
-    page.wait_for_url(
-        re.compile(rf"/app/workspace/apps/time-plans/{time_plan.ref_id}$")
+    edit_inline_row_and_wait_for_save(
+        page, "dates", lambda row: row.get_by_role("button", name="+1w").click()
     )
 
     page.goto(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{todo_task_activity.ref_id}"
     )
 
-    expect(page.locator('input[name="targetTodoTaskActionableDate"]')).to_have_value(
-        re.compile(r"^\d{4}-\d{2}-\d{2}$")
-    )
+    expect(
+        inline_row(page, "dates").locator('input[name="actionableDate"]')
+    ).to_have_value(re.compile(r"^\d{4}-\d{2}-\d{2}$"))
 
 
 def test_webui_time_plan_activity_big_plan_update(
@@ -2892,14 +2917,17 @@ def test_webui_time_plan_activity_big_plan_update(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{big_plan_activity.ref_id}"
     )
 
-    fill_after_hydration(
-        page.locator('input[name="targetBigPlanName"]'), "The Renamed Big Plan"
+    # The row saves on the target's own page (ADR 0029).
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator('input[name="name"]').fill("The Renamed Big Plan"),
+            row.locator('input[name="name"]').press("Enter"),
+        ),
     )
-    page.locator("#big-plan-editor-save").click()
 
-    page.wait_for_url(
-        re.compile(rf"/app/workspace/apps/time-plans/{time_plan.ref_id}$")
-    )
+    page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}")
     expect(page.locator("#time-plan-activities")).to_contain_text(
         "The Renamed Big Plan"
     )
@@ -2908,7 +2936,7 @@ def test_webui_time_plan_activity_big_plan_update(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{big_plan_activity.ref_id}"
     )
 
-    expect(page.locator('input[name="targetBigPlanName"]')).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "The Renamed Big Plan"
     )
 
@@ -2929,18 +2957,19 @@ def test_webui_time_plan_activity_big_plan_mark_done(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{big_plan_activity.ref_id}"
     )
 
-    wait_for_hydration(page)
-    page.locator('button[value="target-big-plan-mark-done"]').click()
-
-    page.wait_for_url(
-        re.compile(rf"/app/workspace/apps/time-plans/{time_plan.ref_id}$")
+    edit_inline_row_and_wait_for_save(
+        page,
+        "status",
+        lambda row: row.get_by_role("button", name="Mark Done").click(),
     )
 
     page.goto(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{big_plan_activity.ref_id}"
     )
 
-    expect(page.locator('button[value="target-big-plan-reactivate"]')).to_be_visible()
+    expect(
+        inline_row(page, "status").get_by_role("button", name="Reactivate")
+    ).to_be_visible()
 
 
 @pytest.mark.usefixtures("_with_habits_enabled")
@@ -2956,55 +2985,24 @@ def test_webui_time_plan_activity_habit_update(
 
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{activity.ref_id}")
 
-    fill_after_hydration(
-        page.locator('input[name="targetHabitName"]'), "The Renamed Habit"
+    # The row saves on the target's own page (ADR 0029).
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator('input[name="name"]').fill("The Renamed Habit"),
+            row.locator('input[name="name"]').press("Enter"),
+        ),
     )
-    page.locator("button#habit-update").click()
 
-    page.wait_for_url(
-        re.compile(rf"/app/workspace/apps/time-plans/{time_plan.ref_id}$")
-    )
+    page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}")
     expect(page.locator("#time-plan-activities")).to_contain_text("The Renamed Habit")
 
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{activity.ref_id}")
 
-    expect(page.locator('input[name="targetHabitName"]')).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "The Renamed Habit"
     )
-    # A rename doesn't change what the habit generates, so there's no regen to
-    # offer.
-    expect(page.get_by_role("button", name="Regenerate")).to_have_count(0)
-
-
-@pytest.mark.usefixtures("_with_habits_enabled")
-def test_webui_time_plan_activity_habit_update_offers_regen(
-    page: Page,
-    create_time_plan,
-    create_habit,
-    create_time_plan_activity_from_habit,
-) -> None:
-    time_plan = create_time_plan("2024-06-18", RecurringTaskPeriod.WEEKLY)
-    habit = create_habit("The Habit")
-    activity = create_time_plan_activity_from_habit(time_plan.ref_id, habit.ref_id)
-
-    page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{activity.ref_id}")
-    wait_for_hydration(page)
-
-    page.locator("#leaf-panel").locator("#eisen-important").click()
-    page.locator("button#habit-update").click()
-
-    page.wait_for_url(
-        re.compile(rf"/app/workspace/apps/time-plans/{time_plan.ref_id}$")
-    )
-    regenerate = page.get_by_role("button", name="Regenerate")
-    expect(regenerate).to_be_visible()
-
-    with page.expect_response(
-        lambda response: "mutations/regen-habit" in response.url
-    ) as response_info:
-        regenerate.click()
-
-    assert response_info.value.json()["theType"] == "no-error-no-data"
 
 
 @pytest.mark.usefixtures("_with_habits_enabled")
@@ -3048,19 +3046,22 @@ def test_webui_time_plan_activity_chore_update(
 
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{activity.ref_id}")
 
-    fill_after_hydration(
-        page.locator('input[name="targetChoreName"]'), "The Renamed Chore"
+    # The row saves on the target's own page (ADR 0029).
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator('input[name="name"]').fill("The Renamed Chore"),
+            row.locator('input[name="name"]').press("Enter"),
+        ),
     )
-    page.locator("button#chore-update").click()
 
-    page.wait_for_url(
-        re.compile(rf"/app/workspace/apps/time-plans/{time_plan.ref_id}$")
-    )
+    page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}")
     expect(page.locator("#time-plan-activities")).to_contain_text("The Renamed Chore")
 
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{activity.ref_id}")
 
-    expect(page.locator('input[name="targetChoreName"]')).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "The Renamed Chore"
     )
 
@@ -3082,21 +3083,24 @@ def test_webui_time_plan_activity_habit_stack_update(
 
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{activity.ref_id}")
 
-    fill_after_hydration(
-        page.locator('input[name="targetHabitStackName"]'), "The Renamed Habit Stack"
+    # The row saves on the target's own page (ADR 0029).
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator('input[name="name"]').fill("The Renamed Habit Stack"),
+            row.locator('input[name="name"]').press("Enter"),
+        ),
     )
-    page.locator("button#habit-stack-update").click()
 
-    page.wait_for_url(
-        re.compile(rf"/app/workspace/apps/time-plans/{time_plan.ref_id}$")
-    )
+    page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}")
     expect(page.locator("#time-plan-activities")).to_contain_text(
         "The Renamed Habit Stack"
     )
 
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{activity.ref_id}")
 
-    expect(page.locator('input[name="targetHabitStackName"]')).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "The Renamed Habit Stack"
     )
 
@@ -3118,21 +3122,24 @@ def test_webui_time_plan_activity_chore_stack_update(
 
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{activity.ref_id}")
 
-    fill_after_hydration(
-        page.locator('input[name="targetChoreStackName"]'), "The Renamed Chore Stack"
+    # The row saves on the target's own page (ADR 0029).
+    edit_inline_row_and_wait_for_save(
+        page,
+        "name",
+        lambda row: (
+            row.locator('input[name="name"]').fill("The Renamed Chore Stack"),
+            row.locator('input[name="name"]').press("Enter"),
+        ),
     )
-    page.locator("button#chore-stack-update").click()
 
-    page.wait_for_url(
-        re.compile(rf"/app/workspace/apps/time-plans/{time_plan.ref_id}$")
-    )
+    page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}")
     expect(page.locator("#time-plan-activities")).to_contain_text(
         "The Renamed Chore Stack"
     )
 
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{activity.ref_id}")
 
-    expect(page.locator('input[name="targetChoreStackName"]')).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "The Renamed Chore Stack"
     )
 
@@ -3296,14 +3303,12 @@ def test_webui_time_plan_activity_time_event_update(
     )
 
     page.goto(time_event_url)
-    fill_after_hydration(page.locator('input[name="durationMins"]'), "45")
-    with page.expect_response(
-        lambda response: "mutations/update-time-event" in response.url
-    ) as response_info:
-        page.locator('button[value="update-time-event"]').click()
-
-    body = response_info.value.json()
-    assert body["data"]["updated_time_event_in_day_block"]["duration_mins"] == 45
+    # It saves on the time block's own page, and the editor stays open.
+    edit_inline_row_and_wait_for_save(
+        page,
+        "duration",
+        lambda row: row.locator('input[name="durationMins"]').fill("45"),
+    )
     expect(page.locator('input[name="durationMins"]')).to_be_visible()
 
     page.goto(time_event_url)
@@ -3344,7 +3349,7 @@ def test_webui_time_plan_activity_time_event_remove(
             rf"/app/workspace/apps/time-plans/{time_plan.ref_id}/{inbox_task_activity.ref_id}$"
         )
     )
-    expect(page.locator('button[value="update-time-event"]')).to_have_count(0)
+    expect(page.locator('input[name="durationMins"]')).to_have_count(0)
 
 
 def test_webui_time_plan_activity_big_plan_create_note(
@@ -3507,12 +3512,8 @@ def test_webui_time_plan_periods_settings_standard(page: Page) -> None:
 def test_webui_time_plan_periods_settings_add_monthly(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("button", has_text="Monthly").click()
-    page.locator("button", has_text="None").click()
-
-    page.locator("#time-plans-settings-save").click()
-
-    page.wait_for_url("/app/workspace/apps/time-plans/settings")
+    _change_settings_row(page, "periods", "Monthly")
+    _change_settings_row(page, "approach", "None")
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3570,15 +3571,37 @@ def test_webui_time_plan_generate_includes_period_questions_in_note(
     assert question.name in headings
 
 
+def _change_settings_row(page: Page, row: str, button: str) -> None:
+    """Click a button of a row of the settings, which saves as it changes.
+
+    There is no Save (ADR 0029): the settings' update makes the plans there
+    and then, so this waits for the row to come back saved.
+    """
+    edit_inline_row_and_wait_for_save(
+        page, row, lambda the_row: the_row.locator("button", has_text=button).click()
+    )
+
+
+def _regen_time_plans(page: Page) -> None:
+    """Make the time plans again from the settings as they are."""
+    wait_for_hydration(page)
+    with page.expect_response(
+        lambda response: response.request.method == "POST"
+        and "/time-plans/settings" in response.url
+        and response.ok
+    ):
+        page.locator("#time-plans-settings-regen").click()
+
+
 def _time_plans_of_period(page: Page, period: str) -> Locator:
     """The rows of the time plans of a period in the tree of them all."""
     return page.locator(f"#time-plans-all [id^='time-plan-'] [data-period='{period}']")
 
 
-def test_webui_time_plan_generate_standard_config_via_save(page: Page) -> None:
+def test_webui_time_plan_generate_standard_config_via_regen(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("#time-plans-settings-save").click()
+    _regen_time_plans(page)
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3595,13 +3618,10 @@ def test_webui_time_plan_generate_standard_config_via_save(page: Page) -> None:
 def test_webui_time_plan_generate_different_config_add_monthly(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("#period-monthly").click()
+    _change_settings_row(page, "periods", "Monthly")
     expect(page.locator("#period-weekly")).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#period-quarterly")).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#period-monthly")).to_have_attribute("aria-pressed", "true")
-
-    page.locator("#time-plans-settings-save").click()
-    page.wait_for_load_state("networkidle")
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3620,9 +3640,7 @@ def test_webui_time_plan_generate_different_config_add_monthly(page: Page) -> No
 def test_webui_time_plan_generate_different_config_remove_quarterly(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("button", has_text="Quarterly").click()
-
-    page.locator("#time-plans-settings-save").click()
+    _change_settings_row(page, "periods", "Quarterly")
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3639,9 +3657,7 @@ def test_webui_time_plan_generate_different_config_remove_quarterly(page: Page) 
 def test_webui_time_plan_generate_no_planning_tasks(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("button", has_text="Only Plan").click()
-
-    page.locator("#time-plans-settings-save").click()
+    _change_settings_row(page, "approach", "Only Plan")
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3658,9 +3674,7 @@ def test_webui_time_plan_generate_no_planning_tasks(page: Page) -> None:
 def test_webui_time_plan_generate_no_nothing(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("button", has_text="None").click()
-
-    page.locator("#time-plans-settings-save").click()
+    _change_settings_row(page, "approach", "None")
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3677,9 +3691,7 @@ def test_webui_time_plan_generate_no_nothing(page: Page) -> None:
 def test_webui_time_plan_generate_no_nothing_and_regenerate(page: Page) -> None:
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("button", has_text="None").click()
-
-    page.locator("#time-plans-settings-save").click()
+    _change_settings_row(page, "approach", "None")
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3689,9 +3701,7 @@ def test_webui_time_plan_generate_no_nothing_and_regenerate(page: Page) -> None:
 
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("button", has_text="Both Plan And Task").click()
-
-    page.locator("#time-plans-settings-save").click()
+    _change_settings_row(page, "approach", "Both Plan And Task")
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3723,7 +3733,7 @@ def test_webui_time_plan_generate_does_not_override_existing_time_plans(
 
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("#time-plans-settings-save").click()
+    _regen_time_plans(page)
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -3745,9 +3755,7 @@ def test_webui_time_plan_generate_does_not_override_existing_time_plans_with_no_
 
     page.goto("/app/workspace/apps/time-plans/settings")
 
-    page.locator("button", has_text="Weekly").click()
-
-    page.locator("#time-plans-settings-save").click()
+    _change_settings_row(page, "periods", "Weekly")
 
     page.goto("/app/workspace/apps/time-plans")
     page.reload()
@@ -4234,7 +4242,6 @@ def test_webui_time_plan_acl_reader_can_read_but_not_update_or_archive(
     page.wait_for_selector("#branch-panel")
 
     expect(page.locator('input[name="rightNow"]')).to_be_disabled()
-    expect(page.locator("#time-plan-change-time-config")).to_be_disabled()
     expect_entity_archive_disabled(page, "branch")
 
 
@@ -4253,10 +4260,13 @@ def test_webui_time_plan_acl_writer_can_read_and_update(
     page.wait_for_selector("#branch-panel")
     expect(page.locator('input[name="rightNow"]')).to_have_value("2025-01-20")
 
-    page.locator('input[name="rightNow"]').fill("2025-01-27")
-    page.locator("#time-plan-change-time-config").click()
+    edit_inline_row_and_wait_for_save(
+        page,
+        "right-now",
+        lambda row: row.locator('input[name="rightNow"]').fill("2025-01-27"),
+    )
 
-    page.wait_for_url(re.compile(r"/app/workspace/apps/time-plans/\d+"))
+    page.reload()
     page.wait_for_selector("#branch-panel")
     expect(page.locator('input[name="rightNow"]')).to_have_value("2025-01-27")
 
@@ -4283,7 +4293,7 @@ def test_webui_time_plan_acl_writer_can_read_and_archive(
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}")
     page.wait_for_selector("#branch-panel")
 
-    expect(page.locator("#time-plan-change-time-config")).to_be_disabled()
+    expect(page.locator('input[name="rightNow"]')).to_be_disabled()
 
 
 def test_webui_time_plan_acl_z_denied_without_grant(
@@ -4400,7 +4410,7 @@ def test_webui_time_plan_habit_stack_activity_view(
     )
     page.wait_for_selector("#leaf-panel")
 
-    expect(page.locator('input[name="targetHabitStackName"]')).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "Leaf Stack"
     )
     expect(page.locator("#leaf-panel")).to_contain_text("Leaf Habit")
@@ -4491,7 +4501,7 @@ def test_webui_time_plan_chore_stack_activity_view(
     )
     page.wait_for_selector("#leaf-panel")
 
-    expect(page.locator('input[name="targetChoreStackName"]')).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "Leaf Stack"
     )
     expect(page.locator("#leaf-panel")).to_contain_text("Leaf Chore")
@@ -4522,7 +4532,7 @@ def test_webui_time_plan_activity_no_parent_redirects_to_its_plan(
             rf"/app/workspace/apps/time-plans/{time_plan.ref_id}/{activity.ref_id}"
         )
     )
-    expect(page.locator('input[name="targetInboxTaskName"]')).to_have_value(
+    expect(inline_row(page, "name").locator('input[name="name"]')).to_have_value(
         "The Unparented Inbox Task"
     )
 

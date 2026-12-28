@@ -3,7 +3,6 @@
 /* tslint:disable */
 /* eslint-disable */
 import type { Contact } from './Contact';
-import type { InboxTask } from './InboxTask';
 import type { Person } from './Person';
 /**
  * PersonUpdate result.
@@ -11,6 +10,5 @@ import type { Person } from './Person';
 export type PersonUpdateResult = {
     updated_person: Person;
     updated_contact: Contact;
-    updated_inbox_tasks: Array<InboxTask>;
 };
 

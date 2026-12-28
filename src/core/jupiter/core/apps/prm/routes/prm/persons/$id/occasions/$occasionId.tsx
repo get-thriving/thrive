@@ -1,11 +1,4 @@
-import { NamedEntityTag, OccasionKind, Tag } from "@jupiter/webapi-client";
-import {
-  FormControl,
-  FormLabel,
-  InputLabel,
-  OutlinedInput,
-  Stack,
-} from "@mui/material";
+import { NamedEntityTag } from "@jupiter/webapi-client";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -16,30 +9,28 @@ import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 
-import { BirthdaySelect } from "#/core/common/component/birthday-select";
-import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "#/core/infra/component/errors";
-import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
-import { StrataSection } from "#/core/infra/component/strata-section";
+import { OccasionInlineEditor } from "#/core/apps/prm/sub/person/sub/occasion/component/inline-editor";
+import type { OccasionRow } from "#/core/apps/prm/sub/person/sub/occasion/inline-rows";
 import {
-  ActionSingle,
-  SectionActions,
-} from "#/core/infra/component/section-actions";
+  OccasionRowFormSchema,
+  SYNCED_OCCASION_ROWS,
+  occasionRowUpdateArgs,
+} from "#/core/apps/prm/sub/person/sub/occasion/inline-rows";
+import {
+  occasionPutBackUpdateArgs,
+  occasionSyncChanges,
+} from "#/core/apps/prm/sub/person/sub/occasion/sync-changes";
+import { SyncSection } from "#/core/common/component/sync-section";
+import { noErrorNoData, noErrorSomeData } from "#/core/infra/action-result";
+import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
+import { GlobalError } from "#/core/infra/component/errors";
+import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
-import { OccasionKindSelect } from "#/core/apps/prm/sub/person/sub/occasion/components/kind-select";
-import { entityLinkStd } from "#/core/common/entity-link";
-import { TagsEditor } from "#/core/common/sub/tags/component/tags-editor";
-import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import {
   handleActionApiError,
   handleLoaderApiError,
 } from "#/core/infra/errors.server";
-import {
-  SchedulingParamsFormFields,
-  schedulingParamsUpdateArgs,
-} from "#/core/common/scheduling-params-form";
-import { SchedulingParamsBlock } from "#/core/common/component/scheduling-params-block";
 import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
 import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
@@ -52,11 +43,10 @@ const ParamsSchema = z.object({
 
 const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-    kind: z.nativeEnum(OccasionKind),
-    date: z.string(),
-    ...SchedulingParamsFormFields,
+    intent: z.literal("gen"),
+  }),
+  z.object({
+    intent: z.literal("put-back"),
   }),
   z.object({
     intent: z.literal("archive"),
@@ -98,29 +88,44 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id: personId, occasionId } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // One row of the inline editor (ADR 0029): only its fields change, the
+  // occasion's tasks are left for a sync, and the page stays where it is.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, OccasionRowFormSchema);
+      const result = await apiClient.prm.occasionUpdate(
+        occasionRowUpdateArgs(occasionId, row),
+      );
+      return noErrorSomeData({ updated_occasion: result.updated_occasion });
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.prm.occasionUpdate({
-          ref_id: occasionId,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          kind: {
-            should_change: true,
-            value: form.kind,
-          },
-          date: {
-            should_change: true,
-            value: form.date,
-          },
-          ...schedulingParamsUpdateArgs(form),
-        });
+      case "gen": {
+        // An occasion's tasks are its person's to make.
+        await apiClient.prm.personRegen({ ref_id: personId });
 
-        return redirect(`/app/workspace/apps/prm/persons/${personId}`);
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
+      }
+
+      case "put-back": {
+        // What the occasion's tasks were made from: it is in sync once more.
+        const { occasion } = await apiClient.prm.occasionLoad({
+          ref_id: occasionId,
+          allow_archived: false,
+        });
+        await apiClient.prm.occasionUpdate(occasionPutBackUpdateArgs(occasion));
+
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
       }
 
       case "archive": {
@@ -142,8 +147,18 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 }
 
-export const shouldRevalidate: ShouldRevalidateFunction =
-  standardShouldRevalidate;
+// A row of the inline editor already shows what it saved, so it is not
+// loaded again after (ADR 0029); one its tasks copy is, so the Sync section
+// follows.
+export const shouldRevalidate: ShouldRevalidateFunction = (args) => {
+  if (args.formData?.get("intent") === "row") {
+    const row = args.formData.get("row") as OccasionRow | null;
+    if (row === null || !SYNCED_OCCASION_ROWS.has(row)) {
+      return false;
+    }
+  }
+  return standardShouldRevalidate(args);
+};
 
 export default function OccasionView() {
   const { occasion, tags, allTags } =
@@ -151,7 +166,6 @@ export default function OccasionView() {
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
-  const isBigScreen = useBigScreen();
 
   const inputsEnabled = navigation.state === "idle" && !occasion.archived;
 
@@ -168,81 +182,23 @@ export default function OccasionView() {
       returnLocation={`/app/workspace/apps/prm/persons/${occasion.person_ref_id}`}
     >
       <GlobalError actionResult={actionData} />
-      <StrataSection
-        fixed
-        id="occasion-properties"
-        title="Properties"
-        actions={
-          <SectionActions
-            id="occasion-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
-        <Stack direction={isBigScreen ? "row" : "column"} spacing={1}>
-          <FormControl fullWidth sx={{ flexGrow: 3 }}>
-            <InputLabel htmlFor="name-input" id="name">
-              Name
-            </InputLabel>
-            <OutlinedInput
-              id="name-input"
-              label="Name"
-              name="name"
-              readOnly={!inputsEnabled}
-              disabled={!inputsEnabled}
-              defaultValue={occasion.name}
-            />
-            <FieldError actionResult={actionData} fieldName="/name" />
-          </FormControl>
+      <OccasionInlineEditor
+        action={`/app/workspace/apps/prm/persons/${occasion.person_ref_id}/occasions/${occasion.ref_id}`}
+        topLevelInfo={topLevelInfo}
+        occasion={occasion}
+        tags={tags}
+        allTags={allTags}
+        inputsEnabled={inputsEnabled}
+      />
 
-          <FormControl fullWidth sx={{ flexGrow: 2, minWidth: 0 }}>
-            <TagsEditor
-              name="tags"
-              label={null}
-              aloneOnLine={!isBigScreen}
-              allTags={allTags}
-              defaultValue={tags.map((tag: Tag) => tag.ref_id)}
-              inputsEnabled={inputsEnabled}
-              owner={entityLinkStd(NamedEntityTag.OCCASION, occasion.ref_id)}
-            />
-          </FormControl>
-        </Stack>
-
-        <FormControl fullWidth>
-          <FormLabel id="kind">Kind</FormLabel>
-          <OccasionKindSelect
-            name="kind"
-            defaultValue={occasion.kind}
-            inputsEnabled={inputsEnabled}
-          />
-          <FieldError actionResult={actionData} fieldName="/kind" />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <FormLabel id="date">Date</FormLabel>
-          <BirthdaySelect
-            name="date"
-            initialValue={occasion.date}
-            inputsEnabled={inputsEnabled}
-            allowNoneBirthday={false}
-          />
-          <FieldError actionResult={actionData} fieldName="/birthday" />
-        </FormControl>
-
-        <SchedulingParamsBlock
-          inputsEnabled={inputsEnabled}
-          schedulingParams={occasion.scheduling_params}
-          actionData={actionData}
-        />
-      </StrataSection>
+      <SyncSection
+        kind="occasion"
+        noun="occasion"
+        topLevelInfo={topLevelInfo}
+        inputsEnabled={inputsEnabled}
+        pendingSince={occasion.sync_pending_since ?? null}
+        changes={occasionSyncChanges(occasion)}
+      />
     </EntityPanel>
   );
 }

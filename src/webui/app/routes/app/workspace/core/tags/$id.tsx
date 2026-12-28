@@ -1,5 +1,4 @@
 import type { Tag } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -11,19 +10,18 @@ import {
   useLoaderData,
   useNavigation,
 } from "react-router";
-import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
+import { GlobalError } from "@jupiter/core/infra/component/errors";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
+import {
+  InlineTextRow,
+  needsText,
+} from "@jupiter/core/infra/component/inline-text-row";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
-import {
-  ActionSingle,
-  SectionActions,
-} from "@jupiter/core/infra/component/section-actions";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import {
   handleActionApiError,
   handleLoaderApiError,
@@ -36,11 +34,10 @@ const ParamsSchema = z.object({
   id: z.string(),
 });
 
+// Its one row, the name (ADR 0029).
+const RowFormSchema = z.object({ row: z.literal("name"), name: z.string() });
+
 const UpdateFormSchema = z.discriminatedUnion("intent", [
-  z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-  }),
   z.object({
     intent: z.literal("archive"),
   }),
@@ -75,22 +72,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as its title shows the name.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.tags.tagUpdate({
+        ref_id: id,
+        name: { should_change: true, value: row.name },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.tags.tagUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-        });
-
-        return redirect(`/app/workspace/core/tags/${id}`);
-      }
-
       case "archive": {
         await apiClient.tags.tagArchive({
           ref_id: id,
@@ -119,7 +120,6 @@ export default function TagDetail() {
   const actionData = useActionData<typeof action>();
   const loaderData = useLoaderData<typeof loader>();
   const navigation = useNavigation();
-  const topLevelInfo = useContext(TopLevelInfoContext);
   const inputsEnabled = navigation.state === "idle";
 
   const tag = loaderData.tag;
@@ -136,39 +136,16 @@ export default function TagDetail() {
     >
       <GlobalError actionResult={actionData} />
 
-      <SectionCard
-        title={`Tag #${tag.name}`}
-        actions={
-          <SectionActions
-            id={`tag-${tag.ref_id}-actions`}
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                id: "tag-update",
-                text: "Update",
-                value: "update",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
-        <FormControl fullWidth>
-          <InputLabel htmlFor="name-input" id="name">
-            Name
-          </InputLabel>
-          <OutlinedInput
-            id="name-input"
-            label="Name"
-            name="name"
-            defaultValue={tag.name}
-            readOnly={!inputsEnabled}
-            disabled={!inputsEnabled}
-          />
-          <FieldError actionResult={actionData} fieldName="/name/value" />
-          <FieldError actionResult={actionData} fieldName="/name" />
-        </FormControl>
+      <SectionCard title={`Tag #${tag.name}`}>
+        <InlineTextRow
+          action={`/app/workspace/core/tags/${tag.ref_id}`}
+          row="name"
+          field="name"
+          label="Name"
+          saved={tag.name}
+          inputsEnabled={inputsEnabled}
+          validate={needsText("A tag needs a name")}
+        />
       </SectionCard>
     </EntityPanel>
   );

@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { aLifePlan, anAspect } from "#/core/apps/life_plan/testing/life-plan";
 import type { TodoTaskCreateFormData } from "#/core/apps/todo/components/create-form";
 import { TodoTaskCreateForm } from "#/core/apps/todo/components/create-form";
+import { aFieldError } from "#/core/infra/action-result";
 import { renderWithProviders } from "#/core/testing/render";
 import { makeTopLevelInfo } from "#/core/testing/top-level-info";
 import { aWorkspace } from "#/core/workspaces/testing/workspace";
@@ -109,5 +110,43 @@ describe("TodoTaskCreateForm", () => {
 
     await screen.findByText("New Todo Task");
     expect(valueOf("aspect")).toBeUndefined();
+  });
+
+  it("keeps the rest under More fields, saying what it is set to", async () => {
+    const { user } = show({ initialDueDate: "week" });
+
+    const more = await screen.findByRole("button", { name: "More fields" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByText(/Due 2026-06-21/u)).toBeTruthy();
+    // Closed, what they hold is still posted.
+    expect(valueOf("eisen")).toBe("regular");
+
+    await user.click(more);
+
+    expect(
+      screen.getByRole("button", { name: "Fewer fields" }),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("opens the rest when the WebAPI refused one of them", async () => {
+    renderWithProviders(
+      <TodoTaskCreateForm
+        topLevelInfo={makeTopLevelInfo()}
+        inputsEnabled={true}
+        actionResult={aFieldError("/due_date", "Too late")}
+        rootAspect={ROOT}
+        lifePlan={aLifePlan()}
+        allAspects={[ROOT]}
+        allChapters={[]}
+        allGoals={[]}
+        allMilestones={[]}
+        timePlan={null}
+      />,
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "Fewer fields" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Too late")).toBeTruthy();
   });
 });

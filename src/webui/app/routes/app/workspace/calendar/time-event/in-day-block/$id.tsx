@@ -1,5 +1,4 @@
 import type {
-  ADate,
   BigPlanSummary,
   ChapterSummary,
   GoalSummary,
@@ -11,28 +10,14 @@ import type {
   Contact,
   Tag,
 } from "@jupiter/webapi-client";
-import {
-  delayedInboxTaskDates,
-  inboxTaskStatusForIntent,
-  type InboxTaskDelayIntent,
-  type InboxTaskStatusIntent,
-} from "@jupiter/core/common/sub/inbox_tasks/intents";
 import { useMarkInboxTask } from "@jupiter/core/common/sub/inbox_tasks/use-mark-inbox-task";
-import { DateTime } from "luxon";
-import {
-  BigPlanStatus,
-  Difficulty,
-  Eisen,
-  InboxTaskStatus,
-  NamedEntityTag,
-} from "@jupiter/webapi-client";
+import { InboxTaskStatus, NamedEntityTag } from "@jupiter/webapi-client";
 import {
   BIG_PLAN,
   CHORE,
   HABIT,
 } from "@jupiter/core/common/sub/inbox_tasks/parent-link-namespace";
 import { timePlanActivityTargetNameForEvent } from "@jupiter/core/apps/time_plans/sub/activity/root";
-import { Box, FormControl, InputLabel, OutlinedInput } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -44,237 +29,75 @@ import {
   useNavigation,
   useSearchParams,
 } from "react-router";
-import { useContext, useEffect, useState } from "react";
+import { useContext } from "react";
 import { z } from "zod";
-import { CheckboxAsString, parseForm, parseParams } from "zodix";
+import { parseForm, parseParams } from "zodix";
 import {
   isTimeEventInDayBlockEditable,
   parseTimeEventBufferMins,
   timeEventInDayBlockOwnerTheType,
-  timeEventInDayBlockParamsToTimezone,
   timeEventInDayBlockParamsToUtc,
 } from "@jupiter/core/common/sub/time_events/time-event";
-import { BigPlanPropertiesEditor } from "@jupiter/core/apps/big_plans/component/properties-editor";
-import {
-  fixSelectOutputEntityId,
-  selectZod,
-} from "@jupiter/core/common/select-form";
-import { InboxTaskPropertiesEditor } from "@jupiter/core/common/sub/inbox_tasks/component/properties-editor";
+import { BigPlanInlineEditor } from "@jupiter/core/apps/big_plans/component/inline-editor";
+import { EntityPageLink } from "@jupiter/core/infra/component/entity-page-link";
+import { InboxTaskInlineEditor } from "@jupiter/core/common/sub/inbox_tasks/component/inline-editor";
 import {
   inboxTaskFindEntryToParent,
-  isInboxTaskCoreFieldEditable,
   sortInboxTasksNaturally,
   type InboxTaskParent,
 } from "#/core/common/sub/inbox_tasks/root";
 import { InboxTaskStack } from "@jupiter/core/common/sub/inbox_tasks/component/stack";
-import { TodoTaskPropertiesEditor } from "@jupiter/core/apps/todo/components/properties-editor";
+import { TodoTaskInlineEditor } from "@jupiter/core/apps/todo/components/inline-editor";
 import { calendarLeafReturnLocation } from "@jupiter/core/apps/calendar/component/calendar-navigation";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
+import { GlobalError } from "@jupiter/core/infra/component/errors";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
-import {
-  ActionMultipleSpread,
-  ActionSingle,
-  SectionActions,
-} from "@jupiter/core/infra/component/section-actions";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
-import { TimeEventBuffersEditor } from "@jupiter/core/common/sub/time_events/component/buffers-editor";
-import { TimeEventParamsSource } from "@jupiter/core/common/sub/time_events/component/params-source";
+import {
+  TimeEventInDayBlockInlineEditor,
+  timeEventInDayBlockLocation,
+} from "@jupiter/core/common/sub/time_events/sub/in_day_block/component/inline-editor";
 import { TimeEventSourceLink } from "@jupiter/core/common/sub/time_events/component/source-link";
-import { saveScoreAction } from "@jupiter/core/gamification/scores.server";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import {
   handleActionApiError,
   handleLoaderApiError,
 } from "@jupiter/core/infra/errors.server";
-import { noSchedulingParamsUpdateArgs } from "@jupiter/core/common/scheduling-params-form";
 import { basicShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
 import { strataEntityLabel } from "@jupiter/core/infra/strata/strata-entity-label";
-import { DurationMinsSelect } from "@jupiter/core/common/component/duration-mins-select";
 
 const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const UpdateFormBigPlanSchema = {
-  bigPlanRefId: z.string(),
-  bigPlanName: z.string(),
-  bigPlanStatus: z.nativeEnum(BigPlanStatus),
-  bigPlanAspect: z.string().optional(),
-  bigPlanChapter: z.string().optional(),
-  bigPlanGoal: z.string().optional(),
-  bigPlanIsKey: CheckboxAsString,
-  bigPlanEisen: z.nativeEnum(Eisen),
-  bigPlanDifficulty: z.nativeEnum(Difficulty),
-  bigPlanActionableDate: z.string().optional(),
-  bigPlanDueDate: z.string().optional(),
-  bigPlanDependencyRefIds: selectZod(z.string()),
-};
-
-const UpdateFormTodoTaskSchema = {
-  todoTaskRefId: z.string(),
-  todoTaskName: z.string(),
-  todoTaskStatus: z.nativeEnum(InboxTaskStatus),
-  todoTaskAspect: z.string().optional(),
-  todoTaskChapter: z.string().optional(),
-  todoTaskGoal: z.string().optional(),
-  todoTaskIsKey: CheckboxAsString,
-  todoTaskEisen: z.nativeEnum(Eisen),
-  todoTaskDifficulty: z.nativeEnum(Difficulty),
-  todoTaskActionableDate: z.string().optional(),
-  todoTaskDueDate: z.string().optional(),
-};
-
-const UpdateFormInboxTaskSchema = {
-  inboxTaskRefId: z.string(),
-  inboxTaskNamespace: z.string(),
-  inboxTaskName: z.string(),
-  inboxTaskStatus: z.nativeEnum(InboxTaskStatus),
-  inboxTaskIsKey: CheckboxAsString,
-  inboxTaskEisen: z.nativeEnum(Eisen),
-  inboxTaskDifficulty: z.nativeEnum(Difficulty),
-  inboxTaskActionableDate: z.string().optional(),
-  inboxTaskDueDate: z.string().optional(),
-};
-
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+const RowFormSchema = z.discriminatedUnion("row", [
   z.object({
-    intent: z.literal("update"),
+    row: z.literal("start"),
     userTimezone: z.string(),
     startDate: z.string(),
-    startTimeInDay: z.string().optional(),
+    startTimeInDay: z.string(),
+  }),
+  z.object({
+    row: z.literal("duration"),
     durationMins: z.string().transform((v) => parseInt(v, 10)),
+  }),
+  z.object({
+    row: z.literal("buffers"),
     bufferBeforeMins: z.string().optional(),
     bufferAfterMins: z.string().optional(),
   }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("archive"),
   }),
   z.object({
     intent: z.literal("remove"),
-  }),
-  z.object({
-    intent: z.literal("big-plan-mark-done"),
-    ...UpdateFormBigPlanSchema,
-  }),
-  z.object({
-    intent: z.literal("big-plan-mark-not-done"),
-    ...UpdateFormBigPlanSchema,
-  }),
-  z.object({
-    intent: z.literal("big-plan-start"),
-    ...UpdateFormBigPlanSchema,
-  }),
-  z.object({
-    intent: z.literal("big-plan-restart"),
-    ...UpdateFormBigPlanSchema,
-  }),
-  z.object({
-    intent: z.literal("big-plan-block"),
-    ...UpdateFormBigPlanSchema,
-  }),
-  z.object({
-    intent: z.literal("big-plan-stop"),
-    ...UpdateFormBigPlanSchema,
-  }),
-  z.object({
-    intent: z.literal("big-plan-reactivate"),
-    ...UpdateFormBigPlanSchema,
-  }),
-  z.object({
-    intent: z.literal("big-plan-update"),
-    ...UpdateFormBigPlanSchema,
-  }),
-  z.object({
-    intent: z.literal("todo-task-mark-done"),
-    ...UpdateFormTodoTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("todo-task-mark-not-done"),
-    ...UpdateFormTodoTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("todo-task-start"),
-    ...UpdateFormTodoTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("todo-task-restart"),
-    ...UpdateFormTodoTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("todo-task-block"),
-    ...UpdateFormTodoTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("todo-task-stop"),
-    ...UpdateFormTodoTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("todo-task-reactivate"),
-    ...UpdateFormTodoTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("todo-task-update"),
-    ...UpdateFormTodoTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("todo-task-delay-1-day"),
-    ...UpdateFormTodoTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("todo-task-delay-1-week"),
-    ...UpdateFormTodoTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("todo-task-delay-1-month"),
-    ...UpdateFormTodoTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("inbox-task-mark-done"),
-    ...UpdateFormInboxTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("inbox-task-mark-not-done"),
-    ...UpdateFormInboxTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("inbox-task-start"),
-    ...UpdateFormInboxTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("inbox-task-restart"),
-    ...UpdateFormInboxTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("inbox-task-block"),
-    ...UpdateFormInboxTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("inbox-task-stop"),
-    ...UpdateFormInboxTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("inbox-task-reactivate"),
-    ...UpdateFormInboxTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("inbox-task-update"),
-    ...UpdateFormInboxTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("inbox-task-delay-1-day"),
-    ...UpdateFormInboxTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("inbox-task-delay-1-week"),
-    ...UpdateFormInboxTaskSchema,
-  }),
-  z.object({
-    intent: z.literal("inbox-task-delay-1-month"),
-    ...UpdateFormInboxTaskSchema,
   }),
 ]);
 
@@ -471,41 +294,54 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, url, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again. The activity view of a time
+  // plan posts its rows here too.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      const start =
+        row.row === "start"
+          ? timeEventInDayBlockParamsToUtc(row, row.userTimezone)
+          : null;
+      await apiClient.timeEvents.timeEventInDayBlockUpdate({
+        ref_id: id,
+        start_date: start
+          ? { should_change: true, value: start.startDate }
+          : { should_change: false },
+        start_time_in_day: start
+          ? { should_change: true, value: start.startTimeInDay ?? "" }
+          : { should_change: false },
+        duration_mins:
+          row.row === "duration"
+            ? { should_change: true, value: row.durationMins }
+            : { should_change: false },
+        buffer_before_mins:
+          row.row === "buffers"
+            ? {
+                should_change: true,
+                value: parseTimeEventBufferMins(row.bufferBeforeMins),
+              }
+            : { should_change: false },
+        buffer_after_mins:
+          row.row === "buffers"
+            ? {
+                should_change: true,
+                value: parseTimeEventBufferMins(row.bufferAfterMins),
+              }
+            : { should_change: false },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        const { startDate, startTimeInDay } = timeEventInDayBlockParamsToUtc(
-          form,
-          form.userTimezone,
-        );
-        await apiClient.timeEvents.timeEventInDayBlockUpdate({
-          ref_id: id,
-          start_date: {
-            should_change: true,
-            value: startDate,
-          },
-          start_time_in_day: {
-            should_change: true,
-            value: startTimeInDay ?? "",
-          },
-          duration_mins: {
-            should_change: true,
-            value: form.durationMins,
-          },
-          buffer_before_mins: {
-            should_change: true,
-            value: parseTimeEventBufferMins(form.bufferBeforeMins),
-          },
-          buffer_after_mins: {
-            should_change: true,
-            value: parseTimeEventBufferMins(form.bufferAfterMins),
-          },
-        });
-        return redirect(calendarLeafReturnLocation(url.searchParams));
-      }
-
       case "archive": {
         await apiClient.timeEvents.timeEventInDayBlockArchive({
           ref_id: id,
@@ -517,312 +353,6 @@ export async function action({ request, url, params }: ActionFunctionArgs) {
         await apiClient.timeEvents.timeEventInDayBlockRemove({
           ref_id: id,
         });
-        return redirect(calendarLeafReturnLocation(url.searchParams));
-      }
-
-      case "big-plan-mark-done":
-      case "big-plan-mark-not-done":
-      case "big-plan-start":
-      case "big-plan-restart":
-      case "big-plan-block":
-      case "big-plan-stop":
-      case "big-plan-reactivate":
-      case "big-plan-update": {
-        let status = form.bigPlanStatus;
-        if (form.intent === "big-plan-mark-done") {
-          status = BigPlanStatus.DONE;
-        } else if (form.intent === "big-plan-mark-not-done") {
-          status = BigPlanStatus.NOT_DONE;
-        } else if (form.intent === "big-plan-start") {
-          status = BigPlanStatus.IN_PROGRESS;
-        } else if (form.intent === "big-plan-restart") {
-          status = BigPlanStatus.IN_PROGRESS;
-        } else if (form.intent === "big-plan-block") {
-          status = BigPlanStatus.BLOCKED;
-        } else if (form.intent === "big-plan-stop") {
-          status = BigPlanStatus.NOT_STARTED;
-        } else if (form.intent === "big-plan-reactivate") {
-          status = BigPlanStatus.NOT_STARTED;
-        }
-
-        const result = await apiClient.bigPlans.bigPlanUpdate({
-          ref_id: form.bigPlanRefId,
-          name: {
-            should_change: true,
-            value: form.bigPlanName,
-          },
-          status: {
-            should_change: true,
-            value: status,
-          },
-          aspect_ref_id: {
-            should_change: true,
-            value: form.bigPlanAspect,
-          },
-          chapter_ref_id: {
-            should_change: form.bigPlanChapter !== undefined,
-            value:
-              form.bigPlanChapter !== undefined && form.bigPlanChapter !== ""
-                ? form.bigPlanChapter
-                : null,
-          },
-          goal_ref_id: {
-            should_change: form.bigPlanGoal !== undefined,
-            value:
-              form.bigPlanGoal !== undefined && form.bigPlanGoal !== ""
-                ? form.bigPlanGoal
-                : null,
-          },
-          is_key: {
-            should_change: true,
-            value: form.bigPlanIsKey,
-          },
-          eisen: {
-            should_change: true,
-            value: form.bigPlanEisen,
-          },
-          difficulty: {
-            should_change: true,
-            value: form.bigPlanDifficulty,
-          },
-          actionable_date: {
-            should_change: true,
-            value:
-              form.bigPlanActionableDate !== undefined &&
-              form.bigPlanActionableDate !== ""
-                ? form.bigPlanActionableDate
-                : undefined,
-          },
-          due_date: {
-            should_change: true,
-            value:
-              form.bigPlanDueDate !== undefined && form.bigPlanDueDate !== ""
-                ? form.bigPlanDueDate
-                : undefined,
-          },
-          dependency_ref_ids: {
-            should_change: true,
-            value: fixSelectOutputEntityId(form.bigPlanDependencyRefIds) || [],
-          },
-          ...noSchedulingParamsUpdateArgs(),
-        });
-
-        if (result.record_score_result) {
-          return redirect(calendarLeafReturnLocation(url.searchParams), {
-            headers: {
-              "Set-Cookie": await saveScoreAction(result.record_score_result),
-            },
-          });
-        }
-
-        return redirect(calendarLeafReturnLocation(url.searchParams));
-      }
-
-      case "todo-task-mark-done":
-      case "todo-task-mark-not-done":
-      case "todo-task-start":
-      case "todo-task-restart":
-      case "todo-task-block":
-      case "todo-task-stop":
-      case "todo-task-reactivate":
-      case "todo-task-update": {
-        const status = inboxTaskStatusForIntent(
-          form.intent.slice("todo-task-".length) as InboxTaskStatusIntent,
-          form.todoTaskStatus,
-        );
-
-        await apiClient.todo.todoTaskUpdate({
-          ref_id: form.todoTaskRefId,
-          name: {
-            should_change: true,
-            value: form.todoTaskName,
-          },
-          status: {
-            should_change: true,
-            value: status,
-          },
-          aspect_ref_id:
-            form.todoTaskAspect !== undefined
-              ? { should_change: true, value: form.todoTaskAspect }
-              : { should_change: false },
-          chapter_ref_id:
-            form.todoTaskAspect !== undefined
-              ? {
-                  should_change: true,
-                  value:
-                    form.todoTaskChapter !== undefined &&
-                    form.todoTaskChapter !== ""
-                      ? form.todoTaskChapter
-                      : undefined,
-                }
-              : { should_change: false },
-          goal_ref_id:
-            form.todoTaskAspect !== undefined
-              ? {
-                  should_change: true,
-                  value:
-                    form.todoTaskGoal !== undefined && form.todoTaskGoal !== ""
-                      ? form.todoTaskGoal
-                      : undefined,
-                }
-              : { should_change: false },
-          is_key: {
-            should_change: true,
-            value: form.todoTaskIsKey,
-          },
-          eisen: {
-            should_change: true,
-            value: form.todoTaskEisen,
-          },
-          difficulty: {
-            should_change: true,
-            value: form.todoTaskDifficulty,
-          },
-          actionable_date: {
-            should_change: true,
-            value:
-              form.todoTaskActionableDate !== undefined &&
-              form.todoTaskActionableDate !== ""
-                ? form.todoTaskActionableDate
-                : null,
-          },
-          due_date: {
-            should_change: true,
-            value:
-              form.todoTaskDueDate !== undefined && form.todoTaskDueDate !== ""
-                ? form.todoTaskDueDate
-                : null,
-          },
-          ...noSchedulingParamsUpdateArgs(),
-        });
-
-        return redirect(calendarLeafReturnLocation(url.searchParams));
-      }
-
-      case "todo-task-delay-1-day":
-      case "todo-task-delay-1-week":
-      case "todo-task-delay-1-month": {
-        const dates = delayedInboxTaskDates(
-          form.intent.slice("todo-task-".length) as InboxTaskDelayIntent,
-          DateTime.now().toISODate() as ADate,
-          form.todoTaskActionableDate || null,
-          form.todoTaskDueDate || null,
-        );
-
-        await apiClient.todo.todoTaskUpdate({
-          ref_id: form.todoTaskRefId,
-          name: { should_change: false },
-          status: { should_change: false },
-          aspect_ref_id: { should_change: false },
-          chapter_ref_id: { should_change: false },
-          goal_ref_id: { should_change: false },
-          is_key: { should_change: false },
-          eisen: { should_change: false },
-          difficulty: { should_change: false },
-          actionable_date: { should_change: true, value: dates.actionableDate },
-          due_date: { should_change: true, value: dates.dueDate },
-          ...noSchedulingParamsUpdateArgs(),
-        });
-
-        return redirect(calendarLeafReturnLocation(url.searchParams));
-      }
-
-      case "inbox-task-mark-done":
-      case "inbox-task-mark-not-done":
-      case "inbox-task-start":
-      case "inbox-task-restart":
-      case "inbox-task-block":
-      case "inbox-task-stop":
-      case "inbox-task-reactivate":
-      case "inbox-task-update": {
-        const status = inboxTaskStatusForIntent(
-          form.intent.slice("inbox-task-".length) as InboxTaskStatusIntent,
-          form.inboxTaskStatus,
-        );
-        const corePropertyEditable = isInboxTaskCoreFieldEditable(
-          form.inboxTaskNamespace,
-        );
-
-        const result = await apiClient.inboxTasks.inboxTaskUpdate({
-          ref_id: form.inboxTaskRefId,
-          name: corePropertyEditable
-            ? {
-                should_change: true,
-                value: form.inboxTaskName,
-              }
-            : { should_change: false },
-          status: {
-            should_change: true,
-            value: status,
-          },
-          is_key: corePropertyEditable
-            ? {
-                should_change: true,
-                value: form.inboxTaskIsKey,
-              }
-            : { should_change: false },
-          eisen: corePropertyEditable
-            ? {
-                should_change: true,
-                value: form.inboxTaskEisen,
-              }
-            : { should_change: false },
-          difficulty: corePropertyEditable
-            ? {
-                should_change: true,
-                value: form.inboxTaskDifficulty,
-              }
-            : { should_change: false },
-          actionable_date: {
-            should_change: true,
-            value:
-              form.inboxTaskActionableDate !== undefined &&
-              form.inboxTaskActionableDate !== ""
-                ? form.inboxTaskActionableDate
-                : undefined,
-          },
-          due_date: {
-            should_change: true,
-            value:
-              form.inboxTaskDueDate !== undefined &&
-              form.inboxTaskDueDate !== ""
-                ? form.inboxTaskDueDate
-                : undefined,
-          },
-        });
-
-        if (result.record_score_result) {
-          return redirect(calendarLeafReturnLocation(url.searchParams), {
-            headers: {
-              "Set-Cookie": await saveScoreAction(result.record_score_result),
-            },
-          });
-        }
-
-        return redirect(calendarLeafReturnLocation(url.searchParams));
-      }
-
-      case "inbox-task-delay-1-day":
-      case "inbox-task-delay-1-week":
-      case "inbox-task-delay-1-month": {
-        const dates = delayedInboxTaskDates(
-          form.intent.slice("inbox-task-".length) as InboxTaskDelayIntent,
-          DateTime.now().toISODate() as ADate,
-          form.inboxTaskActionableDate || null,
-          form.inboxTaskDueDate || null,
-        );
-
-        await apiClient.inboxTasks.inboxTaskUpdate({
-          ref_id: form.inboxTaskRefId,
-          name: { should_change: false },
-          status: { should_change: false },
-          is_key: { should_change: false },
-          eisen: { should_change: false },
-          difficulty: { should_change: false },
-          actionable_date: { should_change: true, value: dates.actionableDate },
-          due_date: { should_change: true, value: dates.dueDate },
-        });
-
         return redirect(calendarLeafReturnLocation(url.searchParams));
       }
     }
@@ -901,60 +431,17 @@ export default function TimeEventInDayBlockViewOne() {
       throw new Error("Unknown time event in day owner type");
   }
 
-  const blockParamsInTz = timeEventInDayBlockParamsToTimezone(
-    {
-      startDate: loaderData.inDayBlock.start_date,
-      startTimeInDay: loaderData.inDayBlock.start_time_in_day,
-    },
-    topLevelInfo.user.timezone,
-  );
-  const [startDate, setStartDate] = useState(blockParamsInTz.startDate);
-  const [startTimeInDay, setStartTimeInDay] = useState(
-    blockParamsInTz.startTimeInDay!,
-  );
-  const [durationMins, setDurationMins] = useState(
-    loaderData.inDayBlock.duration_mins,
-  );
-  const [bufferBeforeMins, setBufferBeforeMins] = useState<number | null>(
-    loaderData.inDayBlock.buffer_before_mins ?? null,
-  );
-  const [bufferAfterMins, setBufferAfterMins] = useState<number | null>(
-    loaderData.inDayBlock.buffer_after_mins ?? null,
-  );
-  useEffect(() => {
-    const blockParamsInTz = timeEventInDayBlockParamsToTimezone(
-      {
-        startDate: loaderData.inDayBlock.start_date,
-        startTimeInDay: loaderData.inDayBlock.start_time_in_day,
-      },
-      topLevelInfo.user.timezone,
-    );
-    setStartDate(blockParamsInTz.startDate);
-    setStartTimeInDay(blockParamsInTz.startTimeInDay!);
-    setDurationMins(loaderData.inDayBlock.duration_mins);
-    setBufferBeforeMins(loaderData.inDayBlock.buffer_before_mins ?? null);
-    setBufferAfterMins(loaderData.inDayBlock.buffer_after_mins ?? null);
-  }, [loaderData.inDayBlock, topLevelInfo.user.timezone]);
-
-  // The slot the calendar was opened on wins over the block's own times,
-  // once the block's have been put in place.
-  const [debounceForeign, setDebounceForeign] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounceForeign(true), 100);
-    return () => clearTimeout(timer);
-  }, []);
-  useEffect(() => {
-    if (!debounceForeign) {
-      return;
-    }
-    if (query.get("sourceStartDate") && query.get("sourceStartTimeInDay")) {
-      setStartDate(query.get("sourceStartDate")!);
-      setStartTimeInDay(query.get("sourceStartTimeInDay")!);
-    }
-    if (query.get("sourceDurationMins")) {
-      setDurationMins(parseInt(query.get("sourceDurationMins")!, 10));
-    }
-  }, [query, debounceForeign]);
+  // The calendar moves the block, or stretches it, through the query.
+  const slotStartDate = query.get("sourceStartDate");
+  const slotStartTimeInDay = query.get("sourceStartTimeInDay");
+  const slotDurationMins = query.get("sourceDurationMins");
+  const calendarStart =
+    slotStartDate && slotStartTimeInDay
+      ? { startDate: slotStartDate, startTimeInDay: slotStartTimeInDay }
+      : null;
+  const calendarDurationMins = slotDurationMins
+    ? parseInt(slotDurationMins, 10)
+    : null;
 
   return (
     <EntityPanel
@@ -967,132 +454,26 @@ export default function TimeEventInDayBlockViewOne() {
       entityArchived={loaderData.inDayBlock.archived}
       returnLocation={calendarLeafReturnLocation(query)}
     >
-      <TimeEventParamsSource
-        startDate={startDate}
-        startTimeInDay={startTimeInDay}
-        durationMins={durationMins}
-      />
       <GlobalError actionResult={actionData} />
-      <SectionCard
-        id="time-event-in-day-block-properties"
+      <TimeEventInDayBlockInlineEditor
+        action={timeEventInDayBlockLocation(loaderData.inDayBlock.ref_id)}
         title="Properties"
-        actions={
-          <SectionActions
-            id="time-event-in-day-block-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled && corePropertyEditable}
-            actions={[
-              ActionMultipleSpread({
-                actions: [
-                  ActionSingle({
-                    text: "Save",
-                    value: "update",
-                    highlight: true,
-                  }),
-                ],
-              }),
-            ]}
-          />
-        }
-      >
-        <Box sx={{ display: "flex", flexDirection: "row", gap: "0.25rem" }}>
-          <input
-            type="hidden"
-            name="userTimezone"
-            value={topLevelInfo.user.timezone}
-          />
-          <FormControl fullWidth>
-            <InputLabel htmlFor="name-input" id="name">
-              Name
-            </InputLabel>
-            <OutlinedInput
-              id="name-input"
-              label="Name"
-              name="name"
-              readOnly={true}
-              defaultValue={name}
-            />
-            <FieldError actionResult={actionData} fieldName="/name" />
-          </FormControl>
-
+        name={name}
+        nameAdornment={
           <TimeEventSourceLink timeEvent={loaderData.inDayBlock} />
-        </Box>
+        }
+        inDayBlock={loaderData.inDayBlock}
+        timezone={topLevelInfo.user.timezone}
+        inputsEnabled={inputsEnabled && corePropertyEditable}
+        calendarStart={calendarStart}
+        calendarDurationMins={calendarDurationMins}
+      />
 
-        <FormControl fullWidth>
-          <InputLabel
-            htmlFor="startDate-input"
-            id="startDate"
-            shrink
-            margin="dense"
-          >
-            Start Date
-          </InputLabel>
-          <OutlinedInput
-            id="startDate-input"
-            type="date"
-            notched
-            label="Start Date"
-            name="startDate"
-            readOnly={!(inputsEnabled && corePropertyEditable)}
-            disabled={!(inputsEnabled && corePropertyEditable)}
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-          />
-
-          <FieldError actionResult={actionData} fieldName="/start_date" />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <InputLabel
-            htmlFor="startTimeInDay-input"
-            id="startTimeInDay"
-            shrink
-            margin="dense"
-          >
-            Start Time
-          </InputLabel>
-          <OutlinedInput
-            id="startTimeInDay-input"
-            type="time"
-            label="Start Time"
-            name="startTimeInDay"
-            readOnly={!(inputsEnabled && corePropertyEditable)}
-            disabled={!(inputsEnabled && corePropertyEditable)}
-            value={startTimeInDay}
-            onChange={(e) => setStartTimeInDay(e.target.value)}
-          />
-
-          <FieldError
-            actionResult={actionData}
-            fieldName="/start_time_in_day"
-          />
-        </FormControl>
-
-        <DurationMinsSelect
-          name="durationMins"
-          inputsEnabled={inputsEnabled && corePropertyEditable}
-          value={durationMins}
-          onChange={(mins) => setDurationMins(mins ?? 0)}
-          actionData={actionData}
-          fieldName="/duration_mins"
-        />
-
-        <TimeEventBuffersEditor
-          inputsEnabled={inputsEnabled && corePropertyEditable}
-          bufferBeforeMins={bufferBeforeMins}
-          bufferAfterMins={bufferAfterMins}
-          onBufferBeforeMinsChange={setBufferBeforeMins}
-          onBufferAfterMinsChange={setBufferAfterMins}
-          actionResult={actionData}
-        />
-      </SectionCard>
-
-      {loaderData.bigPlan && (
-        <BigPlanPropertiesEditor
+      {loaderData.bigPlan && loaderData.bigPlanInfo && (
+        // Its rows save on the big plan's own page (ADR 0029).
+        <BigPlanInlineEditor
+          action={`/app/workspace/apps/big-plans/${loaderData.bigPlan.ref_id}`}
           title="Big Plan"
-          showLinkToBigPlan
-          intentPrefix="big-plan"
-          namePrefix="bigPlan"
           topLevelInfo={topLevelInfo}
           lifePlan={loaderData.lifePlan}
           allAspects={loaderData.allAspects}
@@ -1101,38 +482,48 @@ export default function TimeEventInDayBlockViewOne() {
           allMilestones={loaderData.allMilestones}
           allBigPlans={loaderData.allBigPlans ?? []}
           allTags={loaderData.allTags}
-          tags={loaderData.bigPlanInfo?.tags ?? []}
+          tags={loaderData.bigPlanInfo.tags}
           allContacts={loaderData.allContacts}
-          contacts={loaderData.bigPlanInfo?.contacts ?? []}
-          location={loaderData.bigPlanInfo?.location ?? null}
+          contacts={loaderData.bigPlanInfo.contacts}
+          location={loaderData.bigPlanInfo.location ?? null}
           inputsEnabled={inputsEnabled && !loaderData.bigPlan.archived}
-          entityOwner={loaderData.bigPlanInfo?.owner}
+          entityOwner={loaderData.bigPlanInfo.owner}
           bigPlan={loaderData.bigPlan}
-          bigPlanInfo={loaderData.bigPlanInfo!}
-          actionData={actionData}
+          bigPlanInfo={loaderData.bigPlanInfo}
+          actions={
+            <EntityPageLink
+              id="time-event-big-plan"
+              text="Big Plan"
+              link={`/app/workspace/apps/big-plans/${loaderData.bigPlan.ref_id}`}
+            />
+          }
         />
       )}
 
       {loaderData.inboxTask && loaderData.inboxTaskInfo && (
-        <InboxTaskPropertiesEditor
+        // Its rows save on the inbox task's own page (ADR 0029).
+        <InboxTaskInlineEditor
+          action={`/app/workspace/core/inbox-tasks/${loaderData.inboxTask.ref_id}`}
           title="Inbox Task"
-          showLinkToInboxTask
-          intentPrefix="inbox-task"
-          namePrefix="inboxTask"
           topLevelInfo={topLevelInfo}
           inputsEnabled={inputsEnabled && !loaderData.inboxTask.archived}
           inboxTask={loaderData.inboxTask}
           inboxTaskInfo={loaderData.inboxTaskInfo}
-          actionData={actionData}
+          actions={
+            <EntityPageLink
+              id="time-event-inbox-task"
+              text="Inbox Task"
+              link={`/app/workspace/core/inbox-tasks/${loaderData.inboxTask.ref_id}`}
+            />
+          }
         />
       )}
 
       {loaderData.todoTask && loaderData.todoTaskInfo && (
-        <TodoTaskPropertiesEditor
+        // Its rows save on the todo's own page (ADR 0029).
+        <TodoTaskInlineEditor
+          action={`/app/workspace/apps/todos/${loaderData.todoTask.ref_id}`}
           title="Todo Task"
-          showLinkToTodoTask
-          intentPrefix="todo-task"
-          namePrefix="todoTask"
           topLevelInfo={topLevelInfo}
           lifePlan={loaderData.lifePlan}
           allAspects={loaderData.allAspects}
@@ -1151,7 +542,13 @@ export default function TimeEventInDayBlockViewOne() {
           entityOwner={loaderData.todoTaskInfo.owner}
           todoTask={loaderData.todoTask}
           inboxTask={loaderData.todoTaskInfo.inbox_task}
-          actionData={actionData}
+          actions={
+            <EntityPageLink
+              id="time-event-todo-task"
+              text="Todo"
+              link={`/app/workspace/apps/todos/${loaderData.todoTask.ref_id}`}
+            />
+          }
         />
       )}
 

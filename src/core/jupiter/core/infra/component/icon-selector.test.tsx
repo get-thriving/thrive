@@ -45,4 +45,21 @@ describe("IconSelector", () => {
       screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled"),
     ).toBe(true);
   });
+
+  it("tells of each change", async () => {
+    const changes: string[] = [];
+    const { user } = renderWithProviders(
+      <IconSelector
+        defaultIcon="🧘"
+        readOnly={false}
+        onChange={(icon) => changes.push(icon)}
+      />,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Choose" }));
+    await user.click(await screen.findByRole("button", { name: "pick" }));
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+
+    expect(changes).toEqual(["🏃", ""]);
+  });
 });

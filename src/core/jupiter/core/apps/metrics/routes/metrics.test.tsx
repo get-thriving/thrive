@@ -94,6 +94,25 @@ describe("the metrics page, shown", () => {
     expect(screen.getByRole("link", { name: /Steps/u })).toBeTruthy();
   });
 
+  it("marks a metric whose tasks wait for a sync", async () => {
+    show(PATH, [
+      {
+        ...WEIGHT,
+        metric: someMetric("m1", {
+          sync_pending_since: "2026-06-02T09:00:00Z" as never,
+        }),
+      },
+      STEPS,
+    ]);
+
+    await screen.findByRole("link", { name: /Weight/u });
+    expect(
+      [...document.querySelectorAll("[data-metric-sync-pending]")].map((chip) =>
+        chip.getAttribute("data-metric-sync-pending"),
+      ),
+    ).toEqual(["m1"]);
+  });
+
   it("keeps the metrics with a tag picked", async () => {
     show(`${PATH}?metrics[tags]=t1`);
 

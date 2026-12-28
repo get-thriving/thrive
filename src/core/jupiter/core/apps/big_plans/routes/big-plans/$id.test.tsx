@@ -6,14 +6,13 @@ import {
   InboxTaskStatus,
   WorkspaceFeature,
   BigPlanStatus,
-  Difficulty,
   Eisen,
   SyncTarget,
 } from "@jupiter/webapi-client";
 
-import { makeApiError } from "#/core/testing/api-error";
+import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { apiClient } from "#/core/testing/fake-api-client";
-import { loaderArgs } from "#/core/testing/route-args";
+import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
 import {
@@ -54,14 +53,6 @@ vi.mock(
 const PATH = "/app/workspace/apps/big-plans/3";
 const PARAMS = { id: "3" };
 const BIG_PLANS = "/app/workspace/apps/big-plans";
-
-const FIELDS = {
-  name: "Move house",
-  status: BigPlanStatus.NOT_STARTED,
-  eisen: Eisen.IMPORTANT,
-  difficulty: Difficulty.HARD,
-  dependencyRefIds: "",
-};
 
 function withBigPlan(closed: WorkspaceFeature[]) {
   withSummaries(closed, { big_plans: [] });
@@ -117,79 +108,110 @@ describe("the big plan page's loader", () => {
 });
 
 describe("the big plan page's action", () => {
-  it.each([
-    ["mark-done", BigPlanStatus.DONE],
-    ["mark-not-done", BigPlanStatus.NOT_DONE],
-    ["start", BigPlanStatus.IN_PROGRESS],
-    ["restart", BigPlanStatus.IN_PROGRESS],
-    ["block", BigPlanStatus.BLOCKED],
-    ["stop", BigPlanStatus.NOT_STARTED],
-    ["reactivate", BigPlanStatus.NOT_STARTED],
-    ["update", BigPlanStatus.NOT_STARTED],
-  ])("%s sets the status to %s", async (intent, status) => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent, ...FIELDS },
-      calls: "bigPlans.bigPlanUpdate",
-      with: expect.objectContaining({
-        ref_id: "3",
-        status: { should_change: true, value: status },
-        aspect_ref_id: { should_change: false },
-        actionable_date: { should_change: true, value: undefined },
-        dependency_ref_ids: { should_change: true, value: [] },
-      }),
-      to: BIG_PLANS,
+  const updateArgs = () => apiClient.bigPlans.bigPlanUpdate.mock.lastCall?.[0];
+
+  it("saves one row, changing only its fields, and stays on the big plan", async () => {
+    apiClient.bigPlans.bigPlanUpdate.mockResolvedValue({
+      updated_big_plan: { ref_id: "3" },
+    } as never);
+
+    const result = await page.action(
+      actionArgs(
+        PATH,
+        { intent: "row", row: "eisen", eisen: Eisen.URGENT },
+        PARAMS,
+      ),
+    );
+
+    expect(updateArgs()).toMatchObject({
+      ref_id: "3",
+      eisen: { should_change: true, value: Eisen.URGENT },
+      name: { should_change: false },
+      status: { should_change: false },
+      dependency_ref_ids: { should_change: false },
+    });
+    expect(result).toEqual({
+      theType: "no-error-some-data",
+      data: { updated_big_plan: { ref_id: "3" } },
     });
   });
 
-  it("files it under its aspect and after the plans it depends on", async () => {
-    await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: {
-        intent: "update",
-        ...FIELDS,
-        aspect: "2",
-        chapter: "c1",
-        goal: "",
-        dueDate: "2026-09-01",
-        dependencyRefIds: "1,2",
-      },
-      calls: "bigPlans.bigPlanUpdate",
-      with: expect.objectContaining({
-        aspect_ref_id: { should_change: true, value: "2" },
-        chapter_ref_id: { should_change: true, value: "c1" },
-        goal_ref_id: { should_change: true, value: undefined },
-        due_date: { should_change: true, value: "2026-09-01" },
-        dependency_ref_ids: { should_change: true, value: ["1", "2"] },
-      }),
-      to: BIG_PLANS,
-    });
-  });
+  it("files it under its aspect, and after the plans it depends on", async () => {
+    apiClient.bigPlans.bigPlanUpdate.mockResolvedValue({} as never);
 
-  it("goes back to the list with the score earned, as without one", async () => {
-    vi.mocked(saveScoreAction).mockClear();
-    const result = await expectPost(page.action, {
-      path: PATH,
-      params: PARAMS,
-      form: { intent: "mark-done", ...FIELDS },
-      calls: "bigPlans.bigPlanUpdate",
-      with: expect.anything(),
-      returns: {
-        record_score_result: {
-          latest_task_score: 5,
-          has_lucky_puppy_bonus: false,
-          score_overview: aScoreOverview(),
+    await page.action(
+      actionArgs(
+        PATH,
+        {
+          intent: "row",
+          row: "life-plan",
+          aspect: "2",
+          chapter: "c1",
+          goal: "",
         },
-      },
-      to: BIG_PLANS,
+        PARAMS,
+      ),
+    );
+    expect(updateArgs()).toMatchObject({
+      aspect_ref_id: { should_change: true, value: "2" },
+      chapter_ref_id: { should_change: true, value: "c1" },
+      goal_ref_id: { should_change: true, value: undefined },
     });
 
-    expect(result).toBeInstanceOf(Response);
+    await page.action(
+      actionArgs(
+        PATH,
+        { intent: "row", row: "dependencies", dependencyRefIds: "1,2" },
+        PARAMS,
+      ),
+    );
+    expect(updateArgs()).toMatchObject({
+      dependency_ref_ids: { should_change: true, value: ["1", "2"] },
+    });
+  });
+
+  it("keeps the score earned by marking it done, to show it", async () => {
+    vi.mocked(saveScoreAction).mockClear();
+    apiClient.bigPlans.bigPlanUpdate.mockResolvedValue({
+      updated_big_plan: { ref_id: "3" },
+      record_score_result: {
+        latest_task_score: 5,
+        has_lucky_puppy_bonus: false,
+        score_overview: aScoreOverview(),
+      },
+    } as never);
+
+    const result = await page.action(
+      actionArgs(
+        PATH,
+        { intent: "row", row: "status", status: BigPlanStatus.DONE },
+        PARAMS,
+      ),
+    );
+
+    expect(updateArgs()).toMatchObject({
+      status: { should_change: true, value: BigPlanStatus.DONE },
+    });
     expect(saveScoreAction).toHaveBeenCalledWith(
       expect.objectContaining({ latest_task_score: 5 }),
     );
+    expect(result).toMatchObject({ type: "DataWithResponseInit" });
+  });
+
+  it("says what the WebAPI refused about a row", async () => {
+    apiClient.bigPlans.bigPlanUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("due_date", "Past a milestone")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(
+          PATH,
+          { intent: "row", row: "dates", dueDate: "2026-01-01" },
+          PARAMS,
+        ),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it("adds a note", async () => {
@@ -235,6 +257,40 @@ describe("the big plan page's action", () => {
 
   it.each(publishPosts(PATH, PARAMS))("does %s", async (_, post) => {
     await expectPost(page.action, post);
+  });
+});
+
+describe("the big plan page's revalidation", () => {
+  const after = (form: Record<string, string>, formAction = PATH) => {
+    const formData = new FormData();
+    for (const [key, value] of Object.entries(form)) {
+      formData.set(key, value);
+    }
+    const url = new URL(PATH, "http://localhost");
+    return page.shouldRevalidate!({
+      currentUrl: url,
+      nextUrl: url,
+      currentParams: PARAMS,
+      nextParams: {},
+      formMethod: "POST",
+      formAction,
+      formData,
+      defaultShouldRevalidate: true,
+    } as never);
+  };
+
+  it("does not load the big plan again after a row is saved, as the row shows it", () => {
+    expect(after({ intent: "row", row: "eisen", eisen: "urgent" })).toBe(false);
+  });
+
+  it("loads it again after anything else", () => {
+    expect(after({ intent: "create-note" })).toBe(true);
+  });
+
+  it("loads it again after a row of a page under it, which it lists", () => {
+    expect(
+      after({ intent: "row", row: "name", name: "x" }, PATH + "/milestones/m1"),
+    ).toBe(true);
   });
 });
 

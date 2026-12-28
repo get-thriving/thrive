@@ -10,6 +10,7 @@ import { aChoreStack } from "#/core/apps/chores/testing/chore";
 import { aLifePlan, anAspect } from "#/core/apps/life_plan/testing/life-plan";
 import { renderWithProviders } from "#/core/testing/render";
 import { makeTopLevelInfo } from "#/core/testing/top-level-info";
+import { aFieldError } from "#/core/infra/action-result";
 import { aWorkspace } from "#/core/workspaces/testing/workspace";
 
 const ROOT = anAspect("1", "Life", null) as AspectSummary;
@@ -80,6 +81,48 @@ describe("ChoreCreateForm", () => {
     ).toEqual([expect.stringContaining("Weekend")]);
   });
 
+  it("starts at the name", async () => {
+    show();
+
+    expect(await screen.findByRole("textbox", { name: "Name" })).toHaveFocus();
+  });
+
+  it("keeps the period in view, and the rest under More fields", async () => {
+    const { user } = show({ timePlan: { ref_id: "9" } as TimePlan });
+
+    expect(await screen.findByRole("group", { name: "Period" })).toBeVisible();
+    const more = screen.getByRole("button", { name: "More fields" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.getByText(/⌘↵ creates and opens · In the time plan/u),
+    ).toBeTruthy();
+    // Closed, what they hold is still posted.
+    expect(valueOf("eisen")).toBe("regular");
+
+    await user.click(more);
+
+    expect(
+      screen.getByRole("button", { name: "Fewer fields" }),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("opens the rest when the WebAPI refused one of them, not one in view", async () => {
+    const { unmount } = show(
+      {},
+      { actionResult: aFieldError("/period", "Nope") },
+    );
+    expect(
+      await screen.findByRole("button", { name: "More fields" }),
+    ).toBeTruthy();
+    unmount();
+
+    show({}, { actionResult: aFieldError("/start_at_date", "Nope") });
+
+    expect(
+      await screen.findByRole("button", { name: "Fewer fields" }),
+    ).toBeTruthy();
+  });
+
   it("asks what activity it is in the time plan it is made in", async () => {
     show({ timePlan: { ref_id: "5" as EntityId } as TimePlan });
 
@@ -98,9 +141,10 @@ describe("ChoreCreateForm", () => {
     show({}, { inputsEnabled: false });
 
     await screen.findByText("New Chore");
-    expect(
-      screen.getByRole("switch", { name: "Must Do In Vacation" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Name" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Weekly" })).toBeDisabled();
+    // Under More fields, closed.
+    expect(document.querySelector("input[name='mustDo']")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
   });
 });
