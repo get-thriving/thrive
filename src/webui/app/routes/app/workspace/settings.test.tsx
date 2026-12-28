@@ -127,18 +127,30 @@ describe("the workspace settings, shown", () => {
     expect(posts.all).toHaveLength(0);
   });
 
-  it("turns a feature on", async () => {
+  it("turns apps on and off", async () => {
     const { posts, user } = show();
 
-    await user.click(await screen.findByRole("switch", { name: /^Chores/u }));
-    await user.click(
-      screen.getByRole("button", { name: "Change Feature Flags" }),
-    );
+    const chores = await screen.findByRole("checkbox", { name: "Chores" });
+    const calendar = screen.getByRole("checkbox", { name: "Calendar" });
+    expect(chores).not.toBeChecked();
+    expect(calendar).toBeChecked();
+    await user.click(chores);
+    await user.click(calendar);
+    await user.click(screen.getByRole("button", { name: "Change Apps" }));
 
     await expect
       .poll(() => posts.last()?.featureFlags)
       .toContain(WorkspaceFeature.CHORES);
+    expect(posts.last()?.featureFlags).not.toContain(WorkspaceFeature.SCHEDULE);
     expect(posts.last()?.intent).toBe("change-feature-flags");
+  });
+
+  it("links to what each app does", async () => {
+    show();
+
+    expect(
+      await screen.findByRole("link", { name: "what each app does" }),
+    ).toHaveAttribute("href", "https://docs.example/concepts/apps");
   });
 
   itExplainsLoadErrors(page, {

@@ -15,8 +15,8 @@ interface WorkspaceAppsPickerProps {
 
 /**
  * A grid of the apps of a workspace, each with the name and the icon it has in
- * the rail, to pick the ones to start with. It posts the workspace features
- * behind the apps picked. The apps nobody can turn on here are left out.
+ * the rail, to pick the ones to use. It posts the workspace features behind the
+ * apps picked. The apps nobody can turn on here are left out.
  */
 export function WorkspaceAppsPicker(props: WorkspaceAppsPickerProps) {
   const apps = RAIL_ENTRIES.flatMap((entry) =>

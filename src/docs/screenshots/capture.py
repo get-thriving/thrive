@@ -151,7 +151,12 @@ class Capturer:
             "width": profile.width,
             "height": profile.height - profile.trim_bottom,
         }
-        page.screenshot(path=str(self._out_dir / f"{shot['name']}.png"), clip=clip)
+        page.screenshot(
+            path=str(self._out_dir / f"{shot['name']}.png"),
+            clip=clip,
+            # A fresh instance is in its trial, which is not what the docs show.
+            style="#license-banner { display: none; }",
+        )
 
     def _goto(self, page: Page, path: str, settle_ms: int) -> None:
         page.goto(f"{self._webui_url}{path}")

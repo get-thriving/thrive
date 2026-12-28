@@ -29,10 +29,10 @@ via`user-change-feature-flags`.
 
 ## Workspace Feature Flags
 
-In the Web UI workspace-level feature flags live under `Settings` and currently
-looks like:
+Each workspace-level feature is one of the [apps](apps.md). In the Web UI you
+turn them on and off under `Settings`, in the `Apps` section:
 
-![Workspace settings: the name of the workspace and a toggle for each feature flag](../assets/workspace-feature-flags-overview.png "Workspace settings: the name of the workspace and a toggle for each feature flag")
+![Workspace settings: the name of the workspace and a grid of its apps, to pick the ones to use](../assets/workspace-feature-flags-overview.png "Workspace settings: the name of the workspace and a grid of its apps, to pick the ones to use")
 
 In the CLI you can view the workspace feature flags with `workspace-show` and
 change them via`workspace-change-feature-flags`.
