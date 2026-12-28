@@ -152,6 +152,12 @@ def edit_inline_row_and_wait_for_save(
     expect(the_row).to_have_attribute("data-inline-saved-count", str(before + 1))
 
 
+def fill_and_enter(field: Locator, value: str) -> None:
+    """Type a value over what a field has and press Enter, which saves its row."""
+    field.fill(value)
+    field.press("Enter")
+
+
 def type_entity_note_editor_and_wait_for_save(page: Page, text: str) -> None:
     """``EntityNoteEditor`` submits to ``/app/workspace/core/notes/update``."""
     type_editorjs_content_and_wait_for_save(

@@ -42,6 +42,7 @@ from itests.helpers import (
     click_entity_archive,
     edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
+    fill_and_enter,
     get_parsed_from_response,
     open_branch_publish_panel,
     open_leaf_publish_panel,
@@ -438,10 +439,7 @@ def test_webui_smart_list_acl_writer_can_read_and_update(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator("input").fill("Updated By Writer"),
-            row.locator("input").press("Enter"),
-        ),
+        lambda row: fill_and_enter(row.locator("input"), "Updated By Writer"),
     )
 
     page.goto(f"/app/workspace/apps/smart-lists/{smart_list.ref_id}/details")

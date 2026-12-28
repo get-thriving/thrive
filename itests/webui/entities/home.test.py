@@ -338,13 +338,11 @@ def test_webui_home_key_big_plans_widget_properties(
     # Each change saves the list at once: there is no Update.
     page.get_by_label("Big plans to include").click()
     for plan in (plan_report, plan_piano, plan_trip):
-        edit_inline_row_and_wait_for_save(
-            page,
-            "properties",
-            lambda row, name=plan.name: (
-                page.get_by_role("option").filter(has_text=name).first.click()
-            ),
-        )
+
+        def choose_plan(_row: Locator, name: str = plan.name) -> None:
+            page.get_by_role("option").filter(has_text=name).first.click()
+
+        edit_inline_row_and_wait_for_save(page, "properties", choose_plan)
     page.keyboard.press("Escape")
 
     rows = page.locator("ol li")

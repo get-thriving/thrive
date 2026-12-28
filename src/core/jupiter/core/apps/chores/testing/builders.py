@@ -44,9 +44,9 @@ from jupiter.core.common.time_in_day import TimeInDay
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.testing.domain_context import make_domain_context
 from jupiter.core.testing.world import World
-from jupiter.framework.context import DomainContext
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
+from jupiter.framework.context import DomainContext
 from jupiter.framework.update_action import UpdateAction
 
 

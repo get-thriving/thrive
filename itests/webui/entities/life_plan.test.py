@@ -79,6 +79,7 @@ from playwright.sync_api import Page, expect
 from itests.helpers import (
     click_entity_archive,
     edit_inline_row_and_wait_for_save,
+    fill_and_enter,
     get_parsed_from_response,
     wait_for_hydration,
 )
@@ -499,10 +500,7 @@ def test_webui_life_plan_aspects_update(page: Page, create_aspect) -> None:
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator("input").fill("Aspect Lifecycle Updated"),
-            row.locator("input").press("Enter"),
-        ),
+        lambda row: fill_and_enter(row.locator("input"), "Aspect Lifecycle Updated"),
     )
 
     # Leave and come back so the leaflet remounts from loader data, matching
@@ -576,10 +574,7 @@ def test_webui_life_plan_chapters_update(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator("input").fill("Chapter Lifecycle Updated"),
-            row.locator("input").press("Enter"),
-        ),
+        lambda row: fill_and_enter(row.locator("input"), "Chapter Lifecycle Updated"),
     )
 
     expect(page.locator('input[name="name"]')).to_have_value(
@@ -644,10 +639,7 @@ def test_webui_life_plan_goals_update(page: Page, create_aspect, create_goal) ->
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator("input").fill("Goal Lifecycle Updated"),
-            row.locator("input").press("Enter"),
-        ),
+        lambda row: fill_and_enter(row.locator("input"), "Goal Lifecycle Updated"),
     )
     page.reload()
     page.wait_for_selector("#leaf-panel")
@@ -720,10 +712,7 @@ def test_webui_life_plan_milestones_update(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator("input").fill("Milestone Lifecycle Updated"),
-            row.locator("input").press("Enter"),
-        ),
+        lambda row: fill_and_enter(row.locator("input"), "Milestone Lifecycle Updated"),
     )
 
     expect(page.locator('input[name="name"]')).to_have_value(

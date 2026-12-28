@@ -4,7 +4,6 @@ import dataclasses
 from typing import Any
 
 import pytest
-from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.apps.chores.name import ChoreName
 from jupiter.core.apps.chores.root import Chore
 from jupiter.core.apps.chores.testing.builders import a_chore, update_chore
@@ -31,15 +30,15 @@ from jupiter.core.apps.metrics.use_case.update import (
     MetricUpdateArgs,
     MetricUpdateUseCase,
 )
-from jupiter.core.apps.prm.sub.person.use_case.archive import (
-    PersonArchiveArgs,
-    PersonArchiveUseCase,
-)
 from jupiter.core.apps.prm.sub.person.root import Person
 from jupiter.core.apps.prm.sub.person.sub.occasion.root import Occasion
 from jupiter.core.apps.prm.sub.person.sub.occasion.use_case.update import (
     OccasionUpdateArgs,
     OccasionUpdateUseCase,
+)
+from jupiter.core.apps.prm.sub.person.use_case.archive import (
+    PersonArchiveArgs,
+    PersonArchiveUseCase,
 )
 from jupiter.core.apps.prm.sub.person.use_case.update import (
     PersonUpdateArgs,
@@ -59,10 +58,11 @@ from jupiter.core.apps.prm.testing.builders import tasks_of as person_tasks_of
 from jupiter.core.apps.time_plans.domain import TimePlanDomain
 from jupiter.core.apps.time_plans.testing.builders import a_time_plan
 from jupiter.core.apps.vacations.testing.builders import a_vacation
+from jupiter.core.archival_reason import JupiterArchivalReason
+from jupiter.core.common.birthday import Birthday
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.common.birthday import Birthday
 from jupiter.core.common.recurring_task_skip_rule import RecurringTaskSkipRule
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
 from jupiter.core.common.sub.contacts.sub.contact.use_case.update import (

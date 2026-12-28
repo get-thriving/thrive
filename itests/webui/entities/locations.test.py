@@ -39,13 +39,14 @@ from jupiter_webapi_client.models.workspace_feature import WorkspaceFeature
 from jupiter_webapi_client.models.workspace_set_feature_args import (
     WorkspaceSetFeatureArgs,
 )
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 from itests.helpers import (
     click_entity_archive,
     click_entity_remove,
     edit_inline_row_and_wait_for_save,
     fill_after_hydration,
+    fill_and_enter,
     get_parsed_from_response,
 )
 
@@ -301,24 +302,18 @@ def test_webui_location_update(page: Page, create_location) -> None:
         ("address", "Address", "New Address"),
         ("country", "Country", "FR"),
     ]:
-        edit_inline_row_and_wait_for_save(
-            page,
-            row_name,
-            lambda row, label=label, value=value: (
-                row.get_by_role("textbox", name=label).fill(value),
-                row.get_by_role("textbox", name=label).press("Enter"),
-            ),
-        )
+
+        def edit_text(row: Locator, label: str = label, value: str = value) -> None:
+            fill_and_enter(row.get_by_role("textbox", name=label), value)
+
+        edit_inline_row_and_wait_for_save(page, row_name, edit_text)
     # The latitude and the longitude are one row, saved as either changes.
     for field, value in [("latitude", "48.8"), ("longitude", "2.3")]:
-        edit_inline_row_and_wait_for_save(
-            page,
-            "gps",
-            lambda row, field=field, value=value: (
-                row.locator(f'input[name="{field}"]').fill(value),
-                row.locator(f'input[name="{field}"]').press("Enter"),
-            ),
-        )
+
+        def edit_gps(row: Locator, field: str = field, value: str = value) -> None:
+            fill_and_enter(row.locator(f'input[name="{field}"]'), value)
+
+        edit_inline_row_and_wait_for_save(page, "gps", edit_gps)
 
     page.reload()
     page.wait_for_selector("#leaf-panel")

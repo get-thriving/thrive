@@ -48,6 +48,7 @@ from itests.helpers import (
     edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
     fill_after_hydration,
+    fill_and_enter,
     get_parsed_from_response,
     open_leaf_publish_panel,
 )
@@ -426,9 +427,8 @@ def test_webui_journal_question_create_and_update(page: Page) -> None:
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.get_by_role("textbox", name="Name").fill("What went better?"),
-            row.get_by_role("textbox", name="Name").press("Enter"),
+        lambda row: fill_and_enter(
+            row.get_by_role("textbox", name="Name"), "What went better?"
         ),
     )
     page.reload()
@@ -634,9 +634,8 @@ def test_webui_journal_question_update_archive_and_remove(page: Page) -> None:
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.get_by_role("textbox", name="Name").fill(updated_name),
-            row.get_by_role("textbox", name="Name").press("Enter"),
+        lambda row: fill_and_enter(
+            row.get_by_role("textbox", name="Name"), updated_name
         ),
     )
     expect(page.locator('input[name="name"]')).to_have_value(updated_name)

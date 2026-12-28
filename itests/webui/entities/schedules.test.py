@@ -126,6 +126,7 @@ from itests.helpers import (
     click_entity_archive,
     edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
+    fill_and_enter,
     get_parsed_from_response,
     open_leaf_publish_panel,
     wait_for_hydration,
@@ -758,9 +759,8 @@ def test_webui_schedule_stream_acl_writer_can_read_and_update(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.get_by_role("textbox", name="Name").fill("Updated By Writer"),
-            row.get_by_role("textbox", name="Name").press("Enter"),
+        lambda row: fill_and_enter(
+            row.get_by_role("textbox", name="Name"), "Updated By Writer"
         ),
     )
 
@@ -866,9 +866,8 @@ def test_webui_schedule_event_in_day_acl_writer_can_read_and_update(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.get_by_role("textbox", name="Name").fill("Updated By Writer"),
-            row.get_by_role("textbox", name="Name").press("Enter"),
+        lambda row: fill_and_enter(
+            row.get_by_role("textbox", name="Name"), "Updated By Writer"
         ),
     )
 
@@ -991,9 +990,8 @@ def test_webui_schedule_event_full_days_acl_writer_can_read_and_update(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.get_by_role("textbox", name="Name").fill("Updated By Writer"),
-            row.get_by_role("textbox", name="Name").press("Enter"),
+        lambda row: fill_and_enter(
+            row.get_by_role("textbox", name="Name"), "Updated By Writer"
         ),
     )
 
