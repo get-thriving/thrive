@@ -185,30 +185,78 @@ describe("the in-day time block page's action", () => {
     vi.useRealTimers();
   });
 
-  it("moves the block, in UTC, and goes back to the calendar", async () => {
+  it("moves the block from its start row, in UTC, and stays", async () => {
     await expectPost(page.action, {
       path: PATH,
       params: PARAMS,
       form: {
-        intent: "update",
+        intent: "row",
+        row: "start",
         userTimezone: "Europe/Bucharest",
         startDate: "2026-06-15",
         startTimeInDay: "10:00",
-        durationMins: "30",
-        bufferBeforeMins: "",
-        bufferAfterMins: "10",
       },
       calls: "timeEvents.timeEventInDayBlockUpdate",
       with: {
         ref_id: "b",
         start_date: { should_change: true, value: "2026-06-15" },
         start_time_in_day: { should_change: true, value: "07:00" },
+        duration_mins: { should_change: false },
+        buffer_before_mins: { should_change: false },
+        buffer_after_mins: { should_change: false },
+      },
+      to: null,
+    });
+  });
+
+  it("changes only the duration from its row", async () => {
+    await expectPost(page.action, {
+      path: PATH,
+      params: PARAMS,
+      form: { intent: "row", row: "duration", durationMins: "30" },
+      calls: "timeEvents.timeEventInDayBlockUpdate",
+      with: expect.objectContaining({
+        start_date: { should_change: false },
         duration_mins: { should_change: true, value: 30 },
+      }),
+      to: null,
+    });
+  });
+
+  it("changes both buffers from their row, empty for none", async () => {
+    await expectPost(page.action, {
+      path: PATH,
+      params: PARAMS,
+      form: {
+        intent: "row",
+        row: "buffers",
+        bufferBeforeMins: "",
+        bufferAfterMins: "10",
+      },
+      calls: "timeEvents.timeEventInDayBlockUpdate",
+      with: expect.objectContaining({
+        duration_mins: { should_change: false },
         buffer_before_mins: { should_change: true, value: null },
         buffer_after_mins: { should_change: true, value: 10 },
-      },
-      to: CALENDAR,
+      }),
+      to: null,
     });
+  });
+
+  it("shows what the WebAPI refused of a row", async () => {
+    apiClient.timeEvents.timeEventInDayBlockUpdate.mockRejectedValue(
+      makeApiError(422, validationErrorBody("duration_mins", "Too long")),
+    );
+
+    expect(
+      await page.action(
+        actionArgs(
+          PATH,
+          { intent: "row", row: "duration", durationMins: "9000" },
+          PARAMS,
+        ),
+      ),
+    ).toMatchObject({ theType: "some-error-no-data" });
   });
 
   it.each(ARCHIVE_AND_REMOVE_INTENTS)(
@@ -324,7 +372,7 @@ describe("the in-day time block page, shown", () => {
 
     expect(await screen.findByDisplayValue("Stand-up")).toBeTruthy();
     expect(screen.getByDisplayValue("2026-06-15")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
   it("moves a habit's block, in the user's timezone", async () => {
@@ -334,30 +382,29 @@ describe("the in-day time block page, shown", () => {
 
     await untilSettled("sourceDurationMins");
     expect(screen.getByDisplayValue("Run")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "60m" }));
-    await untilSettled("sourceDurationMins=60");
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     fireEvent.change(screen.getByLabelText("Start Date"), {
       target: { value: "2026-06-16" },
     });
-    fireEvent.change(screen.getByLabelText("Start Time"), {
-      target: { value: "11:00" },
-    });
-    await untilSettled("sourceStartTimeInDay=11");
-    await user.click(screen.getByRole("button", { name: "Save" }));
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update",
+      .toEqual({
+        intent: "row",
+        row: "start",
         userTimezone: "UTC",
         startDate: "2026-06-16",
-        startTimeInDay: "11:00",
-        durationMins: "60",
+        startTimeInDay: "09:30",
       });
+
+    await user.click(screen.getByRole("button", { name: "60m" }));
+    await expect
+      .poll(() => posts.last(), { timeout: 2000 })
+      .toEqual({ intent: "row", row: "duration", durationMins: "60" });
   });
 
-  it("follows the block as it is dragged on the calendar", async () => {
-    const { user } = show(
+  it("saves the block as it is dragged on the calendar", async () => {
+    const { posts, user } = show(
       "Habit:std:h",
       { habit: aHabit("h", "Run") },
       PATH,
@@ -372,6 +419,14 @@ describe("the in-day time block page, shown", () => {
     expect(
       screen.getByRole("spinbutton", { name: "Duration (Mins)" }),
     ).toHaveValue(60);
+    await expect
+      .poll(() => posts.all, { timeout: 2000 })
+      .toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ row: "start", startDate: "2026-06-18" }),
+          expect.objectContaining({ row: "duration", durationMins: "60" }),
+        ]),
+      );
   });
 
   it.each([

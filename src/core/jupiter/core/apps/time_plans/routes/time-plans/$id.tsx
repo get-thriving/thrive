@@ -1,4 +1,5 @@
 import type {
+  ADate,
   BigPlan,
   BigPlanStats,
   Contact,
@@ -224,25 +225,19 @@ const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("right-now"), rightNow: z.string() }),
   z.object({
-    intent: z.literal("change-time-config"),
-    rightNow: z.string(),
+    row: z.literal("period"),
     period: z.nativeEnum(RecurringTaskPeriod),
-    // The editor posts these only with the life plan on, and then always:
-    // comma-separated, and empty for none.
-    chapterRefIds: z.string().optional(),
-    aspectRefIds: z.string().optional(),
-    goalRefIds: z.string().optional(),
   }),
-  z.object({
-    intent: z.literal("change-time-config-for-generated"),
-    // The editor posts these only with the life plan on, and then always:
-    // comma-separated, and empty for none.
-    chapterRefIds: z.string().optional(),
-    aspectRefIds: z.string().optional(),
-    goalRefIds: z.string().optional(),
-  }),
+  // A row of life plan links posts them comma-separated, and empty for none.
+  z.object({ row: z.literal("aspects"), aspectRefIds: z.string() }),
+  z.object({ row: z.literal("chapters"), chapterRefIds: z.string() }),
+  z.object({ row: z.literal("goals"), goalRefIds: z.string() }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("archive"),
   }),
@@ -461,46 +456,42 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page: the way the plan is looked at is in its URL.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.timePlans.timePlanChangeTimeConfig({
+        ref_id: id,
+        right_now:
+          row.row === "right-now"
+            ? { should_change: true, value: row.rightNow as ADate }
+            : { should_change: false },
+        period:
+          row.row === "period"
+            ? { should_change: true, value: row.period }
+            : { should_change: false },
+        aspect_ref_ids: lifePlanLinksUpdate(
+          row.row === "aspects" ? row.aspectRefIds : undefined,
+        ),
+        chapter_ref_ids: lifePlanLinksUpdate(
+          row.row === "chapters" ? row.chapterRefIds : undefined,
+        ),
+        goal_ref_ids: lifePlanLinksUpdate(
+          row.row === "goals" ? row.goalRefIds : undefined,
+        ),
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "change-time-config": {
-        await apiClient.timePlans.timePlanChangeTimeConfig({
-          ref_id: id,
-          right_now: {
-            should_change: true,
-            value: form.rightNow,
-          },
-          period: {
-            should_change: true,
-            value: form.period,
-          },
-          chapter_ref_ids: lifePlanLinksUpdate(form.chapterRefIds),
-          aspect_ref_ids: lifePlanLinksUpdate(form.aspectRefIds),
-          goal_ref_ids: lifePlanLinksUpdate(form.goalRefIds),
-        });
-        // Stays on the page: the way the plan is looked at is in its URL.
-        return noErrorNoData();
-      }
-
-      case "change-time-config-for-generated": {
-        await apiClient.timePlans.timePlanChangeTimeConfig({
-          ref_id: id,
-          right_now: {
-            should_change: false,
-          },
-          period: {
-            should_change: false,
-          },
-          chapter_ref_ids: lifePlanLinksUpdate(form.chapterRefIds),
-          aspect_ref_ids: lifePlanLinksUpdate(form.aspectRefIds),
-          goal_ref_ids: lifePlanLinksUpdate(form.goalRefIds),
-        });
-        // Stays on the page: the way the plan is looked at is in its URL.
-        return noErrorNoData();
-      }
-
       case "archive": {
         await apiClient.timePlans.timePlanArchive({
           ref_id: id,
@@ -1017,7 +1008,7 @@ function TimePlanViewContent() {
           inputsEnabled={inputsEnabled}
           corePropertyEditable={corePropertyEditable}
           topLevelInfo={topLevelInfo}
-          actionResult={actionData}
+          action={`/app/workspace/apps/time-plans/${loaderData.timePlan.ref_id}`}
         />
         <StrataSection
           id="time-plan-notes"

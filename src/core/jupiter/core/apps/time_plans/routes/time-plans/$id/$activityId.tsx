@@ -16,6 +16,8 @@ import type {
   TimeEventInDayBlock,
   TimePlan,
   TimePlanActivity,
+  TimePlanActivityFeasability,
+  TimePlanActivityKind,
   Note,
 } from "@jupiter/webapi-client";
 import {
@@ -24,7 +26,7 @@ import {
   RecurringTaskPeriod,
   WorkspaceFeature,
 } from "@jupiter/webapi-client";
-import { FormControl, FormLabel, Stack } from "@mui/material";
+import { FormControl, Stack } from "@mui/material";
 import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
@@ -74,7 +76,7 @@ import { InboxTaskStack } from "#/core/common/sub/inbox_tasks/component/stack";
 import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
 import { withTimePlanView } from "#/core/apps/time_plans/view-mode";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "#/core/infra/component/errors";
+import { GlobalError } from "#/core/infra/component/errors";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import {
   ActionSingle,
@@ -83,18 +85,19 @@ import {
   SectionActions,
 } from "#/core/infra/component/section-actions";
 import { StrataSection } from "#/core/infra/component/strata-section";
-import { TimeEventInDayBlockPropertiesEditor } from "#/core/common/sub/time_events/sub/in_day_block/component/properties-editor";
+import {
+  TimeEventInDayBlockInlineEditor,
+  timeEventInDayBlockLocation,
+} from "#/core/common/sub/time_events/sub/in_day_block/component/inline-editor";
 import { TimeEventInDayBlockStack } from "#/core/common/sub/time_events/sub/in_day_block/component/stack";
 import { timePlanActivityTargetNameForEvent } from "#/core/apps/time_plans/sub/activity/root";
 import { timePlanAllowsInboxTasks } from "#/core/apps/time_plans/root";
 import { TimePlanActivityFeasabilitySelect } from "#/core/apps/time_plans/sub/activity/component/feasability-select";
 import { TimePlanActivitKindSelect } from "#/core/apps/time_plans/sub/activity/component/kind-select";
+import { InlineRowField } from "#/core/infra/component/inline-row";
+import { useInlineRow } from "#/core/infra/component/use-inline-row";
 import { useTimePlanStore } from "#/core/apps/time_plans/store/context";
 import { useTimePlanMutation } from "#/core/apps/time_plans/store/mutation";
-import {
-  UPDATE_TIME_PLAN_ACTIVITY,
-  updateTimePlanActivityArgsFromForm,
-} from "#/core/apps/time_plans/store/mutations/update-activity";
 import {
   ARCHIVE_TIME_PLAN_ACTIVITY,
   REMOVE_TIME_PLAN_ACTIVITY,
@@ -103,12 +106,7 @@ import {
   CREATE_NOTE,
   createdNoteKey,
 } from "#/core/apps/time_plans/store/mutations/create-note";
-import {
-  ARCHIVE_TIME_EVENT,
-  UPDATE_TIME_EVENT,
-  archiveTimeEventArgsFromForm,
-  updateTimeEventArgsFromForm,
-} from "#/core/apps/time_plans/store/mutations/time-event";
+import { ARCHIVE_TIME_EVENT } from "#/core/apps/time_plans/store/mutations/time-event";
 import { UPDATE_INBOX_TASK_STATUS } from "#/core/apps/time_plans/store/mutations/update-inbox-task-status";
 import { useRegen } from "#/core/apps/time_plans/store/regen-offer";
 import type { IntentHandler } from "#/core/infra/component/intent-interceptor";
@@ -140,6 +138,10 @@ const ParamsSchema = z.object({
   id: z.string(),
   activityId: z.string(),
 });
+
+/** Where the rows of the activity itself save, each its one field. */
+const UPDATE_ACTIVITY_ACTION =
+  "/app/workspace/apps/time-plans/mutations/update-activity";
 
 export const handle = {
   displayType: DisplayType.LEAF,
@@ -342,9 +344,26 @@ export default function TimePlanActivity() {
   // edit: it shows up in the plan right away, and going back to the plan
   // doesn't reload it.
   const navigate = useNavigate();
-  const { run: runUpdateActivity } = useTimePlanMutation(
-    UPDATE_TIME_PLAN_ACTIVITY,
-  );
+  // The activity's own rows save as they change (ADR 0029), and the time
+  // plan loads again.
+  const kindRow = useInlineRow({
+    action: UPDATE_ACTIVITY_ACTION,
+    row: "kind",
+    saved: loaderData.timePlanActivity.kind,
+    toFields: (value: TimePlanActivityKind) => ({
+      refId: loaderData.timePlanActivity.ref_id,
+      kind: value,
+    }),
+  });
+  const feasabilityRow = useInlineRow({
+    action: UPDATE_ACTIVITY_ACTION,
+    row: "feasability",
+    saved: loaderData.timePlanActivity.feasability,
+    toFields: (value: TimePlanActivityFeasability) => ({
+      refId: loaderData.timePlanActivity.ref_id,
+      feasability: value,
+    }),
+  });
   // Regen reloads the view. Saving a habit or chore in a way that changes what
   // it generates offers one, since its current tasks keep the old settings.
   const { regen } = useRegen();
@@ -354,7 +373,6 @@ export default function TimePlanActivity() {
   const { run: runRemoveActivity } = useTimePlanMutation(
     REMOVE_TIME_PLAN_ACTIVITY,
   );
-  const { run: runUpdateTimeEvent } = useTimePlanMutation(UPDATE_TIME_EVENT);
   const { run: runArchiveTimeEvent } = useTimePlanMutation(ARCHIVE_TIME_EVENT);
   // Creating a note shows its editor right away; the notes made here are
   // kept until the panel loads them itself.
@@ -404,19 +422,13 @@ export default function TimePlanActivity() {
   const targetHabit = loaderData.targetHabit;
   const targetChore = loaderData.targetChore;
   const activityTarget = loaderData.timePlanActivity.target;
+  const openTimeEventRefId = query.get(TIME_PLAN_ACTIVITY_TIME_EVENT_PARAM);
   const intentHandlers = useMemo(() => {
     const timePlanLocation = withTimePlanView(
       `/app/workspace/apps/time-plans/${id}`,
       timePlanView,
     );
-    const handlers: Record<string, IntentHandler> = {
-      update: (formData) => {
-        runUpdateActivity(
-          updateTimePlanActivityArgsFromForm(activityId as string, formData),
-        );
-        navigate(timePlanLocation);
-      },
-    };
+    const handlers: Record<string, IntentHandler> = {};
     const modifiedTime = () => new Date().toISOString();
     if (targetHabit) {
       handlers["target-habit-gen"] = () => {
@@ -439,21 +451,21 @@ export default function TimePlanActivity() {
       runRemoveActivity({ refId: activityId as string });
       navigate(timePlanLocation);
     };
-    // Saving a time event leaves its editor open, like the redirect did.
-    handlers["update-time-event"] = (formData) => {
-      runUpdateTimeEvent(updateTimeEventArgsFromForm(formData, modifiedTime()));
-    };
-    handlers["remove-time-event"] = (formData) => {
-      runArchiveTimeEvent(
-        archiveTimeEventArgsFromForm(formData, modifiedTime()),
-      );
-      navigate(
-        withTimePlanView(
-          `/app/workspace/apps/time-plans/${id}/${activityId}`,
-          timePlanView,
-        ),
-      );
-    };
+    // Remove Event removes the time event the calendar opened the panel on.
+    if (openTimeEventRefId !== null) {
+      handlers["remove-time-event"] = () => {
+        runArchiveTimeEvent({
+          refId: openTimeEventRefId,
+          modifiedTime: modifiedTime(),
+        });
+        navigate(
+          withTimePlanView(
+            `/app/workspace/apps/time-plans/${id}/${activityId}`,
+            timePlanView,
+          ),
+        );
+      };
+    }
     const noteOwners: Array<[string, NamedEntityTag]> = [
       ["target-big-plan-create-note", NamedEntityTag.BIG_PLAN],
       ["target-todo-task-create-note", NamedEntityTag.TODO_TASK],
@@ -477,10 +489,8 @@ export default function TimePlanActivity() {
     }
     return handlers;
   }, [
-    runUpdateActivity,
     runArchiveActivity,
     runRemoveActivity,
-    runUpdateTimeEvent,
     runArchiveTimeEvent,
     runCreateNote,
     regen,
@@ -491,6 +501,7 @@ export default function TimePlanActivity() {
     timePlanView,
     targetHabit,
     targetChore,
+    openTimeEventRefId,
   ]);
   // Every intent is a local edit or a regen, which report their errors in a
   // snackbar; the panel has no action of its own.
@@ -645,7 +656,7 @@ export default function TimePlanActivity() {
   const sortedActivityTimeEventEntries = sortInboxTaskTimeEventsNaturally(
     activityTimeEventEntries,
   );
-  const calendarTimeEventRefId = query.get(TIME_PLAN_ACTIVITY_TIME_EVENT_PARAM);
+  const calendarTimeEventRefId = openTimeEventRefId;
   const calendarTimeEvent = activityTimeEventBlocks.find(
     (block) => block.ref_id === calendarTimeEventRefId,
   );
@@ -687,20 +698,6 @@ export default function TimePlanActivity() {
         fixed
         id="time-plan-activity-properties"
         title="Properties"
-        actions={
-          <SectionActions
-            id="time-plan-activity-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
       >
         <Stack
           spacing={1.25}
@@ -708,23 +705,31 @@ export default function TimePlanActivity() {
           direction={isBigScreen ? "row" : "column"}
         >
           <FormControl fullWidth>
-            <FormLabel id="kind">Kind</FormLabel>
-            <TimePlanActivitKindSelect
-              name="kind"
-              defaultValue={loaderData.timePlanActivity.kind}
-              inputsEnabled={inputsEnabled}
-            />
-            <FieldError actionResult={actionData} fieldName="/kind" />
+            <InlineRowField id="kind" label="Kind" row={kindRow}>
+              <TimePlanActivitKindSelect
+                labelId="inline-row-kind-label"
+                name="kind"
+                defaultValue={kindRow.value}
+                inputsEnabled={inputsEnabled}
+                onChange={(value) => kindRow.commit(value)}
+              />
+            </InlineRowField>
           </FormControl>
 
           <FormControl fullWidth>
-            <FormLabel id="feasability">Feasability</FormLabel>
-            <TimePlanActivityFeasabilitySelect
-              name="feasability"
-              defaultValue={loaderData.timePlanActivity.feasability}
-              inputsEnabled={inputsEnabled}
-            />
-            <FieldError actionResult={actionData} fieldName="/feasability" />
+            <InlineRowField
+              id="feasability"
+              label="Feasability"
+              row={feasabilityRow}
+            >
+              <TimePlanActivityFeasabilitySelect
+                labelId="inline-row-feasability-label"
+                name="feasability"
+                defaultValue={feasabilityRow.value}
+                inputsEnabled={inputsEnabled}
+                onChange={(value) => feasabilityRow.commit(value)}
+              />
+            </InlineRowField>
           </FormControl>
         </Stack>
       </StrataSection>
@@ -1324,25 +1329,40 @@ export default function TimePlanActivity() {
         )}
 
       {calendarTimeEvent && (
-        <TimeEventInDayBlockPropertiesEditor
-          key={calendarTimeEvent.ref_id}
-          title="Time Event"
-          name={timePlanActivityTargetNameForEvent(
-            loaderData.targetInboxTask,
-            loaderData.targetBigPlan,
-            loaderData.timePlanActivity.ref_id,
-            loaderData.targetTodoTask,
-            loaderData.targetHabit,
-            loaderData.targetChore,
-            loaderData.targetHabitStack,
-            loaderData.targetChoreStack,
-          )}
-          inDayBlock={calendarTimeEvent}
-          timezone={topLevelInfo.user.timezone}
-          inputsEnabled={inputsEnabled && !calendarTimeEvent.archived}
-          topLevelInfo={topLevelInfo}
-          actionData={actionData}
-        />
+        <>
+          {/* Its rows save on the time block's own page (ADR 0029). */}
+          <TimeEventInDayBlockInlineEditor
+            key={calendarTimeEvent.ref_id}
+            action={timeEventInDayBlockLocation(calendarTimeEvent.ref_id)}
+            title="Time Event"
+            name={timePlanActivityTargetNameForEvent(
+              loaderData.targetInboxTask,
+              loaderData.targetBigPlan,
+              loaderData.timePlanActivity.ref_id,
+              loaderData.targetTodoTask,
+              loaderData.targetHabit,
+              loaderData.targetChore,
+              loaderData.targetHabitStack,
+              loaderData.targetChoreStack,
+            )}
+            inDayBlock={calendarTimeEvent}
+            timezone={topLevelInfo.user.timezone}
+            inputsEnabled={inputsEnabled && !calendarTimeEvent.archived}
+            actions={
+              <SectionActions
+                id="time-event-in-day-block-properties"
+                topLevelInfo={topLevelInfo}
+                inputsEnabled={inputsEnabled && !calendarTimeEvent.archived}
+                actions={[
+                  ActionSingle({
+                    text: "Remove Event",
+                    value: "remove-time-event",
+                  }),
+                ]}
+              />
+            }
+          />
+        </>
       )}
 
       {isWorkspaceFeatureAvailable(

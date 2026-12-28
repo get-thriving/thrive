@@ -120,7 +120,7 @@ from jupiter_webapi_client.models.workspace_feature import WorkspaceFeature
 from jupiter_webapi_client.models.workspace_set_feature_args import (
     WorkspaceSetFeatureArgs,
 )
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 from itests.helpers import (
     click_entity_archive,
@@ -402,16 +402,23 @@ def test_webui_calendar_marks_task_events_with_their_status(
 
 def test_webui_calendar_shows_additional_timezones(page: Page) -> None:
     def set_additional_timezones(timezones: list[str]) -> None:
+        # Each change saves at once: there is no Save.
         page.goto("/app/workspace/calendar/settings")
         while page.locator('[data-testid="CancelIcon"]').count() > 0:
-            page.locator('[data-testid="CancelIcon"]').first.click()
+            edit_inline_row_and_wait_for_save(
+                page,
+                "timezones",
+                lambda row: row.locator('[data-testid="CancelIcon"]').first.click(),
+            )
         for timezone in timezones:
-            page.locator("#additionalTimezones").click()
-            page.locator("#additionalTimezones").press_sequentially(timezone)
-            page.locator("li[role='option']", has_text=timezone).first.click()
+
+            def pick(row: Locator, timezone: str = timezone) -> None:
+                row.locator("#additionalTimezones").click()
+                row.locator("#additionalTimezones").press_sequentially(timezone)
+                page.locator("li[role='option']", has_text=timezone).first.click()
+
+            edit_inline_row_and_wait_for_save(page, "timezones", pick)
         page.keyboard.press("Escape")
-        page.get_by_role("button", name="Save").click()
-        page.wait_for_url(re.compile(r"/app/workspace/calendar/settings"))
 
     try:
         set_additional_timezones(["Asia/Tokyo"])

@@ -332,10 +332,6 @@ const AT_NINE = anInDayBlock({
 const MUTATIONS = "/app/workspace/apps/time-plans/mutations";
 const STATUS_ACTION = "/app/workspace/core/inbox-tasks/update-status-and-eisen";
 
-async function save(index: number): Promise<HTMLElement> {
-  return (await screen.findAllByRole("button", { name: "Save" }))[index];
-}
-
 function answerWith(body: unknown = { theType: "no-error-no-data" }) {
   const run = vi.fn(
     async () => new Response(JSON.stringify(body), { status: 200 }),
@@ -380,14 +376,18 @@ describe("the time plan activity panel's page", () => {
     },
   );
 
-  it("saves the activity, and goes back to the plan", async () => {
-    const run = answerWith();
-    const { user } = showPanel("inboxTask");
+  it("edits the activity's kind and feasability in place, with no Save", async () => {
+    showPanel("inboxTask");
 
-    await user.click(await save(0));
-
-    expect(await screen.findByText("The plan")).toBeTruthy();
-    expect(posts(run)).toEqual([`${MUTATIONS}/update-activity`]);
+    await screen.findByText("Kind");
+    expect(document.querySelector("[data-inline-row='kind']")).not.toBeNull();
+    expect(
+      document.querySelector("[data-inline-row='feasability']"),
+    ).not.toBeNull();
+    expect(
+      document.getElementById("time-plan-activity-kind-finish"),
+    ).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
   it.each([
@@ -403,15 +403,14 @@ describe("the time plan activity panel's page", () => {
     async (kind, link) => {
       const { user } = showPanel(kind);
 
-      // Its rows save on that page (ADR 0029): the only Save is the
-      // activity's.
+      // Its rows save on that page (ADR 0029): there is no Save.
       await screen.findByText("Kind");
       await waitFor(() =>
         expect(
           document.querySelectorAll("[data-inline-row]").length,
         ).toBeGreaterThan(0),
       );
-      expect(screen.getAllByRole("button", { name: "Save" })).toHaveLength(1);
+      expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
       await user.click(screen.getByRole("button", { name: "Menu" }));
       expect(
         await screen.findByRole("menuitem", {
@@ -524,7 +523,10 @@ describe("the time plan activity panel's page", () => {
   it("can't change an archived activity", async () => {
     showPanel("inboxTask", { activity: { archived: true } });
 
-    expect(await save(0)).toBeDisabled();
+    await screen.findByText("Kind");
+    expect(
+      document.getElementById("time-plan-activity-kind-finish"),
+    ).toBeDisabled();
   });
 
   it("can't change the activity of a plan only shared to read", async () => {
@@ -534,14 +536,30 @@ describe("the time plan activity panel's page", () => {
       },
     });
 
-    expect(await save(0)).toBeDisabled();
+    await screen.findByText("Kind");
+    expect(
+      document.getElementById("time-plan-activity-kind-finish"),
+    ).toBeDisabled();
   });
 
-  it.each([
-    ["Save", "update-time-event"],
-    ["Remove Event", "archive-time-event"],
-  ])(
-    "edits the time event the calendar opened it on, with %s",
+  it("edits the time event the calendar opened it on in place", async () => {
+    showPanel("inboxTask", {
+      loaded: { activityTimeEventBlocks: [AT_NINE] },
+      query: "?timeEventRefId=60",
+    });
+
+    expect(await screen.findByText("Time Event")).toBeTruthy();
+    // Its rows save on the time block's own page (ADR 0029).
+    for (const row of ["start", "duration", "buffers"]) {
+      expect(
+        document.querySelector(`[data-inline-row='${row}']`),
+      ).not.toBeNull();
+    }
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it.each([["Remove Event", "archive-time-event"]])(
+    "removes the time event the calendar opened it on, with %s",
     async (button, action) => {
       const run = answerWith();
       showPanel("inboxTask", {

@@ -18,7 +18,6 @@ import {
   HABIT,
 } from "@jupiter/core/common/sub/inbox_tasks/parent-link-namespace";
 import { timePlanActivityTargetNameForEvent } from "@jupiter/core/apps/time_plans/sub/activity/root";
-import { Box, FormControl, InputLabel, OutlinedInput } from "@mui/material";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -30,14 +29,13 @@ import {
   useNavigation,
   useSearchParams,
 } from "react-router";
-import { useContext, useEffect, useState } from "react";
+import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 import {
   isTimeEventInDayBlockEditable,
   parseTimeEventBufferMins,
   timeEventInDayBlockOwnerTheType,
-  timeEventInDayBlockParamsToTimezone,
   timeEventInDayBlockParamsToUtc,
 } from "@jupiter/core/common/sub/time_events/time-event";
 import { BigPlanInlineEditor } from "@jupiter/core/apps/big_plans/component/inline-editor";
@@ -52,16 +50,13 @@ import { InboxTaskStack } from "@jupiter/core/common/sub/inbox_tasks/component/s
 import { TodoTaskInlineEditor } from "@jupiter/core/apps/todo/components/inline-editor";
 import { calendarLeafReturnLocation } from "@jupiter/core/apps/calendar/component/calendar-navigation";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
+import { GlobalError } from "@jupiter/core/infra/component/errors";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
-import {
-  ActionMultipleSpread,
-  ActionSingle,
-  SectionActions,
-} from "@jupiter/core/infra/component/section-actions";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
-import { TimeEventBuffersEditor } from "@jupiter/core/common/sub/time_events/component/buffers-editor";
-import { TimeEventParamsSource } from "@jupiter/core/common/sub/time_events/component/params-source";
+import {
+  TimeEventInDayBlockInlineEditor,
+  timeEventInDayBlockLocation,
+} from "@jupiter/core/common/sub/time_events/sub/in_day_block/component/inline-editor";
 import { TimeEventSourceLink } from "@jupiter/core/common/sub/time_events/component/source-link";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
@@ -72,23 +67,32 @@ import {
 import { basicShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
 import { strataEntityLabel } from "@jupiter/core/infra/strata/strata-entity-label";
-import { DurationMinsSelect } from "@jupiter/core/common/component/duration-mins-select";
 
 const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+const RowFormSchema = z.discriminatedUnion("row", [
   z.object({
-    intent: z.literal("update"),
+    row: z.literal("start"),
     userTimezone: z.string(),
     startDate: z.string(),
-    startTimeInDay: z.string().optional(),
+    startTimeInDay: z.string(),
+  }),
+  z.object({
+    row: z.literal("duration"),
     durationMins: z.string().transform((v) => parseInt(v, 10)),
+  }),
+  z.object({
+    row: z.literal("buffers"),
     bufferBeforeMins: z.string().optional(),
     bufferAfterMins: z.string().optional(),
   }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("archive"),
   }),
@@ -290,41 +294,54 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, url, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again. The activity view of a time
+  // plan posts its rows here too.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      const start =
+        row.row === "start"
+          ? timeEventInDayBlockParamsToUtc(row, row.userTimezone)
+          : null;
+      await apiClient.timeEvents.timeEventInDayBlockUpdate({
+        ref_id: id,
+        start_date: start
+          ? { should_change: true, value: start.startDate }
+          : { should_change: false },
+        start_time_in_day: start
+          ? { should_change: true, value: start.startTimeInDay ?? "" }
+          : { should_change: false },
+        duration_mins:
+          row.row === "duration"
+            ? { should_change: true, value: row.durationMins }
+            : { should_change: false },
+        buffer_before_mins:
+          row.row === "buffers"
+            ? {
+                should_change: true,
+                value: parseTimeEventBufferMins(row.bufferBeforeMins),
+              }
+            : { should_change: false },
+        buffer_after_mins:
+          row.row === "buffers"
+            ? {
+                should_change: true,
+                value: parseTimeEventBufferMins(row.bufferAfterMins),
+              }
+            : { should_change: false },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update": {
-        const { startDate, startTimeInDay } = timeEventInDayBlockParamsToUtc(
-          form,
-          form.userTimezone,
-        );
-        await apiClient.timeEvents.timeEventInDayBlockUpdate({
-          ref_id: id,
-          start_date: {
-            should_change: true,
-            value: startDate,
-          },
-          start_time_in_day: {
-            should_change: true,
-            value: startTimeInDay ?? "",
-          },
-          duration_mins: {
-            should_change: true,
-            value: form.durationMins,
-          },
-          buffer_before_mins: {
-            should_change: true,
-            value: parseTimeEventBufferMins(form.bufferBeforeMins),
-          },
-          buffer_after_mins: {
-            should_change: true,
-            value: parseTimeEventBufferMins(form.bufferAfterMins),
-          },
-        });
-        return redirect(calendarLeafReturnLocation(url.searchParams));
-      }
-
       case "archive": {
         await apiClient.timeEvents.timeEventInDayBlockArchive({
           ref_id: id,
@@ -414,60 +431,17 @@ export default function TimeEventInDayBlockViewOne() {
       throw new Error("Unknown time event in day owner type");
   }
 
-  const blockParamsInTz = timeEventInDayBlockParamsToTimezone(
-    {
-      startDate: loaderData.inDayBlock.start_date,
-      startTimeInDay: loaderData.inDayBlock.start_time_in_day,
-    },
-    topLevelInfo.user.timezone,
-  );
-  const [startDate, setStartDate] = useState(blockParamsInTz.startDate);
-  const [startTimeInDay, setStartTimeInDay] = useState(
-    blockParamsInTz.startTimeInDay!,
-  );
-  const [durationMins, setDurationMins] = useState(
-    loaderData.inDayBlock.duration_mins,
-  );
-  const [bufferBeforeMins, setBufferBeforeMins] = useState<number | null>(
-    loaderData.inDayBlock.buffer_before_mins ?? null,
-  );
-  const [bufferAfterMins, setBufferAfterMins] = useState<number | null>(
-    loaderData.inDayBlock.buffer_after_mins ?? null,
-  );
-  useEffect(() => {
-    const blockParamsInTz = timeEventInDayBlockParamsToTimezone(
-      {
-        startDate: loaderData.inDayBlock.start_date,
-        startTimeInDay: loaderData.inDayBlock.start_time_in_day,
-      },
-      topLevelInfo.user.timezone,
-    );
-    setStartDate(blockParamsInTz.startDate);
-    setStartTimeInDay(blockParamsInTz.startTimeInDay!);
-    setDurationMins(loaderData.inDayBlock.duration_mins);
-    setBufferBeforeMins(loaderData.inDayBlock.buffer_before_mins ?? null);
-    setBufferAfterMins(loaderData.inDayBlock.buffer_after_mins ?? null);
-  }, [loaderData.inDayBlock, topLevelInfo.user.timezone]);
-
-  // The slot the calendar was opened on wins over the block's own times,
-  // once the block's have been put in place.
-  const [debounceForeign, setDebounceForeign] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounceForeign(true), 100);
-    return () => clearTimeout(timer);
-  }, []);
-  useEffect(() => {
-    if (!debounceForeign) {
-      return;
-    }
-    if (query.get("sourceStartDate") && query.get("sourceStartTimeInDay")) {
-      setStartDate(query.get("sourceStartDate")!);
-      setStartTimeInDay(query.get("sourceStartTimeInDay")!);
-    }
-    if (query.get("sourceDurationMins")) {
-      setDurationMins(parseInt(query.get("sourceDurationMins")!, 10));
-    }
-  }, [query, debounceForeign]);
+  // The calendar moves the block, or stretches it, through the query.
+  const slotStartDate = query.get("sourceStartDate");
+  const slotStartTimeInDay = query.get("sourceStartTimeInDay");
+  const slotDurationMins = query.get("sourceDurationMins");
+  const calendarStart =
+    slotStartDate && slotStartTimeInDay
+      ? { startDate: slotStartDate, startTimeInDay: slotStartTimeInDay }
+      : null;
+  const calendarDurationMins = slotDurationMins
+    ? parseInt(slotDurationMins, 10)
+    : null;
 
   return (
     <EntityPanel
@@ -480,125 +454,20 @@ export default function TimeEventInDayBlockViewOne() {
       entityArchived={loaderData.inDayBlock.archived}
       returnLocation={calendarLeafReturnLocation(query)}
     >
-      <TimeEventParamsSource
-        startDate={startDate}
-        startTimeInDay={startTimeInDay}
-        durationMins={durationMins}
-      />
       <GlobalError actionResult={actionData} />
-      <SectionCard
-        id="time-event-in-day-block-properties"
+      <TimeEventInDayBlockInlineEditor
+        action={timeEventInDayBlockLocation(loaderData.inDayBlock.ref_id)}
         title="Properties"
-        actions={
-          <SectionActions
-            id="time-event-in-day-block-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled && corePropertyEditable}
-            actions={[
-              ActionMultipleSpread({
-                actions: [
-                  ActionSingle({
-                    text: "Save",
-                    value: "update",
-                    highlight: true,
-                  }),
-                ],
-              }),
-            ]}
-          />
-        }
-      >
-        <Box sx={{ display: "flex", flexDirection: "row", gap: "0.25rem" }}>
-          <input
-            type="hidden"
-            name="userTimezone"
-            value={topLevelInfo.user.timezone}
-          />
-          <FormControl fullWidth>
-            <InputLabel htmlFor="name-input" id="name">
-              Name
-            </InputLabel>
-            <OutlinedInput
-              id="name-input"
-              label="Name"
-              name="name"
-              readOnly={true}
-              defaultValue={name}
-            />
-            <FieldError actionResult={actionData} fieldName="/name" />
-          </FormControl>
-
+        name={name}
+        nameAdornment={
           <TimeEventSourceLink timeEvent={loaderData.inDayBlock} />
-        </Box>
-
-        <FormControl fullWidth>
-          <InputLabel
-            htmlFor="startDate-input"
-            id="startDate"
-            shrink
-            margin="dense"
-          >
-            Start Date
-          </InputLabel>
-          <OutlinedInput
-            id="startDate-input"
-            type="date"
-            notched
-            label="Start Date"
-            name="startDate"
-            readOnly={!(inputsEnabled && corePropertyEditable)}
-            disabled={!(inputsEnabled && corePropertyEditable)}
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-          />
-
-          <FieldError actionResult={actionData} fieldName="/start_date" />
-        </FormControl>
-
-        <FormControl fullWidth>
-          <InputLabel
-            htmlFor="startTimeInDay-input"
-            id="startTimeInDay"
-            shrink
-            margin="dense"
-          >
-            Start Time
-          </InputLabel>
-          <OutlinedInput
-            id="startTimeInDay-input"
-            type="time"
-            label="Start Time"
-            name="startTimeInDay"
-            readOnly={!(inputsEnabled && corePropertyEditable)}
-            disabled={!(inputsEnabled && corePropertyEditable)}
-            value={startTimeInDay}
-            onChange={(e) => setStartTimeInDay(e.target.value)}
-          />
-
-          <FieldError
-            actionResult={actionData}
-            fieldName="/start_time_in_day"
-          />
-        </FormControl>
-
-        <DurationMinsSelect
-          name="durationMins"
-          inputsEnabled={inputsEnabled && corePropertyEditable}
-          value={durationMins}
-          onChange={(mins) => setDurationMins(mins ?? 0)}
-          actionData={actionData}
-          fieldName="/duration_mins"
-        />
-
-        <TimeEventBuffersEditor
-          inputsEnabled={inputsEnabled && corePropertyEditable}
-          bufferBeforeMins={bufferBeforeMins}
-          bufferAfterMins={bufferAfterMins}
-          onBufferBeforeMinsChange={setBufferBeforeMins}
-          onBufferAfterMinsChange={setBufferAfterMins}
-          actionResult={actionData}
-        />
-      </SectionCard>
+        }
+        inDayBlock={loaderData.inDayBlock}
+        timezone={topLevelInfo.user.timezone}
+        inputsEnabled={inputsEnabled && corePropertyEditable}
+        calendarStart={calendarStart}
+        calendarDurationMins={calendarDurationMins}
+      />
 
       {loaderData.bigPlan && loaderData.bigPlanInfo && (
         // Its rows save on the big plan's own page (ADR 0029).

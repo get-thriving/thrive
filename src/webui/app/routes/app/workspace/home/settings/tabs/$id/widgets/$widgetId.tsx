@@ -1,54 +1,27 @@
-import type { BigPlan, Habit } from "@jupiter/webapi-client";
-import {
-  KeyBigPlansProgressHomeWidgetProperties,
-  KeyHabitsStreaksHomeWidgetProperties,
-  NamedEntityTag,
-  WidgetDimension,
-  WidgetType,
-  WorkspaceFeature,
-} from "@jupiter/webapi-client";
+import type { BigPlan, EntityId, Habit } from "@jupiter/webapi-client";
+import { KeyBigPlansProgressHomeWidgetProperties, KeyHabitsStreaksHomeWidgetProperties, NamedEntityTag, WidgetDimension, WidgetType, WorkspaceFeature } from "@jupiter/webapi-client";
 import { FormControl, InputLabel, Stack, Typography } from "@mui/material";
-import type {
-  ActionFunctionArgs,
-  LoaderFunctionArgs,
-  ShouldRevalidateFunction,
-} from "react-router";
-import {
-  redirect,
-  useActionData,
-  useNavigation,
-  useParams,
-  useSearchParams,
-} from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs, ShouldRevalidateFunction } from "react-router";
+import { redirect, useActionData, useNavigation, useParams, useSearchParams } from "react-router";
 import { useContext, useEffect } from "react";
 import { z } from "zod";
 import { parseForm, parseParams, parseQuery } from "zodix";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
+import { GlobalError } from "@jupiter/core/infra/component/errors";
 import { noErrorNoData } from "@jupiter/core/infra/action-result";
 import { InlineRowField } from "@jupiter/core/infra/component/inline-row";
 import { useInlineRow } from "@jupiter/core/infra/component/use-inline-row";
 import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
-import {
-  ActionSingle,
-  SectionActions,
-} from "@jupiter/core/infra/component/section-actions";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { WidgetTypeSelector } from "@jupiter/core/home/component/widget-type-selector";
 import { WidgetDimensionSelector } from "@jupiter/core/home/component/widget-dimension-selector";
-import { WidgetPropertiesEditor } from "@jupiter/core/home/component/widget-properties-editor";
+import { WidgetPropertiesEditor, widgetPropertiesFields, widgetPropertiesRefIds } from "@jupiter/core/home/component/widget-properties-editor";
 import { RowAndColSelector } from "@jupiter/core/home/component/row-and-col-selector";
-import {
-  widgetPropertiesFromForm,
-  widgetTypeHasProperties,
-} from "@jupiter/core/home/sub/widget/root";
+import { widgetPropertiesFromForm, widgetTypeHasProperties } from "@jupiter/core/home/sub/widget/root";
 import { isWorkspaceFeatureAvailable } from "@jupiter/core/workspaces/root";
-import {
-  handleActionApiError,
-  handleLoaderApiError,
-} from "@jupiter/core/infra/errors.server";
+import { handleActionApiError, handleLoaderApiError } from "@jupiter/core/infra/errors.server";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
@@ -64,30 +37,30 @@ const QuerySchema = z.object({
   col: z.coerce.number().optional(),
 });
 
-// The one row of the inline editor (ADR 0029): where the widget is and how
-// big, which the WebAPI moves and resizes in one go.
-const RowFormSchema = z.object({
-  row: z.literal("geometry"),
-  widgetRow: z.coerce.number(),
-  widgetCol: z.coerce.number(),
-  widgetDimension: z.nativeEnum(WidgetDimension),
-});
-
-// The properties keep their Update: their editors keep their choice to
-// themselves, for a form to send.
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// The rows of the inline editor (ADR 0029): where the widget is and how big,
+// which the WebAPI moves and resizes in one go, and what it lists.
+const RowFormSchema = z.discriminatedUnion("row", [
   z.object({
-    intent: z.literal("update-properties"),
+    row: z.literal("geometry"),
+    widgetRow: z.coerce.number(),
+    widgetCol: z.coerce.number(),
+    widgetDimension: z.nativeEnum(WidgetDimension),
+  }),
+  z.object({
+    row: z.literal("properties"),
     propertiesKind: z.union([
       z.literal(KeyHabitsStreaksHomeWidgetProperties.kind.KEY_HABITS_STREAKS),
       z.literal(
         KeyBigPlansProgressHomeWidgetProperties.kind.KEY_BIG_PLANS_PROGRESS,
       ),
     ]),
-    // Each editor submits its own field, so only one of these is ever there.
+    // Each kind sends its own field, so only one of these is ever there.
     habitRefIds: z.string().optional(),
     bigPlanRefIds: z.string().optional(),
   }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("archive"),
   }),
@@ -198,12 +171,19 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (intent === "row") {
     try {
       const row = await parseForm(request, RowFormSchema);
-      await apiClient.home.homeWidgetMoveAndResize({
-        ref_id: widgetId,
-        row: row.widgetRow,
-        col: row.widgetCol,
-        dimension: row.widgetDimension,
-      });
+      if (row.row === "geometry") {
+        await apiClient.home.homeWidgetMoveAndResize({
+          ref_id: widgetId,
+          row: row.widgetRow,
+          col: row.widgetCol,
+          dimension: row.widgetDimension,
+        });
+      } else {
+        await apiClient.home.homeWidgetUpdateProperties({
+          ref_id: widgetId,
+          properties: widgetPropertiesFromForm(row),
+        });
+      }
       return noErrorNoData();
     } catch (error) {
       return handleActionApiError(error);
@@ -214,15 +194,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   try {
     switch (form.intent) {
-      case "update-properties": {
-        await apiClient.home.homeWidgetUpdateProperties({
-          ref_id: widgetId,
-          properties: widgetPropertiesFromForm(form),
-        });
-
-        return redirect(`/app/workspace/home/settings/tabs/${id}`);
-      }
-
       case "archive":
         await apiClient.home.homeWidgetArchive({
           ref_id: widgetId,
@@ -254,8 +225,19 @@ export default function Widget() {
   const [searchParams] = useSearchParams();
   const query = parseQuery(searchParams, QuerySchema);
 
+  const widgetAction = `/app/workspace/home/settings/tabs/${id}/widgets/${loaderData.widget.ref_id}`;
+  const properties = useInlineRow({
+    action: widgetAction,
+    row: "properties",
+    saved: widgetPropertiesRefIds(
+      loaderData.widget.the_type,
+      loaderData.widget.properties,
+    ),
+    toFields: (refIds: Array<EntityId>) =>
+      widgetPropertiesFields(loaderData.widget.the_type, refIds),
+  });
   const geometry = useInlineRow({
-    action: `/app/workspace/home/settings/tabs/${id}/widgets/${loaderData.widget.ref_id}`,
+    action: widgetAction,
     row: "geometry",
     saved: {
       row: loaderData.widget.geometry.row,
@@ -348,41 +330,27 @@ export default function Widget() {
       </SectionCard>
 
       {widgetTypeHasProperties(loaderData.widget.the_type) && (
-        <SectionCard
-          title="Widget Properties"
-          actions={
-            <SectionActions
-              id="widget-properties-actions"
-              topLevelInfo={topLevelInfo}
-              inputsEnabled={inputsEnabled}
-              actions={[
-                ActionSingle({
-                  id: "widget-update-properties",
-                  text: "Update",
-                  value: "update-properties",
-                  disabled:
-                    !inputsEnabled ||
-                    loaderData.propertiesUnavailableMessage !== null,
-                  highlight: false,
-                }),
-              ]}
-            />
-          }
-        >
+        <SectionCard title="Widget Properties">
           {loaderData.propertiesUnavailableMessage === null ? (
-            <WidgetPropertiesEditor
-              widgetType={loaderData.widget.the_type}
-              properties={loaderData.widget.properties}
-              allHabits={loaderData.allHabits}
-              allBigPlans={loaderData.allBigPlans}
-              inputsEnabled={inputsEnabled}
-            />
+            <InlineRowField
+              id="properties"
+              label="What it shows"
+              row={properties}
+            >
+              <WidgetPropertiesEditor
+                widgetType={loaderData.widget.the_type}
+                properties={loaderData.widget.properties}
+                allHabits={loaderData.allHabits}
+                allBigPlans={loaderData.allBigPlans}
+                inputsEnabled={inputsEnabled}
+                onChange={(refIds) => properties.commit(refIds)}
+              />
+            </InlineRowField>
           ) : (
             <Typography color="text.secondary">
               {loaderData.propertiesUnavailableMessage}
             </Typography>
           )}
-          <FieldError actionResult={actionData} fieldName="/properties" />
         </SectionCard>
       )}
     </EntityPanel>

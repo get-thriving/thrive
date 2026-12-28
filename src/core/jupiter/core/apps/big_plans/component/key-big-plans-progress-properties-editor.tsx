@@ -12,6 +12,8 @@ interface KeyBigPlansProgressPropertiesEditorProps {
   allBigPlans: BigPlan[];
   defaultValue: EntityId[];
   inputsEnabled: boolean;
+  /** Called with the whole list each time it changes, to save it. */
+  onChange?: (refIds: EntityId[]) => void;
 }
 
 export function KeyBigPlansProgressPropertiesEditor(
@@ -24,8 +26,8 @@ export function KeyBigPlansProgressPropertiesEditor(
   );
 
   // Big plans that were archived, or are no longer shared with the user, cannot
-  // be shown. They are left out of the list from the start, so saving drops
-  // them for good.
+  // be shown. They are left out of the list from the start, so saving the
+  // list drops them for good.
   const [initialBigPlanRefIds] = useState(() =>
     props.defaultValue.filter((refId) => bigPlansByRefId.has(refId)),
   );
@@ -34,6 +36,10 @@ export function KeyBigPlansProgressPropertiesEditor(
 
   const [bigPlanRefIds, setBigPlanRefIds] =
     useState<EntityId[]>(initialBigPlanRefIds);
+  function change(refIds: EntityId[]) {
+    setBigPlanRefIds(refIds);
+    props.onChange?.(refIds);
+  }
 
   return (
     <Stack spacing={2}>
@@ -42,7 +48,7 @@ export function KeyBigPlansProgressPropertiesEditor(
         label="Big plans to include"
         allBigPlans={props.allBigPlans}
         value={bigPlanRefIds}
-        onChange={setBigPlanRefIds}
+        onChange={change}
         inputsEnabled={props.inputsEnabled}
         disabled={!props.inputsEnabled}
       />
@@ -52,7 +58,7 @@ export function KeyBigPlansProgressPropertiesEditor(
           {unavailableCount === 1
             ? "A big plan this widget included is archived or no longer available to you, so it is not listed."
             : `${unavailableCount} big plans this widget included are archived or no longer available to you, so they are not listed.`}{" "}
-          Update the widget to remove them.
+          Changing the list removes them for good.
         </Alert>
       )}
 
@@ -63,9 +69,7 @@ export function KeyBigPlansProgressPropertiesEditor(
           refId,
           name: String(bigPlansByRefId.get(refId)!.name),
         }))}
-        onRemove={(refId) =>
-          setBigPlanRefIds(bigPlanRefIds.filter((id) => id !== refId))
-        }
+        onRemove={(refId) => change(bigPlanRefIds.filter((id) => id !== refId))}
         inputsEnabled={props.inputsEnabled}
         emptyMessage="No big plans chosen yet. The widget will stay empty until you add some."
       />

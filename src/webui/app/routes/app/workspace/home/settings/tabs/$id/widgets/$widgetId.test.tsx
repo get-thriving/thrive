@@ -164,7 +164,8 @@ describe("a widget of a home tab", () => {
       path: PATH,
       params: PARAMS,
       form: {
-        intent: "update-properties",
+        intent: "row",
+        row: "properties",
         propertiesKind: "key-habits-streaks",
         habitRefIds: "h1, h2,h1",
       },
@@ -173,7 +174,7 @@ describe("a widget of a home tab", () => {
         ref_id: "w",
         properties: { kind: "key-habits-streaks", habit_ref_ids: ["h1", "h2"] },
       },
-      to: "/app/workspace/home/settings/tabs/t",
+      to: null,
     });
   });
 
@@ -182,7 +183,8 @@ describe("a widget of a home tab", () => {
       path: PATH,
       params: PARAMS,
       form: {
-        intent: "update-properties",
+        intent: "row",
+        row: "properties",
         propertiesKind: "key-big-plans-progress",
         bigPlanRefIds: "b1",
       },
@@ -194,7 +196,7 @@ describe("a widget of a home tab", () => {
           big_plan_ref_ids: ["b1"],
         },
       },
-      to: "/app/workspace/home/settings/tabs/t",
+      to: null,
     });
   });
 
@@ -296,17 +298,18 @@ describe("a widget of a home tab, shown", () => {
     expect(
       await screen.findByRole("button", { name: "Remove Run" }),
     ).toBeTruthy();
-    const updates = screen.getAllByRole("button", { name: "Update" });
-    expect(updates).toHaveLength(1);
-    await user.click(updates[0]);
+    expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
+    // Taking a habit off saves the list at once.
+    await user.click(screen.getByRole("button", { name: "Remove Run" }));
 
     await expect
       .poll(() => posts.last())
-      .toMatchObject({
-        intent: "update-properties",
+      .toEqual({
+        intent: "row",
+        row: "properties",
         propertiesKind:
           KeyHabitsStreaksHomeWidgetProperties.kind.KEY_HABITS_STREAKS,
-        habitRefIds: "5",
+        habitRefIds: "",
       });
   });
 
@@ -318,7 +321,7 @@ describe("a widget of a home tab, shown", () => {
     expect(
       await screen.findByText("The habits feature is not enabled"),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Update" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
   });
 
   itExplainsLoadErrors(page, {

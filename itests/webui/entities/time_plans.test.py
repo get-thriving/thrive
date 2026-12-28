@@ -1093,17 +1093,25 @@ def test_webui_time_plan_update(page: Page, create_time_plan) -> None:
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}")
     page.wait_for_selector("#branch-panel")
 
-    page.locator('input[name="rightNow"]').fill("2024-06-19")
-    page.get_by_label("Period").click()
-    page.get_by_role("option", name="Daily").click()
-    page.locator("#time-plan-change-time-config").click()
+    edit_inline_row_and_wait_for_save(
+        page,
+        "right-now",
+        lambda row: row.locator('input[name="rightNow"]').fill("2024-06-19"),
+    )
+    edit_inline_row_and_wait_for_save(
+        page,
+        "period",
+        lambda row: (
+            row.get_by_label("Period").click(),
+            page.get_by_role("option", name="Weekly").click(),
+        ),
+    )
 
-    page.wait_for_url(re.compile(r"/app/workspace/apps/time-plans/\d+"))
-
+    page.reload()
     page.wait_for_selector("#branch-panel")
     expect(page.locator('input[name="rightNow"]')).to_have_value("2024-06-19")
     # Check the Select has the correct value
-    expect(page.locator('input[name="period"]')).to_have_value("daily")
+    expect(page.locator('input[name="period"]')).to_have_value("weekly")
 
 
 def test_webui_time_plan_change_note(page: Page, create_time_plan) -> None:
@@ -1144,7 +1152,7 @@ def test_webui_time_plan_archive(page: Page, create_time_plan) -> None:
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}")
     page.wait_for_selector("#branch-panel")
 
-    expect(page.locator("#time-plan-change-time-config")).to_be_disabled()
+    expect(page.locator('input[name="rightNow"]')).to_be_disabled()
 
     entity_id = page.url.split("/")[-1]
     expect(page.locator(f"#time-plan-{entity_id}")).to_have_count(0)
@@ -2666,15 +2674,16 @@ def test_webui_time_plan_activity_update(
         f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{inbox_task_activity.ref_id}"
     )
 
-    wait_for_hydration(page)
-    page.locator("#time-plan-activity-kind-make-progress").click()
-    page.locator("#time-plan-activity-feasability-stretch").click()
-    page.locator("#time-plan-activity-properties").locator(
-        "button", has_text="Save"
-    ).click()
-
-    page.wait_for_url(
-        re.compile(rf"/app/workspace/apps/time-plans/{time_plan.ref_id}$")
+    # Each saves as it is picked: there is no Save.
+    edit_inline_row_and_wait_for_save(
+        page,
+        "kind",
+        lambda row: row.locator("#time-plan-activity-kind-make-progress").click(),
+    )
+    edit_inline_row_and_wait_for_save(
+        page,
+        "feasability",
+        lambda row: row.locator("#time-plan-activity-feasability-stretch").click(),
     )
 
     page.goto(
@@ -3294,14 +3303,12 @@ def test_webui_time_plan_activity_time_event_update(
     )
 
     page.goto(time_event_url)
-    fill_after_hydration(page.locator('input[name="durationMins"]'), "45")
-    with page.expect_response(
-        lambda response: "mutations/update-time-event" in response.url
-    ) as response_info:
-        page.locator('button[value="update-time-event"]').click()
-
-    body = response_info.value.json()
-    assert body["data"]["updated_time_event_in_day_block"]["duration_mins"] == 45
+    # It saves on the time block's own page, and the editor stays open.
+    edit_inline_row_and_wait_for_save(
+        page,
+        "duration",
+        lambda row: row.locator('input[name="durationMins"]').fill("45"),
+    )
     expect(page.locator('input[name="durationMins"]')).to_be_visible()
 
     page.goto(time_event_url)
@@ -3342,7 +3349,7 @@ def test_webui_time_plan_activity_time_event_remove(
             rf"/app/workspace/apps/time-plans/{time_plan.ref_id}/{inbox_task_activity.ref_id}$"
         )
     )
-    expect(page.locator('button[value="update-time-event"]')).to_have_count(0)
+    expect(page.locator('input[name="durationMins"]')).to_have_count(0)
 
 
 def test_webui_time_plan_activity_big_plan_create_note(
@@ -4235,7 +4242,6 @@ def test_webui_time_plan_acl_reader_can_read_but_not_update_or_archive(
     page.wait_for_selector("#branch-panel")
 
     expect(page.locator('input[name="rightNow"]')).to_be_disabled()
-    expect(page.locator("#time-plan-change-time-config")).to_be_disabled()
     expect_entity_archive_disabled(page, "branch")
 
 
@@ -4254,10 +4260,13 @@ def test_webui_time_plan_acl_writer_can_read_and_update(
     page.wait_for_selector("#branch-panel")
     expect(page.locator('input[name="rightNow"]')).to_have_value("2025-01-20")
 
-    page.locator('input[name="rightNow"]').fill("2025-01-27")
-    page.locator("#time-plan-change-time-config").click()
+    edit_inline_row_and_wait_for_save(
+        page,
+        "right-now",
+        lambda row: row.locator('input[name="rightNow"]').fill("2025-01-27"),
+    )
 
-    page.wait_for_url(re.compile(r"/app/workspace/apps/time-plans/\d+"))
+    page.reload()
     page.wait_for_selector("#branch-panel")
     expect(page.locator('input[name="rightNow"]')).to_have_value("2025-01-27")
 
@@ -4284,7 +4293,7 @@ def test_webui_time_plan_acl_writer_can_read_and_archive(
     page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}")
     page.wait_for_selector("#branch-panel")
 
-    expect(page.locator("#time-plan-change-time-config")).to_be_disabled()
+    expect(page.locator('input[name="rightNow"]')).to_be_disabled()
 
 
 def test_webui_time_plan_acl_z_denied_without_grant(

@@ -11,7 +11,6 @@ import {
 } from "#/core/apps/life_plan/testing/life-plan";
 import { TimePlanEditor } from "#/core/apps/time_plans/component/editor";
 import { PLAN } from "#/core/apps/time_plans/testing/plan-world";
-import { aFieldError } from "#/core/infra/action-result";
 import { renderWithProviders } from "#/core/testing/render";
 import { makeTopLevelInfo } from "#/core/testing/top-level-info";
 import { aWorkspace } from "#/core/workspaces/testing/workspace";
@@ -55,16 +54,21 @@ function show(overrides: Partial<Props> = {}, closed: WorkspaceFeature[] = []) {
 }
 
 describe("TimePlanEditor", () => {
-  it("changes the date and period of a plan one made", async () => {
-    show({ actionResult: aFieldError("/period", "Pick a period") });
+  it("edits the date and period of a plan one made, each as its own row", async () => {
+    show();
 
-    expect(await screen.findByText("Pick a period")).toBeTruthy();
+    await screen.findByText("Properties");
     expect(input("rightNow").value).toBe("2026-06-15");
     expect(input("rightNow")).toBeEnabled();
     expect(input("period").value).toBe(RecurringTaskPeriod.WEEKLY);
-    const change = screen.getByRole("button", { name: "Change Time Config" });
-    expect(change).toBeEnabled();
-    expect(change.getAttribute("value")).toBe("change-time-config");
+    for (const row of ["right-now", "period", "aspects", "chapters", "goals"]) {
+      expect(
+        document.querySelector(`[data-inline-row='${row}']`),
+      ).not.toBeNull();
+    }
+    expect(
+      screen.queryByRole("button", { name: /Change Time Config/ }),
+    ).toBeNull();
   });
 
   it("links the plan to its aspects and goals, as many as the life plan allows", async () => {
@@ -77,16 +81,12 @@ describe("TimePlanEditor", () => {
     expect(screen.getAllByText("Select up to 3.").length).toBe(3);
   });
 
-  it("keeps the date and period of a generated plan, which still has its time config changed for it", async () => {
+  it("keeps the date and period of a generated plan, but not its links", async () => {
     show({ corePropertyEditable: false });
 
     await screen.findByText("Properties");
     expect(input("rightNow")).toBeDisabled();
-    const change = screen.getByRole("button", { name: "Change Time Config" });
-    expect(change).toBeEnabled();
-    expect(change.getAttribute("value")).toBe(
-      "change-time-config-for-generated",
-    );
+    expect(document.getElementById("aspectRefIds")).toBeEnabled();
   });
 
   it("shows the aspects of a plan shared from another workspace, but keeps them", async () => {
@@ -113,8 +113,5 @@ describe("TimePlanEditor", () => {
 
     await screen.findByText("Properties");
     expect(input("rightNow")).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Change Time Config" }),
-    ).toBeDisabled();
   });
 });

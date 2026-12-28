@@ -25,11 +25,6 @@ export const timePlansRoutes: RouteConfigEntry[] = [
       { id: "apps/time-plans/mutations/archive-time-event" },
     ),
     route(
-      "mutations/update-time-event",
-      "routes/time-plans/mutations/update-time-event.tsx",
-      { id: "apps/time-plans/mutations/update-time-event" },
-    ),
-    route(
       "mutations/archive-activity",
       "routes/time-plans/mutations/archive-activity.tsx",
       { id: "apps/time-plans/mutations/archive-activity" },
