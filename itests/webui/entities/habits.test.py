@@ -754,12 +754,14 @@ def test_webui_habit_edit_waits_for_a_sync(page: Page, create_habit) -> None:
     expect(page.locator("[data-sync-change='Name']")).to_have_text(
         "Name: Sync Habit → Sync Habit Renamed"
     )
-    summary = page.locator("#habit-properties-section [data-strata-section-summary]")
-    expect(summary).to_have_text("Daily · not synced")
+    # The properties are the first section, so the column's header is theirs,
+    # and says it beside the period.
+    not_synced = page.locator("#leaf-panel").get_by_text("Daily · not synced")
+    expect(not_synced).to_be_visible()
 
     page.get_by_role("button", name="Sync now", exact=True).click()
     expect(sync).to_contain_text("in sync")
-    expect(summary).to_have_text("Daily")
+    expect(not_synced).to_have_count(0)
 
 
 def test_webui_habit_escape_leaves_a_field_for_its_section(

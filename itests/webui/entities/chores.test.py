@@ -227,12 +227,14 @@ def test_webui_chore_edit_waits_for_a_sync(page: Page, create_chore) -> None:
     expect(page.locator("[data-sync-change='Name']")).to_have_text(
         "Name: Sync Chore → Sync Chore Renamed"
     )
-    summary = page.locator("#chore-properties-section [data-strata-section-summary]")
-    expect(summary).to_have_text("Weekly · not synced")
+    # The properties are the first section, so the column's header is theirs,
+    # and says it beside the period.
+    not_synced = page.locator("#leaf-panel").get_by_text("Weekly · not synced")
+    expect(not_synced).to_be_visible()
 
     page.get_by_role("button", name="Sync now", exact=True).click()
     expect(sync).to_contain_text("in sync")
-    expect(summary).to_have_text("Weekly")
+    expect(not_synced).to_have_count(0)
 
 
 def test_webui_chore_put_back_undoes_the_edit(page: Page, create_chore) -> None:
