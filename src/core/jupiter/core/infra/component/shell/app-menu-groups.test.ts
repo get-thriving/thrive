@@ -52,7 +52,7 @@ describe("appMenuGroups", () => {
   it("lists a destination once, in the last place that has it", () => {
     const all = labels().flatMap((group) => group.entries);
     expect(all).toContain("Settings");
-    expect(all).not.toContain("More Features");
+    expect(all).not.toContain("More Apps");
     // The Explore group had only that one, so it is gone.
     expect(labels().map((g) => g.title)).not.toContain("Explore");
   });

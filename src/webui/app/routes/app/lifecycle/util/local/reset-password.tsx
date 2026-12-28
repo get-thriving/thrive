@@ -7,7 +7,7 @@ import {
 } from "@mui/material";
 import { useContext } from "react";
 import type { LoaderFunctionArgs } from "react-router";
-import { redirect, useActionData, useNavigation } from "react-router";
+import { redirectDocument, useActionData, useNavigation } from "react-router";
 import { z } from "zod";
 import { parseForm } from "zodix";
 import { useCanStartWorkspace } from "@jupiter/core/auth/use-can-start-workspace";
@@ -80,7 +80,7 @@ export async function action({ request }: LoaderFunctionArgs) {
         SERVICE_PROPERTIES.sessionCookieSecure,
       ),
     );
-    return redirect(SHOW_RECOVERY_TOKEN_PATH, { headers });
+    return redirectDocument(SHOW_RECOVERY_TOKEN_PATH, { headers });
   } catch (error) {
     return handleActionApiError(error);
   }

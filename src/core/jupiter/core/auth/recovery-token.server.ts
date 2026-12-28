@@ -23,7 +23,13 @@ function recoveryTokenCookie(secure: boolean) {
   });
 }
 
-/** The `Set-Cookie` that hands a new recovery token to the page that shows it. */
+/**
+ * The `Set-Cookie` that hands a new recovery token to the page that shows it.
+ *
+ * Go there with `redirectDocument`. A plain `redirect` moves inside the app,
+ * which asks for the data of the page at another address (the page's own with
+ * `.data` after it), and the cookie does not go there.
+ */
 export async function saveRecoveryToken(token: string, secure: boolean) {
   return await recoveryTokenCookie(secure).serialize(token);
 }
