@@ -173,7 +173,7 @@ describe("the page that makes the first workspace, shown", () => {
     ),
   };
 
-  it("starts from the names and features it is given, and posts them", async () => {
+  it("asks for the workspace, then for the apps, and posts both at the end", async () => {
     const posts = recordPosts();
     const { user } = renderRoute(page, {
       path: PATH,
@@ -181,7 +181,17 @@ describe("the page that makes the first workspace, shown", () => {
       action: posts.action,
     });
 
-    await user.click(await screen.findByRole("button", { name: "Create" }));
+    await screen.findByRole("combobox", { name: "Your Timezone" });
+    expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Chores" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    await user.click(await screen.findByRole("checkbox", { name: "Calendar" }));
+    expect(
+      screen.queryByRole("combobox", { name: "Your Timezone" }),
+    ).toBeNull();
+    expect(posts.all).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Create" }));
 
     await expect
       .poll(() => posts.last())
@@ -190,11 +200,78 @@ describe("the page that makes the first workspace, shown", () => {
         workspaceName: "Work",
         workspaceRootAspectName: "Life",
         workspaceFirstScheduleStreamName: "Main",
-        workspaceFeatureFlags: WorkspaceFeature.CHORES,
+        workspaceFeatureFlags: [
+          WorkspaceFeature.SCHEDULE,
+          WorkspaceFeature.CHORES,
+        ],
       });
   });
 
-  it("says what is wrong with what was filled in", async () => {
+  it("keeps the apps picked when going back and forth", async () => {
+    const { user } = renderRoute(page, { path: PATH, loaderData: LOADED });
+
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Habits" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(
+      await screen.findByRole("combobox", { name: "Your Timezone" }),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(
+      await screen.findByRole("checkbox", { name: "Habits" }),
+    ).toBeChecked();
+  });
+
+  it("links to what each app does, without leaving the page", async () => {
+    const { user } = renderRoute(page, { path: PATH, loaderData: LOADED });
+
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+    const link = await screen.findByRole("link", {
+      name: "what each app does",
+    });
+
+    expect(link).toHaveAttribute("href", "https://docs.example/concepts/apps");
+    expect(link).toHaveAttribute("target", "_blank");
+  });
+
+  it("does not ask for names, which have defaults", async () => {
+    renderRoute(page, { path: PATH, loaderData: LOADED });
+
+    await screen.findByRole("button", { name: "Next" });
+
+    expect(screen.queryByText("Advanced")).toBeNull();
+    expect(screen.queryByText("Workspace Name")).toBeNull();
+    expect(screen.queryByText("Root Aspect Name")).toBeNull();
+    expect(screen.queryByText("First Schedule Stream Name")).toBeNull();
+  });
+
+  it.each([
+    ["the workspace", "/timezone", "Next"],
+    ["the apps", "/feature_flags", "Create"],
+  ])(
+    "says what is wrong with %s on the page it is on",
+    async (_, field, button) => {
+      const { user } = renderRoute(page, {
+        path: PATH,
+        loaderData: LOADED,
+        action: recordPosts({
+          theType: "some-error-no-data",
+          globalError: null,
+          fieldErrors: { [field]: "Not this one." },
+        }).action,
+      });
+
+      await user.click(await screen.findByRole("button", { name: "Next" }));
+      await user.click(await screen.findByRole("button", { name: "Create" }));
+
+      const message = await screen.findByText("Not this one.");
+      expect(await screen.findByRole("button", { name: button })).toBeTruthy();
+      expect(message).toBeVisible();
+    },
+  );
+
+  it("says what is wrong overall without leaving the apps", async () => {
     const { user } = renderRoute(page, {
       path: PATH,
       loaderData: LOADED,
@@ -205,9 +282,11 @@ describe("the page that makes the first workspace, shown", () => {
       }).action,
     });
 
+    await user.click(await screen.findByRole("button", { name: "Next" }));
     await user.click(await screen.findByRole("button", { name: "Create" }));
 
     expect(await screen.findByText("Something is off.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Create" })).toBeTruthy();
   });
 
   itExplainsLoadErrors(page, {

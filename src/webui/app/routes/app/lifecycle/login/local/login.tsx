@@ -130,7 +130,7 @@ export default function Login() {
         />
       </SmartAppBar>
 
-      <LifecyclePanel>
+      <LifecyclePanel narrow>
         <GlobalError actionResult={actionData} />
         {query.authError && <Alert severity="warning">{query.authError}</Alert>}
         <SectionCard

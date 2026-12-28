@@ -5,11 +5,13 @@ import type {
   ShouldRevalidateFunction,
 } from "react-router";
 import { redirectDocument, useActionData, useNavigation } from "react-router";
+import { Typography } from "@mui/material";
 import { useContext } from "react";
 import { z } from "zod";
 import { parseForm } from "zodix";
-import { WorkspaceFeatureFlagsEditor } from "@jupiter/core/workspaces/component/feature-flags-editor";
+import { WorkspaceAppsPicker } from "@jupiter/core/workspaces/component/apps-picker";
 import { makeTrunkErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
+import { DocsPageLink } from "@jupiter/core/infra/component/docs-page-link";
 import { GlobalError } from "@jupiter/core/infra/component/errors";
 import { noErrorNoData } from "@jupiter/core/infra/action-result";
 import {
@@ -22,7 +24,6 @@ import {
   SectionActions,
   ActionSingle,
 } from "@jupiter/core/infra/component/section-actions";
-import { GlobalPropertiesContext } from "@jupiter/core/config-client";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import { handleActionApiError } from "@jupiter/core/infra/errors.server";
@@ -30,8 +31,8 @@ import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate"
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
-// The one row of the inline editor (ADR 0029). The feature flags keep their
-// button: changing them loads the whole app again.
+// The one row of the inline editor (ADR 0029). The apps keep their button:
+// changing them loads the whole app again.
 const RowFormSchema = z.object({ row: z.literal("name"), name: z.string() });
 
 const UpdateFormSchema = z.discriminatedUnion("intent", [
@@ -108,7 +109,6 @@ export default function Settings() {
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
 
-  const globalProperties = useContext(GlobalPropertiesContext);
   const topLevelInfo = useContext(TopLevelInfoContext);
 
   const inputsEnabled = navigation.state === "idle";
@@ -134,16 +134,16 @@ export default function Settings() {
       </StrataSection>
 
       <StrataSection
-        id="feature-flags-section"
-        title="Feature Flags"
+        id="apps-section"
+        title="Apps"
         actions={
           <SectionActions
-            id="feature-flags-actions"
+            id="apps-actions"
             topLevelInfo={topLevelInfo}
             inputsEnabled={inputsEnabled}
             actions={[
               ActionSingle({
-                text: "Change Feature Flags",
+                text: "Change Apps",
                 value: "change-feature-flags",
                 highlight: true,
               }),
@@ -152,12 +152,16 @@ export default function Settings() {
         }
       >
         <GlobalError intent="change-feature-flags" actionResult={actionData} />
-        <WorkspaceFeatureFlagsEditor
+        <Typography>
+          Pick the apps you want to use. Nothing is lost when you turn one off.
+          Not sure what they are? Read about{" "}
+          <DocsPageLink page="concepts/apps">what each app does</DocsPageLink>.
+        </Typography>
+        <WorkspaceAppsPicker
           name="featureFlags"
           inputsEnabled={inputsEnabled}
           featureFlagsControls={topLevelInfo.workspaceFeatureFlagControls}
           defaultFeatureFlags={loaderData.workspace.feature_flags}
-          hosting={globalProperties.hosting}
         />
       </StrataSection>
     </EntityPanel>

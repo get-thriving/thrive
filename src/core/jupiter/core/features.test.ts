@@ -11,8 +11,8 @@ import {
   userFeatureName,
   userFeatureToDocsHelpSubject,
   workspaceFeatureName,
-  workspaceFeatureToDocsHelpSubject,
 } from "#/core/features";
+import { RAIL_ENTRIES } from "#/core/infra/component/shell/rail-entries";
 
 describe("features", () => {
   it("names the user's features and points at their docs", () => {
@@ -22,19 +22,12 @@ describe("features", () => {
     );
   });
 
-  it("names every workspace feature and gives each its own docs", () => {
-    const features = Object.values(WorkspaceFeature);
-    const names = features.map(workspaceFeatureName);
-    const subjects = features.map(workspaceFeatureToDocsHelpSubject);
+  it("names every workspace feature as the rail names its app", () => {
+    for (const feature of Object.values(WorkspaceFeature)) {
+      const app = RAIL_ENTRIES.find((e) => e.features?.includes(feature));
 
-    expect(new Set(names).size).toBe(features.length);
-    expect(new Set(subjects).size).toBe(features.length);
-    expect(workspaceFeatureName(WorkspaceFeature.PRM)).toBe(
-      "Personal Relationships Management",
-    );
-    expect(workspaceFeatureToDocsHelpSubject(WorkspaceFeature.TODO_TASK)).toBe(
-      DocsHelpSubject.TODOS,
-    );
+      expect(workspaceFeatureName(feature)).toBe(app?.label);
+    }
   });
 
   it("lets the user change only a feature the user controls", () => {

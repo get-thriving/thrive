@@ -27,7 +27,7 @@ _WIDE: ViewportSize = {"width": 1400, "height": 900}
         (
             "/app/workspace/settings",
             "settings",
-            ["general-section", "feature-flags-section"],
+            ["general-section", "apps-section"],
         ),
         (
             "/app/workspace/access",

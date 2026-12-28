@@ -44,6 +44,8 @@ def _click_resend(page: Page) -> None:
 
 def _submit_init_create_workspace(page: Page) -> None:
     expect(page.locator("body")).to_contain_text("New Workspace")
+    page.get_by_role("button", name="Next").click()
+    expect(page.locator("body")).to_contain_text("Choose Your Apps")
     page.get_by_role("button", name="Create").click()
     page.wait_for_url("**/app/lifecycle/util/local/show-recovery-token*")
 

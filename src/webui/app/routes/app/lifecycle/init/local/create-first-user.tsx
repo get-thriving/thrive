@@ -106,7 +106,7 @@ export default function InitCreateFirstUser() {
         <DocsHelp size="medium" subject={DocsHelpSubject.ROOT} />
       </SmartAppBar>
 
-      <LifecyclePanel>
+      <LifecyclePanel narrow>
         <GlobalError actionResult={actionData} />
         <SectionCard
           title="Set up this instance"

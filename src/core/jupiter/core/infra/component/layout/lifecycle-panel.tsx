@@ -3,13 +3,18 @@ import type { PropsWithChildren } from "react";
 
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 
-export function LifecyclePanel(props: PropsWithChildren) {
+interface LifecyclePanelProps {
+  /** For a page with little on it, such as a few short fields. */
+  narrow?: boolean;
+}
+
+export function LifecyclePanel(props: PropsWithChildren<LifecyclePanelProps>) {
   const isBigScreen = useBigScreen();
   return (
     <Box
       sx={{
         paddingTop: "4rem",
-        width: isBigScreen ? "600px" : "100%",
+        width: !isBigScreen ? "100%" : props.narrow ? "420px" : "600px",
         height: `calc(var(--vh, 1vh) * 100 - env(safe-area-inset-top) - ${
           isBigScreen ? "4rem" : "3.5rem"
         })`,

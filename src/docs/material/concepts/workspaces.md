@@ -27,4 +27,4 @@ instead.
 
 [Feature flags](feature-flags.md) are also associated with a workspace.
 
-![The workspace settings: its name and which features are turned on](../assets/workspaces-update.png "The workspace settings: its name and which features are turned on")
+![The workspace settings: its name and which apps are turned on](../assets/workspaces-update.png "The workspace settings: its name and which apps are turned on")

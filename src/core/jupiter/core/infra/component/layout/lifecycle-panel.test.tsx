@@ -14,4 +14,20 @@ describe("LifecyclePanel", () => {
 
     expect(await screen.findByText("Sign in")).toBeTruthy();
   });
+
+  it.each([
+    [false, "600px"],
+    [true, "420px"],
+  ])("is as wide as asked (narrow: %s)", async (narrow, width) => {
+    renderWithProviders(
+      <LifecyclePanel narrow={narrow}>
+        <p>Sign in</p>
+      </LifecyclePanel>,
+    );
+
+    const panel = (await screen.findByText("Sign in")).parentElement!
+      .parentElement!;
+
+    expect(getComputedStyle(panel).width).toBe(width);
+  });
 });
