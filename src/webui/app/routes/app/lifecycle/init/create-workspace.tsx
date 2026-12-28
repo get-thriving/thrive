@@ -14,6 +14,7 @@ import { parseForm } from "zodix";
 import { BirthYearSelect } from "#/core/common/component/birth-year-select";
 import { CommunityLink } from "@jupiter/core/infra/component/community-link";
 import { DocsHelp } from "@jupiter/core/infra/component/docs-help";
+import { DocsPageLink } from "@jupiter/core/infra/component/docs-page-link";
 import { WorkspaceAppsPicker } from "@jupiter/core/workspaces/component/apps-picker";
 import { makeRootErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
@@ -250,7 +251,11 @@ export default function InitCreateWorkspace() {
               <Stack spacing={1.25} useFlexGap>
                 <Typography>
                   Pick the apps to start with. You can add or remove apps at any
-                  time from the settings.
+                  time from the settings. Not sure what they are? Read about{" "}
+                  <DocsPageLink page="concepts/apps">
+                    what each app does
+                  </DocsPageLink>
+                  .
                 </Typography>
                 <WorkspaceAppsPicker
                   name="workspaceFeatureFlags"

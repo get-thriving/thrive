@@ -41,6 +41,7 @@ nav:
     - Features: 'features.md'
     - Concepts:
           - 'Overview': 'concepts/overview.md'
+          - 'Apps': 'concepts/apps.md'
           - 'Hosting Options': 'concepts/hosting-options.md'
           - 'Clients': 'concepts/clients.md'
           - 'Accounts': 'concepts/accounts.md'

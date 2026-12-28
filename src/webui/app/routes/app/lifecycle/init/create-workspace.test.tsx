@@ -223,6 +223,18 @@ describe("the page that makes the first workspace, shown", () => {
     ).toBeChecked();
   });
 
+  it("links to what each app does, without leaving the page", async () => {
+    const { user } = renderRoute(page, { path: PATH, loaderData: LOADED });
+
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+    const link = await screen.findByRole("link", {
+      name: "what each app does",
+    });
+
+    expect(link).toHaveAttribute("href", "https://docs.example/concepts/apps");
+    expect(link).toHaveAttribute("target", "_blank");
+  });
+
   it("does not ask for names, which have defaults", async () => {
     renderRoute(page, { path: PATH, loaderData: LOADED });
 
