@@ -80,6 +80,9 @@ describe("the password page", () => {
       SERVICE_PROPERTIES.sessionCookieSecure,
     );
     expect(result.headers.get("Location")).not.toContain("rt-secret");
+    // The cookie goes only to the page itself, not to the data of it that a move
+    // inside the app asks for.
+    expect(result.headers.get("X-Remix-Reload-Document")).toBe("true");
   });
 
   it("shows what the WebAPI refused", async () => {

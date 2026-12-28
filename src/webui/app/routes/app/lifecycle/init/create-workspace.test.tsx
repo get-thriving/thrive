@@ -114,6 +114,9 @@ describe("the page that makes the first workspace", () => {
     })) as Response;
 
     expect(result.headers.get("Location")).not.toContain("rt-secret");
+    // The cookie goes only to the page itself, not to the data of it that a move
+    // inside the app asks for.
+    expect(result.headers.get("X-Remix-Reload-Document")).toBe("true");
     expect(saveRecoveryToken).toHaveBeenCalledWith("rt-secret", true);
   });
 

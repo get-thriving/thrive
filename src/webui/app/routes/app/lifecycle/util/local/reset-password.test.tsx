@@ -72,6 +72,9 @@ describe("resetting a password with the recovery token", () => {
     expect(locationOf(result)).toBe(
       "/app/lifecycle/util/local/show-recovery-token",
     );
+    // The cookie goes only to the page itself, not to the data of it that a move
+    // inside the app asks for.
+    expect(result.headers.get("X-Remix-Reload-Document")).toBe("true");
     const session = vi.mocked(commitSession).mock.lastCall?.[0];
     expect(session?.get(AUTH_TOKEN_NAME)).toBe("token");
     expect(saveRecoveryToken).toHaveBeenCalledWith(

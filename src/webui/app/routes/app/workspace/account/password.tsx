@@ -4,7 +4,12 @@ import type {
   ActionFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import { redirect, useActionData, useNavigation } from "react-router";
+import {
+  redirect,
+  redirectDocument,
+  useActionData,
+  useNavigation,
+} from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
 import { parseForm } from "zodix";
@@ -72,7 +77,7 @@ export async function action({ request }: ActionFunctionArgs) {
           new_password_repeat: form.newPasswordRepeat,
         });
 
-        return redirect(SHOW_RECOVERY_TOKEN_PATH, {
+        return redirectDocument(SHOW_RECOVERY_TOKEN_PATH, {
           headers: {
             "Set-Cookie": await saveRecoveryToken(
               result.new_recovery_token,

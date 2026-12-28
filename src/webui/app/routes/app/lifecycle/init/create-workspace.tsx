@@ -2,7 +2,6 @@ import { DocsHelpSubject, WorkspaceFeature } from "@jupiter/webapi-client";
 import { Box, FormControl, Stack, Typography } from "@mui/material";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import {
-  redirect,
   redirectDocument,
   useActionData,
   useLoaderData,
@@ -98,7 +97,7 @@ export async function action({ request }: ActionFunctionArgs) {
       return redirectDocument("/app/workspace");
     }
 
-    return redirect(SHOW_RECOVERY_TOKEN_PATH, {
+    return redirectDocument(SHOW_RECOVERY_TOKEN_PATH, {
       headers: {
         "Set-Cookie": await saveRecoveryToken(
           result.recovery_token,
