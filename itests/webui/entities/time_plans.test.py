@@ -240,6 +240,7 @@ from itests.helpers import (
     edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
     fill_after_hydration,
+    fill_and_enter,
     get_parsed_from_response,
     inline_row,
     open_branch_publish_panel,
@@ -847,9 +848,8 @@ def test_webui_time_plan_question_create_and_update(page: Page) -> None:
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.get_by_role("textbox", name="Name").fill("What went better?"),
-            row.get_by_role("textbox", name="Name").press("Enter"),
+        lambda row: fill_and_enter(
+            row.get_by_role("textbox", name="Name"), "What went better?"
         ),
     )
     expect(page.locator('input[name="name"]')).to_have_value("What went better?")
@@ -932,9 +932,8 @@ def test_webui_time_plan_question_update_archive_and_remove(page: Page) -> None:
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.get_by_role("textbox", name="Name").fill(updated_name),
-            row.get_by_role("textbox", name="Name").press("Enter"),
+        lambda row: fill_and_enter(
+            row.get_by_role("textbox", name="Name"), updated_name
         ),
     )
     expect(page.locator('input[name="name"]')).to_have_value(updated_name)
@@ -1098,14 +1097,12 @@ def test_webui_time_plan_update(page: Page, create_time_plan) -> None:
         "right-now",
         lambda row: row.locator('input[name="rightNow"]').fill("2024-06-19"),
     )
-    edit_inline_row_and_wait_for_save(
-        page,
-        "period",
-        lambda row: (
-            row.get_by_label("Period").click(),
-            page.get_by_role("option", name="Weekly").click(),
-        ),
-    )
+
+    def choose_weekly(row: Locator) -> None:
+        row.get_by_label("Period").click()
+        page.get_by_role("option", name="Weekly").click()
+
+    edit_inline_row_and_wait_for_save(page, "period", choose_weekly)
 
     page.reload()
     page.wait_for_selector("#branch-panel")
@@ -2727,9 +2724,8 @@ def test_webui_time_plan_activity_inbox_task_update(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator('input[name="name"]').fill("The Renamed Inbox Task"),
-            row.locator('input[name="name"]').press("Enter"),
+        lambda row: fill_and_enter(
+            row.locator('input[name="name"]'), "The Renamed Inbox Task"
         ),
     )
 
@@ -2825,9 +2821,8 @@ def test_webui_time_plan_activity_todo_task_update(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator('input[name="name"]').fill("The Renamed Todo Task"),
-            row.locator('input[name="name"]').press("Enter"),
+        lambda row: fill_and_enter(
+            row.locator('input[name="name"]'), "The Renamed Todo Task"
         ),
     )
 
@@ -2921,9 +2916,8 @@ def test_webui_time_plan_activity_big_plan_update(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator('input[name="name"]').fill("The Renamed Big Plan"),
-            row.locator('input[name="name"]').press("Enter"),
+        lambda row: fill_and_enter(
+            row.locator('input[name="name"]'), "The Renamed Big Plan"
         ),
     )
 
@@ -2989,9 +2983,8 @@ def test_webui_time_plan_activity_habit_update(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator('input[name="name"]').fill("The Renamed Habit"),
-            row.locator('input[name="name"]').press("Enter"),
+        lambda row: fill_and_enter(
+            row.locator('input[name="name"]'), "The Renamed Habit"
         ),
     )
 
@@ -3050,9 +3043,8 @@ def test_webui_time_plan_activity_chore_update(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator('input[name="name"]').fill("The Renamed Chore"),
-            row.locator('input[name="name"]').press("Enter"),
+        lambda row: fill_and_enter(
+            row.locator('input[name="name"]'), "The Renamed Chore"
         ),
     )
 
@@ -3087,9 +3079,8 @@ def test_webui_time_plan_activity_habit_stack_update(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator('input[name="name"]').fill("The Renamed Habit Stack"),
-            row.locator('input[name="name"]').press("Enter"),
+        lambda row: fill_and_enter(
+            row.locator('input[name="name"]'), "The Renamed Habit Stack"
         ),
     )
 
@@ -3126,9 +3117,8 @@ def test_webui_time_plan_activity_chore_stack_update(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator('input[name="name"]').fill("The Renamed Chore Stack"),
-            row.locator('input[name="name"]').press("Enter"),
+        lambda row: fill_and_enter(
+            row.locator('input[name="name"]'), "The Renamed Chore Stack"
         ),
     )
 

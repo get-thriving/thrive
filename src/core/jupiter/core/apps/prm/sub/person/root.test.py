@@ -1,21 +1,20 @@
 """Tests for a person."""
 
 from jupiter.core.apps.prm.sub.person.root import Person
+from jupiter.core.apps.prm.sub.person.synced_state import PersonSyncedState
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.apps.prm.sub.person.synced_state import PersonSyncedState
 from jupiter.core.common.scheduling_params import (
     SchedulingParams,
     build_scheduling_params,
 )
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
 from jupiter.core.testing.domain_context import make_domain_context
-from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.update_action import UpdateAction
-
 
 _GRACE = ContactName("Grace Hopper")
 

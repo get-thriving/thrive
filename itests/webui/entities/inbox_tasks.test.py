@@ -23,6 +23,7 @@ from playwright.sync_api import Page, expect
 
 from itests.helpers import (
     edit_inline_row_and_wait_for_save,
+    fill_and_enter,
     get_parsed_from_response,
 )
 
@@ -101,10 +102,7 @@ def test_webui_inbox_task_edits_inline(page: Page, create_inbox_task) -> None:
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator("input").fill("Inline Task Renamed"),
-            row.locator("input").press("Enter"),
-        ),
+        lambda row: fill_and_enter(row.locator("input"), "Inline Task Renamed"),
     )
     edit_inline_row_and_wait_for_save(
         page,

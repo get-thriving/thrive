@@ -1,8 +1,25 @@
 import type { BigPlan, EntityId, Habit } from "@jupiter/webapi-client";
-import { KeyBigPlansProgressHomeWidgetProperties, KeyHabitsStreaksHomeWidgetProperties, NamedEntityTag, WidgetDimension, WidgetType, WorkspaceFeature } from "@jupiter/webapi-client";
+import {
+  KeyBigPlansProgressHomeWidgetProperties,
+  KeyHabitsStreaksHomeWidgetProperties,
+  NamedEntityTag,
+  WidgetDimension,
+  WidgetType,
+  WorkspaceFeature,
+} from "@jupiter/webapi-client";
 import { FormControl, InputLabel, Stack, Typography } from "@mui/material";
-import type { ActionFunctionArgs, LoaderFunctionArgs, ShouldRevalidateFunction } from "react-router";
-import { redirect, useActionData, useNavigation, useParams, useSearchParams } from "react-router";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
+import {
+  redirect,
+  useActionData,
+  useNavigation,
+  useParams,
+  useSearchParams,
+} from "react-router";
 import { useContext, useEffect } from "react";
 import { z } from "zod";
 import { parseForm, parseParams, parseQuery } from "zodix";
@@ -17,11 +34,21 @@ import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { WidgetTypeSelector } from "@jupiter/core/home/component/widget-type-selector";
 import { WidgetDimensionSelector } from "@jupiter/core/home/component/widget-dimension-selector";
-import { WidgetPropertiesEditor, widgetPropertiesFields, widgetPropertiesRefIds } from "@jupiter/core/home/component/widget-properties-editor";
+import {
+  WidgetPropertiesEditor,
+  widgetPropertiesFields,
+  widgetPropertiesRefIds,
+} from "@jupiter/core/home/component/widget-properties-editor";
 import { RowAndColSelector } from "@jupiter/core/home/component/row-and-col-selector";
-import { widgetPropertiesFromForm, widgetTypeHasProperties } from "@jupiter/core/home/sub/widget/root";
+import {
+  widgetPropertiesFromForm,
+  widgetTypeHasProperties,
+} from "@jupiter/core/home/sub/widget/root";
 import { isWorkspaceFeatureAvailable } from "@jupiter/core/workspaces/root";
-import { handleActionApiError, handleLoaderApiError } from "@jupiter/core/infra/errors.server";
+import {
+  handleActionApiError,
+  handleLoaderApiError,
+} from "@jupiter/core/infra/errors.server";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";

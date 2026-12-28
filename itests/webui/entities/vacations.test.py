@@ -47,6 +47,7 @@ from itests.helpers import (
     click_entity_archive,
     edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
+    fill_and_enter,
     get_parsed_from_response,
     open_leaf_publish_panel,
     type_entity_note_editor_and_wait_for_save,
@@ -176,10 +177,7 @@ def test_webui_vacations_vacation_update(page: Page, create_vacation) -> None:
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator("input").fill("Updated Vacation"),
-            row.locator("input").press("Enter"),
-        ),
+        lambda row: fill_and_enter(row.locator("input"), "Updated Vacation"),
     )
     edit_inline_row_and_wait_for_save(
         page,
@@ -439,10 +437,7 @@ def test_webui_vacations_vacation_acl_writer_can_read_and_update(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator("input").fill("Updated By Writer"),
-            row.locator("input").press("Enter"),
-        ),
+        lambda row: fill_and_enter(row.locator("input"), "Updated By Writer"),
     )
 
     page.goto(f"/app/workspace/apps/vacations/vacation/{vacation.ref_id}")
@@ -717,10 +712,7 @@ def test_webui_vacations_travel_wish_acl_writer_can_read_and_update(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator("input").fill("Updated By Writer"),
-            row.locator("input").press("Enter"),
-        ),
+        lambda row: fill_and_enter(row.locator("input"), "Updated By Writer"),
     )
 
     page.goto(f"/app/workspace/apps/vacations/wish-list/{wish.ref_id}")

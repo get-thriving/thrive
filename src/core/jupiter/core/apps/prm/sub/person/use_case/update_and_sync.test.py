@@ -12,8 +12,8 @@ from jupiter.core.apps.prm.sub.person.use_case.update_and_sync import (
 from jupiter.core.apps.prm.testing.builders import (
     a_person,
     an_occasion,
-    person_link,
     occasion_link,
+    person_link,
     regen,
     tasks_of,
 )

@@ -50,13 +50,14 @@ from jupiter_webapi_client.models.workspace_set_feature_args import (
     WorkspaceSetFeatureArgs,
 )
 from jupiter_webapi_client.types import Unset
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 from itests.helpers import (
     click_entity_archive,
-    edit_inline_row_and_wait_for_save,
     click_entity_remove,
+    edit_inline_row_and_wait_for_save,
     expect_entity_archive_disabled,
+    fill_and_enter,
     get_parsed_from_response,
     open_leaf_publish_panel,
     open_trunk_publish_panel,
@@ -268,10 +269,7 @@ def test_webui_docs_doc_rename_via_settings(page: Page, create_doc) -> None:
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator("input").fill(new_name),
-            row.locator("input").press("Enter"),
-        ),
+        lambda row: fill_and_enter(row.locator("input"), new_name),
     )
 
     page.goto(f"/app/workspace/apps/docs/{doc.parent_dir_ref_id}")
@@ -336,15 +334,13 @@ def test_webui_docs_dir_move_folder_via_settings(page: Page, create_dir) -> None
 
     page.goto(f"/app/workspace/apps/docs/{child.ref_id}/settings")
     wait_for_hydration(page)
+
+    def choose_parent(row: Locator) -> None:
+        row.get_by_role("combobox", name="Parent folder").click()
+        _choose_dir_autocomplete_option(page, "Parent UI")
+
     # The folder saves as it is picked, with no Save to click (ADR 0029).
-    edit_inline_row_and_wait_for_save(
-        page,
-        "parent",
-        lambda row: (
-            row.get_by_role("combobox", name="Parent folder").click(),
-            _choose_dir_autocomplete_option(page, "Parent UI"),
-        ),
-    )
+    edit_inline_row_and_wait_for_save(page, "parent", choose_parent)
 
     page.goto(f"/app/workspace/apps/docs/{parent.ref_id}")
     expect(page.locator(f"#dir-{child.ref_id}")).to_contain_text("Child UI")
@@ -380,10 +376,7 @@ def test_webui_docs_dir_rename_via_settings(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator("input").fill(new_name),
-            row.locator("input").press("Enter"),
-        ),
+        lambda row: fill_and_enter(row.locator("input"), new_name),
     )
 
     page.goto(f"/app/workspace/apps/docs/{root_dir_ref_id}")
@@ -721,10 +714,7 @@ def test_webui_docs_doc_acl_writer_can_read_and_update(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator("input").fill("Updated By Writer"),
-            row.locator("input").press("Enter"),
-        ),
+        lambda row: fill_and_enter(row.locator("input"), "Updated By Writer"),
     )
 
     page.goto(
@@ -808,10 +798,7 @@ def test_webui_docs_dir_acl_writer_can_read_and_update(
     edit_inline_row_and_wait_for_save(
         page,
         "name",
-        lambda row: (
-            row.locator("input").fill("Updated By Writer"),
-            row.locator("input").press("Enter"),
-        ),
+        lambda row: fill_and_enter(row.locator("input"), "Updated By Writer"),
     )
 
     page.goto(f"/app/workspace/apps/docs/{folder.ref_id}/settings")
