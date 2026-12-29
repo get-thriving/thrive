@@ -221,7 +221,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
       const workspace = summaryResponse.workspace!;
 
       const earliestDate = DateTime.now().minus({ days: 365 }).toISODate();
-      const latestDate = DateTime.now().toISODate();
 
       const [keyHabitResults, keyBigPlansResults] = await Promise.all([
         (async (): Promise<HabitFindStreaksResult | undefined> => {
@@ -234,14 +233,15 @@ export async function loader({ request }: LoaderFunctionArgs) {
           if (keyHabitRefIds.length === 0) {
             return {
               streak_mark_earliest_date: earliestDate,
-              streak_mark_latest_date: latestDate,
+              streak_mark_latest_date: rightNow,
               entries: [],
             };
           }
           return apiClient.habits.habitFindStreaks({
             filter_ref_ids: keyHabitRefIds,
+            // The last day is left to the API, which knows the day it is for
+            // the user. This server knows only its own.
             include_streak_marks_earliest_date: earliestDate,
-            include_streak_marks_latest_date: latestDate,
           });
         })(),
         (async (): Promise<BigPlanFindResult | undefined> => {

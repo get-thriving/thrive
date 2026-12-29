@@ -127,10 +127,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const query = parseQuery(request, QuerySchema);
 
   let earliestDate = query.includeStreakMarksEarliestDate;
-  let latestDate = query.includeStreakMarksLatestDate;
+  const latestDate = query.includeStreakMarksLatestDate;
   if (earliestDate === undefined) {
+    // The last day is left to the API, which knows the day it is for the
+    // user. This server knows only its own.
     earliestDate = DateTime.now().minus({ days: 365 }).toISODate();
-    latestDate = DateTime.now().toISODate();
   }
 
   const [

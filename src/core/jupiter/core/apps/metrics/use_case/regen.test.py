@@ -17,6 +17,8 @@ from jupiter.core.common.sub.inbox_tasks.testing.builders import (
     inbox_task_collection_ref_id,
 )
 from jupiter.core.testing.world import World
+from jupiter.core.users.testing.timezones import spend_the_evening_in_new_york
+from jupiter.framework.base.adate import ADate
 
 
 async def test_a_lost_collection_task_is_made_again(world: World) -> None:
@@ -71,3 +73,21 @@ async def test_a_writer_regenerates_a_shared_metric(world: World) -> None:
     assert task.inbox_task_collection.ref_id == await inbox_task_collection_ref_id(
         world
     )
+
+
+async def test_a_writer_regenerates_it_for_the_day_of_its_owner(world: World) -> None:
+    """Even when it is already the next day for the writer."""
+    bob = await another_user(world)
+    await spend_the_evening_in_new_york(world)
+    metric = await a_metric(world, collection_period=RecurringTaskPeriod.DAILY)
+    await invite(world, metric_link(metric), bob, level=AccessLevel.WRITER)
+
+    await world.execute(
+        MetricRegenUseCase, MetricRegenArgs(ref_id=metric.ref_id), as_user=bob
+    )
+
+    async with world.uow() as uow:
+        (task,) = await uow.get_for(InboxTask).find_all_generic(
+            allow_archived=True, owner=metric_link(metric)
+        )
+    assert task.due_date == ADate.from_str("2026-06-30")

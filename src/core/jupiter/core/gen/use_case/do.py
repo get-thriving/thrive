@@ -54,7 +54,9 @@ class GenDoUseCase(JupiterLoggedInMutationUseCase[GenDoArgs, None]):
         """Execute the command's action."""
         user = context.user
         workspace = context.workspace
-        today = args.today or self._time_provider.get_current_date()
+        today = args.today or context.user.local_date(
+            context.domain_context.action_timestamp
+        )
 
         gen_targets = (
             args.gen_targets

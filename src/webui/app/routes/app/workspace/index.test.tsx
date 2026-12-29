@@ -179,7 +179,6 @@ describe("the home page", () => {
     expect(apiClient.habits.habitFindStreaks).toHaveBeenCalledWith({
       filter_ref_ids: ["h1", "h2"],
       include_streak_marks_earliest_date: "2025-06-15",
-      include_streak_marks_latest_date: "2026-06-15",
     });
   });
 

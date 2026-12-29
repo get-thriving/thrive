@@ -10,6 +10,9 @@ from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.gen.service.gen import GenService
 from jupiter.core.sync_target import SyncTarget
+from jupiter.core.user_workspace_link.service.load_workspace_today import (
+    LoadWorkspaceTodayService,
+)
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.use_case import mutation_use_case
 
@@ -39,6 +42,9 @@ class HabitUpdateAndSyncUseCase(HabitUpdateUseCase):
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
             habit = await uow.get_for(Habit).load_by_id(args.ref_id)
             workspace = await self.load_entity_workspace(uow, context.workspace, habit)
+            today = await LoadWorkspaceTodayService().do_it(
+                uow, workspace.ref_id, context.domain_context.action_timestamp
+            )
 
         await GenService(
             self._ports.domain_storage_engine,
@@ -49,7 +55,7 @@ class HabitUpdateAndSyncUseCase(HabitUpdateUseCase):
             user=context.user,
             workspace=workspace,
             gen_even_if_not_modified=True,
-            today=self._time_provider.get_current_date(),
+            today=today,
             gen_targets=[SyncTarget.HABITS],
             period=None,
             filter_habit_ref_ids=[args.ref_id],

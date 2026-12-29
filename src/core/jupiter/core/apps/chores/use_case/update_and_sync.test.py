@@ -15,12 +15,20 @@ from jupiter.core.apps.chores.use_case.update_and_sync import (
     ChoreUpdateAndSyncUseCase,
 )
 from jupiter.core.common.eisen import Eisen
-from jupiter.core.common.sub.access.access_level import AccessLevel
+from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
+from jupiter.core.common.sub.access.access_level import (
+    AccessLevel,
+)
 from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,
 )
-from jupiter.core.common.sub.access.testing.builders import another_user, invite
+from jupiter.core.common.sub.access.testing.builders import (
+    another_user,
+    invite,
+)
 from jupiter.core.testing.world import World
+from jupiter.core.users.testing.timezones import spend_the_evening_in_new_york
+from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.update_action import UpdateAction
 
@@ -106,3 +114,23 @@ async def test_a_writer_syncs_a_shared_chore_where_it_is(world: World) -> None:
             name=ChoreName("Mine"),
             as_user=carol,
         )
+
+
+async def test_a_writer_syncs_it_for_the_day_of_its_owner(world: World) -> None:
+    """No task is made for the writer's, though it is already the next one."""
+    bob = await another_user(world)
+    await spend_the_evening_in_new_york(world)
+    chore = await a_chore(world, period=RecurringTaskPeriod.DAILY)
+    await invite(world, chore_link(chore), bob, level=AccessLevel.WRITER)
+
+    await _update(
+        world,
+        ChoreUpdateAndSyncUseCase,
+        chore,
+        name=ChoreName("Feed the cat"),
+        as_user=bob,
+    )
+
+    assert [task.due_date for task in await tasks_of(world, chore)] == [
+        ADate.from_str("2026-06-30")
+    ]

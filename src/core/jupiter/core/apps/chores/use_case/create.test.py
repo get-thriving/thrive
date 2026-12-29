@@ -4,9 +4,11 @@ import pytest
 from jupiter.core.apps.chores.name import ChoreName
 from jupiter.core.apps.chores.root import Chore
 from jupiter.core.apps.chores.testing.builders import (
+    a_chore,
     a_chore_stack,
     chore_create_args,
     chore_stack_link,
+    tasks_of,
 )
 from jupiter.core.apps.chores.use_case.create import ChoreCreateUseCase
 from jupiter.core.apps.life_plan.root import LifePlan
@@ -27,15 +29,29 @@ from jupiter.core.apps.time_plans.use_case.create import (
     TimePlanCreateUseCase,
 )
 from jupiter.core.common.recurring_task_due_at_day import RecurringTaskDueAtDay
-from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
+from jupiter.core.common.recurring_task_period import (
+    RecurringTaskPeriod,
+)
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.testing.builders import another_user, invite
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
+from jupiter.core.common.timezone import Timezone
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.testing.world import World
+from jupiter.core.testing.world import (
+    World,
+)
+from jupiter.core.users.testing.timezones import (
+    NEW_YORK,
+    NEW_YORK_EVENING,
+    SYDNEY,
+    SYDNEY_MORNING,
+    move_to,
+)
+from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
+from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.use_case import UnavailableForContextError
 
@@ -249,3 +265,24 @@ async def test_a_task_outside_the_plan_is_left_out_of_it(world: World) -> None:
     assert task.actionable_date is not None
     assert task.actionable_date.day == 20
     assert [it.target.the_type for it in activities] == [NamedEntityTag.CHORE.value]
+
+
+@pytest.mark.parametrize(
+    ("timezone", "right_now", "today"),
+    [
+        (NEW_YORK, NEW_YORK_EVENING, "2026-06-30"),
+        (SYDNEY, SYDNEY_MORNING, "2026-07-01"),
+    ],
+)
+async def test_a_daily_one_gets_its_task_for_the_day_it_is_for_the_user(
+    world: World, timezone: Timezone, right_now: Timestamp, today: str
+) -> None:
+    """Which is another than in UTC."""
+    await move_to(world, timezone)
+    world.time.set(right_now)
+
+    chore = await a_chore(world, period=RecurringTaskPeriod.DAILY)
+
+    assert [task.due_date for task in await tasks_of(world, chore)] == [
+        ADate.from_str(today)
+    ]

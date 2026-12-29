@@ -16,6 +16,7 @@ from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask, InboxTaskRepository
 from jupiter.core.common.sub.inbox_tasks.testing.builders import store_habit_task
 from jupiter.core.testing.world import World
+from jupiter.core.users.testing.timezones import spend_the_evening_in_new_york
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.testing.fixed_time_provider import DEFAULT_TEST_TIME
 
@@ -193,3 +194,14 @@ async def test_the_streak_days_can_be_chosen(world: World) -> None:
         early.ref_id,
         late.ref_id,
     ]
+
+
+async def test_the_last_day_is_the_one_it_is_for_the_owner(world: World) -> None:
+    """Whoever is looking: a public page has nobody in particular."""
+    habit = await a_habit(world)
+    await spend_the_evening_in_new_york(world)
+
+    result = await _load(world, habit)
+
+    assert result.streak_mark_latest_date == ADate.from_str("2026-06-30")
+    assert result.streak_mark_earliest_date == ADate.from_str("2025-06-30")

@@ -26,7 +26,8 @@ class GenDoAllUseCase(JupiterBackgroundMutationUseCase[GenDoAllArgs, None]):
     """The command for doing task generation for all workspaces.
 
     A workspace whose access is read-only is skipped, so that it stops growing
-    along with what its user can do.
+    along with what its user can do. Each workspace is generated for the day it
+    is for its user, in their time zone.
     """
 
     async def _execute(
@@ -48,8 +49,6 @@ class GenDoAllUseCase(JupiterBackgroundMutationUseCase[GenDoAllArgs, None]):
             domain_storage_engine=self._ports.domain_storage_engine,
             concept_registry=self._concept_registry,
         )
-
-        today = self._time_provider.get_current_date()
 
         LOGGER.info("gen_do_all starting workspace_count=%d", len(workspaces))
         access_service = ResolveAccessService(self._global_properties.hosting)
@@ -88,7 +87,7 @@ class GenDoAllUseCase(JupiterBackgroundMutationUseCase[GenDoAllArgs, None]):
                     progress_reporter=progress_reporter,
                     workspace=workspace,
                     gen_even_if_not_modified=False,
-                    today=today,
+                    today=user.local_date(context.domain_context.action_timestamp),
                     gen_targets=gen_targets,
                     period=None,
                     filter_aspect_ref_ids=None,

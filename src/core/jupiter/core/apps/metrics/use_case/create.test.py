@@ -12,6 +12,8 @@ from jupiter.core.common.sub.access.testing.builders import status_of
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.testing.world import World
+from jupiter.core.users.testing.timezones import spend_the_evening_in_new_york
+from jupiter.framework.base.adate import ADate
 from jupiter.framework.use_case import UnavailableForContextError
 
 
@@ -56,3 +58,18 @@ async def test_metrics_need_the_feature(world: World) -> None:
 
     with pytest.raises(UnavailableForContextError):
         await a_metric(world)
+
+
+async def test_the_first_collection_task_is_for_the_day_of_the_user(
+    world: World,
+) -> None:
+    """Not the one it already is in UTC."""
+    await spend_the_evening_in_new_york(world)
+
+    metric = await a_metric(world, collection_period=RecurringTaskPeriod.DAILY)
+
+    async with world.uow() as uow:
+        (task,) = await uow.get_for(InboxTask).find_all_generic(
+            allow_archived=True, owner=metric_link(metric)
+        )
+    assert task.due_date == ADate.from_str("2026-06-30")

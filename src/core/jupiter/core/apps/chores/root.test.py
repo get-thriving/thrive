@@ -32,6 +32,13 @@ def test_a_new_chore_starts_today_without_a_start_date() -> None:
     assert not chore.archived
 
 
+def test_a_new_chore_starts_on_the_day_it_is_for_the_user() -> None:
+    """Which may be another than that of the time it is made at."""
+    yesterday = ADate.from_components(2026, 6, 14)
+
+    assert new_chore(today=yesterday).start_at_date == yesterday
+
+
 def test_a_new_chore_must_start_before_it_ends() -> None:
     """The start of a chore has to come before its end."""
     with pytest.raises(InputValidationError, match="is after"):

@@ -48,11 +48,12 @@ export async function loader({ request, url, params }: LoaderFunctionArgs) {
     const apiClient = await getGuestApiClient(request);
 
     let earliestDate = query.viewOneIncludeStreakMarksEarliestDate;
-    let latestDate = query.viewOneIncludeStreakMarksLatestDate;
+    const latestDate = query.viewOneIncludeStreakMarksLatestDate;
     if (earliestDate === undefined) {
+      // The last day is left to the API, which knows the day it is for the
+      // habit's owner. This server knows only its own.
       earliestDate =
         DateTime.now().minus({ days: 90 }).toISODate() ?? undefined;
-      latestDate = DateTime.now().toISODate() ?? undefined;
     }
 
     const result = await apiClient.habits.habitLoadPublic({

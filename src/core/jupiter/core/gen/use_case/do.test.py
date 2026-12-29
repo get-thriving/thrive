@@ -2,11 +2,13 @@
 
 import pytest
 from jupiter.core.apps.habits.testing.builders import a_habit, tasks_of
+from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.access.testing.builders import another_user
 from jupiter.core.common.sub.inbox_tasks.service.remove import InboxTaskRemoveService
 from jupiter.core.gen.use_case.do import GenDoArgs, GenDoUseCase
 from jupiter.core.sync_target import SyncTarget
 from jupiter.core.testing.world import World
+from jupiter.core.users.testing.timezones import spend_the_evening_in_new_york
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.progress_reporter.reporters.noop import NoOpProgressReporter
 from jupiter.framework.use_case import UnavailableForContextError
@@ -65,3 +67,16 @@ async def test_a_target_the_workspace_does_not_have_is_refused(world: World) -> 
     """Email tasks are never on."""
     with pytest.raises(UnavailableForContextError, match="email-tasks"):
         await world.execute(GenDoUseCase, _args([SyncTarget.EMAIL_TASKS]))
+
+
+async def test_when_no_day_is_asked_for_it_is_the_one_of_the_user(
+    world: World,
+) -> None:
+    """Which in the evening in New York is not the one in UTC."""
+    habit = await a_habit(world, period=RecurringTaskPeriod.DAILY)
+    await spend_the_evening_in_new_york(world)
+
+    await world.execute(GenDoUseCase, _args([SyncTarget.HABITS]))
+
+    [task, _] = await tasks_of(world, habit)
+    assert task.due_date == ADate.from_str("2026-06-30")

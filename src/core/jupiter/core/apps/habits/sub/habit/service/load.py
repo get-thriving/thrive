@@ -47,6 +47,7 @@ from jupiter.core.common.sub.time_events.sub.in_day_block.root import (
     TimeEventInDayBlock,
 )
 from jupiter.core.named_entity_tag import NamedEntityTag
+from jupiter.core.users.root import User
 from jupiter.core.users.user_light import UserLight
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
@@ -162,13 +163,15 @@ class HabitLoadService:
                 retrieve_limit=InboxTaskRepository.PAGE_SIZE,
             )
 
+        # The habit goes by the day of its owner, whoever is looking at it.
+        owner = await LoadUserThatOwnsEntityService().do_it(uow, owner_link)
+        owner_user = await uow.get_for(User).load_by_id(owner.ref_id)
+        today = owner_user.local_date(self._time_provider.get_current_time())
+
         streak_mark_earliest_date = (
-            include_streak_marks_earliest_date
-            or self._time_provider.get_current_date().subtract_days(365)
+            include_streak_marks_earliest_date or today.subtract_days(365)
         )
-        streak_mark_latest_date = (
-            include_streak_marks_latest_date or self._time_provider.get_current_date()
-        )
+        streak_mark_latest_date = include_streak_marks_latest_date or today
 
         streak_marks = await uow.get(HabitStreakMarkRepository).find_all_between_dates(
             habit.ref_id,
@@ -187,9 +190,7 @@ class HabitLoadService:
             key=lambda period: (period.start_date, period.end_date)
         )
 
-        streak = await LoadHabitStreakService().do_it(
-            uow, habit, self._time_provider.get_current_date()
-        )
+        streak = await LoadHabitStreakService().do_it(uow, habit, today)
 
         tag_link = await uow.get(TagLinkRepository).load_optional_for_owner(
             owner=EntityLink.std(NamedEntityTag.HABIT.value, habit.ref_id),
@@ -237,7 +238,6 @@ class HabitLoadService:
                 allow_archived=allow_archived,
             )
 
-        owner = await LoadUserThatOwnsEntityService().do_it(uow, owner_link)
         access_status = (
             await GetAccessLevelForEntityService().do_it(uow, owner_link, user_ref_id)
             if user_ref_id is not None
