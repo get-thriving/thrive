@@ -56,27 +56,30 @@ describe("streaks", () => {
     ).toBe("habit");
   });
 
-  it("says what today did, or can still do", () => {
+  it("cheers what today did, or nudges for what it can still do", () => {
     const status = (...args: Parameters<typeof aStreakOverview>) =>
       streakStatus(aStreakOverview(...args));
     const open = aStreak(24, false);
 
-    expect(status()).toBe("Today counts for both.");
+    expect(status()).toBe("Brilliant! A task and a habit, both done today.");
     expect(status({ any_habit: aStreak(4, false) })).toBe(
-      "Today counts. A habit would count for both.",
+      "Nice work, today counts! Do a habit too and make it 5 with a habit.",
     );
-    expect(status({ any_habit: null })).toBe("Today counts.");
+    expect(status({ any_habit: ENDED })).toBe(
+      "Nice work, today counts! Do a habit too and start a habit streak.",
+    );
+    expect(status({ any_habit: null })).toBe("Nice work, today counts!");
     expect(status({ any_task: open })).toBe(
-      "Finish any task today to make it 25.",
+      "Keep it going! Finish any task today to make it 25.",
     );
     expect(status({ any_task: open, vacation_until: "2026-06-19" })).toBe(
-      "Paused until 19 June.",
+      "Enjoy your time off! Your streaks are paused through 19 June.",
     );
     expect(status({ any_task: { ...ENDED, last_run: aRun(23) } })).toBe(
-      "Your last streak was 23 days. Any task starts a new one.",
+      "Ready for a new streak? Any task starts one, and last time you made it to 23 days!",
     );
     expect(status({ any_task: ENDED })).toBe(
-      "Finish any task to start a streak.",
+      "Today's a great day to start a streak! Any task will do.",
     );
   });
 

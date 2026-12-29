@@ -50,7 +50,7 @@ describe("GamificationStreakWidget", () => {
     expect(screen.getByText("best 41")).toBeTruthy();
     expect(screen.getByText("habit best 0")).toBeTruthy();
     expect(
-      screen.getByText("Finish any task today to make it 25."),
+      screen.getByText("Keep it going! Finish any task today to make it 25."),
     ).toBeTruthy();
     expect(
       screen.getByRole("img", {

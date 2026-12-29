@@ -57,27 +57,33 @@ export function streakDayKind(
   return day.date === overview.today ? "open" : "missed";
 }
 
-/** One line on what today did, or what it still can do, for the streaks. */
+/**
+ * One line on the streaks: well done for what today did, or a nudge for what it
+ * still can do.
+ */
 export function streakStatus(overview: UserStreakOverview): string {
   const { any_task: anyTask, any_habit: anyHabit } = overview;
   if (anyTask.has_today) {
     if (!anyHabit) {
-      return "Today counts.";
+      return "Nice work, today counts!";
     }
-    return anyHabit.has_today
-      ? "Today counts for both."
-      : "Today counts. A habit would count for both.";
+    if (anyHabit.has_today) {
+      return "Brilliant! A task and a habit, both done today.";
+    }
+    return anyHabit.current_run
+      ? `Nice work, today counts! Do a habit too and make it ${anyHabit.current_run.days + 1} with a habit.`
+      : "Nice work, today counts! Do a habit too and start a habit streak.";
   }
   if (overview.vacation_until) {
-    return `Paused until ${aDateToDate(overview.vacation_until).toFormat("d MMMM")}.`;
+    return `Enjoy your time off! Your streaks are paused through ${aDateToDate(overview.vacation_until).toFormat("d MMMM")}.`;
   }
   if (anyTask.current_run) {
-    return `Finish any task today to make it ${anyTask.current_run.days + 1}.`;
+    return `Keep it going! Finish any task today to make it ${anyTask.current_run.days + 1}.`;
   }
   if (anyTask.last_run) {
-    return `Your last streak was ${daysText(anyTask.last_run.days)}. Any task starts a new one.`;
+    return `Ready for a new streak? Any task starts one, and last time you made it to ${daysText(anyTask.last_run.days)}!`;
   }
-  return "Finish any task to start a streak.";
+  return "Today's a great day to start a streak! Any task will do.";
 }
 
 /** A day, with its year if it is not in the one of today. */

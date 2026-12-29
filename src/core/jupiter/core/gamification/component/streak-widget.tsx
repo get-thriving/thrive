@@ -33,7 +33,7 @@ export function GamificationStreakWidget(props: WidgetProps) {
         sx={{
           display: "flex",
           flexDirection: "column",
-          gap: "12px",
+          gap: "8px",
           padding: "0 4px",
         }}
       >
