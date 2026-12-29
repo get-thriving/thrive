@@ -2,8 +2,6 @@ import type { UserStreakOverview } from "@jupiter/webapi-client";
 import { Difficulty, InboxTask } from "@jupiter/webapi-client";
 import { z } from "zod";
 
-import { isStreakMilestone, streakDays } from "#/core/gamification/streaks";
-
 const STREAK_RUN_SCHEMA = z.object({
   days: z.number(),
   start_date: z.string(),
@@ -43,15 +41,25 @@ export const SCORE_ACTION_COOKIE_SCHEMA = z.object({
 
 export type ScoreAction = z.infer<typeof SCORE_ACTION_COOKIE_SCHEMA>;
 
-/** The streaks, if the action got the one of any task to a milestone. */
-export function milestoneOf(
+/** The streaks, if the action made the one of any task a day longer. */
+export function newStreakDayOf(
   scoreAction: ScoreAction,
 ): UserStreakOverview | undefined {
   const streak = scoreAction.streak;
-  return streak?.has_new_any_task_day &&
-    isStreakMilestone(streakDays(streak.streak_overview.any_task))
-    ? streak.streak_overview
-    : undefined;
+  return streak?.has_new_any_task_day ? streak.streak_overview : undefined;
+}
+
+/** What finishing something, or taking that back, did to the score. */
+export function scoreText(score: NonNullable<ScoreAction["score"]>): string {
+  const points = Math.abs(score.latest_task_score);
+  const pointsText = points === 1 ? "1 point" : `${points} points`;
+  const text =
+    score.latest_task_score > 0
+      ? `You scored ${pointsText}!`
+      : `You lost ${pointsText}!`;
+  return score.has_lucky_puppy_bonus
+    ? `${text} You got a 🐶lucky puppy🐶 bonus!`
+    : text;
 }
 
 export function estimateScoreForInboxTask(inboxTask: InboxTask): number {

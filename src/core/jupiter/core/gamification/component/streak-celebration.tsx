@@ -8,11 +8,16 @@ import { useEffect, useState } from "react";
 import { Link, useFetcher } from "react-router";
 
 import { aDateToDate } from "#/core/common/adate";
+import { StreakCountUp } from "#/core/gamification/component/streak-count-up";
 import { StreakDayCell } from "#/core/gamification/component/streak-day-cell";
-import { StreakFlame } from "#/core/gamification/component/streak-flame";
-import { milestoneOf, type ScoreAction } from "#/core/gamification/scores";
+import {
+  newStreakDayOf,
+  type ScoreAction,
+  scoreText,
+} from "#/core/gamification/scores";
 import {
   daysText,
+  isStreakMilestone,
   streakDayKind,
   streakDays,
   streakPausedDays,
@@ -28,57 +33,69 @@ const PAGE = "/app/workspace/gamification";
 // How many weeks of days to show at most, with the current one.
 const MAX_WEEKS = 6;
 
-interface StreakMilestoneProps {
+interface StreakCelebrationProps {
   scoreAction: ScoreAction | undefined;
 }
 
-/** Celebrates a streak that has just got to a round number of days. */
-export function StreakMilestone({ scoreAction }: StreakMilestoneProps) {
+/**
+ * Celebrates a streak that has just got one day longer, over the page and until
+ * it is dismissed. A round number of days gets the days that made it too.
+ */
+export function StreakCelebration({ scoreAction }: StreakCelebrationProps) {
   const isBigScreen = useBigScreen();
-  const [closed, setClosed] = useState<ScoreAction>();
+  // Kept here, so that another action right after does not take it away.
+  const [celebrated, setCelebrated] = useState<ScoreAction>();
+  const [open, setOpen] = useState(false);
   const { load, data } = useFetcher<{
     userStreakHistory?: UserStreakHistory | null;
   }>();
-  const overview = scoreAction && milestoneOf(scoreAction);
-  const isMilestone = overview !== undefined;
 
   useEffect(() => {
-    if (isMilestone) {
+    const overview = scoreAction && newStreakDayOf(scoreAction);
+    if (!overview) {
+      return;
+    }
+    setCelebrated(scoreAction);
+    setOpen(true);
+    if (isStreakMilestone(streakDays(overview.any_task))) {
       load(PAGE);
     }
-  }, [isMilestone, load]);
+  }, [load, scoreAction]);
 
+  const overview = celebrated && newStreakDayOf(celebrated);
   if (!overview) {
     return null;
   }
 
   const run = overview.any_task.current_run!;
+  const isMilestone = isStreakMilestone(run.days);
   const habitDays = overview.any_habit ? streakDays(overview.any_habit) : 0;
-  const pausedDays = streakPausedDays(run);
-  const close = () => setClosed(scoreAction);
+  const pausedDays = isMilestone ? streakPausedDays(run) : 0;
+  const close = () => setOpen(false);
 
   return (
     <Dialog
-      open={closed !== scoreAction}
+      open={open}
       onClose={close}
       fullScreen={!isBigScreen}
-      aria-labelledby="streak-milestone-title"
+      aria-labelledby="streak-celebration-title"
     >
       <Box
         sx={{
           display: "flex",
           flexDirection: "column",
-          gap: "32px",
+          gap: "20px",
           boxSizing: "border-box",
           width: isBigScreen ? 390 : "auto",
           minHeight: isBigScreen ? undefined : "100%",
           padding: isBigScreen
-            ? "32px 24px 24px"
-            : "calc(env(safe-area-inset-top) + 48px) 24px calc(env(safe-area-inset-bottom) + 32px)",
+            ? "32px 24px 0"
+            : "calc(env(safe-area-inset-top) + 48px) 24px 0",
         }}
       >
         <Box
           sx={{
+            marginTop: "auto",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
@@ -87,38 +104,25 @@ export function StreakMilestone({ scoreAction }: StreakMilestoneProps) {
           }}
         >
           <Box
+            component="h2"
+            id="streak-celebration-title"
             sx={{
-              "@media (prefers-reduced-motion: no-preference)": {
-                animation: "streak-milestone-grow 0.35s ease-out",
-              },
-              "@keyframes streak-milestone-grow": {
-                from: { transform: "scale(0.86)" },
-                to: { transform: "none" },
-              },
+              margin: 0,
+              fontSize: 24,
+              lineHeight: "30px",
+              fontWeight: 600,
+              letterSpacing: "-0.02em",
             }}
           >
-            <StreakFlame
-              size={132}
-              task="lit"
+            <StreakCountUp
+              days={run.days}
               habit={
                 overview.any_habit && !overview.any_habit.has_today
                   ? "open"
                   : "lit"
               }
-            />
-          </Box>
-          <Box
-            component="h2"
-            id="streak-milestone-title"
-            sx={{
-              margin: 0,
-              fontSize: 34,
-              lineHeight: "40px",
-              fontWeight: 600,
-              letterSpacing: "-0.02em",
-            }}
-          >
-            {daysText(run.days)} in a row
+            />{" "}
+            {run.days === 1 ? "day into a new streak" : "days in a row"}
           </Box>
           <Box
             sx={{
@@ -131,31 +135,42 @@ export function StreakMilestone({ scoreAction }: StreakMilestoneProps) {
             {pausedDays > 0 && (
               <div>Paused for {daysText(pausedDays)} of vacation.</div>
             )}
+            {celebrated.score && <div>{scoreText(celebrated.score)}</div>}
           </Box>
         </Box>
-        {data?.userStreakHistory && (
+        {isMilestone && data?.userStreakHistory && (
           <RunDays overview={overview} days={data.userStreakHistory.days} />
         )}
         <Box
           sx={{
+            // Always in sight, even when the days don't fit on a small phone.
+            position: "sticky",
+            bottom: 0,
             marginTop: "auto",
             display: "flex",
             flexDirection: "column",
             gap: "10px",
+            paddingTop: "12px",
+            paddingBottom: isBigScreen
+              ? "24px"
+              : "calc(env(safe-area-inset-bottom) + 32px)",
+            backgroundColor: strataColors.panel,
           }}
         >
           <Button variant="contained" size="large" onClick={close}>
-            Continue
+            I&apos;m on it!
           </Button>
-          <Button
-            variant="outlined"
-            size="large"
-            component={Link}
-            to={PAGE}
-            onClick={close}
-          >
-            See streaks
-          </Button>
+          {isMilestone && (
+            <Button
+              variant="outlined"
+              size="large"
+              component={Link}
+              to={PAGE}
+              onClick={close}
+            >
+              See streaks
+            </Button>
+          )}
         </Box>
       </Box>
     </Dialog>
