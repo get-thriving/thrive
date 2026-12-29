@@ -186,6 +186,7 @@ describe("the todo page's action", () => {
         has_lucky_puppy_bonus: false,
         score_overview: aScoreOverview(),
       },
+      record_streak_result: { has_new_any_task_day: true },
     } as never);
 
     const result = await page.action(
@@ -201,6 +202,7 @@ describe("the todo page's action", () => {
     });
     expect(saveScoreAction).toHaveBeenCalledWith(
       expect.objectContaining({ latest_task_score: 2 }),
+      expect.objectContaining({ has_new_any_task_day: true }),
     );
     expect(result).toMatchObject({ type: "DataWithResponseInit" });
   });

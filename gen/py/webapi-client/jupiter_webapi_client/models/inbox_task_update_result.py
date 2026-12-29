@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from ..models.big_plan_stats import BigPlanStats
     from ..models.inbox_task import InboxTask
     from ..models.record_score_result import RecordScoreResult
+    from ..models.record_streak_result import RecordStreakResult
 
 
 T = TypeVar("T", bound="InboxTaskUpdateResult")
@@ -24,17 +25,20 @@ class InboxTaskUpdateResult:
     Attributes:
         updated_inbox_task (InboxTask): An inbox task.
         record_score_result (None | RecordScoreResult | Unset):
+        record_streak_result (None | RecordStreakResult | Unset):
         updated_big_plan_stats (BigPlanStats | None | Unset):
     """
 
     updated_inbox_task: InboxTask
     record_score_result: None | RecordScoreResult | Unset = UNSET
+    record_streak_result: None | RecordStreakResult | Unset = UNSET
     updated_big_plan_stats: BigPlanStats | None | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         from ..models.big_plan_stats import BigPlanStats  # noqa: PLC0415
         from ..models.record_score_result import RecordScoreResult  # noqa: PLC0415
+        from ..models.record_streak_result import RecordStreakResult  # noqa: PLC0415
 
         updated_inbox_task = self.updated_inbox_task.to_dict()
 
@@ -45,6 +49,14 @@ class InboxTaskUpdateResult:
             record_score_result = self.record_score_result.to_dict()
         else:
             record_score_result = self.record_score_result
+
+        record_streak_result: dict[str, Any] | None | Unset
+        if isinstance(self.record_streak_result, Unset):
+            record_streak_result = UNSET
+        elif isinstance(self.record_streak_result, RecordStreakResult):
+            record_streak_result = self.record_streak_result.to_dict()
+        else:
+            record_streak_result = self.record_streak_result
 
         updated_big_plan_stats: dict[str, Any] | None | Unset
         if isinstance(self.updated_big_plan_stats, Unset):
@@ -63,6 +75,8 @@ class InboxTaskUpdateResult:
         )
         if record_score_result is not UNSET:
             field_dict["record_score_result"] = record_score_result
+        if record_streak_result is not UNSET:
+            field_dict["record_streak_result"] = record_streak_result
         if updated_big_plan_stats is not UNSET:
             field_dict["updated_big_plan_stats"] = updated_big_plan_stats
 
@@ -73,6 +87,7 @@ class InboxTaskUpdateResult:
         from ..models.big_plan_stats import BigPlanStats  # noqa: PLC0415
         from ..models.inbox_task import InboxTask  # noqa: PLC0415
         from ..models.record_score_result import RecordScoreResult  # noqa: PLC0415
+        from ..models.record_streak_result import RecordStreakResult  # noqa: PLC0415
 
         d = dict(src_dict)
         updated_inbox_task = InboxTask.from_dict(d.pop("updated_inbox_task"))
@@ -94,6 +109,23 @@ class InboxTaskUpdateResult:
 
         record_score_result = _parse_record_score_result(d.pop("record_score_result", UNSET))
 
+        def _parse_record_streak_result(data: object) -> None | RecordStreakResult | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                record_streak_result_type_0 = RecordStreakResult.from_dict(data)
+
+                return record_streak_result_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | RecordStreakResult | Unset, data)
+
+        record_streak_result = _parse_record_streak_result(d.pop("record_streak_result", UNSET))
+
         def _parse_updated_big_plan_stats(data: object) -> BigPlanStats | None | Unset:
             if data is None:
                 return data
@@ -114,6 +146,7 @@ class InboxTaskUpdateResult:
         inbox_task_update_result = cls(
             updated_inbox_task=updated_inbox_task,
             record_score_result=record_score_result,
+            record_streak_result=record_streak_result,
             updated_big_plan_stats=updated_big_plan_stats,
         )
 

@@ -485,6 +485,7 @@ from .habit_stack_update_args_goal_ref_id import HabitStackUpdateArgsGoalRefId
 from .habit_stack_update_args_habit_ref_ids import HabitStackUpdateArgsHabitRefIds
 from .habit_stack_update_args_name import HabitStackUpdateArgsName
 from .habit_stack_update_result import HabitStackUpdateResult
+from .habit_streak import HabitStreak
 from .habit_streak_inactive_period import HabitStreakInactivePeriod
 from .habit_streak_inactive_period_archive_args import HabitStreakInactivePeriodArchiveArgs
 from .habit_streak_inactive_period_create_args import HabitStreakInactivePeriodCreateArgs
@@ -998,6 +999,7 @@ from .quote_block_kind import QuoteBlockKind
 from .receive_stripe_webhook_args import ReceiveStripeWebhookArgs
 from .receive_stripe_webhook_result import ReceiveStripeWebhookResult
 from .record_score_result import RecordScoreResult
+from .record_streak_result import RecordStreakResult
 from .recurring_task_gen_params import RecurringTaskGenParams
 from .recurring_task_period import RecurringTaskPeriod
 from .recurring_task_work_summary import RecurringTaskWorkSummary
@@ -1195,6 +1197,10 @@ from .stats_load_runs_args import StatsLoadRunsArgs
 from .stats_load_runs_result import StatsLoadRunsResult
 from .stats_log import StatsLog
 from .stats_log_entry import StatsLogEntry
+from .streak_day import StreakDay
+from .streak_kind import StreakKind
+from .streak_run import StreakRun
+from .streak_stats import StreakStats
 from .stripe_event_type import StripeEventType
 from .stripe_webhook_outcome import StripeWebhookOutcome
 from .subscription_load_args import SubscriptionLoadArgs
@@ -1444,6 +1450,10 @@ from .user_score import UserScore
 from .user_score_at_date import UserScoreAtDate
 from .user_score_history import UserScoreHistory
 from .user_score_overview import UserScoreOverview
+from .user_streak import UserStreak
+from .user_streak_at_date import UserStreakAtDate
+from .user_streak_history import UserStreakHistory
+from .user_streak_overview import UserStreakOverview
 from .user_update_args import UserUpdateArgs
 from .user_update_args_name import UserUpdateArgsName
 from .user_update_args_timezone import UserUpdateArgsTimezone
@@ -2008,6 +2018,7 @@ __all__ = (
     "HabitStackUpdateArgsHabitRefIds",
     "HabitStackUpdateArgsName",
     "HabitStackUpdateResult",
+    "HabitStreak",
     "HabitStreakInactivePeriod",
     "HabitStreakInactivePeriodArchiveArgs",
     "HabitStreakInactivePeriodCreateArgs",
@@ -2503,6 +2514,7 @@ __all__ = (
     "ReceiveStripeWebhookArgs",
     "ReceiveStripeWebhookResult",
     "RecordScoreResult",
+    "RecordStreakResult",
     "RecurringTaskGenParams",
     "RecurringTaskPeriod",
     "RecurringTaskWorkSummary",
@@ -2694,6 +2706,10 @@ __all__ = (
     "StatsLoadRunsResult",
     "StatsLog",
     "StatsLogEntry",
+    "StreakDay",
+    "StreakKind",
+    "StreakRun",
+    "StreakStats",
     "StripeEventType",
     "StripeWebhookOutcome",
     "SubscriptionLoadArgs",
@@ -2937,6 +2953,10 @@ __all__ = (
     "UserScoreAtDate",
     "UserScoreHistory",
     "UserScoreOverview",
+    "UserStreak",
+    "UserStreakAtDate",
+    "UserStreakHistory",
+    "UserStreakOverview",
     "UserUpdateArgs",
     "UserUpdateArgsName",
     "UserUpdateArgsTimezone",

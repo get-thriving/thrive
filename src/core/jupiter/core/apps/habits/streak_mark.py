@@ -79,3 +79,13 @@ class HabitStreakMarkRepository(
         self, habit_ref_ids: list[EntityId], start_date: ADate, end_date: ADate
     ) -> list[HabitStreakMark]:
         """Find all streak marks between two dates for several habits at once."""
+
+    @abc.abstractmethod
+    async def find_active_dates_for_habits(
+        self, habit_ref_ids: list[EntityId], start_date: ADate, end_date: ADate
+    ) -> list[ADate]:
+        """Find the dates between two on which any of the habits has a mark.
+
+        A mark inside of an inactive period of its habit is left out. The dates
+        come oldest first, each of them once.
+        """

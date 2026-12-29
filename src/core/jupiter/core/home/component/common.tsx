@@ -21,6 +21,8 @@ import {
   ChoreStack,
   HabitStreakMark,
   UserScoreOverview,
+  UserStreakHistory,
+  UserStreakOverview,
   UserScoreHistory,
   BigPlanStats,
   Vision,
@@ -155,6 +157,8 @@ export interface WidgetProps {
   };
   gamificationOverview?: UserScoreOverview;
   gamificationHistory?: UserScoreHistory;
+  streakOverview?: UserStreakOverview;
+  streakHistory?: UserStreakHistory;
   lifePlan?: LifePlan;
   activeVision?: { vision: Vision; note: Note };
   activeChapters?: ChapterSummary[];

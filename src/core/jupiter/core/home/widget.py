@@ -108,6 +108,7 @@ class WidgetType(EnumValue):
     CALENDAR_DAY = "calendar-day"
     SCHEDULE_DAY = "schedule-day"
     TIME_PLAN_VIEW = "time-plan-view"
+    GAMIFICATION_STREAK = "gamification-streak"
     GAMIFICATION_OVERVIEW = "gamification-overview"
     GAMIFICATION_HISTORY_WEEKLY = "gamification-history-weekly"
     GAMIFICATION_HISTORY_MONTHLY = "gamification-history-monthly"
@@ -316,6 +317,19 @@ WIDGET_CONSTRAINTS = {
         },
         only_for_workspace_features=[WorkspaceFeature.TIME_PLANS],
         only_for_user_features=None,
+    ),
+    WidgetType.GAMIFICATION_STREAK: WidgetTypeConstraints(
+        allowed_dimensions={
+            HomeTabTarget.BIG_SCREEN: [
+                WidgetDimension.DIM_1x1,
+                WidgetDimension.DIM_1x2,
+            ],
+            HomeTabTarget.SMALL_SCREEN: [
+                WidgetDimension.DIM_1x1,
+            ],
+        },
+        only_for_workspace_features=None,
+        only_for_user_features=[UserFeature.GAMIFICATION],
     ),
     WidgetType.GAMIFICATION_OVERVIEW: WidgetTypeConstraints(
         allowed_dimensions={

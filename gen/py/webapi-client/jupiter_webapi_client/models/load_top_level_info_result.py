@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from ..models.user import User
     from ..models.user_feature_flags_controls import UserFeatureFlagsControls
     from ..models.user_score_overview import UserScoreOverview
+    from ..models.user_streak_overview import UserStreakOverview
     from ..models.workspace import Workspace
     from ..models.workspace_feature_flags_controls import WorkspaceFeatureFlagsControls
 
@@ -57,6 +58,7 @@ class LoadTopLevelInfoResult:
         user_avatar_url (None | str | Unset):
         access (Access | None | Unset):
         user_score_overview (None | Unset | UserScoreOverview):
+        user_streak_overview (None | Unset | UserStreakOverview):
         workspace (None | Unset | Workspace):
         user_feature_hack (None | Unset | UserFeature):
         app_core_hack (AppCore | None | Unset):
@@ -82,6 +84,7 @@ class LoadTopLevelInfoResult:
     user_avatar_url: None | str | Unset = UNSET
     access: Access | None | Unset = UNSET
     user_score_overview: None | Unset | UserScoreOverview = UNSET
+    user_streak_overview: None | Unset | UserStreakOverview = UNSET
     workspace: None | Unset | Workspace = UNSET
     user_feature_hack: None | Unset | UserFeature = UNSET
     app_core_hack: AppCore | None | Unset = UNSET
@@ -95,6 +98,7 @@ class LoadTopLevelInfoResult:
         from ..models.access import Access  # noqa: PLC0415
         from ..models.user import User  # noqa: PLC0415
         from ..models.user_score_overview import UserScoreOverview  # noqa: PLC0415
+        from ..models.user_streak_overview import UserStreakOverview  # noqa: PLC0415
         from ..models.workspace import Workspace  # noqa: PLC0415
 
         env = self.env.value
@@ -153,6 +157,14 @@ class LoadTopLevelInfoResult:
             user_score_overview = self.user_score_overview.to_dict()
         else:
             user_score_overview = self.user_score_overview
+
+        user_streak_overview: dict[str, Any] | None | Unset
+        if isinstance(self.user_streak_overview, Unset):
+            user_streak_overview = UNSET
+        elif isinstance(self.user_streak_overview, UserStreakOverview):
+            user_streak_overview = self.user_streak_overview.to_dict()
+        else:
+            user_streak_overview = self.user_streak_overview
 
         workspace: dict[str, Any] | None | Unset
         if isinstance(self.workspace, Unset):
@@ -236,6 +248,8 @@ class LoadTopLevelInfoResult:
             field_dict["access"] = access
         if user_score_overview is not UNSET:
             field_dict["user_score_overview"] = user_score_overview
+        if user_streak_overview is not UNSET:
+            field_dict["user_streak_overview"] = user_streak_overview
         if workspace is not UNSET:
             field_dict["workspace"] = workspace
         if user_feature_hack is not UNSET:
@@ -265,6 +279,7 @@ class LoadTopLevelInfoResult:
         from ..models.user import User  # noqa: PLC0415
         from ..models.user_feature_flags_controls import UserFeatureFlagsControls  # noqa: PLC0415
         from ..models.user_score_overview import UserScoreOverview  # noqa: PLC0415
+        from ..models.user_streak_overview import UserStreakOverview  # noqa: PLC0415
         from ..models.workspace import Workspace  # noqa: PLC0415
         from ..models.workspace_feature_flags_controls import WorkspaceFeatureFlagsControls  # noqa: PLC0415
 
@@ -363,6 +378,23 @@ class LoadTopLevelInfoResult:
             return cast(None | Unset | UserScoreOverview, data)
 
         user_score_overview = _parse_user_score_overview(d.pop("user_score_overview", UNSET))
+
+        def _parse_user_streak_overview(data: object) -> None | Unset | UserStreakOverview:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                user_streak_overview_type_0 = UserStreakOverview.from_dict(data)
+
+                return user_streak_overview_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | Unset | UserStreakOverview, data)
+
+        user_streak_overview = _parse_user_streak_overview(d.pop("user_streak_overview", UNSET))
 
         def _parse_workspace(data: object) -> None | Unset | Workspace:
             if data is None:
@@ -500,6 +532,7 @@ class LoadTopLevelInfoResult:
             user_avatar_url=user_avatar_url,
             access=access,
             user_score_overview=user_score_overview,
+            user_streak_overview=user_streak_overview,
             workspace=workspace,
             user_feature_hack=user_feature_hack,
             app_core_hack=app_core_hack,

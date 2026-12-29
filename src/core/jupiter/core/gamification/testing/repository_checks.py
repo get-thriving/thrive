@@ -4,6 +4,7 @@ import dataclasses
 
 import pytest
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
+from jupiter.core.common.streak_run import StreakRun
 from jupiter.core.common.sub.access.testing.builders import another_user
 from jupiter.core.gamification.score_log import ScoreLog, ScoreLogRepository
 from jupiter.core.gamification.score_log_entry import (
@@ -15,7 +16,13 @@ from jupiter.core.gamification.score_period_best import (
     ScorePeriodBestRepository,
 )
 from jupiter.core.gamification.score_stats import ScoreStats, ScoreStatsRepository
-from jupiter.core.gamification.testing.builders import score_log_of
+from jupiter.core.gamification.streak_day import StreakDay, StreakDayRepository
+from jupiter.core.gamification.streak_kind import StreakKind
+from jupiter.core.gamification.streak_stats import (
+    StreakStats,
+    StreakStatsRepository,
+)
+from jupiter.core.gamification.testing.builders import june_run, score_log_of
 from jupiter.core.testing.world import World
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
@@ -30,7 +37,13 @@ _YEARLY = RecurringTaskPeriod.YEARLY
 
 
 async def repositories_are(
-    world: World, logs: type, entries: type, stats: type, bests: type
+    world: World,
+    logs: type,
+    entries: type,
+    stats: type,
+    bests: type,
+    streak_days: type,
+    streak_stats: type,
 ) -> None:
     """The storage hands out the repositories of its backend."""
     async with world.uow() as uow:
@@ -40,6 +53,8 @@ async def repositories_are(
         assert isinstance(uow.get_for(ScoreLogEntry), entries)
         assert isinstance(uow.get(ScoreStatsRepository), stats)
         assert isinstance(uow.get(ScorePeriodBestRepository), bests)
+        assert isinstance(uow.get(StreakDayRepository), streak_days)
+        assert isinstance(uow.get(StreakStatsRepository), streak_stats)
 
 
 def _stats(
@@ -244,3 +259,139 @@ async def bests_are_upserted(world: World) -> None:
         (False, 2),
         (True, 5),
     ]
+
+
+def _streak_day(
+    world: World, log_ref_id: EntityId, day: str, *ref_ids: str
+) -> StreakDay:
+    return dataclasses.replace(
+        StreakDay.new_streak_day(
+            world.domain_context(), log_ref_id, ADate.from_str(day)
+        ),
+        inbox_task_ref_ids=[EntityId(ref_id) for ref_id in ref_ids],
+        habit_inbox_task_ref_ids=[EntityId(ref_id) for ref_id in ref_ids[:1]],
+    )
+
+
+async def streak_days_are_kept_by_their_key(world: World) -> None:
+    """Made once, saved, removed."""
+    log = await score_log_of(world)
+    day = _streak_day(world, log.ref_id, "2026-06-15", "10", "11")
+    async with world.uow() as uow:
+        repository = uow.get(StreakDayRepository)
+        await repository.create(day)
+        assert await repository.load_by_key_optional(day.key) == day
+        changed = _streak_day(world, log.ref_id, "2026-06-15", "11")
+        await repository.save(changed)
+        assert await repository.load_by_key_optional(day.key) == changed
+        await repository.remove(day.key)
+        assert await repository.load_by_key_optional(day.key) is None
+        with pytest.raises(RecordNotFoundError):
+            await repository.save(day)
+        with pytest.raises(RecordNotFoundError):
+            await repository.remove(day.key)
+
+    async with world.uow() as uow:
+        await uow.get(StreakDayRepository).create(day)
+    # A refused insert spoils the rest of a Postgres transaction.
+    with pytest.raises(RecordAlreadyExistsError):
+        async with world.uow() as uow:
+            await uow.get(StreakDayRepository).create(day)
+
+
+async def streak_days_are_found_by_log_and_dates(world: World) -> None:
+    """For one log or several, or between two days of one."""
+    log = await score_log_of(world)
+    other = await score_log_of(world, await another_user(world, "Bob"))
+    days = [
+        _streak_day(world, log.ref_id, day, "10")
+        for day in ("2026-06-17", "2026-06-15", "2026-06-16", "2026-06-18")
+    ]
+    others = _streak_day(world, other.ref_id, "2026-06-16", "12")
+    async with world.uow() as uow:
+        repository = uow.get(StreakDayRepository)
+        for day in [*days, others]:
+            await repository.create(day)
+
+        assert {day.key for day in await repository.find_all(log.ref_id)} == {
+            day.key for day in days
+        }
+        assert len(await repository.find_all([log.ref_id, other.ref_id])) == 5
+        between = await repository.find_all_between_dates(
+            log.ref_id, ADate.from_str("2026-06-15"), ADate.from_str("2026-06-17")
+        )
+
+    assert between == [days[1], days[2], days[0]]
+
+
+async def streak_days_are_upserted(world: World) -> None:
+    """Made or changed in one go, and none is fine."""
+    log = await score_log_of(world)
+    changed = _streak_day(world, log.ref_id, "2026-06-15", "10", "11")
+    new = _streak_day(world, log.ref_id, "2026-06-16", "12")
+    async with world.uow() as uow:
+        repository = uow.get(StreakDayRepository)
+        await repository.create(_streak_day(world, log.ref_id, "2026-06-15", "10"))
+        await repository.upsert_all([])
+        await repository.upsert_all([changed, new])
+
+        assert await repository.load_by_key_optional(changed.key) == changed
+        assert await repository.load_by_key_optional(new.key) == new
+
+
+def _streak_stats(
+    world: World, log_ref_id: EntityId, kind: StreakKind, *runs: StreakRun
+) -> StreakStats:
+    return StreakStats.new_streak_stats(
+        world.domain_context(), log_ref_id, kind, list(runs)
+    )
+
+
+async def streak_stats_are_kept_by_their_key(world: World) -> None:
+    """Made once, saved, removed, with and without runs."""
+    log = await score_log_of(world)
+    none = _streak_stats(world, log.ref_id, StreakKind.ANY_TASK)
+    some = _streak_stats(
+        world, log.ref_id, StreakKind.ANY_TASK, june_run(3, 1, 3), june_run(1, 5, 5)
+    )
+    async with world.uow() as uow:
+        repository = uow.get(StreakStatsRepository)
+        await repository.create(none)
+        assert await repository.load_by_key_optional(none.key) == none
+        await repository.save(some)
+        assert await repository.load_by_key_optional(none.key) == some
+        await repository.remove(none.key)
+        assert await repository.load_by_key_optional(none.key) is None
+        with pytest.raises(RecordNotFoundError):
+            await repository.save(none)
+        with pytest.raises(RecordNotFoundError):
+            await repository.remove(none.key)
+
+    async with world.uow() as uow:
+        await uow.get(StreakStatsRepository).create(none)
+    # A refused insert spoils the rest of a Postgres transaction.
+    with pytest.raises(RecordAlreadyExistsError):
+        async with world.uow() as uow:
+            await uow.get(StreakStatsRepository).create(none)
+
+
+async def streak_stats_are_upserted_and_found_by_log(world: World) -> None:
+    """Made or changed in one go, for one log or several."""
+    log = await score_log_of(world)
+    other = await score_log_of(world, await another_user(world, "Bob"))
+    run = june_run(3, 1, 3)
+    task = _streak_stats(world, log.ref_id, StreakKind.ANY_TASK, run)
+    habit = _streak_stats(world, log.ref_id, StreakKind.ANY_HABIT)
+    others = _streak_stats(world, other.ref_id, StreakKind.ANY_TASK, run)
+    async with world.uow() as uow:
+        repository = uow.get(StreakStatsRepository)
+        await repository.create(_streak_stats(world, log.ref_id, StreakKind.ANY_TASK))
+        await repository.upsert_all([])
+        await repository.upsert_all([task, habit, others])
+
+        found = await repository.find_all(log.ref_id)
+        assert {stats.kind: stats for stats in found} == {
+            StreakKind.ANY_TASK: task,
+            StreakKind.ANY_HABIT: habit,
+        }
+        assert len(await repository.find_all([log.ref_id, other.ref_id])) == 3

@@ -49,6 +49,9 @@ import {
   ScoreSnackbarManager,
   useScoreActionSingleton,
 } from "@jupiter/core/gamification/component/score-snackbar-manager";
+import { StreakChip } from "@jupiter/core/gamification/component/streak-chip";
+import { StreakMenuItem } from "@jupiter/core/gamification/component/streak-menu-item";
+import { StreakMilestone } from "@jupiter/core/gamification/component/streak-milestone";
 import { makeRootErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { WorkspaceContainer } from "@jupiter/core/infra/component/layout/workspace-container";
 import {
@@ -131,6 +134,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     userAvatarUrl: response.user_avatar_url ?? undefined,
     userLinkedAuthMethods: response.user_linked_auth_methods,
     userScoreOverview: response.user_score_overview,
+    userStreakOverview: response.user_streak_overview,
     access: response.access,
     workspace: response.workspace,
     allTags: allTagsResponse.tags as Array<Tag>,
@@ -180,7 +184,12 @@ export default function Workspace() {
   const railExpanded = railExpandedPreference && roomForExpandedRail;
   const railWidth = railExpanded ? strataSize.railExpanded : strataSize.rail;
   const [searchOpen, setSearchOpen] = useState(false);
-  const scoreAction = useScoreActionSingleton();
+  const {
+    scoreAction,
+    score: latestScore,
+    streakOverview: latestStreakOverview,
+  } = useScoreActionSingleton();
+  const streakOverview = latestStreakOverview ?? loaderData.userStreakOverview;
   const globalProperties = useContext(GlobalPropertiesContext);
   const serviceLinks = useContext(ServiceLinksContext);
 
@@ -310,6 +319,10 @@ export default function Workspace() {
                 </>
               )}
 
+              {streakOverview && (
+                <StreakChip overview={streakOverview} phone={strataPhone} />
+              )}
+
               <IconButton
                 id="account-menu"
                 aria-label="Account menu"
@@ -322,8 +335,8 @@ export default function Workspace() {
                 <Badge
                   ref={badgeRef}
                   badgeContent={
-                    scoreAction
-                      ? scoreAction.daily_total_score
+                    latestScore
+                      ? latestScore.daily_total_score
                       : loaderData.userScoreOverview?.daily_score.total_score
                   }
                   color="success"
@@ -348,6 +361,12 @@ export default function Workspace() {
                 },
               }}
             >
+              {streakOverview && (
+                <StreakMenuItem
+                  overview={streakOverview}
+                  onClick={handleAccountMenuClose}
+                />
+              )}
               {isUserFeatureAvailable(
                 loaderData.user,
                 UserFeature.GAMIFICATION,
@@ -362,13 +381,13 @@ export default function Workspace() {
                   </ListItemIcon>
                   <ListItemText>
                     Today:{" "}
-                    {scoreAction
-                      ? scoreAction.daily_total_score
+                    {latestScore
+                      ? latestScore.daily_total_score
                       : loaderData.userScoreOverview?.daily_score.total_score}
                     <Divider orientation="vertical" flexItem />
                     Week:{" "}
-                    {scoreAction
-                      ? scoreAction.weekly_total_score
+                    {latestScore
+                      ? latestScore.weekly_total_score
                       : loaderData.userScoreOverview?.weekly_score.total_score}
                   </ListItemText>
                   <Divider />
@@ -544,6 +563,7 @@ export default function Workspace() {
           {outlet}
 
           <ScoreSnackbarManager scoreAction={scoreAction} />
+          <StreakMilestone scoreAction={scoreAction} />
           <LicenseBanner />
           <ReleaseUpdateWidget />
         </StrataColumnsShell>

@@ -20,6 +20,7 @@ from jupiter.core.users.role import UserRole
 from jupiter.core.users.root import User
 from jupiter.core.users.testing.builders import local_user
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.context import DomainContext
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.testing.fixed_time_provider import DEFAULT_TEST_TIME
@@ -167,6 +168,24 @@ def test_update_changes_only_what_is_asked() -> None:
 
     assert (str(renamed.name), renamed.timezone) == ("Grace", UTC)
     assert (str(moved.name), str(moved.timezone)) == ("Ada", "Europe/Bucharest")
+
+
+def test_the_day_is_the_one_in_the_time_zone_of_the_user() -> None:
+    """It can be the one before or the one after that of the server."""
+    late = Timestamp.from_components(2026, 6, 15, 23, 30)
+    early = Timestamp.from_components(2026, 6, 15, 0, 30)
+
+    def day(timezone: str, when: Timestamp) -> str:
+        user = local_user("1").update(
+            make_domain_context(),
+            name=UpdateAction.do_nothing(),
+            timezone=UpdateAction.change_to(Timezone(timezone)),
+        )
+        return str(user.local_date(when))
+
+    assert day("Europe/London", late) == "2026-06-16"
+    assert day("America/New_York", early) == "2026-06-14"
+    assert day("UTC", late) == "2026-06-15"
 
 
 def test_changing_the_avatar_and_going_back() -> None:

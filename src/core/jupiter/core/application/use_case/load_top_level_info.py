@@ -32,9 +32,11 @@ from jupiter.core.features import (
 from jupiter.core.gamification.service.score_overview import (
     ScoreOverviewService,
 )
+from jupiter.core.gamification.service.streak_overview import StreakOverviewService
 from jupiter.core.gamification.user_score_overview import (
     UserScoreOverview,
 )
+from jupiter.core.gamification.user_streak_overview import UserStreakOverview
 from jupiter.core.hosting import Hosting
 from jupiter.core.licensing.access import Access
 from jupiter.core.licensing.service.resolve_access import ResolveAccessService
@@ -87,6 +89,7 @@ class LoadTopLevelInfoResult(UseCaseResultBase):
     # Where the user stands with their license. None if there is no user.
     access: Access | None
     user_score_overview: UserScoreOverview | None
+    user_streak_overview: UserStreakOverview | None
     workspace: Workspace | None
     user_feature_hack: UserFeature | None
     app_core_hack: AppCore | None
@@ -111,6 +114,8 @@ class LoadTopLevelInfoUseCase(
             user_feature_flags_controls,
             workspace_feature_flags_controls,
         ) = infer_feature_flag_controls(self._global_properties)
+
+        user_streak_overview: UserStreakOverview | None = None
 
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
             linked_auth_methods: list[UserAuthMethod] = []
@@ -162,6 +167,12 @@ class LoadTopLevelInfoUseCase(
                                 user,
                                 self._time_provider.get_current_time(),
                             )
+                            user_streak_overview = await StreakOverviewService().do_it(
+                                uow,
+                                user,
+                                workspace,
+                                self._time_provider.get_current_time(),
+                            )
 
         return LoadTopLevelInfoResult(
             env=self._global_properties.env,
@@ -180,6 +191,7 @@ class LoadTopLevelInfoUseCase(
             user_linked_auth_methods=linked_auth_methods,
             access=access,
             user_score_overview=user_score_overview,
+            user_streak_overview=user_streak_overview,
             workspace=workspace,
             user_feature_hack=UserFeature.GAMIFICATION,
             app_core_hack=AppCore.WEBUI,

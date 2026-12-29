@@ -34,6 +34,10 @@ import {
 } from "@jupiter/core/apps/life_plan/testing/life-plan";
 import { calendarEntriesOf } from "@jupiter/core/apps/calendar/testing/calendar";
 import { aScoreOverview } from "@jupiter/core/gamification/testing/score";
+import {
+  aStreakHistory,
+  aStreakOverview,
+} from "@jupiter/core/gamification/testing/streak";
 
 import * as page from "~/routes/app/workspace/index";
 
@@ -114,6 +118,8 @@ describe("the home page", () => {
     apiClient.users.userLoad.mockResolvedValue({
       user_score_overview: { o: 1 },
       user_score_history: { h: 1 },
+      user_streak_overview: { s: 1 },
+      user_streak_history: { d: 1 },
     } as never);
 
     expect(await page.loader(loaderArgs(PATH))).toMatchObject({
@@ -123,6 +129,8 @@ describe("the home page", () => {
       calendarEntriesForToday: { e: 1 },
       gamificationOverview: { o: 1 },
       gamificationHistory: { h: 1 },
+      streakOverview: { s: 1 },
+      streakHistory: { d: 1 },
     });
     expect(apiClient.inboxTasks.inboxTaskFind).toHaveBeenCalledTimes(1);
     expect(
@@ -676,6 +684,8 @@ describe("the home page, shown", () => {
           monthly_scores: [],
           quarterly_scores: [],
         },
+        streakOverview: aStreakOverview(),
+        streakHistory: aStreakHistory(),
       },
     });
 

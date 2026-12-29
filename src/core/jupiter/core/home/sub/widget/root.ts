@@ -36,6 +36,8 @@ export function widgetTypeName(type: WidgetType): string {
       return "Schedule For Today";
     case WidgetType.TIME_PLAN_VIEW:
       return "Time Plan View";
+    case WidgetType.GAMIFICATION_STREAK:
+      return "Streak";
     case WidgetType.GAMIFICATION_OVERVIEW:
       return "Gamification Overview";
     case WidgetType.GAMIFICATION_HISTORY_WEEKLY:

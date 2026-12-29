@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from ..models.goal import Goal
     from ..models.habit import Habit
     from ..models.habit_stack import HabitStack
+    from ..models.habit_streak import HabitStreak
     from ..models.habit_streak_inactive_period import HabitStreakInactivePeriod
     from ..models.habit_streak_mark import HabitStreakMark
     from ..models.inbox_task import InboxTask
@@ -40,6 +41,7 @@ class HabitLoadResult:
         inbox_tasks (list[InboxTask]):
         inbox_tasks_total_cnt (int):
         inbox_tasks_page_size (int):
+        streak (HabitStreak): How a habit is going, counted in the days its tasks were for.
         streak_marks (list[HabitStreakMark]):
         streak_mark_earliest_date (str): A date or possibly a datetime for the application.
         streak_mark_latest_date (str): A date or possibly a datetime for the application.
@@ -62,6 +64,7 @@ class HabitLoadResult:
     inbox_tasks: list[InboxTask]
     inbox_tasks_total_cnt: int
     inbox_tasks_page_size: int
+    streak: HabitStreak
     streak_marks: list[HabitStreakMark]
     streak_mark_earliest_date: str
     streak_mark_latest_date: str
@@ -100,6 +103,8 @@ class HabitLoadResult:
         inbox_tasks_total_cnt = self.inbox_tasks_total_cnt
 
         inbox_tasks_page_size = self.inbox_tasks_page_size
+
+        streak = self.streak.to_dict()
 
         streak_marks = []
         for streak_marks_item_data in self.streak_marks:
@@ -197,6 +202,7 @@ class HabitLoadResult:
                 "inbox_tasks": inbox_tasks,
                 "inbox_tasks_total_cnt": inbox_tasks_total_cnt,
                 "inbox_tasks_page_size": inbox_tasks_page_size,
+                "streak": streak,
                 "streak_marks": streak_marks,
                 "streak_mark_earliest_date": streak_mark_earliest_date,
                 "streak_mark_latest_date": streak_mark_latest_date,
@@ -233,6 +239,7 @@ class HabitLoadResult:
         from ..models.goal import Goal  # noqa: PLC0415
         from ..models.habit import Habit  # noqa: PLC0415
         from ..models.habit_stack import HabitStack  # noqa: PLC0415
+        from ..models.habit_streak import HabitStreak  # noqa: PLC0415
         from ..models.habit_streak_inactive_period import HabitStreakInactivePeriod  # noqa: PLC0415
         from ..models.habit_streak_mark import HabitStreakMark  # noqa: PLC0415
         from ..models.inbox_task import InboxTask  # noqa: PLC0415
@@ -258,6 +265,8 @@ class HabitLoadResult:
         inbox_tasks_total_cnt = d.pop("inbox_tasks_total_cnt")
 
         inbox_tasks_page_size = d.pop("inbox_tasks_page_size")
+
+        streak = HabitStreak.from_dict(d.pop("streak"))
 
         streak_marks = []
         _streak_marks = d.pop("streak_marks")
@@ -425,6 +434,7 @@ class HabitLoadResult:
             inbox_tasks=inbox_tasks,
             inbox_tasks_total_cnt=inbox_tasks_total_cnt,
             inbox_tasks_page_size=inbox_tasks_page_size,
+            streak=streak,
             streak_marks=streak_marks,
             streak_mark_earliest_date=streak_mark_earliest_date,
             streak_mark_latest_date=streak_mark_latest_date,

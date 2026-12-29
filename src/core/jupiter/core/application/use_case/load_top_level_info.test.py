@@ -61,6 +61,7 @@ async def test_a_user_gets_themselves_and_their_workspace(world: World) -> None:
     assert result.access is not None
     assert result.user_avatar_url is not None
     assert result.user_score_overview is None
+    assert result.user_streak_overview is None
 
 
 async def test_the_scores_come_with_gamification_on(world: World) -> None:
@@ -74,6 +75,8 @@ async def test_the_scores_come_with_gamification_on(world: World) -> None:
 
     assert result.user_score_overview is not None
     assert result.user_score_overview.lifetime_score.total_score == 0
+    assert result.user_streak_overview is not None
+    assert result.user_streak_overview.any_task.current_run is None
 
 
 async def test_a_user_without_a_workspace_yet_gets_none(world: World) -> None:

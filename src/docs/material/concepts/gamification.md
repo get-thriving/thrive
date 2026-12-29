@@ -41,6 +41,45 @@ If there's enough data, you can also see a graphical history of your scores.
 Just for reference, the number of inbox tasks and big plans are also recorded
 and shown.
 
+## Streaks
+
+A streak is the number of days in a row on which you got something done. There
+are two of them:
+
+* **Any task**: a day counts when you mark any
+  [inbox task](core-entities/inbox-tasks.md) as done.
+* **Any habit**: a day counts when you mark a task of any of your
+  [habits](habits.md) as done. One habit is enough.
+
+They show as one flame with two layers, in the top bar. The outside of the flame
+is for any task, and its core is for any habit. A layer fills up once today
+counts, and is just an outline while you can still make today count. If your
+workspace does not have habits turned on, there is just the first streak.
+
+Clicking on the flame leads to the gamification page, which has your best streaks
+and the last weeks, day by day. There's also a `Streak` widget for the home page.
+
+A few rules to know about:
+
+* What counts is the day you mark the task as done, in your own timezone, and not
+  the day it was due. A habit of yesterday that you mark as done today counts for
+  today.
+* A streak is not lost while today is still open. Until you get something done
+  today it shows the days up to yesterday.
+* If you reopen a task on the same day, the day might no longer count. Days that
+  are over stay as they were.
+* A [vacation](vacations.md) pauses both streaks. Its days don't break a streak,
+  and don't add to it either, unless you get something done.
+* Days on which none of your daily habits had a task, or on which they were all
+  marked as inactive, pause the streak of any habit. Habits that are weekly or
+  longer can add a day, but you never lose the streak because of them.
+
+Streaks do not give any points, and points do not change streaks.
+
+When you turn gamification on, or start with it already on from before streaks
+were around, the streaks are worked out from the tasks you finished in the last
+year. This happens overnight, together with the other statistics.
+
 ## Enabling Gamification
 
 Gamification is not everyone's cup of tea, hence it is optional. It is

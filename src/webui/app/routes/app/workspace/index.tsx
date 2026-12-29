@@ -84,6 +84,7 @@ import { ChoreInboxTasksWidget } from "@jupiter/core/apps/chores/component/inbox
 import { TodoInboxTasksWidget } from "@jupiter/core/apps/todo/components/inbox-tasks-widget";
 import { ChoreRandomWidget } from "@jupiter/core/apps/chores/component/random-widget";
 import { UpcomingBirthdaysWidget } from "@jupiter/core/apps/prm/sub/person/component/upcoming-birthdays-widget";
+import { GamificationStreakWidget } from "@jupiter/core/gamification/component/streak-widget";
 import { GamificationOverviewWidget } from "@jupiter/core/gamification/component/overview-widget";
 import { GamificationHistoryWeeklyWidget } from "@jupiter/core/gamification/component/history-weekly-widget";
 import { GamificationHistoryMonthlyWidget } from "@jupiter/core/gamification/component/history-monthly-widget";
@@ -144,6 +145,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     widgetTypes.has(WidgetType.SCHEDULE_DAY);
   const needsTimePlan = widgetTypes.has(WidgetType.TIME_PLAN_VIEW);
   const needsGamification =
+    widgetTypes.has(WidgetType.GAMIFICATION_STREAK) ||
     widgetTypes.has(WidgetType.GAMIFICATION_OVERVIEW) ||
     widgetTypes.has(WidgetType.GAMIFICATION_HISTORY_WEEKLY) ||
     widgetTypes.has(WidgetType.GAMIFICATION_HISTORY_MONTHLY);
@@ -383,6 +385,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
       : undefined,
     gamificationOverview: userResponse?.user_score_overview,
     gamificationHistory: userResponse?.user_score_history,
+    streakOverview: userResponse?.user_streak_overview,
+    streakHistory: userResponse?.user_streak_history,
     lifePlan: summaryResponse.life_plan as LifePlan | undefined,
     allChapters: summaryResponse.chapters as ChapterSummary[] | undefined,
     allMilestones: summaryResponse.milestones as MilestoneSummary[] | undefined,
@@ -639,6 +643,8 @@ export default function WorkspaceHome() {
     },
     gamificationOverview: loaderData.gamificationOverview ?? undefined,
     gamificationHistory: loaderData.gamificationHistory ?? undefined,
+    streakOverview: loaderData.streakOverview ?? undefined,
+    streakHistory: loaderData.streakHistory ?? undefined,
     lifePlan: loaderData.lifePlan ?? undefined,
     activeVision: loaderData.activeVision ?? undefined,
     activeChapters: activeChapters,
@@ -1062,6 +1068,8 @@ function ActualWidgetItself({ widget, widgetProps }: ActualWidgetItselfProps) {
       return <ScheduleDailyWidget {...widgetPropsWithGeometry} />;
     case WidgetType.TIME_PLAN_VIEW:
       return <TimePlanViewWidget {...widgetPropsWithGeometry} />;
+    case WidgetType.GAMIFICATION_STREAK:
+      return <GamificationStreakWidget {...widgetPropsWithGeometry} />;
     case WidgetType.GAMIFICATION_OVERVIEW:
       return <GamificationOverviewWidget {...widgetPropsWithGeometry} />;
     case WidgetType.GAMIFICATION_HISTORY_WEEKLY:

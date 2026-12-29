@@ -29,7 +29,7 @@ async def test_shows_the_user_and_their_feature_flags(
 async def test_shows_the_scores_of_a_user_who_plays(
     world: World, tmp_path: Path
 ) -> None:
-    """With gamification on, its flag is ticked and the scores come after it."""
+    """With gamification on, its flag is ticked and the scores and streaks come after it."""
     await world.execute(
         UserChangeFeatureFlagsUseCase,
         UserChangeFeatureFlagsArgs(feature_flags={UserFeature.GAMIFICATION}),
@@ -40,6 +40,11 @@ async def test_shows_the_scores_of_a_user_who_plays(
     assert [line.rstrip() for line in shown.splitlines()[2:6]] == [
         "┣━━ Feature Flags:",
         "┃   └── ✅ gamification",
-        "┗━━ 🎮 Gamification:",
-        "    └── 💪 Scores:",
+        "┣━━ 🎮 Gamification:",
+        "┃   └── 💪 Scores:",
+    ]
+    assert [line.rstrip() for line in shown.splitlines()[-3:]] == [
+        "┗━━ 🔥 Streaks:",
+        "    ├── Any task: current 0, best 0",
+        "    └── Any habit: current 0, best 0",
     ]

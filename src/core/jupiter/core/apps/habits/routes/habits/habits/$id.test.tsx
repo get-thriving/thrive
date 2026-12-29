@@ -28,6 +28,7 @@ import { habitPutBackUpdateArgs } from "#/core/apps/habits/sync-changes";
 import { aLifePlan, anAspect } from "#/core/apps/life_plan/testing/life-plan";
 import { anAccessStatus } from "#/core/common/sub/access/testing/access-status";
 import { aNote } from "#/core/common/sub/notes/testing/note";
+import { aRun } from "#/core/gamification/testing/streak";
 import { aWorkspace } from "#/core/workspaces/testing/workspace";
 import * as page from "#/core/apps/habits/routes/habits/habits/$id";
 
@@ -288,6 +289,7 @@ describe("the habit page, shown", () => {
         habit: HABIT,
         tags: [],
         note: null,
+        streak: { current_run: null, best_run: aRun(12) },
         streakMarks: [],
         streakMarkEarliestDate: "2026-06-01",
         streakMarkLatestDate: "2026-06-15",
@@ -335,6 +337,7 @@ describe("the habit page, shown", () => {
 
     expect(await screen.findByDisplayValue("Run")).toBeTruthy();
     expect(screen.getByText("Down with a cold")).toBeTruthy();
+    expect(screen.getByText("4 Jun to 15 Jun")).toBeTruthy();
     expect(screen.getByText("Task 7")).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Reset Streak" }).getAttribute("href"),

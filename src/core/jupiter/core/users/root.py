@@ -25,7 +25,9 @@ from jupiter.core.users.name import UserName
 from jupiter.core.users.role import UserRole
 from jupiter.core.users.sub.web_ui_settings.root import WebUiSettings
 from jupiter.core.users.user_light import UserLight
+from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
     ContainsAtMostOne,
@@ -243,6 +245,10 @@ class User(RootEntity):
     def generated_avatar(self) -> Avatar:
         """The picture drawn from the user's name, for when they have not chosen one."""
         return Avatar.from_user_name(self.name)
+
+    def local_date(self, when: Timestamp) -> ADate:
+        """The day it is for the user at a moment."""
+        return ADate.from_date(when.value.in_timezone(str(self.timezone)).date())
 
     def is_feature_available(self, feature: UserFeature) -> bool:
         """Check if a feature is available for this user."""

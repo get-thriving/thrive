@@ -77,10 +77,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
     const payload = noErrorSomeData({
       updated_inbox_task: result.updated_inbox_task,
     });
-    if (result.record_score_result) {
+    if (result.record_score_result || result.record_streak_result) {
       return data(payload, {
         headers: {
-          "Set-Cookie": await saveScoreAction(result.record_score_result),
+          "Set-Cookie": await saveScoreAction(
+            result.record_score_result,
+            result.record_streak_result,
+          ),
         },
       });
     }

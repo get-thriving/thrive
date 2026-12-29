@@ -39,10 +39,13 @@ export async function action({ request }: ActionFunctionArgs) {
       updated_big_plan_stats: result.updated_big_plan_stats ?? null,
     });
 
-    if (result.record_score_result) {
+    if (result.record_score_result || result.record_streak_result) {
       return data(payload, {
         headers: {
-          "Set-Cookie": await saveScoreAction(result.record_score_result),
+          "Set-Cookie": await saveScoreAction(
+            result.record_score_result,
+            result.record_streak_result,
+          ),
         },
       });
     }

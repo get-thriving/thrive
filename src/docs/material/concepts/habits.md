@@ -163,6 +163,15 @@ stretch can then be removed. Reset streak covers everything up to yesterday and
 leaves today open. A stretch cannot end after today. Published habit pages show
 the same grey days.
 
+Above the calendar are the current streak of the habit and its best one. For
+habits with a longer period, all the days the finished tasks were for are
+counted.
+
+The calendar places a task on the day it was _for_, while the streaks from
+[gamification](gamification.md#streaks) go by the day you marked it as done. So if
+you mark yesterday's task as done today, it fills yesterday on the calendar and
+counts for today there.
+
 A habit can also have a difficulty, just like a regular task. This will be
 copiedto all the instantiated tasks that are created.
 

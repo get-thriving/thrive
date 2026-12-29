@@ -8,6 +8,7 @@ import { locationOf } from "@jupiter/core/testing/route-cases";
 import { tagRequestWithIdentity } from "@jupiter/core/infra/telemetry/sentry/sentry-tags";
 import { GlobalPropertiesContext } from "@jupiter/core/config-client";
 import { aScoreOverview } from "@jupiter/core/gamification/testing/score";
+import { aStreakOverview } from "@jupiter/core/gamification/testing/streak";
 import { aUser } from "@jupiter/core/users/testing/user";
 import { aWorkspace } from "@jupiter/core/workspaces/testing/workspace";
 import {
@@ -75,6 +76,7 @@ describe("the workspace", () => {
       user_avatar_url: null,
       user_linked_auth_methods: ["local"],
       user_score_overview: { daily: 1 },
+      user_streak_overview: { today: "2026-06-15" },
       access: { mode: "full" },
     } as never);
     apiClient.tags.tagFind.mockResolvedValue({
@@ -95,6 +97,7 @@ describe("the workspace", () => {
       userAvatarUrl: undefined,
       userLinkedAuthMethods: ["local"],
       userScoreOverview: { daily: 1 },
+      userStreakOverview: { today: "2026-06-15" },
       access: { mode: "full" },
       workspace: WORKSPACE,
       allTags: [{ ref_id: "t" }],
@@ -172,6 +175,7 @@ describe("the workspace, shown", () => {
         userAvatarUrl: undefined,
         userLinkedAuthMethods: [],
         userScoreOverview: aScoreOverview(),
+        userStreakOverview: aStreakOverview(),
         access: undefined,
         workspace: aWorkspace([]),
         allTags: [],
@@ -203,6 +207,7 @@ describe("the workspace, shown", () => {
     );
 
     expect(menuItems()).toEqual([
+      expect.stringMatching(/^Any task 25 days Any habit 5 days/u),
       expect.stringMatching(/^Today:/u),
       "Account",
       "Access",
@@ -272,6 +277,14 @@ describe("the workspace, shown", () => {
     const form = document.getElementById(logout.getAttribute("form")!);
     expect(form?.getAttribute("method")).toBe("post");
     expect(form?.getAttribute("action")).toBe("/app/lifecycle/logout");
+  });
+
+  it.each([true, false])("shows the streak in its top bar", async (phone) => {
+    show({ phone });
+
+    expect(
+      await screen.findByRole("link", { name: /^Streak: 25 days/u }),
+    ).toBeTruthy();
   });
 
   it("opens the search from the phone's top bar", async () => {
