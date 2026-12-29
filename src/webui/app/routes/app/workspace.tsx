@@ -48,9 +48,9 @@ import {
   ScoreSnackbarManager,
   useScoreActionSingleton,
 } from "@jupiter/core/gamification/component/score-snackbar-manager";
+import { StreakCelebration } from "@jupiter/core/gamification/component/streak-celebration";
 import { StreakChip } from "@jupiter/core/gamification/component/streak-chip";
 import { StreakMenuItem } from "@jupiter/core/gamification/component/streak-menu-item";
-import { StreakMilestone } from "@jupiter/core/gamification/component/streak-milestone";
 import { makeRootErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { WorkspaceContainer } from "@jupiter/core/infra/component/layout/workspace-container";
 import {
@@ -550,7 +550,7 @@ export default function Workspace() {
           {outlet}
 
           <ScoreSnackbarManager scoreAction={scoreAction} />
-          <StreakMilestone scoreAction={scoreAction} />
+          <StreakCelebration scoreAction={scoreAction} />
           <LicenseBanner />
           <ReleaseUpdateWidget />
         </StrataColumnsShell>

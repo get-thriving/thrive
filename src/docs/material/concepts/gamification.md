@@ -57,6 +57,11 @@ is for any habit. A layer fills up once today counts, and is just an outline
 while you can still make today count. If your workspace does not have habits
 turned on, there is just the first streak.
 
+The first task you finish in a day makes your streak a day longer, and Thrive
+celebrates it with you: the flame lights up and the count goes up by one. Click
+`I'm on it!` to get back to what you were doing. When you reach 7, 30 or 100 days,
+or a full year, you also see the days that got you there.
+
 Clicking on the flame leads to the gamification page, which has your best streaks
 and the last weeks, day by day. There's also a `Streak` widget for the home page.
 

@@ -8,7 +8,7 @@ import {
   useScoreActionSingleton,
 } from "#/core/gamification/component/score-snackbar-manager";
 import type { ScoreAction } from "#/core/gamification/scores";
-import { aStreak, aStreakOverview } from "#/core/gamification/testing/streak";
+import { aStreakOverview } from "#/core/gamification/testing/streak";
 import { SCORE_ACTION_COOKIE_NAME } from "#/core/infra/names";
 import { OnAPhone } from "#/core/testing/on-a-phone";
 import { renderWithProviders } from "#/core/testing/render";
@@ -130,41 +130,33 @@ describe("ScoreSnackbarManager", () => {
     ).toBeTruthy();
   });
 
-  it("opens with the new day of the streaks", async () => {
-    const both = { has_new_any_task_day: true, has_new_any_habit_day: true };
-    show({ ...streaked(both), score: scored().score }, true);
+  it("opens with a new day of the habit streak", async () => {
+    show(
+      {
+        ...streaked({ has_new_any_habit_day: true }),
+        score: scored().score,
+      },
+      true,
+    );
 
     expect(
-      await screen.findByText(
-        "🔥 Day 25, and day 5 with a habit! You scored 2 points!",
-      ),
+      await screen.findByText("🔥 Day 5 with a habit! You scored 2 points!"),
     ).toBeTruthy();
   });
 
-  it.each([
-    [
-      { has_new_any_task_day: true, has_new_any_habit_day: false },
-      "🔥 Day 25 of your streak!",
-    ],
-    [
-      { has_new_any_task_day: false, has_new_any_habit_day: true },
-      "🔥 Day 5 with a habit!",
-    ],
-  ])("says which streak has a new day, with no score", async (days, text) => {
-    show(streaked(days));
+  it("says the habit streak has a new day, with no score", async () => {
+    show(streaked({ has_new_any_habit_day: true }));
 
-    expect(await screen.findByText(text)).toBeTruthy();
+    expect(await screen.findByText("🔥 Day 5 with a habit!")).toBeTruthy();
   });
 
-  it("says nothing with nothing scored, no new day, or a milestone", () => {
+  it("says nothing with nothing scored, or a new day to celebrate", () => {
     show(undefined);
     show(streaked());
-    show(
-      streaked({
-        has_new_any_task_day: true,
-        streak_overview: aStreakOverview({ any_task: aStreak(30) }),
-      }),
-    );
+    show({
+      ...streaked({ has_new_any_task_day: true, has_new_any_habit_day: true }),
+      score: scored().score,
+    });
 
     expect(screen.queryByRole("alert")).toBeNull();
   });

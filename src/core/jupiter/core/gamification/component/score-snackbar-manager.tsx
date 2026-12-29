@@ -4,69 +4,38 @@ import { useSnackbar } from "notistack";
 import { useEffect, useState } from "react";
 
 import {
-  milestoneOf,
+  newStreakDayOf,
   SCORE_ACTION_COOKIE_SCHEMA,
   type ScoreAction,
+  scoreText,
 } from "#/core/gamification/scores";
 import { streakDays } from "#/core/gamification/streaks";
 import { SCORE_ACTION_COOKIE_NAME } from "#/core/infra/names";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 
 type Score = NonNullable<ScoreAction["score"]>;
-type Streak = NonNullable<ScoreAction["streak"]>;
-
-function formatStreakUpdate(streak: Streak): string | undefined {
-  const { any_task: anyTask, any_habit: anyHabit } = streak.streak_overview;
-  const habitDay =
-    streak.has_new_any_habit_day && anyHabit
-      ? `day ${streakDays(anyHabit)} with a habit`
-      : undefined;
-  if (streak.has_new_any_task_day) {
-    const day = `🔥 Day ${streakDays(anyTask)}`;
-    return habitDay ? `${day}, and ${habitDay}!` : `${day} of your streak!`;
-  }
-  return habitDay && `🔥 ${habitDay[0].toUpperCase()}${habitDay.slice(1)}!`;
-}
 
 function formatScoreUpdate(
-  result: Score,
+  score: Score,
   opening: string,
   isBigScreen: boolean,
 ): string {
-  let resultStr = "";
-
-  const pointsStr =
-    Math.abs(result.latest_task_score) === 1 ? "point" : "points";
-
-  if (result.latest_task_score > 0) {
-    resultStr += `${opening} You scored ${result.latest_task_score} ${pointsStr}!`;
-  } else {
-    resultStr += `😿 Snap! You lost ${Math.abs(
-      result.latest_task_score,
-    )} ${pointsStr}!`;
-  }
-
-  if (result.has_lucky_puppy_bonus) {
-    resultStr += " You got a 🐶lucky puppy🐶 bonus! ";
-  }
-
-  if (isBigScreen) {
-    resultStr += ` Which brings your total for today to ${result.daily_total_score} and for this week to ${result.weekly_total_score}.`;
-  }
-
-  return resultStr;
+  const text = `${score.latest_task_score > 0 ? opening : "😿 Snap!"} ${scoreText(score)}`;
+  return isBigScreen
+    ? `${text} Which brings your total for today to ${score.daily_total_score} and for this week to ${score.weekly_total_score}.`
+    : text;
 }
 
 /** One message for both, or none if nothing is worth one. */
 function formatScoreAction(
-  scoreAction: ScoreAction,
+  { score, streak }: ScoreAction,
   isBigScreen: boolean,
 ): string | undefined {
-  const opening = scoreAction.streak
-    ? formatStreakUpdate(scoreAction.streak)
+  const opening = streak?.has_new_any_habit_day
+    ? `🔥 Day ${streakDays(streak.streak_overview.any_habit!)} with a habit!`
     : undefined;
-  return scoreAction.score
-    ? formatScoreUpdate(scoreAction.score, opening ?? "⭐ Great!", isBigScreen)
+  return score
+    ? formatScoreUpdate(score, opening ?? "⭐ Great!", isBigScreen)
     : opening;
 }
 
@@ -120,8 +89,8 @@ export function ScoreSnackbarManager({
   const isBigScreen = useBigScreen();
 
   useEffect(() => {
-    // A milestone is celebrated by `StreakMilestone`, over the page.
-    if (scoreAction === undefined || milestoneOf(scoreAction)) {
+    // A new day of the streak is for `StreakCelebration`, over the page.
+    if (scoreAction === undefined || newStreakDayOf(scoreAction)) {
       return;
     }
     const message = formatScoreAction(scoreAction, isBigScreen);
