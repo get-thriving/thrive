@@ -8,6 +8,7 @@ class WidgetType(StrEnum):
     GAMIFICATION_HISTORY_MONTHLY = "gamification-history-monthly"
     GAMIFICATION_HISTORY_WEEKLY = "gamification-history-weekly"
     GAMIFICATION_OVERVIEW = "gamification-overview"
+    GAMIFICATION_STREAK = "gamification-streak"
     HABIT_INBOX_TASKS = "habit-inbox-tasks"
     KEY_BIG_PLANS_PROGRESS = "key-big-plans-progress"
     KEY_HABITS_STREAKS = "key-habits-streaks"

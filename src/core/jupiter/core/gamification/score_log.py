@@ -6,6 +6,8 @@ from jupiter.core.gamification.score_log_entry import ScoreLogEntry
 from jupiter.core.gamification.score_period_best import (
     ScorePeriodBest,
 )
+from jupiter.core.gamification.streak_day import StreakDay
+from jupiter.core.gamification.streak_stats import StreakStats
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
@@ -28,6 +30,8 @@ class ScoreLog(TrunkEntity):
 
     entries = ContainsMany(ScoreLogEntry, score_log_ref_id=IsRefId())
     period_bests = ContainsManyRecords(ScorePeriodBest, score_log_ref_id=IsRefId())
+    streak_days = ContainsManyRecords(StreakDay, score_log_ref_id=IsRefId())
+    streak_stats = ContainsManyRecords(StreakStats, score_log_ref_id=IsRefId())
 
     @staticmethod
     @create_entity_action

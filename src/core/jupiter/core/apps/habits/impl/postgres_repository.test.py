@@ -54,3 +54,8 @@ async def test_inactive_periods_are_found_when_they_overlap(
 ) -> None:
     """Touching an end counts, archived ones only when asked for."""
     await repository_checks.inactive_periods_are_found_when_they_overlap(postgres_world)
+
+
+async def test_dates_are_found_where_a_habit_is_active(postgres_world: World) -> None:
+    """Each once, between two dates, for the habits asked about."""
+    await repository_checks.dates_are_found_where_a_habit_is_active(postgres_world)

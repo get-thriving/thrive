@@ -18,6 +18,7 @@ from jupiter.core.common.sub.inbox_tasks.testing.builders import (
     put_task_in_status,
 )
 from jupiter.core.features import UserFeature
+from jupiter.core.gamification.testing.builders import streak_days_of
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.stats.log import StatsLog
 from jupiter.core.stats.log_entry import StatsLogEntry, StatsLogEntryRepository
@@ -155,6 +156,7 @@ async def test_what_was_finished_before_gamification_is_scored_once(
 
     assert {r.ref_id for r in first.entity_records} >= {big_plan.ref_id}
     assert second.entity_records == []
+    assert await streak_days_of(world) == {"2026-06-15": (1, 0)}
 
 
 async def test_only_the_journals_asked_for_get_their_report(world: World) -> None:

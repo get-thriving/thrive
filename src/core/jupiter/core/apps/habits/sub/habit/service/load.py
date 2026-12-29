@@ -1,10 +1,14 @@
 """Shared service for loading a habit and its dependent entities."""
 
+from jupiter.core.apps.habits.habit_streak import HabitStreak
 from jupiter.core.apps.habits.streak_mark import (
     HabitStreakMark,
     HabitStreakMarkRepository,
 )
 from jupiter.core.apps.habits.sub.habit.root import Habit
+from jupiter.core.apps.habits.sub.habit.service.load_streak import (
+    LoadHabitStreakService,
+)
 from jupiter.core.apps.habits.sub.stack.root import HabitStack
 from jupiter.core.apps.habits.sub.streak_inactive_period.root import (
     HabitStreakInactivePeriod,
@@ -64,6 +68,7 @@ class HabitLoadResult(UseCaseResultBase):
     inbox_tasks: list[InboxTask]
     inbox_tasks_total_cnt: int
     inbox_tasks_page_size: int
+    streak: HabitStreak
     streak_marks: list[HabitStreakMark]
     streak_mark_earliest_date: ADate
     streak_mark_latest_date: ADate
@@ -182,6 +187,10 @@ class HabitLoadService:
             key=lambda period: (period.start_date, period.end_date)
         )
 
+        streak = await LoadHabitStreakService().do_it(
+            uow, habit, self._time_provider.get_current_date()
+        )
+
         tag_link = await uow.get(TagLinkRepository).load_optional_for_owner(
             owner=EntityLink.std(NamedEntityTag.HABIT.value, habit.ref_id),
         )
@@ -244,6 +253,7 @@ class HabitLoadService:
             inbox_tasks=inbox_tasks,
             inbox_tasks_total_cnt=inbox_tasks_total_cnt,
             inbox_tasks_page_size=InboxTaskRepository.PAGE_SIZE,
+            streak=streak,
             streak_marks=streak_marks,
             streak_mark_earliest_date=streak_mark_earliest_date,
             streak_mark_latest_date=streak_mark_latest_date,

@@ -248,3 +248,38 @@ async def inactive_periods_are_found_when_they_overlap(world: World) -> None:
     assert ids(for_both) == {late.ref_id, other.ref_id}
     assert ids(for_both_with_archived) == {late.ref_id, other.ref_id, gone.ref_id}
     assert for_none == []
+
+
+async def dates_are_found_where_a_habit_is_active(world: World) -> None:
+    """Each once, between two dates, for the habits asked about."""
+    run, read, other = (
+        await a_habit(world, "Run"),
+        await a_habit(world, "Read"),
+        await a_habit(world, "Write"),
+    )
+    await _created(
+        world,
+        *(_mark(world, run, day) for day in _DAYS),
+        _mark(world, read, _DAYS[2]),
+        _mark(world, other, "2026-05-05"),
+    )
+    await an_inactive_period(world, run, _day(_DAYS[1]), _day(_DAYS[2]))
+    called_off = await an_inactive_period(world, run, _day(_DAYS[3]), _day(_DAYS[3]))
+    await world.execute(
+        HabitStreakInactivePeriodArchiveUseCase,
+        HabitStreakInactivePeriodArchiveArgs(ref_id=called_off.ref_id),
+    )
+
+    async def dates(habits: list[Habit], start: str = _DAYS[0]) -> list[str]:
+        async with world.uow() as uow:
+            found = await uow.get(
+                HabitStreakMarkRepository
+            ).find_active_dates_for_habits(
+                [habit.ref_id for habit in habits], _day(start), _day("2026-05-10")
+            )
+        return [str(date) for date in found]
+
+    assert await dates([]) == []
+    assert await dates([run]) == [_DAYS[0], _DAYS[3]]
+    assert await dates([run, read]) == [_DAYS[0], _DAYS[2], _DAYS[3]]
+    assert await dates([run, read], start=_DAYS[1]) == [_DAYS[2], _DAYS[3]]

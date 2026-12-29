@@ -12,10 +12,12 @@ from jupiter.cli.command.rendering import (
     generation_extra_info_to_rich_text,
     inbox_task_status_to_rich_text,
     inbox_task_summary_to_rich_text,
+    new_streak_days_to_rich_text,
     occasion_date_to_rich_text,
     slack_task_message_to_rich_text,
     user_score_overview_to_rich,
     user_score_to_rich,
+    user_streak_overview_to_rich,
 )
 from jupiter.core.apps.big_plans.status import BigPlanStatus
 from jupiter.core.apps.prm.sub.person.sub.occasion.kind import OccasionKind
@@ -27,14 +29,18 @@ from jupiter.core.common.recurring_task_due_at_month import RecurringTaskDueAtMo
 from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.recurring_task_skip_rule import RecurringTaskSkipRule
+from jupiter.core.common.streak_run import StreakRun
 from jupiter.core.common.sub.inbox_tasks.name import InboxTaskName
 from jupiter.core.common.sub.inbox_tasks.status import InboxTaskStatus
 from jupiter.core.common.sub.inbox_tasks.testing.builders import a_todo_task
 from jupiter.core.common.timezone import UTC
+from jupiter.core.gamification.record_streak_result import RecordStreakResult
 from jupiter.core.gamification.user_score_overview import (
     UserScore,
     UserScoreOverview,
 )
+from jupiter.core.gamification.user_streak import UserStreak
+from jupiter.core.gamification.user_streak_overview import UserStreakOverview
 from jupiter.core.push_integrations.extra_info import PushGenerationExtraInfo
 from jupiter.core.testing.world import World
 from jupiter.framework.base.adate import ADate
@@ -140,6 +146,64 @@ def test_the_score_table_gives_each_period_its_own_score() -> None:
         "Yearly": "5",
         "Lifetime": "6",
     }
+
+
+def _streak(days: int) -> UserStreak:
+    run = StreakRun(days, ADate.from_str("2026-06-01"), ADate.from_str("2026-06-15"))
+    return UserStreak(
+        current_run=run if days else None, last_run=None, best_run=run, has_today=True
+    )
+
+
+def _streaks(
+    any_habit: UserStreak | None = None, vacation_until: ADate | None = None
+) -> UserStreakOverview:
+    return UserStreakOverview(
+        today=ADate.from_str("2026-06-15"),
+        any_task=_streak(5),
+        any_habit=any_habit,
+        vacation_until=vacation_until,
+    )
+
+
+@pytest.mark.parametrize(
+    ("any_task", "any_habit", "shown"),
+    [
+        (True, True, "🔥 It's day 5 of your streak and day 2 with a habit!"),
+        (True, False, "🔥 It's day 5 of your streak!"),
+        (False, True, "🔥 It's day 2 with a habit!"),
+        (False, False, None),
+    ],
+)
+def test_new_days_of_the_streaks_are_told(
+    any_task: bool, any_habit: bool, shown: str | None
+) -> None:
+    """Of the ones that have one."""
+    text = new_streak_days_to_rich_text(
+        RecordStreakResult(
+            has_new_any_task_day=any_task,
+            has_new_any_habit_day=any_habit,
+            streak_overview=_streaks(_streak(2)),
+        )
+    )
+
+    assert (text.plain if text else None) == shown
+
+
+def test_the_streaks_are_shown_with_their_best() -> None:
+    """The habits' one if there are habits, and a vacation if they are on one."""
+    plain = _printed(user_streak_overview_to_rich(_streaks()))
+    full = _printed(
+        user_streak_overview_to_rich(
+            _streaks(_streak(2), vacation_until=ADate.from_str("2026-06-20"))
+        )
+    )
+
+    assert "Any task: current 5, best 5" in plain
+    assert "Any habit" not in plain
+    assert "Paused" not in plain
+    assert "Any habit: current 2, best 2" in full
+    assert "Paused until 2026-06-20" in full
 
 
 def test_the_found_words_of_a_snippet_are_marked() -> None:

@@ -21,10 +21,12 @@ from jupiter.core.features import (
     UserFeature,
     WorkspaceFeature,
 )
+from jupiter.core.gamification.record_streak_result import RecordStreakResult
 from jupiter.core.gamification.service.record_score import (
     RecordScoreResult,
     RecordScoreService,
 )
+from jupiter.core.gamification.service.record_streak import RecordStreakService
 from jupiter.core.leaf_support_entity_support import (
     JupiterUpdateLeafSupportEntityArgs,
     JupiterUpdateLeafSupportEntityUseCase,
@@ -62,6 +64,7 @@ class InboxTaskUpdateResult(UseCaseResultBase):
     """InboxTaskUpdate result."""
 
     record_score_result: RecordScoreResult | None
+    record_streak_result: RecordStreakResult | None
     updated_inbox_task: InboxTask
     updated_big_plan_stats: BigPlanStats | None
 
@@ -134,13 +137,18 @@ class InboxTaskUpdateUseCase(
         )
 
         record_score_result = None
+        record_streak_result = None
         if context.user.is_feature_available(UserFeature.GAMIFICATION):
             record_score_result = await RecordScoreService().record_task(
                 context.domain_context, uow, context.user, new_inbox_task
             )
+            record_streak_result = await RecordStreakService().record_task(
+                context.domain_context, uow, context.user, workspace, new_inbox_task
+            )
 
         return InboxTaskUpdateResult(
             record_score_result=record_score_result,
+            record_streak_result=record_streak_result,
             updated_inbox_task=new_inbox_task,
             updated_big_plan_stats=updated_big_plan_stats,
         )

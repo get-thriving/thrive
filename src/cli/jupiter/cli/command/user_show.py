@@ -5,6 +5,7 @@ from jupiter.cli.command.rendering import (
     entity_name_to_rich_text,
     timezone_to_rich_text,
     user_score_overview_to_rich,
+    user_streak_overview_to_rich,
 )
 from jupiter.cli.config import JupiterLoggedInReadonlyCommand
 from jupiter.core.config import JupiterLoggedInReadonlyContext
@@ -45,5 +46,8 @@ class UserShow(JupiterLoggedInReadonlyCommand[UserLoadUseCase, UserLoadResult]):
 
         if result.user_score_overview is not None:
             rich_tree.add(user_score_overview_to_rich(result.user_score_overview))
+
+        if result.user_streak_overview is not None:
+            rich_tree.add(user_streak_overview_to_rich(result.user_streak_overview))
 
         console.print(rich_tree)

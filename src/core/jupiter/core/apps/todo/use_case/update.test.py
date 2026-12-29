@@ -86,6 +86,9 @@ async def test_doing_the_todo_task_scores_it(world: World) -> None:
     assert result.record_score_result is not None
     assert result.record_score_result.latest_task_score > 0
     assert again.record_score_result is None
+    assert result.record_streak_result is not None
+    assert result.record_streak_result.has_new_any_task_day
+    assert again.record_streak_result is None
 
 
 async def test_nothing_named_changes_nothing(world: World) -> None:

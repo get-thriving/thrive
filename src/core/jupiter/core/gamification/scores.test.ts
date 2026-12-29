@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   estimateScoreForInboxTask,
+  milestoneOf,
   SCORE_ACTION_COOKIE_SCHEMA,
 } from "#/core/gamification/scores";
+import { aStreak, aStreakOverview } from "#/core/gamification/testing/streak";
 import { anInboxTask } from "#/core/common/sub/inbox_tasks/testing/inbox-task";
 
 describe("scores", () => {
@@ -22,19 +24,47 @@ describe("scores", () => {
   });
 
   it("reads a score action out of its cookie, and nothing else", () => {
-    const action = {
+    const score = {
       latest_task_score: 2,
       has_lucky_puppy_bonus: null,
       daily_total_score: 10,
       weekly_total_score: 40,
     };
+    const streak = {
+      has_new_any_task_day: true,
+      has_new_any_habit_day: false,
+      streak_overview: aStreakOverview({ any_habit: null }),
+    };
 
-    expect(SCORE_ACTION_COOKIE_SCHEMA.parse(action)).toEqual(action);
+    for (const action of [
+      { score, streak },
+      { score, streak: null },
+      { score: null, streak },
+    ]) {
+      expect(SCORE_ACTION_COOKIE_SCHEMA.parse(action)).toEqual(action);
+    }
     expect(
       SCORE_ACTION_COOKIE_SCHEMA.safeParse({
-        ...action,
-        daily_total_score: "a",
+        score: { ...score, daily_total_score: "a" },
+        streak: null,
       }).success,
     ).toBe(false);
+  });
+
+  it("finds a milestone only when the day that makes it is new", () => {
+    const reached = (days: number, isNew: boolean) =>
+      milestoneOf({
+        score: null,
+        streak: {
+          has_new_any_task_day: isNew,
+          has_new_any_habit_day: true,
+          streak_overview: aStreakOverview({ any_task: aStreak(days) }),
+        },
+      });
+
+    expect(reached(30, true)?.any_task.current_run?.days).toBe(30);
+    expect(reached(30, false)).toBeUndefined();
+    expect(reached(31, true)).toBeUndefined();
+    expect(milestoneOf({ score: null, streak: null })).toBeUndefined();
   });
 });

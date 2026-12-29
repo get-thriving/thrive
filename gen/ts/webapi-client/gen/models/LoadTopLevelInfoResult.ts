@@ -18,6 +18,7 @@ import type { UserAuthMethod } from './UserAuthMethod';
 import type { UserFeature } from './UserFeature';
 import type { UserFeatureFlagsControls } from './UserFeatureFlagsControls';
 import type { UserScoreOverview } from './UserScoreOverview';
+import type { UserStreakOverview } from './UserStreakOverview';
 import type { Workspace } from './Workspace';
 import type { WorkspaceFeature } from './WorkspaceFeature';
 import type { WorkspaceFeatureFlagsControls } from './WorkspaceFeatureFlagsControls';
@@ -42,6 +43,7 @@ export type LoadTopLevelInfoResult = {
     user_linked_auth_methods: Array<UserAuthMethod>;
     access?: (Access | null);
     user_score_overview?: (UserScoreOverview | null);
+    user_streak_overview?: (UserStreakOverview | null);
     workspace?: (Workspace | null);
     user_feature_hack?: (UserFeature | null);
     app_core_hack?: (AppCore | null);

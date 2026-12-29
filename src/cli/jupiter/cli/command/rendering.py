@@ -22,10 +22,13 @@ from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.inbox_tasks.status import InboxTaskStatus
 from jupiter.core.common.time_in_day import TimeInDay
 from jupiter.core.common.timezone import Timezone
+from jupiter.core.gamification.record_streak_result import RecordStreakResult
 from jupiter.core.gamification.user_score_overview import (
     UserScore,
     UserScoreOverview,
 )
+from jupiter.core.gamification.user_streak import UserStreak
+from jupiter.core.gamification.user_streak_overview import UserStreakOverview
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.push_integrations.extra_info import PushGenerationExtraInfo
 from jupiter.core.push_integrations.sub.email.user_name import (
@@ -307,6 +310,37 @@ def user_score_to_rich(user_score: UserScore) -> Text:
         text.append(" 🌍 ")
         text.append(str(user_score.big_plan_cnt), style="italic")
     return text
+
+
+def new_streak_days_to_rich_text(result: RecordStreakResult) -> Text | None:
+    """What a task just done added to the streaks, if it did."""
+    overview = result.streak_overview
+    days = []
+    if result.has_new_any_task_day:
+        days.append(f"day {_streak_days(overview.any_task)} of your streak")
+    if result.has_new_any_habit_day and overview.any_habit is not None:
+        days.append(f"day {_streak_days(overview.any_habit)} with a habit")
+    return Text(f"🔥 It's {' and '.join(days)}!") if days else None
+
+
+def user_streak_overview_to_rich(overview: UserStreakOverview) -> Tree:
+    """Streaks rendering."""
+    streaks_tree = Tree("🔥 Streaks:")
+    streaks_tree.add(f"Any task: {_streak_to_str(overview.any_task)}")
+    if overview.any_habit is not None:
+        streaks_tree.add(f"Any habit: {_streak_to_str(overview.any_habit)}")
+    if overview.vacation_until is not None:
+        streaks_tree.add(f"Paused until {overview.vacation_until}")
+    return streaks_tree
+
+
+def _streak_to_str(streak: UserStreak) -> str:
+    best = streak.best_run.days if streak.best_run else 0
+    return f"current {_streak_days(streak)}, best {best}"
+
+
+def _streak_days(streak: UserStreak) -> int:
+    return streak.current_run.days if streak.current_run else 0
 
 
 def user_score_overview_to_rich(score_overview: UserScoreOverview) -> Tree:

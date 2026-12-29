@@ -53,6 +53,7 @@ import {
   SYNCED_HABIT_ROWS,
   habitRowUpdateArgs,
 } from "#/core/apps/habits/inline-rows";
+import { HabitStreakStats } from "#/core/apps/habits/component/habit-streak-stats";
 import { HabitStreakCalendar } from "#/core/apps/habits/component/streak-calendar";
 import { StreakInactivePeriodStack } from "#/core/apps/habits/sub/streak_inactive_period/component/stack";
 import { InboxTaskStack } from "#/core/common/sub/inbox_tasks/component/stack";
@@ -211,6 +212,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       habit: result.habit,
       tags: result.tags,
       note: result.note,
+      streak: result.streak,
       streakMarks: result.streak_marks,
       streakMarkEarliestDate: result.streak_mark_earliest_date,
       streakMarkLatestDate: result.streak_mark_latest_date,
@@ -488,6 +490,10 @@ export default function Habit() {
             />
           }
         >
+          <HabitStreakStats
+            streak={loaderData.streak}
+            today={topLevelInfo.today}
+          />
           <HabitStreakCalendar
             earliestDate={loaderData.streakMarkEarliestDate}
             latestDate={loaderData.streakMarkLatestDate}

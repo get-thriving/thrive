@@ -25,6 +25,9 @@ async def test_loads_the_user_with_their_scores(world: World) -> None:
     assert result.user_score_overview is not None
     assert result.user_score_overview.lifetime_score.total_score == 0
     assert result.user_score_history is not None
+    assert result.user_streak_overview is not None
+    assert result.user_streak_overview.any_task.current_run is None
+    assert result.user_streak_history is not None
 
 
 async def test_leaves_the_scores_out_without_gamification(world: World) -> None:
@@ -33,6 +36,8 @@ async def test_leaves_the_scores_out_without_gamification(world: World) -> None:
 
     assert result.user_score_overview is None
     assert result.user_score_history is None
+    assert result.user_streak_overview is None
+    assert result.user_streak_history is None
 
 
 async def test_the_picture_is_drawn_until_one_is_chosen(world: World) -> None:

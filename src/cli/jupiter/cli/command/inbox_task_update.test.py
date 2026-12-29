@@ -65,7 +65,8 @@ async def test_cheers_a_task_done(world: World, tmp_path: Path) -> None:
     assert (await _load(world, task)).status == InboxTaskStatus.DONE
     assert shown == (
         "⭐ Great! You scored 1 point! "
-        "Which brings your total for today to 1 and for this week to 1."
+        "Which brings your total for today to 1 and for this week to 1. "
+        "🔥 It's day 1 of your streak!"
     )
 
 
@@ -107,6 +108,27 @@ async def test_tells_of_a_lucky_puppy_bonus(
     assert shown.startswith(
         "⭐ Great! You scored 2 points! You got a 🐶lucky puppy🐶 bonus! "
     )
+
+
+@pytest.mark.usefixtures("no_lucky_puppy")
+async def test_tells_of_a_new_day_of_the_streak_once(
+    world: World, tmp_path: Path
+) -> None:
+    """The second task of the day scores, but the day already counts."""
+    shown = [
+        await run_command(
+            world,
+            tmp_path,
+            InboxTaskUpdate,
+            "--ref-id",
+            str((await a_todo_task(world, name)).ref_id),
+            "--status",
+            "done",
+        )
+        for name in ("Buy milk", "Call the bank")
+    ]
+
+    assert ["🔥" in text for text in shown] == [True, False]
 
 
 async def test_says_nothing_for_an_update_that_scores_nothing(

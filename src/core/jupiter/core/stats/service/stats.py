@@ -27,6 +27,7 @@ from jupiter.core.common.sub.inbox_tasks.root import (
 )
 from jupiter.core.features import UserFeature, WorkspaceFeature
 from jupiter.core.gamification.service.record_score import RecordScoreService
+from jupiter.core.gamification.service.record_streak import RecordStreakService
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.report.service.report import ReportService
 from jupiter.core.stats.log import StatsLog
@@ -409,6 +410,11 @@ class StatsService:
                     stats_log_entry = stats_log_entry.add_entity_updated(
                         ctx, inbox_task
                     )
+
+        async with self._domain_storage_engine.get_unit_of_work() as uow:
+            await RecordStreakService().fill_in(
+                ctx, uow, user, workspace, all_inbox_tasks_last_year
+            )
 
         for big_plan in all_big_plans_last_year:
             async with self._domain_storage_engine.get_unit_of_work() as uow:

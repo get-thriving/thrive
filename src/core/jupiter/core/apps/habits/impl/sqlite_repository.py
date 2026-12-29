@@ -24,6 +24,7 @@ from jupiter.framework.storage.sqlite.repository import (
 from jupiter.framework.storage.sqlite.row import RowType
 from sqlalchemy import (
     JSON,
+    Boolean,
     Column,
     Date,
     DateTime,
@@ -31,9 +32,12 @@ from sqlalchemy import (
     Integer,
     MetaData,
     Table,
+    column,
     delete,
+    exists,
     insert,
     select,
+    table,
     update,
 )
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -252,6 +256,40 @@ class SqliteHabitStreakMarkRepository(
         )
         results = result.fetchall()
         return [self._row_to_entity(row) for row in results]
+
+    async def find_active_dates_for_habits(
+        self, habit_ref_ids: list[EntityId], start_date: ADate, end_date: ADate
+    ) -> list[ADate]:
+        """Find the dates between two on which any of the habits has a mark."""
+        if not habit_ref_ids:
+            return []
+        marks = self._habit_streak_mark_table
+        # Its own repository, below, has the whole of this table.
+        inactive = table(
+            "habit_streak_inactive_period",
+            column("habit_ref_id", Integer),
+            column("start_date", Date),
+            column("end_date", Date),
+            column("archived", Boolean),
+        )
+        result = await self._connection.execute(
+            select(marks.c.date)
+            .where(
+                marks.c.habit_ref_id.in_([ref_id.as_int() for ref_id in habit_ref_ids])
+            )
+            .where(marks.c.date >= self._realm_codec_registry.db_encode(start_date))
+            .where(marks.c.date <= self._realm_codec_registry.db_encode(end_date))
+            .where(
+                ~exists()
+                .where(inactive.c.habit_ref_id == marks.c.habit_ref_id)
+                .where(inactive.c.archived.is_(False))
+                .where(inactive.c.start_date <= marks.c.date)
+                .where(inactive.c.end_date >= marks.c.date)
+            )
+            .distinct()
+            .order_by(marks.c.date)
+        )
+        return [ADate.from_date(row.date) for row in result]
 
     def _row_to_entity(self, row: RowType) -> HabitStreakMark:
         """Convert a row to an entity."""

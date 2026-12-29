@@ -149,7 +149,10 @@ async def test_finishing_a_task_scores_when_gamification_is_on(world: World) -> 
     )
 
     assert off.record_score_result is None
+    assert off.record_streak_result is None
     assert on.record_score_result is not None
+    assert on.record_streak_result is not None
+    assert on.record_streak_result.has_new_any_task_day
     assert len(await entries_of(world)) == 1
 
 
