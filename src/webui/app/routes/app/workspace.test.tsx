@@ -207,7 +207,7 @@ describe("the workspace, shown", () => {
     );
 
     expect(menuItems()).toEqual([
-      expect.stringMatching(/^Any task 25 days Any habit 5 days/u),
+      expect.stringMatching(/^Task 25 days Habit 5 days/u),
       expect.stringMatching(/^Today:/u),
       "Account",
       "Access",

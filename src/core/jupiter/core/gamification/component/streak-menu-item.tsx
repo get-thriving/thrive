@@ -27,9 +27,9 @@ export function StreakMenuItem({
   const { today } = useContext(TopLevelInfoContext);
   const overview = streakOverviewOn(loadedOverview, today);
   const { any_task: anyTask, any_habit: anyHabit } = overview;
-  const rows = [{ name: "Any task", days: streakDays(anyTask) }];
+  const rows = [{ name: "Task", days: streakDays(anyTask) }];
   if (anyHabit) {
-    rows.push({ name: "Any habit", days: streakDays(anyHabit) });
+    rows.push({ name: "Habit", days: streakDays(anyHabit) });
   }
   return (
     <MenuItem

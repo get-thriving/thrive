@@ -24,7 +24,7 @@ describe("StreakMenuItem", () => {
     );
 
     const item = screen.getByRole("menuitem");
-    expect(item.textContent?.trim()).toBe("Any task 25 days Any habit 1 day");
+    expect(item.textContent?.trim()).toBe("Task 25 days Habit 1 day");
     expect(item.getAttribute("href")).toBe("/app/workspace/gamification");
 
     await user.click(item);
@@ -42,7 +42,7 @@ describe("StreakMenuItem", () => {
     );
 
     expect(screen.getByRole("menuitem").textContent?.trim()).toBe(
-      "Any task 25 days",
+      "Task 25 days",
     );
   });
 });
