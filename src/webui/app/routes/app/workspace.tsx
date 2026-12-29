@@ -36,7 +36,6 @@ import type {
   ShouldRevalidateFunction,
 } from "react-router";
 import { Form, Link, useOutlet } from "react-router";
-import { useAnimate } from "framer-motion";
 import { useContext, useEffect, useState } from "react";
 import {
   isUserAdminAvailable,
@@ -205,8 +204,6 @@ export default function Workspace() {
     setAccountMenuAnchorEl(null);
   };
 
-  const [badgeRef, animateBadge] = useAnimate();
-
   const userRefId = loaderData.user.ref_id;
   const workspaceRefId = loaderData.workspace.ref_id;
   useEffect(() => {
@@ -216,15 +213,6 @@ export default function Workspace() {
     });
     return clearBrowserIdentity;
   }, [userRefId, workspaceRefId]);
-
-  useEffect(() => {
-    if (!scoreAction) return;
-    animateBadge(badgeRef.current, { scale: 1.2 }, { duration: 0.15 }).then(
-      () => {
-        animateBadge(badgeRef.current, { scale: 1 }, { duration: 0.15 });
-      },
-    );
-  }, [animateBadge, badgeRef, scoreAction]);
 
   // Checkout https://css-tricks.com/the-trick-to-viewport-units-on-mobile/
   // for reasoning.
@@ -320,7 +308,16 @@ export default function Workspace() {
               )}
 
               {streakOverview && (
-                <StreakChip overview={streakOverview} phone={strataPhone} />
+                <StreakChip
+                  overview={streakOverview}
+                  todayScore={
+                    latestScore?.daily_total_score ??
+                    loaderData.userScoreOverview?.daily_score.total_score ??
+                    0
+                  }
+                  scoreAction={scoreAction}
+                  phone={strataPhone}
+                />
               )}
 
               <IconButton
@@ -332,21 +329,11 @@ export default function Workspace() {
                 size="large"
                 color="inherit"
               >
-                <Badge
-                  ref={badgeRef}
-                  badgeContent={
-                    latestScore
-                      ? latestScore.daily_total_score
-                      : loaderData.userScoreOverview?.daily_score.total_score
-                  }
-                  color="success"
-                >
-                  <UserAvatar
-                    name={loaderData.user.name}
-                    avatarUrl={loaderData.userAvatarUrl}
-                    size="1.75rem"
-                  />
-                </Badge>
+                <UserAvatar
+                  name={loaderData.user.name}
+                  avatarUrl={loaderData.userAvatarUrl}
+                  size="1.75rem"
+                />
               </IconButton>
             </WorkspaceAppBarTrailing>
 

@@ -279,13 +279,22 @@ describe("the workspace, shown", () => {
     expect(form?.getAttribute("action")).toBe("/app/lifecycle/logout");
   });
 
-  it.each([true, false])("shows the streak in its top bar", async (phone) => {
-    show({ phone });
+  it.each([true, false])(
+    "shows the streak and score in its top bar",
+    async (phone) => {
+      show({ phone });
 
-    expect(
-      await screen.findByRole("link", { name: /^Streak: 25 days/u }),
-    ).toBeTruthy();
-  });
+      expect(
+        await screen.findByRole("link", {
+          name: "Streak: 25 days, 5 with a habit. Score today: 12",
+        }),
+      ).toBeTruthy();
+      // The score is not on the account's picture as well.
+      expect(
+        screen.getByRole("button", { name: "Account menu" }).textContent,
+      ).not.toContain("12");
+    },
+  );
 
   it("opens the search from the phone's top bar", async () => {
     const { user } = show({ phone: true });

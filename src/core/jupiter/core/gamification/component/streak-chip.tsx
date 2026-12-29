@@ -1,9 +1,12 @@
 import type { UserStreakOverview } from "@jupiter/webapi-client";
+import SportsEsportsIcon from "@mui/icons-material/SportsEsports";
 import { Box } from "@mui/material";
-import { useContext } from "react";
+import { useAnimate } from "framer-motion";
+import { useContext, useEffect } from "react";
 import { Link } from "react-router";
 
 import { StreakFlame } from "#/core/gamification/component/streak-flame";
+import type { ScoreAction } from "#/core/gamification/scores";
 import {
   daysText,
   streakDays,
@@ -15,26 +18,44 @@ import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 
 interface StreakChipProps {
   overview: UserStreakOverview;
+  todayScore: number;
+  /** The last thing that changed what it shows, which makes it bounce. */
+  scoreAction?: ScoreAction;
   /** On a phone it has no outline, and is as tall as a finger needs. */
   phone?: boolean;
 }
 
-/** The streak in the top bar, which leads to the page about it. */
-export function StreakChip(props: StreakChipProps) {
+/**
+ * The streak and today's score in the top bar, which lead to the page about
+ * them.
+ */
+export function StreakChip({ scoreAction, ...props }: StreakChipProps) {
+  const [chipRef, animateChip] = useAnimate();
   const { today } = useContext(TopLevelInfoContext);
   const overview = streakOverviewOn(props.overview, today);
   const { any_task: anyTask, any_habit: anyHabit } = overview;
   const days = streakDays(anyTask);
+  const streakText = anyHabit
+    ? `${daysText(days)}, ${streakDays(anyHabit)} with a habit`
+    : daysText(days);
+  const iconSize = props.phone ? 20 : 18;
+
+  useEffect(() => {
+    if (!scoreAction) return;
+    animateChip(chipRef.current, { scale: 1.2 }, { duration: 0.15 }).then(
+      () => {
+        animateChip(chipRef.current, { scale: 1 }, { duration: 0.15 });
+      },
+    );
+  }, [animateChip, chipRef, scoreAction]);
+
   return (
     <Box
+      ref={chipRef}
       id="streak-chip"
       component={Link}
       to="/app/workspace/gamification"
-      aria-label={
-        anyHabit
-          ? `Streak: ${daysText(days)}, ${streakDays(anyHabit)} with a habit`
-          : `Streak: ${daysText(days)}`
-      }
+      aria-label={`Streak: ${streakText}. Score today: ${props.todayScore}`}
       sx={{
         display: "flex",
         alignItems: "center",
@@ -52,11 +73,19 @@ export function StreakChip(props: StreakChipProps) {
       }}
     >
       <StreakFlame
-        size={props.phone ? 20 : 18}
+        size={iconSize}
         task={streakLayerState(anyTask, overview)}
         habit={streakLayerState(anyHabit ?? anyTask, overview)}
       />
-      {days}
+      <span>{days}</span>
+      <SportsEsportsIcon
+        sx={{
+          marginLeft: "4px",
+          fontSize: iconSize,
+          color: strataColors.textMuted,
+        }}
+      />
+      <span>{props.todayScore}</span>
     </Box>
   );
 }

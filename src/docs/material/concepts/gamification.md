@@ -51,10 +51,11 @@ are two of them:
 * **Any habit**: a day counts when you mark a task of any of your
   [habits](habits.md) as done. One habit is enough.
 
-They show as one flame with two layers, in the top bar. The outside of the flame
-is for any task, and its core is for any habit. A layer fills up once today
-counts, and is just an outline while you can still make today count. If your
-workspace does not have habits turned on, there is just the first streak.
+They show as one flame with two layers, in the top bar, with the points you
+scored today next to it. The outside of the flame is for any task, and its core
+is for any habit. A layer fills up once today counts, and is just an outline
+while you can still make today count. If your workspace does not have habits
+turned on, there is just the first streak.
 
 Clicking on the flame leads to the gamification page, which has your best streaks
 and the last weeks, day by day. There's also a `Streak` widget for the home page.
