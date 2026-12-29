@@ -88,6 +88,7 @@ Current topics include (non-exhaustive; browse the directory):
 | 0027 | Unit tests (one test file per source file, a `World` on real SQLite or Postgres, TS harness) |
 | 0028 | The OAuth redirect state is signed, and the hosted ready route checks it |
 | 0029 | Inline edit and explicit sync (proposed) |
+| 0030 | Streaks are part of gamification (proposed) |
 
 ## Code layout
 
