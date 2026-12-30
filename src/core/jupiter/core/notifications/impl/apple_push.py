@@ -86,7 +86,7 @@ class ApplePush:
 
         if response.is_success:
             return PushAnswer.SENT
-        reason = _reason_of(response)
+        reason = self._reason_of(response)
         # The second is also of an app from the other of Apple's two services.
         if response.status_code == 410 or reason == "BadDeviceToken":
             return PushAnswer.DEVICE_GONE
@@ -115,9 +115,9 @@ class ApplePush:
             self._signed = (issued_at, token)
         return self._signed[1]
 
-
-def _reason_of(response: httpx.Response) -> str:
-    try:
-        return str(response.json()["reason"])
-    except (ValueError, KeyError, TypeError):
-        return "no reason given"
+    @staticmethod
+    def _reason_of(response: httpx.Response) -> str:
+        try:
+            return str(response.json()["reason"])
+        except (ValueError, KeyError, TypeError):
+            return "no reason given"

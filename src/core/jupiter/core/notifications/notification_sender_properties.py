@@ -33,18 +33,18 @@ class NotificationSenderProperties:
         notifications_backend: JupiterNotificationsBackend, env: Env
     ) -> "NotificationSenderProperties":
         """Read them, and refuse to start without the key where notifications are on."""
-        contact = _setting("HOSTED_GLOBAL_LANDING_URL")
+        contact = os.getenv("HOSTED_GLOBAL_LANDING_URL", "").strip()
         if notifications_backend == JupiterNotificationsBackend.NOOP:
             return NotificationSenderProperties("", contact)
-        raw_key = _setting("WEB_PUSH_PRIVATE_KEY")
+        raw_key = os.getenv("WEB_PUSH_PRIVATE_KEY", "").strip()
         if raw_key == "":
             raise Exception("WEB_PUSH_PRIVATE_KEY is required when NOTIFICATIONS=push")
-        raw_firebase_account = _setting("FIREBASE_SERVICE_ACCOUNT")
+        raw_firebase_account = os.getenv("FIREBASE_SERVICE_ACCOUNT", "").strip()
         return NotificationSenderProperties(
             web_push_private_key=raw_key,
             web_push_contact=contact,
-            apple_push_key=_apple_push_key_from_env(),
-            apple_bundle_id=_setting("BUNDLE_ID"),
+            apple_push_key=NotificationSenderProperties._apple_push_key_from_env(),
+            apple_bundle_id=os.getenv("BUNDLE_ID", "").strip(),
             apple_is_sandbox=env == Env.LOCAL,
             firebase_account=(
                 FirebaseAccount.from_json(raw_firebase_account)
@@ -53,19 +53,15 @@ class NotificationSenderProperties:
             ),
         )
 
-
-def _apple_push_key_from_env() -> ApplePushKey | None:
-    key_id = _setting("APPLE_PUSH_KEY_ID")
-    raw_pem = _setting("APPLE_PUSH_PRIVATE_KEY")
-    if key_id == "" and raw_pem == "":
-        return None
-    team_id = _setting("APPLE_TEAM_ID")
-    if "" in (key_id, raw_pem, team_id):
-        raise Exception(
-            "APPLE_PUSH_KEY_ID, APPLE_PUSH_PRIVATE_KEY and APPLE_TEAM_ID go together"
-        )
-    return ApplePushKey.from_pem(team_id, key_id, raw_pem)
-
-
-def _setting(name: str) -> str:
-    return os.getenv(name, "").strip()
+    @staticmethod
+    def _apple_push_key_from_env() -> ApplePushKey | None:
+        key_id = os.getenv("APPLE_PUSH_KEY_ID", "").strip()
+        raw_pem = os.getenv("APPLE_PUSH_PRIVATE_KEY", "").strip()
+        if key_id == "" and raw_pem == "":
+            return None
+        team_id = os.getenv("APPLE_TEAM_ID", "").strip()
+        if "" in (key_id, raw_pem, team_id):
+            raise Exception(
+                "APPLE_PUSH_KEY_ID, APPLE_PUSH_PRIVATE_KEY and APPLE_TEAM_ID go together"
+            )
+        return ApplePushKey.from_pem(team_id, key_id, raw_pem)

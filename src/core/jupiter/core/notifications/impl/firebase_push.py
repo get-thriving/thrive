@@ -93,7 +93,7 @@ class FirebasePush:
 
         if response.is_success:
             return PushAnswer.SENT
-        reasons = _reasons_of(response)
+        reasons = self._reasons_of(response)
         if "UNREGISTERED" in reasons or "message.token" in reasons:
             return PushAnswer.DEVICE_GONE
         if response.status_code == 429 or response.is_server_error:
@@ -152,16 +152,16 @@ class FirebasePush:
     def _now(self) -> int:
         return int(self._time_provider.get_current_time().the_ts.timestamp())
 
-
-def _reasons_of(response: httpx.Response) -> list[str]:
-    """Why Firebase refused: its error code, and the fields it didn't like."""
-    try:
-        reasons = []
-        for detail in response.json()["error"]["details"]:
-            if "errorCode" in detail:
-                reasons.append(str(detail["errorCode"]))
-            for violation in detail.get("fieldViolations", []):
-                reasons.append(str(violation["field"]))
-        return reasons
-    except (ValueError, KeyError, TypeError, AttributeError):
-        return []
+    @staticmethod
+    def _reasons_of(response: httpx.Response) -> list[str]:
+        """Why Firebase refused: its error code, and the fields it didn't like."""
+        try:
+            reasons = []
+            for detail in response.json()["error"]["details"]:
+                if "errorCode" in detail:
+                    reasons.append(str(detail["errorCode"]))
+                for violation in detail.get("fieldViolations", []):
+                    reasons.append(str(violation["field"]))
+            return reasons
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return []

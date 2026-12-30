@@ -2,8 +2,8 @@
 
 from typing import Final, assert_never
 
-from jupiter.core.notifications.apple_device_token import checked_apple_device_token
-from jupiter.core.notifications.firebase_token import checked_firebase_token
+from jupiter.core.notifications.apple_device_token import AppleDeviceToken
+from jupiter.core.notifications.firebase_token import FirebaseToken
 from jupiter.core.notifications.push_channel import PushChannel
 from jupiter.core.notifications.web_push_subscription import WebPushSubscription
 from jupiter.framework.errors import InputValidationError
@@ -44,7 +44,7 @@ class PushAddress(SecretValue):
             channel = PushChannel(channel_raw)
         except ValueError as err:
             raise InputValidationError("This is not a push address") from err
-        return PushAddress(channel, _checked_target(channel, target))
+        return PushAddress(channel, PushAddress._checked_target(channel, target))
 
     @staticmethod
     def from_storage(raw: str) -> "PushAddress":
@@ -56,16 +56,16 @@ class PushAddress(SecretValue):
         """Write the address, for storage."""
         return f"{self.channel.value} {self.target}"
 
-
-def _checked_target(channel: PushChannel, target: str) -> str:
-    if channel == PushChannel.WEB_PUSH:
-        return WebPushSubscription.from_json(target).to_json()
-    elif channel == PushChannel.APPLE:
-        return checked_apple_device_token(target)
-    elif channel == PushChannel.FIREBASE:
-        return checked_firebase_token(target)
-    else:
-        assert_never(channel)
+    @staticmethod
+    def _checked_target(channel: PushChannel, target: str) -> str:
+        if channel == PushChannel.WEB_PUSH:
+            return WebPushSubscription.from_json(target).to_json()
+        elif channel == PushChannel.APPLE:
+            return AppleDeviceToken.from_raw(target).the_token
+        elif channel == PushChannel.FIREBASE:
+            return FirebaseToken.from_raw(target).the_token
+        else:
+            assert_never(channel)
 
 
 class PushAddressDatabaseEncoder(RealmEncoder[PushAddress, DatabaseRealm]):
