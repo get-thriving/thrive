@@ -16,4 +16,19 @@ Browsers subscribe with the public half of the key, so changing it means that ev
 uv run python -c "from jupiter.core.notifications.impl.web_push_key import WebPushKey; print(WebPushKey.generate().private_key_base64url)"
 ```
 
-To try notifications on your machine, put `NOTIFICATIONS=push` and `WEB_PUSH_PRIVATE_KEY=<the key>` in `secrets/Config.secrets`, and start the instance with `--run-all-crons`.
+## On your machine
+
+Put these in `secrets/Config.secrets`, with a key made for this alone and not the one of production:
+
+```bash
+NOTIFICATIONS=push
+WEB_PUSH_PRIVATE_KEY=<the key>
+```
+
+Then start the instance with `--run-all-crons`, as this cron does not start without it. Open Thrive at `http://localhost`: browsers allow notifications there or over https, and nowhere else. "Send a test" on the page of a device needs no cron. To have a nudge without waiting for the next ten minutes, set its time to a few minutes ago in the account, and run:
+
+```bash
+mise run run:trigger-cron --instance <instance-name> --run-mode pm2 webapi:notifications-do-all
+```
+
+An instance started with `--hosting self-hosted` sends none, whatever is set.

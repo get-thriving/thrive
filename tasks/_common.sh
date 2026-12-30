@@ -554,6 +554,20 @@ export_stripe_sandbox() {
     export COMMERCE=stripe
 }
 
+# Whether the instance sends notifications (ADR 0032), and the key it signs them with, from
+# `secrets/Config.secrets`: NOTIFICATIONS=push and WEB_PUSH_PRIVATE_KEY. It sends none without
+# them, nor when it is self-hosted, which can't.
+export_notifications() {
+    local hosting=${1:-}
+    if [[ "$hosting" == "self-hosted" ]]; then
+        NOTIFICATIONS=noop
+    fi
+    export NOTIFICATIONS="${NOTIFICATIONS:-noop}"
+    if [[ "$NOTIFICATIONS" == "push" ]]; then
+        export WEB_PUSH_PRIVATE_KEY="${WEB_PUSH_PRIVATE_KEY:-}"
+    fi
+}
+
 run_jupiter_webapp() {
     local UNIVERSE=$1
     local INSTANCE=$2
@@ -792,6 +806,7 @@ _run_dev_jupiter_webapp_with_pm2() {
     export HOSTING="$hosting"
     export_dev_license_signing_key
     export_stripe_sandbox "$stripe_sandbox" "$hosting"
+    export_notifications "$hosting"
     write_jupiter_run_stripe_sandbox "$instance" "$stripe_sandbox"
 
     local webapiAlembicIniPath="../../core/migrations/alembic.sqlite.ini"
