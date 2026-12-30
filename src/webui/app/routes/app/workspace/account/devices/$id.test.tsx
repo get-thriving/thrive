@@ -1,4 +1,4 @@
-import { PushAnswer } from "@jupiter/webapi-client";
+import { PushAnswer, PushChannel } from "@jupiter/webapi-client";
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -58,13 +58,17 @@ describe("the device page's data", () => {
     vi.mocked(loadNotifications).mockResolvedValueOnce({
       notification_settings: aNotificationSettings(),
       devices: [aNotifiedDevice({ device_ref_id: "2" }), aNotifiedDevice()],
+      channels: [PushChannel.WEB_PUSH],
       web_push_public_key: "key",
     });
 
     expect(await page.loader(loaderArgs(PATH, PARAMS))).toEqual({
       device: aDevice(),
       isCurrent: true,
-      notifications: { publicKey: "key", ofDevice: aNotifiedDevice() },
+      notifications: {
+        offering: { channels: [PushChannel.WEB_PUSH], publicKey: "key" },
+        ofDevice: aNotifiedDevice(),
+      },
     });
   });
 
@@ -163,7 +167,10 @@ describe("the device page", () => {
   });
 
   it("has the device's notifications, where they are sent", async () => {
-    showDevice({ publicKey: "key", ofDevice: aNotifiedDevice() });
+    showDevice({
+      offering: { channels: [PushChannel.WEB_PUSH], publicKey: "key" },
+      ofDevice: aNotifiedDevice(),
+    });
 
     expect(
       await screen.findByRole("switch", {

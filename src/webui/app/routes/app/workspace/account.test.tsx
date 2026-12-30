@@ -20,6 +20,7 @@ import {
   Hosting,
   JupiterAuthProvider,
   UserRole,
+  PushChannel,
 } from "@jupiter/webapi-client";
 import type { NativeSignInHandlers } from "@jupiter/core/auth/component/lifecycle-oauth-provider-buttons";
 import { GlobalPropertiesContext } from "@jupiter/core/config-client";
@@ -101,13 +102,14 @@ describe("the account page's loader", () => {
         aNotifiedDevice({ device_ref_id: "2", is_connected: false }),
         aNotifiedDevice({ device_ref_id: "3", is_on: false }),
       ],
+      channels: [PushChannel.WEB_PUSH],
       web_push_public_key: PUBLIC_KEY,
     });
 
     expect(await page.loader(loaderArgs(PATH))).toMatchObject({
       notifications: {
         settings: aNotificationSettings(),
-        publicKey: PUBLIC_KEY,
+        offering: { channels: [PushChannel.WEB_PUSH], publicKey: PUBLIC_KEY },
         notifiedDeviceRefIds: ["1"],
       },
     });
@@ -455,7 +457,10 @@ describe("the account page, shown", () => {
         notifications: options.notified
           ? {
               settings: aNotificationSettings(),
-              publicKey: PUBLIC_KEY,
+              offering: {
+                channels: [PushChannel.WEB_PUSH],
+                publicKey: PUBLIC_KEY,
+              },
               notifiedDeviceRefIds: options.notified,
             }
           : null,

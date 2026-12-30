@@ -1,47 +1,22 @@
-import { AppShell } from "@jupiter/webapi-client";
-
-import type { FrontDoorInfo } from "#/core/frontdoor";
+import type { PushSubscribed } from "#/core/notifications/push-subscribed";
+import { PushSupport } from "#/core/notifications/push-support";
 
 const SERVICE_WORKER_PATH = "/service-worker.js";
 
-/** Whether this browser can get our pushes, and if not, why (ADR 0032). */
-export enum WebPushSupport {
-  READY = "ready",
-  // The person said no, which only they can take back, in the browser.
-  BLOCKED = "blocked",
-  // An iPhone or an iPad only gives a page pushes once it is on the Home Screen.
-  NEEDS_HOME_SCREEN = "needs-home-screen",
-  // One of our apps, whose web view has none.
-  IN_AN_APP = "in-an-app",
-  NONE = "none",
-}
-
 /** Asks the browser, so it is only for once the page runs in one. */
-export function webPushSupport(
-  frontDoor: Pick<FrontDoorInfo, "appShell">,
-): WebPushSupport {
-  if (!isInBrowser(frontDoor)) {
-    return WebPushSupport.IN_AN_APP;
-  }
+export function webPushSupport(): PushSupport {
   if (
     !("serviceWorker" in navigator) ||
     !("PushManager" in window) ||
     !("Notification" in window)
   ) {
     return isAppleTouchDevice()
-      ? WebPushSupport.NEEDS_HOME_SCREEN
-      : WebPushSupport.NONE;
+      ? PushSupport.NEEDS_HOME_SCREEN
+      : PushSupport.NONE;
   }
   return Notification.permission === "denied"
-    ? WebPushSupport.BLOCKED
-    : WebPushSupport.READY;
-}
-
-function isInBrowser(frontDoor: Pick<FrontDoorInfo, "appShell">): boolean {
-  return (
-    frontDoor.appShell === AppShell.BROWSER ||
-    frontDoor.appShell === AppShell.PWA
-  );
+    ? PushSupport.BLOCKED
+    : PushSupport.READY;
 }
 
 function isAppleTouchDevice(): boolean {
@@ -52,19 +27,13 @@ function isAppleTouchDevice(): boolean {
   );
 }
 
-export type WebPushSubscribed =
-  | { outcome: "subscribed"; pushAddress: string }
-  // They closed the browser's question with no answer, or answered no.
-  | { outcome: "not-allowed" }
-  | { outcome: "failed" };
-
 /**
  * Asks the person to allow notifications, if they have not yet, and has the
  * browser take our pushes. It has to come from a click, or browsers don't ask.
  */
 export async function subscribeToWebPush(
   publicKey: string,
-): Promise<WebPushSubscribed> {
+): Promise<PushSubscribed> {
   try {
     if ((await Notification.requestPermission()) !== "granted") {
       return { outcome: "not-allowed" };
@@ -85,11 +54,9 @@ export async function subscribeToWebPush(
 }
 
 /** Where this browser gets our pushes now, if it does. It asks nothing. */
-export async function currentWebPushAddress(
-  frontDoor: Pick<FrontDoorInfo, "appShell">,
-): Promise<string | undefined> {
+export async function currentWebPushAddress(): Promise<string | undefined> {
   if (
-    webPushSupport(frontDoor) !== WebPushSupport.READY ||
+    webPushSupport() !== PushSupport.READY ||
     Notification.permission !== "granted"
   ) {
     return undefined;

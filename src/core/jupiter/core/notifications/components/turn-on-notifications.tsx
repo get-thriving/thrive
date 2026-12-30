@@ -1,10 +1,10 @@
 import { Alert, Button, Typography } from "@mui/material";
 
 import { useTurnOnNotifications } from "#/core/notifications/components/use-turn-on-notifications";
+import type { PushOffering } from "#/core/notifications/push-offering";
 
 interface TurnOnNotificationsProps {
-  /** What the browser subscribes with. */
-  publicKey: string;
+  offering: PushOffering;
   /** Called once they are on. */
   onTurnedOn?: () => void;
 }

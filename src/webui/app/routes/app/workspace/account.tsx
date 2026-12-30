@@ -72,6 +72,7 @@ import { NotificationChoices } from "@jupiter/core/notifications/components/noti
 import { TurnOnNotifications } from "@jupiter/core/notifications/components/turn-on-notifications";
 import { isNotified } from "@jupiter/core/notifications/is-notified";
 import { loadNotifications } from "@jupiter/core/notifications/load-notifications.server";
+import { pushOffering } from "@jupiter/core/notifications/push-offering";
 import { DeviceList } from "@jupiter/core/users/sub/device/components/device-list";
 import { currentDeviceId } from "@jupiter/core/users/sub/device/register-device.server";
 import { KeyBindingsEditor } from "@jupiter/core/users/components/key-bindings-editor";
@@ -175,7 +176,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     // Null on an instance that sends none.
     notifications: notifications && {
       settings: notifications.notification_settings,
-      publicKey: notifications.web_push_public_key,
+      offering: pushOffering(notifications),
       notifiedDeviceRefIds: notifications.devices
         .filter(isNotified)
         .map((device) => device.device_ref_id),
@@ -697,10 +698,10 @@ export default function Account() {
             What you choose here goes for all of your devices. To turn
             notifications on or off for one of them, open it under Your Devices.
           </Typography>
-          {canTurnOnHere && loaderData.notifications.publicKey && (
+          {canTurnOnHere && (
             <Box>
               <TurnOnNotifications
-                publicKey={loaderData.notifications.publicKey}
+                offering={loaderData.notifications.offering}
               />
             </Box>
           )}

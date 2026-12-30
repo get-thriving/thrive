@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 
 import type {
@@ -7,16 +7,13 @@ import type {
 } from "#/core/infra/action-result";
 import { FrontDoorInfoContext } from "#/core/infra/frontdoor-info-context";
 import { TopLevelInfoContext } from "#/core/infra/top-level-context";
+import { pushSupport, subscribeToPush } from "#/core/notifications/push";
 import { pushAddressMark } from "#/core/notifications/push-address-mark";
-import {
-  subscribeToWebPush,
-  WebPushSupport,
-  webPushSupport,
-} from "#/core/notifications/web-push";
+import type { PushOffering } from "#/core/notifications/push-offering";
+import { PushSupport } from "#/core/notifications/push-support";
 
 interface TurnOnNotificationsOptions {
-  /** What the browser subscribes with, or null if there is no web push. */
-  publicKey: string | null;
+  offering: PushOffering;
   /** Called once they are on. */
   onTurnedOn?: () => void;
 }
@@ -38,20 +35,32 @@ interface TurningOnNotifications {
 export function useTurnOnNotifications(
   options: TurnOnNotificationsOptions,
 ): TurningOnNotifications {
-  const { publicKey, onTurnedOn } = options;
+  const { offering, onTurnedOn } = options;
   const frontDoor = useContext(FrontDoorInfoContext);
   const { user } = useContext(TopLevelInfoContext);
   const fetcher = useFetcher<NoErrorNoData | SomeErrorNoData>();
-  // Only the browser can tell, so the server draws nothing of this.
-  const [support, setSupport] = useState<WebPushSupport>();
+  // Only the device can tell, so the server draws nothing of this.
+  const [support, setSupport] = useState<PushSupport>();
   const [subscribing, setSubscribing] = useState(false);
   const [problem, setProblem] = useState<string>();
 
+  const checkSupport = useCallback(async () => {
+    setSupport(await pushSupport(frontDoor, offering));
+  }, [frontDoor, offering]);
   useEffect(() => {
-    setSupport(
-      publicKey === null ? WebPushSupport.NONE : webPushSupport(frontDoor),
-    );
-  }, [frontDoor, publicKey]);
+    // Again when they are back, as they may have been to the settings meanwhile.
+    function check() {
+      if (document.visibilityState === "visible") {
+        checkSupport().catch((error: unknown) =>
+          console.error("Could not tell if pushes are supported", error),
+        );
+      }
+    }
+
+    check();
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
+  }, [checkSupport]);
 
   const isOn =
     fetcher.state === "idle" && fetcher.data?.theType === "no-error-no-data";
@@ -62,14 +71,11 @@ export function useTurnOnNotifications(
   }, [isOn, onTurnedOn]);
 
   async function turnOn() {
-    if (publicKey === null) {
-      return;
-    }
     setSubscribing(true);
     setProblem(undefined);
-    const subscribed = await subscribeToWebPush(publicKey);
+    const subscribed = await subscribeToPush(frontDoor, offering);
     setSubscribing(false);
-    setSupport(webPushSupport(frontDoor));
+    await checkSupport();
 
     switch (subscribed.outcome) {
       case "subscribed":
@@ -86,10 +92,10 @@ export function useTurnOnNotifications(
         );
         break;
       case "not-allowed":
-        setProblem("Your browser was not allowed to show notifications.");
+        setProblem("Thrive was not allowed to show notifications.");
         break;
       case "failed":
-        setProblem("Your browser could not turn notifications on. Try again?");
+        setProblem("Notifications could not be turned on. Try again?");
         break;
     }
   }
@@ -102,9 +108,9 @@ export function useTurnOnNotifications(
 
   return {
     canTurnOn:
-      support === undefined ? undefined : support === WebPushSupport.READY,
+      support === undefined ? undefined : support === PushSupport.READY,
     whyNot:
-      support === undefined || support === WebPushSupport.READY
+      support === undefined || support === PushSupport.READY
         ? undefined
         : whyNotSupported(support),
     problem: problem ?? refused,
@@ -114,16 +120,20 @@ export function useTurnOnNotifications(
 }
 
 function whyNotSupported(
-  support: Exclude<WebPushSupport, WebPushSupport.READY>,
+  support: Exclude<PushSupport, PushSupport.READY>,
 ): string {
   switch (support) {
-    case WebPushSupport.BLOCKED:
+    case PushSupport.BLOCKED:
       return "Notifications from Thrive are blocked in this browser. Allow them for this site in the browser's settings, then come back here.";
-    case WebPushSupport.NEEDS_HOME_SCREEN:
+    case PushSupport.NEEDS_HOME_SCREEN:
       return "To get notifications here, add Thrive to your Home Screen first: tap Share, then Add to Home Screen, and open it from there.";
-    case WebPushSupport.IN_AN_APP:
+    case PushSupport.BLOCKED_IN_APP:
+      return "Notifications from Thrive are turned off on this device. Allow them for Thrive in the device's settings, then come back here.";
+    case PushSupport.OUTDATED_APP:
+      return "This version of the app can't show notifications. Update it, then come back here.";
+    case PushSupport.NOT_IN_APP:
       return "The app can't show notifications yet. You can turn them on in a browser.";
-    case WebPushSupport.NONE:
+    case PushSupport.NONE:
       return "This browser can't show notifications.";
   }
 }

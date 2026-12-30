@@ -1,6 +1,6 @@
-import { AppShell } from "@jupiter/webapi-client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { PushSupport } from "#/core/notifications/push-support";
 import {
   PUBLIC_KEY,
   PUSH_ADDRESS,
@@ -10,11 +10,9 @@ import {
 import {
   currentWebPushAddress,
   subscribeToWebPush,
-  WebPushSupport,
   webPushSupport,
 } from "#/core/notifications/web-push";
 
-const BROWSER = { appShell: AppShell.BROWSER };
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)";
 const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)";
 
@@ -23,41 +21,27 @@ afterEach(() => {
 });
 
 describe("webPushSupport", () => {
-  it.each([AppShell.BROWSER, AppShell.PWA])("is ready in %s", (appShell) => {
+  it("is ready in a browser that has it", () => {
     stubBrowserPush();
 
-    expect(webPushSupport({ appShell })).toBe(WebPushSupport.READY);
+    expect(webPushSupport()).toBe(PushSupport.READY);
   });
-
-  it.each([AppShell.DESKTOP_ELECTRON, AppShell.MOBILE_CAPACITOR])(
-    "is not there in %s, whatever its web view says",
-    (appShell) => {
-      stubBrowserPush();
-
-      expect(webPushSupport({ appShell })).toBe(WebPushSupport.IN_AN_APP);
-    },
-  );
 
   it("is blocked once the person said no", () => {
     stubBrowserPush({ permission: "denied" });
 
-    expect(webPushSupport(BROWSER)).toBe(WebPushSupport.BLOCKED);
+    expect(webPushSupport()).toBe(PushSupport.BLOCKED);
   });
 
   it.each([
-    ["an iPhone", IPHONE, 5, WebPushSupport.NEEDS_HOME_SCREEN],
-    [
-      "an iPad, which says it is a Mac",
-      MAC,
-      5,
-      WebPushSupport.NEEDS_HOME_SCREEN,
-    ],
-    ["an old Mac", MAC, 0, WebPushSupport.NONE],
-    ["another old browser", "Mozilla/4.0", 0, WebPushSupport.NONE],
+    ["an iPhone", IPHONE, 5, PushSupport.NEEDS_HOME_SCREEN],
+    ["an iPad, which says it is a Mac", MAC, 5, PushSupport.NEEDS_HOME_SCREEN],
+    ["an old Mac", MAC, 0, PushSupport.NONE],
+    ["another old browser", "Mozilla/4.0", 0, PushSupport.NONE],
   ])("says what is missing on %s", (_what, userAgent, touches, support) => {
     stubNoBrowserPush(userAgent, touches);
 
-    expect(webPushSupport(BROWSER)).toBe(support);
+    expect(webPushSupport()).toBe(support);
   });
 });
 
@@ -111,32 +95,32 @@ describe("currentWebPushAddress", () => {
   it("is where the browser gets its pushes", async () => {
     stubBrowserPush({ permission: "granted", subscribed: true });
 
-    expect(await currentWebPushAddress(BROWSER)).toBe(PUSH_ADDRESS);
+    expect(await currentWebPushAddress()).toBe(PUSH_ADDRESS);
   });
 
   it("is none before it subscribed", async () => {
     stubBrowserPush({ permission: "granted" });
 
-    expect(await currentWebPushAddress(BROWSER)).toBeUndefined();
+    expect(await currentWebPushAddress()).toBeUndefined();
   });
 
   it("is none with no service worker", async () => {
     const { serviceWorker } = stubBrowserPush({ permission: "granted" });
     serviceWorker.getRegistration.mockResolvedValue(undefined as never);
 
-    expect(await currentWebPushAddress(BROWSER)).toBeUndefined();
+    expect(await currentWebPushAddress()).toBeUndefined();
   });
 
   it("asks nothing of someone who has not allowed it", async () => {
     const { notification } = stubBrowserPush({ subscribed: true });
 
-    expect(await currentWebPushAddress(BROWSER)).toBeUndefined();
+    expect(await currentWebPushAddress()).toBeUndefined();
     expect(notification.requestPermission).not.toHaveBeenCalled();
   });
 
   it("is none where there is no web push", async () => {
     stubNoBrowserPush(IPHONE);
 
-    expect(await currentWebPushAddress(BROWSER)).toBeUndefined();
+    expect(await currentWebPushAddress()).toBeUndefined();
   });
 });

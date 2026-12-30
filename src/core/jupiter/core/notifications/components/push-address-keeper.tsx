@@ -5,7 +5,7 @@ import { useFetcher } from "react-router";
 import { GlobalPropertiesContext } from "#/core/config-client";
 import { FrontDoorInfoContext } from "#/core/infra/frontdoor-info-context";
 import { pushAddressMark } from "#/core/notifications/push-address-mark";
-import { currentWebPushAddress } from "#/core/notifications/web-push";
+import { currentPushAddress } from "#/core/notifications/push";
 
 interface PushAddressKeeperProps {
   userRefId: string;
@@ -14,7 +14,7 @@ interface PushAddressKeeperProps {
 }
 
 /**
- * Tells the WebAPI when this browser gets its pushes somewhere new: it moved, or
+ * Tells the WebAPI when this device gets its pushes somewhere new: it moved, or
  * someone signed in on it (ADR 0032). It turns nothing on, and shows nothing.
  */
 export function PushAddressKeeper(props: PushAddressKeeperProps) {
@@ -30,7 +30,7 @@ export function PushAddressKeeper(props: PushAddressKeeperProps) {
     let cancelled = false;
 
     async function tellIfNew() {
-      const pushAddress = await currentWebPushAddress(frontDoor);
+      const pushAddress = await currentPushAddress(frontDoor);
       if (pushAddress === undefined) {
         return;
       }
