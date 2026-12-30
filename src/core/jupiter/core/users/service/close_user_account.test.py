@@ -14,6 +14,7 @@ from jupiter.core.common.sub.access.testing.builders import another_user, worksp
 from jupiter.core.common.sub.images.service.remove_owner_image_objects import (
     RemoveOwnerImageObjectsService,
 )
+from jupiter.core.notifications.testing.builders import settings_of, turn_on
 from jupiter.core.testing.domain_context import make_domain_context
 from jupiter.core.testing.world import World
 from jupiter.core.user_workspace_link.user_workspace_link import (
@@ -167,3 +168,17 @@ async def test_the_devices_of_the_user_go_with_the_account(world: World) -> None
     async with world.uow() as uow:
         assert await uow.get_for(Device).find_all(member, allow_archived=True) == []
         assert await uow.get_for(Device).find_all(world.user_ref_id) == [adas]
+
+
+async def test_the_notifications_of_the_user_go_with_the_devices(world: World) -> None:
+    """Nobody is nudged about an account that is closed."""
+    member = await another_user(world)
+    device = await turn_on(world, as_user=member)
+
+    async with world.uow() as uow:
+        user = await uow.get_for(User).load_by_id(member)
+        await CloseUserAccountService(world.ports).archive_in_transaction(
+            world.domain_context(), uow, user, JupiterArchivalReason.USER
+        )
+
+    assert await settings_of(world, device) is None

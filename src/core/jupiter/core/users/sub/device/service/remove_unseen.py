@@ -4,6 +4,7 @@ from typing import Final
 
 from jupiter.core.users.root import User
 from jupiter.core.users.sub.device.root import Device
+from jupiter.core.users.sub.device.service.remove import RemoveDeviceService
 from jupiter.framework.context import DomainContext
 from jupiter.framework.storage.repository import DomainUnitOfWork
 
@@ -28,5 +29,5 @@ class RemoveUnseenDevicesService:
             if d.last_seen_on < oldest_to_keep
         ]
         for device in unseen:
-            await uow.get_for(Device).remove(ctx, device.ref_id)
+            await RemoveDeviceService().do_it(ctx, uow, device)
         return len(unseen)

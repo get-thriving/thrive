@@ -15,6 +15,7 @@ from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.gamification.score_log import ScoreLog
 from jupiter.core.hosting import Hosting
 from jupiter.core.machine_access.domain import MachineAccessDomain
+from jupiter.core.notifications.notification_settings import NotificationSettings
 from jupiter.core.testing.global_properties import make_global_properties
 from jupiter.core.testing.world import AS_GUEST, DEFAULT_PASSWORD, World
 from jupiter.core.users.name import UserName
@@ -54,6 +55,7 @@ async def test_a_new_user_is_made_and_signed_in(world: World) -> None:
             AdminDomain,
             MachineAccessDomain,
             WebUiSettings,
+            NotificationSettings,
         ):
             assert (await uow.get_for(kind).load_by_parent(user.ref_id)) is not None
 

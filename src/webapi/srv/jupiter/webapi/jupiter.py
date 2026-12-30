@@ -299,6 +299,10 @@ async def main() -> None:
             service_properties.image_store.local_root, global_properties.instance
         )
 
+    notification_sender = service_properties.notification_sender.build(
+        request_time_provider
+    )
+
     ports = JupiterPorts(
         domain_storage_engine=domain_storage_engine,
         search_storage_engine=search_storage_engine,
@@ -309,6 +313,7 @@ async def main() -> None:
         stripe_client=stripe_client,
         image_store=image_store,
         location_resolver=location_resolver,
+        notification_sender=notification_sender,
         google_oauth_client=google_oauth_client,
         apple_oauth_client=apple_oauth_client,
     )
@@ -372,6 +377,7 @@ async def main() -> None:
     rich_print(f"  Stripe Client: {stripe_client.__class__.__name__}")
     rich_print(f"  Image Store: {image_store.__class__.__name__}")
     rich_print(f"  Location Resolver: {location_resolver.__class__.__name__}")
+    rich_print(f"  Notification Sender: {notification_sender.__class__.__name__}")
     rich_print(f"  Google OAuth Client: {google_oauth_client.__class__.__name__}")
     rich_print(f"  Apple OAuth Client: {apple_oauth_client.__class__.__name__}")
     rich_print("=" * 80)

@@ -5,6 +5,7 @@ from collections.abc import Callable
 import pytest
 from jupiter.core.auth.auth_method import UserAuthMethod
 from jupiter.core.common.email_address import EmailAddress
+from jupiter.core.common.time_in_day import TimeInDay
 from jupiter.core.common.timezone import UTC, Timezone
 from jupiter.core.features import (
     FeatureControl,
@@ -186,6 +187,27 @@ def test_the_day_is_the_one_in_the_time_zone_of_the_user() -> None:
     assert day("Europe/London", late) == "2026-06-16"
     assert day("America/New_York", early) == "2026-06-14"
     assert day("UTC", late) == "2026-06-15"
+
+
+def test_the_clock_and_the_end_of_the_day_are_the_users() -> None:
+    """Also on the day the clocks go forward, which is an hour short."""
+    user = local_user("1").update(
+        make_domain_context(),
+        name=UpdateAction.do_nothing(),
+        timezone=UpdateAction.change_to(Timezone("America/New_York")),
+    )
+
+    evening = Timestamp.from_components(2026, 6, 16, 1, 30)
+    assert user.local_time(evening) == TimeInDay(21, 30)
+    assert user.end_of_local_day(evening) == Timestamp.from_components(
+        2026, 6, 16, 4, 0
+    )
+
+    # Right after midnight on the 8th of March, when there are 23 hours to go.
+    short_day = Timestamp.from_components(2026, 3, 8, 5, 0)
+    assert user.end_of_local_day(short_day) == Timestamp.from_components(
+        2026, 3, 9, 4, 0
+    )
 
 
 def test_changing_the_avatar_and_going_back() -> None:

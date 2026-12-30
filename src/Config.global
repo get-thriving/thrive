@@ -48,6 +48,9 @@ CRM=noop
 # Whether Thrive sells subscriptions: stripe or noop. Never stripe on a self-hosted
 # instance, which refuses to start (ADR 0024).
 COMMERCE=noop
+# Whether Thrive sends push notifications: push or noop. Never push on a self-hosted
+# instance, which refuses to start (ADR 0032).
+NOTIFICATIONS=noop
 WEBAPI_STORAGE_ENGINE=sqlite
 WEBAPI_SEARCH=sql
 WEBAPI_IMAGE_STORE=local

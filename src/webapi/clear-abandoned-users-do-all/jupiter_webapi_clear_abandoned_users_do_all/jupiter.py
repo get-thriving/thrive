@@ -59,6 +59,9 @@ from jupiter.core.config import JupiterPorts, build_global_properties
 from jupiter.core.infra.telemetry.sentry.jupiter_sentry_telemetry import (
     JupiterSentryTelemetry,
 )
+from jupiter.core.notifications.impl.noop_notification_sender import (
+    NoOpNotificationSender,
+)
 from jupiter.framework.concepts.standard import ModuleExplorerConceptRegistry
 from jupiter.framework.mutation_inovcation.recorders.impl.postgres import (
     PostgresMutationInvocationStorageEngine,
@@ -261,6 +264,7 @@ async def main() -> None:
         stripe_client=stripe_client,
         image_store=image_store,
         location_resolver=location_resolver,
+        notification_sender=NoOpNotificationSender(),
     )
 
     cron_app_form = JupiterWebApiCronForm.build_from_module_root(

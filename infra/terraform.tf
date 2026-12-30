@@ -847,6 +847,12 @@ resource "docker_hub_repository" "webapi_commerce_sync_do_all" {
   description = "This is the repository for the WebAPI commerce-sync-do-all cron"
 }
 
+resource "docker_hub_repository" "webapi_notifications_do_all" {
+  namespace   = var.DOCKER_REGISTRY_NAME
+  name        = "webapi-notifications-do-all"
+  description = "This is the repository for the WebAPI notifications-do-all cron"
+}
+
 resource "docker_hub_repository" "webapi_image_gc_do_all" {
   namespace   = var.DOCKER_REGISTRY_NAME
   name        = "webapi-image-gc-do-all"
@@ -1026,6 +1032,14 @@ resource "sentry_project" "webapi_commerce_sync_do_all" {
   teams        = [sentry_team.thrive.slug]
   name         = "webapi-commerce-sync-do-all"
   slug         = "webapi-commerce-sync-do-all"
+  platform     = "python-fastapi"
+}
+
+resource "sentry_project" "webapi_notifications_do_all" {
+  organization = data.sentry_organization.main.slug
+  teams        = [sentry_team.thrive.slug]
+  name         = "webapi-notifications-do-all"
+  slug         = "webapi-notifications-do-all"
   platform     = "python-fastapi"
 }
 
@@ -1215,6 +1229,7 @@ locals {
     "jupiter-webapi-search-mutation-requeue-do-all"   = sentry_project.webapi_search_mutation_requeue_do_all
     "jupiter-webapi-stats-do-all"                     = sentry_project.webapi_stats_do_all
     "jupiter-webapi-commerce-sync-do-all"             = sentry_project.webapi_commerce_sync_do_all
+    "jupiter-webapi-notifications-do-all"             = sentry_project.webapi_notifications_do_all
     "jupiter-api"                                     = sentry_project.api
     "jupiter-mcp"                                     = sentry_project.mcp
     "jupiter-webhooks"                                = sentry_project.webhooks

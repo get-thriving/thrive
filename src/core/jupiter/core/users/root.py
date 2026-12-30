@@ -10,6 +10,7 @@ from jupiter.core.auth.sub.email_verification.root import EmailVerificationAttem
 from jupiter.core.auth.sub.google.root import AuthGoogle
 from jupiter.core.auth.sub.local.root import AuthLocal
 from jupiter.core.common.email_address import EmailAddress
+from jupiter.core.common.time_in_day import TimeInDay
 from jupiter.core.common.timezone import UTC, Timezone
 from jupiter.core.features import (
     UserFeature,
@@ -19,6 +20,8 @@ from jupiter.core.features import (
 from jupiter.core.gamification.score_log import ScoreLog
 from jupiter.core.licensing.domain import LicenseDomain
 from jupiter.core.machine_access.domain import MachineAccessDomain
+from jupiter.core.notifications.notification_log_entry import NotificationLogEntry
+from jupiter.core.notifications.notification_settings import NotificationSettings
 from jupiter.core.users.avatar import Avatar
 from jupiter.core.users.category import UserCategory
 from jupiter.core.users.name import UserName
@@ -40,6 +43,7 @@ from jupiter.framework.entity import (
     entity,
     update_entity_action,
 )
+from jupiter.framework.record import ContainsManyRecords
 from jupiter.framework.storage.repository import (
     EntityAlreadyExistsError,
     EntityNotFoundError,
@@ -75,6 +79,8 @@ class User(RootEntity):
         EmailVerificationAttempt, user_ref_id=IsRefId()
     )
     devices = ContainsMany(Device, user_ref_id=IsRefId())
+    notification_settings = ContainsOne(NotificationSettings, user_ref_id=IsRefId())
+    notification_log = ContainsManyRecords(NotificationLogEntry, user_ref_id=IsRefId())
 
     @staticmethod
     @create_entity_action
@@ -251,6 +257,16 @@ class User(RootEntity):
     def local_date(self, when: Timestamp) -> ADate:
         """The day it is for the user at a moment."""
         return ADate.from_date(when.value.in_timezone(str(self.timezone)).date())
+
+    def local_time(self, when: Timestamp) -> TimeInDay:
+        """What the clock says for the user at a moment."""
+        there = when.value.in_timezone(str(self.timezone))
+        return TimeInDay(there.hour, there.minute)
+
+    def end_of_local_day(self, when: Timestamp) -> Timestamp:
+        """The midnight that ends the day it is for the user at a moment."""
+        there = when.value.in_timezone(str(self.timezone))
+        return Timestamp.from_date_and_time(there.add(days=1).start_of("day"))
 
     def is_feature_available(self, feature: UserFeature) -> bool:
         """Check if a feature is available for this user."""

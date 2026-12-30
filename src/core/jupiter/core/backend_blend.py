@@ -44,6 +44,14 @@ class JupiterCommerceBackend(EnumValue):
 
 
 @enum_value
+class JupiterNotificationsBackend(EnumValue):
+    """Whether Thrive sends push notifications (ADR 0032)."""
+
+    PUSH = "push"
+    NOOP = "noop"
+
+
+@enum_value
 class JupiterLocationResolver(EnumValue):
     """External location suggestion backend."""
 

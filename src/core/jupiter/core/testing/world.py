@@ -77,6 +77,9 @@ from jupiter.core.config import (
     JupiterPorts,
 )
 from jupiter.core.features import FeatureControl, WorkspaceFeature
+from jupiter.core.notifications.testing.recording_notification_sender import (
+    RecordingNotificationSender,
+)
 from jupiter.core.test_helper.use_case.workspace_set_feature import (
     WorkspaceSetFeatureArgs,
     WorkspaceSetFeatureUseCase,
@@ -342,6 +345,7 @@ class World:
     ports: Final[JupiterPorts]
     email_sender: Final[RecordingEmailSender]
     crm: Final[RecordingCRM]
+    notification_sender: Final[RecordingNotificationSender]
     invocation_recorder: Final[MutationInvocationRecorder]
     _user_ref_id: EntityId | None
     _workspace_ref_id: EntityId | None
@@ -355,6 +359,7 @@ class World:
         ports: JupiterPorts,
         email_sender: RecordingEmailSender,
         crm: RecordingCRM,
+        notification_sender: RecordingNotificationSender,
         invocation_recorder: MutationInvocationRecorder,
         user_ref_id: EntityId | None,
         workspace_ref_id: EntityId | None,
@@ -365,6 +370,7 @@ class World:
         self.ports = ports
         self.email_sender = email_sender
         self.crm = crm
+        self.notification_sender = notification_sender
         self.invocation_recorder = invocation_recorder
         self._user_ref_id = user_ref_id
         self._workspace_ref_id = workspace_ref_id
@@ -397,6 +403,7 @@ class World:
             instance=global_properties.instance,
         )
         crm = RecordingCRM(deployment=deployment)
+        notification_sender = RecordingNotificationSender()
         ports = JupiterPorts(
             **_storage_ports(connection),
             crm=crm,
@@ -404,6 +411,7 @@ class World:
             stripe_client=stripe_client or NoopStripeClient(),
             image_store=LocalImageStore(image_root, global_properties.instance),
             location_resolver=NoOpLocationResolver(),
+            notification_sender=notification_sender,
             google_oauth_client=google_oauth_client,
             apple_oauth_client=apple_oauth_client,
         )
@@ -423,6 +431,7 @@ class World:
                 ports=ports,
                 email_sender=email_sender,
                 crm=crm,
+                notification_sender=notification_sender,
                 invocation_recorder=invocation_recorder,
                 user_ref_id=seed.user_ref_id if seed else None,
                 workspace_ref_id=seed.workspace_ref_id if seed else None,

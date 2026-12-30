@@ -40,6 +40,11 @@ envVarGroups:
       - key: COMMERCE
         value: stripe
         previewValue: noop
+      # Only production nudges people. Previews share production's secrets, and what
+      # they'd send would come from the same Thrive (ADR 0032).
+      - key: NOTIFICATIONS
+        value: push
+        previewValue: noop
       # Stripe as the merchant of record of what is sold. It has to be activated
       # on the Stripe account first (Dashboard, Settings, Managed Payments).
       - key: STRIPE_MANAGED_PAYMENTS
@@ -115,6 +120,11 @@ envVarGroups:
       - key: LICENSE_SIGNING_KID
         sync: false
       - key: LICENSE_SIGNING_PRIVATE_KEY
+        sync: false
+      # What signs the web pushes, required with NOTIFICATIONS=push. Changing it means
+      # that everyone has to turn notifications on again. How to make one is in
+      # src/webapi/notifications-do-all/README.md.
+      - key: WEB_PUSH_PRIVATE_KEY
         sync: false
 
 # Repo-root-relative globs for auto-deploy builds. See https://render.com/docs/monorepo-support
@@ -361,6 +371,35 @@ services:
   region: frankfurt
   plan: starter
   schedule: "0 * * * *"
+  autoDeploy: true
+  rootDir: .
+  envVars:
+    - fromGroup: jupiter-webapi-config
+    - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
+    - key: WEBAPI_CRON_EXECUTION_MODE
+      value: start-run-stop
+    - key: POSTGRES_DB_URL
+      fromDatabase:
+        name: jupiter-webapi-db
+        property: connectionString
+- type: cron
+  name: jupiter-webapi-notifications-do-all
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
+  runtime: docker
+  dockerfilePath: ./src/webapi/notifications-do-all/Dockerfile
+  dockerContext: .
+  region: frankfurt
+  plan: starter
+  schedule: "*/10 * * * *"
   autoDeploy: true
   rootDir: .
   envVars:

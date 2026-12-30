@@ -101,6 +101,7 @@ WEBAPI_CRON_FOLDERS=(
     search-mutation-requeue-do-all
     stats-do-all
     commerce-sync-do-all
+    notifications-do-all
 )
 
 # PM2, local Compose, and thrive-sh-test: in-process scheduler. Render sets start-run-stop in render.yaml.
@@ -185,6 +186,11 @@ jupiter_webapi_cron_should_run_locally() {
     # instance started with --stripe has, so with the others it would just fail and be
     # restarted over and over.
     if [[ "$folder" == "commerce-sync-do-all" && "${COMMERCE:-}" != "stripe" ]]; then
+        return 1
+    fi
+
+    # Likewise for the notifications one, which needs an instance that sends some (ADR 0032).
+    if [[ "$folder" == "notifications-do-all" && "${NOTIFICATIONS:-}" != "push" ]]; then
         return 1
     fi
 
