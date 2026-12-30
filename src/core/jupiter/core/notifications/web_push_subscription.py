@@ -50,11 +50,17 @@ class WebPushSubscription(SecretValue):
         try:
             subscription = json.loads(raw)
             endpoint = subscription["endpoint"]
-            public_key = _from_base64url(subscription["keys"]["p256dh"])
-            auth_secret = _from_base64url(subscription["keys"]["auth"])
+            public_key = WebPushSubscription._from_base64url(
+                subscription["keys"]["p256dh"]
+            )
+            auth_secret = WebPushSubscription._from_base64url(
+                subscription["keys"]["auth"]
+            )
         except (ValueError, KeyError, TypeError) as err:
             raise InputValidationError("This is not a web push subscription") from err
-        if not isinstance(endpoint, str) or not _is_of_a_push_service(endpoint):
+        if not isinstance(
+            endpoint, str
+        ) or not WebPushSubscription._is_of_a_push_service(endpoint):
             raise InputValidationError("This is not a push service we know")
         if len(public_key) != _PUBLIC_KEY_LENGTH or public_key[0] != 4:
             raise InputValidationError("The key of a web push subscription is wrong")
@@ -68,44 +74,43 @@ class WebPushSubscription(SecretValue):
             {
                 "endpoint": self.endpoint,
                 "keys": {
-                    "auth": _to_base64url(self.auth_secret),
-                    "p256dh": _to_base64url(self.public_key),
+                    "auth": self._to_base64url(self.auth_secret),
+                    "p256dh": self._to_base64url(self.public_key),
                 },
             }
         )
 
-
-def _is_of_a_push_service(endpoint: str) -> bool:
-    if len(endpoint) > _MAX_ENDPOINT_LENGTH:
-        return False
-    try:
-        parts = urlsplit(endpoint)
-        port = parts.port
-    except ValueError:
-        return False
-    host = parts.hostname or ""
-    return (
-        parts.scheme == "https"
-        and port is None
-        and parts.username is None
-        and parts.password is None
-        and any(
-            host.endswith(known) if known.startswith(".") else host == known
-            for known in _PUSH_SERVICE_HOSTS
+    @staticmethod
+    def _is_of_a_push_service(endpoint: str) -> bool:
+        if len(endpoint) > _MAX_ENDPOINT_LENGTH:
+            return False
+        try:
+            parts = urlsplit(endpoint)
+            port = parts.port
+        except ValueError:
+            return False
+        host = parts.hostname or ""
+        return (
+            parts.scheme == "https"
+            and port is None
+            and parts.username is None
+            and parts.password is None
+            and any(
+                host.endswith(known) if known.startswith(".") else host == known
+                for known in _PUSH_SERVICE_HOSTS
+            )
         )
-    )
 
+    @staticmethod
+    def _from_base64url(raw: str) -> bytes:
+        # Browsers leave the padding out, which Python insists on.
+        try:
+            bare = raw.rstrip("=")
+            padding = "=" * (-len(bare) % 4)
+            return base64.b64decode(bare + padding, altchars=b"-_", validate=True)
+        except (AttributeError, binascii.Error) as err:
+            raise ValueError("Not base64url") from err
 
-def _from_base64url(raw: str) -> bytes:
-    try:
-        return base64.b64decode(
-            raw.rstrip("=") + "=" * (-len(raw.rstrip("=")) % 4),
-            altchars=b"-_",
-            validate=True,
-        )
-    except (AttributeError, binascii.Error) as err:
-        raise ValueError("Not base64url") from err
-
-
-def _to_base64url(raw: bytes) -> str:
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+    @staticmethod
+    def _to_base64url(raw: bytes) -> str:
+        return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
