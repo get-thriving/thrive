@@ -7,4 +7,6 @@
  */
 export enum PushChannel {
     WEB_PUSH = 'web-push',
+    APPLE = 'apple',
+    FIREBASE = 'firebase',
 }

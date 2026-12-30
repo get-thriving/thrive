@@ -6,6 +6,7 @@ from jupiter.core.notifications.notification import Notification
 from jupiter.core.notifications.notification_sender import NotificationSender
 from jupiter.core.notifications.push_address import PushAddress
 from jupiter.core.notifications.push_answer import PushAnswer
+from jupiter.core.notifications.push_channel import PushChannel
 
 A_WEB_PUSH_PUBLIC_KEY = "the-public-key-of-the-tests"
 
@@ -18,6 +19,11 @@ class RecordingNotificationSender(NotificationSender):
     # What to answer to the next pushes, in order. After those, all are sent. An
     # exception is raised rather than answered.
     answers: list[PushAnswer | Exception] = field(default_factory=list)
+
+    @property
+    def channels(self) -> list[PushChannel]:
+        """All of them."""
+        return list(PushChannel)
 
     @property
     def web_push_public_key(self) -> str | None:

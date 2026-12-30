@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any, TypeVar, cast
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
+from ..models.push_channel import PushChannel
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
@@ -27,11 +28,13 @@ class NotificationsLoadResult:
             It is the same for all of their devices. Whether a device gets any at all is for
             each device to say (`DeviceNotificationSettings`).
         devices (list[DeviceNotifications]):
+        channels (list[PushChannel]):
         web_push_public_key (None | str | Unset):
     """
 
     notification_settings: NotificationSettings
     devices: list[DeviceNotifications]
+    channels: list[PushChannel]
     web_push_public_key: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -42,6 +45,11 @@ class NotificationsLoadResult:
         for devices_item_data in self.devices:
             devices_item = devices_item_data.to_dict()
             devices.append(devices_item)
+
+        channels = []
+        for channels_item_data in self.channels:
+            channels_item = channels_item_data.value
+            channels.append(channels_item)
 
         web_push_public_key: None | str | Unset
         if isinstance(self.web_push_public_key, Unset):
@@ -55,6 +63,7 @@ class NotificationsLoadResult:
             {
                 "notification_settings": notification_settings,
                 "devices": devices,
+                "channels": channels,
             }
         )
         if web_push_public_key is not UNSET:
@@ -77,6 +86,13 @@ class NotificationsLoadResult:
 
             devices.append(devices_item)
 
+        channels = []
+        _channels = d.pop("channels")
+        for channels_item_data in _channels:
+            channels_item = PushChannel(channels_item_data)
+
+            channels.append(channels_item)
+
         def _parse_web_push_public_key(data: object) -> None | str | Unset:
             if data is None:
                 return data
@@ -89,6 +105,7 @@ class NotificationsLoadResult:
         notifications_load_result = cls(
             notification_settings=notification_settings,
             devices=devices,
+            channels=channels,
             web_push_public_key=web_push_public_key,
         )
 

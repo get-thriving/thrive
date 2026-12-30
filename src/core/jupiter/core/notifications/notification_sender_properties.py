@@ -4,26 +4,68 @@ import os
 from dataclasses import dataclass, field
 
 from jupiter.core.backend_blend import JupiterNotificationsBackend
+from jupiter.core.env import Env
+from jupiter.core.notifications.impl.apple_push_key import ApplePushKey
+from jupiter.core.notifications.impl.firebase_account import FirebaseAccount
 
 
 @dataclass(frozen=True)
 class NotificationSenderProperties:
-    """What it takes to send nudges: nothing at all where they are off."""
+    """What it takes to send nudges: nothing at all where they are off.
+
+    Browsers are always sent to. The phones are once their keys are there, so that a
+    channel can be added when it is ready.
+    """
 
     # Empty where they are off. A secret, so kept out of reprs and logs.
     web_push_private_key: str = field(repr=False)
     # Where a push service can find us, when something is wrong with what we send.
     web_push_contact: str
+    apple_push_key: ApplePushKey | None = None
+    # The app that Apple is to hand the nudge to.
+    apple_bundle_id: str = ""
+    # Whether to use the service of Apple that knows the apps we build ourselves.
+    apple_is_sandbox: bool = False
+    firebase_account: FirebaseAccount | None = None
 
     @staticmethod
     def from_env(
-        notifications_backend: JupiterNotificationsBackend,
+        notifications_backend: JupiterNotificationsBackend, env: Env
     ) -> "NotificationSenderProperties":
         """Read them, and refuse to start without the key where notifications are on."""
-        raw_key = os.getenv("WEB_PUSH_PRIVATE_KEY", "").strip()
-        contact = os.getenv("HOSTED_GLOBAL_LANDING_URL", "").strip()
+        contact = _setting("HOSTED_GLOBAL_LANDING_URL")
         if notifications_backend == JupiterNotificationsBackend.NOOP:
             return NotificationSenderProperties("", contact)
+        raw_key = _setting("WEB_PUSH_PRIVATE_KEY")
         if raw_key == "":
             raise Exception("WEB_PUSH_PRIVATE_KEY is required when NOTIFICATIONS=push")
-        return NotificationSenderProperties(raw_key, contact)
+        raw_firebase_account = _setting("FIREBASE_SERVICE_ACCOUNT")
+        return NotificationSenderProperties(
+            web_push_private_key=raw_key,
+            web_push_contact=contact,
+            apple_push_key=_apple_push_key_from_env(),
+            apple_bundle_id=_setting("BUNDLE_ID"),
+            apple_is_sandbox=env == Env.LOCAL,
+            firebase_account=(
+                FirebaseAccount.from_json(raw_firebase_account)
+                if raw_firebase_account
+                else None
+            ),
+        )
+
+
+def _apple_push_key_from_env() -> ApplePushKey | None:
+    key_id = _setting("APPLE_PUSH_KEY_ID")
+    raw_pem = _setting("APPLE_PUSH_PRIVATE_KEY")
+    if key_id == "" and raw_pem == "":
+        return None
+    team_id = _setting("APPLE_TEAM_ID")
+    if "" in (key_id, raw_pem, team_id):
+        raise Exception(
+            "APPLE_PUSH_KEY_ID, APPLE_PUSH_PRIVATE_KEY and APPLE_TEAM_ID go together"
+        )
+    return ApplePushKey.from_pem(team_id, key_id, raw_pem)
+
+
+def _setting(name: str) -> str:
+    return os.getenv(name, "").strip()

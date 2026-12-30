@@ -27,7 +27,27 @@ def test_an_address_names_its_channel() -> None:
     )
 
 
-@pytest.mark.parametrize("raw", ["", "web-push", "web-push {}", "pigeon {}"])
+@pytest.mark.parametrize(
+    ("raw", "channel", "target"),
+    [
+        (f"apple {'0A' * 32}", PushChannel.APPLE, "0a" * 32),
+        (f"firebase {'a:B' * 20}", PushChannel.FIREBASE, "a:B" * 20),
+    ],
+)
+def test_the_phones_have_channels_of_their_own(
+    raw: str, channel: PushChannel, target: str
+) -> None:
+    """Whose addresses are a token."""
+    address = PushAddress.from_client(raw)
+
+    assert address == PushAddress(channel, target)
+    assert PushAddress.from_storage(address.to_raw()) == address
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["", "web-push", "web-push {}", "apple", "apple {}", "firebase {}", "pigeon {}"],
+)
 def test_what_is_no_address_is_refused(raw: str) -> None:
     """Of a channel we have, and as that channel wants it."""
     with pytest.raises(InputValidationError):

@@ -11,6 +11,7 @@ from jupiter.core.notifications.device_notification_settings import (
 )
 from jupiter.core.notifications.device_notifications import DeviceNotifications
 from jupiter.core.notifications.notification_settings import NotificationSettings
+from jupiter.core.notifications.push_channel import PushChannel
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.use_case import readonly_use_case
 from jupiter.framework.use_case_io import (
@@ -33,6 +34,8 @@ class NotificationsLoadResult(UseCaseResultBase):
     notification_settings: NotificationSettings
     # Only of the devices the user ever turned notifications on for.
     devices: list[DeviceNotifications]
+    # The channels that notifications can be turned on with here.
+    channels: list[PushChannel]
     # What a browser subscribes with. None if there is no web push.
     web_push_public_key: str | None
 
@@ -71,5 +74,6 @@ class NotificationsLoadUseCase(
                 )
                 for device in devices
             ],
+            channels=self._ports.notification_sender.channels,
             web_push_public_key=self._ports.notification_sender.web_push_public_key,
         )

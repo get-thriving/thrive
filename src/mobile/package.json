@@ -21,6 +21,7 @@
     "@capacitor/ios": "^8.5.2",
     "@capacitor/keyboard": "^8.0.6",
     "@capacitor/preferences": "^8.0.1",
+    "@capacitor/push-notifications": "^8.1.4",
     "@capacitor/splash-screen": "^8.0.2",
     "@capgo/capacitor-social-login": "^8.5.15",
     "@jupiter/shell": "workspace:*",

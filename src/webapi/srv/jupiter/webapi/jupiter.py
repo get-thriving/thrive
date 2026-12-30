@@ -71,6 +71,8 @@ from jupiter.core.config import JupiterPorts, build_global_properties
 from jupiter.core.infra.telemetry.sentry.jupiter_sentry_telemetry import (
     JupiterSentryTelemetry,
 )
+from jupiter.core.notifications.impl.apple_push import ApplePush
+from jupiter.core.notifications.impl.firebase_push import FirebasePush
 from jupiter.core.notifications.impl.noop_notification_sender import (
     NoOpNotificationSender,
 )
@@ -311,6 +313,24 @@ async def main() -> None:
 
     notification_sender: NotificationSender
     if global_properties.notifications_backend == JupiterNotificationsBackend.PUSH:
+        apple_push = (
+            ApplePush(
+                service_properties.notification_sender.apple_push_key,
+                service_properties.notification_sender.apple_bundle_id,
+                request_time_provider,
+                is_sandbox=service_properties.notification_sender.apple_is_sandbox,
+            )
+            if service_properties.notification_sender.apple_push_key is not None
+            else None
+        )
+        firebase_push = (
+            FirebasePush(
+                service_properties.notification_sender.firebase_account,
+                request_time_provider,
+            )
+            if service_properties.notification_sender.firebase_account is not None
+            else None
+        )
         notification_sender = PushNotificationSender(
             WebPush(
                 WebPushKey.from_base64url(
@@ -318,7 +338,9 @@ async def main() -> None:
                 ),
                 service_properties.notification_sender.web_push_contact,
                 request_time_provider,
-            )
+            ),
+            apple_push,
+            firebase_push,
         )
     else:
         notification_sender = NoOpNotificationSender()

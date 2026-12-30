@@ -2,6 +2,7 @@
 
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.notifications.device_notifications import DeviceNotifications
+from jupiter.core.notifications.push_channel import PushChannel
 from jupiter.core.notifications.testing.builders import turn_on
 from jupiter.core.notifications.testing.recording_notification_sender import (
     A_WEB_PUSH_PUBLIC_KEY,
@@ -31,4 +32,5 @@ async def test_the_settings_and_the_devices_of_the_user_come_back(world: World) 
     assert result.devices == [
         DeviceNotifications(device.ref_id, is_on=True, is_connected=True)
     ]
+    assert result.channels == list(PushChannel)
     assert result.web_push_public_key == A_WEB_PUSH_PUBLIC_KEY
