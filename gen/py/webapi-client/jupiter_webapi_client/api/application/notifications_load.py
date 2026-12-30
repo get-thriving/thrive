@@ -116,7 +116,7 @@ def sync_detailed(
     client: AuthenticatedClient,
     body: NotificationsLoadArgs | Unset = UNSET,
 ) -> Response[ErrorResponse | NotificationsLoadResult]:
-    """Use case for loading when the user gets their nudges, and on which devices.
+    """Use case for loading which nudges the user gets, when, and on which devices.
 
     Args:
         body (NotificationsLoadArgs | Unset): NotificationsLoad args.
@@ -145,7 +145,7 @@ def sync(
     client: AuthenticatedClient,
     body: NotificationsLoadArgs | Unset = UNSET,
 ) -> ErrorResponse | NotificationsLoadResult | None:
-    """Use case for loading when the user gets their nudges, and on which devices.
+    """Use case for loading which nudges the user gets, when, and on which devices.
 
     Args:
         body (NotificationsLoadArgs | Unset): NotificationsLoad args.
@@ -169,7 +169,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     body: NotificationsLoadArgs | Unset = UNSET,
 ) -> Response[ErrorResponse | NotificationsLoadResult]:
-    """Use case for loading when the user gets their nudges, and on which devices.
+    """Use case for loading which nudges the user gets, when, and on which devices.
 
     Args:
         body (NotificationsLoadArgs | Unset): NotificationsLoad args.
@@ -196,7 +196,7 @@ async def asyncio(
     client: AuthenticatedClient,
     body: NotificationsLoadArgs | Unset = UNSET,
 ) -> ErrorResponse | NotificationsLoadResult | None:
-    """Use case for loading when the user gets their nudges, and on which devices.
+    """Use case for loading which nudges the user gets, when, and on which devices.
 
     Args:
         body (NotificationsLoadArgs | Unset): NotificationsLoad args.

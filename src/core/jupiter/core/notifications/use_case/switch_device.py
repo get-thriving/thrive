@@ -1,4 +1,4 @@
-"""Use case for choosing which nudges a device gets."""
+"""Use case for switching the notifications of a device on or off."""
 
 from jupiter.core.app import AppCore
 from jupiter.core.backend_blend import JupiterNotificationsBackend
@@ -9,7 +9,6 @@ from jupiter.core.config import (
 from jupiter.core.notifications.device_notification_settings import (
     DeviceNotificationSettingsRepository,
 )
-from jupiter.core.notifications.notification_kind import NotificationKind
 from jupiter.core.users.sub.device.service.load_for_user import (
     LoadDeviceForUserService,
 )
@@ -22,24 +21,24 @@ from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
 
 
 @use_case_args
-class NotificationsChooseArgs(UseCaseArgsBase):
-    """NotificationsChoose args."""
+class NotificationsSwitchDeviceArgs(UseCaseArgsBase):
+    """NotificationsSwitchDevice args."""
 
     device_ref_id: EntityId
-    # All that the device gets from now on. None at all is fine.
-    kinds: list[NotificationKind]
+    is_on: bool
 
 
 @mutation_use_case(
     only_for_component=[AppCore.WEBUI],
     only_for_globally=[JupiterNotificationsBackend.PUSH],
 )
-class NotificationsChooseUseCase(
-    JupiterTransactionalLoggedInMutationUseCase[NotificationsChooseArgs, None]
+class NotificationsSwitchDeviceUseCase(
+    JupiterTransactionalLoggedInMutationUseCase[NotificationsSwitchDeviceArgs, None]
 ):
-    """Use case for choosing which nudges a device gets, which can be any of the user's.
+    """Use case for switching the notifications of any device of the user on or off.
 
-    Only the device itself can turn notifications on, as it has to say where to send them.
+    The first time they have to be turned on from the device itself, as it has to say
+    where to send them.
     """
 
     async def _perform_transactional_mutation(
@@ -47,7 +46,7 @@ class NotificationsChooseUseCase(
         uow: DomainUnitOfWork,
         progress_reporter: ProgressReporter,
         context: JupiterLoggedInMutationContext,
-        args: NotificationsChooseArgs,
+        args: NotificationsSwitchDeviceArgs,
     ) -> None:
         """Execute the command's action."""
         device = await LoadDeviceForUserService().do_it(
@@ -59,4 +58,4 @@ class NotificationsChooseUseCase(
             raise InputValidationError(
                 "Notifications have to be turned on from the device itself"
             )
-        await repository.save(settings.choose(context.domain_context, args.kinds))
+        await repository.save(settings.switch(context.domain_context, args.is_on))

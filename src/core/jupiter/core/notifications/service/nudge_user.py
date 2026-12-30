@@ -25,7 +25,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 class NudgeUserService:
-    """Nudge a user about something on the devices that want it, once a day.
+    """Nudge a user about something on their devices, once a day.
 
     What is decided is written down first, with the devices we are about to try, and
     only then sent. So if this dies halfway a nudge may be lost, but none is sent twice.
@@ -62,7 +62,7 @@ class NudgeUserService:
 
         sent = 0
         for device in devices:
-            assert device.push_address is not None, "The cron finds only connected ones"
+            assert device.push_address is not None, "The cron finds only ones with one"
             try:
                 answer = await self._send.do_it(
                     ctx, device.key, device.push_address, notification

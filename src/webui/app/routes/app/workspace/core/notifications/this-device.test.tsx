@@ -45,9 +45,12 @@ beforeEach(() => {
 });
 
 describe("whether to offer notifications", () => {
-  function theyAreSent(devices = [aNotifiedDevice({ device_ref_id: "2" })]) {
+  function theyAreSent(
+    devices = [aNotifiedDevice({ device_ref_id: "2" })],
+    settings = aNotificationSettings(),
+  ) {
     vi.mocked(loadNotifications).mockResolvedValue({
-      notification_settings: aNotificationSettings(),
+      notification_settings: settings,
       devices,
       web_push_public_key: "key",
     });
@@ -62,6 +65,26 @@ describe("whether to offer notifications", () => {
       canBeOffered: true,
     });
   });
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])(
+    "goes by whether they want any at all, as %s for one kind",
+    async (wants_streak_last_call, canBeOffered) => {
+      theyAreSent(
+        undefined,
+        aNotificationSettings({
+          wants_habits_of_the_day: false,
+          wants_streak_last_call,
+        }),
+      );
+
+      expect(await page.loader(loaderArgs(PATH))).toMatchObject({
+        canBeOffered,
+      });
+    },
+  );
 
   it("is no for one that had them before", async () => {
     theyAreSent([aNotifiedDevice({ is_connected: false })]);

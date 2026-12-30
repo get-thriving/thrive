@@ -17,11 +17,12 @@ from jupiter.core.notifications.testing.builders import (
     an_address,
     log_of,
     run_the_cron,
+    switch,
     turn_on,
 )
-from jupiter.core.notifications.use_case.choose import (
-    NotificationsChooseArgs,
-    NotificationsChooseUseCase,
+from jupiter.core.notifications.use_case.update import (
+    NotificationSettingsUpdateArgs,
+    NotificationSettingsUpdateUseCase,
 )
 from jupiter.core.testing.world import World
 from jupiter.core.users.root import User
@@ -33,6 +34,7 @@ from jupiter.core.users.use_case.change_feature_flags import (
 )
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.storage.repository import DomainUnitOfWork
+from jupiter.framework.update_action import UpdateAction
 
 _DAILY = RecurringTaskPeriod.DAILY
 
@@ -120,13 +122,20 @@ async def test_what_did_not_work_is_sent_on_the_next_run(world: World) -> None:
 async def test_who_wants_nothing_is_not_looked_at(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With no device, or none that wants it, nothing about their day is loaded."""
+    """With no device that is on, or no wish for it, their day is not loaded."""
     grace, _ = await world.sign_up(EmailAddress("grace@example.com"))
     await register(world, as_user=grace)
-    device = await turn_on(world)
+    bob, _ = await world.sign_up(EmailAddress("bob@example.com"))
+    await switch(world, await turn_on(world, as_user=bob), is_on=False, as_user=bob)
+    await turn_on(world, "two")
     await world.execute(
-        NotificationsChooseUseCase,
-        NotificationsChooseArgs(device.ref_id, [NotificationKind.STREAK_LAST_CALL]),
+        NotificationSettingsUpdateUseCase,
+        NotificationSettingsUpdateArgs(
+            wants_habits_of_the_day=UpdateAction.change_to(False),
+            wants_streak_last_call=UpdateAction.do_nothing(),
+            habits_of_the_day_time=UpdateAction.do_nothing(),
+            streak_last_call_time=UpdateAction.do_nothing(),
+        ),
     )
 
     async def fail(*args: object, **kwargs: object) -> None:
@@ -138,6 +147,7 @@ async def test_who_wants_nothing_is_not_looked_at(
 
     assert await log_of(world) == []
     assert await log_of(world, grace) == []
+    assert await log_of(world, bob) == []
 
 
 async def test_one_that_fails_does_not_keep_the_others_waiting(

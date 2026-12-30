@@ -46,7 +46,7 @@ class NotificationsLoadUseCase(
         NotificationsLoadArgs, NotificationsLoadResult
     ]
 ):
-    """Use case for loading when the user gets their nudges, and on which devices."""
+    """Use case for loading which nudges the user gets, when, and on which devices."""
 
     async def _perform_transactional_read(
         self,
@@ -66,7 +66,7 @@ class NotificationsLoadUseCase(
             devices=[
                 DeviceNotifications(
                     device_ref_id=device.key,
-                    kinds=device.kinds,
+                    is_on=device.is_on,
                     is_connected=device.push_address is not None,
                 )
                 for device in devices

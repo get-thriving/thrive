@@ -33,18 +33,16 @@ async def test_it_goes_to_the_address(world: World) -> None:
 
 
 async def test_the_address_of_a_device_that_is_gone_is_forgotten(world: World) -> None:
-    """What the user chose for it is not."""
+    """It stays on, for when it is back."""
     device = await turn_on(world)
-    before = await settings_of(world, device)
     world.notification_sender.answers = [PushAnswer.DEVICE_GONE]
 
     assert await _send(world, device) == PushAnswer.DEVICE_GONE
 
     after = await settings_of(world, device)
-    assert before is not None
     assert after is not None
     assert after.push_address is None
-    assert after.kinds == before.kinds
+    assert after.is_on
 
 
 async def test_an_address_the_device_got_since_is_kept(world: World) -> None:

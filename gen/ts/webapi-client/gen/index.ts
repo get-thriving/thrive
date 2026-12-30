@@ -766,7 +766,6 @@ export { NotificationDeliveryStatus } from './models/NotificationDeliveryStatus'
 export { NotificationKind } from './models/NotificationKind';
 export type { NotificationLogEntry } from './models/NotificationLogEntry';
 export { NotificationOutcome } from './models/NotificationOutcome';
-export type { NotificationsChooseArgs } from './models/NotificationsChooseArgs';
 export type { NotificationsDisconnectArgs } from './models/NotificationsDisconnectArgs';
 export type { NotificationsDoAllArgs } from './models/NotificationsDoAllArgs';
 export type { NotificationSettings } from './models/NotificationSettings';
@@ -776,6 +775,7 @@ export type { NotificationsLoadResult } from './models/NotificationsLoadResult';
 export type { NotificationsReconnectArgs } from './models/NotificationsReconnectArgs';
 export type { NotificationsSendTestArgs } from './models/NotificationsSendTestArgs';
 export type { NotificationsSendTestResult } from './models/NotificationsSendTestResult';
+export type { NotificationsSwitchDeviceArgs } from './models/NotificationsSwitchDeviceArgs';
 export type { NotificationsTurnOnArgs } from './models/NotificationsTurnOnArgs';
 export type { NukeAllArgs } from './models/NukeAllArgs';
 export { NumberedListBlock } from './models/NumberedListBlock';

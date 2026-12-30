@@ -114,8 +114,6 @@ def sync_detailed(
 ) -> Response[Any | ErrorResponse]:
     """Use case for turning notifications on for the device the user is on.
 
-    The device gets every kind the first time, and what was chosen for it after that.
-
     Args:
         body (NotificationsTurnOnArgs | Unset): NotificationsTurnOn args.
 
@@ -145,8 +143,6 @@ def sync(
 ) -> Any | ErrorResponse | None:
     """Use case for turning notifications on for the device the user is on.
 
-    The device gets every kind the first time, and what was chosen for it after that.
-
     Args:
         body (NotificationsTurnOnArgs | Unset): NotificationsTurnOn args.
 
@@ -170,8 +166,6 @@ async def asyncio_detailed(
     body: NotificationsTurnOnArgs | Unset = UNSET,
 ) -> Response[Any | ErrorResponse]:
     """Use case for turning notifications on for the device the user is on.
-
-    The device gets every kind the first time, and what was chosen for it after that.
 
     Args:
         body (NotificationsTurnOnArgs | Unset): NotificationsTurnOn args.
@@ -199,8 +193,6 @@ async def asyncio(
     body: NotificationsTurnOnArgs | Unset = UNSET,
 ) -> Any | ErrorResponse | None:
     """Use case for turning notifications on for the device the user is on.
-
-    The device gets every kind the first time, and what was chosen for it after that.
 
     Args:
         body (NotificationsTurnOnArgs | Unset): NotificationsTurnOn args.

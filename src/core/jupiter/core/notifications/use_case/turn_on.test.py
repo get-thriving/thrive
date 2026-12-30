@@ -2,15 +2,11 @@
 
 import pytest
 from jupiter.core.common.email_address import EmailAddress
-from jupiter.core.notifications.notification_kind import NotificationKind
 from jupiter.core.notifications.testing.builders import (
     an_address,
     settings_of,
+    switch,
     turn_on,
-)
-from jupiter.core.notifications.use_case.choose import (
-    NotificationsChooseArgs,
-    NotificationsChooseUseCase,
 )
 from jupiter.core.notifications.use_case.turn_on import (
     NotificationsTurnOnArgs,
@@ -21,30 +17,27 @@ from jupiter.core.users.sub.device.testing.builders import A_BROWSER
 from jupiter.framework.errors import InputValidationError
 
 
-async def test_the_device_gets_every_kind(world: World) -> None:
+async def test_the_device_is_on(world: World) -> None:
     """At the address it came with."""
     device = await turn_on(world)
 
     settings = await settings_of(world, device)
     assert settings is not None
     assert settings.user_ref_id == world.user_ref_id
-    assert settings.kinds == list(NotificationKind)
+    assert settings.is_on
     assert settings.push_address == an_address()
 
 
-async def test_turning_on_again_keeps_what_was_chosen(world: World) -> None:
+async def test_a_device_that_was_switched_off_is_on_again(world: World) -> None:
     """At the new address."""
     device = await turn_on(world)
-    streak = NotificationKind.STREAK_LAST_CALL
-    await world.execute(
-        NotificationsChooseUseCase, NotificationsChooseArgs(device.ref_id, [streak])
-    )
+    await switch(world, device, is_on=False)
 
     await turn_on(world, "two")
 
     settings = await settings_of(world, device)
     assert settings is not None
-    assert settings.kinds == [streak]
+    assert settings.is_on
     assert settings.push_address == an_address("two")
 
 

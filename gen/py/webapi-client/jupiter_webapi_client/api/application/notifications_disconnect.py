@@ -114,7 +114,7 @@ def sync_detailed(
 ) -> Response[Any | ErrorResponse]:
     """Use case for no longer sending anything to the device the user is on.
 
-    For when they log out. What they chose for the device is kept, for when they are back.
+    For when they log out. It stays on, for when they are back.
 
     Args:
         body (NotificationsDisconnectArgs | Unset): NotificationsDisconnect args.
@@ -145,7 +145,7 @@ def sync(
 ) -> Any | ErrorResponse | None:
     """Use case for no longer sending anything to the device the user is on.
 
-    For when they log out. What they chose for the device is kept, for when they are back.
+    For when they log out. It stays on, for when they are back.
 
     Args:
         body (NotificationsDisconnectArgs | Unset): NotificationsDisconnect args.
@@ -171,7 +171,7 @@ async def asyncio_detailed(
 ) -> Response[Any | ErrorResponse]:
     """Use case for no longer sending anything to the device the user is on.
 
-    For when they log out. What they chose for the device is kept, for when they are back.
+    For when they log out. It stays on, for when they are back.
 
     Args:
         body (NotificationsDisconnectArgs | Unset): NotificationsDisconnect args.
@@ -200,7 +200,7 @@ async def asyncio(
 ) -> Any | ErrorResponse | None:
     """Use case for no longer sending anything to the device the user is on.
 
-    For when they log out. What they chose for the device is kept, for when they are back.
+    For when they log out. It stays on, for when they are back.
 
     Args:
         body (NotificationsDisconnectArgs | Unset): NotificationsDisconnect args.

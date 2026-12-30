@@ -78,7 +78,7 @@ async def device_settings_are_kept_by_device(world: World) -> None:
     async with world.uow() as uow:
         repository = uow.get(DeviceNotificationSettingsRepository)
         assert await repository.load_by_key_optional(device.ref_id) == settings
-        changed = settings.choose(ctx, [_STREAK]).disconnect(ctx)
+        changed = settings.switch(ctx, is_on=False).disconnect(ctx)
         await repository.save(changed)
         assert await repository.find_all(device.ref_id) == [changed]
         assert await repository.find_all([device.ref_id, _NOBODY]) == [changed]
@@ -100,7 +100,7 @@ async def a_device_has_one_set_of_settings(world: World) -> None:
 
 
 async def device_settings_are_found(world: World) -> None:
-    """By user, by address, and all that can be sent something."""
+    """By user, by address, and all there is to send to."""
     grace, _ = await world.sign_up(EmailAddress("grace@example.com"))
     ctx = world.domain_context()
     mine = await register(world)
@@ -124,9 +124,12 @@ async def device_settings_are_found(world: World) -> None:
 
         assert await repository.find_all_for_user(world.user_ref_id) == [one, off]
         assert await repository.find_all_for_user(grace) == [hers]
-        assert await repository.find_all_connected() == [one, hers]
+        assert await repository.find_all_to_send_to() == [one, hers]
         assert await repository.find_all_at(an_address("one")) == [one, hers]
         assert await repository.find_all_at(an_address("two")) == []
+
+        await repository.save(one.switch(ctx, is_on=False))
+        assert await repository.find_all_to_send_to() == [hers]
 
 
 async def log_entries_are_kept_by_user_kind_and_day(world: World) -> None:

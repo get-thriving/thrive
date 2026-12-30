@@ -6,19 +6,19 @@ import httpx2
 from ... import errors
 from ...client import AuthenticatedClient, Client
 from ...models.error_response import ErrorResponse
-from ...models.notifications_choose_args import NotificationsChooseArgs
+from ...models.notifications_switch_device_args import NotificationsSwitchDeviceArgs
 from ...types import UNSET, Response, Unset
 
 
 def _get_kwargs(
     *,
-    body: NotificationsChooseArgs | Unset = UNSET,
+    body: NotificationsSwitchDeviceArgs | Unset = UNSET,
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
 
     _kwargs: dict[str, Any] = {
         "method": "post",
-        "url": "/notifications-choose",
+        "url": "/notifications-switch-device",
     }
 
     if not isinstance(body, Unset):
@@ -110,14 +110,15 @@ def _build_response(
 def sync_detailed(
     *,
     client: AuthenticatedClient,
-    body: NotificationsChooseArgs | Unset = UNSET,
+    body: NotificationsSwitchDeviceArgs | Unset = UNSET,
 ) -> Response[Any | ErrorResponse]:
-    """Use case for choosing which nudges a device gets, which can be any of the user's.
+    """Use case for switching the notifications of any device of the user on or off.
 
-    Only the device itself can turn notifications on, as it has to say where to send them.
+    The first time they have to be turned on from the device itself, as it has to say
+    where to send them.
 
     Args:
-        body (NotificationsChooseArgs | Unset): NotificationsChoose args.
+        body (NotificationsSwitchDeviceArgs | Unset): NotificationsSwitchDevice args.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -141,14 +142,15 @@ def sync_detailed(
 def sync(
     *,
     client: AuthenticatedClient,
-    body: NotificationsChooseArgs | Unset = UNSET,
+    body: NotificationsSwitchDeviceArgs | Unset = UNSET,
 ) -> Any | ErrorResponse | None:
-    """Use case for choosing which nudges a device gets, which can be any of the user's.
+    """Use case for switching the notifications of any device of the user on or off.
 
-    Only the device itself can turn notifications on, as it has to say where to send them.
+    The first time they have to be turned on from the device itself, as it has to say
+    where to send them.
 
     Args:
-        body (NotificationsChooseArgs | Unset): NotificationsChoose args.
+        body (NotificationsSwitchDeviceArgs | Unset): NotificationsSwitchDevice args.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -167,14 +169,15 @@ def sync(
 async def asyncio_detailed(
     *,
     client: AuthenticatedClient,
-    body: NotificationsChooseArgs | Unset = UNSET,
+    body: NotificationsSwitchDeviceArgs | Unset = UNSET,
 ) -> Response[Any | ErrorResponse]:
-    """Use case for choosing which nudges a device gets, which can be any of the user's.
+    """Use case for switching the notifications of any device of the user on or off.
 
-    Only the device itself can turn notifications on, as it has to say where to send them.
+    The first time they have to be turned on from the device itself, as it has to say
+    where to send them.
 
     Args:
-        body (NotificationsChooseArgs | Unset): NotificationsChoose args.
+        body (NotificationsSwitchDeviceArgs | Unset): NotificationsSwitchDevice args.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -196,14 +199,15 @@ async def asyncio_detailed(
 async def asyncio(
     *,
     client: AuthenticatedClient,
-    body: NotificationsChooseArgs | Unset = UNSET,
+    body: NotificationsSwitchDeviceArgs | Unset = UNSET,
 ) -> Any | ErrorResponse | None:
-    """Use case for choosing which nudges a device gets, which can be any of the user's.
+    """Use case for switching the notifications of any device of the user on or off.
 
-    Only the device itself can turn notifications on, as it has to say where to send them.
+    The first time they have to be turned on from the device itself, as it has to say
+    where to send them.
 
     Args:
-        body (NotificationsChooseArgs | Unset): NotificationsChoose args.
+        body (NotificationsSwitchDeviceArgs | Unset): NotificationsSwitchDevice args.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

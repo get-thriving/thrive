@@ -80,14 +80,14 @@ class NotificationsDoAllUseCase(
     async def _find_due(
         self, right_now: Timestamp
     ) -> list[tuple[User, NotificationKind, list[DeviceNotificationSettings]]]:
-        """The users whose time for a kind of nudge it is, and the devices that want it."""
+        """The users whose time for a kind of nudge it is, and the devices to send it to."""
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
             devices_by_user: dict[EntityId, list[DeviceNotificationSettings]] = (
                 defaultdict(list)
             )
             for device in await uow.get(
                 DeviceNotificationSettingsRepository
-            ).find_all_connected():
+            ).find_all_to_send_to():
                 devices_by_user[device.user_ref_id].append(device)
             user_ref_ids = list(devices_by_user)
             users = await uow.get_for(User).find_all(
@@ -105,7 +105,6 @@ class NotificationsDoAllUseCase(
             settings = settings_by_user[user.ref_id]
             local_time = user.local_time(right_now)
             for kind in NotificationKind:
-                devices = [d for d in devices_by_user[user.ref_id] if d.wants(kind)]
-                if len(devices) > 0 and settings.is_time_for(kind, local_time):
-                    due.append((user, kind, devices))
+                if settings.wants(kind) and settings.is_time_for(kind, local_time):
+                    due.append((user, kind, devices_by_user[user.ref_id]))
         return due

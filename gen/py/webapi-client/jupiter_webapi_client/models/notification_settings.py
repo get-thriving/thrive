@@ -13,9 +13,10 @@ T = TypeVar("T", bound="NotificationSettings")
 
 @_attrs_define
 class NotificationSettings:
-    """When a user gets their nudges, on the clock of where they live.
+    """Which nudges a user gets, and when on the clock of where they live.
 
-    Which device gets what is for each device to say (`DeviceNotificationSettings`).
+    It is the same for all of their devices. Whether a device gets any at all is for
+    each device to say (`DeviceNotificationSettings`).
 
         Attributes:
             ref_id (str): A generic entity id.
@@ -24,6 +25,8 @@ class NotificationSettings:
             created_time (str): A timestamp in the application.
             last_modified_time (str): A timestamp in the application.
             user_ref_id (str):
+            wants_habits_of_the_day (bool):
+            wants_streak_last_call (bool):
             habits_of_the_day_time (str): The time in hh:mm format.
             streak_last_call_time (str): The time in hh:mm format.
             archival_reason (None | str | Unset):
@@ -36,6 +39,8 @@ class NotificationSettings:
     created_time: str
     last_modified_time: str
     user_ref_id: str
+    wants_habits_of_the_day: bool
+    wants_streak_last_call: bool
     habits_of_the_day_time: str
     streak_last_call_time: str
     archival_reason: None | str | Unset = UNSET
@@ -54,6 +59,10 @@ class NotificationSettings:
         last_modified_time = self.last_modified_time
 
         user_ref_id = self.user_ref_id
+
+        wants_habits_of_the_day = self.wants_habits_of_the_day
+
+        wants_streak_last_call = self.wants_streak_last_call
 
         habits_of_the_day_time = self.habits_of_the_day_time
 
@@ -81,6 +90,8 @@ class NotificationSettings:
                 "created_time": created_time,
                 "last_modified_time": last_modified_time,
                 "user_ref_id": user_ref_id,
+                "wants_habits_of_the_day": wants_habits_of_the_day,
+                "wants_streak_last_call": wants_streak_last_call,
                 "habits_of_the_day_time": habits_of_the_day_time,
                 "streak_last_call_time": streak_last_call_time,
             }
@@ -106,6 +117,10 @@ class NotificationSettings:
         last_modified_time = d.pop("last_modified_time")
 
         user_ref_id = d.pop("user_ref_id")
+
+        wants_habits_of_the_day = d.pop("wants_habits_of_the_day")
+
+        wants_streak_last_call = d.pop("wants_streak_last_call")
 
         habits_of_the_day_time = d.pop("habits_of_the_day_time")
 
@@ -136,6 +151,8 @@ class NotificationSettings:
             created_time=created_time,
             last_modified_time=last_modified_time,
             user_ref_id=user_ref_id,
+            wants_habits_of_the_day=wants_habits_of_the_day,
+            wants_streak_last_call=wants_streak_last_call,
             habits_of_the_day_time=habits_of_the_day_time,
             streak_last_call_time=streak_last_call_time,
             archival_reason=archival_reason,

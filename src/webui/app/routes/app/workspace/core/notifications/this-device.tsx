@@ -38,11 +38,15 @@ export async function loader({ request }: LoaderFunctionArgs) {
       currentDeviceId(request),
     ]);
     const device = devices.find((it) => it.device_id === deviceId);
+    const settings = notifications?.notification_settings;
 
     return {
       publicKey: notifications?.web_push_public_key ?? null,
       canBeOffered:
         device !== undefined &&
+        // Someone who wants none on any device wants none here.
+        (settings?.wants_habits_of_the_day ||
+          settings?.wants_streak_last_call) === true &&
         // One they turned on before is theirs to turn on again.
         notifications?.devices.every(
           (it) => it.device_ref_id !== device.ref_id,

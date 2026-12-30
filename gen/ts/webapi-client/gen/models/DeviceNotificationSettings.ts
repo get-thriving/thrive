@@ -3,13 +3,13 @@
 /* tslint:disable */
 /* eslint-disable */
 import type { EntityId } from './EntityId';
-import type { NotificationKind } from './NotificationKind';
 import type { PushAddress } from './PushAddress';
 import type { Timestamp } from './Timestamp';
 /**
- * Which nudges a device gets, and where they are sent to.
+ * Whether a device gets nudges, and where they are sent to.
  *
- * A device has none until its user turns notifications on there.
+ * A device has none until its user turns notifications on there. Which kinds there
+ * are to get is the same for all the devices of a user (`NotificationSettings`).
  *
  */
 export type DeviceNotificationSettings = {
@@ -17,7 +17,7 @@ export type DeviceNotificationSettings = {
     last_modified_time: Timestamp;
     device_ref_id: string;
     user_ref_id: EntityId;
-    kinds: Array<NotificationKind>;
+    is_on: boolean;
     push_address?: (PushAddress | null);
 };
 

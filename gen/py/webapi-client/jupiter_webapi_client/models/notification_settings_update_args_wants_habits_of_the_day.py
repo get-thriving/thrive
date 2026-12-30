@@ -6,62 +6,54 @@ from typing import Any, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..models.notification_kind import NotificationKind
+from ..types import UNSET, Unset
 
-T = TypeVar("T", bound="NotificationsChooseArgs")
+T = TypeVar("T", bound="NotificationSettingsUpdateArgsWantsHabitsOfTheDay")
 
 
 @_attrs_define
-class NotificationsChooseArgs:
-    """NotificationsChoose args.
-
+class NotificationSettingsUpdateArgsWantsHabitsOfTheDay:
+    """
     Attributes:
-        device_ref_id (str): A generic entity id.
-        kinds (list[NotificationKind]):
+        should_change (bool):
+        value (bool | Unset):
     """
 
-    device_ref_id: str
-    kinds: list[NotificationKind]
+    should_change: bool
+    value: bool | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        device_ref_id = self.device_ref_id
+        should_change = self.should_change
 
-        kinds = []
-        for kinds_item_data in self.kinds:
-            kinds_item = kinds_item_data.value
-            kinds.append(kinds_item)
+        value = self.value
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
             {
-                "device_ref_id": device_ref_id,
-                "kinds": kinds,
+                "should_change": should_change,
             }
         )
+        if value is not UNSET:
+            field_dict["value"] = value
 
         return field_dict
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
         d = dict(src_dict)
-        device_ref_id = d.pop("device_ref_id")
+        should_change = d.pop("should_change")
 
-        kinds = []
-        _kinds = d.pop("kinds")
-        for kinds_item_data in _kinds:
-            kinds_item = NotificationKind(kinds_item_data)
+        value = d.pop("value", UNSET)
 
-            kinds.append(kinds_item)
-
-        notifications_choose_args = cls(
-            device_ref_id=device_ref_id,
-            kinds=kinds,
+        notification_settings_update_args_wants_habits_of_the_day = cls(
+            should_change=should_change,
+            value=value,
         )
 
-        notifications_choose_args.additional_properties = d
-        return notifications_choose_args
+        notification_settings_update_args_wants_habits_of_the_day.additional_properties = d
+        return notification_settings_update_args_wants_habits_of_the_day
 
     @property
     def additional_keys(self) -> list[str]:

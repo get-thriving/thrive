@@ -6,7 +6,6 @@ from typing import Any, TypeVar, cast
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..models.notification_kind import NotificationKind
 from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="DeviceNotificationSettings")
@@ -14,16 +13,17 @@ T = TypeVar("T", bound="DeviceNotificationSettings")
 
 @_attrs_define
 class DeviceNotificationSettings:
-    """Which nudges a device gets, and where they are sent to.
+    """Whether a device gets nudges, and where they are sent to.
 
-    A device has none until its user turns notifications on there.
+    A device has none until its user turns notifications on there. Which kinds there
+    are to get is the same for all the devices of a user (`NotificationSettings`).
 
         Attributes:
             created_time (str): A timestamp in the application.
             last_modified_time (str): A timestamp in the application.
             device_ref_id (str):
             user_ref_id (str): A generic entity id.
-            kinds (list[NotificationKind]):
+            is_on (bool):
             push_address (None | str | Unset):
     """
 
@@ -31,7 +31,7 @@ class DeviceNotificationSettings:
     last_modified_time: str
     device_ref_id: str
     user_ref_id: str
-    kinds: list[NotificationKind]
+    is_on: bool
     push_address: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -44,10 +44,7 @@ class DeviceNotificationSettings:
 
         user_ref_id = self.user_ref_id
 
-        kinds = []
-        for kinds_item_data in self.kinds:
-            kinds_item = kinds_item_data.value
-            kinds.append(kinds_item)
+        is_on = self.is_on
 
         push_address: None | str | Unset
         if isinstance(self.push_address, Unset):
@@ -63,7 +60,7 @@ class DeviceNotificationSettings:
                 "last_modified_time": last_modified_time,
                 "device_ref_id": device_ref_id,
                 "user_ref_id": user_ref_id,
-                "kinds": kinds,
+                "is_on": is_on,
             }
         )
         if push_address is not UNSET:
@@ -82,12 +79,7 @@ class DeviceNotificationSettings:
 
         user_ref_id = d.pop("user_ref_id")
 
-        kinds = []
-        _kinds = d.pop("kinds")
-        for kinds_item_data in _kinds:
-            kinds_item = NotificationKind(kinds_item_data)
-
-            kinds.append(kinds_item)
+        is_on = d.pop("is_on")
 
         def _parse_push_address(data: object) -> None | str | Unset:
             if data is None:
@@ -103,7 +95,7 @@ class DeviceNotificationSettings:
             last_modified_time=last_modified_time,
             device_ref_id=device_ref_id,
             user_ref_id=user_ref_id,
-            kinds=kinds,
+            is_on=is_on,
             push_address=push_address,
         )
 

@@ -2,7 +2,6 @@
 
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.notifications.device_notifications import DeviceNotifications
-from jupiter.core.notifications.notification_kind import NotificationKind
 from jupiter.core.notifications.testing.builders import turn_on
 from jupiter.core.notifications.testing.recording_notification_sender import (
     A_WEB_PUSH_PUBLIC_KEY,
@@ -19,7 +18,7 @@ from jupiter.core.users.sub.device.testing.builders import (
 )
 
 
-async def test_the_times_and_the_devices_of_the_user_come_back(world: World) -> None:
+async def test_the_settings_and_the_devices_of_the_user_come_back(world: World) -> None:
     """Of the devices they were ever turned on for, and nobody else's."""
     grace, _ = await world.sign_up(EmailAddress("grace@example.com"))
     await turn_on(world, "two", as_user=grace)
@@ -30,6 +29,6 @@ async def test_the_times_and_the_devices_of_the_user_come_back(world: World) -> 
 
     assert result.notification_settings.user.ref_id == world.user_ref_id
     assert result.devices == [
-        DeviceNotifications(device.ref_id, list(NotificationKind), is_connected=True)
+        DeviceNotifications(device.ref_id, is_on=True, is_connected=True)
     ]
     assert result.web_push_public_key == A_WEB_PUSH_PUBLIC_KEY

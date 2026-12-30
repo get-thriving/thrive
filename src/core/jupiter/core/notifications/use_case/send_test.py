@@ -71,7 +71,7 @@ class NotificationsSendTestUseCase(
             settings = await uow.get(
                 DeviceNotificationSettingsRepository
             ).load_by_key_optional(device.ref_id)
-        if settings is None or settings.push_address is None:
+        if settings is None or not settings.is_on or settings.push_address is None:
             raise InputValidationError("Notifications are off on this device")
 
         ctx = context.domain_context

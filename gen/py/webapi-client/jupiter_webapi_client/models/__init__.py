@@ -911,7 +911,8 @@ from .notification_settings import NotificationSettings
 from .notification_settings_update_args import NotificationSettingsUpdateArgs
 from .notification_settings_update_args_habits_of_the_day_time import NotificationSettingsUpdateArgsHabitsOfTheDayTime
 from .notification_settings_update_args_streak_last_call_time import NotificationSettingsUpdateArgsStreakLastCallTime
-from .notifications_choose_args import NotificationsChooseArgs
+from .notification_settings_update_args_wants_habits_of_the_day import NotificationSettingsUpdateArgsWantsHabitsOfTheDay
+from .notification_settings_update_args_wants_streak_last_call import NotificationSettingsUpdateArgsWantsStreakLastCall
 from .notifications_disconnect_args import NotificationsDisconnectArgs
 from .notifications_do_all_args import NotificationsDoAllArgs
 from .notifications_load_args import NotificationsLoadArgs
@@ -919,6 +920,7 @@ from .notifications_load_result import NotificationsLoadResult
 from .notifications_reconnect_args import NotificationsReconnectArgs
 from .notifications_send_test_args import NotificationsSendTestArgs
 from .notifications_send_test_result import NotificationsSendTestResult
+from .notifications_switch_device_args import NotificationsSwitchDeviceArgs
 from .notifications_turn_on_args import NotificationsTurnOnArgs
 from .nuke_all_args import NukeAllArgs
 from .numbered_list_block import NumberedListBlock
@@ -2455,18 +2457,20 @@ __all__ = (
     "NotificationKind",
     "NotificationLogEntry",
     "NotificationOutcome",
-    "NotificationsChooseArgs",
     "NotificationsDisconnectArgs",
     "NotificationsDoAllArgs",
     "NotificationSettings",
     "NotificationSettingsUpdateArgs",
     "NotificationSettingsUpdateArgsHabitsOfTheDayTime",
     "NotificationSettingsUpdateArgsStreakLastCallTime",
+    "NotificationSettingsUpdateArgsWantsHabitsOfTheDay",
+    "NotificationSettingsUpdateArgsWantsStreakLastCall",
     "NotificationsLoadArgs",
     "NotificationsLoadResult",
     "NotificationsReconnectArgs",
     "NotificationsSendTestArgs",
     "NotificationsSendTestResult",
+    "NotificationsSwitchDeviceArgs",
     "NotificationsTurnOnArgs",
     "NukeAllArgs",
     "NumberedListBlock",

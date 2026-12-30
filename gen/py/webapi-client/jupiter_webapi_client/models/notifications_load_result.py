@@ -21,9 +21,11 @@ class NotificationsLoadResult:
     """NotificationsLoad result.
 
     Attributes:
-        notification_settings (NotificationSettings): When a user gets their nudges, on the clock of where they live.
+        notification_settings (NotificationSettings): Which nudges a user gets, and when on the clock of where they
+            live.
 
-            Which device gets what is for each device to say (`DeviceNotificationSettings`).
+            It is the same for all of their devices. Whether a device gets any at all is for
+            each device to say (`DeviceNotificationSettings`).
         devices (list[DeviceNotifications]):
         web_push_public_key (None | str | Unset):
     """

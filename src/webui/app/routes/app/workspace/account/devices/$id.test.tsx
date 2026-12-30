@@ -1,4 +1,4 @@
-import { NotificationKind, PushAnswer } from "@jupiter/webapi-client";
+import { PushAnswer } from "@jupiter/webapi-client";
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -89,18 +89,22 @@ describe("the device page's data", () => {
   });
 
   it.each([
-    ["", []],
-    ["streak-last-call", [NotificationKind.STREAK_LAST_CALL]],
-  ])("takes the notifications '%s'", async (kinds, chosen) => {
-    apiClient.application.notificationsChoose.mockResolvedValue(null as never);
-
-    const result = await page.action(
-      actionArgs(PATH, { intent: "row", row: "notifications", kinds }, PARAMS),
+    ["true", true],
+    ["false", false],
+  ])("takes the notifications being on: %s", async (isOn, is_on) => {
+    apiClient.application.notificationsSwitchDevice.mockResolvedValue(
+      null as never,
     );
 
-    expect(apiClient.application.notificationsChoose).toHaveBeenCalledWith({
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", row: "notifications", isOn }, PARAMS),
+    );
+
+    expect(
+      apiClient.application.notificationsSwitchDevice,
+    ).toHaveBeenCalledWith({
       device_ref_id: "1",
-      kinds: chosen,
+      is_on,
     });
     expect(result).toEqual({ theType: "no-error-no-data" });
   });
@@ -162,7 +166,9 @@ describe("the device page", () => {
     showDevice({ publicKey: "key", ofDevice: aNotifiedDevice() });
 
     expect(
-      await screen.findByRole("switch", { name: "Habits of the day" }),
+      await screen.findByRole("switch", {
+        name: "Notifications on this device",
+      }),
     ).toBeChecked();
   });
 

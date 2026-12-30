@@ -1,6 +1,5 @@
 """Tests for no longer sending anything to a device."""
 
-from jupiter.core.notifications.notification_kind import NotificationKind
 from jupiter.core.notifications.testing.builders import settings_of, turn_on
 from jupiter.core.notifications.use_case.disconnect import (
     NotificationsDisconnectArgs,
@@ -16,7 +15,7 @@ async def _disconnect(world: World) -> None:
     )
 
 
-async def test_the_address_goes_and_the_choices_stay(world: World) -> None:
+async def test_the_address_goes_and_it_stays_on(world: World) -> None:
     """For when the user is back."""
     device = await turn_on(world)
 
@@ -25,7 +24,7 @@ async def test_the_address_goes_and_the_choices_stay(world: World) -> None:
     settings = await settings_of(world, device)
     assert settings is not None
     assert settings.push_address is None
-    assert settings.kinds == list(NotificationKind)
+    assert settings.is_on
 
 
 async def test_a_device_without_any_is_left_as_it_is(world: World) -> None:

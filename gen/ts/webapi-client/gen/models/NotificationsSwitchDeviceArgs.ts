@@ -3,12 +3,11 @@
 /* tslint:disable */
 /* eslint-disable */
 import type { EntityId } from './EntityId';
-import type { NotificationKind } from './NotificationKind';
 /**
- * NotificationsChoose args.
+ * NotificationsSwitchDevice args.
  */
-export type NotificationsChooseArgs = {
+export type NotificationsSwitchDeviceArgs = {
     device_ref_id: EntityId;
-    kinds: Array<NotificationKind>;
+    is_on: boolean;
 };
 

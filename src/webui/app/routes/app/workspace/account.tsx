@@ -68,8 +68,9 @@ import { StrataSection } from "@jupiter/core/infra/component/strata-section";
 import { UserAuthMethodTag } from "@jupiter/core/auth/component/user-auth-method-tag";
 import { authMethodName } from "@jupiter/core/auth/auth-method";
 import { AvatarPicker } from "@jupiter/core/users/components/avatar-picker";
-import { NotificationTimes } from "@jupiter/core/notifications/components/notification-times";
+import { NotificationChoices } from "@jupiter/core/notifications/components/notification-choices";
 import { TurnOnNotifications } from "@jupiter/core/notifications/components/turn-on-notifications";
+import { isNotified } from "@jupiter/core/notifications/is-notified";
 import { loadNotifications } from "@jupiter/core/notifications/load-notifications.server";
 import { DeviceList } from "@jupiter/core/users/sub/device/components/device-list";
 import { currentDeviceId } from "@jupiter/core/users/sub/device/register-device.server";
@@ -97,7 +98,11 @@ const RowFormSchema = z.discriminatedUnion("row", [
     row: z.literal("expanded-rail"),
     useExpandedRail: z.enum(["true", "false"]),
   }),
-  // When a kind of nudge comes (ADR 0032).
+  // Whether they get a kind of nudge, and when (ADR 0032).
+  z.object({
+    row: z.enum(["habits-of-the-day", "streak-last-call"]),
+    isOn: z.enum(["true", "false"]),
+  }),
   z.object({ row: z.literal("habits-of-the-day-time"), time: z.string() }),
   z.object({ row: z.literal("streak-last-call-time"), time: z.string() }),
 ]);
@@ -171,8 +176,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     notifications: notifications && {
       settings: notifications.notification_settings,
       publicKey: notifications.web_push_public_key,
-      connectedDeviceRefIds: notifications.devices
-        .filter((device) => device.is_connected)
+      notifiedDeviceRefIds: notifications.devices
+        .filter(isNotified)
         .map((device) => device.device_ref_id),
     },
   };
@@ -222,9 +227,27 @@ export async function action({ request }: ActionFunctionArgs) {
           });
           return redirect(`/app/workspace/account?invalidateTopLevel=true`);
 
+        case "habits-of-the-day":
+        case "streak-last-call":
+          await apiClient.application.notificationSettingsUpdate({
+            wants_habits_of_the_day:
+              row.row === "habits-of-the-day"
+                ? { should_change: true, value: row.isOn === "true" }
+                : { should_change: false },
+            wants_streak_last_call:
+              row.row === "streak-last-call"
+                ? { should_change: true, value: row.isOn === "true" }
+                : { should_change: false },
+            habits_of_the_day_time: { should_change: false },
+            streak_last_call_time: { should_change: false },
+          });
+          return noErrorNoData();
+
         case "habits-of-the-day-time":
         case "streak-last-call-time":
           await apiClient.application.notificationSettingsUpdate({
+            wants_habits_of_the_day: { should_change: false },
+            wants_streak_last_call: { should_change: false },
             habits_of_the_day_time:
               row.row === "habits-of-the-day-time"
                 ? { should_change: true, value: row.time }
@@ -397,7 +420,7 @@ export default function Account() {
   );
   const canTurnOnHere =
     currentDevice !== undefined &&
-    !loaderData.notifications?.connectedDeviceRefIds.includes(
+    !loaderData.notifications?.notifiedDeviceRefIds.includes(
       currentDevice.ref_id,
     );
   const timezone = useInlineRow({
@@ -663,16 +686,16 @@ export default function Account() {
         <DeviceList
           devices={loaderData.devices}
           currentDeviceId={loaderData.currentDeviceId}
-          notifiedDeviceRefIds={loaderData.notifications?.connectedDeviceRefIds}
+          notifiedDeviceRefIds={loaderData.notifications?.notifiedDeviceRefIds}
         />
       </StrataSection>
 
       {loaderData.notifications && (
         <StrataSection id="notifications-section" title="Notifications">
           <Typography variant="body2">
-            A nudge or two in the evening, at the times below in your time zone,
-            on the devices you turned them on for. Each device can get only some
-            of them, from its page under Your Devices.
+            A nudge or two in the evening, at the times below in your time zone.
+            What you choose here goes for all of your devices. To turn
+            notifications on or off for one of them, open it under Your Devices.
           </Typography>
           {canTurnOnHere && loaderData.notifications.publicKey && (
             <Box>
@@ -681,7 +704,7 @@ export default function Account() {
               />
             </Box>
           )}
-          <NotificationTimes
+          <NotificationChoices
             action={rowAction}
             settings={loaderData.notifications.settings}
             inputsEnabled={inputsEnabled}

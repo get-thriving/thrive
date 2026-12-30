@@ -1,8 +1,7 @@
-"""Which nudges a device gets."""
+"""Whether a device gets nudges, and where."""
 
 import abc
 
-from jupiter.core.notifications.notification_kind import NotificationKind
 from jupiter.core.notifications.push_address import PushAddress
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.context import DomainContext
@@ -18,15 +17,16 @@ from jupiter.framework.storage.repository import RecordRepository
 
 @record("Device")
 class DeviceNotificationSettings(Record):
-    """Which nudges a device gets, and where they are sent to.
+    """Whether a device gets nudges, and where they are sent to.
 
-    A device has none until its user turns notifications on there.
+    A device has none until its user turns notifications on there. Which kinds there
+    are to get is the same for all the devices of a user (`NotificationSettings`).
     """
 
     device: ParentLink
     # Whose device it is, to find the users to nudge without loading every device.
     user_ref_id: EntityId
-    kinds: list[NotificationKind]
+    is_on: bool
     # None while nothing can be sent: the user logged out there, or the device is gone.
     push_address: PushAddress | None
 
@@ -38,12 +38,12 @@ class DeviceNotificationSettings(Record):
         user_ref_id: EntityId,
         push_address: PushAddress,
     ) -> "DeviceNotificationSettings":
-        """Turn notifications on for a device, all kinds of them."""
+        """Turn notifications on for a device."""
         return DeviceNotificationSettings._create(
             ctx,
             device=ParentLink(device_ref_id),
             user_ref_id=user_ref_id,
-            kinds=list(NotificationKind),
+            is_on=True,
             push_address=push_address,
         )
 
@@ -51,35 +51,25 @@ class DeviceNotificationSettings(Record):
     def turn_on(
         self, ctx: DomainContext, push_address: PushAddress
     ) -> "DeviceNotificationSettings":
-        """Turn notifications on again, as they were or, with none chosen, all kinds."""
-        return self._new_version(
-            ctx,
-            kinds=self.kinds or list(NotificationKind),
-            push_address=push_address,
-        )
+        """Turn notifications on again, from the device itself."""
+        return self._new_version(ctx, is_on=True, push_address=push_address)
 
     @update_record_action
-    def choose(
-        self, ctx: DomainContext, kinds: list[NotificationKind]
-    ) -> "DeviceNotificationSettings":
-        """Choose the kinds the device gets, none being fine too."""
-        return self._new_version(ctx, kinds=[k for k in NotificationKind if k in kinds])
+    def switch(self, ctx: DomainContext, is_on: bool) -> "DeviceNotificationSettings":
+        """Switch notifications on or off, and remember where to send them."""
+        return self._new_version(ctx, is_on=is_on)
 
     @update_record_action
     def connect(
         self, ctx: DomainContext, push_address: PushAddress
     ) -> "DeviceNotificationSettings":
-        """Note where to send to now, and leave the choices be."""
+        """Note where to send to now, and leave them on or off."""
         return self._new_version(ctx, push_address=push_address)
 
     @update_record_action
     def disconnect(self, ctx: DomainContext) -> "DeviceNotificationSettings":
-        """Forget where to send to, and keep the choices."""
+        """Forget where to send to, and leave them on or off."""
         return self._new_version(ctx, push_address=None)
-
-    def wants(self, kind: NotificationKind) -> bool:
-        """Whether a kind of nudge can be sent to the device, and should."""
-        return self.push_address is not None and kind in self.kinds
 
     @property
     def raw_key(self) -> object:
@@ -95,7 +85,7 @@ class DeviceNotificationSettings(Record):
 class DeviceNotificationSettingsRepository(
     RecordRepository[DeviceNotificationSettings, EntityId], abc.ABC
 ):
-    """A repository of which nudges devices get."""
+    """A repository of which devices get nudges."""
 
     @abc.abstractmethod
     async def find_all_for_user(
@@ -104,8 +94,8 @@ class DeviceNotificationSettingsRepository(
         """Find those of the devices of a user."""
 
     @abc.abstractmethod
-    async def find_all_connected(self) -> list[DeviceNotificationSettings]:
-        """Find those of every device, of any user, that can be sent something."""
+    async def find_all_to_send_to(self) -> list[DeviceNotificationSettings]:
+        """Find those of every device, of any user, that is on and has an address."""
 
     @abc.abstractmethod
     async def find_all_at(

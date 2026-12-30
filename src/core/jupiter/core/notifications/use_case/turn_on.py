@@ -40,10 +40,7 @@ class NotificationsTurnOnArgs(UseCaseArgsBase):
 class NotificationsTurnOnUseCase(
     JupiterTransactionalLoggedInMutationUseCase[NotificationsTurnOnArgs, None]
 ):
-    """Use case for turning notifications on for the device the user is on.
-
-    The device gets every kind the first time, and what was chosen for it after that.
-    """
+    """Use case for turning notifications on for the device the user is on."""
 
     async def _perform_transactional_mutation(
         self,

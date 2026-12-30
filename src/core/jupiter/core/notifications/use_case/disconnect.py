@@ -35,7 +35,7 @@ class NotificationsDisconnectUseCase(
 ):
     """Use case for no longer sending anything to the device the user is on.
 
-    For when they log out. What they chose for the device is kept, for when they are back.
+    For when they log out. It stays on, for when they are back.
     """
 
     async def _perform_transactional_mutation(

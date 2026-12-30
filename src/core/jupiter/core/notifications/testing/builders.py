@@ -20,6 +20,10 @@ from jupiter.core.notifications.use_case.do_all import (
     NotificationsDoAllArgs,
     NotificationsDoAllUseCase,
 )
+from jupiter.core.notifications.use_case.switch_device import (
+    NotificationsSwitchDeviceArgs,
+    NotificationsSwitchDeviceUseCase,
+)
 from jupiter.core.notifications.use_case.turn_on import (
     NotificationsTurnOnArgs,
     NotificationsTurnOnUseCase,
@@ -92,10 +96,21 @@ async def turn_on(
     return device
 
 
+async def switch(
+    world: World, device: Device, *, is_on: bool, as_user: EntityId | None = None
+) -> None:
+    """Have a user switch the notifications of a device of theirs on or off."""
+    await world.execute(
+        NotificationsSwitchDeviceUseCase,
+        NotificationsSwitchDeviceArgs(device.ref_id, is_on),
+        as_user=as_user,
+    )
+
+
 async def settings_of(
     world: World, device: Device
 ) -> DeviceNotificationSettings | None:
-    """Which nudges a device gets."""
+    """Whether a device gets nudges, and where."""
     async with world.uow() as uow:
         return await uow.get(DeviceNotificationSettingsRepository).load_by_key_optional(
             device.ref_id

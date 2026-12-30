@@ -30,16 +30,20 @@ Thrive in the settings of the browser, then come back to the Account page.
 
 ## Choosing What You Get
 
-You can change the time of each kind in the Notifications section of the Account
-page. The latest is 23:45. The times are in the time zone of your account, and a
-notification can come up to 10 minutes after its time.
+In the Notifications section of the Account page you can turn each kind on or
+off, and change its time. This goes for all your devices. The latest time is
+23:45. The times are in the time zone of your account, and a notification can
+come up to 10 minutes after its time.
 
-To have only one of the kinds on a device, open the device under "Your Devices"
-on the Account page. You can also send it a test from there, to see that it gets
-through.
+To turn all notifications on or off for one device, open the device under "Your
+Devices" on the Account page. You can also send it a test from there, to see that
+it gets through.
 
 When you log out on a device it gets no more notifications. Log in on it again
-and they are back, with what you had chosen.
+and they are back.
+
+If Thrive is open already, clicking a notification goes to it. Otherwise it opens
+Thrive.
 
 The names of your habits can show on the screen of a locked phone or computer. If
 you mind, your system's settings can hide what notifications say.

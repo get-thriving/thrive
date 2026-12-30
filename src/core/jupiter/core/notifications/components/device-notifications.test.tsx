@@ -1,19 +1,19 @@
 import {
   AppShell,
   type DeviceNotifications as DeviceNotificationsData,
-  NotificationKind,
   PushAnswer,
-  WorkspaceFeature,
 } from "@jupiter/webapi-client";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DeviceNotifications } from "#/core/notifications/components/device-notifications";
-import { stubBrowserPush } from "#/core/notifications/testing/browser-push";
+import {
+  PUSH_ADDRESS,
+  stubBrowserPush,
+} from "#/core/notifications/testing/browser-push";
 import { aNotifiedDevice } from "#/core/notifications/testing/notifications";
 import { renderWithProviders } from "#/core/testing/render";
 import { recordPosts } from "#/core/testing/route-page";
-import { aWorkspace } from "#/core/workspaces/testing/workspace";
 
 const PATH = "/app/workspace/account/devices/1";
 
@@ -31,100 +31,121 @@ function show(
     isCurrent?: boolean;
     appShell?: AppShell;
     answer?: unknown;
-    withoutHabits?: boolean;
   } = {},
 ) {
   const posts = recordPosts(options.answer);
-  const workspace = aWorkspace();
+  const thisDevice = recordPosts();
   const rendered = renderWithProviders(
     <DeviceNotifications
       device={{ app_shell: options.appShell ?? AppShell.BROWSER }}
       action={PATH}
       notifications={options.notifications}
       isCurrent={options.isCurrent ?? false}
-      publicKey="key"
+      publicKey="-_-_"
       inputsEnabled
     />,
     {
       path: PATH,
       action: posts.action,
-      topLevelInfo: options.withoutHabits
-        ? {
-            workspace: {
-              ...workspace,
-              feature_flags: {
-                ...workspace.feature_flags,
-                [WorkspaceFeature.HABITS]: false,
-              },
-            },
-          }
-        : undefined,
+      routes: [
+        {
+          path: "/app/workspace/core/notifications/this-device",
+          action: thisDevice.action,
+        },
+      ],
     },
   );
-  return { posts, ...rendered };
+  return { posts, thisDevice, ...rendered };
 }
 
-const habits = () =>
-  screen.queryByRole("switch", { name: "Habits of the day" });
-const streak = () => screen.queryByRole("switch", { name: "Streak last call" });
-const turnOn = () =>
-  screen.queryByRole("button", { name: "Turn on notifications" });
+const isOn = () =>
+  screen.getByRole("switch", { name: "Notifications on this device" });
 const sendTest = () => screen.queryByRole("button", { name: "Send a test" });
 
 describe("a device's notifications", () => {
-  it("can be turned on from the device itself", () => {
-    show({ isCurrent: true });
-
-    expect(turnOn()).toBeTruthy();
-    expect(habits()).toBeNull();
+  it("are turned on from the device itself, which says where to send them", async () => {
+    const { posts, thisDevice, user } = show({ isCurrent: true });
+    expect(isOn()).not.toBeChecked();
     expect(sendTest()).toBeNull();
+    await waitFor(() => expect(isOn()).toBeEnabled());
+
+    await user.click(isOn());
+
+    await expect
+      .poll(() => thisDevice.last())
+      .toMatchObject({ intent: "turn-on", pushAddress: PUSH_ADDRESS });
+    expect(posts.all).toHaveLength(0);
+  });
+
+  it("stay off when the browser is told not to", async () => {
+    stubBrowserPush({ answer: "denied" });
+    const { user } = show({ isCurrent: true });
+    await waitFor(() => expect(isOn()).toBeEnabled());
+
+    await user.click(isOn());
+
+    expect(await screen.findByText(/was not allowed/u)).toBeTruthy();
+    expect(await screen.findByText(/are blocked/u)).toBeTruthy();
+    expect(isOn()).not.toBeChecked();
+    expect(isOn()).toBeDisabled();
+  });
+
+  it("are off on this device while nothing can reach it", () => {
+    show({
+      isCurrent: true,
+      notifications: aNotifiedDevice({ is_connected: false }),
+    });
+
+    expect(isOn()).not.toBeChecked();
+  });
+
+  it.each([true, false])(
+    "are switched off as a row, being this device or not: %s",
+    async (isCurrent) => {
+      const { posts, user } = show({
+        isCurrent,
+        notifications: aNotifiedDevice(),
+      });
+      expect(isOn()).toBeChecked();
+
+      await user.click(isOn());
+
+      await expect
+        .poll(() => posts.last())
+        .toEqual({ intent: "row", row: "notifications", isOn: "false" });
+      expect(isOn()).not.toBeChecked();
+    },
+  );
+
+  it("are switched on again from another device", async () => {
+    const { posts, user } = show({
+      notifications: aNotifiedDevice({ is_on: false }),
+    });
+    expect(sendTest()).toBeNull();
+
+    await user.click(isOn());
+
+    await expect.poll(() => posts.last()?.isOn).toBe("true");
   });
 
   it.each([
-    [AppShell.BROWSER, /open this page on it/u],
-    [AppShell.PWA, /open this page on it/u],
+    [AppShell.BROWSER, /open this page there/u],
+    [AppShell.PWA, /open this page there/u],
     [AppShell.MOBILE_CAPACITOR, /The app can't show notifications yet/u],
-  ])("can't be turned on from elsewhere, for %s", (appShell, why) => {
+  ])("can't be turned on from elsewhere first, for %s", (appShell, why) => {
     show({ appShell });
 
     expect(screen.getByText(why)).toBeTruthy();
-    expect(turnOn()).toBeNull();
+    expect(isOn()).toBeDisabled();
   });
 
-  it("are chosen one by one", async () => {
-    const { posts, user } = show({
-      notifications: aNotifiedDevice({
-        kinds: [NotificationKind.HABITS_OF_THE_DAY],
-      }),
-    });
-    expect(habits()).toBeChecked();
-    expect(streak()).not.toBeChecked();
+  it("say where to choose which ones", () => {
+    show();
 
-    await user.click(streak()!);
-    await expect
-      .poll(() => posts.last())
-      .toEqual({
-        intent: "row",
-        row: "notifications",
-        kinds: "habits-of-the-day,streak-last-call",
-      });
-
-    await user.click(habits()!);
-    await expect.poll(() => posts.last()?.kinds).toBe("streak-last-call");
-    await user.click(streak()!);
-    await expect.poll(() => posts.last()?.kinds).toBe("");
-  });
-
-  it("keep the choice about a feature that is off", async () => {
-    const { posts, user } = show({
-      notifications: aNotifiedDevice(),
-      withoutHabits: true,
-    });
-    expect(habits()).toBeNull();
-
-    await user.click(streak()!);
-
-    await expect.poll(() => posts.last()?.kinds).toBe("habits-of-the-day");
+    expect(screen.getByRole("link", { name: "your account" })).toHaveAttribute(
+      "href",
+      "/app/workspace/account",
+    );
   });
 
   it.each([
@@ -188,7 +209,7 @@ describe("a device's notifications", () => {
     expect(await screen.findByText(/no longer takes/u)).toBeTruthy();
     expect(screen.getByText(/gets none for now/u)).toBeTruthy();
     expect(sendTest()).toBeNull();
-    // What was chosen for it is still there to change.
-    expect(habits()).toBeChecked();
+    // It is still on, for when it is back.
+    expect(isOn()).toBeChecked();
   });
 });

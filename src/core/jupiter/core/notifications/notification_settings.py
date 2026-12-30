@@ -1,4 +1,4 @@
-"""When a user gets their nudges."""
+"""Which nudges a user gets, and when."""
 
 import abc
 from typing import Final, assert_never
@@ -31,12 +31,15 @@ _CATCH_UP_MINS: Final[int] = 60
 
 @entity("User")
 class NotificationSettings(StubEntity):
-    """When a user gets their nudges, on the clock of where they live.
+    """Which nudges a user gets, and when on the clock of where they live.
 
-    Which device gets what is for each device to say (`DeviceNotificationSettings`).
+    It is the same for all of their devices. Whether a device gets any at all is for
+    each device to say (`DeviceNotificationSettings`).
     """
 
     user: ParentLink
+    wants_habits_of_the_day: bool
+    wants_streak_last_call: bool
     habits_of_the_day_time: TimeInDay
     streak_last_call_time: TimeInDay
 
@@ -45,10 +48,12 @@ class NotificationSettings(StubEntity):
     def new_notification_settings(
         ctx: DomainContext, user_ref_id: EntityId
     ) -> "NotificationSettings":
-        """Create the settings of a user, with the times most people want."""
+        """Create the settings of a user: every kind, at the times most people want."""
         return NotificationSettings._create(
             ctx,
             user=ParentLink(user_ref_id),
+            wants_habits_of_the_day=True,
+            wants_streak_last_call=True,
             habits_of_the_day_time=DEFAULT_HABITS_OF_THE_DAY_TIME,
             streak_last_call_time=DEFAULT_STREAK_LAST_CALL_TIME,
         )
@@ -57,10 +62,12 @@ class NotificationSettings(StubEntity):
     def update(
         self,
         ctx: DomainContext,
+        wants_habits_of_the_day: UpdateAction[bool],
+        wants_streak_last_call: UpdateAction[bool],
         habits_of_the_day_time: UpdateAction[TimeInDay],
         streak_last_call_time: UpdateAction[TimeInDay],
     ) -> "NotificationSettings":
-        """Change the times."""
+        """Change which kinds the user gets, and when."""
         for time in (habits_of_the_day_time, streak_last_call_time):
             if time.should_change and time.just_the_value > LATEST_TIME:
                 raise InputValidationError(
@@ -68,6 +75,12 @@ class NotificationSettings(StubEntity):
                 )
         return self._new_version(
             ctx,
+            wants_habits_of_the_day=wants_habits_of_the_day.or_else(
+                self.wants_habits_of_the_day
+            ),
+            wants_streak_last_call=wants_streak_last_call.or_else(
+                self.wants_streak_last_call
+            ),
             habits_of_the_day_time=habits_of_the_day_time.or_else(
                 self.habits_of_the_day_time
             ),
@@ -75,6 +88,15 @@ class NotificationSettings(StubEntity):
                 self.streak_last_call_time
             ),
         )
+
+    def wants(self, kind: NotificationKind) -> bool:
+        """Whether the user wants a kind of nudge at all."""
+        if kind == NotificationKind.HABITS_OF_THE_DAY:
+            return self.wants_habits_of_the_day
+        elif kind == NotificationKind.STREAK_LAST_CALL:
+            return self.wants_streak_last_call
+        else:
+            assert_never(kind)
 
     def time_of(self, kind: NotificationKind) -> TimeInDay:
         """When the user wants a kind of nudge."""
@@ -102,7 +124,7 @@ def _mins_of(time: TimeInDay) -> int:
 class NotificationSettingsRepository(
     StubEntityRepository[NotificationSettings], abc.ABC
 ):
-    """A repository of when users get their nudges."""
+    """A repository of which nudges users get, and when."""
 
     @abc.abstractmethod
     async def find_all_for_users(

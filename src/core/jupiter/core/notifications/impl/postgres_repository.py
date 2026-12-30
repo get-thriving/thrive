@@ -30,6 +30,7 @@ from jupiter.framework.storage.repository import (
     RecordNotFoundError,
 )
 from sqlalchemy import (
+    Boolean,
     Column,
     ColumnElement,
     Date,
@@ -53,7 +54,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 class PostgresNotificationSettingsRepository(
     PostgresStubEntityRepository[NotificationSettings], NotificationSettingsRepository
 ):
-    """Postgres implementation of the repository of when users get their nudges."""
+    """Postgres implementation of the repository of which nudges users get."""
 
     async def find_all_for_users(
         self, user_ref_ids: list[EntityId]
@@ -73,7 +74,7 @@ class PostgresDeviceNotificationSettingsRepository(
     PostgresRecordRepository[DeviceNotificationSettings, EntityId],
     DeviceNotificationSettingsRepository,
 ):
-    """Postgres implementation of the repository of which nudges devices get."""
+    """Postgres implementation of the repository of which devices get nudges."""
 
     _device_table: Final[Table]
 
@@ -97,7 +98,7 @@ class PostgresDeviceNotificationSettingsRepository(
                 primary_key=True,
             ),
             Column("user_ref_id", Integer, ForeignKey("user.ref_id"), nullable=False),
-            Column("kinds", JSONB, nullable=False),
+            Column("is_on", Boolean, nullable=False),
             Column("push_address", String, nullable=True),
             keep_existing=True,
         )
@@ -169,9 +170,14 @@ class PostgresDeviceNotificationSettingsRepository(
             self._device_table.c.user_ref_id == user_ref_id.as_int()
         )
 
-    async def find_all_connected(self) -> list[DeviceNotificationSettings]:
-        """Find those of every device, of any user, that can be sent something."""
-        return await self._find(self._device_table.c.push_address.is_not(None))
+    async def find_all_to_send_to(self) -> list[DeviceNotificationSettings]:
+        """Find those of every device, of any user, that is on and has an address."""
+        return await self._find(
+            and_(
+                self._device_table.c.is_on.is_(True),
+                self._device_table.c.push_address.is_not(None),
+            )
+        )
 
     async def find_all_at(
         self, push_address: PushAddress

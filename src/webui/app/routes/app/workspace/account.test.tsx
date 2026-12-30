@@ -99,6 +99,7 @@ describe("the account page's loader", () => {
       devices: [
         aNotifiedDevice(),
         aNotifiedDevice({ device_ref_id: "2", is_connected: false }),
+        aNotifiedDevice({ device_ref_id: "3", is_on: false }),
       ],
       web_push_public_key: PUBLIC_KEY,
     });
@@ -107,7 +108,7 @@ describe("the account page's loader", () => {
       notifications: {
         settings: aNotificationSettings(),
         publicKey: PUBLIC_KEY,
-        connectedDeviceRefIds: ["1"],
+        notifiedDeviceRefIds: ["1"],
       },
     });
   });
@@ -143,6 +144,8 @@ describe("the account page's action", () => {
     [
       "habits-of-the-day-time",
       {
+        wants_habits_of_the_day: KEEP,
+        wants_streak_last_call: KEEP,
         habits_of_the_day_time: { should_change: true, value: "20:00" },
         streak_last_call_time: KEEP,
       },
@@ -150,8 +153,28 @@ describe("the account page's action", () => {
     [
       "streak-last-call-time",
       {
+        wants_habits_of_the_day: KEEP,
+        wants_streak_last_call: KEEP,
         habits_of_the_day_time: KEEP,
         streak_last_call_time: { should_change: true, value: "20:00" },
+      },
+    ],
+    [
+      "habits-of-the-day",
+      {
+        wants_habits_of_the_day: { should_change: true, value: false },
+        wants_streak_last_call: KEEP,
+        habits_of_the_day_time: KEEP,
+        streak_last_call_time: KEEP,
+      },
+    ],
+    [
+      "streak-last-call",
+      {
+        wants_habits_of_the_day: KEEP,
+        wants_streak_last_call: { should_change: true, value: false },
+        habits_of_the_day_time: KEEP,
+        streak_last_call_time: KEEP,
       },
     ],
   ])("saves the row %s alone, and stays", async (row, with_) => {
@@ -161,7 +184,12 @@ describe("the account page's action", () => {
 
     expect(
       await page.action(
-        actionArgs(PATH, { intent: "row", row, time: "20:00" }),
+        actionArgs(PATH, {
+          intent: "row",
+          row,
+          time: "20:00",
+          isOn: "false",
+        }),
       ),
     ).toEqual({ theType: "no-error-no-data" });
     expect(
@@ -428,7 +456,7 @@ describe("the account page, shown", () => {
           ? {
               settings: aNotificationSettings(),
               publicKey: PUBLIC_KEY,
-              connectedDeviceRefIds: options.notified,
+              notifiedDeviceRefIds: options.notified,
             }
           : null,
       },
@@ -485,13 +513,13 @@ describe("the account page, shown", () => {
     expect(within(device).getByText("This device")).toBeTruthy();
   });
 
-  it("has the times of the notifications, and turns them on for this device", async () => {
+  it("has the choices about notifications, and turns them on for this device", async () => {
     stubBrowserPush();
     show({ notified: [] });
 
-    expect(
-      await screen.findByLabelText("Habits of the day", { selector: "input" }),
-    ).toHaveValue("19:00");
+    expect(await screen.findByLabelText("Habits of the day time")).toHaveValue(
+      "19:00",
+    );
     expect(
       screen.getByRole("button", { name: "Turn on notifications" }),
     ).toBeTruthy();

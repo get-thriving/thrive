@@ -112,7 +112,7 @@ def sync_detailed(
     client: AuthenticatedClient,
     body: NotificationSettingsUpdateArgs | Unset = UNSET,
 ) -> Response[Any | ErrorResponse]:
-    """Use case for changing when the user gets their nudges, on all of their devices.
+    """Use case for changing which nudges the user gets and when, on all their devices.
 
     Args:
         body (NotificationSettingsUpdateArgs | Unset): NotificationSettingsUpdate args.
@@ -141,7 +141,7 @@ def sync(
     client: AuthenticatedClient,
     body: NotificationSettingsUpdateArgs | Unset = UNSET,
 ) -> Any | ErrorResponse | None:
-    """Use case for changing when the user gets their nudges, on all of their devices.
+    """Use case for changing which nudges the user gets and when, on all their devices.
 
     Args:
         body (NotificationSettingsUpdateArgs | Unset): NotificationSettingsUpdate args.
@@ -165,7 +165,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     body: NotificationSettingsUpdateArgs | Unset = UNSET,
 ) -> Response[Any | ErrorResponse]:
-    """Use case for changing when the user gets their nudges, on all of their devices.
+    """Use case for changing which nudges the user gets and when, on all their devices.
 
     Args:
         body (NotificationSettingsUpdateArgs | Unset): NotificationSettingsUpdate args.
@@ -192,7 +192,7 @@ async def asyncio(
     client: AuthenticatedClient,
     body: NotificationSettingsUpdateArgs | Unset = UNSET,
 ) -> Any | ErrorResponse | None:
-    """Use case for changing when the user gets their nudges, on all of their devices.
+    """Use case for changing which nudges the user gets and when, on all their devices.
 
     Args:
         body (NotificationSettingsUpdateArgs | Unset): NotificationSettingsUpdate args.

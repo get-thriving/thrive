@@ -1,4 +1,4 @@
-"""Use case for changing when the user gets their nudges."""
+"""Use case for changing which nudges the user gets, and when."""
 
 from jupiter.core.app import AppCore
 from jupiter.core.backend_blend import JupiterNotificationsBackend
@@ -19,6 +19,8 @@ from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
 class NotificationSettingsUpdateArgs(UseCaseArgsBase):
     """NotificationSettingsUpdate args."""
 
+    wants_habits_of_the_day: UpdateAction[bool]
+    wants_streak_last_call: UpdateAction[bool]
     habits_of_the_day_time: UpdateAction[TimeInDay]
     streak_last_call_time: UpdateAction[TimeInDay]
 
@@ -30,7 +32,7 @@ class NotificationSettingsUpdateArgs(UseCaseArgsBase):
 class NotificationSettingsUpdateUseCase(
     JupiterTransactionalLoggedInMutationUseCase[NotificationSettingsUpdateArgs, None]
 ):
-    """Use case for changing when the user gets their nudges, on all of their devices."""
+    """Use case for changing which nudges the user gets and when, on all their devices."""
 
     async def _perform_transactional_mutation(
         self,
@@ -46,6 +48,8 @@ class NotificationSettingsUpdateUseCase(
         await uow.get_for(NotificationSettings).save(
             settings.update(
                 context.domain_context,
+                wants_habits_of_the_day=args.wants_habits_of_the_day,
+                wants_streak_last_call=args.wants_streak_last_call,
                 habits_of_the_day_time=args.habits_of_the_day_time,
                 streak_last_call_time=args.streak_last_call_time,
             )

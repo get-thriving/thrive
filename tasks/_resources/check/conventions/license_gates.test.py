@@ -63,10 +63,10 @@ STAYS_OPEN: frozenset[str] = frozenset(
         "DeviceRenameUseCase",
         # Notifications: a read-only user gets none, but can still turn them off.
         "NotificationSettingsUpdateUseCase",
-        "NotificationsChooseUseCase",
         "NotificationsDisconnectUseCase",
         "NotificationsReconnectUseCase",
         "NotificationsSendTestUseCase",
+        "NotificationsSwitchDeviceUseCase",
         "NotificationsTurnOnUseCase",
         # The account and signing in: they must work to get out of read-only.
         "CloseAccountUseCase",

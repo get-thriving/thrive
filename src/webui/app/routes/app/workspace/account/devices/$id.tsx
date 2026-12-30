@@ -1,4 +1,3 @@
-import { NotificationKind } from "@jupiter/webapi-client";
 import { Stack, Typography } from "@mui/material";
 import { DateTime } from "luxon";
 import type {
@@ -51,11 +50,7 @@ const RowFormSchema = z.discriminatedUnion("row", [
   z.object({
     intent: z.literal("row"),
     row: z.literal("notifications"),
-    // All that the device gets, which can be none.
-    kinds: z
-      .string()
-      .transform((kinds) => kinds.split(",").filter((kind) => kind !== ""))
-      .pipe(z.array(z.nativeEnum(NotificationKind))),
+    isOn: z.enum(["true", "false"]),
   }),
 ]);
 
@@ -109,9 +104,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
         await apiClient.users.deviceRename({ ref_id: id, name: row.name });
         break;
       case "notifications":
-        await apiClient.application.notificationsChoose({
+        await apiClient.application.notificationsSwitchDevice({
           device_ref_id: id,
-          kinds: row.kinds,
+          is_on: row.isOn === "true",
         });
         break;
     }
