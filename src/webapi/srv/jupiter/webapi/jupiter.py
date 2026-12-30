@@ -77,6 +77,7 @@ from jupiter.core.notifications.impl.noop_notification_sender import (
 from jupiter.core.notifications.impl.push_notification_sender import (
     PushNotificationSender,
 )
+from jupiter.core.notifications.impl.web_push import WebPush
 from jupiter.core.notifications.impl.web_push_key import WebPushKey
 from jupiter.core.notifications.notification_sender import NotificationSender
 from jupiter.framework.auth.auth_token_stamper import AuthTokenStamper
@@ -311,11 +312,13 @@ async def main() -> None:
     notification_sender: NotificationSender
     if global_properties.notifications_backend == JupiterNotificationsBackend.PUSH:
         notification_sender = PushNotificationSender(
-            WebPushKey.from_base64url(
-                service_properties.notification_sender.web_push_private_key
-            ),
-            service_properties.notification_sender.web_push_contact,
-            request_time_provider,
+            WebPush(
+                WebPushKey.from_base64url(
+                    service_properties.notification_sender.web_push_private_key
+                ),
+                service_properties.notification_sender.web_push_contact,
+                request_time_provider,
+            )
         )
     else:
         notification_sender = NoOpNotificationSender()
