@@ -54,6 +54,10 @@ import { parseForm, parseParams } from "zodix";
 
 import { noErrorNoData } from "#/core/infra/action-result";
 import { useRevalidateOnReturn } from "#/core/apps/time_plans/store/revalidate-on-return";
+import {
+  tellingSavedPosts,
+  useSavedPosts,
+} from "#/core/apps/time_plans/store/saved-posts";
 import { useTimePlanMutation } from "#/core/apps/time_plans/store/mutation";
 import {
   selectCalendarEntries,
@@ -547,8 +551,9 @@ const NO_OPTIMISTIC_UPDATES: { [key: string]: InboxTaskOptimisticState } = {};
 // The loader keys off the plan's id alone, so opening one of the plan's
 // panels - which is a query string away - doesn't reload the plan, its
 // activities and the calendar of its period alongside the panel.
-export const shouldRevalidate: ShouldRevalidateFunction =
-  ignoringTimePlanQueryChanges(basicShouldRevalidate, TIME_PLAN_OWNED_PARAMS);
+export const shouldRevalidate: ShouldRevalidateFunction = tellingSavedPosts(
+  ignoringTimePlanQueryChanges(basicShouldRevalidate, TIME_PLAN_OWNED_PARAMS),
+);
 
 const TIME_PLAN_ACTIVITY_ROUTE_ID = "apps/time-plans/$id/$activityId";
 
@@ -598,6 +603,8 @@ function TimePlanViewContent() {
   // Local edits keep the view current while it's the only thing changing the
   // plan; coming back after a while picks up what changed elsewhere.
   useRevalidateOnReturn(pendingMutations);
+  // The panels' inline editors save on the pages of what they edit.
+  useSavedPosts(rawLoaderData);
   const view = useMemo(
     () => selectTimePlanView(entities, rawLoaderData.timePlan),
     [entities, rawLoaderData.timePlan],

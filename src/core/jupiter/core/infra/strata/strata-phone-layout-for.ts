@@ -47,6 +47,10 @@ export function strataPhoneLayoutFor(
       subject: subjects.subject[index],
       inFocusedSubject: path.length > 1 && subjects.inFocusedSubject[index],
     };
+    // What a folded panel is laid out at, out of sight: as wide as when the ones
+    // after it are closed. Laid out at its strip's width, all of it would wrap,
+    // and be somewhere else in the page when the panel is back.
+    const wholeWidth = Math.max(0, width - (index > 0 ? PHONE_STRIP_PX : 0));
     if (index === focusIndex) {
       return {
         ...base,
@@ -65,7 +69,7 @@ export function strataPhoneLayoutFor(
         edgeLabel: "left",
         left: 0,
         width: PHONE_STRIP_PX,
-        contentWidth: PHONE_STRIP_PX,
+        contentWidth: wholeWidth,
       };
     }
     if (index === focusIndex + 1) {
@@ -75,7 +79,7 @@ export function strataPhoneLayoutFor(
         edgeLabel: "right",
         left: width - PHONE_STRIP_PX,
         width: PHONE_STRIP_PX,
-        contentWidth: PHONE_STRIP_PX,
+        contentWidth: wholeWidth,
       };
     }
     // Out of reach: folded to nothing, at the edge it came from.
@@ -84,7 +88,7 @@ export function strataPhoneLayoutFor(
       state: "spine",
       left: index < focusIndex ? 0 : width,
       width: 0,
-      contentWidth: 0,
+      contentWidth: wholeWidth,
     };
   });
 
