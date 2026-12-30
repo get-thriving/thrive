@@ -1,13 +1,14 @@
 """A nudge, as it is sent to a device."""
 
-from dataclasses import dataclass
-
 from jupiter.core.common.url_path import UrlPath
 from jupiter.framework.base.timestamp import Timestamp
+from jupiter.framework.realm.realm import DatabaseRealm, only_in_realm
+from jupiter.framework.value import CompositeValue, value
 
 
-@dataclass(frozen=True)
-class Notification:
+@value
+@only_in_realm(DatabaseRealm)
+class Notification(CompositeValue):
     """A nudge, as it is sent to a device."""
 
     title: str
