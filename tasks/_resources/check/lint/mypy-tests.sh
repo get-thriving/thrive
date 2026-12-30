@@ -9,7 +9,11 @@ set -euo pipefail
 
 CONFIG="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/mypy"
 
-mapfile -t TEST_FILES < <(git ls-files --cached --others --exclude-standard -- '*.test.py')
+# Not `mapfile`, which the bash of macOS (3.2) doesn't have.
+TEST_FILES=()
+while IFS= read -r file; do
+    TEST_FILES+=("$file")
+done < <(git ls-files --cached --others --exclude-standard -- '*.test.py')
 
 if [ "${#TEST_FILES[@]}" -eq 0 ]; then
     exit 0
