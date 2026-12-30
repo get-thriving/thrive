@@ -52,6 +52,11 @@ from jupiter.core.config import JupiterPorts, build_global_properties
 from jupiter.core.infra.telemetry.sentry.jupiter_sentry_telemetry import (
     JupiterSentryTelemetry,
 )
+from jupiter.core.notifications.impl.push_notification_sender import (
+    PushNotificationSender,
+)
+from jupiter.core.notifications.impl.web_push import WebPush
+from jupiter.core.notifications.impl.web_push_key import WebPushKey
 from jupiter.core.notifications.use_case.do_all import (
     NotificationsDoAllUseCase,
 )
@@ -229,8 +234,15 @@ async def main() -> None:
 
     location_resolver = NoOpLocationResolver()
 
-    notification_sender = service_properties.notification_sender.build(
-        cron_run_time_provider
+    # The config refuses to start without push, so there is always something to send with.
+    notification_sender = PushNotificationSender(
+        WebPush(
+            WebPushKey.from_base64url(
+                service_properties.notification_sender.web_push_private_key
+            ),
+            service_properties.notification_sender.web_push_contact,
+            cron_run_time_provider,
+        )
     )
 
     ports = JupiterPorts(

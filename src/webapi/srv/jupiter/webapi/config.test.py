@@ -116,7 +116,7 @@ def test_the_properties_come_from_the_environment(env: list[Path]) -> None:
     assert properties.apple_native_client_id == "com.example.thrive"
     assert properties.stripe_portal_login_url is None
     assert properties.stripe_managed_payments is False
-    assert properties.notification_sender.web_push_key is not None
+    assert properties.notification_sender.web_push_private_key != ""
 
 
 def test_sending_notifications_needs_its_key(

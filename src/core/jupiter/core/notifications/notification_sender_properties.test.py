@@ -2,40 +2,33 @@
 
 import pytest
 from jupiter.core.backend_blend import JupiterNotificationsBackend
-from jupiter.core.notifications.impl.noop_notification_sender import (
-    NoOpNotificationSender,
-)
-from jupiter.core.notifications.impl.push_notification_sender import (
-    PushNotificationSender,
-)
-from jupiter.core.notifications.impl.web_push_key import WebPushKey
 from jupiter.core.notifications.notification_sender_properties import (
     NotificationSenderProperties,
 )
-from jupiter.framework.testing.fixed_time_provider import FixedTimeProvider
 
 _PUSH = JupiterNotificationsBackend.PUSH
 _NOOP = JupiterNotificationsBackend.NOOP
 
 
-def test_with_push_it_sends_with_the_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The one browsers are given the public half of."""
-    key = WebPushKey.generate()
-    monkeypatch.setenv("WEB_PUSH_PRIVATE_KEY", key.private_key_base64url)
+def test_with_push_there_is_a_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """And where to find us. The key stays out of what is logged."""
+    monkeypatch.setenv("WEB_PUSH_PRIVATE_KEY", " a-secret ")
+    monkeypatch.setenv("HOSTED_GLOBAL_LANDING_URL", "https://test.io")
 
-    sender = NotificationSenderProperties.from_env(_PUSH).build(FixedTimeProvider())
+    properties = NotificationSenderProperties.from_env(_PUSH)
 
-    assert isinstance(sender, PushNotificationSender)
-    assert sender.web_push_public_key == key.public_key_base64url
+    assert properties.web_push_private_key == "a-secret"
+    assert properties.web_push_contact == "https://test.io"
+    assert "a-secret" not in repr(properties)
 
 
-def test_without_push_it_sends_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Even with a key there."""
+def test_without_push_there_is_no_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Even with one there."""
     monkeypatch.setenv("WEB_PUSH_PRIVATE_KEY", "whatever")
 
-    sender = NotificationSenderProperties.from_env(_NOOP).build(FixedTimeProvider())
+    properties = NotificationSenderProperties.from_env(_NOOP)
 
-    assert isinstance(sender, NoOpNotificationSender)
+    assert properties.web_push_private_key == ""
 
 
 def test_push_without_a_key_does_not_start(monkeypatch: pytest.MonkeyPatch) -> None:

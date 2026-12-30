@@ -28,6 +28,7 @@ from jupiter.core.backend_blend import (
     JupiterCommerceBackend,
     JupiterCrmBackend,
     JupiterLocationResolver,
+    JupiterNotificationsBackend,
     JupiterTelemetry,
     JupiterWebApiEmailSender,
     JupiterWebApiImageStore,
@@ -70,6 +71,15 @@ from jupiter.core.config import JupiterPorts, build_global_properties
 from jupiter.core.infra.telemetry.sentry.jupiter_sentry_telemetry import (
     JupiterSentryTelemetry,
 )
+from jupiter.core.notifications.impl.noop_notification_sender import (
+    NoOpNotificationSender,
+)
+from jupiter.core.notifications.impl.push_notification_sender import (
+    PushNotificationSender,
+)
+from jupiter.core.notifications.impl.web_push import WebPush
+from jupiter.core.notifications.impl.web_push_key import WebPushKey
+from jupiter.core.notifications.notification_sender import NotificationSender
 from jupiter.framework.auth.auth_token_stamper import AuthTokenStamper
 from jupiter.framework.concepts.standard import ModuleExplorerConceptRegistry
 from jupiter.framework.mutation_inovcation.recorders.impl.postgres import (
@@ -299,9 +309,19 @@ async def main() -> None:
             service_properties.image_store.local_root, global_properties.instance
         )
 
-    notification_sender = service_properties.notification_sender.build(
-        request_time_provider
-    )
+    notification_sender: NotificationSender
+    if global_properties.notifications_backend == JupiterNotificationsBackend.PUSH:
+        notification_sender = PushNotificationSender(
+            WebPush(
+                WebPushKey.from_base64url(
+                    service_properties.notification_sender.web_push_private_key
+                ),
+                service_properties.notification_sender.web_push_contact,
+                request_time_provider,
+            )
+        )
+    else:
+        notification_sender = NoOpNotificationSender()
 
     ports = JupiterPorts(
         domain_storage_engine=domain_storage_engine,
