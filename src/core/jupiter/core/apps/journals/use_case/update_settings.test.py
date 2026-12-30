@@ -14,6 +14,7 @@ from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.access.testing.builders import another_user
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.testing.world import World
+from jupiter.core.users.testing.timezones import spend_the_evening_in_new_york
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.use_case import UnavailableForContextError
 
@@ -113,3 +114,17 @@ async def test_journals_must_be_on(world: World) -> None:
 
     with pytest.raises(UnavailableForContextError):
         await _turn_off(world)
+
+
+async def test_what_is_archived_goes_by_the_day_of_the_user(world: World) -> None:
+    """June's journal is still this month's in New York, though not in UTC."""
+    await change_settings(
+        world,
+        periods=[RecurringTaskPeriod.MONTHLY],
+        generation_in_advance_days={RecurringTaskPeriod.MONTHLY: 3},
+    )
+    await spend_the_evening_in_new_york(world)
+
+    await _turn_off(world)
+
+    assert [journal.archived for journal in await journals_of(world)] == [True]

@@ -9,6 +9,10 @@ actioning tasks.
 
 It is performed daily automatically, but can be triggerd at any time manually.
 
+The day tasks are generated for is the one in the time zone you set for your
+account. The tasks for a new day show up within the hour after your midnight.
+A habit, chore, metric or person shared with you follows the day of its owner.
+
 In the web app you can find info in the `Generate Tasks` left-hand side tab,
 under _tools_. It lookssomething like this:
 

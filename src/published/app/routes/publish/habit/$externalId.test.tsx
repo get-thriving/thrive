@@ -52,7 +52,7 @@ describe("the published habit", () => {
       external_id: "ext",
       inbox_task_retrieve_offset: undefined,
       include_streak_marks_earliest_date: "2026-03-17",
-      include_streak_marks_latest_date: "2026-06-15",
+      include_streak_marks_latest_date: undefined,
     });
     expect(result).toMatchObject({
       habit: LOADED.habit,

@@ -14,13 +14,20 @@ from jupiter.core.apps.metrics.use_case.update_and_sync import (
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.common.sub.access.access_level import AccessLevel
-from jupiter.core.common.sub.access.testing.builders import another_user, invite
+from jupiter.core.common.sub.access.access_level import (
+    AccessLevel,
+)
+from jupiter.core.common.sub.access.testing.builders import (
+    another_user,
+    invite,
+)
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.inbox_tasks.testing.builders import (
     inbox_task_collection_ref_id,
 )
 from jupiter.core.testing.world import World
+from jupiter.core.users.testing.timezones import spend_the_evening_in_new_york
+from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.update_action import UpdateAction
 
@@ -147,3 +154,21 @@ async def test_a_new_period_moves_its_tasks_to_it(world: World) -> None:
     (task,) = await _tasks(world, metric)
     assert task.ref_id == before.ref_id
     assert task.recurring_timeline != before.recurring_timeline
+
+
+async def test_a_writer_syncs_it_for_the_day_of_its_owner(world: World) -> None:
+    """Even when it is already the next day for the writer."""
+    bob = await another_user(world)
+    await spend_the_evening_in_new_york(world)
+    metric = await a_metric(world)
+    await invite(world, metric_link(metric), bob, level=AccessLevel.WRITER)
+
+    await _update(
+        world,
+        metric.ref_id,
+        collection_period=RecurringTaskPeriod.DAILY,
+        as_user=bob,
+    )
+
+    (task,) = await _tasks(world, metric)
+    assert task.due_date == ADate.from_str("2026-06-30")

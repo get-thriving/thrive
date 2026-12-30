@@ -12,6 +12,7 @@ from jupiter.core.apps.habits.testing.builders import (
     habit_link,
     tasks_of,
 )
+from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,
@@ -22,6 +23,8 @@ from jupiter.core.common.sub.inbox_tasks.testing.builders import (
     inbox_task_collection_ref_id,
 )
 from jupiter.core.testing.world import World
+from jupiter.core.users.testing.timezones import spend_the_evening_in_new_york
+from jupiter.framework.base.adate import ADate
 from jupiter.framework.progress_reporter.reporters.noop import NoOpProgressReporter
 from jupiter.framework.update_action import UpdateAction
 
@@ -99,3 +102,20 @@ async def test_a_reader_cannot_regenerate_it(world: World) -> None:
         await world.execute(
             HabitRegenUseCase, HabitRegenArgs(ref_id=habit.ref_id), as_user=bob
         )
+
+
+async def test_a_writer_regenerates_it_for_the_day_of_its_owner(world: World) -> None:
+    """Even when it is already the next day for the writer."""
+    bob = await another_user(world)
+    await spend_the_evening_in_new_york(world)
+    habit = await a_habit(world, period=RecurringTaskPeriod.DAILY)
+    await invite(world, habit_link(habit), bob, level=AccessLevel.WRITER)
+    await _lose_its_tasks(world, habit)
+
+    await world.execute(
+        HabitRegenUseCase, HabitRegenArgs(ref_id=habit.ref_id), as_user=bob
+    )
+
+    assert [task.due_date for task in await tasks_of(world, habit)] == [
+        ADate.from_str("2026-06-30")
+    ]

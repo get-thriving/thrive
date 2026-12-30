@@ -312,7 +312,7 @@ class HabitCreateUseCase(
                 user=context.user,
                 workspace=context.workspace,
                 gen_even_if_not_modified=False,
-                today=self._time_provider.get_current_date(),
+                today=context.user.local_date(context.domain_context.action_timestamp),
                 gen_targets=[SyncTarget.HABITS],
                 period=[args.period],
                 filter_habit_ref_ids=[result.new_habit.ref_id],

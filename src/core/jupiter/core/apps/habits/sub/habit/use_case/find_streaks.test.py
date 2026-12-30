@@ -25,6 +25,7 @@ from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.testing.builders import another_user, invite
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.testing.world import World
+from jupiter.core.users.testing.timezones import spend_the_evening_in_new_york
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
@@ -163,3 +164,13 @@ async def test_without_habits_there_are_no_streaks(world: World) -> None:
 
     with pytest.raises(UnavailableForContextError):
         await _find(world)
+
+
+async def test_the_last_day_is_the_one_it_is_for_the_user(world: World) -> None:
+    """And the first one a year before, whatever the day in UTC."""
+    await spend_the_evening_in_new_york(world)
+
+    result = await _find(world)
+
+    assert result.streak_mark_latest_date == ADate.from_str("2026-06-30")
+    assert result.streak_mark_earliest_date == ADate.from_str("2025-06-30")

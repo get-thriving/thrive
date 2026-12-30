@@ -18,6 +18,7 @@ from jupiter.core.testing.world import World
 from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLinkRepository,
 )
+from jupiter.core.users.testing.timezones import spend_the_evening_in_new_york
 from jupiter.framework.base.adate import ADate
 
 
@@ -81,3 +82,12 @@ async def test_each_user_gets_journals_in_their_own_workspace(world: World) -> N
     assert await journals_of(world) == ada_before
     [bobs] = await journals_of(world, bob_workspace.workspace_ref_id)
     assert str(bobs.name) == "Weekly journal for 2026-06-18"
+
+
+async def test_the_journals_go_by_the_day_of_the_user(world: World) -> None:
+    """Three days on from the 30th of June, not from the 1st of July of UTC."""
+    await spend_the_evening_in_new_york(world)
+
+    [journal] = await generated_journals(world)
+
+    assert str(journal.name) == "Weekly journal for 2026-07-03"

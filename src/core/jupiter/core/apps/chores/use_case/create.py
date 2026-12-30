@@ -175,6 +175,7 @@ class ChoreCreateUseCase(
 
         new_chore = Chore.new_chore(
             ctx=context.domain_context,
+            today=context.user.local_date(context.domain_context.action_timestamp),
             chore_collection_ref_id=chore_collection.ref_id,
             aspect_ref_id=the_aspect.ref_id,
             chapter_ref_id=args.chapter_ref_id,
@@ -314,7 +315,7 @@ class ChoreCreateUseCase(
                 user=context.user,
                 workspace=context.workspace,
                 gen_even_if_not_modified=False,
-                today=self._time_provider.get_current_date(),
+                today=context.user.local_date(context.domain_context.action_timestamp),
                 gen_targets=[SyncTarget.CHORES],
                 period=[args.period],
                 filter_chore_ref_ids=[result.new_chore.ref_id],

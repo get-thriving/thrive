@@ -24,6 +24,7 @@ from jupiter.core.common.sub.inbox_tasks.testing.builders import (
     inbox_task_collection_ref_id,
 )
 from jupiter.core.testing.world import World
+from jupiter.core.users.testing.timezones import spend_the_evening_in_new_york
 from jupiter.framework.base.adate import ADate
 
 
@@ -74,3 +75,20 @@ async def test_a_writer_regenerates_a_shared_person(world: World) -> None:
     assert len(tasks) == 5
     owners = await inbox_task_collection_ref_id(world)
     assert all(task.inbox_task_collection.ref_id == owners for task in tasks)
+
+
+async def test_a_writer_regenerates_them_for_the_day_of_the_owner(
+    world: World,
+) -> None:
+    """Even when it is already the next day for the writer."""
+    bob = await another_user(world)
+    await spend_the_evening_in_new_york(world)
+    grace = await a_person(world, catch_up_period=RecurringTaskPeriod.DAILY)
+    await invite(world, person_link(grace), bob, level=AccessLevel.WRITER)
+
+    await world.execute(
+        PersonRegenUseCase, PersonRegenArgs(ref_id=grace.ref_id), as_user=bob
+    )
+
+    [task] = await tasks_of(world, person_link(grace))
+    assert task.due_date == ADate.from_str("2026-06-30")

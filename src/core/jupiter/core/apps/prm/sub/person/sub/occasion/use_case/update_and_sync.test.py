@@ -16,11 +16,14 @@ from jupiter.core.apps.prm.testing.builders import (
     an_occasion,
     blocks_of,
     occasion_link,
+    person_link,
     regen,
     tasks_of,
 )
 from jupiter.core.common.birthday import Birthday
+from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.testing.world import World
+from jupiter.core.users.testing.timezones import spend_the_evening_in_new_york
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.update_action import UpdateAction
@@ -66,3 +69,15 @@ async def test_a_new_date_moves_its_tasks_and_blocks(world: World) -> None:
     assert sorted(b.start_date for b in blocks) == [
         ADate.from_str(f"{year}-11-01") for year in range(2026, 2031)
     ]
+
+
+async def test_its_person_is_synced_for_the_day_of_the_user(world: World) -> None:
+    """No catch up is made for the next day, which it already is in UTC."""
+    await spend_the_evening_in_new_york(world)
+    grace = await a_person(world, catch_up_period=RecurringTaskPeriod.DAILY)
+    birthday = await an_occasion(world, grace)
+
+    await _update(world, birthday.ref_id, name=OccasionName("Name day"))
+
+    [task] = await tasks_of(world, person_link(grace))
+    assert task.due_date == ADate.from_str("2026-06-30")

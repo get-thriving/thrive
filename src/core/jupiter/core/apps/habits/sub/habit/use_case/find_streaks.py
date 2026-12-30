@@ -79,14 +79,11 @@ class HabitFindStreaksUseCase(
         args: HabitFindStreaksArgs,
     ) -> HabitFindStreaksResult:
         """Execute the command's action."""
+        today = context.user.local_date(self._time_provider.get_current_time())
         streak_mark_earliest_date = (
-            args.include_streak_marks_earliest_date
-            or self._time_provider.get_current_date().subtract_days(365)
+            args.include_streak_marks_earliest_date or today.subtract_days(365)
         )
-        streak_mark_latest_date = (
-            args.include_streak_marks_latest_date
-            or self._time_provider.get_current_date()
-        )
+        streak_mark_latest_date = args.include_streak_marks_latest_date or today
         if streak_mark_earliest_date > streak_mark_latest_date:
             raise InputValidationError(
                 "Invalid streak_mark_earliest_date or streak_mark_latest_date"

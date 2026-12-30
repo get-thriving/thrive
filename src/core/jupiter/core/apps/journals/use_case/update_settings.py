@@ -105,6 +105,8 @@ class JournalUpdateSettingsUseCase(
             )
             await uow.get_for(JournalCollection).save(journal_collection)
 
+        today = context.user.local_date(context.domain_context.action_timestamp)
+
         gen_service = GenService(
             domain_storage_engine=self._ports.domain_storage_engine,
             concept_registry=self._concept_registry,
@@ -116,7 +118,7 @@ class JournalUpdateSettingsUseCase(
             user=context.user,
             workspace=context.workspace,
             gen_even_if_not_modified=True,
-            today=self._time_provider.get_current_date(),
+            today=today,
             gen_targets=[SyncTarget.JOURNALS],
             period=None,
         )
@@ -126,7 +128,7 @@ class JournalUpdateSettingsUseCase(
                 schedule = schedules.get_schedule(
                     period=period,
                     name=EntityName("Test"),
-                    right_now=self._time_provider.get_current_date().to_timestamp_at_end_of_day(),
+                    right_now=today.to_timestamp_at_end_of_day(),
                 )
 
                 journals_for_period = await uow.get(

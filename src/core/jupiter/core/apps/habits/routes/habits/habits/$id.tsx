@@ -140,10 +140,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const query = parseQuery(request, QuerySchema); // Parse the query parameters
 
   let earliestDate = query.viewOneIncludeStreakMarksEarliestDate;
-  let latestDate = query.viewOneIncludeStreakMarksLatestDate;
+  const latestDate = query.viewOneIncludeStreakMarksLatestDate;
   if (earliestDate === undefined) {
+    // The last day is left to the API, which knows the day it is for the
+    // habit's owner. This server knows only its own.
     earliestDate = DateTime.now().minus({ days: 90 }).toISODate();
-    latestDate = DateTime.now().toISODate();
   }
 
   try {

@@ -15,6 +15,8 @@ from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.testing.world import World
+from jupiter.core.users.testing.timezones import spend_the_evening_in_new_york
+from jupiter.framework.base.adate import ADate
 from jupiter.framework.update_action import UpdateAction
 from jupiter.framework.use_case import UnavailableForContextError
 
@@ -66,3 +68,17 @@ async def test_time_plans_must_be_on(world: World) -> None:
 
     with pytest.raises(UnavailableForContextError):
         await world.execute(TimePlanRegenUseCase, TimePlanRegenArgs())
+
+
+async def test_the_plans_go_by_the_day_of_the_user(world: World) -> None:
+    """Three days on from the 30th of June, not from the 1st of July of UTC."""
+    await spend_the_evening_in_new_york(world)
+
+    await world.execute(TimePlanRegenUseCase, TimePlanRegenArgs())
+
+    [weekly] = [
+        plan
+        for plan in await time_plans_of(world)
+        if plan.period == RecurringTaskPeriod.WEEKLY
+    ]
+    assert weekly.right_now == ADate.from_str("2026-07-03")

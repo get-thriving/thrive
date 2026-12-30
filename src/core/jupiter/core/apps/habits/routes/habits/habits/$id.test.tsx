@@ -102,7 +102,7 @@ describe("the habit page's loader", () => {
       1,
       expect.objectContaining({
         include_streak_marks_earliest_date: "2026-03-17",
-        include_streak_marks_latest_date: "2026-06-15",
+        include_streak_marks_latest_date: undefined,
       }),
     );
     expect(apiClient.habits.habitLoad).toHaveBeenNthCalledWith(

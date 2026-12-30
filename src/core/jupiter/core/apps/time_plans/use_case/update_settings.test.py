@@ -17,6 +17,7 @@ from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.scheduling_params import Schedulability
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.testing.world import World
+from jupiter.core.users.testing.timezones import spend_the_evening_in_new_york
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.use_case import UnavailableForContextError
 
@@ -139,3 +140,22 @@ async def test_time_plans_must_be_on(world: World) -> None:
 
     with pytest.raises(UnavailableForContextError):
         await change_settings(world, include_aspects_in_note=True)
+
+
+async def test_what_is_archived_goes_by_the_day_of_the_user(world: World) -> None:
+    """June's plan is still this month's in New York, though not in UTC."""
+    await change_settings(
+        world, periods=[_MONTHLY], generation_in_advance_days={_MONTHLY: 3}
+    )
+    await spend_the_evening_in_new_york(world)
+
+    await change_settings(
+        world,
+        generation_approach=TimePlanGenerationApproach.NONE,
+        generation_in_advance_days={},
+        planning_task_eisen=None,
+        planning_task_difficulty=None,
+    )
+
+    [plan] = await time_plans_of(world)
+    assert plan.archived

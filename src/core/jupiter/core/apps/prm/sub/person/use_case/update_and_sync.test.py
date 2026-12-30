@@ -18,13 +18,19 @@ from jupiter.core.apps.prm.testing.builders import (
     tasks_of,
 )
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.common.sub.access.access_level import AccessLevel
-from jupiter.core.common.sub.access.testing.builders import another_user, invite
+from jupiter.core.common.sub.access.access_level import (
+    AccessLevel,
+)
+from jupiter.core.common.sub.access.testing.builders import (
+    another_user,
+    invite,
+)
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
 from jupiter.core.common.sub.inbox_tasks.testing.builders import (
     inbox_task_collection_ref_id,
 )
 from jupiter.core.testing.world import World
+from jupiter.core.users.testing.timezones import spend_the_evening_in_new_york
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.update_action import UpdateAction
@@ -120,3 +126,18 @@ async def test_a_rename_renames_the_occasions_tasks_too(world: World) -> None:
     tasks = await tasks_of(world, occasion_link(birthday))
     assert tasks
     assert all("Grace Murray" in str(t.name) for t in tasks)
+
+
+async def test_a_writer_syncs_them_for_the_day_of_the_owner(world: World) -> None:
+    """Even when it is already the next day for the writer."""
+    bob = await another_user(world)
+    await spend_the_evening_in_new_york(world)
+    grace = await a_person(world)
+    await invite(world, person_link(grace), bob, level=AccessLevel.WRITER)
+
+    await _update(
+        world, grace.ref_id, catch_up_period=RecurringTaskPeriod.DAILY, as_user=bob
+    )
+
+    [task] = await tasks_of(world, person_link(grace))
+    assert task.due_date == ADate.from_str("2026-06-30")

@@ -191,7 +191,7 @@ class SlackTaskUpdateUseCase(
             user=context.user,
             workspace=context.workspace,
             gen_even_if_not_modified=False,
-            today=self._time_provider.get_current_date(),
+            today=context.user.local_date(context.domain_context.action_timestamp),
             gen_targets=[SyncTarget.SLACK_TASKS],
             period=None,
             filter_slack_task_ref_ids=[args.ref_id],

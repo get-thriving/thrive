@@ -20,6 +20,9 @@ from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.testing.world import World
+from jupiter.core.users.testing.timezones import NEW_YORK, move_to
+from jupiter.framework.base.adate import ADate
+from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.use_case import UnavailableForContextError
 
 
@@ -70,3 +73,23 @@ async def test_life_plans_must_be_on(world: World) -> None:
 
     with pytest.raises(UnavailableForContextError):
         await _regen(world)
+
+
+async def test_the_eval_tasks_go_by_the_day_of_the_user(world: World) -> None:
+    """Seven days on it is still June in New York, so none is made for July."""
+    await change_eval_settings(
+        world,
+        eval_approach=LifePlanEvalApproach.TASK,
+        eval_periods=[RecurringTaskPeriod.MONTHLY],
+        eval_task_eisen=Eisen.IMPORTANT,
+        eval_task_difficulty=Difficulty.HARD,
+        eval_task_generation_in_advance_days={RecurringTaskPeriod.MONTHLY: 7},
+    )
+    await move_to(world, NEW_YORK)
+    # The 23rd in New York and the 24th in UTC, seven days on from which is July.
+    world.time.set(Timestamp.from_components(2026, 6, 24, 1, 0))
+
+    await _regen(world)
+
+    [task] = await eval_tasks_of(world)
+    assert task.due_date == ADate.from_str("2026-06-30")

@@ -80,6 +80,7 @@ class Chore(LeafEntity):
     @create_entity_action
     def new_chore(
         ctx: DomainContext,
+        today: ADate,
         chore_collection_ref_id: EntityId,
         aspect_ref_id: EntityId,
         chapter_ref_id: EntityId | None,
@@ -94,9 +95,10 @@ class Chore(LeafEntity):
         suspended: bool,
         must_do: bool,
     ) -> "Chore":
-        """Create a chore."""
-        today = ADate.from_date(ctx.action_timestamp.as_date())
+        """Create a chore, which starts today unless told otherwise.
 
+        Today is the user's, which the time of the action does not say.
+        """
         if (
             start_at_date is not None
             and end_at_date is not None

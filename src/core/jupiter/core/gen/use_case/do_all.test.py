@@ -6,7 +6,9 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from jupiter.core.apps.habits.testing.builders import a_habit, tasks_of
 from jupiter.core.common.email_address import EmailAddress
+from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.gen.use_case.do_all import GenDoAllArgs, GenDoAllUseCase
 from jupiter.core.hosting import Hosting
 from jupiter.core.licensing.holder_kind import LicenseHolderKind
@@ -20,7 +22,14 @@ from jupiter.core.licensing.testing.sqlite_world import (
 from jupiter.core.testing.workspace_failures import FailsForOneWorkspace
 from jupiter.core.testing.world import World
 from jupiter.core.users.root import User
+from jupiter.core.users.testing.timezones import (
+    NEW_YORK,
+    NEW_YORK_EVENING,
+    SYDNEY,
+    move_to,
+)
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.timestamp import Timestamp
 
 
 # Jobs that make things for users leave the read-only ones alone.
@@ -112,9 +121,7 @@ def test_gen_skips_a_workspace_whose_access_is_read_only(
             )
         )
         use_case._concept_registry = SimpleNamespace()
-        use_case._time_provider = SimpleNamespace(
-            get_current_date=lambda: None, get_current_time=lambda: NOW
-        )
+        use_case._time_provider = SimpleNamespace(get_current_time=lambda: NOW)
         use_case._progress_reporter_factory = SimpleNamespace(
             new_reporter=lambda _: SimpleNamespace()
         )
@@ -138,3 +145,43 @@ async def test_a_workspace_that_fails_is_skipped_and_the_others_go_on(
     await world.execute(GenDoAllUseCase, GenDoAllArgs())
 
     assert service.done == [bobs]
+
+
+async def test_each_workspace_is_generated_for_the_day_of_its_user(
+    world: World,
+) -> None:
+    """At the same moment it is one day in New York and the next in Sydney."""
+    bob, _ = await world.sign_up(EmailAddress("bob@example.com"), name="Bob")
+    adas = await a_habit(world, period=RecurringTaskPeriod.DAILY)
+    bobs = await a_habit(world, period=RecurringTaskPeriod.DAILY, as_user=bob)
+    await move_to(world, NEW_YORK)
+    await move_to(world, SYDNEY, as_user=bob)
+    world.time.set(NEW_YORK_EVENING)
+
+    await world.execute(GenDoAllUseCase, GenDoAllArgs())
+    await world.execute(GenDoAllUseCase, GenDoAllArgs())
+
+    assert [str(task.due_date) for task in await tasks_of(world, adas)] == [
+        "2026-06-30",
+        "2026-06-15",
+    ]
+    assert [str(task.due_date) for task in await tasks_of(world, bobs)] == [
+        "2026-07-01",
+        "2026-06-15",
+    ]
+
+
+async def test_the_day_turns_when_it_does_for_the_user(world: World) -> None:
+    """Not at midnight UTC, and only once."""
+    habit = await a_habit(world, period=RecurringTaskPeriod.DAILY)
+    await move_to(world, NEW_YORK)
+    world.time.set(Timestamp.from_components(2026, 6, 15, 20, 0))
+
+    for _ in range(12):
+        await world.execute(GenDoAllUseCase, GenDoAllArgs())
+        world.time.advance(hours=1)
+
+    [today, yesterday] = await tasks_of(world, habit)
+    assert str(yesterday.due_date) == "2026-06-15"
+    assert str(today.due_date) == "2026-06-16"
+    assert today.created_time == Timestamp.from_components(2026, 6, 16, 4, 0)

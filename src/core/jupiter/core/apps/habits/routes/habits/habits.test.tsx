@@ -97,7 +97,7 @@ describe("the habits page", () => {
       1,
       expect.objectContaining({
         include_streak_marks_earliest_date: "2025-06-15",
-        include_streak_marks_latest_date: "2026-06-15",
+        include_streak_marks_latest_date: undefined,
       }),
     );
     expect(apiClient.habits.habitFindStreaks).toHaveBeenNthCalledWith(

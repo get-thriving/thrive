@@ -11,6 +11,9 @@ from jupiter.core.config import JupiterLoggedInMutationContext
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.gen.service.gen import GenService
 from jupiter.core.sync_target import SyncTarget
+from jupiter.core.user_workspace_link.service.load_workspace_today import (
+    LoadWorkspaceTodayService,
+)
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.use_case import mutation_use_case
 
@@ -42,6 +45,9 @@ class OccasionUpdateAndSyncUseCase(OccasionUpdateUseCase):
             occasion = await uow.get_for(Occasion).load_by_id(args.ref_id)
             person = await uow.get_for(Person).load_by_id(occasion.person.ref_id)
             workspace = await self.load_entity_workspace(uow, context.workspace, person)
+            today = await LoadWorkspaceTodayService().do_it(
+                uow, workspace.ref_id, context.domain_context.action_timestamp
+            )
 
         await GenService(
             self._ports.domain_storage_engine,
@@ -52,7 +58,7 @@ class OccasionUpdateAndSyncUseCase(OccasionUpdateUseCase):
             user=context.user,
             workspace=workspace,
             gen_even_if_not_modified=True,
-            today=self._time_provider.get_current_date(),
+            today=today,
             gen_targets=[SyncTarget.PERSONS],
             period=None,
             filter_person_ref_ids=[person.ref_id],

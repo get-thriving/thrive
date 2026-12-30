@@ -22,6 +22,8 @@ from jupiter.core.common.sub.contacts.sub.contact.root import Contact
 from jupiter.core.common.sub.contacts.sub.link.root import ContactLinkRepository
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.testing.world import World
+from jupiter.core.users.testing.timezones import spend_the_evening_in_new_york
+from jupiter.framework.base.adate import ADate
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.use_case import UnavailableForContextError
 
@@ -96,3 +98,13 @@ async def test_a_person_cannot_go_in_an_archived_circle(world: World) -> None:
 
     with pytest.raises(InputValidationError, match="circles do not exist"):
         await a_person(world, circles=[old_friends])
+
+
+async def test_the_first_catch_up_is_for_the_day_of_the_user(world: World) -> None:
+    """Not the one it already is in UTC."""
+    await spend_the_evening_in_new_york(world)
+
+    grace = await a_person(world, catch_up_period=RecurringTaskPeriod.DAILY)
+
+    [task] = await tasks_of(world, person_link(grace))
+    assert task.due_date == ADate.from_str("2026-06-30")

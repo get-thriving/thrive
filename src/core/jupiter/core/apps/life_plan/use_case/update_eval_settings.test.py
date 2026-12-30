@@ -16,7 +16,9 @@ from jupiter.core.common.scheduling_params import Schedulability
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.testing.world import World
+from jupiter.core.users.testing.timezones import NEW_YORK, move_to
 from jupiter.framework.base.adate import ADate
+from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.use_case import UnavailableForContextError
 
@@ -106,3 +108,22 @@ async def test_life_plans_must_be_on(world: World) -> None:
 
     with pytest.raises(UnavailableForContextError):
         await change_eval_settings(world, **_WITH_TASKS)
+
+
+async def test_the_eval_tasks_go_by_the_day_of_the_user(world: World) -> None:
+    """Seven days on it is still June in New York, and the month's task is June's."""
+    await move_to(world, NEW_YORK)
+    # The 23rd in New York and the 24th in UTC, seven days on from which is July.
+    world.time.set(Timestamp.from_components(2026, 6, 24, 1, 0))
+
+    await change_eval_settings(
+        world,
+        **{
+            **_WITH_TASKS,
+            "eval_periods": [_MONTHLY],
+            "eval_task_generation_in_advance_days": {_MONTHLY: 7},
+        },
+    )
+
+    [monthly] = _live(await eval_tasks_of(world))
+    assert monthly.due_date == ADate.from_str("2026-06-30")
