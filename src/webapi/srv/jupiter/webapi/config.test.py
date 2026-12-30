@@ -19,6 +19,7 @@ from jupiter.core.config import (
     JupiterLoggedInSession,
 )
 from jupiter.core.env import Env
+from jupiter.core.notifications.impl.web_push_key import WebPushKey
 from jupiter.core.testing.global_properties import make_global_properties
 from jupiter.core.testing.world import (
     DEFAULT_PASSWORD,
@@ -75,6 +76,7 @@ _ENV = {  # nosec B104, B105 - values the tests read back, no real secrets
     "APPLE_REFRESH_TOKEN_ENCRYPTION_KEY": "",
     "STRIPE_API_KEY": "",
     "STRIPE_WEBHOOK_SECRET": "",
+    "WEB_PUSH_PRIVATE_KEY": WebPushKey.generate().private_key_base64url,
 }
 _UNSET = (
     "POSTGRES_DB_URL",
@@ -114,6 +116,16 @@ def test_the_properties_come_from_the_environment(env: list[Path]) -> None:
     assert properties.apple_native_client_id == "com.example.thrive"
     assert properties.stripe_portal_login_url is None
     assert properties.stripe_managed_payments is False
+    assert properties.notification_sender.web_push_key is not None
+
+
+def test_sending_notifications_needs_its_key(
+    env: list[Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("WEB_PUSH_PRIVATE_KEY", "")
+
+    with pytest.raises(Exception, match="WEB_PUSH_PRIVATE_KEY is required"):
+        build_web_api_properties(make_global_properties())
 
 
 def test_a_postgres_database_and_the_optional_settings_are_read_when_set(
