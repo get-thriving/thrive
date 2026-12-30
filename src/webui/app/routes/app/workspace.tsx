@@ -63,6 +63,9 @@ import { ReleaseUpdateWidget } from "@jupiter/core/infra/component/release-updat
 import { SearchWidget } from "@jupiter/core/common/sub/search/components/search-widget";
 import { LicenseBanner } from "@jupiter/core/licensing/components/license-banner";
 import { UserAvatar } from "@jupiter/core/users/components/user-avatar";
+import { PushAddressKeeper } from "@jupiter/core/notifications/components/push-address-keeper";
+import { NotificationsOffer } from "@jupiter/core/notifications/components/notifications-offer";
+import { loadDeviceCookie } from "@jupiter/core/users/sub/device/device-cookie.server";
 import { registerDevice } from "@jupiter/core/users/sub/device/register-device.server";
 import { NavigationProgress } from "@jupiter/core/infra/component/navigation-progress";
 import { StrataColumnsShell } from "@jupiter/core/infra/component/layout/strata-columns-shell";
@@ -153,6 +156,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     collaborationCount:
       summariesResponse.access_invites.length +
       summariesResponse.access_requests.length,
+    pushAddressMark: (await loadDeviceCookie(request)).pushed,
   };
 
   return data(
@@ -568,6 +572,11 @@ export default function Workspace() {
 
           <ScoreSnackbarManager scoreAction={scoreAction} />
           <StreakCelebration scoreAction={scoreAction} />
+          <NotificationsOffer scoreAction={scoreAction} />
+          <PushAddressKeeper
+            userRefId={userRefId}
+            lastMark={loaderData.pushAddressMark}
+          />
           <LicenseBanner />
           <ReleaseUpdateWidget />
         </StrataColumnsShell>

@@ -14,6 +14,7 @@ from jupiter.core.config import (
 from jupiter.core.users.sub.device.device_id import DeviceId
 from jupiter.core.users.sub.device.name import DeviceName
 from jupiter.core.users.sub.device.root import Device
+from jupiter.core.users.sub.device.service.remove import RemoveDeviceService
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.use_case import mutation_use_case
@@ -83,7 +84,7 @@ class DeviceRegisterUseCase(
             device = previous
         elif previous is not None:
             # Both are the device the user is on, which should be there once.
-            await uow.get_for(Device).remove(ctx, previous.ref_id)
+            await RemoveDeviceService().do_it(ctx, uow, previous)
 
         if device is None:
             device = await uow.get_for(Device).create(

@@ -41,6 +41,7 @@ export default defineConfig({
       include: [
         "src/core/jupiter/**/*.{ts,tsx}",
         "src/webui/app/**/*.{ts,tsx}",
+        "src/webui/public/**/*.js",
         "src/published/app/**/*.{ts,tsx}",
         "src/landing/app/**/*.{ts,tsx}",
         "src/shell/{lib,pages}/**/*.js",

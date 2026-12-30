@@ -5,17 +5,16 @@ import {
   AppShell,
 } from "@jupiter/webapi-client";
 import {
-  Box,
   Button,
   Card,
   CardActions,
   CardContent,
   Typography,
-  styled,
 } from "@mui/material";
 import { useContext, useEffect, useState } from "react";
 
 import { GlobalPropertiesContext } from "#/core/config-client";
+import { FloatingBox } from "#/core/infra/component/floating-box";
 import { FrontDoorInfoContext } from "#/core/infra/frontdoor-info-context";
 import type { ReleaseManifestResult } from "#/core/infra/release";
 
@@ -142,7 +141,7 @@ export function ReleaseUpdateWidget() {
 
     if (action) {
       return (
-        <StyledFloatingBox>
+        <FloatingBox>
           <Card>
             <CardContent>
               <Typography variant="body1">
@@ -169,7 +168,7 @@ export function ReleaseUpdateWidget() {
               </Button>
             </CardActions>
           </Card>
-        </StyledFloatingBox>
+        </FloatingBox>
       );
     }
   }
@@ -178,7 +177,7 @@ export function ReleaseUpdateWidget() {
   // This means that the core that's running locally inside the app shell needs a reload.
   if (releaseManifestResult.latestServerVersion !== globalProperties.version) {
     return (
-      <StyledFloatingBox>
+      <FloatingBox>
         <Card>
           <CardContent>
             <Typography variant="body1">
@@ -202,20 +201,10 @@ export function ReleaseUpdateWidget() {
             </Button>
           </CardActions>
         </Card>
-      </StyledFloatingBox>
+      </FloatingBox>
     );
   }
 
   // Nothing to update!
   return <></>;
 }
-
-const StyledFloatingBox = styled(Box)({
-  position: "fixed",
-  bottom: 0,
-  left: "calc(50% - 150px)",
-  width: "300px",
-  marginBottom: "1rem",
-  padding: "1rem",
-  borderRadius: "1rem",
-});

@@ -38,7 +38,11 @@ trap _cleanup EXIT
 # registered only when the instance has that blend, so the instance whose OpenAPI spec the
 # clients are made from has to have all of them, as it has every hosting (ADR 0008, 0024).
 # The Stripe key and secret are placeholders from Config.project: nothing calls Stripe.
+# The web push key is made for this and forgotten: nothing is sent either (ADR 0032).
 export COMMERCE=stripe
+export NOTIFICATIONS=push
+WEB_PUSH_PRIVATE_KEY=$(uv run python -c "from jupiter.core.notifications.impl.web_push_key import WebPushKey; print(WebPushKey.generate().private_key_base64url)")
+export WEB_PUSH_PRIVATE_KEY
 
 # --- Start services ---
 log info "Starting Jupiter for API generation on webapi port $webapi_port"

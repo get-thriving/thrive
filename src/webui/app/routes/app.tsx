@@ -19,6 +19,7 @@ import { OverdueThresholdsContext } from "@jupiter/core/infra/overdue-thresholds
 import { ServiceLinksContext } from "@jupiter/core/infra/service-links-context";
 import { StartupLoadingScreen } from "@jupiter/core/infra/component/startup-loading-screen";
 import { hasShellFeature, ShellFeature } from "@jupiter/core/frontdoor";
+import { NotificationOpener } from "@jupiter/core/notifications/components/notification-opener";
 import { loadFrontDoorInfo } from "@jupiter/core/frontdoor.server";
 import { ensureDeviceCookie } from "@jupiter/core/users/sub/device/device-cookie.server";
 import {
@@ -161,6 +162,7 @@ export default function App() {
                 {/* Ahead of the page, so it is drawn first. */}
                 {loaderData.serviceProperties.frontDoorInfo.appShell ===
                   AppShell.MOBILE_CAPACITOR && <StartupLoadingScreen />}
+                <NotificationOpener />
                 <Outlet />
               </GoogleMapsApiKeyContext.Provider>
             </OverdueThresholdsContext.Provider>

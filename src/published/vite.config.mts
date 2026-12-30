@@ -4,8 +4,11 @@ import { fileURLToPath } from "node:url";
 import { reactRouter } from "@react-router/dev/vite";
 import { defineConfig } from "vite";
 
+import { freshWebapiClient } from "../core/jupiter/core/infra/fresh-webapi-client";
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CORE_DIR = path.resolve(HERE, "../core/jupiter/core");
+const WEBAPI_CLIENT_DIR = path.resolve(HERE, "../../gen/ts/webapi-client/dist");
 
 export default defineConfig(({ command }) => ({
   // The published service always lives under the `/publish` path: its routes are
@@ -127,5 +130,5 @@ export default defineConfig(({ command }) => ({
       /^@emotion\//,
     ],
   },
-  plugins: [reactRouter()],
+  plugins: [reactRouter(), freshWebapiClient(WEBAPI_CLIENT_DIR)],
 }));

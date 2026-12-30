@@ -1,3 +1,4 @@
+import { PushAnswer } from "@jupiter/webapi-client";
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -11,6 +12,12 @@ import {
   itExplainsLoadErrors,
   recordPosts,
 } from "@jupiter/core/testing/route-page";
+import { loadNotifications } from "@jupiter/core/notifications/load-notifications.server";
+import {
+  aNotificationSettings,
+  aNotifiedDevice,
+} from "@jupiter/core/notifications/testing/notifications";
+import { currentDeviceId } from "@jupiter/core/users/sub/device/register-device.server";
 import { aDevice } from "@jupiter/core/users/sub/device/testing/device";
 
 import * as page from "~/routes/app/workspace/account/devices/$id";
@@ -19,6 +26,14 @@ vi.mock(
   "@jupiter/core/infra/api-clients.server",
   () => import("@jupiter/core/testing/fake-api-clients-server"),
 );
+
+vi.mock("@jupiter/core/notifications/load-notifications.server", () => ({
+  loadNotifications: vi.fn(async () => null),
+}));
+
+vi.mock("@jupiter/core/users/sub/device/register-device.server", () => ({
+  currentDeviceId: vi.fn(async () => undefined),
+}));
 
 const PATH = "/app/workspace/account/devices/1";
 const PATTERN = "/app/workspace/account/devices/:id";
@@ -31,8 +46,26 @@ describe("the device page's data", () => {
 
     expect(await page.loader(loaderArgs(PATH, PARAMS))).toEqual({
       device: aDevice(),
+      isCurrent: false,
+      notifications: null,
     });
     expect(apiClient.users.deviceLoad).toHaveBeenCalledWith({ ref_id: "1" });
+  });
+
+  it("has what the device gets, where notifications are sent", async () => {
+    apiClient.users.deviceLoad.mockResolvedValue({ device: aDevice() });
+    vi.mocked(currentDeviceId).mockResolvedValueOnce(aDevice().device_id);
+    vi.mocked(loadNotifications).mockResolvedValueOnce({
+      notification_settings: aNotificationSettings(),
+      devices: [aNotifiedDevice({ device_ref_id: "2" }), aNotifiedDevice()],
+      web_push_public_key: "key",
+    });
+
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toEqual({
+      device: aDevice(),
+      isCurrent: true,
+      notifications: { publicKey: "key", ofDevice: aNotifiedDevice() },
+    });
   });
 
   it("is not found for a device that is not there", async () => {
@@ -55,6 +88,43 @@ describe("the device page's data", () => {
     expect(result).toEqual({ theType: "no-error-no-data" });
   });
 
+  it.each([
+    ["true", true],
+    ["false", false],
+  ])("takes the notifications being on: %s", async (isOn, is_on) => {
+    apiClient.application.notificationsSwitchDevice.mockResolvedValue(
+      null as never,
+    );
+
+    const result = await page.action(
+      actionArgs(PATH, { intent: "row", row: "notifications", isOn }, PARAMS),
+    );
+
+    expect(
+      apiClient.application.notificationsSwitchDevice,
+    ).toHaveBeenCalledWith({
+      device_ref_id: "1",
+      is_on,
+    });
+    expect(result).toEqual({ theType: "no-error-no-data" });
+  });
+
+  it("sends a test, and says how it went", async () => {
+    apiClient.application.notificationsSendTest.mockResolvedValue({
+      answer: PushAnswer.SENT,
+    });
+
+    expect(
+      await page.action(actionArgs(PATH, { intent: "send-test" }, PARAMS)),
+    ).toEqual({
+      theType: "no-error-some-data",
+      data: { answer: PushAnswer.SENT },
+    });
+    expect(apiClient.application.notificationsSendTest).toHaveBeenCalledWith({
+      device_ref_id: "1",
+    });
+  });
+
   it("says what the WebAPI refused about the name", async () => {
     apiClient.users.deviceRename.mockRejectedValue(
       makeApiError(422, validationErrorBody("name", "Too long")),
@@ -67,12 +137,12 @@ describe("the device page's data", () => {
 });
 
 describe("the device page", () => {
-  function showDevice() {
+  function showDevice(notifications: unknown = null) {
     const posts = recordPosts();
     const rendered = renderRoute(page, {
       path: PATH,
       pattern: PATTERN,
-      loaderData: { device: aDevice() },
+      loaderData: { device: aDevice(), isCurrent: true, notifications },
       action: posts.action,
     });
     return { posts, ...rendered };
@@ -90,6 +160,23 @@ describe("the device page", () => {
     await user.type(name, "Work laptop{Enter}");
 
     await expect.poll(() => posts.last()).toEqual(NEW_NAME);
+  });
+
+  it("has the device's notifications, where they are sent", async () => {
+    showDevice({ publicKey: "key", ofDevice: aNotifiedDevice() });
+
+    expect(
+      await screen.findByRole("switch", {
+        name: "Notifications on this device",
+      }),
+    ).toBeChecked();
+  });
+
+  it("says nothing of notifications where none are sent", async () => {
+    showDevice();
+
+    await screen.findByRole("textbox", { name: "Name" });
+    expect(screen.queryByText("Notifications")).toBeNull();
   });
 
   it("posts no empty name", async () => {

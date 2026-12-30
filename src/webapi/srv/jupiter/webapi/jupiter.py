@@ -28,6 +28,7 @@ from jupiter.core.backend_blend import (
     JupiterCommerceBackend,
     JupiterCrmBackend,
     JupiterLocationResolver,
+    JupiterNotificationsBackend,
     JupiterTelemetry,
     JupiterWebApiEmailSender,
     JupiterWebApiImageStore,
@@ -70,6 +71,15 @@ from jupiter.core.config import JupiterPorts, build_global_properties
 from jupiter.core.infra.telemetry.sentry.jupiter_sentry_telemetry import (
     JupiterSentryTelemetry,
 )
+from jupiter.core.notifications.impl.noop_notification_sender import (
+    NoOpNotificationSender,
+)
+from jupiter.core.notifications.impl.push_notification_sender import (
+    PushNotificationSender,
+)
+from jupiter.core.notifications.impl.web_push import WebPush
+from jupiter.core.notifications.impl.web_push_key import WebPushKey
+from jupiter.core.notifications.notification_sender import NotificationSender
 from jupiter.framework.auth.auth_token_stamper import AuthTokenStamper
 from jupiter.framework.concepts.standard import ModuleExplorerConceptRegistry
 from jupiter.framework.mutation_inovcation.recorders.impl.postgres import (
@@ -299,6 +309,20 @@ async def main() -> None:
             service_properties.image_store.local_root, global_properties.instance
         )
 
+    notification_sender: NotificationSender
+    if global_properties.notifications_backend == JupiterNotificationsBackend.PUSH:
+        notification_sender = PushNotificationSender(
+            WebPush(
+                WebPushKey.from_base64url(
+                    service_properties.notification_sender.web_push_private_key
+                ),
+                service_properties.notification_sender.web_push_contact,
+                request_time_provider,
+            )
+        )
+    else:
+        notification_sender = NoOpNotificationSender()
+
     ports = JupiterPorts(
         domain_storage_engine=domain_storage_engine,
         search_storage_engine=search_storage_engine,
@@ -309,6 +333,7 @@ async def main() -> None:
         stripe_client=stripe_client,
         image_store=image_store,
         location_resolver=location_resolver,
+        notification_sender=notification_sender,
         google_oauth_client=google_oauth_client,
         apple_oauth_client=apple_oauth_client,
     )
@@ -372,6 +397,7 @@ async def main() -> None:
     rich_print(f"  Stripe Client: {stripe_client.__class__.__name__}")
     rich_print(f"  Image Store: {image_store.__class__.__name__}")
     rich_print(f"  Location Resolver: {location_resolver.__class__.__name__}")
+    rich_print(f"  Notification Sender: {notification_sender.__class__.__name__}")
     rich_print(f"  Google OAuth Client: {google_oauth_client.__class__.__name__}")
     rich_print(f"  Apple OAuth Client: {apple_oauth_client.__class__.__name__}")
     rich_print("=" * 80)

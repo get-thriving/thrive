@@ -7,6 +7,8 @@ import {
   GOOGLE_OAUTH_STATE_COOKIE_NAME,
   SESSION_COOKIE_NAME,
 } from "@jupiter/core/infra/names";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import { disconnectDevice } from "@jupiter/core/notifications/disconnect-device.server";
 
 import { SERVICE_PROPERTIES } from "~/logic/config.server";
 import { destroySession, getSession } from "~/sessions";
@@ -35,6 +37,13 @@ function clearLegacyDomainScopedCookie(request: Request, name: string): string {
 }
 
 export async function logoutAndRedirectToLogin(request: Request) {
+  // While they are still signed in, as it is them the device stops nudging.
+  const deviceCookie = await disconnectDevice(
+    request,
+    () => getLoggedInApiClient(request),
+    SERVICE_PROPERTIES.sessionCookieSecure,
+  );
+
   const session = await getSession(request.headers.get("Cookie"));
   session.unset(AUTH_TOKEN_NAME);
 
@@ -48,6 +57,10 @@ export async function logoutAndRedirectToLogin(request: Request) {
     "Set-Cookie",
     await clearAppleOauthState(SERVICE_PROPERTIES.sessionCookieSecure),
   );
+
+  if (deviceCookie !== null) {
+    headers.append("Set-Cookie", deviceCookie);
+  }
 
   for (const name of [
     SESSION_COOKIE_NAME,

@@ -51,6 +51,9 @@ from jupiter.core.config import (
     JupiterPorts,
     load_config_project_env,
 )
+from jupiter.core.notifications.notification_sender_properties import (
+    NotificationSenderProperties,
+)
 from jupiter.framework.appform.webapi.appform import WebApiAppForm
 from jupiter.framework.appform.webapi.commands import (
     GuestMutationCommand,
@@ -114,6 +117,7 @@ class JupiterWebApiProperties(ServiceProperties):
     telemetry: JupiterTelemetry
     search_backend: JupiterWebApiSearchBackend
     image_store: ImageStoreProperties
+    notification_sender: NotificationSenderProperties
     crm_backend: JupiterCrmBackend
     email_sender_backend: JupiterWebApiEmailSender
     sqlite_db_url: str
@@ -261,6 +265,9 @@ def build_web_api_properties(
         telemetry=telemetry,
         search_backend=search_backend,
         image_store=ImageStoreProperties.from_env(),
+        notification_sender=NotificationSenderProperties.from_env(
+            global_properties.notifications_backend
+        ),
         crm_backend=crm_backend,
         email_sender_backend=email_sender_backend,
         sentry_dsn=sentry_dsn,

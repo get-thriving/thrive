@@ -27,6 +27,7 @@ from jupiter.core.backend_blend import (
     JupiterCrmBackend,
     JupiterEmailVerificationStrategy,
     JupiterLocationResolver,
+    JupiterNotificationsBackend,
     JupiterTelemetry,
 )
 from jupiter.core.commerce.stripe_client import StripeClient
@@ -49,6 +50,7 @@ from jupiter.core.licensing.public_key import LicensePublicKey
 from jupiter.core.licensing.public_keys import PROD_PUBLIC_KEYS
 from jupiter.core.licensing.service.require_license import RequireLicenseService
 from jupiter.core.licensing.signing_key import LicenseSigningKey
+from jupiter.core.notifications.notification_sender import NotificationSender
 from jupiter.core.universe import Universe
 from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLinkRepository,
@@ -111,6 +113,7 @@ class JupiterPorts(DomainPorts):
     stripe_client: StripeClient
     image_store: ImageStore
     location_resolver: LocationResolver
+    notification_sender: NotificationSender
     google_oauth_client: GoogleOauthClient | None = None
     apple_oauth_client: AppleOauthClient | None = None
 
@@ -133,6 +136,8 @@ class JupiterGlobalProperties(GlobalProperties):
     crm_backend: JupiterCrmBackend
     # Whether Thrive sells subscriptions (ADR 0024).
     commerce_backend: JupiterCommerceBackend
+    # Whether Thrive sends push notifications (ADR 0032).
+    notifications_backend: JupiterNotificationsBackend
     location_resolver: JupiterLocationResolver
     # The page of the web UI where an invite is taken up, for links to it.
     webui_invite_path: UrlPath
@@ -157,6 +162,8 @@ class JupiterGlobalProperties(GlobalProperties):
             return self.hosting
         elif isinstance(filter_val, JupiterCommerceBackend):
             return self.commerce_backend
+        elif isinstance(filter_val, JupiterNotificationsBackend):
+            return self.notifications_backend
         raise Exception(f"Invalid filter type: {type(filter_val)}")
 
 
@@ -236,6 +243,34 @@ def checked_commerce_backend(
             "which can never sell (ADR 0024)"
         )
     return commerce_backend
+
+
+def checked_notifications_backend(
+    configured: str | None, hosting: Hosting
+) -> JupiterNotificationsBackend:
+    """The notifications backend an instance is set to, if that is allowed.
+
+    `NOTIFICATIONS` is `noop` when left empty. Our apps only take pushes signed with
+    our own keys, so a self-hosted instance can't be set to `push`: that stops it at
+    startup rather than quietly reaching only some of its users.
+    """
+    if configured is None or configured == "":
+        return JupiterNotificationsBackend.NOOP
+    try:
+        notifications_backend = JupiterNotificationsBackend(configured)
+    except ValueError as err:
+        allowed = ", ".join(n.value for n in JupiterNotificationsBackend)
+        raise Exception(
+            f"Invalid NOTIFICATIONS '{configured}', expected one of: {allowed}"
+        ) from err
+    if (
+        notifications_backend == JupiterNotificationsBackend.PUSH
+        and hosting == Hosting.SELF_HOSTED
+    ):
+        raise Exception(
+            "NOTIFICATIONS=push is not allowed on a self-hosted instance (ADR 0032)"
+        )
+    return notifications_backend
 
 
 def checked_license_signing_key(
@@ -329,6 +364,9 @@ def build_global_properties() -> JupiterGlobalProperties:
     telemetry = JupiterTelemetry(cast(str, os.getenv("TELEMETRY", "local")))
     crm_backend = JupiterCrmBackend(cast(str, os.getenv("CRM", "noop")))
     commerce_backend = checked_commerce_backend(os.getenv("COMMERCE"), hosting)
+    notifications_backend = checked_notifications_backend(
+        os.getenv("NOTIFICATIONS"), hosting
+    )
     location_resolver = JupiterLocationResolver(
         cast(str, os.getenv("LOCATION_RESOLVER", "noop"))
     )
@@ -356,6 +394,7 @@ def build_global_properties() -> JupiterGlobalProperties:
         telemetry=telemetry,
         crm_backend=crm_backend,
         commerce_backend=commerce_backend,
+        notifications_backend=notifications_backend,
         location_resolver=location_resolver,
         webui_invite_path=webui_invite_path,
         license_signing_key=license_signing_key,

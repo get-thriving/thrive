@@ -23,6 +23,7 @@ from jupiter.core.backend_blend import (
     JupiterCrmBackend,
     JupiterEmailVerificationStrategy,
     JupiterLocationResolver,
+    JupiterNotificationsBackend,
     JupiterTelemetry,
 )
 from jupiter.core.common.url_path import UrlPath
@@ -38,6 +39,7 @@ from jupiter.core.config import (
     build_trusted_public_keys,
     checked_commerce_backend,
     checked_license_signing_key,
+    checked_notifications_backend,
     effective_auth_provider,
     effective_hosting,
     is_real_user_ref_id,
@@ -324,6 +326,39 @@ def test_something_that_is_not_a_backend_is_refused() -> None:
     """A typo is an error, not a quiet fallback."""
     with pytest.raises(Exception, match="Invalid COMMERCE 'paypal'"):
         checked_commerce_backend("paypal", Hosting.HOSTED_GLOBAL)
+
+
+@pytest.mark.parametrize("configured", [None, "", "noop"])
+@pytest.mark.parametrize("hosting", list(Hosting))
+def test_there_are_no_notifications_unless_asked_for(
+    configured: str | None, hosting: Hosting
+) -> None:
+    """Left empty or not, on every kind of instance."""
+    assert (
+        checked_notifications_backend(configured, hosting)
+        == JupiterNotificationsBackend.NOOP
+    )
+
+
+@pytest.mark.parametrize("hosting", [Hosting.HOSTED_GLOBAL, Hosting.LOCAL])
+def test_push_is_for_hosted_and_development(hosting: Hosting) -> None:
+    """Where our own keys are."""
+    assert (
+        checked_notifications_backend("push", hosting)
+        == JupiterNotificationsBackend.PUSH
+    )
+
+
+def test_a_self_hosted_instance_refuses_push() -> None:
+    """Rather than reach only some of its users."""
+    with pytest.raises(Exception, match="not allowed on a self-hosted"):
+        checked_notifications_backend("push", Hosting.SELF_HOSTED)
+
+
+def test_an_unknown_notifications_backend_is_refused() -> None:
+    """With the ones there are."""
+    with pytest.raises(Exception, match="expected one of: push, noop"):
+        checked_notifications_backend("pigeon", Hosting.HOSTED_GLOBAL)
 
 
 @pytest.mark.parametrize(
@@ -636,6 +671,7 @@ def test_the_global_properties_come_from_the_environment(
         telemetry=JupiterTelemetry.LOCAL,
         crm_backend=JupiterCrmBackend.NOOP,
         commerce_backend=JupiterCommerceBackend.NOOP,
+        notifications_backend=JupiterNotificationsBackend.NOOP,
         location_resolver=JupiterLocationResolver.NOOP,
         webui_invite_path=UrlPath("/app/invite"),
         license_signing_key=None,

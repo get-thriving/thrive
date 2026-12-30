@@ -68,6 +68,10 @@ import { StrataSection } from "@jupiter/core/infra/component/strata-section";
 import { UserAuthMethodTag } from "@jupiter/core/auth/component/user-auth-method-tag";
 import { authMethodName } from "@jupiter/core/auth/auth-method";
 import { AvatarPicker } from "@jupiter/core/users/components/avatar-picker";
+import { NotificationChoices } from "@jupiter/core/notifications/components/notification-choices";
+import { TurnOnNotifications } from "@jupiter/core/notifications/components/turn-on-notifications";
+import { isNotified } from "@jupiter/core/notifications/is-notified";
+import { loadNotifications } from "@jupiter/core/notifications/load-notifications.server";
 import { DeviceList } from "@jupiter/core/users/sub/device/components/device-list";
 import { currentDeviceId } from "@jupiter/core/users/sub/device/register-device.server";
 import { KeyBindingsEditor } from "@jupiter/core/users/components/key-bindings-editor";
@@ -76,6 +80,7 @@ import { strataKeyBindingsFrom } from "@jupiter/core/infra/strata/strata-key-bin
 import { handleActionApiError } from "@jupiter/core/infra/errors.server";
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 import type { NativeSignInCode } from "@jupiter/core/auth/component/lifecycle-oauth-provider-buttons";
 
@@ -93,6 +98,13 @@ const RowFormSchema = z.discriminatedUnion("row", [
     row: z.literal("expanded-rail"),
     useExpandedRail: z.enum(["true", "false"]),
   }),
+  // Whether they get a kind of nudge, and when (ADR 0032).
+  z.object({
+    row: z.enum(["habits-of-the-day", "streak-last-call"]),
+    isOn: z.enum(["true", "false"]),
+  }),
+  z.object({ row: z.literal("habits-of-the-day-time"), time: z.string() }),
+  z.object({ row: z.literal("streak-last-call-time"), time: z.string() }),
 ]);
 
 const UpdateFormSchema = z.discriminatedUnion("intent", [
@@ -145,12 +157,13 @@ export const handle = {
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
-  const [result, webUiSettingsResult, devicesResult, deviceId] =
+  const [result, webUiSettingsResult, devicesResult, deviceId, notifications] =
     await Promise.all([
       apiClient.users.userLoad({}),
       apiClient.users.webUiSettingsLoad({}),
       apiClient.users.deviceFind({}),
       currentDeviceId(request),
+      loadNotifications(apiClient),
     ]);
 
   return {
@@ -159,6 +172,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
     webUiSettings: webUiSettingsResult.web_ui_settings,
     devices: devicesResult.devices,
     currentDeviceId: deviceId,
+    // Null on an instance that sends none.
+    notifications: notifications && {
+      settings: notifications.notification_settings,
+      publicKey: notifications.web_push_public_key,
+      notifiedDeviceRefIds: notifications.devices
+        .filter(isNotified)
+        .map((device) => device.device_ref_id),
+    },
   };
 }
 
@@ -205,6 +226,38 @@ export async function action({ request }: ActionFunctionArgs) {
             key_bindings: { should_change: false },
           });
           return redirect(`/app/workspace/account?invalidateTopLevel=true`);
+
+        case "habits-of-the-day":
+        case "streak-last-call":
+          await apiClient.application.notificationSettingsUpdate({
+            wants_habits_of_the_day:
+              row.row === "habits-of-the-day"
+                ? { should_change: true, value: row.isOn === "true" }
+                : { should_change: false },
+            wants_streak_last_call:
+              row.row === "streak-last-call"
+                ? { should_change: true, value: row.isOn === "true" }
+                : { should_change: false },
+            habits_of_the_day_time: { should_change: false },
+            streak_last_call_time: { should_change: false },
+          });
+          return noErrorNoData();
+
+        case "habits-of-the-day-time":
+        case "streak-last-call-time":
+          await apiClient.application.notificationSettingsUpdate({
+            wants_habits_of_the_day: { should_change: false },
+            wants_streak_last_call: { should_change: false },
+            habits_of_the_day_time:
+              row.row === "habits-of-the-day-time"
+                ? { should_change: true, value: row.time }
+                : { should_change: false },
+            streak_last_call_time:
+              row.row === "streak-last-call-time"
+                ? { should_change: true, value: row.time }
+                : { should_change: false },
+          });
+          return noErrorNoData();
       }
     } catch (error) {
       return handleActionApiError(error);
@@ -362,6 +415,14 @@ export default function Account() {
   const [showCloseAccountDialog, setShowCloseAccountDialog] = useState(false);
 
   const rowAction = "/app/workspace/account";
+  const currentDevice = loaderData.devices.find(
+    (device) => device.device_id === loaderData.currentDeviceId,
+  );
+  const canTurnOnHere =
+    currentDevice !== undefined &&
+    !loaderData.notifications?.notifiedDeviceRefIds.includes(
+      currentDevice.ref_id,
+    );
   const timezone = useInlineRow({
     action: rowAction,
     row: "timezone",
@@ -625,8 +686,31 @@ export default function Account() {
         <DeviceList
           devices={loaderData.devices}
           currentDeviceId={loaderData.currentDeviceId}
+          notifiedDeviceRefIds={loaderData.notifications?.notifiedDeviceRefIds}
         />
       </StrataSection>
+
+      {loaderData.notifications && (
+        <StrataSection id="notifications-section" title="Notifications">
+          <Typography variant="body2">
+            A nudge or two in the evening, at the times below in your time zone.
+            What you choose here goes for all of your devices. To turn
+            notifications on or off for one of them, open it under Your Devices.
+          </Typography>
+          {canTurnOnHere && loaderData.notifications.publicKey && (
+            <Box>
+              <TurnOnNotifications
+                publicKey={loaderData.notifications.publicKey}
+              />
+            </Box>
+          )}
+          <NotificationChoices
+            action={rowAction}
+            settings={loaderData.notifications.settings}
+            inputsEnabled={inputsEnabled}
+          />
+        </StrataSection>
+      )}
 
       <StrataSection
         id="feature-flags-section"

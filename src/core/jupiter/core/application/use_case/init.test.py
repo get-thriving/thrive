@@ -43,6 +43,7 @@ from jupiter.core.gen.log import GenLog
 from jupiter.core.home.config import HomeConfig
 from jupiter.core.hosting import Hosting
 from jupiter.core.machine_access.domain import MachineAccessDomain
+from jupiter.core.notifications.notification_settings import NotificationSettings
 from jupiter.core.push_integrations.group import PushIntegrationGroup
 from jupiter.core.stats.log import StatsLog
 from jupiter.core.testing.world import AS_GUEST, DEFAULT_PASSWORD, World
@@ -62,6 +63,7 @@ _OF_A_USER: list[type[TrunkEntity] | type[StubEntity]] = [
     AdminDomain,
     MachineAccessDomain,
     WebUiSettings,
+    NotificationSettings,
 ]
 _OF_A_WORKSPACE: list[type[TrunkEntity] | type[StubEntity]] = [
     HomeConfig,

@@ -59,6 +59,9 @@ itself. A device also stays on the list after you log out on it.
 A browser is on the list for as long as it keeps its cookies. If you clear them,
 or browse privately, it shows up as a new one.
 
+On hosted Thrive, each device can also get [notifications](notifications.md), once
+you turn them on for it.
+
 ## Keyboard
 
 The Account page has a Keys section where you can change the key of every

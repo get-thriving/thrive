@@ -24,7 +24,7 @@ run = "uv run black src/api"
 hide = true
 sources = ["src/api/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/api --fix"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/api --fix"
 
 ["package:src:api:fix"]
 description = "Fix src/api module"
@@ -65,7 +65,7 @@ env.MYPYPATH = "../core"
 hide = true
 sources = ["src/api/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/api"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/api"
 
 ["package:src:api:lint:markdownlint-readme"]
 hide = true

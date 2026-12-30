@@ -3,12 +3,16 @@
 from typing import Final
 
 from jupiter.core.app import AppDistribution, AppPlatform, AppShell, AppVersion
+from jupiter.core.notifications.device_notification_settings import (
+    DeviceNotificationSettings,
+)
 from jupiter.core.users.sub.device.device_id import DeviceId
 from jupiter.core.users.sub.device.name import DeviceName
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
+    IsRefId,
     LeafSupportEntity,
     ParentLink,
     create_entity_action,
@@ -16,6 +20,7 @@ from jupiter.framework.entity import (
     update_entity_action,
 )
 from jupiter.framework.errors import InputValidationError
+from jupiter.framework.record import ContainsOneRecord
 
 # What runs the web UI. The rest (the CLI, the API, the MCP) are not devices.
 _DEVICE_SHELLS: Final[frozenset[AppShell]] = frozenset(
@@ -46,6 +51,10 @@ class Device(LeafSupportEntity):
     app_version: AppVersion
     # A day of the user, and not a moment, since a device registers once a day.
     last_seen_on: ADate
+
+    notification_settings = ContainsOneRecord(
+        DeviceNotificationSettings, device_ref_id=IsRefId()
+    )
 
     @staticmethod
     @create_entity_action

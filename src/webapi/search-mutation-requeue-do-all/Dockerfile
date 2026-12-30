@@ -30,6 +30,7 @@ COPY --parents \
     src/webapi/gc-do-all/pyproject.toml \
     src/webapi/clear-abandoned-users-do-all/pyproject.toml \
     src/webapi/commerce-sync-do-all/pyproject.toml \
+    src/webapi/notifications-do-all/pyproject.toml \
     src/webapi/image-gc-do-all/pyproject.toml \
     src/webapi/sync-google-user-data-do-all/pyproject.toml \
     src/webapi/sync-apple-user-data-do-all/pyproject.toml \

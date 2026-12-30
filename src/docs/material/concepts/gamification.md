@@ -80,6 +80,9 @@ A few rules to know about:
   marked as inactive, pause the streak of any habit. Habits that are weekly or
   longer can add a day, but you never lose the streak because of them.
 
+On hosted Thrive, a [notification](notifications.md) can tell you when a streak is
+about to end.
+
 Streaks do not give any points, and points do not change streaks.
 
 When you turn gamification on, or start with it already on from before streaks

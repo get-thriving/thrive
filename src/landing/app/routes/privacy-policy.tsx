@@ -27,6 +27,7 @@ export default function PrivacyPolicy() {
               "What you put into Thrive: your goals, tasks, habits, journals, notes, the people and contacts you add, places and pictures.",
               "If you sign in with Google or Apple: your name and email address, and from Google your profile picture.",
               "The devices you use Thrive on: a name for each, such as “Chrome on Windows” or “Thrive on iPhone”, the kind of device, the version of the app, an identifier, and the days you first and last used it. You can see them in the app. We remove the ones you have not used for 90 days.",
+              "If you turn notifications on for a device: the address its browser gives us to send them to, which ones you want and when, and a record of those we sent, kept for 90 days. We remove the address when you log out on the device.",
               "Technical information, such as your IP address and details of a request, when something goes wrong.",
             ],
             "We also use cookies to enable essential functionality of the app. One of them holds the identifier that tells us it is the same browser. They do not track you on other sites.",
@@ -72,6 +73,7 @@ export default function PrivacyPolicy() {
             "We do not sell your personal information. We share it only:",
             [
               "With the providers that run parts of Thrive for us: Render (hosting and database), Google Cloud (picture storage and place search), Algolia (search), Resend (email and our contact list) and Sentry (error reports).",
+              "If you turn notifications on, with the push service of your browser, which is run by its maker: Google, Mozilla, Apple or Microsoft. What a notification says is encrypted on the way, and they can't read it.",
               "With Stripe and Sold through Link, LLC, to take payments.",
               "When the law requires it, or to protect the integrity of the app.",
             ],

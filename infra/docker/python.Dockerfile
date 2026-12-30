@@ -39,6 +39,7 @@ COPY --parents \
     src/webapi/gc-do-all/pyproject.toml \
     src/webapi/clear-abandoned-users-do-all/pyproject.toml \
     src/webapi/commerce-sync-do-all/pyproject.toml \
+    src/webapi/notifications-do-all/pyproject.toml \
     src/webapi/image-gc-do-all/pyproject.toml \
     src/webapi/sync-google-user-data-do-all/pyproject.toml \
     src/webapi/sync-apple-user-data-do-all/pyproject.toml \
@@ -138,6 +139,20 @@ COPY src/webapi/commerce-sync-do-all/jupiter_webapi_commerce_sync_do_all src/web
 WORKDIR /jupiter/src/webapi/commerce-sync-do-all
 
 ENTRYPOINT ["dumb-init", "python", "-m", "jupiter_webapi_commerce_sync_do_all.jupiter"]
+
+
+FROM webapi-installed AS webapi-notifications-do-all
+
+RUN --mount=type=cache,id=uv,target=/root/.cache/uv,sharing=locked \
+    uv sync --frozen --no-dev --no-editable --package jupiter-webapi-notifications-do-all
+
+COPY src/webapi/notifications-do-all/README.md src/webapi/notifications-do-all/README.md
+COPY src/webapi/notifications-do-all/Config.project src/webapi/notifications-do-all/Config.project
+COPY src/webapi/notifications-do-all/jupiter_webapi_notifications_do_all src/webapi/notifications-do-all/jupiter_webapi_notifications_do_all
+
+WORKDIR /jupiter/src/webapi/notifications-do-all
+
+ENTRYPOINT ["dumb-init", "python", "-m", "jupiter_webapi_notifications_do_all.jupiter"]
 
 
 FROM webapi-installed AS webapi-image-gc-do-all

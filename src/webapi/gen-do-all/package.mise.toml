@@ -24,7 +24,7 @@ run = "uv run black src/webapi/gen-do-all"
 hide = true
 sources = ["src/webapi/gen-do-all/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/webapi/gen-do-all --fix"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/webapi/gen-do-all --fix"
 
 ["package:src:webapi:gen-do-all:fix"]
 description = "Fix src/webapi module"
@@ -63,7 +63,7 @@ run = "cd src/webapi/gen-do-all && uv run mypy --config=../../../tasks/_resource
 hide = true
 sources = ["src/webapi/gen-do-all/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/webapi/gen-do-all"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/webapi/gen-do-all"
 
 ["package:src:webapi:gen-do-all:lint:markdownlint-readme"]
 hide = true

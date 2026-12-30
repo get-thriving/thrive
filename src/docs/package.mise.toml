@@ -12,7 +12,7 @@ run = "uv run black src/docs/screenshots"
 hide = true
 sources = ["src/docs/screenshots/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/docs/screenshots --fix"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/docs/screenshots --fix"
 
 ["package:src:docs:fix:markdownlint"]
 hide = true
@@ -44,7 +44,7 @@ run = "npx eslint src/docs/package.mise.toml"
 hide = true
 sources = ["src/docs/screenshots/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/docs/screenshots"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/docs/screenshots"
 
 ["package:src:docs:lint:pyflakes"]
 hide = true

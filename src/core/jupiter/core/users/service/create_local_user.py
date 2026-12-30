@@ -20,6 +20,7 @@ from jupiter.core.licensing.service.set_up_user_licensing import (
     SetUpUserLicensingService,
 )
 from jupiter.core.machine_access.domain import MachineAccessDomain
+from jupiter.core.notifications.notification_settings import NotificationSettings
 from jupiter.core.users.name import UserName
 from jupiter.core.users.role import UserRole
 from jupiter.core.users.root import (
@@ -151,6 +152,12 @@ class CreateLocalUserService:
             ctx=ctx, user_ref_id=new_user.ref_id
         )
         await uow.get_for(WebUiSettings).create(new_web_ui_settings)
+
+        await uow.get_for(NotificationSettings).create(
+            NotificationSettings.new_notification_settings(
+                ctx=ctx, user_ref_id=new_user.ref_id
+            )
+        )
 
         return new_user
 

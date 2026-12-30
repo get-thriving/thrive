@@ -26,6 +26,7 @@ from jupiter.core.backend_blend import JupiterEmailVerificationStrategy
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.gamification.score_log import ScoreLog
 from jupiter.core.machine_access.domain import MachineAccessDomain
+from jupiter.core.notifications.notification_settings import NotificationSettings
 from jupiter.core.testing.world import MakeWorld, World
 from jupiter.core.users.name import UserName
 from jupiter.core.users.root import User, UserAlreadyExistsButIsArchivedError
@@ -99,7 +100,13 @@ async def test_someone_new_gets_an_account(make_world: MakeWorld) -> None:
         assert auth.google_subject_id == GoogleSubjectId("bob-1")
         assert google_refresh_token_plain(auth.refresh_token) == "google-refresh-1"
         async with world.uow() as uow:
-            for kind in (ScoreLog, AdminDomain, MachineAccessDomain, WebUiSettings):
+            for kind in (
+                ScoreLog,
+                AdminDomain,
+                MachineAccessDomain,
+                WebUiSettings,
+                NotificationSettings,
+            ):
                 assert await uow.get_for(kind).load_by_parent(bob.ref_id) is not None
 
 

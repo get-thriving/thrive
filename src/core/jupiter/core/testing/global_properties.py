@@ -10,6 +10,7 @@ from jupiter.core.backend_blend import (
     JupiterCrmBackend,
     JupiterEmailVerificationStrategy,
     JupiterLocationResolver,
+    JupiterNotificationsBackend,
     JupiterTelemetry,
 )
 from jupiter.core.common.url_path import UrlPath
@@ -39,6 +40,7 @@ def make_global_properties(**overrides: Any) -> JupiterGlobalProperties:
         telemetry=JupiterTelemetry.LOCAL,
         crm_backend=JupiterCrmBackend.NOOP,
         commerce_backend=JupiterCommerceBackend.NOOP,
+        notifications_backend=JupiterNotificationsBackend.PUSH,
         location_resolver=JupiterLocationResolver.NOOP,
         webui_invite_path=UrlPath("/app/lifecycle/init/local/create-user-invite"),
         license_signing_key=None,

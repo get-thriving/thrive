@@ -318,6 +318,8 @@ from .device_find_args import DeviceFindArgs
 from .device_find_result import DeviceFindResult
 from .device_load_args import DeviceLoadArgs
 from .device_load_result import DeviceLoadResult
+from .device_notification_settings import DeviceNotificationSettings
+from .device_notifications import DeviceNotifications
 from .device_register_args import DeviceRegisterArgs
 from .device_register_result import DeviceRegisterResult
 from .device_rename_args import DeviceRenameArgs
@@ -690,6 +692,7 @@ from .jupiter_find_crown_entity_args import JupiterFindCrownEntityArgs
 from .jupiter_load_crown_entity_args import JupiterLoadCrownEntityArgs
 from .jupiter_load_leaf_support_entity_args import JupiterLoadLeafSupportEntityArgs
 from .jupiter_location_resolver import JupiterLocationResolver
+from .jupiter_notifications_backend import JupiterNotificationsBackend
 from .jupiter_remove_crown_entity_args import JupiterRemoveCrownEntityArgs
 from .jupiter_remove_leaf_support_entity_args import JupiterRemoveLeafSupportEntityArgs
 from .jupiter_telemetry import JupiterTelemetry
@@ -899,6 +902,26 @@ from .note_remove_args import NoteRemoveArgs
 from .note_update_args import NoteUpdateArgs
 from .note_update_args_content import NoteUpdateArgsContent
 from .note_update_result import NoteUpdateResult
+from .notification_delivery import NotificationDelivery
+from .notification_delivery_status import NotificationDeliveryStatus
+from .notification_kind import NotificationKind
+from .notification_log_entry import NotificationLogEntry
+from .notification_outcome import NotificationOutcome
+from .notification_settings import NotificationSettings
+from .notification_settings_update_args import NotificationSettingsUpdateArgs
+from .notification_settings_update_args_habits_of_the_day_time import NotificationSettingsUpdateArgsHabitsOfTheDayTime
+from .notification_settings_update_args_streak_last_call_time import NotificationSettingsUpdateArgsStreakLastCallTime
+from .notification_settings_update_args_wants_habits_of_the_day import NotificationSettingsUpdateArgsWantsHabitsOfTheDay
+from .notification_settings_update_args_wants_streak_last_call import NotificationSettingsUpdateArgsWantsStreakLastCall
+from .notifications_disconnect_args import NotificationsDisconnectArgs
+from .notifications_do_all_args import NotificationsDoAllArgs
+from .notifications_load_args import NotificationsLoadArgs
+from .notifications_load_result import NotificationsLoadResult
+from .notifications_reconnect_args import NotificationsReconnectArgs
+from .notifications_send_test_args import NotificationsSendTestArgs
+from .notifications_send_test_result import NotificationsSendTestResult
+from .notifications_switch_device_args import NotificationsSwitchDeviceArgs
+from .notifications_turn_on_args import NotificationsTurnOnArgs
 from .nuke_all_args import NukeAllArgs
 from .numbered_list_block import NumberedListBlock
 from .numbered_list_block_kind import NumberedListBlockKind
@@ -1000,6 +1023,8 @@ from .publish_entity_load_settings_args import PublishEntityLoadSettingsArgs
 from .publish_entity_load_settings_result import PublishEntityLoadSettingsResult
 from .publish_entity_status import PublishEntityStatus
 from .publish_entity_to_draft_args import PublishEntityToDraftArgs
+from .push_answer import PushAnswer
+from .push_channel import PushChannel
 from .push_generation_extra_info import PushGenerationExtraInfo
 from .push_integration_group import PushIntegrationGroup
 from .quote_block import QuoteBlock
@@ -1859,6 +1884,8 @@ __all__ = (
     "DeviceFindResult",
     "DeviceLoadArgs",
     "DeviceLoadResult",
+    "DeviceNotifications",
+    "DeviceNotificationSettings",
     "DeviceRegisterArgs",
     "DeviceRegisterResult",
     "DeviceRenameArgs",
@@ -2227,6 +2254,7 @@ __all__ = (
     "JupiterLoadCrownEntityArgs",
     "JupiterLoadLeafSupportEntityArgs",
     "JupiterLocationResolver",
+    "JupiterNotificationsBackend",
     "JupiterRemoveCrownEntityArgs",
     "JupiterRemoveLeafSupportEntityArgs",
     "JupiterTelemetry",
@@ -2424,6 +2452,26 @@ __all__ = (
     "NoteUpdateArgs",
     "NoteUpdateArgsContent",
     "NoteUpdateResult",
+    "NotificationDelivery",
+    "NotificationDeliveryStatus",
+    "NotificationKind",
+    "NotificationLogEntry",
+    "NotificationOutcome",
+    "NotificationsDisconnectArgs",
+    "NotificationsDoAllArgs",
+    "NotificationSettings",
+    "NotificationSettingsUpdateArgs",
+    "NotificationSettingsUpdateArgsHabitsOfTheDayTime",
+    "NotificationSettingsUpdateArgsStreakLastCallTime",
+    "NotificationSettingsUpdateArgsWantsHabitsOfTheDay",
+    "NotificationSettingsUpdateArgsWantsStreakLastCall",
+    "NotificationsLoadArgs",
+    "NotificationsLoadResult",
+    "NotificationsReconnectArgs",
+    "NotificationsSendTestArgs",
+    "NotificationsSendTestResult",
+    "NotificationsSwitchDeviceArgs",
+    "NotificationsTurnOnArgs",
     "NukeAllArgs",
     "NumberedListBlock",
     "NumberedListBlockKind",
@@ -2523,6 +2571,8 @@ __all__ = (
     "PublishEntityLoadSettingsResult",
     "PublishEntityStatus",
     "PublishEntityToDraftArgs",
+    "PushAnswer",
+    "PushChannel",
     "PushGenerationExtraInfo",
     "PushIntegrationGroup",
     "QuoteBlock",

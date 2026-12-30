@@ -30,6 +30,9 @@ from jupiter.core.config import (
     JupiterPorts,
     build_global_properties,
 )
+from jupiter.core.notifications.impl.noop_notification_sender import (
+    NoOpNotificationSender,
+)
 from jupiter.framework.appform.cli.session_storage import SessionStorage
 from jupiter.framework.auth.auth_token_stamper import AuthTokenStamper
 from jupiter.framework.concepts.standard import ModuleExplorerConceptRegistry
@@ -131,6 +134,7 @@ async def main() -> None:
         stripe_client=NoopStripeClient(),
         image_store=image_store,
         location_resolver=NoOpLocationResolver(),
+        notification_sender=NoOpNotificationSender(),
     )
 
     console = Console()

@@ -9,6 +9,7 @@ import {
   Hosting,
   JupiterAuthProvider,
   JupiterCommerceBackend,
+  JupiterNotificationsBackend,
 } from "@jupiter/webapi-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -34,6 +35,7 @@ const BASE = {
   HOSTING: undefined,
   AUTH_PROVIDER: undefined,
   COMMERCE: undefined,
+  NOTIFICATIONS: undefined,
   TELEMETRY: undefined,
   SENTRY_DSN: undefined,
   WEBUI_URL: "http://localhost:10020",
@@ -69,6 +71,7 @@ describe("the server's global properties", () => {
       sentryDsn: "",
       crmBackend: "noop",
       commerceBackend: JupiterCommerceBackend.NOOP,
+      notificationsBackend: JupiterNotificationsBackend.NOOP,
       locationResolver: "noop",
     });
   });
@@ -95,13 +98,16 @@ describe("the server's global properties", () => {
     expect(GLOBAL_PROPERTIES.instance).toBe("claude--a--b");
   });
 
-  it("trims the DSN and refuses a commerce backend it does not know", async () => {
+  it("trims the DSN and refuses a backend it does not know", async () => {
     expect(
       (await load({ ...BASE, SENTRY_DSN: "  https://k@s/1 \n" }))
         .GLOBAL_PROPERTIES.sentryDsn,
     ).toBe("https://k@s/1");
     await expect(load({ ...BASE, COMMERCE: "paypal" })).rejects.toThrow(
       "Invalid COMMERCE",
+    );
+    await expect(load({ ...BASE, NOTIFICATIONS: "pigeon" })).rejects.toThrow(
+      "Invalid NOTIFICATIONS",
     );
   });
 

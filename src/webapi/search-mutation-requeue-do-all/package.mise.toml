@@ -24,7 +24,7 @@ run = "uv run black src/webapi/search-mutation-requeue-do-all"
 hide = true
 sources = ["src/webapi/search-mutation-requeue-do-all/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/webapi/search-mutation-requeue-do-all --fix"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/webapi/search-mutation-requeue-do-all --fix"
 
 ["package:src:webapi:search-mutation-requeue-do-all:fix"]
 description = "Fix src/webapi module"
@@ -63,7 +63,7 @@ run = "cd src/webapi/search-mutation-requeue-do-all && uv run mypy --config=../.
 hide = true
 sources = ["src/webapi/search-mutation-requeue-do-all/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/webapi/search-mutation-requeue-do-all"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/webapi/search-mutation-requeue-do-all"
 
 ["package:src:webapi:search-mutation-requeue-do-all:lint:markdownlint-readme"]
 hide = true

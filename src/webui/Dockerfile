@@ -71,6 +71,7 @@ COPY src/webui/app src/webui/app
 COPY assets/jupiter.ico src/webui/public/favicon.ico
 COPY assets/jupiter.png src/webui/public/logo.png
 COPY src/webui/public/pomodoro-notification.mp3 src/webui/public/pomodoro-notification.mp3
+COPY src/webui/public/service-worker.js src/webui/public/service-worker.js
 COPY src/webui/public/frontdoor-redirect-hack-init.html src/webui/public/frontdoor-redirect-hack-init.html
 COPY src/webui/public/frontdoor-redirect-hack-workspace.html src/webui/public/frontdoor-redirect-hack-workspace.html
 

@@ -13,16 +13,22 @@ const PHONE = aDevice({
 });
 
 describe("DeviceList", () => {
-  it("leads to each device, and marks the one in use", () => {
+  it("leads to each device, and marks the one in use and the notified ones", () => {
     renderWithProviders(
-      <DeviceList devices={[LAPTOP, PHONE]} currentDeviceId="phone" />,
+      <DeviceList
+        devices={[LAPTOP, PHONE]}
+        currentDeviceId="phone"
+        notifiedDeviceRefIds={["1"]}
+      />,
     );
 
     const phone = screen.getByRole("link", { name: /iPhone/u });
     expect(phone).toHaveAttribute("href", "/app/workspace/account/devices/2");
     expect(within(phone).getByText("This device")).toBeTruthy();
+    expect(within(phone).queryByText("Notifications on")).toBeNull();
     const laptop = screen.getByRole("link", { name: /Chrome on Windows/u });
     expect(within(laptop).queryByText("This device")).toBeNull();
+    expect(within(laptop).getByText("Notifications on")).toBeTruthy();
   });
 
   it("marks none when this one is not known yet", () => {

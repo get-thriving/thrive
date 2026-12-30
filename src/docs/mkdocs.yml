@@ -81,6 +81,7 @@ nav:
                 - 'Occasions': 'concepts/prm/occasions.md'
                 - 'Circles': 'concepts/prm/circles.md'
           - 'Gamification': 'concepts/gamification.md'
+          - 'Notifications': 'concepts/notifications.md'
           - 'Reporting': 'concepts/reporting.md'
           - 'Stats': 'concepts/stats.md'
           - 'Tasks Generation': 'concepts/tasks-generation.md'

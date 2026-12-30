@@ -101,6 +101,7 @@ WEBAPI_CRON_FOLDERS=(
     search-mutation-requeue-do-all
     stats-do-all
     commerce-sync-do-all
+    notifications-do-all
 )
 
 # PM2, local Compose, and thrive-sh-test: in-process scheduler. Render sets start-run-stop in render.yaml.
@@ -185,6 +186,11 @@ jupiter_webapi_cron_should_run_locally() {
     # instance started with --stripe has, so with the others it would just fail and be
     # restarted over and over.
     if [[ "$folder" == "commerce-sync-do-all" && "${COMMERCE:-}" != "stripe" ]]; then
+        return 1
+    fi
+
+    # Likewise for the notifications one, which needs an instance that sends some (ADR 0032).
+    if [[ "$folder" == "notifications-do-all" && "${NOTIFICATIONS:-}" != "push" ]]; then
         return 1
     fi
 
@@ -593,6 +599,10 @@ run_jupiter_webapp() {
     # The Stripe sandbox the instance sells through (dev or ci), which only the dev pm2 mode can
     # do. Empty for an instance that sells nothing.
     local stripe_sandbox=${11:-}
+    # Whether the instance sends notifications (ADR 0032), push or noop, which only the dev pm2
+    # mode can do. The key it signs them with is in the Config.project.secret of the services
+    # that send. Empty takes NOTIFICATIONS, for the callers that export it.
+    local notifications=${12:-${NOTIFICATIONS:-noop}}
     webapi_storage_engine=${webapi_storage_engine:-${WEBAPI_STORAGE_ENGINE:-sqlite}}
     webapi_telemetry=${webapi_telemetry:-${TELEMETRY:-local}}
     webapi_search=${webapi_search:-${WEBAPI_SEARCH:-sql}}
@@ -618,6 +628,18 @@ run_jupiter_webapp() {
     fi
     if [[ -n "$stripe_sandbox" && ( "$UNIVERSE" != "dev" || "$mode" != "pm2" ) ]]; then
         log error "A Stripe sandbox can only be chosen for the dev universe in pm2 run mode (got universe=$UNIVERSE, run mode=$mode)"
+        exit 1
+    fi
+    if [[ "$notifications" != "noop" && "$notifications" != "push" ]]; then
+        log error "Invalid notifications: $notifications (expected noop or push)"
+        exit 1
+    fi
+    if [[ "$notifications" == "push" && ( "$UNIVERSE" != "dev" || "$mode" != "pm2" ) ]]; then
+        log error "Notifications can only be sent from the dev universe in pm2 run mode (got universe=$UNIVERSE, run mode=$mode)"
+        exit 1
+    fi
+    if [[ "$notifications" == "push" && "$hosting" == "self-hosted" ]]; then
+        log error "A self-hosted instance can never send notifications"
         exit 1
     fi
     if [[ "$webapi_email_sender" != "noop" && "$webapi_email_sender" != "resend" ]]; then
@@ -671,11 +693,11 @@ run_jupiter_webapp() {
 
     mkdir -p "$RUN_ROOT/$INSTANCE"
 
-    log info "Running Jupiter WebApi in universe: $UNIVERSE, instance: $INSTANCE, webapi port: $WEBAPI_PORT, webapi postgres port: $WEBAPI_POSTGRES_PORT, api port: $API_PORT, webui port: $WEBUI_PORT, published port: $PUBLISHED_PORT, docs port: $DOCS_PORT, landing port: ${landing_port:-none}, mcp port: $MCP_PORT, webapi blend (ADR 0008) storage=$webapi_storage_engine telemetry=$webapi_telemetry search=$webapi_search image_store=$webapi_image_store location_resolver=$location_resolver crm=$webapi_crm auth_provider=$webapi_auth_provider email_verification_strategy=$email_verification_strategy email_sender=$webapi_email_sender, source: $source, version: $version, mode: $mode"
+    log info "Running Jupiter WebApi in universe: $UNIVERSE, instance: $INSTANCE, webapi port: $WEBAPI_PORT, webapi postgres port: $WEBAPI_POSTGRES_PORT, api port: $API_PORT, webui port: $WEBUI_PORT, published port: $PUBLISHED_PORT, docs port: $DOCS_PORT, landing port: ${landing_port:-none}, mcp port: $MCP_PORT, webapi blend (ADR 0008) storage=$webapi_storage_engine telemetry=$webapi_telemetry search=$webapi_search image_store=$webapi_image_store location_resolver=$location_resolver crm=$webapi_crm notifications=$notifications auth_provider=$webapi_auth_provider email_verification_strategy=$email_verification_strategy email_sender=$webapi_email_sender, source: $source, version: $version, mode: $mode"
 
     if [[ "$UNIVERSE" == "dev" ]]; then
         if [[ "$mode" == "pm2" ]]; then
-            _run_dev_jupiter_webapp_with_pm2 "$INSTANCE" "$WEBAPI_PORT" "$WEBAPI_POSTGRES_PORT" "$API_PORT" "$WEBUI_PORT" "$PUBLISHED_PORT" "$DOCS_PORT" "$MCP_PORT" "$should_wait" "$should_monit" "$in_ci" "$source" "$version" "$clear_first" "$webapi_storage_engine" "$webapi_telemetry" "$webapi_search" "$webapi_crm" "$webapi_auth_provider" "$webapi_email_sender" "$email_verification_strategy" "$run_all_crons" "$webapi_postgres_url" "$location_resolver" "$landing_port" "$hosting" "$webhooks_port" "$stripe_sandbox"
+            _run_dev_jupiter_webapp_with_pm2 "$INSTANCE" "$WEBAPI_PORT" "$WEBAPI_POSTGRES_PORT" "$API_PORT" "$WEBUI_PORT" "$PUBLISHED_PORT" "$DOCS_PORT" "$MCP_PORT" "$should_wait" "$should_monit" "$in_ci" "$source" "$version" "$clear_first" "$webapi_storage_engine" "$webapi_telemetry" "$webapi_search" "$webapi_crm" "$webapi_auth_provider" "$webapi_email_sender" "$email_verification_strategy" "$run_all_crons" "$webapi_postgres_url" "$location_resolver" "$landing_port" "$hosting" "$webhooks_port" "$stripe_sandbox" "$notifications"
         else
             _run_dev_jupiter_webapp_with_docker "$INSTANCE" "$WEBAPI_PORT" "$WEBAPI_POSTGRES_PORT" "$API_PORT" "$WEBUI_PORT" "$PUBLISHED_PORT" "$DOCS_PORT" "$MCP_PORT" "$should_wait" "$should_monit" "$in_ci" "$source" "$version" "$clear_first" "$webapi_storage_engine" "$webapi_telemetry" "$webapi_search" "$webapi_crm" "$webapi_auth_provider" "$webapi_email_sender" "$email_verification_strategy" "$run_all_crons" "$webapi_postgres_url" "$location_resolver"
         fi
@@ -744,6 +766,7 @@ _run_dev_jupiter_webapp_with_pm2() {
     # has: a self-hosted instance never gets one.
     local webhooksPort=${17:-}
     local stripe_sandbox=${18:-}
+    local notifications=${19:-noop}
     local webhooksServerUrl=""
     if [[ "$hosting" != "self-hosted" ]]; then
         webhooksPort=${webhooksPort:-$(get_free_port)}
@@ -779,6 +802,7 @@ _run_dev_jupiter_webapp_with_pm2() {
     export WEBAPI_IMAGE_STORE="$webapi_image_store"
     export LOCATION_RESOLVER="$location_resolver"
     export CRM="$webapi_crm"
+    export NOTIFICATIONS="$notifications"
     export AUTH_PROVIDER="$webapi_auth_provider"
     export EMAIL_VERIFICATION_STRATEGY="$email_verification_strategy"
     export WEBAPI_EMAIL_SENDER="$webapi_email_sender"
@@ -839,7 +863,7 @@ _run_dev_jupiter_webapp_with_pm2() {
         log info "Starting only must-run WebAPI crons locally (pass --run-all-crons to start can-skip crons too)"
     fi
 
-    pm2_base_data=$(jo instance="$instance" webapiLogFile="$webapiLogFile" webapiSqliteDbUrl="$webapiSqliteDbUrl" webapiPort="$webapiPort" webapiServerUrl="$webapiServerUrl" webapiPostgresLogFile="$webapiPostgresLogFile" webapiPostgresPort="$webapiPostgresPort" webapiPostgresDb="$webapiPostgresDb" webapiPostgresUser="$webapiPostgresUser" webapiPostgresPassword="$webapiPostgresPassword" webapiPostgresPgdataHostPath="$webapiPostgresPgdataHostPath" webapiPostgresVersion="$POSTGRES_VERSION" webapiStorageEngine="$webapi_storage_engine" jupiterTelemetry="$webapi_telemetry" webapiSearch="$webapi_search" webapiImageStore="$webapi_image_store" webapiImageStoreLocalRoot="$webapiImageStoreLocalRoot" jupiterCrm="$webapi_crm" jupiterAuthProvider="$webapi_auth_provider" jupiterHosting="$hosting" jupiterLocationResolver="$location_resolver" jupiterEmailVerificationStrategy="$email_verification_strategy" jupiterEmailSender="$webapi_email_sender" webapiPostgresDbUrl="$webapiPostgresDbUrl" webapiAlembicIniPath="$webapiAlembicIniPath" webapiAlembicMigrationsPath="$webapiAlembicMigrationsPath" webapiSqliteOnly=$webapiSqliteOnly webapiStartLocalPostgresSidecar=$webapiStartLocalPostgresSidecar webapiCronExecutionMode="$WEBAPI_CRON_EXECUTION_MODE_LOCAL" apiLogFile="$apiLogFile" apiPort="$apiPort" apiServerUrl="$apiServerUrl" webuiLogFile="$webuiLogFile" webuiPort="$webuiPort" webuiServerUrl="$webuiServerUrl" publishedLogFile="$publishedLogFile" publishedPort="$publishedPort" publishedServerUrl="$publishedServerUrl" docsLogFile="$docsLogFile" docsPort="$docsPort" docsServerUrl="$docsServerUrl" docsPublicName="$docsPublicName" docsAuthor="$docsAuthor" docsCopyright="$docsCopyright" landingLogFile="$landingLogFile" landingPort="$landingPort" landingServerUrl="$landingServerUrl" mcpLogFile="$mcpLogFile" mcpPort="$mcpPort" mcpServerUrl="$mcpServerUrl" webhooksLogFile="$webhooksLogFile" webhooksPort="$webhooksPort" webhooksServerUrl="$webhooksServerUrl" stripeListen="$stripe_listen" stripeListenLogFile="$stripeListenLogFile")
+    pm2_base_data=$(jo instance="$instance" webapiLogFile="$webapiLogFile" webapiSqliteDbUrl="$webapiSqliteDbUrl" webapiPort="$webapiPort" webapiServerUrl="$webapiServerUrl" webapiPostgresLogFile="$webapiPostgresLogFile" webapiPostgresPort="$webapiPostgresPort" webapiPostgresDb="$webapiPostgresDb" webapiPostgresUser="$webapiPostgresUser" webapiPostgresPassword="$webapiPostgresPassword" webapiPostgresPgdataHostPath="$webapiPostgresPgdataHostPath" webapiPostgresVersion="$POSTGRES_VERSION" webapiStorageEngine="$webapi_storage_engine" jupiterTelemetry="$webapi_telemetry" webapiSearch="$webapi_search" webapiImageStore="$webapi_image_store" webapiImageStoreLocalRoot="$webapiImageStoreLocalRoot" jupiterCrm="$webapi_crm" jupiterNotifications="$notifications" jupiterAuthProvider="$webapi_auth_provider" jupiterHosting="$hosting" jupiterLocationResolver="$location_resolver" jupiterEmailVerificationStrategy="$email_verification_strategy" jupiterEmailSender="$webapi_email_sender" webapiPostgresDbUrl="$webapiPostgresDbUrl" webapiAlembicIniPath="$webapiAlembicIniPath" webapiAlembicMigrationsPath="$webapiAlembicMigrationsPath" webapiSqliteOnly=$webapiSqliteOnly webapiStartLocalPostgresSidecar=$webapiStartLocalPostgresSidecar webapiCronExecutionMode="$WEBAPI_CRON_EXECUTION_MODE_LOCAL" apiLogFile="$apiLogFile" apiPort="$apiPort" apiServerUrl="$apiServerUrl" webuiLogFile="$webuiLogFile" webuiPort="$webuiPort" webuiServerUrl="$webuiServerUrl" publishedLogFile="$publishedLogFile" publishedPort="$publishedPort" publishedServerUrl="$publishedServerUrl" docsLogFile="$docsLogFile" docsPort="$docsPort" docsServerUrl="$docsServerUrl" docsPublicName="$docsPublicName" docsAuthor="$docsAuthor" docsCopyright="$docsCopyright" landingLogFile="$landingLogFile" landingPort="$landingPort" landingServerUrl="$landingServerUrl" mcpLogFile="$mcpLogFile" mcpPort="$mcpPort" mcpServerUrl="$mcpServerUrl" webhooksLogFile="$webhooksLogFile" webhooksPort="$webhooksPort" webhooksServerUrl="$webhooksServerUrl" stripeListen="$stripe_listen" stripeListenLogFile="$stripeListenLogFile")
     data=$(jupiter_pm2_render_data_with_cron_apps "$pm2_base_data" "$instance" "$RUN_ROOT" "$run_all_crons")
     if [[ "$in_ci" == "dev" ]]; then
         node tasks/_resources/render-hbs.mjs tasks/_resources/pm2.config.dev.js.hbs "$data" > "$RUN_ROOT/$instance/pm2.config.js"

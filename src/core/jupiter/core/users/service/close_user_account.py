@@ -19,6 +19,7 @@ from jupiter.core.user_workspace_link.user_workspace_link import (
 )
 from jupiter.core.users.root import User
 from jupiter.core.users.sub.device.root import Device
+from jupiter.core.users.sub.device.service.remove import RemoveDeviceService
 from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
@@ -67,7 +68,7 @@ class CloseUserAccountService:
         for device in await uow.get_for(Device).find_all(
             parent_ref_id=user.ref_id, allow_archived=True
         ):
-            await uow.get_for(Device).remove(ctx, device.ref_id)
+            await RemoveDeviceService().do_it(ctx, uow, device)
         await generic_full_archiver(ctx, uow, User, user.ref_id, reason)
 
         return user_workspace_link.workspace_ref_id

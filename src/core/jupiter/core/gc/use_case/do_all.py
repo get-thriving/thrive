@@ -8,6 +8,9 @@ from jupiter.core.config import (
 )
 from jupiter.core.gc.service.gc import GCService
 from jupiter.core.infer_sync_targets import infer_sync_targets_for_enabled_features
+from jupiter.core.notifications.service.remove_old_log_entries import (
+    RemoveOldNotificationLogEntriesService,
+)
 from jupiter.core.user_workspace_link.user_workspace_link import UserWorkspaceLink
 from jupiter.core.users.root import User
 from jupiter.core.users.sub.device.service.remove_unseen import (
@@ -71,6 +74,9 @@ class GCDoAllUseCase(JupiterBackgroundMutationUseCase[GCDoAllArgs, None]):
                 )
                 async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
                     await RemoveUnseenDevicesService().do_it(
+                        context.domain_context, uow, user
+                    )
+                    await RemoveOldNotificationLogEntriesService().do_it(
                         context.domain_context, uow, user
                     )
             except Exception:
