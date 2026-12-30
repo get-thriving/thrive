@@ -38,11 +38,26 @@ menu.
 
 You can update some properties, but not your email.
 
-![The account page: picture, name, timezone, sign-in methods, feature flags and appearance](../assets/accounts-account.png "The account page: picture, name, timezone, sign-in methods, feature flags and appearance")
+![The account page: picture, name, timezone, sign-in methods, devices, feature flags and appearance](../assets/accounts-account.png "The account page: picture, name, timezone, sign-in methods, devices, feature flags and appearance")
 
 Your password can be changed from the sign-in methods section.
 
 ![Changing the password from the sign-in methods section of the account](../assets/accounts-change-password.png "Changing the password from the sign-in methods section of the account")
+
+## Devices
+
+The Account page has a "Your Devices" section with the browsers and apps you use
+Thrive on, what each one is, and the day you last used it. The one you are on
+now is marked. Safari and the Thrive app on the same phone are two devices.
+
+A device starts with a name like "Chrome on Windows" or "Thrive on iPhone". Open
+it to give it one of your own, which helps when you have two of the same kind.
+
+You can't remove a device. One you have not used for 90 days leaves the list by
+itself. A device also stays on the list after you log out on it.
+
+A browser is on the list for as long as it keeps its cookies. If you clear them,
+or browse privately, it shows up as a new one.
 
 ## Keyboard
 

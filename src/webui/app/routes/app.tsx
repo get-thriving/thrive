@@ -6,7 +6,7 @@ import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import { Outlet, useLoaderData, useNavigate } from "react-router";
+import { data, Outlet, useLoaderData, useNavigate } from "react-router";
 import { useEffect } from "react";
 import {
   GlobalPropertiesContext,
@@ -20,6 +20,7 @@ import { ServiceLinksContext } from "@jupiter/core/infra/service-links-context";
 import { StartupLoadingScreen } from "@jupiter/core/infra/component/startup-loading-screen";
 import { hasShellFeature, ShellFeature } from "@jupiter/core/frontdoor";
 import { loadFrontDoorInfo } from "@jupiter/core/frontdoor.server";
+import { ensureDeviceCookie } from "@jupiter/core/users/sub/device/device-cookie.server";
 import {
   tagBrowserWithAppShell,
   tagRequestWithAppShell,
@@ -40,13 +41,24 @@ export async function loader({ request }: LoaderFunctionArgs) {
   );
   tagRequestWithAppShell(frontDoor);
 
-  return {
-    globalProperties: serverToClientGlobalProperties(GLOBAL_PROPERTIES),
-    serviceProperties: serverToClientServiceProperties(
-      SERVICE_PROPERTIES,
-      frontDoor,
-    ),
-  };
+  // Before anyone logs in, so that the workspace has an id to register the
+  // device by the first time it loads.
+  const deviceCookie = await ensureDeviceCookie(
+    request,
+    frontDoor,
+    SERVICE_PROPERTIES.sessionCookieSecure,
+  );
+
+  return data(
+    {
+      globalProperties: serverToClientGlobalProperties(GLOBAL_PROPERTIES),
+      serviceProperties: serverToClientServiceProperties(
+        SERVICE_PROPERTIES,
+        frontDoor,
+      ),
+    },
+    deviceCookie ? { headers: { "Set-Cookie": deviceCookie } } : undefined,
+  );
 }
 
 export const shouldRevalidate: ShouldRevalidateFunction = () => false;

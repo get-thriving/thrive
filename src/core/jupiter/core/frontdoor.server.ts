@@ -60,8 +60,10 @@ export function inferPlatformAndDistribution(userAgent: string | null): {
     };
   }
 
-  // All that is asked of a user agent is whether it is a phone or a tablet, and
-  // of which make. An Android tablet is the Android that does not say "Mobile".
+  // All that is asked of a user agent is whether it is a phone, a tablet or a
+  // computer, and of which make. An Android tablet is the Android that does not
+  // say "Mobile". An iPad says it is a Mac, unless the person asks for mobile
+  // sites, and we can't tell the two apart.
   if (/iPhone|iPod/.test(userAgent)) {
     return {
       platform: AppPlatform.MOBILE_IOS,
@@ -81,8 +83,18 @@ export function inferPlatformAndDistribution(userAgent: string | null): {
     };
   } else {
     return {
-      platform: AppPlatform.DESKTOP_MACOS,
+      platform: computerPlatform(userAgent),
       distribution: AppDistribution.WEB,
     };
+  }
+}
+
+function computerPlatform(userAgent: string): AppPlatform {
+  if (/Windows/.test(userAgent)) {
+    return AppPlatform.DESKTOP_WINDOWS;
+  } else if (/Linux|CrOS|X11/.test(userAgent)) {
+    return AppPlatform.DESKTOP_LINUX;
+  } else {
+    return AppPlatform.DESKTOP_MACOS;
   }
 }

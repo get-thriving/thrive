@@ -313,6 +313,14 @@ from .crm_domain import CRMDomain
 from .crm_entity_indexing_record import CRMEntityIndexingRecord
 from .crm_upsert_result import CrmUpsertResult
 from .customer_summary import CustomerSummary
+from .device import Device
+from .device_find_args import DeviceFindArgs
+from .device_find_result import DeviceFindResult
+from .device_load_args import DeviceLoadArgs
+from .device_load_result import DeviceLoadResult
+from .device_register_args import DeviceRegisterArgs
+from .device_register_result import DeviceRegisterResult
+from .device_rename_args import DeviceRenameArgs
 from .difficulty import Difficulty
 from .dir_ import Dir
 from .dir_archive_args import DirArchiveArgs
@@ -1846,6 +1854,14 @@ __all__ = (
     "CRMEntityIndexingRecord",
     "CrmUpsertResult",
     "CustomerSummary",
+    "Device",
+    "DeviceFindArgs",
+    "DeviceFindResult",
+    "DeviceLoadArgs",
+    "DeviceLoadResult",
+    "DeviceRegisterArgs",
+    "DeviceRegisterResult",
+    "DeviceRenameArgs",
     "Difficulty",
     "Dir",
     "DirArchiveArgs",

@@ -23,7 +23,13 @@ export interface FrontDoorInfo {
   appDistribution: AppDistribution;
   initialWindowWidth?: number;
   shellFeatures?: string[];
+  // The id the shell gives the device it runs on (ADR 0031). Browsers, and app
+  // builds from before there was one, have none.
+  deviceId?: string;
 }
+
+/** What the WebAPI takes for the id of a device. */
+const DEVICE_ID_PATTERN = /^[A-Za-z0-9-]{16,64}$/;
 
 export const FRONT_DOOR_INFO_SCHEMA = z.object({
   clientVersion: z.string(),
@@ -39,6 +45,12 @@ export const FRONT_DOOR_INFO_SCHEMA = z.object({
       .array(z.string())
       .or(z.string().transform((s) => s.split(",").filter((f) => f !== ""))),
   ),
+  // One we can't use is as good as none: it must not keep anyone out.
+  deviceId: z
+    .string()
+    .regex(DEVICE_ID_PATTERN)
+    .optional()
+    .catch(() => undefined),
 });
 
 export function hasShellFeature(

@@ -184,9 +184,9 @@ describe("the desktop app's main process", () => {
     saveServer(SELF_HOSTED);
     const { handlers } = await startApp({ userData });
 
-    const url = new URL(handlers.getWebUiUrl(FROM_APP, {}));
+    const url = new URL(await handlers.getWebUiUrl(FROM_APP, {}));
     const official = new URL(
-      handlers.getWebUiUrl(FROM_APP, { hostedGlobal: true }),
+      await handlers.getWebUiUrl(FROM_APP, { hostedGlobal: true }),
     );
 
     expect(url.origin).toBe(SELF_HOSTED);
@@ -249,6 +249,48 @@ describe("the desktop app's main process", () => {
       ).toEqual({ result: "error", errorMsg: "no" });
       expect(savedServer()).toBe(SELF_HOSTED);
       expect(win.loadURL).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the id of the device", () => {
+    async function idFor(options = {}) {
+      const { handlers } = await startApp({ userData });
+      const url = new URL(await handlers.getWebUiUrl(FROM_APP, options));
+      return url.searchParams.get("deviceId");
+    }
+
+    it("is the same every time the app starts", async () => {
+      const id = await idFor();
+
+      expect(id).toMatch(/^[0-9a-f]{64}$/u);
+      expect(await idFor()).toBe(id);
+    });
+
+    it("is another for each server, and for each install", async () => {
+      const ours = await idFor();
+      saveServer(SELF_HOSTED);
+      expect(await idFor()).not.toBe(ours);
+      expect(await idFor({ hostedGlobal: true })).toBe(ours);
+
+      fs.rmSync(path.join(userData, "device-id"));
+
+      expect(await idFor({ hostedGlobal: true })).not.toBe(ours);
+    });
+
+    it("is made again when what was kept is empty", async () => {
+      fs.writeFileSync(path.join(userData, "device-id"), "");
+
+      const id = await idFor();
+
+      expect(id).toMatch(/^[0-9a-f]{64}$/u);
+      expect(await idFor()).toBe(id);
+    });
+
+    it("is left out when it cannot be kept, and the app opens", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      fs.mkdirSync(path.join(userData, "device-id"));
+
+      expect(await idFor()).toBeNull();
     });
   });
 

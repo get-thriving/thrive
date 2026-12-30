@@ -35,7 +35,7 @@ import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import { Form, Link, useOutlet } from "react-router";
+import { data, Form, Link, useOutlet } from "react-router";
 import { useContext, useEffect, useState } from "react";
 import {
   isUserAdminAvailable,
@@ -63,6 +63,7 @@ import { ReleaseUpdateWidget } from "@jupiter/core/infra/component/release-updat
 import { SearchWidget } from "@jupiter/core/common/sub/search/components/search-widget";
 import { LicenseBanner } from "@jupiter/core/licensing/components/license-banner";
 import { UserAvatar } from "@jupiter/core/users/components/user-avatar";
+import { registerDevice } from "@jupiter/core/users/sub/device/register-device.server";
 import { NavigationProgress } from "@jupiter/core/infra/component/navigation-progress";
 import { StrataColumnsShell } from "@jupiter/core/infra/component/layout/strata-columns-shell";
 import { StrataRail } from "@jupiter/core/infra/component/shell/strata-rail";
@@ -82,6 +83,7 @@ import { TopLevelInfoProvider } from "@jupiter/core/infra/component/top-level-in
 import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
+import { SERVICE_PROPERTIES } from "~/logic/config.server";
 import { redirectForLifecycleState } from "~/routes/app/lifecycle/lifecycle-redirects.server";
 import editorJsTweaks from "~/styles/editorjs-tweaks.css?url";
 
@@ -115,18 +117,28 @@ export async function loader({ request }: LoaderFunctionArgs) {
     workspaceId: String(response.workspace.ref_id),
   });
 
-  const [allTagsResponse, allContactsResponse, summariesResponse] =
-    await Promise.all([
-      apiClient.tags.tagFind({
-        allow_archived: false,
-      }),
-      apiClient.contacts.contactFind({
-        allow_archived: false,
-      }),
-      apiClient.application.getSummaries({}),
-    ]);
+  const [
+    allTagsResponse,
+    allContactsResponse,
+    summariesResponse,
+    deviceCookie,
+  ] = await Promise.all([
+    apiClient.tags.tagFind({
+      allow_archived: false,
+    }),
+    apiClient.contacts.contactFind({
+      allow_archived: false,
+    }),
+    apiClient.application.getSummaries({}),
+    registerDevice(
+      request,
+      apiClient,
+      response.user,
+      SERVICE_PROPERTIES.sessionCookieSecure,
+    ),
+  ]);
 
-  return {
+  const payload = {
     userFeatureFlagControls: response.user_feature_flag_controls,
     workspaceFeatureFlagControls: response.workspace_feature_flag_controls,
     user: response.user,
@@ -142,6 +154,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
       summariesResponse.access_invites.length +
       summariesResponse.access_requests.length,
   };
+
+  return data(
+    payload,
+    deviceCookie ? { headers: { "Set-Cookie": deviceCookie } } : undefined,
+  );
 }
 
 export const shouldRevalidate: ShouldRevalidateFunction = ({

@@ -18,6 +18,8 @@ export function bigScreenFor(
     case AppShell.PWA:
       switch (frontDoorInfo.appPlatform) {
         case AppPlatform.DESKTOP_MACOS:
+        case AppPlatform.DESKTOP_WINDOWS:
+        case AppPlatform.DESKTOP_LINUX:
           return wideWindow;
         case AppPlatform.MOBILE_IOS:
         case AppPlatform.MOBILE_ANDROID:

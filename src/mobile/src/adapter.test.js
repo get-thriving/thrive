@@ -6,6 +6,7 @@ const SELF_HOSTED = "https://thrive.example.net";
 const mocks = vi.hoisted(() => ({
   platform: "ios",
   device: { platform: "ios", model: "iPhone15,2" },
+  getId: vi.fn(),
   saved: {},
   http: vi.fn(),
   hideSplash: vi.fn(),
@@ -25,7 +26,7 @@ vi.mock("@capacitor/core", () => ({
   registerPlugin: () => ({ closeNativeSdk: mocks.closeNativeSdk }),
 }));
 vi.mock("@capacitor/device", () => ({
-  Device: { getInfo: async () => mocks.device },
+  Device: { getInfo: async () => mocks.device, getId: mocks.getId },
 }));
 vi.mock("@capacitor/preferences", () => ({
   Preferences: {
@@ -57,6 +58,7 @@ describe("the mobile adapter", () => {
     mocks.platform = "ios";
     mocks.device = { platform: "ios", model: "iPhone15,2" };
     mocks.saved = {};
+    mocks.getId.mockReset().mockResolvedValue({ identifier: "phone-1" });
     mocks.http.mockReset();
     mocks.checkServer.mockReset();
     mocks.sentryInit.mockReset();
@@ -151,6 +153,32 @@ describe("the mobile adapter", () => {
       });
       expect(tablet.appPlatform).toBe("tablet-android");
       expect(turned.appPlatform).toBe("tablet-android");
+    });
+
+    it("gives each server an id of its own for the phone, never the phone's", async () => {
+      mocks.saved.serverUrl = SELF_HOSTED;
+
+      const theirs = await adapter.getWebUiUrl({ hostedGlobal: false });
+      const ours = await adapter.getWebUiUrl({ hostedGlobal: true });
+
+      expect(frontDoorParams(theirs).deviceId).toMatch(/^[0-9a-f]{64}$/u);
+      expect(frontDoorParams(ours).deviceId).toMatch(/^[0-9a-f]{64}$/u);
+      expect(frontDoorParams(theirs).deviceId).not.toBe(
+        frontDoorParams(ours).deviceId,
+      );
+      expect(theirs + ours).not.toContain("phone-1");
+    });
+
+    it("opens without an id when the phone won't give one", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      mocks.getId.mockRejectedValue(new Error("not on this phone"));
+
+      const params = frontDoorParams(
+        await adapter.getWebUiUrl({ hostedGlobal: false }),
+      );
+
+      expect(params.appPlatform).toBe("mobile-ios");
+      expect(params).not.toHaveProperty("deviceId");
     });
 
     it("is the picked server's, or the official one's when asked", async () => {

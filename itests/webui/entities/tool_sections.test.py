@@ -18,6 +18,7 @@ _WIDE: ViewportSize = {"width": 1400, "height": 900}
                 "picture-section",
                 "account-section",
                 "sign-in-methods-section",
+                "devices-section",
                 "feature-flags-section",
                 "appearance-section",
                 "keys-section",

@@ -9,6 +9,7 @@ import { tagRequestWithIdentity } from "@jupiter/core/infra/telemetry/sentry/sen
 import { GlobalPropertiesContext } from "@jupiter/core/config-client";
 import { aScoreOverview } from "@jupiter/core/gamification/testing/score";
 import { aStreakOverview } from "@jupiter/core/gamification/testing/streak";
+import { registerDevice } from "@jupiter/core/users/sub/device/register-device.server";
 import { aUser } from "@jupiter/core/users/testing/user";
 import { aWorkspace } from "@jupiter/core/workspaces/testing/workspace";
 import {
@@ -24,6 +25,14 @@ vi.mock(
   "@jupiter/core/infra/api-clients.server",
   () => import("@jupiter/core/testing/fake-api-clients-server"),
 );
+
+vi.mock("~/logic/config.server", () => ({
+  SERVICE_PROPERTIES: { sessionCookieSecure: true },
+}));
+
+vi.mock("@jupiter/core/users/sub/device/register-device.server", () => ({
+  registerDevice: vi.fn(async () => null),
+}));
 
 vi.mock(
   "@jupiter/core/infra/telemetry/sentry/sentry-tags",
@@ -67,7 +76,7 @@ describe("the workspace", () => {
     expect(locationOf(await page.loader(loaderArgs(PATH)))).toBe(to);
   });
 
-  it("loads what every page of the workspace needs", async () => {
+  function everythingLoads() {
     apiClient.application.loadTopLevelInfo.mockResolvedValue({
       user: USER,
       workspace: WORKSPACE,
@@ -89,8 +98,39 @@ describe("the workspace", () => {
       access_invites: [{}, {}],
       access_requests: [{}],
     } as never);
+  }
 
-    expect(await page.loader(loaderArgs(PATH))).toEqual({
+  async function load(args = loaderArgs(PATH)) {
+    const loaded = await page.loader(args);
+    if (loaded instanceof Response) {
+      throw new Error("The workspace sent us elsewhere");
+    }
+    return loaded;
+  }
+
+  it("registers the device it is opened on, and keeps what it is told", async () => {
+    everythingLoads();
+    vi.mocked(registerDevice).mockResolvedValueOnce("device=1");
+    const args = loaderArgs(PATH);
+
+    const loaded = await load(args);
+
+    expect(loaded.init?.headers).toEqual({ "Set-Cookie": "device=1" });
+    expect(registerDevice).toHaveBeenCalledWith(
+      args.request,
+      apiClient,
+      USER,
+      true,
+    );
+  });
+
+  it("loads what every page of the workspace needs", async () => {
+    everythingLoads();
+
+    const loaded = await load();
+
+    expect(loaded.init).toBeNull();
+    expect(loaded.data).toEqual({
       userFeatureFlagControls: { u: 1 },
       workspaceFeatureFlagControls: { w: 1 },
       user: USER,

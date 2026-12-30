@@ -433,6 +433,7 @@ export default [
         route("invoices/:id", "routes/app/workspace/billing/invoices/$id.tsx"),
       ]),
       route("account", "routes/app/workspace/account.tsx", [
+        route("devices/:id", "routes/app/workspace/account/devices/$id.tsx"),
         route("password", "routes/app/workspace/account/password.tsx"),
       ]),
       index("routes/app/workspace/index.tsx"),
