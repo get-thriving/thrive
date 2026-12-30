@@ -22,9 +22,9 @@ Firebase on Android (ADR 0032). It tells the WebUI that it can with the
   runs from there, and for production when it is exported to the App Store. A simulator
   gets pushes only on a Mac with Apple silicon.
 - **Android**: the build needs `secrets/google-services.json`, which names our Firebase
-  project. Terraform makes it: `mise run infra:output firebase_android_config >
-  secrets/google-services.json`. A release does not build
-  without it. A development build does, and then does not offer notifications, as the
-  app would crash when it asks for them.
+  project. Terraform makes it, and this puts it there:
+  `mise run infra:output firebase_android_config > secrets/google-services.json`.
+  A release does not build without it. A development build does, and then does not offer
+  notifications, as the app would crash when it asks for them.
 
 The keys the WebAPI sends with are in `src/webapi/srv/Config.project`.
