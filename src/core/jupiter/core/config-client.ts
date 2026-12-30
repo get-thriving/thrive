@@ -6,6 +6,7 @@ import {
   JupiterCommerceBackend,
   JupiterCrmBackend,
   JupiterLocationResolver,
+  JupiterNotificationsBackend,
   JupiterTelemetry,
   Universe,
 } from "@jupiter/webapi-client";
@@ -25,6 +26,7 @@ export interface GlobalPropertiesClient {
   telemetry: JupiterTelemetry;
   crmBackend: JupiterCrmBackend;
   commerceBackend: JupiterCommerceBackend;
+  notificationsBackend: JupiterNotificationsBackend;
   locationResolver: JupiterLocationResolver;
   hostedGlobalDomain: string;
   communityUrl: string;
@@ -44,6 +46,7 @@ export const GlobalPropertiesContext = createContext<GlobalPropertiesClient>({
   telemetry: JupiterTelemetry.LOCAL,
   crmBackend: JupiterCrmBackend.NOOP,
   commerceBackend: JupiterCommerceBackend.NOOP,
+  notificationsBackend: JupiterNotificationsBackend.NOOP,
   locationResolver: JupiterLocationResolver.NOOP,
   hostedGlobalDomain: "FAKE-FAKE",
   communityUrl: "FAKE-FAKE",
@@ -66,6 +69,7 @@ export function serverToClientGlobalProperties(
     telemetry: globalPropertiesServer.telemetry,
     crmBackend: globalPropertiesServer.crmBackend,
     commerceBackend: globalPropertiesServer.commerceBackend,
+    notificationsBackend: globalPropertiesServer.notificationsBackend,
     locationResolver: globalPropertiesServer.locationResolver,
     hostedGlobalDomain: globalPropertiesServer.hostedGlobalWebUiUrl,
     communityUrl: globalPropertiesServer.communityUrl,

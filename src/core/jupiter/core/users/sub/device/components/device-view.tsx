@@ -10,11 +10,13 @@ interface DeviceViewProps {
   device: Device;
   /** Whether it is the one the page is open on. */
   isCurrent: boolean;
+  /** Whether it gets notifications. */
+  isNotified: boolean;
 }
 
 /** Displays a device as its name, what it is and when it was last seen. */
 export function DeviceView(props: DeviceViewProps) {
-  const { device, isCurrent } = props;
+  const { device, isCurrent, isNotified } = props;
   return (
     <Box sx={{ minWidth: 0 }}>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
@@ -22,6 +24,7 @@ export function DeviceView(props: DeviceViewProps) {
           {device.name}
         </Typography>
         {isCurrent && <SlimChip label="This device" color="primary" />}
+        {isNotified && <SlimChip label="Notifications on" color="default" />}
       </Box>
       <Typography variant="body2" color="text.secondary">
         {deviceKind(device)}. Last used{" "}

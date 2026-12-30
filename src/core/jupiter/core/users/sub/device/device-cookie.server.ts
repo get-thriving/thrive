@@ -13,6 +13,9 @@ const DEVICE_COOKIE_SCHEMA = z.object({
   id: z.string().optional(),
   // What was last registered, to tell when there is something new to say.
   registered: z.string().optional(),
+  // The mark of the push address the WebAPI was last told of (ADR 0032), to tell
+  // when the browser moved to another, or another user signed in.
+  pushed: z.string().optional(),
 });
 
 /** What we remember about a device, on the device (ADR 0031). */

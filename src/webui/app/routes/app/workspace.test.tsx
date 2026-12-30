@@ -9,6 +9,7 @@ import { tagRequestWithIdentity } from "@jupiter/core/infra/telemetry/sentry/sen
 import { GlobalPropertiesContext } from "@jupiter/core/config-client";
 import { aScoreOverview } from "@jupiter/core/gamification/testing/score";
 import { aStreakOverview } from "@jupiter/core/gamification/testing/streak";
+import { saveDeviceCookie } from "@jupiter/core/users/sub/device/device-cookie.server";
 import { registerDevice } from "@jupiter/core/users/sub/device/register-device.server";
 import { aUser } from "@jupiter/core/users/testing/user";
 import { aWorkspace } from "@jupiter/core/workspaces/testing/workspace";
@@ -124,6 +125,17 @@ describe("the workspace", () => {
     );
   });
 
+  it("says which push address the WebAPI was last told of", async () => {
+    everythingLoads();
+    const args = loaderArgs(PATH);
+    args.request.headers.set(
+      "Cookie",
+      (await saveDeviceCookie({ pushed: "mark" }, true)).split(";")[0],
+    );
+
+    expect((await load(args)).data.pushAddressMark).toBe("mark");
+  });
+
   it("loads what every page of the workspace needs", async () => {
     everythingLoads();
 
@@ -143,6 +155,7 @@ describe("the workspace", () => {
       allTags: [{ ref_id: "t" }],
       allContacts: [{ ref_id: "c" }],
       collaborationCount: 3,
+      pushAddressMark: undefined,
     });
     // The progress reporter is off, so its token is not asked for.
     expect(

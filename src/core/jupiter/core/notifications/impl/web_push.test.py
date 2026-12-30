@@ -32,7 +32,11 @@ async def test_a_browser_is_posted_to(caplog: pytest.LogCaptureFixture) -> None:
 
     time = FixedTimeProvider()
     web_push = _web_push(answer, time)
-    assert await web_push.send(a_subscription(), a_notification()) == PushAnswer.SENT
+    with caplog.at_level(logging.DEBUG):
+        sent = await web_push.send(a_subscription(), a_notification())
+    assert sent == PushAnswer.SENT
+    # No library we call it with writes the address down either.
+    assert "/fcm/send/one" not in caplog.text
 
     (request,) = asked
     assert request.method == "POST"

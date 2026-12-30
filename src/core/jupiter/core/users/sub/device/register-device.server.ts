@@ -70,7 +70,7 @@ export async function registerDevice(
     }
 
     await apiClient.users.deviceRegister(args);
-    return await saveDeviceCookie({ id: cookie.id, registered }, secure);
+    return await saveDeviceCookie({ ...cookie, registered }, secure);
   } catch (error) {
     console.error("Could not register the device", error);
     return null;

@@ -208,6 +208,10 @@ export default [
         "routes/app/workspace/core/access/update-grant.tsx",
       ),
       route(
+        "core/notifications/this-device",
+        "routes/app/workspace/core/notifications/this-device.tsx",
+      ),
+      route(
         "core/search-instant",
         "routes/app/workspace/core/search-instant.tsx",
       ),

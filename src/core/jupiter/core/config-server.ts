@@ -9,6 +9,7 @@ import {
   JupiterCrmBackend,
   JupiterEmailVerificationStrategy,
   JupiterLocationResolver,
+  JupiterNotificationsBackend,
   JupiterTelemetry,
   Universe,
 } from "@jupiter/webapi-client";
@@ -17,6 +18,7 @@ import { config } from "dotenv";
 import { checkedCommerceBackend } from "#/core/commerce-backend";
 import { newOrGenerateInstance } from "#/core/instance";
 import { parseTracesSampleRate } from "#/core/infra/telemetry/sentry/sentry-server";
+import { checkedNotificationsBackend } from "#/core/notifications/notifications-backend";
 import { effectiveHosting, isThriveUniverse } from "#/core/universe";
 
 export interface GlobalPropertiesServer {
@@ -37,6 +39,7 @@ export interface GlobalPropertiesServer {
   sentryTracesSampleRate: number;
   crmBackend: JupiterCrmBackend;
   commerceBackend: JupiterCommerceBackend;
+  notificationsBackend: JupiterNotificationsBackend;
   locationResolver: JupiterLocationResolver;
   hostedGlobalWebUiUrl: string;
   hostedGlobalPublishedUrl: string;
@@ -85,6 +88,10 @@ function loadGlobalPropertiesOnServer(): GlobalPropertiesServer {
     ),
     crmBackend: (process.env.CRM ?? "noop") as JupiterCrmBackend,
     commerceBackend: checkedCommerceBackend(process.env.COMMERCE, hosting),
+    notificationsBackend: checkedNotificationsBackend(
+      process.env.NOTIFICATIONS,
+      hosting,
+    ),
     locationResolver: (process.env.LOCATION_RESOLVER ??
       "noop") as JupiterLocationResolver,
     hostedGlobalWebUiUrl: process.env.HOSTED_GLOBAL_WEBUI_URL as string,
@@ -160,6 +167,9 @@ export function logServiceStartupBanner(serviceName: string) {
   );
   console.log(`  CRM Backend: ${GLOBAL_PROPERTIES.crmBackend}`);
   console.log(`  Commerce Backend: ${GLOBAL_PROPERTIES.commerceBackend}`);
+  console.log(
+    `  Notifications Backend: ${GLOBAL_PROPERTIES.notificationsBackend}`,
+  );
   console.log(`  Location Resolver: ${GLOBAL_PROPERTIES.locationResolver}`);
   console.log(`  Telemetry: ${GLOBAL_PROPERTIES.telemetry}`);
   console.log("=".repeat(80));

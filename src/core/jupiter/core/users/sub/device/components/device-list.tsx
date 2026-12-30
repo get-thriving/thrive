@@ -9,6 +9,8 @@ interface DeviceListProps {
   devices: Device[];
   /** The id of the one the page is open on, if it is among them. */
   currentDeviceId?: string;
+  /** Those that get notifications, if any do. */
+  notifiedDeviceRefIds?: string[];
 }
 
 /** The devices of a user, each leading to where it can be renamed (ADR 0031). */
@@ -35,6 +37,9 @@ export function DeviceList(props: DeviceListProps) {
               <DeviceView
                 device={device}
                 isCurrent={device.device_id === props.currentDeviceId}
+                isNotified={
+                  props.notifiedDeviceRefIds?.includes(device.ref_id) ?? false
+                }
               />
             </EntityLink>
           </EntityCard>

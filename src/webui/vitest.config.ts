@@ -18,7 +18,7 @@ export default defineConfig({
   },
   test: {
     environment: "happy-dom",
-    include: ["app/**/*.test.{ts,tsx}"],
+    include: ["app/**/*.test.{ts,tsx}", "public/**/*.test.js"],
     setupFiles: [path.join(CORE_DIR, "testing/setup.ts")],
   },
 });

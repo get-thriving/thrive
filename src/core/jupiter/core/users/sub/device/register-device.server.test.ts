@@ -156,6 +156,14 @@ describe("registering a device", () => {
     expect(apiClient.users.deviceRegister).toHaveBeenCalledTimes(3);
   });
 
+  it("keeps what else the device's cookie says", async () => {
+    const setCookie = await register(
+      await requestFrom({ cookie: { id: "id-1", pushed: "mark" } }),
+    );
+
+    expect((await readBack(setCookie!)).pushed).toBe("mark");
+  });
+
   it("waits for a browser that has no id yet", async () => {
     expect(await register(await requestFrom({}))).toBeNull();
     expect(apiClient.users.deviceRegister).not.toHaveBeenCalled();

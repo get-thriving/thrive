@@ -299,6 +299,7 @@ _ONE_TO_ONE_SOURCES = (
     "src/core/jupiter/**/*.tsx",
     "src/webui/app/**/*.ts",
     "src/webui/app/**/*.tsx",
+    "src/webui/public/**/*.js",
     "src/published/app/**/*.ts",
     "src/published/app/**/*.tsx",
     "src/landing/app/**/*.ts",

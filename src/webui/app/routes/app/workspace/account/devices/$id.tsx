@@ -1,3 +1,4 @@
+import { NotificationKind } from "@jupiter/webapi-client";
 import { Stack, Typography } from "@mui/material";
 import { DateTime } from "luxon";
 import type {
@@ -10,7 +11,10 @@ import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 import { aDateToDate } from "@jupiter/core/common/adate";
 import { timestampToDate } from "@jupiter/core/common/timestamp";
-import { noErrorNoData } from "@jupiter/core/infra/action-result";
+import {
+  noErrorNoData,
+  noErrorSomeData,
+} from "@jupiter/core/infra/action-result";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { GlobalError } from "@jupiter/core/infra/component/errors";
@@ -26,19 +30,34 @@ import {
   handleLoaderApiError,
 } from "@jupiter/core/infra/errors.server";
 import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { StrataSection } from "@jupiter/core/infra/component/strata-section";
 import { strataEntityLabel } from "@jupiter/core/infra/strata/strata-entity-label";
+import { DeviceNotifications } from "@jupiter/core/notifications/components/device-notifications";
+import { loadNotifications } from "@jupiter/core/notifications/load-notifications.server";
 import { deviceKind } from "@jupiter/core/users/sub/device/device-name";
+import { currentDeviceId } from "@jupiter/core/users/sub/device/register-device.server";
 
 const ParamsSchema = z.object({
   id: z.string(),
 });
 
-// Its one row, the name (ADR 0029).
-const RowFormSchema = z.object({
-  intent: z.literal("row"),
-  row: z.literal("name"),
-  name: z.string(),
-});
+// Its rows (ADR 0029).
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({
+    intent: z.literal("row"),
+    row: z.literal("name"),
+    name: z.string(),
+  }),
+  z.object({
+    intent: z.literal("row"),
+    row: z.literal("notifications"),
+    // All that the device gets, which can be none.
+    kinds: z
+      .string()
+      .transform((kinds) => kinds.split(",").filter((kind) => kind !== ""))
+      .pipe(z.array(z.nativeEnum(NotificationKind))),
+  }),
+]);
 
 export const handle = {
   displayType: DisplayType.LEAF,
@@ -50,10 +69,20 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { id } = parseParams(params, ParamsSchema);
 
   try {
-    const result = await apiClient.users.deviceLoad({ ref_id: id });
+    const [result, notifications, deviceId] = await Promise.all([
+      apiClient.users.deviceLoad({ ref_id: id }),
+      loadNotifications(apiClient),
+      currentDeviceId(request),
+    ]);
 
     return {
       device: result.device,
+      isCurrent: result.device.device_id === deviceId,
+      // Null on an instance that sends none.
+      notifications: notifications && {
+        publicKey: notifications.web_push_public_key,
+        ofDevice: notifications.devices.find((it) => it.device_ref_id === id),
+      },
     };
   } catch (error) {
     handleLoaderApiError(error);
@@ -63,11 +92,29 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
-  const row = await parseForm(request, RowFormSchema);
+  const intent = (await request.clone().formData()).get("intent");
 
-  // A row stays on the page, which loads again, as its title shows the name.
   try {
-    await apiClient.users.deviceRename({ ref_id: id, name: row.name });
+    if (intent === "send-test") {
+      const { answer } = await apiClient.application.notificationsSendTest({
+        device_ref_id: id,
+      });
+      return noErrorSomeData({ answer });
+    }
+
+    // A row stays on the page, which loads again, as its title shows the name.
+    const row = await parseForm(request, RowFormSchema);
+    switch (row.row) {
+      case "name":
+        await apiClient.users.deviceRename({ ref_id: id, name: row.name });
+        break;
+      case "notifications":
+        await apiClient.application.notificationsChoose({
+          device_ref_id: id,
+          kinds: row.kinds,
+        });
+        break;
+    }
     return noErrorNoData();
   } catch (error) {
     return handleActionApiError(error);
@@ -83,7 +130,8 @@ export default function DeviceEdit() {
   const navigation = useNavigation();
   const inputsEnabled = navigation.state === "idle";
 
-  const device = loaderData.device;
+  const { device, notifications } = loaderData;
+  const deviceAction = `/app/workspace/account/devices/${device.ref_id}`;
 
   return (
     <EntityPanel
@@ -97,7 +145,7 @@ export default function DeviceEdit() {
         <GlobalError actionResult={actionData} />
 
         <InlineTextRow
-          action={`/app/workspace/account/devices/${device.ref_id}`}
+          action={deviceAction}
           row="name"
           field="name"
           label="Name"
@@ -120,6 +168,19 @@ export default function DeviceEdit() {
           </Typography>
         </Stack>
       </SectionCard>
+
+      {notifications && (
+        <StrataSection id="notifications-section" title="Notifications">
+          <DeviceNotifications
+            device={device}
+            action={deviceAction}
+            notifications={notifications.ofDevice}
+            isCurrent={loaderData.isCurrent}
+            publicKey={notifications.publicKey}
+            inputsEnabled={inputsEnabled}
+          />
+        </StrataSection>
+      )}
     </EntityPanel>
   );
 }

@@ -26,6 +26,15 @@ import { GlobalPropertiesContext } from "@jupiter/core/config-client";
 import { aUser } from "@jupiter/core/users/testing/user";
 import { aWebUiSettings } from "@jupiter/core/users/testing/web-ui-settings";
 import { currentDeviceId } from "@jupiter/core/users/sub/device/register-device.server";
+import { loadNotifications } from "@jupiter/core/notifications/load-notifications.server";
+import {
+  PUBLIC_KEY,
+  stubBrowserPush,
+} from "@jupiter/core/notifications/testing/browser-push";
+import {
+  aNotificationSettings,
+  aNotifiedDevice,
+} from "@jupiter/core/notifications/testing/notifications";
 import { aDevice } from "@jupiter/core/users/sub/device/testing/device";
 import type { EntityId } from "@jupiter/webapi-client";
 import { useContext, type ReactNode } from "react";
@@ -46,6 +55,10 @@ vi.mock(
   "@jupiter/core/infra/api-clients.server",
   () => import("@jupiter/core/testing/fake-api-clients-server"),
 );
+
+vi.mock("@jupiter/core/notifications/load-notifications.server", () => ({
+  loadNotifications: vi.fn(async () => null),
+}));
 
 vi.mock("@jupiter/core/users/sub/device/register-device.server", () => ({
   currentDeviceId: vi.fn(async () => undefined),
@@ -73,6 +86,29 @@ describe("the account page's loader", () => {
       webUiSettings: { color_scheme: ColorScheme.DARK },
       devices: [aDevice()],
       currentDeviceId: "phone",
+      notifications: null,
+    });
+  });
+
+  it("loads when the notifications come, and which devices get them", async () => {
+    apiClient.users.userLoad.mockResolvedValue({ user: {} } as never);
+    apiClient.users.webUiSettingsLoad.mockResolvedValue({} as never);
+    apiClient.users.deviceFind.mockResolvedValue({ devices: [] });
+    vi.mocked(loadNotifications).mockResolvedValueOnce({
+      notification_settings: aNotificationSettings(),
+      devices: [
+        aNotifiedDevice(),
+        aNotifiedDevice({ device_ref_id: "2", is_connected: false }),
+      ],
+      web_push_public_key: PUBLIC_KEY,
+    });
+
+    expect(await page.loader(loaderArgs(PATH))).toMatchObject({
+      notifications: {
+        settings: aNotificationSettings(),
+        publicKey: PUBLIC_KEY,
+        connectedDeviceRefIds: ["1"],
+      },
     });
   });
 });
@@ -101,6 +137,36 @@ describe("the account page's action", () => {
       with: with_,
       to: RELOAD,
     });
+  });
+
+  it.each([
+    [
+      "habits-of-the-day-time",
+      {
+        habits_of_the_day_time: { should_change: true, value: "20:00" },
+        streak_last_call_time: KEEP,
+      },
+    ],
+    [
+      "streak-last-call-time",
+      {
+        habits_of_the_day_time: KEEP,
+        streak_last_call_time: { should_change: true, value: "20:00" },
+      },
+    ],
+  ])("saves the row %s alone, and stays", async (row, with_) => {
+    apiClient.application.notificationSettingsUpdate.mockResolvedValue(
+      null as never,
+    );
+
+    expect(
+      await page.action(
+        actionArgs(PATH, { intent: "row", row, time: "20:00" }),
+      ),
+    ).toEqual({ theType: "no-error-no-data" });
+    expect(
+      apiClient.application.notificationSettingsUpdate,
+    ).toHaveBeenCalledWith(with_);
   });
 
   it("says what the WebAPI refused about a row", async () => {
@@ -343,6 +409,8 @@ describe("the account page, shown", () => {
       providers?: boolean;
       hosting?: Hosting;
       query?: string;
+      // The devices that get notifications, where any are sent.
+      notified?: string[];
     } = {},
   ) {
     const posts = recordPosts();
@@ -356,6 +424,13 @@ describe("the account page, shown", () => {
         webUiSettings: aWebUiSettings(),
         devices: [aDevice()],
         currentDeviceId: aDevice().device_id,
+        notifications: options.notified
+          ? {
+              settings: aNotificationSettings(),
+              publicKey: PUBLIC_KEY,
+              connectedDeviceRefIds: options.notified,
+            }
+          : null,
       },
       action: posts.action,
       routes: [
@@ -382,6 +457,7 @@ describe("the account page, shown", () => {
   }
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     oauth.props = { disabled: false };
   });
 
@@ -407,6 +483,36 @@ describe("the account page, shown", () => {
     });
     expect(device).toHaveAttribute("href", `${PATH}/devices/1`);
     expect(within(device).getByText("This device")).toBeTruthy();
+  });
+
+  it("has the times of the notifications, and turns them on for this device", async () => {
+    stubBrowserPush();
+    show({ notified: [] });
+
+    expect(
+      await screen.findByLabelText("Habits of the day", { selector: "input" }),
+    ).toHaveValue("19:00");
+    expect(
+      screen.getByRole("button", { name: "Turn on notifications" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Notifications on")).toBeNull();
+  });
+
+  it("marks the devices that get notifications", async () => {
+    stubBrowserPush();
+    show({ notified: ["1"] });
+
+    expect(await screen.findByText("Notifications on")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Turn on notifications" }),
+    ).toBeNull();
+  });
+
+  it("says nothing of notifications where none are sent", async () => {
+    show();
+
+    await screen.findByText("Your Devices");
+    expect(screen.queryByText("Notifications")).toBeNull();
   });
 
   it("posts no empty name", async () => {
