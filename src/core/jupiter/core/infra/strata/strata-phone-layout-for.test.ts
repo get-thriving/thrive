@@ -51,6 +51,15 @@ describe("strataPhoneLayoutFor", () => {
     expect(layout.description).toBe("list:1 item:strip");
   });
 
+  it("lays a folded panel out as wide as it is when those after it are closed", () => {
+    const folded = strataPhoneLayoutFor(path("a", "b", "c", "d"), 3, 400);
+    expect(folded.slots.slice(0, 3).map((slot) => slot.contentWidth)).toEqual([
+      strataPhoneLayoutFor(path("a"), 0, 400).slots[0].contentWidth,
+      strataPhoneLayoutFor(path("a", "b"), 1, 400).slots[1].contentWidth,
+      strataPhoneLayoutFor(path("a", "b", "c"), 2, 400).slots[2].contentWidth,
+    ]);
+  });
+
   it("has both strips for a panel in the middle", () => {
     const layout = strataPhoneLayoutFor(path("a", "b", "c"), 1, 400);
     expect(layout.slots.map((slot) => [slot.left, slot.width])).toEqual([

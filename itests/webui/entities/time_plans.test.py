@@ -4604,3 +4604,67 @@ def test_webui_time_plan_calendar_event_shows_activity_name(
     expect(page.locator('input[name="name"]')).to_have_value(
         "The Named Calendar Inbox Task"
     )
+
+
+def test_webui_time_plan_shows_task_marked_done_in_panel_closed_right_after(
+    page: Page,
+    create_time_plan,
+    create_time_plan_activity_from_todo_task,
+) -> None:
+    time_plan = create_time_plan("2024-06-18", RecurringTaskPeriod.WEEKLY)
+    activity = create_time_plan_activity_from_todo_task(
+        time_plan.ref_id, "The Todo Task"
+    )
+    page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}/{activity.ref_id}")
+    wait_for_hydration(page)
+    card = page.locator(f"#time-plan-activity-{activity.ref_id}")
+    expect(card).not_to_contain_text("✅")
+
+    # The plan's reload after the save never comes back, as when it is slow.
+    page.route(re.compile(r"/time-plans/[^?]*\.data"), lambda _route: None)
+    with page.expect_response(
+        lambda response: (
+            response.request.method == "POST" and "/apps/todos/" in response.url
+        )
+    ):
+        inline_row(page, "status").get_by_role("button", name="Mark Done").click()
+    # The first task done in a day is celebrated over the page.
+    page.get_by_role("dialog").get_by_role("button", name="I'm on it!").click()
+    page.locator("#leaf-panel [data-strata-close]").click()
+
+    expect(page.locator("#leaf-panel")).to_have_count(0)
+    expect(card).to_contain_text("✅")
+
+
+def test_webui_time_plan_keeps_its_scroll_around_an_activity_on_a_phone(
+    page: Page,
+    create_time_plan,
+    create_time_plan_activity_from_todo_task,
+) -> None:
+    page.set_viewport_size({"width": 390, "height": 844})
+    time_plan = create_time_plan("2024-06-18", RecurringTaskPeriod.WEEKLY)
+    # Names that wrap over more lines the narrower the column is.
+    activities = [
+        create_time_plan_activity_from_todo_task(
+            time_plan.ref_id, f"Todo {index} with a name that wraps " * 3
+        )
+        for index in range(16)
+    ]
+    page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}")
+    wait_for_hydration(page)
+    card = page.locator(f"#time-plan-activity-{activities[12].ref_id}")
+    card.evaluate("(element) => element.scrollIntoView({ block: 'center' })")
+    # Where the card is on the screen, which is what must not move.
+    top = "(element) => element.getBoundingClientRect().top"
+    before = card.evaluate(top)
+
+    card.locator("a").first.click()
+    expect(inline_row(page, "status")).to_be_visible()
+    # The plan's column folds all the way before the activity is closed.
+    page.wait_for_timeout(1000)
+    page.locator("#leaf-panel [data-strata-close]").click()
+    expect(page.locator("#leaf-panel")).to_have_count(0)
+    # The column slides back in, and what is in it must not move with it.
+    page.wait_for_timeout(500)
+
+    assert card.evaluate(top) == pytest.approx(before, abs=2)

@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { useContext } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -92,6 +92,32 @@ describe("StrataColumnFrame", () => {
     expect(frame().dataset.folded).toBe("true");
     fireEvent.click(spine);
     expect(onFocus).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the width its content had while it is folded", async () => {
+    const at = (slot: StrataPlacedSlot) => (
+      <StrataColumnFrame
+        id="leaf-panel"
+        column={slot}
+        label="Walk"
+        onFocus={vi.fn()}
+        fallbackLeft={64}
+        animate
+      >
+        <Content />
+      </StrataColumnFrame>
+    );
+    const contentWidth = () =>
+      getComputedStyle(frame().querySelector("[data-strata-content]")!).width;
+    const { rerender } = render(at(column()));
+    expect(contentWidth()).toBe("400px");
+
+    rerender(at(column({ state: "spine", width: 10, contentWidth: 10 })));
+    expect(frame().style.width).toBe("10px");
+    expect(contentWidth()).toBe("400px");
+
+    rerender(at(column({ width: 300, contentWidth: 300 })));
+    expect(contentWidth()).toBe("300px");
   });
 
   it("comes in whole when what peeks is tabbed into", async () => {

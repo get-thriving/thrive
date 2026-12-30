@@ -1,4 +1,10 @@
-import type { FocusEvent, MouseEvent, PropsWithChildren } from "react";
+import {
+  type FocusEvent,
+  type MouseEvent,
+  type PropsWithChildren,
+  useEffect,
+  useRef,
+} from "react";
 import { ButtonBase, Box, alpha, styled } from "@mui/material";
 
 import { StrataColumnFocusContext } from "#/core/infra/component/layout/strata-column-focus-context";
@@ -46,6 +52,17 @@ export function StrataColumnFrame(
   const column = props.column;
   const spine = column?.state === "spine";
   const peek = column?.state === "partial";
+
+  // A folded panel stays laid out as it was before, clipped to the spine: were
+  // its content to wrap to the spine's width, and back as the panel slides in,
+  // the place it was scrolled to would be another by the time it is whole.
+  const contentWidth = column?.contentWidth;
+  const unfoldedWidth = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!spine) {
+      unfoldedWidth.current = contentWidth;
+    }
+  }, [spine, contentWidth]);
 
   // A click on an item of a list makes it the item the keyboard is on, as `j`
   // and `k` would: it is drawn selected, they go on from it, and it stays so
@@ -170,7 +187,9 @@ export function StrataColumnFrame(
           top: 0,
           bottom: 0,
           right: 0,
-          width: column?.contentWidth ?? "100%",
+          width:
+            (spine ? (unfoldedWidth.current ?? contentWidth) : contentWidth) ??
+            "100%",
         }}
       >
         <StrataColumnKeyContext.Provider value={column?.key ?? null}>
