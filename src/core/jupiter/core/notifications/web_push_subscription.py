@@ -3,11 +3,12 @@
 import base64
 import binascii
 import json
-from dataclasses import dataclass, field
 from typing import Final
 from urllib.parse import urlsplit
 
 from jupiter.framework.errors import InputValidationError
+from jupiter.framework.realm.realm import only_in_realm
+from jupiter.framework.value import SecretValue, secret_value
 
 # The push services of the browsers. The address is a URL that a client gives us and
 # that our servers then call, so any other one is refused. A name with a leading dot is
@@ -27,17 +28,21 @@ _PUBLIC_KEY_LENGTH: Final[int] = 65
 _AUTH_SECRET_LENGTH: Final[int] = 16
 
 
-@dataclass(frozen=True)
-class WebPushSubscription:
-    """What a browser gives us to push to it: `PushSubscription.toJSON()`, checked."""
+@secret_value
+@only_in_realm()
+class WebPushSubscription(SecretValue):
+    """What a browser gives us to push to it: `PushSubscription.toJSON()`, checked.
+
+    It is only ever stored or sent as the target of a `PushAddress`.
+    """
 
     # Where to post. Whoever knows it can't push without our own key, but it is still
     # nobody's business.
-    endpoint: str = field(repr=False)
+    endpoint: str
     # The public key of the browser, and a secret it shares with us. What we send is
     # encrypted with both, so the push service can't read it.
-    public_key: bytes = field(repr=False)
-    auth_secret: bytes = field(repr=False)
+    public_key: bytes
+    auth_secret: bytes
 
     @staticmethod
     def from_json(raw: str) -> "WebPushSubscription":

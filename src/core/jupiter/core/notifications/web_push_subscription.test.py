@@ -83,6 +83,7 @@ def test_keys_of_the_wrong_kind_are_refused() -> None:
 
 def test_it_is_not_shown() -> None:
     """In a log or an error, say."""
-    assert repr(WebPushSubscription.from_json(a_subscription())) == (
-        "WebPushSubscription()"
-    )
+    subscription = WebPushSubscription.from_json(a_subscription())
+
+    assert repr(subscription) == 'WebPushSubscription("****************")'
+    assert str(subscription) == "****************"
