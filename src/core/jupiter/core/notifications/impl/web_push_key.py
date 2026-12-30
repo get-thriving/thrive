@@ -2,15 +2,16 @@
 
 import base64
 import binascii
-from dataclasses import dataclass, field
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
-from jupiter.core.notifications.impl.web_push_encryption import uncompressed_point
+from jupiter.framework.realm.realm import only_in_realm
+from jupiter.framework.value import SecretValue, secret_value
 
 
-@dataclass(frozen=True)
-class WebPushKey:
+@secret_value
+@only_in_realm()
+class WebPushKey(SecretValue):
     """The key that Thrive signs its web pushes with (VAPID, RFC 8292).
 
     A browser subscribes with the public half, and its push service then takes only what
@@ -18,17 +19,15 @@ class WebPushKey:
     notifications on again.
     """
 
-    private_key: ec.EllipticCurvePrivateKey = field(repr=False)
+    private_key: ec.EllipticCurvePrivateKey
 
     @staticmethod
     def from_base64url(raw: str) -> "WebPushKey":
         """Read a key from the 32 bytes of its private half, as most tools give it."""
         try:
-            number = base64.b64decode(
-                raw.rstrip("=") + "=" * (-len(raw.rstrip("=")) % 4),
-                altchars=b"-_",
-                validate=True,
-            )
+            bare = raw.rstrip("=")
+            padding = "=" * (-len(bare) % 4)
+            number = base64.b64decode(bare + padding, altchars=b"-_", validate=True)
             if len(number) != 32:
                 raise ValueError("Wrong length")
             return WebPushKey(
@@ -58,13 +57,18 @@ class WebPushKey:
     def private_key_base64url(self) -> str:
         """The private half, as it is configured."""
         number = self.private_key.private_numbers().private_value
-        return _to_base64url(number.to_bytes(32, "big"))
+        return self._to_base64url(number.to_bytes(32, "big"))
 
     @property
     def public_key_base64url(self) -> str:
         """The public half, as a browser wants it."""
-        return _to_base64url(uncompressed_point(self.private_key.public_key()))
+        return self._to_base64url(
+            self.private_key.public_key().public_bytes(
+                serialization.Encoding.X962,
+                serialization.PublicFormat.UncompressedPoint,
+            )
+        )
 
-
-def _to_base64url(raw: bytes) -> str:
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+    @staticmethod
+    def _to_base64url(raw: bytes) -> str:
+        return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()

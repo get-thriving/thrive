@@ -29,4 +29,7 @@ def test_what_is_no_key_is_refused_without_showing_it(raw: str) -> None:
 
 def test_it_is_not_shown() -> None:
     """In a log, say."""
-    assert repr(WebPushKey.generate()) == "WebPushKey()"
+    key = WebPushKey.generate()
+
+    assert repr(key) == 'WebPushKey("****************")'
+    assert str(key) == "****************"

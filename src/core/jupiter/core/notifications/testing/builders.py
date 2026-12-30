@@ -3,13 +3,13 @@
 import base64
 import json
 
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from jupiter.core.common.url_path import UrlPath
 from jupiter.core.notifications.device_notification_settings import (
     DeviceNotificationSettings,
     DeviceNotificationSettingsRepository,
 )
-from jupiter.core.notifications.impl.web_push_encryption import uncompressed_point
 from jupiter.core.notifications.notification import Notification
 from jupiter.core.notifications.notification_log_entry import (
     NotificationLogEntry,
@@ -39,7 +39,8 @@ from jupiter.core.users.sub.device.testing.builders import (
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.timestamp import Timestamp
 
-_A_BROWSERS_KEY = ec.derive_private_key(20260615, ec.SECP256R1())
+A_BROWSERS_KEY = ec.derive_private_key(20260615, ec.SECP256R1())
+A_BROWSERS_SECRET = b"sixteen-bytes-ok"
 
 
 def a_subscription(
@@ -51,8 +52,13 @@ def a_subscription(
             "endpoint": f"https://{host}/fcm/send/{name}",
             "expirationTime": None,
             "keys": {
-                "p256dh": base64url(uncompressed_point(_A_BROWSERS_KEY.public_key())),
-                "auth": base64url(b"sixteen-bytes-ok"),
+                "p256dh": base64url(
+                    A_BROWSERS_KEY.public_key().public_bytes(
+                        serialization.Encoding.X962,
+                        serialization.PublicFormat.UncompressedPoint,
+                    )
+                ),
+                "auth": base64url(A_BROWSERS_SECRET),
             },
             **overrides,
         }
