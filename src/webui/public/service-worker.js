@@ -38,17 +38,23 @@ function readPush(data) {
   }
 }
 
-/** Goes to the tab that is on the page already, or else opens one. */
+/** Goes to the page in the tab Thrive is open in, or in a new one if it isn't. */
 async function open(path) {
   const url = urlWithinThrive(path);
-  const tabs = await self.clients.matchAll({
+  // The one last used comes first. All we can tell of it is the address it was
+  // loaded with, not the page it is on by now.
+  const [tab] = await self.clients.matchAll({
     type: "window",
     // A tab from before this worker was there counts too.
     includeUncontrolled: true,
   });
-  // Another tab is left as it is: something may be half written there.
-  const there = tabs.find((tab) => new URL(tab.url).pathname === url.pathname);
-  return there ? there.focus() : self.clients.openWindow(url.href);
+  if (!tab) {
+    await self.clients.openWindow(url.href);
+    return;
+  }
+  await tab.focus();
+  // The tab goes there by itself (`NotificationOpener`), without loading again.
+  tab.postMessage({ type: "open-page", path: url.pathname + url.search });
 }
 
 /** A page of ours, whatever the push says. */

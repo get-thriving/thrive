@@ -83,29 +83,31 @@ describe("a click on a notification", () => {
     expect(close).toHaveBeenCalled();
   }
 
-  it("opens the page it leads to", async () => {
-    const focus = vi.fn();
-    worker.clients.matchAll.mockResolvedValue([
-      { url: `${ORIGIN}/app/workspace/docs`, focus },
-    ]);
-
+  it("opens the page it leads to, with no tab open", async () => {
     await click({ path: TASKS });
 
     expect(worker.clients.openWindow).toHaveBeenCalledWith(ORIGIN + TASKS);
-    // What the person has open elsewhere stays as it is.
-    expect(focus).not.toHaveBeenCalled();
   });
 
-  it("goes to the tab that is there already", async () => {
-    const focus = vi.fn();
-    worker.clients.matchAll.mockResolvedValue([
-      { url: `${ORIGIN}${TASKS}?filter=1`, focus },
+  it("goes there in the tab last used, one from before the worker too", async () => {
+    const said = [];
+    const aTab = (name) => ({
+      focus: async () => said.push(`focus ${name}`),
+      postMessage: (message) => said.push([name, message]),
+    });
+    worker.clients.matchAll.mockResolvedValue([aTab("last"), aTab("other")]);
+
+    await click({ path: `${TASKS}?due=today` });
+
+    expect(said).toEqual([
+      "focus last",
+      ["last", { type: "open-page", path: `${TASKS}?due=today` }],
     ]);
-
-    await click({ path: TASKS });
-
-    expect(focus).toHaveBeenCalled();
     expect(worker.clients.openWindow).not.toHaveBeenCalled();
+    expect(worker.clients.matchAll).toHaveBeenCalledWith({
+      type: "window",
+      includeUncontrolled: true,
+    });
   });
 
   it.each([
