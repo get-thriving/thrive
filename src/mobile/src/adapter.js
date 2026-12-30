@@ -18,6 +18,8 @@ import { AppPlatform } from "../../../gen/ts/webapi-client/gen/models/AppPlatfor
 const CONFIG = __SHELL_CONFIG__;
 // No entry means the official server, so a build always follows its own.
 const SERVER_URL_KEY = "serverUrl";
+// A `ShellFeature` of the WebUI's (`frontdoor.ts` in core).
+const PUSH_NOTIFICATIONS = "push-notifications";
 
 export const canExit = false;
 
@@ -112,12 +114,25 @@ export async function getWebUiUrl({ hostedGlobal }) {
     );
   }
 
+  if (Capacitor.getPlatform() === "android" && !CONFIG.hasFirebase) {
+    dropShellFeature(asUrl, PUSH_NOTIFICATIONS);
+  }
+
   const deviceId = await deviceIdForServer(await ownDeviceId(), asUrl.origin);
   if (deviceId !== null) {
     asUrl.searchParams.set("deviceId", deviceId);
   }
 
   return asUrl.toString();
+}
+
+// Says nothing of a feature this build doesn't have after all.
+function dropShellFeature(url, feature) {
+  const features = url.searchParams.get("shellFeatures").split(",");
+  url.searchParams.set(
+    "shellFeatures",
+    features.filter((it) => it !== feature).join(","),
+  );
 }
 
 // The phone's own id, and not one we make and store: Android backs up what an

@@ -8,7 +8,8 @@ export default defineConfig({
       clientVersion: "1.2.3",
       hostedGlobalWebUiUrl: "https://app.example.org",
       frontDoorPattern:
-        "/frontdoor?clientVersion=to-fill&appShell=mobile-capacitor&appPlatform=to-fill&appDistribution=to-fill&shellFeatures=local-picker,external-browser,native-sign-in",
+        "/frontdoor?clientVersion=to-fill&appShell=mobile-capacitor&appPlatform=to-fill&appDistribution=to-fill&shellFeatures=local-picker,external-browser,native-sign-in,push-notifications",
+      hasFirebase: true,
       telemetry: {
         dsn: "https://key@sentry.example.org/1",
         environment: "production",

@@ -19,14 +19,20 @@ Notifications are part of hosted Thrive. A self-hosted install has none.
 Notifications are off until you turn them on, for each device on its own. After
 you finish a habit, or as your streak grows, Thrive offers to do it. You can also
 do it yourself, with "Turn on notifications" in the Notifications section of the
-[Account page](accounts.md). Your browser then asks whether to allow them.
+[Account page](accounts.md). Your browser or phone then asks whether to allow
+them.
 
-They work in browsers on computers and on Android. On an iPhone or an iPad you
-have to add Thrive to the Home Screen first, and open it from there. The mobile
-and desktop apps don't have them yet.
+They work in:
 
-If you once told the browser to block them, Thrive can't ask again. Allow them for
-Thrive in the settings of the browser, then come back to the Account page.
+* The [mobile apps](clients.md), on iPhone, iPad and Android. If yours says that it
+  can't show them, update it.
+* Browsers, on computers and on Android. On an iPhone or an iPad you have to add
+  Thrive to the Home Screen first, and open it from there.
+
+The desktop app doesn't have them yet.
+
+If you once blocked them, Thrive can't ask again. Allow them for Thrive in the
+settings of the browser or the phone, then come back to the Account page.
 
 ## Choosing What You Get
 

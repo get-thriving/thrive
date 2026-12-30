@@ -94,7 +94,7 @@ Current topics include (non-exhaustive; browse the directory):
 | 0029 | Inline edit and explicit sync (proposed) |
 | 0030 | Streaks are part of gamification |
 | 0031 | The devices of a user |
-| 0032 | Notifications: habits of the day and streak nudges, by push, hosted only (web built, apps not yet) |
+| 0032 | Notifications: habits of the day and streak nudges, by push, hosted only (web and mobile built, desktop not yet) |
 
 ## Code layout
 

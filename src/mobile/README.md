@@ -10,3 +10,21 @@ DSN from `SENTRY_DSN_MOBILE` in `secrets/Config.secrets` and fails without it; d
 builds report nothing. With `SENTRY_AUTH_TOKEN` in the same file, the build sends the
 shell's source maps to Sentry and removes them from the app (`tasks/release/versioned/upload-app-sourcemaps.sh`); without it
 the app builds with none.
+
+## Push notifications
+
+The app gets its notifications through Apple on an iPhone or an iPad, and through
+Firebase on Android (ADR 0032). It tells the WebUI that it can with the
+`push-notifications` shell feature in `Config.project`.
+
+- **iPhone and iPad**: the app id needs the Push Notifications capability at Apple,
+  which `App.entitlements` asks for. Xcode signs the app for Apple's sandbox when it
+  runs from there, and for production when it is exported to the App Store. A simulator
+  gets pushes only on a Mac with Apple silicon.
+- **Android**: the build needs `secrets/google-services.json`, which names our Firebase
+  project. Terraform makes it: `mise run infra:output firebase_android_config >
+  secrets/google-services.json`. A release does not build
+  without it. A development build does, and then does not offer notifications, as the
+  app would crash when it asks for them.
+
+The keys the WebAPI sends with are in `src/webapi/srv/Config.project`.

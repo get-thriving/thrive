@@ -65,6 +65,7 @@ out/
 src/mobile/android/build/
 src/mobile/android/app/build/
 src/mobile/android/app/src/main/assets
+src/mobile/android/app/google-services.json
 
 # Local configuration file (sdk path, etc)
 local.properties
