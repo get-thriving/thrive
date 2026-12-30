@@ -25,6 +25,8 @@ import type { NativeSignInHandlers } from "@jupiter/core/auth/component/lifecycl
 import { GlobalPropertiesContext } from "@jupiter/core/config-client";
 import { aUser } from "@jupiter/core/users/testing/user";
 import { aWebUiSettings } from "@jupiter/core/users/testing/web-ui-settings";
+import { currentDeviceId } from "@jupiter/core/users/sub/device/register-device.server";
+import { aDevice } from "@jupiter/core/users/sub/device/testing/device";
 import type { EntityId } from "@jupiter/webapi-client";
 import { useContext, type ReactNode } from "react";
 
@@ -45,12 +47,16 @@ vi.mock(
   () => import("@jupiter/core/testing/fake-api-clients-server"),
 );
 
+vi.mock("@jupiter/core/users/sub/device/register-device.server", () => ({
+  currentDeviceId: vi.fn(async () => undefined),
+}));
+
 const PATH = "/app/workspace/account";
 const RELOAD = "/app/workspace/account?invalidateTopLevel=true";
 const KEEP = { should_change: false };
 
 describe("the account page's loader", () => {
-  it("loads the user, their picture and how the app looks for them", async () => {
+  it("loads the user, their picture, how the app looks for them and their devices", async () => {
     apiClient.users.userLoad.mockResolvedValue({
       user: { ref_id: "ada" },
       user_avatar_url: "/images/a",
@@ -58,11 +64,15 @@ describe("the account page's loader", () => {
     apiClient.users.webUiSettingsLoad.mockResolvedValue({
       web_ui_settings: { color_scheme: ColorScheme.DARK },
     } as never);
+    apiClient.users.deviceFind.mockResolvedValue({ devices: [aDevice()] });
+    vi.mocked(currentDeviceId).mockResolvedValueOnce("phone");
 
     expect(await page.loader(loaderArgs(PATH))).toEqual({
       user: { ref_id: "ada" },
       avatarUrl: "/images/a",
       webUiSettings: { color_scheme: ColorScheme.DARK },
+      devices: [aDevice()],
+      currentDeviceId: "phone",
     });
   });
 });
@@ -344,6 +354,8 @@ describe("the account page, shown", () => {
         user,
         avatarUrl: null,
         webUiSettings: aWebUiSettings(),
+        devices: [aDevice()],
+        currentDeviceId: aDevice().device_id,
       },
       action: posts.action,
       routes: [
@@ -385,6 +397,16 @@ describe("the account page, shown", () => {
     await expect
       .poll(() => posts.last())
       .toEqual({ intent: "row", row: "name", name: "Ann" });
+  });
+
+  it("lists the user's devices, each leading to its own panel", async () => {
+    show();
+
+    const device = await screen.findByRole("link", {
+      name: /Chrome on Windows/u,
+    });
+    expect(device).toHaveAttribute("href", `${PATH}/devices/1`);
+    expect(within(device).getByText("This device")).toBeTruthy();
   });
 
   it("posts no empty name", async () => {

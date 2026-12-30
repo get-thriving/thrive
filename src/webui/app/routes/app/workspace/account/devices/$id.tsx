@@ -88,16 +88,16 @@ export default function DeviceEdit() {
   return (
     <EntityPanel
       kind="leaf"
-      key={`devices/${device.ref_id}`}
-      fakeKey={`devices/${device.ref_id}`}
-      returnLocation="/app/workspace/devices"
+      key={`account/devices/${device.ref_id}`}
+      fakeKey={`account/devices/${device.ref_id}`}
+      returnLocation="/app/workspace/account"
       inputsEnabled={inputsEnabled}
     >
       <SectionCard title={`Device: ${device.name}`}>
         <GlobalError actionResult={actionData} />
 
         <InlineTextRow
-          action={`/app/workspace/devices/${device.ref_id}`}
+          action={`/app/workspace/account/devices/${device.ref_id}`}
           row="name"
           field="name"
           label="Name"
@@ -125,7 +125,7 @@ export default function DeviceEdit() {
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  "/app/workspace/devices",
+  "/app/workspace/account",
   ParamsSchema,
   {
     notFound: (params) => `Could not find device ${params.id}!`,

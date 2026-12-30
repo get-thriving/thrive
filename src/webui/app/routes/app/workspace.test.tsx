@@ -251,7 +251,6 @@ describe("the workspace, shown", () => {
       expect.stringMatching(/^Today:/u),
       "Account",
       "Access",
-      "Devices",
       "Settings",
       "Terms of Service",
       "Privacy Policy",

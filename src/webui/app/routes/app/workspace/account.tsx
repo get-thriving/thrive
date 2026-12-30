@@ -68,6 +68,8 @@ import { StrataSection } from "@jupiter/core/infra/component/strata-section";
 import { UserAuthMethodTag } from "@jupiter/core/auth/component/user-auth-method-tag";
 import { authMethodName } from "@jupiter/core/auth/auth-method";
 import { AvatarPicker } from "@jupiter/core/users/components/avatar-picker";
+import { DeviceList } from "@jupiter/core/users/sub/device/components/device-list";
+import { currentDeviceId } from "@jupiter/core/users/sub/device/register-device.server";
 import { KeyBindingsEditor } from "@jupiter/core/users/components/key-bindings-editor";
 import { DEFAULT_KEY_BINDINGS } from "@jupiter/core/infra/strata/strata-key-defaults";
 import { strataKeyBindingsFrom } from "@jupiter/core/infra/strata/strata-key-bindings";
@@ -143,13 +145,20 @@ export const handle = {
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
-  const result = await apiClient.users.userLoad({});
-  const webUiSettingsResult = await apiClient.users.webUiSettingsLoad({});
+  const [result, webUiSettingsResult, devicesResult, deviceId] =
+    await Promise.all([
+      apiClient.users.userLoad({}),
+      apiClient.users.webUiSettingsLoad({}),
+      apiClient.users.deviceFind({}),
+      currentDeviceId(request),
+    ]);
 
   return {
     user: result.user,
     avatarUrl: result.user_avatar_url,
     webUiSettings: webUiSettingsResult.web_ui_settings,
+    devices: devicesResult.devices,
+    currentDeviceId: deviceId,
   };
 }
 
@@ -606,6 +615,17 @@ export default function Account() {
             </Stack>
           );
         })}
+      </StrataSection>
+
+      <StrataSection
+        id="devices-section"
+        title="Your Devices"
+        summary={`${loaderData.devices.length}`}
+      >
+        <DeviceList
+          devices={loaderData.devices}
+          currentDeviceId={loaderData.currentDeviceId}
+        />
       </StrataSection>
 
       <StrataSection

@@ -10,7 +10,6 @@ import {
   Settings,
 } from "@mui/icons-material";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
-import DevicesIcon from "@mui/icons-material/Devices";
 import Logout from "@mui/icons-material/Logout";
 import HandshakeOutlinedIcon from "@mui/icons-material/HandshakeOutlined";
 import HelpCenterIcon from "@mui/icons-material/HelpCenter";
@@ -463,17 +462,6 @@ export default function Workspace() {
                   <VpnKeyIcon />
                 </ListItemIcon>
                 <ListItemText>Access</ListItemText>
-              </MenuItem>
-              <MenuItem
-                id="devices"
-                to="/app/workspace/devices"
-                component={Link}
-                onClick={handleAccountMenuClose}
-              >
-                <ListItemIcon>
-                  <DevicesIcon />
-                </ListItemIcon>
-                <ListItemText>Devices</ListItemText>
               </MenuItem>
               <MenuItem
                 id="settings"

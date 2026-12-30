@@ -317,9 +317,6 @@ export default [
         route("api-keys/:id", "routes/app/workspace/access/api-keys/$id.tsx"),
         route("api-keys/new", "routes/app/workspace/access/api-keys/new.tsx"),
       ]),
-      route("devices", "routes/app/workspace/devices.tsx", [
-        route(":id", "routes/app/workspace/devices/$id.tsx"),
-      ]),
       route("core/tags", "routes/app/workspace/core/tags.tsx", [
         route("upsert-tags", "routes/app/workspace/core/tags/upsert-tags.tsx"),
         route(":id", "routes/app/workspace/core/tags/$id.tsx"),
@@ -436,6 +433,7 @@ export default [
         route("invoices/:id", "routes/app/workspace/billing/invoices/$id.tsx"),
       ]),
       route("account", "routes/app/workspace/account.tsx", [
+        route("devices/:id", "routes/app/workspace/account/devices/$id.tsx"),
         route("password", "routes/app/workspace/account/password.tsx"),
       ]),
       index("routes/app/workspace/index.tsx"),

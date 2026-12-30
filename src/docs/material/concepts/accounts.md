@@ -34,11 +34,11 @@ space](../how-tos/recover-your-account.md).
 In the Web app you can access account and security controls in the right-hand
 menu.
 
-![The account menu in the top bar: scores, Account, Access, Devices, Settings and Logout](../assets/accounts-where-to.png "The account menu in the top bar: scores, Account, Access, Devices, Settings and Logout")
+![The account menu in the top bar: scores, Account, Access, Settings and Logout](../assets/accounts-where-to.png "The account menu in the top bar: scores, Account, Access, Settings and Logout")
 
 You can update some properties, but not your email.
 
-![The account page: picture, name, timezone, sign-in methods, feature flags and appearance](../assets/accounts-account.png "The account page: picture, name, timezone, sign-in methods, feature flags and appearance")
+![The account page: picture, name, timezone, sign-in methods, devices, feature flags and appearance](../assets/accounts-account.png "The account page: picture, name, timezone, sign-in methods, devices, feature flags and appearance")
 
 Your password can be changed from the sign-in methods section.
 
@@ -46,9 +46,9 @@ Your password can be changed from the sign-in methods section.
 
 ## Devices
 
-Pick "Devices" in the account menu to see the browsers and apps you use Thrive
-on, what each one is, and the day you last used it. The one you are on now is
-marked. Safari and the Thrive app on the same phone are two devices.
+The Account page has a "Your Devices" section with the browsers and apps you use
+Thrive on, what each one is, and the day you last used it. The one you are on
+now is marked. Safari and the Thrive app on the same phone are two devices.
 
 A device starts with a name like "Chrome on Windows" or "Thrive on iPhone". Open
 it to give it one of your own, which helps when you have two of the same kind.

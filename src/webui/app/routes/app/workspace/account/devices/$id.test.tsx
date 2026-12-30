@@ -13,15 +13,15 @@ import {
 } from "@jupiter/core/testing/route-page";
 import { aDevice } from "@jupiter/core/users/sub/device/testing/device";
 
-import * as page from "~/routes/app/workspace/devices/$id";
+import * as page from "~/routes/app/workspace/account/devices/$id";
 
 vi.mock(
   "@jupiter/core/infra/api-clients.server",
   () => import("@jupiter/core/testing/fake-api-clients-server"),
 );
 
-const PATH = "/app/workspace/devices/1";
-const PATTERN = "/app/workspace/devices/:id";
+const PATH = "/app/workspace/account/devices/1";
+const PATTERN = "/app/workspace/account/devices/:id";
 const PARAMS = { id: "1" };
 const NEW_NAME = { intent: "row", row: "name", name: "Work laptop" };
 
