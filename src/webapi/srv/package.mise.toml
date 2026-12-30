@@ -24,7 +24,7 @@ run = "uv run black src/webapi/srv"
 hide = true
 sources = ["src/webapi/srv/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/webapi/srv --fix"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/webapi/srv --fix"
 
 ["package:src:webapi:srv:fix"]
 description = "Fix src/webapi module"
@@ -64,7 +64,7 @@ run = "cd src/webapi/srv && uv run mypy --config=../../../tasks/_resources/check
 hide = true
 sources = ["src/webapi/srv/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/webapi/srv"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/webapi/srv"
 
 ["package:src:webapi:srv:lint:markdownlint-readme"]
 hide = true

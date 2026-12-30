@@ -24,7 +24,7 @@ run = "uv run black src/webapi/crm-backfill-do-all"
 hide = true
 sources = ["src/webapi/crm-backfill-do-all/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/webapi/crm-backfill-do-all --fix"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/webapi/crm-backfill-do-all --fix"
 
 ["package:src:webapi:crm-backfill-do-all:fix"]
 description = "Fix src/webapi module"
@@ -63,7 +63,7 @@ run = "cd src/webapi/crm-backfill-do-all && uv run mypy --config=../../../tasks/
 hide = true
 sources = ["src/webapi/crm-backfill-do-all/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/webapi/crm-backfill-do-all"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/webapi/crm-backfill-do-all"
 
 ["package:src:webapi:crm-backfill-do-all:lint:markdownlint-readme"]
 hide = true

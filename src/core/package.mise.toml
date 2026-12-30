@@ -38,7 +38,7 @@ run = "uv run black src/core"
 hide = true
 sources = ["src/core/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/core --fix"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/core --fix"
 
 ["package:src:core:fix:markdownlint"]
 hide = true
@@ -67,7 +67,7 @@ run = "cd src/core && uv run mypy --config=../../tasks/_resources/check/lint/myp
 hide = true
 sources = ["src/core/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/core"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/core"
 
 ["package:src:core:lint:tsc"]
 hide = true

@@ -18,7 +18,7 @@ run = "uv run black src/cli"
 hide = true
 sources = ["src/cli/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/cli --fix"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/cli --fix"
 
 ["package:src:cli:fix:markdownlint"]
 hide = true
@@ -66,7 +66,7 @@ env.MYPYPATH = "../core"
 hide = true
 sources = ["src/cli/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/cli"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/cli"
 
 ["package:src:cli:lint:markdownlint-readme"]
 hide = true

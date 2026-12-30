@@ -18,7 +18,7 @@ run = "uv run black src/alib/py/framework"
 hide = true
 sources = ["src/alib/py/framework/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/alib/py/framework --fix"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/alib/py/framework --fix"
 
 ["package:src:alib:py:framework:fix:markdownlint"]
 hide = true
@@ -47,7 +47,7 @@ run = "cd src/alib/py/framework && uv run mypy --config=../../../../tasks/_resou
 hide = true
 sources = ["src/alib/py/framework/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/alib/py/framework"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/alib/py/framework"
 
 ["package:src:alib:py:framework:lint:markdownlint-readme"]
 hide = true

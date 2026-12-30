@@ -24,7 +24,7 @@ run = "uv run black src/webapi/schedule-external-sync-do-all"
 hide = true
 sources = ["src/webapi/schedule-external-sync-do-all/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/webapi/schedule-external-sync-do-all --fix"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/webapi/schedule-external-sync-do-all --fix"
 
 ["package:src:webapi:schedule-external-sync-do-all:fix"]
 description = "Fix src/webapi module"
@@ -63,7 +63,7 @@ run = "cd src/webapi/schedule-external-sync-do-all && uv run mypy --config=../..
 hide = true
 sources = ["src/webapi/schedule-external-sync-do-all/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/webapi/schedule-external-sync-do-all"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/webapi/schedule-external-sync-do-all"
 
 ["package:src:webapi:schedule-external-sync-do-all:lint:markdownlint-readme"]
 hide = true

@@ -22,7 +22,7 @@ run = "uv run black itests"
 hide = true
 sources = ["itests/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml itests --fix"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff itests --fix"
 
 ["package:itests:fix:markdownlint"]
 hide = true
@@ -51,7 +51,7 @@ run = "uv run mypy --config=tasks/_resources/check/lint/mypy --explicit-package-
 hide = true
 sources = ["itests/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml itests"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff itests"
 
 ["package:itests:lint:markdownlint-readme"]
 hide = true

@@ -24,7 +24,7 @@ run = "uv run black src/webhooks"
 hide = true
 sources = ["src/webhooks/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/webhooks --fix"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/webhooks --fix"
 
 ["package:src:webhooks:fix"]
 description = "Fix src/webhooks module"
@@ -65,7 +65,7 @@ env.MYPYPATH = "../core"
 hide = true
 sources = ["src/webhooks/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/webhooks"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/webhooks"
 
 ["package:src:webhooks:lint:markdownlint-readme"]
 hide = true

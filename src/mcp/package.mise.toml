@@ -24,7 +24,7 @@ run = "uv run black src/mcp"
 hide = true
 sources = ["src/mcp/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/mcp --fix"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/mcp --fix"
 
 ["package:src:mcp:fix"]
 description = "Fix src/mcp module"
@@ -65,7 +65,7 @@ env.MYPYPATH = "../core"
 hide = true
 sources = ["src/mcp/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/mcp"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/mcp"
 
 ["package:src:mcp:lint:markdownlint-readme"]
 hide = true
