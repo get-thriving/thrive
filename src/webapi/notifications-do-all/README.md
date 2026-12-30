@@ -18,17 +18,20 @@ uv run python -c "from jupiter.core.notifications.impl.web_push_key import WebPu
 
 ## On your machine
 
-Put these in `secrets/Config.secrets`, with a key made for this alone and not the one of production:
+Make a key for this alone, not the one of production, and put it both in `src/webapi/srv/Config.project.secret`, whose public half browsers subscribe with, and in `src/webapi/notifications-do-all/Config.project.secret`, which this cron signs with. It has to be the same one, and git ignores both files:
 
 ```bash
-NOTIFICATIONS=push
 WEB_PUSH_PRIVATE_KEY=<the key>
 ```
 
-Then start the instance with `--run-all-crons`, as this cron does not start without it. Open Thrive at `http://localhost`: browsers allow notifications there or over https, and nowhere else. "Send a test" on the page of a device needs no cron. To have a nudge without waiting for the next ten minutes, set its time to a few minutes ago in the account, and run:
+Then start an instance that sends notifications. Without `--run-all-crons` this cron does not start, and only "Send a test", on the page of a device, sends anything:
+
+```bash
+mise run run:srv --instance <instance-name> --notifications push --run-all-crons
+```
+
+Open Thrive at `http://localhost`: browsers allow notifications there or over https, and nowhere else. To have a nudge without waiting for the next ten minutes, set its time to a few minutes ago in the account, and run:
 
 ```bash
 mise run run:trigger-cron --instance <instance-name> --run-mode pm2 webapi:notifications-do-all
 ```
-
-An instance started with `--hosting self-hosted` sends none, whatever is set.

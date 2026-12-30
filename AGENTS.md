@@ -40,6 +40,10 @@ An instance sells nothing unless it is given a Stripe sandbox (`--stripe dev` or
 `--stripe ci`, with its keys in `secrets/stripe/<sandbox>.env`; see ADR 0024). It
 also runs `stripe listen` (the Stripe CLI) into the instance's webhooks service.
 
+Nor does it send notifications, unless it is given `--notifications push`, with a
+`WEB_PUSH_PRIVATE_KEY` in the `Config.project.secret` of the WebAPI and of the
+notifications cron; see `src/webapi/notifications-do-all/README.md` and ADR 0032.
+
 An instance is local (`--hosting local`, the default) and has every way of signing
 up open, as the itests need. `--hosting self-hosted` makes it a self-hosted one
 (first user, then invites only, admin pages) and `--hosting hosted-global` a
