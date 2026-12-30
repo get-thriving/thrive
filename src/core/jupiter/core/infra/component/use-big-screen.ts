@@ -14,7 +14,9 @@ export function useBigScreen(): boolean {
   const startsWide =
     (frontDoorInfo.appShell === AppShell.BROWSER ||
       frontDoorInfo.appShell === AppShell.PWA) &&
-    frontDoorInfo.appPlatform === AppPlatform.DESKTOP_MACOS;
+    (frontDoorInfo.appPlatform === AppPlatform.DESKTOP_MACOS ||
+      frontDoorInfo.appPlatform === AppPlatform.DESKTOP_WINDOWS ||
+      frontDoorInfo.appPlatform === AppPlatform.DESKTOP_LINUX);
   const mediaQuery = useMediaQuery(theme.breakpoints.up("md"), {
     defaultMatches: startsWide,
   });

@@ -1,6 +1,7 @@
 import type { WorkspaceFeature } from "@jupiter/webapi-client";
 import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined";
 import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
+import DevicesOutlinedIcon from "@mui/icons-material/DevicesOutlined";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutlineOutlined";
 import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
@@ -41,8 +42,8 @@ export interface AppMenuInput {
  * of entries. First the apps the workspace has enabled, as the rail lists them;
  * then the pages that support and are shared by them, as the rail's More menu
  * does; then what the right of the app bar has (gamification, account, access,
- * settings, billing, admin, community, help). A destination is listed once, in the last place
- * that has it, so the settings page the account menu calls Settings is not
+ * devices, settings, billing, admin, community, help). A destination is listed
+ * once, in the last place that has it, so the settings page the account menu calls Settings is not
  * also More Apps; a group left with nothing is left out.
  */
 export function appMenuGroups(input: AppMenuInput): AppMenuGroup[] {
@@ -88,6 +89,11 @@ export function appMenuGroups(input: AppMenuInput): AppMenuGroup[] {
           label: "Access",
           to: `${W}/access`,
           icon: VpnKeyOutlinedIcon,
+        }),
+        internal({
+          label: "Devices",
+          to: `${W}/devices`,
+          icon: DevicesOutlinedIcon,
         }),
         internal({
           label: "Settings",

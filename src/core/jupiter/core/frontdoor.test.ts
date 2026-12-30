@@ -40,6 +40,25 @@ describe("FRONT_DOOR_INFO_SCHEMA", () => {
   });
 });
 
+describe("the id of the device", () => {
+  const DEVICE_ID = "a".repeat(64);
+
+  it("is what the shell sent", () => {
+    expect(
+      FRONT_DOOR_INFO_SCHEMA.parse({ ...BASE, deviceId: DEVICE_ID }).deviceId,
+    ).toBe(DEVICE_ID);
+  });
+
+  it("is none for a shell that sends none, and for one we can't use", () => {
+    expect(FRONT_DOOR_INFO_SCHEMA.parse(BASE).deviceId).toBeUndefined();
+    for (const deviceId of ["", "short", "a".repeat(65), "<script>alert(1)"]) {
+      const info = FRONT_DOOR_INFO_SCHEMA.parse({ ...BASE, deviceId });
+      expect(info.deviceId).toBeUndefined();
+      expect(info.clientVersion).toBe("1.3.3");
+    }
+  });
+});
+
 describe("hasShellFeature", () => {
   it("is true only for listed features", () => {
     const info = FRONT_DOOR_INFO_SCHEMA.parse({

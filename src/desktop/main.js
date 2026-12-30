@@ -1,7 +1,9 @@
 import { checkServer } from "@jupiter/shell/check-server";
+import { deviceIdForServer } from "@jupiter/shell/device-id";
 import { config } from "dotenv";
 import { BrowserWindow, app, ipcMain, shell } from "electron";
 import fs from "fs";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "url";
 
@@ -10,6 +12,8 @@ import { startTelemetry } from "./src/telemetry.js";
 loadEnvironment();
 
 const APP_CONFIG_PATH = "thrive.config";
+// Apart from the config, which goes when the official server is picked.
+const DEVICE_ID_PATH = "device-id";
 
 const FRONTDOOR_PATTERN = process.env.FRONTDOOR_PATTERN;
 const VERSION = process.env.VERSION;
@@ -249,10 +253,11 @@ function handleLifecycleQuit() {
   app.quit();
 }
 
-function handleGetWebUiUrl({ hostedGlobal } = {}) {
-  return buildFrontdoor(
+async function handleGetWebUiUrl({ hostedGlobal } = {}) {
+  const frontDoorUrl = await buildFrontdoor(
     hostedGlobal ? HOSTED_GLOBAL_WEBUI_URL : serverUrl,
-  ).toString();
+  );
+  return frontDoorUrl.toString();
 }
 
 function handleGetServerInfo() {
@@ -276,7 +281,7 @@ async function handlePickServer(win, serverUrlString) {
   }
 
   saveServerUrl(res.serverUrl);
-  win.loadURL(buildFrontdoor(res.serverUrl).toString());
+  win.loadURL((await buildFrontdoor(res.serverUrl)).toString());
   return res;
 }
 
@@ -297,10 +302,35 @@ async function httpGet(url) {
   };
 }
 
-function buildFrontdoor(remoteHostWebUiUrl) {
+async function buildFrontdoor(remoteHostWebUiUrl) {
   const frontDoorUrl = new URL(FRONTDOOR_PATTERN, remoteHostWebUiUrl);
   frontDoorUrl.searchParams.set("clientVersion", VERSION);
   frontDoorUrl.searchParams.set("initialWindowWidth", INITIAL_WIDTH);
   frontDoorUrl.searchParams.set("appDistribution", DISTRIBUTION);
+  const deviceId = await deviceIdForServer(ownDeviceId(), frontDoorUrl.origin);
+  if (deviceId !== null) {
+    frontDoorUrl.searchParams.set("deviceId", deviceId);
+  }
   return frontDoorUrl;
+}
+
+// The random id of this install, made the first time it is asked for (ADR 0031).
+// The app has to open even if it can't be read or kept.
+function ownDeviceId() {
+  const file = path.join(app.getPath("userData"), DEVICE_ID_PATH);
+  try {
+    if (fs.existsSync(file)) {
+      const saved = fs.readFileSync(file, "utf8").trim();
+      if (saved !== "") {
+        return saved;
+      }
+    }
+
+    const made = randomUUID();
+    fs.writeFileSync(file, made);
+    return made;
+  } catch (error) {
+    console.error("Could not read or save the device id", error);
+    return null;
+  }
 }

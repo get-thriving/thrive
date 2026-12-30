@@ -18,6 +18,7 @@ from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLinkRepository,
 )
 from jupiter.core.users.root import User
+from jupiter.core.users.sub.device.root import Device
 from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
@@ -32,7 +33,8 @@ class CloseUserAccountService:
     """Close a user's account, for the user or on their behalf.
 
     Closing is done in two steps. The first is meant to run in a transaction,
-    and archives the user, their workspace link and their workspace. The second
+    and archives the user, their workspace link and their workspace, and removes
+    the devices they used. The second
     runs after the commit, and clears provider auth, removes the pictures and
     cancels what the user pays for.
     """
@@ -60,6 +62,12 @@ class CloseUserAccountService:
         await generic_full_archiver(
             ctx, uow, Workspace, user_workspace_link.workspace_ref_id, reason
         )
+        # What the user opened Thrive on is nobody's business anymore, so it does not
+        # stay with the archived rows.
+        for device in await uow.get_for(Device).find_all(
+            parent_ref_id=user.ref_id, allow_archived=True
+        ):
+            await uow.get_for(Device).remove(ctx, device.ref_id)
         await generic_full_archiver(ctx, uow, User, user.ref_id, reason)
 
         return user_workspace_link.workspace_ref_id

@@ -8,6 +8,7 @@ import {
   tagBrowserWithAppShell,
 } from "@jupiter/core/infra/telemetry/sentry/sentry-tags";
 import { ShellFeature } from "@jupiter/core/frontdoor";
+import { ensureDeviceCookie } from "@jupiter/core/users/sub/device/device-cookie.server";
 import { AppDistribution, AppPlatform, AppShell } from "@jupiter/webapi-client";
 
 import * as page from "~/routes/app";
@@ -25,13 +26,19 @@ vi.mock("@jupiter/core/config-client", async (importOriginal) => ({
   serverToClientGlobalProperties: vi.fn((props: object) => ({ client: props })),
 }));
 vi.mock("~/logic/config.server", () => ({
-  SERVICE_PROPERTIES: { webUiUrl: "https://app.example.com" },
+  SERVICE_PROPERTIES: {
+    webUiUrl: "https://app.example.com",
+    sessionCookieSecure: true,
+  },
   serverToClientServiceProperties: vi.fn(
     (props: object, frontDoor: object) => ({
       client: props,
       frontDoor,
     }),
   ),
+}));
+vi.mock("@jupiter/core/users/sub/device/device-cookie.server", () => ({
+  ensureDeviceCookie: vi.fn(async () => null),
 }));
 vi.mock("@jupiter/core/frontdoor.server", () => ({
   loadFrontDoorInfo: vi.fn(async () => ({ appShell: "browser" })),
@@ -72,10 +79,15 @@ describe("the app", () => {
     args.request.headers.set("Cookie", "frontdoor=x");
     args.request.headers.set("User-Agent", "Firefox");
 
-    expect(await page.loader(args)).toEqual({
+    const loaded = await page.loader(args);
+
+    expect(loaded.init).toBeNull();
+    expect(loaded.data).toEqual({
       globalProperties: { client: { version: "1.2.3" } },
       serviceProperties: {
-        client: { webUiUrl: "https://app.example.com" },
+        client: expect.objectContaining({
+          webUiUrl: "https://app.example.com",
+        }),
         frontDoor: { appShell: "browser" },
       },
     });
@@ -87,6 +99,20 @@ describe("the app", () => {
     expect(tagRequestWithAppShell).toHaveBeenCalledWith({
       appShell: "browser",
     });
+  });
+
+  it("gives a browser it does not know an id to go by", async () => {
+    vi.mocked(ensureDeviceCookie).mockResolvedValueOnce("device=1");
+    const args = loaderArgs("/app");
+
+    const loaded = await page.loader(args);
+
+    expect(loaded.init?.headers).toEqual({ "Set-Cookie": "device=1" });
+    expect(ensureDeviceCookie).toHaveBeenCalledWith(
+      args.request,
+      { appShell: "browser" },
+      true,
+    );
   });
 
   it("never loads again", () => {

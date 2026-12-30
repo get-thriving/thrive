@@ -23,6 +23,8 @@ from jupiter.core.user_workspace_link.user_workspace_link import (
 from jupiter.core.users.root import User
 from jupiter.core.users.service import close_user_account
 from jupiter.core.users.service.close_user_account import CloseUserAccountService
+from jupiter.core.users.sub.device.root import Device
+from jupiter.core.users.sub.device.testing.builders import register
 from jupiter.core.users.testing.builders import local_user
 from jupiter.framework.base.entity_id import EntityId
 
@@ -148,3 +150,20 @@ async def test_the_image_store_failing_does_not_fail_the_closing(
     )
 
     assert canceled == [member]
+
+
+async def test_the_devices_of_the_user_go_with_the_account(world: World) -> None:
+    """They are not kept with the archived rows, and nobody else's are touched."""
+    member = await another_user(world)
+    await register(world, as_user=member)
+    adas = await register(world)
+
+    async with world.uow() as uow:
+        user = await uow.get_for(User).load_by_id(member)
+        await CloseUserAccountService(world.ports).archive_in_transaction(
+            world.domain_context(), uow, user, JupiterArchivalReason.USER
+        )
+
+    async with world.uow() as uow:
+        assert await uow.get_for(Device).find_all(member, allow_archived=True) == []
+        assert await uow.get_for(Device).find_all(world.user_ref_id) == [adas]

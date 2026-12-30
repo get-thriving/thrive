@@ -23,6 +23,7 @@ from jupiter.core.users.avatar import Avatar
 from jupiter.core.users.category import UserCategory
 from jupiter.core.users.name import UserName
 from jupiter.core.users.role import UserRole
+from jupiter.core.users.sub.device.root import Device
 from jupiter.core.users.sub.web_ui_settings.root import WebUiSettings
 from jupiter.core.users.user_light import UserLight
 from jupiter.framework.base.adate import ADate
@@ -73,6 +74,7 @@ class User(RootEntity):
     email_verification_attempts = ContainsMany(
         EmailVerificationAttempt, user_ref_id=IsRefId()
     )
+    devices = ContainsMany(Device, user_ref_id=IsRefId())
 
     @staticmethod
     @create_entity_action

@@ -5,6 +5,7 @@ import { Device } from "@capacitor/device";
 import { Preferences } from "@capacitor/preferences";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { checkServer as checkServerWith } from "@jupiter/shell/check-server";
+import { deviceIdForServer } from "@jupiter/shell/device-id";
 import {
   buildSentryOptions,
   captureReport,
@@ -111,7 +112,24 @@ export async function getWebUiUrl({ hostedGlobal }) {
     );
   }
 
+  const deviceId = await deviceIdForServer(await ownDeviceId(), asUrl.origin);
+  if (deviceId !== null) {
+    asUrl.searchParams.set("deviceId", deviceId);
+  }
+
   return asUrl.toString();
+}
+
+// The phone's own id, and not one we make and store: Android backs up what an
+// app stores, so a new phone set up from the old one would have the same (ADR
+// 0031). The app has to open even if the phone won't give it.
+async function ownDeviceId() {
+  try {
+    return (await Device.getId()).identifier;
+  } catch (err) {
+    console.error(`Could not get the id of the device: ${err.message}`);
+    return null;
+  }
 }
 
 export function checkServer(input) {

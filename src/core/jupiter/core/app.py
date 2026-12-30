@@ -107,6 +107,8 @@ class AppPlatform(EnumValue):
     """The platform on which the app is running."""
 
     DESKTOP_MACOS = "desktop-macos"
+    DESKTOP_WINDOWS = "desktop-windows"
+    DESKTOP_LINUX = "desktop-linux"
     MOBILE_IOS = "mobile-ios"
     MOBILE_ANDROID = "mobile-android"
     TABLET_IOS = "tablet-ios"

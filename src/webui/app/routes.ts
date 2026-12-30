@@ -317,6 +317,9 @@ export default [
         route("api-keys/:id", "routes/app/workspace/access/api-keys/$id.tsx"),
         route("api-keys/new", "routes/app/workspace/access/api-keys/new.tsx"),
       ]),
+      route("devices", "routes/app/workspace/devices.tsx", [
+        route(":id", "routes/app/workspace/devices/$id.tsx"),
+      ]),
       route("core/tags", "routes/app/workspace/core/tags.tsx", [
         route("upsert-tags", "routes/app/workspace/core/tags/upsert-tags.tsx"),
         route(":id", "routes/app/workspace/core/tags/$id.tsx"),

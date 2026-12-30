@@ -10,6 +10,9 @@ from jupiter.core.gc.service.gc import GCService
 from jupiter.core.infer_sync_targets import infer_sync_targets_for_enabled_features
 from jupiter.core.user_workspace_link.user_workspace_link import UserWorkspaceLink
 from jupiter.core.users.root import User
+from jupiter.core.users.sub.device.service.remove_unseen import (
+    RemoveUnseenDevicesService,
+)
 from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
 
@@ -66,6 +69,10 @@ class GCDoAllUseCase(JupiterBackgroundMutationUseCase[GCDoAllArgs, None]):
                     workspace,
                     gc_targets,
                 )
+                async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+                    await RemoveUnseenDevicesService().do_it(
+                        context.domain_context, uow, user
+                    )
             except Exception:
                 failed += 1
                 LOGGER.exception(

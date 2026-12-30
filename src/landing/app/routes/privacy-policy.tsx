@@ -12,7 +12,7 @@ export default function PrivacyPolicy() {
   return (
     <LegalPage
       title="Privacy Policy"
-      effectiveDate="12 December 2026"
+      effectiveDate="30 December 2026"
       intro="At Thrive, we value your privacy and are committed to protecting your personal information. This Privacy Policy explains how we collect, use, and safeguard your information."
       sections={[
         {
@@ -26,9 +26,10 @@ export default function PrivacyPolicy() {
               "Password: Stored securely to allow account access.",
               "What you put into Thrive: your goals, tasks, habits, journals, notes, the people and contacts you add, places and pictures.",
               "If you sign in with Google or Apple: your name and email address, and from Google your profile picture.",
+              "The devices you use Thrive on: a name for each, such as “Chrome on Windows” or “Thrive on iPhone”, the kind of device, the version of the app, an identifier, and the days you first and last used it. You can see them in the app. We remove the ones you have not used for 90 days.",
               "Technical information, such as your IP address and details of a request, when something goes wrong.",
             ],
-            "We also use cookies to enable essential functionality of the app. These cookies do not collect additional personal information.",
+            "We also use cookies to enable essential functionality of the app. One of them holds the identifier that tells us it is the same browser. They do not track you on other sites.",
           ],
         },
         {

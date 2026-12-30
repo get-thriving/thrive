@@ -19,8 +19,12 @@ function on(
 }
 
 describe("bigScreenFor", () => {
-  it("follows the window of a desktop browser", () => {
-    const desktop = on(AppShell.BROWSER, AppPlatform.DESKTOP_MACOS);
+  it.each([
+    AppPlatform.DESKTOP_MACOS,
+    AppPlatform.DESKTOP_WINDOWS,
+    AppPlatform.DESKTOP_LINUX,
+  ])("follows the window of a browser on %s", (platform) => {
+    const desktop = on(AppShell.BROWSER, platform);
 
     expect(bigScreenFor(desktop, 900, true)).toBe(true);
     expect(bigScreenFor(desktop, 900, false)).toBe(false);

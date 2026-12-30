@@ -58,6 +58,9 @@ STAYS_OPEN: frozenset[str] = frozenset(
         "UserAvatarUploadUseCase",
         "WorkspaceUpdateUseCase",
         "WorkspaceChangeFeatureFlagsUseCase",
+        # The devices, which register as the workspace loads and are not content.
+        "DeviceRegisterUseCase",
+        "DeviceRenameUseCase",
         # The account and signing in: they must work to get out of read-only.
         "CloseAccountUseCase",
         "UnlinkAuthMethodUseCase",
