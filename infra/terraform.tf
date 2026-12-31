@@ -5,10 +5,12 @@ terraform {
       version = "6.8.0"
     }
 
-    # The same provider with what Google calls beta, which all of Firebase is.
+    # The same provider with what Google calls beta, which all of Firebase is. It is newer
+    # than the one above, as 6.8.0 can't read the config of the Android app with a login
+    # of gcloud: it fails with "context canceled".
     google-beta = {
       source  = "hashicorp/google-beta"
-      version = "6.8.0"
+      version = "6.50.0"
     }
 
     sentry = {
