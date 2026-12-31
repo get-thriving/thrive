@@ -36,7 +36,7 @@ google_play_store_status="${usage_google_play_store}"
 
 release_tag="v${usage_version}"
 
-if git tag | grep -q "${release_tag}"
+if ! git tag | grep -q "^${release_tag}$"
 then
     echo "Release tag ${usage_version} seems to not exist"
     exit 1
