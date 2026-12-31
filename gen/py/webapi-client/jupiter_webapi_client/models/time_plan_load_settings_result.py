@@ -13,6 +13,7 @@ from ..types import UNSET, Unset
 if TYPE_CHECKING:
     from ..models.inbox_task import InboxTask
     from ..models.recurring_task_gen_params import RecurringTaskGenParams
+    from ..models.scheduling_params import SchedulingParams
     from ..models.time_plan_load_settings_result_generation_in_advance_days import (
         TimePlanLoadSettingsResultGenerationInAdvanceDays,
     )
@@ -29,6 +30,9 @@ class TimePlanLoadSettingsResult:
         periods (list[RecurringTaskPeriod]):
         generation_approach (TimePlanGenerationApproach): The approach to generate time plans.
         generation_in_advance_days (TimePlanLoadSettingsResultGenerationInAdvanceDays):
+        planning_task_scheduling_params (SchedulingParams): Parameters for scheduling the work an entity generates.
+        include_aspects_in_note (bool):
+        include_goals_in_note (bool):
         planning_tasks (list[InboxTask]):
         planning_task_gen_params (None | RecurringTaskGenParams | Unset):
     """
@@ -36,12 +40,15 @@ class TimePlanLoadSettingsResult:
     periods: list[RecurringTaskPeriod]
     generation_approach: TimePlanGenerationApproach
     generation_in_advance_days: TimePlanLoadSettingsResultGenerationInAdvanceDays
+    planning_task_scheduling_params: SchedulingParams
+    include_aspects_in_note: bool
+    include_goals_in_note: bool
     planning_tasks: list[InboxTask]
     planning_task_gen_params: None | RecurringTaskGenParams | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.recurring_task_gen_params import RecurringTaskGenParams
+        from ..models.recurring_task_gen_params import RecurringTaskGenParams  # noqa: PLC0415
 
         periods = []
         for periods_item_data in self.periods:
@@ -51,6 +58,12 @@ class TimePlanLoadSettingsResult:
         generation_approach = self.generation_approach.value
 
         generation_in_advance_days = self.generation_in_advance_days.to_dict()
+
+        planning_task_scheduling_params = self.planning_task_scheduling_params.to_dict()
+
+        include_aspects_in_note = self.include_aspects_in_note
+
+        include_goals_in_note = self.include_goals_in_note
 
         planning_tasks = []
         for planning_tasks_item_data in self.planning_tasks:
@@ -72,6 +85,9 @@ class TimePlanLoadSettingsResult:
                 "periods": periods,
                 "generation_approach": generation_approach,
                 "generation_in_advance_days": generation_in_advance_days,
+                "planning_task_scheduling_params": planning_task_scheduling_params,
+                "include_aspects_in_note": include_aspects_in_note,
+                "include_goals_in_note": include_goals_in_note,
                 "planning_tasks": planning_tasks,
             }
         )
@@ -82,10 +98,11 @@ class TimePlanLoadSettingsResult:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.inbox_task import InboxTask
-        from ..models.recurring_task_gen_params import RecurringTaskGenParams
+        from ..models.inbox_task import InboxTask  # noqa: PLC0415
+        from ..models.recurring_task_gen_params import RecurringTaskGenParams  # noqa: PLC0415
+        from ..models.scheduling_params import SchedulingParams  # noqa: PLC0415
         from ..models.time_plan_load_settings_result_generation_in_advance_days import (
-            TimePlanLoadSettingsResultGenerationInAdvanceDays,
+            TimePlanLoadSettingsResultGenerationInAdvanceDays,  # noqa: PLC0415
         )
 
         d = dict(src_dict)
@@ -101,6 +118,12 @@ class TimePlanLoadSettingsResult:
         generation_in_advance_days = TimePlanLoadSettingsResultGenerationInAdvanceDays.from_dict(
             d.pop("generation_in_advance_days")
         )
+
+        planning_task_scheduling_params = SchedulingParams.from_dict(d.pop("planning_task_scheduling_params"))
+
+        include_aspects_in_note = d.pop("include_aspects_in_note")
+
+        include_goals_in_note = d.pop("include_goals_in_note")
 
         planning_tasks = []
         _planning_tasks = d.pop("planning_tasks")
@@ -130,6 +153,9 @@ class TimePlanLoadSettingsResult:
             periods=periods,
             generation_approach=generation_approach,
             generation_in_advance_days=generation_in_advance_days,
+            planning_task_scheduling_params=planning_task_scheduling_params,
+            include_aspects_in_note=include_aspects_in_note,
+            include_goals_in_note=include_goals_in_note,
             planning_tasks=planning_tasks,
             planning_task_gen_params=planning_task_gen_params,
         )

@@ -16,7 +16,7 @@ T = TypeVar("T", bound="JournalChangeTimeConfigArgs")
 
 @_attrs_define
 class JournalChangeTimeConfigArgs:
-    """Args.
+    """JournalChangeTimeConfig args.
 
     Attributes:
         ref_id (str): A generic entity id.
@@ -50,8 +50,8 @@ class JournalChangeTimeConfigArgs:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.journal_change_time_config_args_period import JournalChangeTimeConfigArgsPeriod
-        from ..models.journal_change_time_config_args_right_now import JournalChangeTimeConfigArgsRightNow
+        from ..models.journal_change_time_config_args_period import JournalChangeTimeConfigArgsPeriod  # noqa: PLC0415
+        from ..models.journal_change_time_config_args_right_now import JournalChangeTimeConfigArgsRightNow  # noqa: PLC0415
 
         d = dict(src_dict)
         ref_id = d.pop("ref_id")

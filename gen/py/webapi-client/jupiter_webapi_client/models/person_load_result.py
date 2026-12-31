@@ -9,14 +9,19 @@ from attrs import field as _attrs_field
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.access_status import AccessStatus
+    from ..models.circle import Circle
     from ..models.contact import Contact
     from ..models.inbox_task import InboxTask
+    from ..models.location import Location
     from ..models.note import Note
     from ..models.occasion import Occasion
     from ..models.person import Person
     from ..models.person_load_result_occasion_tags_by_ref_id import PersonLoadResultOccasionTagsByRefId
+    from ..models.publish_entity import PublishEntity
     from ..models.tag import Tag
     from ..models.time_event_full_days_block import TimeEventFullDaysBlock
+    from ..models.user_light import UserLight
 
 
 T = TypeVar("T", bound="PersonLoadResult")
@@ -30,6 +35,7 @@ class PersonLoadResult:
         person (Person): A person.
         contact (Contact): A contact.
         circle_ref_ids (list[str]):
+        circles (list[Circle]):
         occasions (list[Occasion]):
         occasion_tags_by_ref_id (PersonLoadResultOccasionTagsByRefId):
         occasion_time_event_blocks (list[TimeEventFullDaysBlock]):
@@ -40,12 +46,17 @@ class PersonLoadResult:
         occasion_tasks_total_cnt (int):
         occasion_tasks_page_size (int):
         tags (list[Tag]):
+        owner (UserLight): A user's ref id, name, and email address.
+        location (Location | None | Unset):
         note (None | Note | Unset):
+        publish_entity (None | PublishEntity | Unset):
+        access_status (AccessStatus | None | Unset):
     """
 
     person: Person
     contact: Contact
     circle_ref_ids: list[str]
+    circles: list[Circle]
     occasions: list[Occasion]
     occasion_tags_by_ref_id: PersonLoadResultOccasionTagsByRefId
     occasion_time_event_blocks: list[TimeEventFullDaysBlock]
@@ -56,17 +67,29 @@ class PersonLoadResult:
     occasion_tasks_total_cnt: int
     occasion_tasks_page_size: int
     tags: list[Tag]
+    owner: UserLight
+    location: Location | None | Unset = UNSET
     note: None | Note | Unset = UNSET
+    publish_entity: None | PublishEntity | Unset = UNSET
+    access_status: AccessStatus | None | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.note import Note
+        from ..models.access_status import AccessStatus  # noqa: PLC0415
+        from ..models.location import Location  # noqa: PLC0415
+        from ..models.note import Note  # noqa: PLC0415
+        from ..models.publish_entity import PublishEntity  # noqa: PLC0415
 
         person = self.person.to_dict()
 
         contact = self.contact.to_dict()
 
         circle_ref_ids = self.circle_ref_ids
+
+        circles = []
+        for circles_item_data in self.circles:
+            circles_item = circles_item_data.to_dict()
+            circles.append(circles_item)
 
         occasions = []
         for occasions_item_data in self.occasions:
@@ -103,6 +126,16 @@ class PersonLoadResult:
             tags_item = tags_item_data.to_dict()
             tags.append(tags_item)
 
+        owner = self.owner.to_dict()
+
+        location: dict[str, Any] | None | Unset
+        if isinstance(self.location, Unset):
+            location = UNSET
+        elif isinstance(self.location, Location):
+            location = self.location.to_dict()
+        else:
+            location = self.location
+
         note: dict[str, Any] | None | Unset
         if isinstance(self.note, Unset):
             note = UNSET
@@ -111,6 +144,22 @@ class PersonLoadResult:
         else:
             note = self.note
 
+        publish_entity: dict[str, Any] | None | Unset
+        if isinstance(self.publish_entity, Unset):
+            publish_entity = UNSET
+        elif isinstance(self.publish_entity, PublishEntity):
+            publish_entity = self.publish_entity.to_dict()
+        else:
+            publish_entity = self.publish_entity
+
+        access_status: dict[str, Any] | None | Unset
+        if isinstance(self.access_status, Unset):
+            access_status = UNSET
+        elif isinstance(self.access_status, AccessStatus):
+            access_status = self.access_status.to_dict()
+        else:
+            access_status = self.access_status
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -118,6 +167,7 @@ class PersonLoadResult:
                 "person": person,
                 "contact": contact,
                 "circle_ref_ids": circle_ref_ids,
+                "circles": circles,
                 "occasions": occasions,
                 "occasion_tags_by_ref_id": occasion_tags_by_ref_id,
                 "occasion_time_event_blocks": occasion_time_event_blocks,
@@ -128,23 +178,35 @@ class PersonLoadResult:
                 "occasion_tasks_total_cnt": occasion_tasks_total_cnt,
                 "occasion_tasks_page_size": occasion_tasks_page_size,
                 "tags": tags,
+                "owner": owner,
             }
         )
+        if location is not UNSET:
+            field_dict["location"] = location
         if note is not UNSET:
             field_dict["note"] = note
+        if publish_entity is not UNSET:
+            field_dict["publish_entity"] = publish_entity
+        if access_status is not UNSET:
+            field_dict["access_status"] = access_status
 
         return field_dict
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.contact import Contact
-        from ..models.inbox_task import InboxTask
-        from ..models.note import Note
-        from ..models.occasion import Occasion
-        from ..models.person import Person
-        from ..models.person_load_result_occasion_tags_by_ref_id import PersonLoadResultOccasionTagsByRefId
-        from ..models.tag import Tag
-        from ..models.time_event_full_days_block import TimeEventFullDaysBlock
+        from ..models.access_status import AccessStatus  # noqa: PLC0415
+        from ..models.circle import Circle  # noqa: PLC0415
+        from ..models.contact import Contact  # noqa: PLC0415
+        from ..models.inbox_task import InboxTask  # noqa: PLC0415
+        from ..models.location import Location  # noqa: PLC0415
+        from ..models.note import Note  # noqa: PLC0415
+        from ..models.occasion import Occasion  # noqa: PLC0415
+        from ..models.person import Person  # noqa: PLC0415
+        from ..models.person_load_result_occasion_tags_by_ref_id import PersonLoadResultOccasionTagsByRefId  # noqa: PLC0415
+        from ..models.publish_entity import PublishEntity  # noqa: PLC0415
+        from ..models.tag import Tag  # noqa: PLC0415
+        from ..models.time_event_full_days_block import TimeEventFullDaysBlock  # noqa: PLC0415
+        from ..models.user_light import UserLight  # noqa: PLC0415
 
         d = dict(src_dict)
         person = Person.from_dict(d.pop("person"))
@@ -152,6 +214,13 @@ class PersonLoadResult:
         contact = Contact.from_dict(d.pop("contact"))
 
         circle_ref_ids = cast(list[str], d.pop("circle_ref_ids"))
+
+        circles = []
+        _circles = d.pop("circles")
+        for circles_item_data in _circles:
+            circles_item = Circle.from_dict(circles_item_data)
+
+            circles.append(circles_item)
 
         occasions = []
         _occasions = d.pop("occasions")
@@ -198,6 +267,25 @@ class PersonLoadResult:
 
             tags.append(tags_item)
 
+        owner = UserLight.from_dict(d.pop("owner"))
+
+        def _parse_location(data: object) -> Location | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                location_type_0 = Location.from_dict(data)
+
+                return location_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(Location | None | Unset, data)
+
+        location = _parse_location(d.pop("location", UNSET))
+
         def _parse_note(data: object) -> None | Note | Unset:
             if data is None:
                 return data
@@ -215,10 +303,45 @@ class PersonLoadResult:
 
         note = _parse_note(d.pop("note", UNSET))
 
+        def _parse_publish_entity(data: object) -> None | PublishEntity | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                publish_entity_type_0 = PublishEntity.from_dict(data)
+
+                return publish_entity_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | PublishEntity | Unset, data)
+
+        publish_entity = _parse_publish_entity(d.pop("publish_entity", UNSET))
+
+        def _parse_access_status(data: object) -> AccessStatus | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                access_status_type_0 = AccessStatus.from_dict(data)
+
+                return access_status_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(AccessStatus | None | Unset, data)
+
+        access_status = _parse_access_status(d.pop("access_status", UNSET))
+
         person_load_result = cls(
             person=person,
             contact=contact,
             circle_ref_ids=circle_ref_ids,
+            circles=circles,
             occasions=occasions,
             occasion_tags_by_ref_id=occasion_tags_by_ref_id,
             occasion_time_event_blocks=occasion_time_event_blocks,
@@ -229,7 +352,11 @@ class PersonLoadResult:
             occasion_tasks_total_cnt=occasion_tasks_total_cnt,
             occasion_tasks_page_size=occasion_tasks_page_size,
             tags=tags,
+            owner=owner,
+            location=location,
             note=note,
+            publish_entity=publish_entity,
+            access_status=access_status,
         )
 
         person_load_result.additional_properties = d

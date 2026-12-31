@@ -1,7 +1,6 @@
 import type { WorkspaceFeature } from "@jupiter/webapi-client";
 import {
   ArrowDropDown as ArrowDropDownIcon,
-  Bolt as BoltIcon,
   CheckBox as CheckBoxIcon,
   CheckBoxOutlineBlank as CheckBoxOutlineBlankIcon,
 } from "@mui/icons-material";
@@ -11,13 +10,10 @@ import {
   Button,
   ButtonGroup,
   Checkbox,
+  Chip,
   ClickAwayListener,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
+  Divider,
   FormControl,
-  Grow,
   InputLabel,
   MenuItem,
   MenuList,
@@ -28,12 +24,36 @@ import {
   TextField,
   useTheme,
 } from "@mui/material";
-import { Link } from "@remix-run/react";
-import { Fragment, useRef, useState } from "react";
+import { Link } from "react-router";
+import type { Dispatch, JSX, RefObject, SetStateAction } from "react";
+import {
+  Fragment,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
-import { autocompleteSingleLineSx } from "#/core/common/component/autocomplete-sx";
+import { autocompleteSingleLineSx } from "#/core/common/component/autocomplete";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
+import { useIsomorphicLayoutEffect } from "#/core/infra/component/use-isomorphic-layout-effect";
+import { useStrataBar } from "#/core/infra/component/layout/strata-bar-context";
+import { useStrataColumnKey } from "#/core/infra/component/layout/strata-column-key-context";
+import {
+  strataClearMenuActions,
+  strataSetMenuActions,
+} from "#/core/infra/component/layout/strata-menu-actions";
+import { strataCommandsOfActions } from "#/core/infra/component/layout/strata-commands-of-actions";
+import {
+  useStrataActionCommands,
+  useStrataActionsHost,
+} from "#/core/infra/component/layout/use-strata-action-commands";
+import { sectionActionsForForm } from "#/core/infra/component/section-actions-for-form";
+import { StrataSectionFormContext } from "#/core/infra/component/strata-section-form-context";
+import { useSectionFiltersPreserver } from "#/core/infra/component/use-section-filter";
+import { strataSize, strataType } from "#/core/infra/component/strata-tokens";
 import type { TopLevelInfo } from "#/core/infra/top-level-context";
 
 interface NavSingleDesc {
@@ -47,10 +67,16 @@ interface NavSingleDesc {
   disabled?: boolean;
 }
 
+interface NavSeparatorDesc {
+  kind: "nav-separator";
+}
+
+type NavItemDesc = NavSingleDesc | NavSeparatorDesc;
+
 interface NavMultipleDesc {
   kind: "nav-multiple";
   approach: "spread" | "compact";
-  navs: Array<NavSingleDesc>;
+  navs: Array<NavItemDesc>;
 }
 
 interface ActionSingleDesc {
@@ -59,6 +85,12 @@ interface ActionSingleDesc {
   text?: string;
   icon?: JSX.Element;
   value: string;
+  /**
+   * The id of the form the button submits, for actions drawn apart from it,
+   * such as a column's header with the form's fields in the body. Left out, it
+   * submits the form it is in.
+   */
+  form?: string;
   highlight?: boolean;
   gatedOn?: WorkspaceFeature;
   disabled?: boolean;
@@ -66,7 +98,6 @@ interface ActionSingleDesc {
 
 interface ActionMultipleDesc {
   kind: "action-multiple";
-  approach: "spread" | "compact";
   actions: Array<ActionSingleDesc>;
 }
 
@@ -88,6 +119,13 @@ interface FilterOption<K> {
   disabled?: boolean;
 }
 
+interface FilterOptionSeparatorDesc {
+  separator: true;
+  key?: string;
+}
+
+type FilterManyOption<K> = FilterOption<K> | FilterOptionSeparatorDesc;
+
 interface FilterFewOptionsDesc<K> {
   kind: "filter-few-options";
   title: string;
@@ -101,12 +139,13 @@ interface FilterFewOptionsDesc<K> {
 interface FilterManyOptionsDesc<K> {
   kind: "filter-many-options";
   title: string;
-  options: Array<FilterOption<K>>;
+  options: Array<FilterManyOption<K>>;
+  selected: Array<K>;
   onSelect: (selected: Array<K>) => void;
   hideIfOneOption?: boolean;
 }
 
-type ActionDesc =
+export type ActionDesc =
   | NavSingleDesc // A single button, as a navigation
   | NavMultipleDesc // A group of buttons, as a navigation
   | ActionSingleDesc // A single button, as an action
@@ -117,20 +156,16 @@ type ActionDesc =
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   | FilterManyOptionsDesc<any>; // A group to filter on, with many options
 
-export function isSingleAction(
-  action: ActionDesc,
-): action is NavSingleDesc | ActionSingleDesc | ButtonSingleDesc {
-  return (
-    action.kind === "nav-single" ||
-    action.kind === "action-single" ||
-    action.kind === "button-single"
-  );
-}
-
 export function NavSingle(desc: Omit<NavSingleDesc, "kind">): NavSingleDesc {
   return {
     kind: "nav-single",
     ...desc,
+  };
+}
+
+export function NavSeparator(): NavSeparatorDesc {
+  return {
+    kind: "nav-separator",
   };
 }
 
@@ -164,11 +199,10 @@ export function ActionSingle(
 }
 
 export function ActionMultipleSpread(
-  desc: Omit<Omit<ActionMultipleDesc, "kind">, "approach">,
+  desc: Omit<ActionMultipleDesc, "kind">,
 ): ActionMultipleDesc {
   return {
     kind: "action-multiple",
-    approach: "spread",
     ...desc,
   };
 }
@@ -216,153 +250,153 @@ export function FilterFewOptionsCompact<K>(
   };
 }
 
+export function FilterOptionSeparator(): FilterOptionSeparatorDesc {
+  return {
+    separator: true,
+  };
+}
+
 export function FilterManyOptions<K>(
   title: string,
-  options: Array<FilterOption<K>>,
+  options: Array<FilterManyOption<K>>,
+  selected: Array<K>,
   onSelect: (selected: Array<K>) => void,
 ): FilterManyOptionsDesc<K> {
   return {
     kind: "filter-many-options",
     title: title,
     options: options,
+    selected: selected,
     onSelect: onSelect,
     hideIfOneOption: true,
   };
-}
-
-export enum ActionsExpansion {
-  ALWAYS_SHOW,
-  ALWAYS_COMPACT,
-  ADAPT,
 }
 
 interface SectionActionsProps {
   id: string;
   topLevelInfo: TopLevelInfo;
   inputsEnabled: boolean;
-  expansion?: ActionsExpansion;
   actions: Array<ActionDesc>;
+  /**
+   * The ones that are rarely wanted, which a header keeps in the `⋯` menu of
+   * its column even when there is room for them.
+   */
   extraActions?: Array<ActionDesc>;
 }
 
 export function SectionActions(props: SectionActionsProps) {
-  const isBigScreen = useBigScreen();
-  const expansion = props.expansion ?? ActionsExpansion.ADAPT;
-
-  let actions: Array<ActionDesc>;
-  let extraActions: Array<ActionDesc>;
-
-  if (props.actions.length === 1 && props.extraActions?.length === 0) {
-    actions = props.actions;
-    extraActions = [];
-  } else if (expansion === ActionsExpansion.ALWAYS_COMPACT) {
-    actions = [];
-    extraActions = props.actions.concat(props.extraActions ?? []);
-  } else if (expansion === ActionsExpansion.ADAPT && !isBigScreen) {
-    if (isSingleAction(props.actions[0])) {
-      actions = props.actions.slice(0, 1);
-      extraActions = props.actions.concat(props.extraActions ?? []);
-    } else {
-      actions = [];
-      extraActions = props.actions.concat(props.extraActions ?? []);
-    }
-  } else {
-    actions = props.actions;
-    extraActions = props.extraActions ?? [];
+  // Drawn in the header of a column, they submit the section's form, not the
+  // header's.
+  const formId = useContext(StrataSectionFormContext);
+  if (formId === null) {
+    return <SectionActionsInForm {...props} />;
   }
+  return (
+    <SectionActionsInForm
+      {...props}
+      actions={sectionActionsForForm(props.actions, formId)}
+      extraActions={
+        props.extraActions === undefined
+          ? undefined
+          : sectionActionsForForm(props.extraActions, formId)
+      }
+    />
+  );
+}
+
+function SectionActionsInForm(props: SectionActionsProps) {
+  const bar = useStrataBar();
+  const columnKey = useStrataColumnKey();
+  const menuId = useId();
+  // Every action is a command of the column (ADR 0021), however the section
+  // draws it: in its header, or in the menu of the column.
+  const ref = useRef<HTMLDivElement>(null);
+  const host = useStrataActionsHost(
+    ref,
+    props.inputsEnabled,
+    props.topLevelInfo,
+  );
+  const commands = useStrataActionCommands(
+    ref,
+    props.actions.concat(props.extraActions ?? []),
+    props.inputsEnabled,
+    props.topLevelInfo,
+  );
+
+  // A header shows as many of the actions as fit, from the first, and always
+  // at least one; the bar folds the rest, with the extra ones, into the menu
+  // of the column. Where there is no header, they all show.
+  const foldsIntoMenu = bar !== null && columnKey !== null;
+  const folded = foldsIntoMenu
+    ? Math.min(bar.folded, Math.max(props.actions.length - 1, 0))
+    : 0;
+  const actions = props.actions.slice(0, props.actions.length - folded);
+  const inTheMenu = foldsIntoMenu
+    ? props.actions
+        .slice(props.actions.length - folded)
+        .concat(props.extraActions ?? [])
+    : [];
+  const rest = foldsIntoMenu ? [] : (props.extraActions ?? []);
+  const title = bar?.title;
+  const menuCommands = strataCommandsOfActions(inTheMenu, host);
+
+  // What the section holds back is listed in the menu of its column, as
+  // commands like its own, made anew each time it changes, and taken back out
+  // when there is none of it.
+  useIsomorphicLayoutEffect(() => {
+    if (columnKey === null) {
+      return;
+    }
+    if (menuCommands.length === 0) {
+      strataClearMenuActions(columnKey, menuId);
+      return;
+    }
+    strataSetMenuActions(columnKey, {
+      id: menuId,
+      title,
+      commands: menuCommands,
+    });
+  });
+  useIsomorphicLayoutEffect(() => {
+    return () => {
+      if (columnKey !== null) {
+        strataClearMenuActions(columnKey, menuId);
+      }
+    };
+  }, [columnKey, menuId]);
 
   return (
     <Stack
       id={props.id}
+      ref={ref}
+      data-strata-actions={commands.length > 0 ? "true" : undefined}
       direction="row"
-      spacing={1}
-      sx={{ padding: "0.25rem", height: "fit-content" }}
+      spacing={bar !== null ? 0.5 : 1}
+      useFlexGap
+      sx={{
+        // A bar has its own padding and aligns what it holds.
+        padding: bar !== null ? 0 : "0.25rem",
+        alignItems: bar !== null ? "center" : undefined,
+        flexWrap: bar !== null ? undefined : "wrap",
+        height: "fit-content",
+      }}
     >
-      {actions.map((action, index) => (
+      {actions.concat(rest).map((action, index) => (
         <ActionView
           key={`action-${props.id}-${index}`}
           topLevelInfo={props.topLevelInfo}
-          isInDialog={false}
           inputsEnabled={props.inputsEnabled}
           orientation="horizontal"
           action={action}
         />
       ))}
-
-      {((actions.length == 0 && extraActions.length > 0) ||
-        extraActions.length > 1) && (
-        <SectionActionsWithDialog
-          id={props.id}
-          topLevelInfo={props.topLevelInfo}
-          inputsEnabled={props.inputsEnabled}
-          actions={extraActions}
-        />
-      )}
     </Stack>
-  );
-}
-
-interface SectionActionsWithDialogProps {
-  id: string;
-  topLevelInfo: TopLevelInfo;
-  inputsEnabled: boolean;
-  actions: Array<ActionDesc>;
-}
-
-function SectionActionsWithDialog(props: SectionActionsWithDialogProps) {
-  const [showExtraActionsDialog, setShowExtraActionsDialog] = useState(false);
-
-  if (props.actions.length === 0) {
-    return <></>;
-  }
-
-  return (
-    <>
-      <Button
-        disabled={!props.inputsEnabled}
-        variant="outlined"
-        size="medium"
-        color="primary"
-        sx={{ margin: "0.25rem" }}
-        onClick={() => setShowExtraActionsDialog(true)}
-      >
-        <BoltIcon />
-      </Button>
-
-      <Dialog
-        onClose={() => setShowExtraActionsDialog(false)}
-        open={showExtraActionsDialog}
-        disablePortal
-      >
-        <DialogTitle>Actions</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2}>
-            {props.actions.map((action, index) => (
-              <ActionView
-                key={`action-${props.id}-${index}`}
-                topLevelInfo={props.topLevelInfo}
-                inputsEnabled={props.inputsEnabled}
-                isInDialog={true}
-                orientation="vertical"
-                action={action}
-              />
-            ))}
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setShowExtraActionsDialog(false)}>
-            Close
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </>
   );
 }
 
 interface ActionViewProps {
   topLevelInfo: TopLevelInfo;
   inputsEnabled: boolean;
-  isInDialog: boolean;
   orientation: "horizontal" | "vertical";
   action: ActionDesc;
 }
@@ -375,7 +409,6 @@ function ActionView(props: ActionViewProps) {
           id={props.action.id}
           topLevelInfo={props.topLevelInfo}
           inputsEnabled={props.inputsEnabled}
-          isInDialog={props.isInDialog}
           action={props.action}
         />
       );
@@ -386,7 +419,6 @@ function ActionView(props: ActionViewProps) {
           topLevelInfo={props.topLevelInfo}
           inputsEnabled={props.inputsEnabled}
           orientation={props.orientation}
-          isInDialog={props.isInDialog}
           action={props.action}
         />
       );
@@ -396,7 +428,6 @@ function ActionView(props: ActionViewProps) {
         <ActionSingleView
           topLevelInfo={props.topLevelInfo}
           inputsEnabled={props.inputsEnabled}
-          isInDialog={props.isInDialog}
           action={props.action}
         />
       );
@@ -407,7 +438,6 @@ function ActionView(props: ActionViewProps) {
           topLevelInfo={props.topLevelInfo}
           inputsEnabled={props.inputsEnabled}
           orientation={props.orientation}
-          isInDialog={props.isInDialog}
           action={props.action}
         />
       );
@@ -417,7 +447,6 @@ function ActionView(props: ActionViewProps) {
         <ButtonSingleView
           topLevelInfo={props.topLevelInfo}
           inputsEnabled={props.inputsEnabled}
-          isInDialog={props.isInDialog}
           action={props.action}
         />
       );
@@ -428,7 +457,6 @@ function ActionView(props: ActionViewProps) {
           topLevelInfo={props.topLevelInfo}
           inputsEnabled={props.inputsEnabled}
           orientation={props.orientation}
-          isInDialog={props.isInDialog}
           action={props.action}
         />
       );
@@ -439,7 +467,6 @@ function ActionView(props: ActionViewProps) {
           topLevelInfo={props.topLevelInfo}
           inputsEnabled={props.inputsEnabled}
           orientation={props.orientation}
-          isInDialog={props.isInDialog}
           action={props.action}
         />
       );
@@ -450,18 +477,16 @@ interface NavSingleViewProps {
   id?: string;
   topLevelInfo: TopLevelInfo;
   inputsEnabled: boolean;
-  isInDialog: boolean;
   action: NavSingleDesc;
 }
 
 function NavSingleView(props: NavSingleViewProps) {
-  const isBigScreen = useBigScreen();
+  const isBigScreen = useShowsWholeText();
+  const size = useBarSize();
+  const preserveFilters = useSectionFiltersPreserver();
 
-  if (props.action.gatedOn) {
-    const workspace = props.topLevelInfo.workspace;
-    if (!isWorkspaceFeatureAvailable(workspace, props.action.gatedOn)) {
-      return <></>;
-    }
+  if (isGatedOff(props.action, props.topLevelInfo.workspace)) {
+    return <></>;
   }
 
   if (props.action.text === undefined) {
@@ -471,13 +496,14 @@ function NavSingleView(props: NavSingleViewProps) {
   return (
     <Button
       id={props.action.id}
+      size={size}
       variant="outlined"
       component={Link}
       disabled={!props.inputsEnabled || props.action.disabled}
       startIcon={props.action.icon}
-      to={props.action.link}
+      to={preserveFilters(props.action.link)}
     >
-      {getRealText(props.action.text, props.isInDialog, isBigScreen)}
+      {getRealText(props.action.text, isBigScreen)}
     </Button>
   );
 }
@@ -485,7 +511,6 @@ function NavSingleView(props: NavSingleViewProps) {
 interface NavMultipleViewProps {
   topLevelInfo: TopLevelInfo;
   inputsEnabled: boolean;
-  isInDialog: boolean;
   orientation: "horizontal" | "vertical";
   action: NavMultipleDesc;
 }
@@ -500,16 +525,19 @@ function NavMultipleView(props: NavMultipleViewProps) {
 }
 
 function NavMultipleSpreadView(props: NavMultipleViewProps) {
-  const isBigScreen = useBigScreen();
+  const isBigScreen = useShowsWholeText();
+  const size = useBarSize();
+  const preserveFilters = useSectionFiltersPreserver();
+  const visibleNavs = visibleNavItems(
+    props.action.navs,
+    props.topLevelInfo.workspace,
+  );
 
   return (
-    <ButtonGroup orientation={props.orientation}>
-      {props.action.navs.map((nav, index) => {
-        if (nav.gatedOn) {
-          const workspace = props.topLevelInfo.workspace;
-          if (!isWorkspaceFeatureAvailable(workspace, nav.gatedOn)) {
-            return <Fragment key={`nav-multiple-${index}`}></Fragment>;
-          }
+    <ButtonGroup orientation={props.orientation} size={size}>
+      {visibleNavs.map((nav, index) => {
+        if (nav.kind === "nav-separator") {
+          return <Fragment key={`nav-multiple-${index}`}></Fragment>;
         }
 
         if (nav.text === undefined) {
@@ -523,9 +551,9 @@ function NavMultipleSpreadView(props: NavMultipleViewProps) {
             component={Link}
             disabled={!props.inputsEnabled || nav.disabled}
             startIcon={nav.icon}
-            to={nav.link}
+            to={preserveFilters(nav.link)}
           >
-            {getRealText(nav.text, props.isInDialog, isBigScreen)}
+            {getRealText(nav.text, isBigScreen)}
           </Button>
         );
       })}
@@ -533,22 +561,160 @@ function NavMultipleSpreadView(props: NavMultipleViewProps) {
   );
 }
 
+const COMPACT_MENU_POPPER_MODIFIERS = [
+  {
+    name: "preventOverflow",
+    options: {
+      padding: 8,
+      altAxis: true,
+    },
+  },
+  {
+    name: "flip",
+    options: {
+      padding: 8,
+    },
+  },
+];
+
+function useCompactMenuSurface(
+  open: boolean,
+  setOpen: Dispatch<SetStateAction<boolean>>,
+  anchorRef: RefObject<HTMLDivElement | null>,
+) {
+  const paperRef = useRef<HTMLDivElement>(null);
+  const [maxHeight, setMaxHeight] = useState<number | undefined>();
+  const [placement, setPlacement] = useState<"bottom" | "top">("bottom");
+
+  useIsomorphicLayoutEffect(() => {
+    if (!open || !anchorRef.current) {
+      return;
+    }
+
+    function updateFit() {
+      const anchor = anchorRef.current;
+      if (!anchor) {
+        return;
+      }
+
+      const rect = anchor.getBoundingClientRect();
+      const padding = 8;
+      const spaceBelow = window.innerHeight - rect.bottom - padding;
+      const spaceAbove = rect.top - padding;
+      if (spaceAbove > spaceBelow) {
+        setPlacement("top");
+        setMaxHeight(Math.max(spaceAbove, 80));
+      } else {
+        setPlacement("bottom");
+        setMaxHeight(Math.max(spaceBelow, 80));
+      }
+    }
+
+    updateFit();
+    window.addEventListener("resize", updateFit);
+    return () => {
+      window.removeEventListener("resize", updateFit);
+    };
+  }, [open, anchorRef]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    // Showing the menu can make a scroll container fire a scroll event without
+    // anything moving (e.g. the panel adjusting to the menu), so only a scroll
+    // that moves the button the menu hangs off closes it.
+    const openedAnchorTop = anchorRef.current?.getBoundingClientRect().top;
+
+    function handleScroll(event: Event) {
+      if (
+        paperRef.current &&
+        event.target instanceof Node &&
+        paperRef.current.contains(event.target)
+      ) {
+        return;
+      }
+
+      const anchorTop = anchorRef.current?.getBoundingClientRect().top;
+      if (
+        openedAnchorTop !== undefined &&
+        anchorTop !== undefined &&
+        Math.abs(anchorTop - openedAnchorTop) < 1
+      ) {
+        return;
+      }
+
+      setOpen(false);
+    }
+
+    document.addEventListener("scroll", handleScroll, true);
+    return () => {
+      document.removeEventListener("scroll", handleScroll, true);
+    };
+  }, [open, setOpen, anchorRef]);
+
+  // Focus the selected (or first) item once the menu shows, as MenuList's
+  // autoFocusItem would, but without scrolling the page to it: a menu opening
+  // below the fold would otherwise scroll, and the scroll would close it.
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const frame = requestAnimationFrame(() => {
+      const paper = paperRef.current;
+      if (!paper) {
+        return;
+      }
+
+      const item =
+        paper.querySelector<HTMLElement>('[role="menuitem"].Mui-selected') ??
+        paper.querySelector<HTMLElement>(
+          '[role="menuitem"]:not(.Mui-disabled)',
+        );
+      item?.focus({ preventScroll: true });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [open]);
+
+  return { paperRef, maxHeight, placement };
+}
+
+function compactMenuPaperSx(maxHeight: number | undefined) {
+  return {
+    maxHeight:
+      maxHeight !== undefined
+        ? `${maxHeight}px`
+        : "min(24rem, calc(var(--vh, 1vh) * 100 - 8rem))",
+    overflowY: "auto" as const,
+    overscrollBehavior: "contain" as const,
+  };
+}
+
 function NavMultipleCompactView(props: NavMultipleViewProps) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLDivElement>(null);
+  const { paperRef, maxHeight, placement } = useCompactMenuSurface(
+    open,
+    setOpen,
+    anchorRef,
+  );
   const theme = useTheme();
   const isBigScreen = useBigScreen();
+  const wholeText = useShowsWholeText();
+  const size = useBarSize();
+  const preserveFilters = useSectionFiltersPreserver();
 
-  const realActions: NavSingleDesc[] = [];
-  for (const action of props.action.navs) {
-    if (action.gatedOn) {
-      const workspace = props.topLevelInfo.workspace;
-      if (!isWorkspaceFeatureAvailable(workspace, action.gatedOn)) {
-        continue;
-      }
-    }
-    realActions.push(action);
-  }
+  const visibleNavs = visibleNavItems(
+    props.action.navs,
+    props.topLevelInfo.workspace,
+  );
+  const realActions = visibleNavs.filter(
+    (nav): nav is NavSingleDesc => nav.kind === "nav-single",
+  );
 
   const selectedIndex = Math.max(
     0,
@@ -576,24 +742,23 @@ function NavMultipleCompactView(props: NavMultipleViewProps) {
 
   return (
     <>
-      <ButtonGroup ref={anchorRef}>
+      <ButtonGroup ref={anchorRef} size={size}>
         <Button
           sx={{ flexGrow: 10 }}
           disabled={!props.inputsEnabled || realActions[selectedIndex].disabled}
           component={Link}
           startIcon={realActions[selectedIndex].icon}
-          to={realActions[selectedIndex].link}
+          to={preserveFilters(realActions[selectedIndex].link)}
         >
-          {getRealText(
-            realActions[selectedIndex].text || "",
-            props.isInDialog,
-            isBigScreen,
-          )}
+          {getRealText(realActions[selectedIndex].text || "", wholeText)}
         </Button>
         <Button
           id="section-action-nav-multiple-compact-button"
           sx={{ flexGrow: 1 }}
           size="small"
+          aria-label="More places"
+          aria-haspopup="menu"
+          aria-expanded={open}
           disabled={!props.inputsEnabled}
           onClick={() => setOpen((prevOpen) => !prevOpen)}
         >
@@ -607,23 +772,31 @@ function NavMultipleCompactView(props: NavMultipleViewProps) {
         }}
         open={open}
         anchorEl={anchorRef.current}
+        placement={placement}
         disablePortal={!isBigScreen}
+        modifiers={COMPACT_MENU_POPPER_MODIFIERS}
       >
-        <Paper>
+        <Paper ref={paperRef} sx={compactMenuPaperSx(maxHeight)}>
           <ClickAwayListener onClickAway={handleClose}>
-            <MenuList id="split-button-menu" autoFocusItem>
-              {realActions.map((option, index) => (
-                <MenuItem
-                  key={`nav-multiple-${index}`}
-                  selected={index === selectedIndex}
-                  component={Link}
-                  to={option.link}
-                  disabled={!props.inputsEnabled || option.disabled}
-                  onClick={handleMenuItemClick}
-                >
-                  {option.text}
-                </MenuItem>
-              ))}
+            <MenuList id="split-button-menu">
+              {visibleNavs.map((option, index) => {
+                if (option.kind === "nav-separator") {
+                  return <Divider key={`nav-separator-${index}`} />;
+                }
+
+                return (
+                  <MenuItem
+                    key={`nav-multiple-${index}`}
+                    selected={option === realActions[selectedIndex]}
+                    component={Link}
+                    to={preserveFilters(option.link)}
+                    disabled={!props.inputsEnabled || option.disabled}
+                    onClick={handleMenuItemClick}
+                  >
+                    {option.text}
+                  </MenuItem>
+                );
+              })}
             </MenuList>
           </ClickAwayListener>
         </Paper>
@@ -635,18 +808,15 @@ function NavMultipleCompactView(props: NavMultipleViewProps) {
 interface ActionSingleViewProps {
   topLevelInfo: TopLevelInfo;
   inputsEnabled: boolean;
-  isInDialog: boolean;
   action: ActionSingleDesc;
 }
 
 function ActionSingleView(props: ActionSingleViewProps) {
-  const isBigScreen = useBigScreen();
+  const isBigScreen = useShowsWholeText();
+  const size = useBarSize();
 
-  if (props.action.gatedOn) {
-    const workspace = props.topLevelInfo.workspace;
-    if (!isWorkspaceFeatureAvailable(workspace, props.action.gatedOn)) {
-      return <></>;
-    }
+  if (isGatedOff(props.action, props.topLevelInfo.workspace)) {
+    return <></>;
   }
 
   if (props.action.text === undefined && props.action.icon === undefined) {
@@ -655,15 +825,17 @@ function ActionSingleView(props: ActionSingleViewProps) {
 
   return (
     <Button
+      size={size}
       variant={props.action.highlight ? "contained" : "outlined"}
       disabled={!props.inputsEnabled || props.action.disabled}
       startIcon={props.action.icon}
       type="submit"
+      form={props.action.form}
       name="intent"
       value={props.action.value}
       id={props.action.id}
     >
-      {getRealText(props.action.text || "", props.isInDialog, isBigScreen)}
+      {getRealText(props.action.text || "", isBigScreen)}
     </Button>
   );
 }
@@ -671,31 +843,19 @@ function ActionSingleView(props: ActionSingleViewProps) {
 interface ActionMultipleViewProps {
   topLevelInfo: TopLevelInfo;
   inputsEnabled: boolean;
-  isInDialog: boolean;
   orientation: "horizontal" | "vertical";
   action: ActionMultipleDesc;
 }
 
 function ActionMultipleView(props: ActionMultipleViewProps) {
-  switch (props.action.approach) {
-    case "spread":
-      return <ActionMultipleSpreadView {...props} />;
-    case "compact":
-      return <ActionMultipleCompactView {...props} />;
-  }
-}
-
-function ActionMultipleSpreadView(props: ActionMultipleViewProps) {
-  const isBigScreen = useBigScreen();
+  const isBigScreen = useShowsWholeText();
+  const size = useBarSize();
 
   return (
-    <ButtonGroup orientation={props.orientation}>
+    <ButtonGroup orientation={props.orientation} size={size}>
       {props.action.actions.map((action, index) => {
-        if (action.gatedOn) {
-          const workspace = props.topLevelInfo.workspace;
-          if (!isWorkspaceFeatureAvailable(workspace, action.gatedOn)) {
-            return <Fragment key={`action-multiple-${index}`}></Fragment>;
-          }
+        if (isGatedOff(action, props.topLevelInfo.workspace)) {
+          return <Fragment key={`action-multiple-${index}`}></Fragment>;
         }
 
         if (action.text === undefined && action.icon === undefined) {
@@ -709,11 +869,12 @@ function ActionMultipleSpreadView(props: ActionMultipleViewProps) {
             disabled={!props.inputsEnabled || action.disabled}
             startIcon={action.icon}
             type="submit"
+            form={action.form}
             name="intent"
             value={action.value}
             id={action.id}
           >
-            {getRealText(action.text || "", props.isInDialog, isBigScreen)}
+            {getRealText(action.text || "", isBigScreen)}
           </Button>
         );
       })}
@@ -721,136 +882,29 @@ function ActionMultipleSpreadView(props: ActionMultipleViewProps) {
   );
 }
 
-function ActionMultipleCompactView(props: ActionMultipleViewProps) {
-  const [open, setOpen] = useState(false);
-  const anchorRef = useRef<HTMLDivElement>(null);
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const theme = useTheme();
-  const isBigScreen = useBigScreen();
-
-  const realActions: ActionSingleDesc[] = [];
-  for (const action of props.action.actions) {
-    if (action.gatedOn) {
-      const workspace = props.topLevelInfo.workspace;
-      if (!isWorkspaceFeatureAvailable(workspace, action.gatedOn)) {
-        continue;
-      }
-    }
-    realActions.push(action);
-  }
-
-  function handleMenuItemClick(index: number) {
-    setSelectedIndex(index);
-    setOpen(false);
-  }
-
-  function handleClose(event: Event) {
-    if (
-      anchorRef.current &&
-      anchorRef.current.contains(event.target as HTMLElement)
-    ) {
-      return;
-    }
-
-    setOpen(false);
-  }
-
-  if (realActions.length === 0) {
-    return <></>;
-  }
-
-  return (
-    <>
-      <ButtonGroup ref={anchorRef}>
-        <Button
-          disabled={!props.inputsEnabled || realActions[selectedIndex].disabled}
-          startIcon={realActions[selectedIndex].icon}
-          type="submit"
-          name="intent"
-          value={realActions[selectedIndex].value}
-          id={realActions[selectedIndex].id}
-        >
-          {getRealText(
-            realActions[selectedIndex].text || "",
-            props.isInDialog,
-            isBigScreen,
-          )}
-        </Button>
-        <Button
-          size="small"
-          disabled={!props.inputsEnabled}
-          onClick={() => setOpen((prevOpen) => !prevOpen)}
-        >
-          <ArrowDropDownIcon />
-        </Button>
-      </ButtonGroup>
-      <Popper
-        sx={{
-          zIndex: theme.zIndex.appBar + 20,
-          backgroundColor: theme.palette.background.paper,
-        }}
-        open={open}
-        anchorEl={anchorRef.current}
-        disablePortal={!isBigScreen}
-        transition
-      >
-        {({ TransitionProps, placement }) => (
-          <Grow
-            {...TransitionProps}
-            style={{
-              transformOrigin:
-                placement === "bottom" ? "center top" : "center bottom",
-            }}
-          >
-            <Paper>
-              <ClickAwayListener onClickAway={handleClose}>
-                <MenuList id="split-button-menu" autoFocusItem>
-                  {realActions.map((option, index) => (
-                    <MenuItem
-                      id={option.id}
-                      key={`action-multiple-${index}`}
-                      selected={index === selectedIndex}
-                      disabled={!props.inputsEnabled || option.disabled}
-                      onClick={() => handleMenuItemClick(index)}
-                    >
-                      {option.text}
-                    </MenuItem>
-                  ))}
-                </MenuList>
-              </ClickAwayListener>
-            </Paper>
-          </Grow>
-        )}
-      </Popper>
-    </>
-  );
-}
-
 interface ButtonSingleViewProps {
   topLevelInfo: TopLevelInfo;
   inputsEnabled: boolean;
-  isInDialog: boolean;
   action: ButtonSingleDesc;
 }
 
 function ButtonSingleView(props: ButtonSingleViewProps) {
-  const isBigScreen = useBigScreen();
+  const isBigScreen = useShowsWholeText();
+  const size = useBarSize();
 
-  if (props.action.gatedOn) {
-    const workspace = props.topLevelInfo.workspace;
-    if (!isWorkspaceFeatureAvailable(workspace, props.action.gatedOn)) {
-      return <></>;
-    }
+  if (isGatedOff(props.action, props.topLevelInfo.workspace)) {
+    return <></>;
   }
 
   return (
     <Button
+      size={size}
       variant={props.action.highlight ? "contained" : "outlined"}
       disabled={!props.inputsEnabled || props.action.disabled}
       startIcon={props.action.icon}
       onClick={props.action.onClick}
     >
-      {getRealText(props.action.text || "", props.isInDialog, isBigScreen)}
+      {getRealText(props.action.text || "", isBigScreen)}
     </Button>
   );
 }
@@ -858,7 +912,6 @@ function ButtonSingleView(props: ButtonSingleViewProps) {
 interface FilterFewOptionsViewProps<K> {
   topLevelInfo: TopLevelInfo;
   inputsEnabled: boolean;
-  isInDialog: boolean;
   orientation: "horizontal" | "vertical";
   action: FilterFewOptionsDesc<K>;
 }
@@ -873,16 +926,17 @@ function FilterFewOptionsView<K>(props: FilterFewOptionsViewProps<K>) {
 }
 
 function FilterFewOptionsSpreadView<K>(props: FilterFewOptionsViewProps<K>) {
-  const isBigScreen = useBigScreen();
-  const [selected, setSelected] = useState<K>(props.action.defaultOption);
+  const isBigScreen = useShowsWholeText();
+  const size = useBarSize();
+  // Whoever put these buttons here is the one keeping track of which one is
+  // on - so a choice made elsewhere, like going back to a page that was left
+  // on another one, shows up here too.
+  const selected = props.action.defaultOption;
 
   const realOptions: FilterOption<K>[] = [];
   for (const option of props.action.options) {
-    if (option.gatedOn) {
-      const workspace = props.topLevelInfo.workspace;
-      if (!isWorkspaceFeatureAvailable(workspace, option.gatedOn)) {
-        continue;
-      }
+    if (isGatedOff(option, props.topLevelInfo.workspace)) {
+      continue;
     }
     realOptions.push(option);
   }
@@ -896,13 +950,10 @@ function FilterFewOptionsSpreadView<K>(props: FilterFewOptionsViewProps<K>) {
   }
 
   return (
-    <ButtonGroup orientation={props.orientation}>
+    <ButtonGroup orientation={props.orientation} size={size}>
       {props.action.options.map((option, index) => {
-        if (option.gatedOn) {
-          const workspace = props.topLevelInfo.workspace;
-          if (!isWorkspaceFeatureAvailable(workspace, option.gatedOn)) {
-            return <Fragment key={`filter-few-options-${index}`}></Fragment>;
-          }
+        if (isGatedOff(option, props.topLevelInfo.workspace)) {
+          return <Fragment key={`filter-few-options-${index}`}></Fragment>;
         }
 
         return (
@@ -912,11 +963,10 @@ function FilterFewOptionsSpreadView<K>(props: FilterFewOptionsViewProps<K>) {
             disabled={!props.inputsEnabled || option.disabled}
             startIcon={option.icon}
             onClick={() => {
-              setSelected(option.value);
               props.action.onSelect(option.value);
             }}
           >
-            {getRealText(option.text, props.isInDialog, isBigScreen)}
+            {getRealText(option.text, isBigScreen)}
           </Button>
         );
       })}
@@ -927,21 +977,22 @@ function FilterFewOptionsSpreadView<K>(props: FilterFewOptionsViewProps<K>) {
 function FilterFewOptionsCompactView<K>(props: FilterFewOptionsViewProps<K>) {
   const realOptions: FilterOption<K>[] = [];
   for (const option of props.action.options) {
-    if (option.gatedOn) {
-      const workspace = props.topLevelInfo.workspace;
-      if (!isWorkspaceFeatureAvailable(workspace, option.gatedOn)) {
-        continue;
-      }
+    if (isGatedOff(option, props.topLevelInfo.workspace)) {
+      continue;
     }
     realOptions.push(option);
   }
 
-  const [selectedIndex, setSelectedIndex] = useState(
-    Math.max(
-      0,
-      realOptions.findIndex((opt) => opt.value === props.action.defaultOption),
-    ),
+  // Whoever put this select here is the one keeping track of which option is
+  // on - so a choice made elsewhere, like the URL, shows up here too.
+  const selectedIndex = Math.max(
+    0,
+    realOptions.findIndex((opt) => opt.value === props.action.defaultOption),
   );
+  const selectId = `section-action-filter-few-compact-${props.action.title}`;
+  // In a bar the title is not a floating label, which would not fit: the
+  // control is as tall as a button and the title is its name and its tooltip.
+  const dense = useBarSize() !== undefined;
 
   if (realOptions.length === 0) {
     return <></>;
@@ -952,22 +1003,41 @@ function FilterFewOptionsCompactView<K>(props: FilterFewOptionsViewProps<K>) {
   }
 
   return (
-    <FormControl size="small">
-      <InputLabel id="section-action-filter-few-multiple-compact-label">
-        {props.action.title}
-      </InputLabel>
+    <FormControl
+      size="small"
+      title={
+        dense
+          ? `${props.action.title}: ${realOptions[selectedIndex].text}`
+          : undefined
+      }
+    >
+      {!dense && (
+        <InputLabel id={`${selectId}-label`}>{props.action.title}</InputLabel>
+      )}
       <Select
-        labelId="section-action-filter-few-multiple-compact-label"
-        id="section-action-filter-few-multiple-compact"
-        label={props.action.title}
+        labelId={dense ? undefined : `${selectId}-label`}
+        id={selectId}
+        label={dense ? undefined : props.action.title}
+        SelectDisplayProps={
+          dense ? { "aria-label": props.action.title } : undefined
+        }
+        sx={dense ? BAR_INPUT_SX : undefined}
         readOnly={!props.inputsEnabled}
+        disabled={!props.inputsEnabled}
         value={selectedIndex}
         onChange={(e) => {
-          setSelectedIndex(e.target.value as number);
           props.action.onSelect(realOptions[e.target.value as number].value);
         }}
         renderValue={() => (
-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
+          <Box
+            sx={{
+              display: "flex",
+              flexWrap: dense ? "nowrap" : "wrap",
+              alignItems: "center",
+              gap: 0.5,
+              whiteSpace: "nowrap",
+            }}
+          >
             {realOptions[selectedIndex].icon} {realOptions[selectedIndex].text}
           </Box>
         )}
@@ -989,33 +1059,49 @@ function FilterFewOptionsCompactView<K>(props: FilterFewOptionsViewProps<K>) {
 interface FilterManyOptionsViewProps<K> {
   topLevelInfo: TopLevelInfo;
   inputsEnabled: boolean;
-  isInDialog: boolean;
   orientation: "horizontal" | "vertical";
   action: FilterManyOptionsDesc<K>;
 }
 
 function FilterManyOptionsView<K>(props: FilterManyOptionsViewProps<K>) {
+  const dense = useBarSize() !== undefined;
   const icon = <CheckBoxOutlineBlankIcon fontSize="small" />;
   const checkedIcon = <CheckBoxIcon fontSize="small" />;
 
-  const [selected, setSelected] = useState<FilterOption<K>[]>([]);
-
-  const realOptions: FilterOption<K>[] = [];
-  for (const option of props.action.options) {
-    if (option.gatedOn) {
-      const workspace = props.topLevelInfo.workspace;
-      if (!isWorkspaceFeatureAvailable(workspace, option.gatedOn)) {
-        continue;
-      }
+  const visibleOptions: FilterManyOption<K>[] = [];
+  for (const [index, option] of props.action.options.entries()) {
+    if (isFilterOptionSeparator(option)) {
+      visibleOptions.push({ ...option, key: `separator-${index}` });
+      continue;
     }
-    realOptions.push(option);
+    if (isGatedOff(option, props.topLevelInfo.workspace)) {
+      continue;
+    }
+    visibleOptions.push(option);
   }
 
-  if (realOptions.length === 0) {
+  const realOptions = collapseFilterManyOptions(visibleOptions);
+  // Whoever put this filter here keeps track of what's selected - usually in
+  // the URL - so that a choice made elsewhere shows up here too.
+  const selected: FilterOption<K>[] = [];
+  for (const value of props.action.selected) {
+    const option = realOptions.find(
+      (o): o is FilterOption<K> =>
+        !isFilterOptionSeparator(o) && o.value === value,
+    );
+    if (option !== undefined) {
+      selected.push(option);
+    }
+  }
+  const selectableCount = realOptions.filter(
+    (option) => !isFilterOptionSeparator(option),
+  ).length;
+
+  if (selectableCount === 0) {
     return <></>;
   }
 
-  if (props.action.hideIfOneOption && realOptions.length === 1) {
+  if (props.action.hideIfOneOption && selectableCount === 1) {
     return <></>;
   }
 
@@ -1025,42 +1111,254 @@ function FilterManyOptionsView<K>(props: FilterManyOptionsViewProps<K>) {
       disableCloseOnSelect
       size="small"
       options={realOptions}
-      limitTags={2}
-      getOptionLabel={(option) => option.text}
+      limitTags={1}
+      getLimitTagsText={(more) => `+${more}`}
+      getOptionLabel={(option) =>
+        isFilterOptionSeparator(option) ? "" : option.text
+      }
+      getOptionKey={(option) =>
+        isFilterOptionSeparator(option)
+          ? (option.key ?? "separator")
+          : String(option.value)
+      }
       value={selected}
-      onChange={(_, selected) => {
-        setSelected(selected);
-        props.action.onSelect(selected.map((option) => option.value));
+      onChange={(_, nextSelected) => {
+        const realSelected = nextSelected.filter(
+          (option): option is FilterOption<K> =>
+            !isFilterOptionSeparator(option),
+        );
+        props.action.onSelect(realSelected.map((option) => option.value));
       }}
-      isOptionEqualToValue={(option, value) => option.value === value.value}
-      getOptionDisabled={(option: FilterOption<K>) => option.disabled || false}
-      renderOption={(props, option, { selected }) => (
-        <li {...props}>
-          <Checkbox
-            icon={icon}
-            checkedIcon={checkedIcon}
-            style={{ marginRight: 8 }}
-            checked={selected}
-            disabled={option.disabled || false}
-          />
-          {option.text}
-        </li>
-      )}
-      sx={[autocompleteSingleLineSx, { minWidth: "180px" }]}
+      isOptionEqualToValue={(option, value) =>
+        !isFilterOptionSeparator(option) &&
+        !isFilterOptionSeparator(value) &&
+        option.value === value.value
+      }
+      getOptionDisabled={(option) =>
+        isFilterOptionSeparator(option) || option.disabled || false
+      }
+      renderValue={(tagValue, getItemProps) => {
+        if (tagValue.length === 0) {
+          return null;
+        }
+
+        const extra = tagValue.length - 1;
+        const { key, ...firstTagProps } = getItemProps({ index: 0 });
+
+        return (
+          <Box
+            key={key}
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 0.5,
+              minWidth: 0,
+              maxWidth: "100%",
+            }}
+          >
+            <Chip
+              size="small"
+              label={
+                isFilterOptionSeparator(tagValue[0]) ? "" : tagValue[0].text
+              }
+              {...firstTagProps}
+            />
+            {extra > 0 && (
+              <Box
+                component="span"
+                sx={{
+                  typography: "caption",
+                  color: "text.secondary",
+                  whiteSpace: "nowrap",
+                  flexShrink: 0,
+                }}
+              >
+                +{extra}
+              </Box>
+            )}
+          </Box>
+        );
+      }}
+      renderOption={(optionProps, option, { selected }) => {
+        if (isFilterOptionSeparator(option)) {
+          return (
+            <Divider
+              key={optionProps.key}
+              component="li"
+              role="separator"
+              sx={{ pointerEvents: "none", my: 0.5 }}
+            />
+          );
+        }
+
+        return (
+          <li {...optionProps}>
+            <Checkbox
+              icon={icon}
+              checkedIcon={checkedIcon}
+              style={{ marginRight: 8 }}
+              checked={selected}
+              disabled={option.disabled || false}
+            />
+            {option.text}
+          </li>
+        );
+      }}
+      sx={[
+        autocompleteSingleLineSx,
+        dense ? BAR_INPUT_SX : {},
+        {
+          width: dense ? "6.75rem" : "9rem",
+          minWidth: dense ? "6.75rem" : "9rem",
+          maxWidth: dense ? "6.75rem" : "9rem",
+          "& .MuiAutocomplete-tag": {
+            maxWidth: "4.25rem",
+          },
+          "& .MuiAutocomplete-input": {
+            minWidth: "1.25rem",
+          },
+        },
+      ]}
       renderInput={(params) => (
         <TextField
           {...params}
           multiline={false}
-          label={props.action.title}
+          label={dense ? undefined : props.action.title}
           placeholder={props.action.title}
+          title={dense ? props.action.title : undefined}
+          // The autocomplete's own props for the input are in `params`, and
+          // without them it has no input to work: they are added to, never
+          // dropped.
+          slotProps={
+            dense
+              ? {
+                  ...params.slotProps,
+                  htmlInput: {
+                    ...params.slotProps.htmlInput,
+                    "aria-label": props.action.title,
+                  },
+                }
+              : params.slotProps
+          }
         />
       )}
     />
   );
 }
 
-function getRealText(text: string, isInDialog: boolean, isBigScreen: boolean) {
-  if (isBigScreen || isInDialog) {
+// A select or an autocomplete in a bar is as tall as a small button, to the
+// pixel: the theme's own height for an input is not for a bar.
+const BAR_INPUT_SX = {
+  // `&&` beats the theme's rule for the height of an input.
+  "&&": {
+    height: strataSize.controlSmall,
+    minHeight: strataSize.controlSmall,
+  },
+  fontSize: strataType.path.size,
+  "& .MuiOutlinedInput-root": {
+    height: strataSize.controlSmall,
+    minHeight: strataSize.controlSmall,
+    paddingBlock: 0,
+  },
+  "& .MuiSelect-select.MuiSelect-select": {
+    paddingBlock: 0,
+    paddingLeft: "8px",
+    paddingRight: "22px",
+    display: "flex",
+  },
+  // The arrow of a select and of an autocomplete are as small as the text.
+  "& .MuiSelect-icon": { fontSize: 18, right: 2 },
+  "& .MuiAutocomplete-endAdornment": { right: 2 },
+  "& .MuiAutocomplete-popupIndicator, & .MuiAutocomplete-clearIndicator": {
+    width: 20,
+    height: 20,
+    minHeight: 0,
+    padding: 0,
+    "& .MuiSvgIcon-root": { fontSize: 16 },
+  },
+} as const;
+
+function isFilterOptionSeparator<K>(
+  option: FilterManyOption<K>,
+): option is FilterOptionSeparatorDesc {
+  return "separator" in option && option.separator === true;
+}
+
+function collapseFilterManyOptions<K>(
+  options: Array<FilterManyOption<K>>,
+): Array<FilterManyOption<K>> {
+  return collapseSeparators(options, isFilterOptionSeparator);
+}
+
+/** Drops the separators that would show first, last, or two in a row. */
+function collapseSeparators<T>(
+  items: Array<T>,
+  isSeparator: (item: T) => boolean,
+): Array<T> {
+  const collapsed: Array<T> = [];
+  for (const item of items) {
+    if (
+      isSeparator(item) &&
+      (collapsed.length === 0 || isSeparator(collapsed[collapsed.length - 1]))
+    ) {
+      continue;
+    }
+    collapsed.push(item);
+  }
+  if (collapsed.length > 0 && isSeparator(collapsed[collapsed.length - 1])) {
+    collapsed.pop();
+  }
+  return collapsed;
+}
+
+/** Whether a control is for a feature the workspace has turned off. */
+function isGatedOff(
+  item: { gatedOn?: WorkspaceFeature },
+  workspace: TopLevelInfo["workspace"],
+): boolean {
+  return (
+    item.gatedOn !== undefined &&
+    !isWorkspaceFeatureAvailable(workspace, item.gatedOn)
+  );
+}
+
+function visibleNavItems(
+  navs: Array<NavItemDesc>,
+  workspace: TopLevelInfo["workspace"],
+): Array<NavItemDesc> {
+  const visible: Array<NavItemDesc> = [];
+  for (const nav of navs) {
+    if (nav.kind === "nav-separator") {
+      visible.push(nav);
+      continue;
+    }
+    if (isGatedOff(nav, workspace)) {
+      continue;
+    }
+    visible.push(nav);
+  }
+
+  return collapseSeparators(visible, (nav) => nav.kind === "nav-separator");
+}
+
+/** Controls in a bar are small; those in a dialog opened from it are not. */
+function useBarSize(): "small" | undefined {
+  const bar = useStrataBar();
+  return bar !== null ? "small" : undefined;
+}
+
+/**
+ * Whether the text of a button is shown whole. A small screen shortens it, but
+ * a bar does not: it folds its controls when they do not fit.
+ */
+function useShowsWholeText(): boolean {
+  const isBigScreen = useBigScreen();
+  const bar = useStrataBar();
+  return isBigScreen || bar !== null;
+}
+
+function getRealText(text: string, isBigScreen: boolean) {
+  if (isBigScreen) {
     return text;
   }
 

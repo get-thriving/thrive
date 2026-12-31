@@ -1,11 +1,9 @@
-import type { LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import {
-  GLOBAL_PROPERTIES,
-  SERVICE_PROPERTIES,
-} from "@jupiter/core/config-server";
+import type { LoaderFunctionArgs } from "react-router";
+import { GLOBAL_PROPERTIES } from "@jupiter/core/config-server";
 import { inferPlatformAndDistribution } from "@jupiter/core/frontdoor.server";
 import { getPublicName } from "#/core/utils";
+
+import { SERVICE_PROPERTIES } from "~/logic/config.server";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const name = getPublicName(GLOBAL_PROPERTIES);
@@ -20,7 +18,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   startUrl.searchParams.set("clientVersion", GLOBAL_PROPERTIES.version);
   startUrl.searchParams.set("appPlatform", platform);
 
-  return json({
+  return Response.json({
     name: name,
     short_name: name,
     start_url: `${startUrl.pathname}${startUrl.search}`,

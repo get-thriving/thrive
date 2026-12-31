@@ -1,5 +1,4 @@
 import {
-  ApiError,
   RecurringTaskPeriod,
   SyncTarget,
   WorkspaceFeature,
@@ -21,11 +20,12 @@ import {
   TextField,
   styled,
 } from "@mui/material";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
-import { useActionData, useNavigation } from "@remix-run/react";
-import { StatusCodes } from "http-status-codes";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
+import { useActionData, useNavigation } from "react-router";
 import { DateTime } from "luxon";
 import { Fragment, useContext, useState } from "react";
 import { z } from "zod";
@@ -44,10 +44,7 @@ import { StandardDivider } from "@jupiter/core/infra/component/standard-divider"
 import { SyncTargetSelect } from "@jupiter/core/common/component/sync-target-select";
 import { SyncTargetTag } from "@jupiter/core/common/component/sync-target-tag";
 import { TimeDiffTag } from "@jupiter/core/common/component/time-diff-tag";
-import {
-  noErrorNoData,
-  validationErrorToUIErrorInfo,
-} from "@jupiter/core/infra/action-result";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import {
@@ -56,17 +53,17 @@ import {
 } from "@jupiter/core/infra/component/section-actions";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { PeriodSelect } from "@jupiter/core/common/component/period-select";
-import { AspectMultiSelect } from "@jupiter/core/life_plan/sub/aspects/component/multi-select";
-import { autocompleteSingleLineSx } from "@jupiter/core/common/component/autocomplete-sx";
+import { AspectMultiSelect } from "@jupiter/core/apps/life_plan/sub/aspects/component/multi-select";
+import { autocompleteSingleLineSx } from "@jupiter/core/common/component/autocomplete";
 import {
   fixSelectOutputEntityId,
   fixSelectOutputToEnum,
   selectZod,
 } from "@jupiter/core/common/select-form";
-
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { handleActionApiError } from "@jupiter/core/infra/errors.server";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
 interface HabitOptions {
   refId: string;
@@ -102,6 +99,7 @@ const GenFormSchema = z.object({
 
 export const handle = {
   displayType: DisplayType.TOOL,
+  label: "Generate tasks",
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -149,16 +147,9 @@ export async function action({ request }: ActionFunctionArgs) {
       ),
     });
 
-    return json(noErrorNoData());
+    return noErrorNoData();
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
-    ) {
-      return json(validationErrorToUIErrorInfo(error.body));
-    }
-
-    throw error;
+    return handleActionApiError(error);
   }
 }
 
@@ -224,10 +215,11 @@ export default function Gen() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="today" shrink>
+          <InputLabel htmlFor="today-input" id="today" shrink>
             Generation Date
           </InputLabel>
           <OutlinedInput
+            id="today-input"
             type="date"
             notched
             label="Generation Date"
@@ -246,7 +238,7 @@ export default function Gen() {
           </AccordionSummary>
 
           <AccordionDetails>
-            <Stack spacing={2} useFlexGap>
+            <Stack spacing={1.25} useFlexGap>
               <FormControl fullWidth>
                 <FormControlLabel
                   control={
@@ -328,11 +320,7 @@ export default function Gen() {
                     onChange={(e, vol) => setSelectedHabits(vol)}
                     isOptionEqualToValue={(o, v) => o.refId === v.refId}
                     renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        name="filter_habit_ref_ids"
-                        label="Generate Only For Habits"
-                      />
+                      <TextField {...params} label="Generate Only For Habits" />
                     )}
                   />
                   <input
@@ -363,11 +351,7 @@ export default function Gen() {
                     onChange={(e, vol) => setSelectedChores(vol)}
                     isOptionEqualToValue={(o, v) => o.refId === v.refId}
                     renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        name="filter_chore_ref_ids"
-                        label="Generate Only For Chores"
-                      />
+                      <TextField {...params} label="Generate Only For Chores" />
                     )}
                   />
                   <input
@@ -400,7 +384,6 @@ export default function Gen() {
                     renderInput={(params) => (
                       <TextField
                         {...params}
-                        name="filter_metric_ref_ids"
                         label="Generate Only For Metrics"
                       />
                     )}
@@ -435,7 +418,6 @@ export default function Gen() {
                     renderInput={(params) => (
                       <TextField
                         {...params}
-                        name="filter_person_ref_ids"
                         label="Generate Only For Persons"
                       />
                     )}
@@ -495,62 +477,34 @@ export default function Gen() {
                   entry.period.map((p) => <PeriodTag key={p} period={p} />)}
                 {!entry.period && <SlimChip label={"All"} />}
               </GenTargetsSection>
-              <GenTargetsSection>
-                Filter aspects ref ids:{" "}
-                {entry.filter_aspect_ref_ids &&
-                  entry.filter_aspect_ref_ids.map((refId) => (
-                    <Fragment key={refId}>{refId}</Fragment>
-                  ))}
-                {!entry.filter_aspect_ref_ids && <SlimChip label={"All"} />}
-              </GenTargetsSection>
-              <GenTargetsSection>
-                Filter habits ref ids:{" "}
-                {entry.filter_habit_ref_ids &&
-                  entry.filter_habit_ref_ids.map((refId) => (
-                    <Fragment key={refId}>{refId}</Fragment>
-                  ))}
-                {!entry.filter_habit_ref_ids && <SlimChip label={"All"} />}
-              </GenTargetsSection>
-              <GenTargetsSection>
-                Filter chores ref ids:{" "}
-                {entry.filter_chore_ref_ids &&
-                  entry.filter_chore_ref_ids.map((refId) => (
-                    <Fragment key={refId}>{refId}</Fragment>
-                  ))}
-                {!entry.filter_chore_ref_ids && <SlimChip label={"All"} />}
-              </GenTargetsSection>
-              <GenTargetsSection>
-                Filter metrics ref ids:{" "}
-                {entry.filter_metric_ref_ids &&
-                  entry.filter_metric_ref_ids.map((refId) => (
-                    <Fragment key={refId}>{refId}</Fragment>
-                  ))}
-                {!entry.filter_metric_ref_ids && <SlimChip label={"All"} />}
-              </GenTargetsSection>
-              <GenTargetsSection>
-                Filter persons ref ids:{" "}
-                {entry.filter_person_ref_ids &&
-                  entry.filter_person_ref_ids.map((refId) => (
-                    <Fragment key={refId}>{refId}</Fragment>
-                  ))}
-                {!entry.filter_person_ref_ids && <SlimChip label={"All"} />}
-              </GenTargetsSection>
-              <GenTargetsSection>
-                Filter Slack task ref ids:{" "}
-                {entry.filter_slack_task_ref_ids &&
-                  entry.filter_slack_task_ref_ids.map((refId) => (
-                    <Fragment key={refId}>{refId}</Fragment>
-                  ))}
-                {!entry.filter_slack_task_ref_ids && <SlimChip label={"All"} />}
-              </GenTargetsSection>
-              <GenTargetsSection>
-                Filter email task ref ids:{" "}
-                {entry.filter_email_task_ref_ids &&
-                  entry.filter_email_task_ref_ids.map((refId) => (
-                    <Fragment key={refId}>{refId}</Fragment>
-                  ))}
-                {!entry.filter_email_task_ref_ids && <SlimChip label={"All"} />}
-              </GenTargetsSection>
+              <FilterSection
+                label="aspects"
+                refIds={entry.filter_aspect_ref_ids}
+              />
+              <FilterSection
+                label="habits"
+                refIds={entry.filter_habit_ref_ids}
+              />
+              <FilterSection
+                label="chores"
+                refIds={entry.filter_chore_ref_ids}
+              />
+              <FilterSection
+                label="metrics"
+                refIds={entry.filter_metric_ref_ids}
+              />
+              <FilterSection
+                label="persons"
+                refIds={entry.filter_person_ref_ids}
+              />
+              <FilterSection
+                label="Slack task"
+                refIds={entry.filter_slack_task_ref_ids}
+              />
+              <FilterSection
+                label="email task"
+                refIds={entry.filter_email_task_ref_ids}
+              />
 
               {entry.entity_created_records.length > 0 && (
                 <>
@@ -608,6 +562,23 @@ export default function Gen() {
 export const ErrorBoundary = makeToolErrorBoundary(
   () => `There was an error generating tasks! Please try again!`,
 );
+
+// The entities a run was limited to, by their ids, or all of them.
+function FilterSection(props: {
+  label: string;
+  refIds: Array<string> | null | undefined;
+}) {
+  return (
+    <GenTargetsSection>
+      Filter {props.label} ref ids:{" "}
+      {props.refIds ? (
+        props.refIds.map((refId) => <Fragment key={refId}>{refId}</Fragment>)
+      ) : (
+        <SlimChip label={"All"} />
+      )}
+    </GenTargetsSection>
+  );
+}
 
 const AccordionHeader = styled(Box)(({ theme }) => ({
   display: "flex",

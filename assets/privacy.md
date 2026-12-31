@@ -58,7 +58,7 @@ To exercise these rights, please contact us at the email below.
 
 If you have any questions or concerns about this Privacy Policy, please contact us at:
 
-horia@get-thriving.com
+mike@get-thriving.com
 
 ---
 

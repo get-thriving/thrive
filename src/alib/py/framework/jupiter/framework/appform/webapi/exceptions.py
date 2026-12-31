@@ -1,5 +1,6 @@
 """Standard exceptions for the web API."""
 
+import logging
 from json import JSONDecodeError
 
 from jupiter.framework.appform.webapi.exception import (
@@ -25,6 +26,8 @@ from jupiter.framework.storage.repository import (
 )
 from jupiter.framework.use_case import UnavailableForContextError
 from starlette import status
+
+LOGGER = logging.getLogger(__name__)
 
 
 class UnavailableGloballyHandler(
@@ -94,6 +97,15 @@ class EntityNotFoundHandler(
         """Get the status code for the exception."""
         return status.HTTP_404_NOT_FOUND
 
+    def on_exception(self, exc: EntityNotFoundError) -> None:
+        """Log where the not found came from, as the 404 alone does not say."""
+        LOGGER.warning(
+            "Entity not found (%s): %s",
+            type(exc).__name__,
+            exc,
+            exc_info=(type(exc), exc, exc.__traceback__),
+        )
+
     def get_detail(self, exception: EntityNotFoundError) -> WebApiError:
         """Get the detail for the exception."""
         return WebApiError.simple("Entity does not exist", str(exception))
@@ -158,7 +170,7 @@ class RealmDecodingHandler(
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: RealmDecodingError) -> WebApiError:
         """Get the detail for the exception."""
@@ -178,7 +190,7 @@ class InputValidationHandler(
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: InputValidationError) -> WebApiError:
         """Handle input validation errors."""
@@ -200,7 +212,7 @@ class MultiInputValidationHandler(
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: MultiInputValidationError) -> WebApiError:
         """Handle input validation errors."""
@@ -225,7 +237,7 @@ class JSONDecodeHandler(
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: JSONDecodeError) -> WebApiError:
         """Get the detail for the exception."""

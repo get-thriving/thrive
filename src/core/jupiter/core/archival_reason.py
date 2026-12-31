@@ -10,3 +10,4 @@ class JupiterArchivalReason(EnumValue):
     USER = "user"
     GC = "gc"
     SYNC = "sync"
+    ADMIN = "admin"

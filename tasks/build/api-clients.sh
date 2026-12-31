@@ -16,18 +16,19 @@ webapi_postgres_port=$(get_free_port)
 api_port=$(get_free_port)
 mcp_port=$(get_free_port)
 webui_port=$(get_free_port)
+published_port=$(get_free_port)
 docs_port=$(get_free_port)
 api_url=http://0.0.0.0:${api_port}
 
 log info "Starting Jupiter for API client build with api port $api_port"
 
-run_jupiter_webapp dev apigen "$webapi_port" "$webapi_postgres_port" "$api_port" "$webui_port" "$docs_port" "$mcp_port" wait:api no-monit ci local latest pm2 "" sqlite local sql noop
+run_jupiter_webapp dev apigen "$webapi_port" "$webapi_postgres_port" "$api_port" "$webui_port" "$published_port" "$docs_port" "$mcp_port" wait:api no-monit ci local latest pm2 "" sqlite local sql noop
 
 log info "Extracting OpenAPI spec from API service"
 
 mkdir -p .build-cache/apigen
 rm -f .build-cache/apigen/api-openapi.json
-http --timeout 2 get "$api_url/openapi.json" > .build-cache/apigen/api-openapi.json
+http --ignore-stdin --timeout 2 get "$api_url/openapi.json" > .build-cache/apigen/api-openapi.json
 
 log info "Stopping Jupiter for API client build"
 

@@ -1,8 +1,11 @@
 import {
+  type Access,
   ADate,
   type User,
+  UserAuthMethod,
   UserCategory,
   type UserFeatureFlagsControls,
+  UserRole,
   type UserScoreOverview,
   type Workspace,
   type WorkspaceFeatureFlagsControls,
@@ -14,7 +17,10 @@ export interface TopLevelInfo {
   userFeatureFlagControls: UserFeatureFlagsControls;
   workspaceFeatureFlagControls: WorkspaceFeatureFlagsControls;
   user: User;
+  userLinkedAuthMethods: Array<UserAuthMethod>;
   userScoreOverview?: UserScoreOverview | null;
+  // Where the user, or their instance, stands with its license.
+  access?: Access | null;
   workspace: Workspace;
 }
 
@@ -34,12 +40,16 @@ export const EMPTY_CONTEXT = {
     last_modified_time: "0",
     archived_time: "0",
     category: UserCategory.STANDARD,
+    role: UserRole.STANDARD,
     email_address: "foo",
     name: "food",
-    avatar: "this-is-not-a-data-url",
+    avatar_image_ref_id: null,
     timezone: "UTC",
     feature_flags: {},
+    auth_sign_up_method: UserAuthMethod.LOCAL,
+    verified: false,
   },
+  userLinkedAuthMethods: [UserAuthMethod.LOCAL],
   userScoreOverview: undefined,
   workspace: {
     ref_id: "bad",

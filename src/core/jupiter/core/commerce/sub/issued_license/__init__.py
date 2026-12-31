@@ -1,0 +1,1 @@
+"""The licenses commerce signed."""

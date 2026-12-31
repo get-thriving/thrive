@@ -1,7 +1,12 @@
 """Helpers for console rendering."""
 
-from jupiter.core.app import AppComponent
-from jupiter.core.big_plans.status import BigPlanStatus
+from typing import assert_never
+
+import inflection
+from jupiter.core.apps.big_plans.status import BigPlanStatus
+from jupiter.core.apps.life_plan.sub.aspects.name import AspectName
+from jupiter.core.apps.metrics.unit import MetricUnit
+from jupiter.core.apps.prm.sub.person.sub.occasion.kind import OccasionKind
 from jupiter.core.common.birthday import Birthday
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
@@ -10,20 +15,22 @@ from jupiter.core.common.recurring_task_due_at_day import RecurringTaskDueAtDay
 from jupiter.core.common.recurring_task_due_at_month import (
     RecurringTaskDueAtMonth,
 )
+from jupiter.core.common.recurring_task_gen_params import RecurringTaskGenParams
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.recurring_task_skip_rule import RecurringTaskSkipRule
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.inbox_tasks.status import InboxTaskStatus
 from jupiter.core.common.time_in_day import TimeInDay
 from jupiter.core.common.timezone import Timezone
+from jupiter.core.gamification.record_streak_result import RecordStreakResult
 from jupiter.core.gamification.user_score_overview import (
     UserScore,
     UserScoreOverview,
 )
-from jupiter.core.life_plan.sub.aspects.name import AspectName
-from jupiter.core.metrics.unit import MetricUnit
+from jupiter.core.gamification.user_streak import UserStreak
+from jupiter.core.gamification.user_streak_overview import UserStreakOverview
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.prm.sub.person.sub.occasion.kind import OccasionKind
+from jupiter.core.push_integrations.extra_info import PushGenerationExtraInfo
 from jupiter.core.push_integrations.sub.email.user_name import (
     EmailUserName,
 )
@@ -34,13 +41,6 @@ from jupiter.core.push_integrations.sub.slack.user_name import (
     SlackUserName,
 )
 from jupiter.core.sync_target import SyncTarget
-from jupiter.core.time_plans.source import TimePlanSource
-from jupiter.core.time_plans.sub.activity.feasability import (
-    TimePlanActivityFeasability,
-)
-from jupiter.core.time_plans.sub.activity.kind import (
-    TimePlanActivityKind,
-)
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_name import EntityName
@@ -76,7 +76,7 @@ def inbox_task_status_to_rich_text(
     elif status == InboxTaskStatus.DONE:
         return Text("✅")
     else:
-        raise Exception("Serious error - unhandled enum case")
+        assert_never(status)
 
 
 def big_plan_status_to_rich_text(status: BigPlanStatus, archived: bool) -> Text:
@@ -98,7 +98,7 @@ def big_plan_status_to_rich_text(status: BigPlanStatus, archived: bool) -> Text:
     elif status == BigPlanStatus.DONE:
         return Text("✅")
     else:
-        raise Exception("Serious error - unhandled enum case")
+        assert_never(status)
 
 
 def actionable_date_to_rich_text(actionable_date: ADate) -> Text:
@@ -157,11 +157,6 @@ def sync_target_to_rich_text(sync_target: SyncTarget) -> Text:
     return Text(sync_target.value, style="yellow italic")
 
 
-def event_source_to_rich_text(source: AppComponent) -> Text:
-    """Transform an event source into text."""
-    return Text(source.value, style="red italic underline")
-
-
 def entity_name_to_rich_text(name: EntityName) -> Text:
     """Transform an entity name into text."""
     return Text(str(name), style="green bold underline")
@@ -193,8 +188,8 @@ def metric_unit_to_rich_text(metric_unit: MetricUnit) -> Text:
 
 
 def source_to_rich_text(source: str) -> Text:
-    """Transform a source value into text."""
-    return Text(str(source).capitalize(), style="underline italic blue")
+    """The kind of entity a task came from, in words: `BigPlan` is "Big Plan"."""
+    return Text(str(inflection.titleize(source)), style="underline italic blue")
 
 
 def difficulty_to_rich_text(difficulty: Difficulty) -> Text:
@@ -317,6 +312,37 @@ def user_score_to_rich(user_score: UserScore) -> Text:
     return text
 
 
+def new_streak_days_to_rich_text(result: RecordStreakResult) -> Text | None:
+    """What a task just done added to the streaks, if it did."""
+    overview = result.streak_overview
+    days = []
+    if result.has_new_any_task_day:
+        days.append(f"day {_streak_days(overview.any_task)} of your streak")
+    if result.has_new_any_habit_day and overview.any_habit is not None:
+        days.append(f"day {_streak_days(overview.any_habit)} with a habit")
+    return Text(f"🔥 It's {' and '.join(days)}!") if days else None
+
+
+def user_streak_overview_to_rich(overview: UserStreakOverview) -> Tree:
+    """Streaks rendering."""
+    streaks_tree = Tree("🔥 Streaks:")
+    streaks_tree.add(f"Any task: {_streak_to_str(overview.any_task)}")
+    if overview.any_habit is not None:
+        streaks_tree.add(f"Any habit: {_streak_to_str(overview.any_habit)}")
+    if overview.vacation_until is not None:
+        streaks_tree.add(f"Paused until {overview.vacation_until}")
+    return streaks_tree
+
+
+def _streak_to_str(streak: UserStreak) -> str:
+    best = streak.best_run.days if streak.best_run else 0
+    return f"current {_streak_days(streak)}, best {best}"
+
+
+def _streak_days(streak: UserStreak) -> int:
+    return streak.current_run.days if streak.current_run else 0
+
+
 def user_score_overview_to_rich(score_overview: UserScoreOverview) -> Tree:
     """Gamification rendering."""
     gamification_tree = Tree("🎮 Gamification:")
@@ -344,21 +370,21 @@ def user_score_overview_to_rich(score_overview: UserScoreOverview) -> Tree:
     )
     scores_table.add_row(
         "Monthly",
-        user_score_to_rich(score_overview.daily_score),
+        user_score_to_rich(score_overview.monthly_score),
         user_score_to_rich(score_overview.best_quarterly_monthly_score),
         user_score_to_rich(score_overview.best_yearly_monthly_score),
         user_score_to_rich(score_overview.best_lifetime_monthly_score),
     )
     scores_table.add_row(
         "Quarterly",
-        user_score_to_rich(score_overview.daily_score),
+        user_score_to_rich(score_overview.quarterly_score),
         "N/A",
         user_score_to_rich(score_overview.best_yearly_quarterly_score),
         user_score_to_rich(score_overview.best_lifetime_quarterly_score),
     )
     scores_table.add_row(
         "Yearly",
-        user_score_to_rich(score_overview.daily_score),
+        user_score_to_rich(score_overview.yearly_score),
         "N/A",
         "N/A",
         user_score_to_rich(score_overview.best_lifetime_yearly_score),
@@ -391,23 +417,6 @@ def boolean_to_rich_text(value: bool, label: str) -> Text:
         return Text(f"⛔ {label}")
 
 
-def time_plan_source_to_rich_text(value: TimePlanSource) -> Text:
-    """Transform a time plan source to rich text."""
-    return Text(str(value.value).capitalize(), style="gray")
-
-
-def time_plan_activity_kind_to_rich_text(kind: TimePlanActivityKind) -> Text:
-    """Transform a time plan kind to rich text."""
-    return Text(str(kind.value).capitalize(), style="blue")
-
-
-def time_plan_activity_feasability_to_rich_text(
-    feasability: TimePlanActivityFeasability,
-) -> Text:
-    """Transform a time plan feasaibility to rich text."""
-    return Text(str(feasability.value).capitalize(), style="red")
-
-
 def time_in_day_to_rich_text(time_in_day: TimeInDay) -> Text:
     """Transform a time in day to rich text."""
     return Text(str(time_in_day), style="green")
@@ -416,3 +425,40 @@ def time_in_day_to_rich_text(time_in_day: TimeInDay) -> Text:
 def occasion_kind_to_rich_text(kind: OccasionKind) -> Text:
     """Transform an occasion kind to rich text."""
     return Text(str(kind.value).capitalize(), style="green")
+
+
+def gen_params_to_rich_text(gen_params: RecurringTaskGenParams) -> Text:
+    """How often a recurring task is made, of what kind, and on which days."""
+    text = Text("")
+    text.append(period_to_rich_text(gen_params.period))
+    text.append(" ").append(eisen_to_rich_text(gen_params.eisen))
+    text.append(" ").append(difficulty_to_rich_text(gen_params.difficulty))
+    if gen_params.skip_rule:
+        text.append(" ").append(skip_rule_to_rich_text(gen_params.skip_rule))
+    if gen_params.actionable_from_day:
+        text.append(" ").append(
+            actionable_from_day_to_rich_text(gen_params.actionable_from_day)
+        )
+    if gen_params.actionable_from_month:
+        text.append(" ").append(
+            actionable_from_month_to_rich_text(gen_params.actionable_from_month)
+        )
+    if gen_params.due_at_day:
+        text.append(" ").append(due_at_day_to_rich_text(gen_params.due_at_day))
+    if gen_params.due_at_month:
+        text.append(" ").append(due_at_month_to_rich_text(gen_params.due_at_month))
+    return text
+
+
+def generation_extra_info_to_rich_text(info: PushGenerationExtraInfo) -> Text:
+    """What a pushed task asks of the inbox task made for it."""
+    text = Text("")
+    if info.name:
+        text.append("name=").append(entity_name_to_rich_text(info.name)).append(" ")
+    text.append(eisen_to_rich_text(info.eisen))
+    text.append(" ").append(difficulty_to_rich_text(info.difficulty))
+    if info.actionable_date:
+        text.append(" ").append(actionable_date_to_rich_text(info.actionable_date))
+    if info.due_date:
+        text.append(" ").append(due_date_to_rich_text(info.due_date))
+    return text

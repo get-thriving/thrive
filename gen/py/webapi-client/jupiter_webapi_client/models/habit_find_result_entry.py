@@ -9,14 +9,18 @@ from attrs import field as _attrs_field
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.access_status import AccessStatus
     from ..models.aspect import Aspect
     from ..models.chapter import Chapter
     from ..models.contact import Contact
     from ..models.goal import Goal
     from ..models.habit import Habit
+    from ..models.habit_stack import HabitStack
     from ..models.inbox_task import InboxTask
+    from ..models.location import Location
     from ..models.note import Note
     from ..models.tag import Tag
+    from ..models.user_light import UserLight
 
 
 T = TypeVar("T", bound="HabitFindResultEntry")
@@ -30,28 +34,38 @@ class HabitFindResultEntry:
         habit (Habit): A habit.
         tags (list[Tag]):
         contacts (list[Contact]):
+        owner (UserLight): A user's ref id, name, and email address.
+        access_status (AccessStatus): The effective access status of a principal over a resource.
+        stack (HabitStack | None | Unset):
         aspect (Aspect | None | Unset):
         chapter (Chapter | None | Unset):
         goal (Goal | None | Unset):
         inbox_tasks (list[InboxTask] | None | Unset):
+        location (Location | None | Unset):
         note (None | Note | Unset):
     """
 
     habit: Habit
     tags: list[Tag]
     contacts: list[Contact]
+    owner: UserLight
+    access_status: AccessStatus
+    stack: HabitStack | None | Unset = UNSET
     aspect: Aspect | None | Unset = UNSET
     chapter: Chapter | None | Unset = UNSET
     goal: Goal | None | Unset = UNSET
     inbox_tasks: list[InboxTask] | None | Unset = UNSET
+    location: Location | None | Unset = UNSET
     note: None | Note | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.aspect import Aspect
-        from ..models.chapter import Chapter
-        from ..models.goal import Goal
-        from ..models.note import Note
+        from ..models.aspect import Aspect  # noqa: PLC0415
+        from ..models.chapter import Chapter  # noqa: PLC0415
+        from ..models.goal import Goal  # noqa: PLC0415
+        from ..models.habit_stack import HabitStack  # noqa: PLC0415
+        from ..models.location import Location  # noqa: PLC0415
+        from ..models.note import Note  # noqa: PLC0415
 
         habit = self.habit.to_dict()
 
@@ -64,6 +78,18 @@ class HabitFindResultEntry:
         for contacts_item_data in self.contacts:
             contacts_item = contacts_item_data.to_dict()
             contacts.append(contacts_item)
+
+        owner = self.owner.to_dict()
+
+        access_status = self.access_status.to_dict()
+
+        stack: dict[str, Any] | None | Unset
+        if isinstance(self.stack, Unset):
+            stack = UNSET
+        elif isinstance(self.stack, HabitStack):
+            stack = self.stack.to_dict()
+        else:
+            stack = self.stack
 
         aspect: dict[str, Any] | None | Unset
         if isinstance(self.aspect, Unset):
@@ -101,6 +127,14 @@ class HabitFindResultEntry:
         else:
             inbox_tasks = self.inbox_tasks
 
+        location: dict[str, Any] | None | Unset
+        if isinstance(self.location, Unset):
+            location = UNSET
+        elif isinstance(self.location, Location):
+            location = self.location.to_dict()
+        else:
+            location = self.location
+
         note: dict[str, Any] | None | Unset
         if isinstance(self.note, Unset):
             note = UNSET
@@ -116,8 +150,12 @@ class HabitFindResultEntry:
                 "habit": habit,
                 "tags": tags,
                 "contacts": contacts,
+                "owner": owner,
+                "access_status": access_status,
             }
         )
+        if stack is not UNSET:
+            field_dict["stack"] = stack
         if aspect is not UNSET:
             field_dict["aspect"] = aspect
         if chapter is not UNSET:
@@ -126,6 +164,8 @@ class HabitFindResultEntry:
             field_dict["goal"] = goal
         if inbox_tasks is not UNSET:
             field_dict["inbox_tasks"] = inbox_tasks
+        if location is not UNSET:
+            field_dict["location"] = location
         if note is not UNSET:
             field_dict["note"] = note
 
@@ -133,14 +173,18 @@ class HabitFindResultEntry:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.aspect import Aspect
-        from ..models.chapter import Chapter
-        from ..models.contact import Contact
-        from ..models.goal import Goal
-        from ..models.habit import Habit
-        from ..models.inbox_task import InboxTask
-        from ..models.note import Note
-        from ..models.tag import Tag
+        from ..models.access_status import AccessStatus  # noqa: PLC0415
+        from ..models.aspect import Aspect  # noqa: PLC0415
+        from ..models.chapter import Chapter  # noqa: PLC0415
+        from ..models.contact import Contact  # noqa: PLC0415
+        from ..models.goal import Goal  # noqa: PLC0415
+        from ..models.habit import Habit  # noqa: PLC0415
+        from ..models.habit_stack import HabitStack  # noqa: PLC0415
+        from ..models.inbox_task import InboxTask  # noqa: PLC0415
+        from ..models.location import Location  # noqa: PLC0415
+        from ..models.note import Note  # noqa: PLC0415
+        from ..models.tag import Tag  # noqa: PLC0415
+        from ..models.user_light import UserLight  # noqa: PLC0415
 
         d = dict(src_dict)
         habit = Habit.from_dict(d.pop("habit"))
@@ -158,6 +202,27 @@ class HabitFindResultEntry:
             contacts_item = Contact.from_dict(contacts_item_data)
 
             contacts.append(contacts_item)
+
+        owner = UserLight.from_dict(d.pop("owner"))
+
+        access_status = AccessStatus.from_dict(d.pop("access_status"))
+
+        def _parse_stack(data: object) -> HabitStack | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                stack_type_0 = HabitStack.from_dict(data)
+
+                return stack_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(HabitStack | None | Unset, data)
+
+        stack = _parse_stack(d.pop("stack", UNSET))
 
         def _parse_aspect(data: object) -> Aspect | None | Unset:
             if data is None:
@@ -232,6 +297,23 @@ class HabitFindResultEntry:
 
         inbox_tasks = _parse_inbox_tasks(d.pop("inbox_tasks", UNSET))
 
+        def _parse_location(data: object) -> Location | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                location_type_0 = Location.from_dict(data)
+
+                return location_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(Location | None | Unset, data)
+
+        location = _parse_location(d.pop("location", UNSET))
+
         def _parse_note(data: object) -> None | Note | Unset:
             if data is None:
                 return data
@@ -253,10 +335,14 @@ class HabitFindResultEntry:
             habit=habit,
             tags=tags,
             contacts=contacts,
+            owner=owner,
+            access_status=access_status,
+            stack=stack,
             aspect=aspect,
             chapter=chapter,
             goal=goal,
             inbox_tasks=inbox_tasks,
+            location=location,
             note=note,
         )
 

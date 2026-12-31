@@ -1,20 +1,21 @@
-import { ApiError, ScheduleStreamColor } from "@jupiter/webapi-client";
+import { ScheduleStreamColor } from "@jupiter/webapi-client";
 import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
-import type { ActionFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
+import type {
+  ActionFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
 import {
+  redirect,
   useActionData,
   useNavigation,
   useSearchParams,
-} from "@remix-run/react";
-import { StatusCodes } from "http-status-codes";
+} from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
 import { parseForm } from "zodix";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
-import { LeafPanel } from "@jupiter/core/infra/component/layout/leaf-panel";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import {
   ActionSingle,
   SectionActions,
@@ -23,29 +24,34 @@ import {
   ActionsPosition,
   SectionCard,
 } from "@jupiter/core/infra/component/section-card";
-import { ScheduleStreamColorInput } from "@jupiter/core/schedule/component/color-input";
-import { validationErrorToUIErrorInfo } from "@jupiter/core/infra/action-result";
+import { ScheduleStreamColorInput } from "@jupiter/core/apps/schedule/component/color-input";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { handleActionApiError } from "@jupiter/core/infra/errors.server";
+import {
+  CREATE_AND_ANOTHER_INTENT,
+  createAnotherLocation,
+  isCreateAndAnother,
+} from "@jupiter/core/infra/create-and-another";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
 const ParamsSchema = z.object({});
 
 const CreateFormSchema = z.object({
+  intent: z.string().optional(),
   name: z.string(),
   color: z.nativeEnum(ScheduleStreamColor),
 });
 
 export const handle = {
   displayType: DisplayType.LEAF,
+  label: "New stream",
 };
 
-export async function action({ request }: ActionFunctionArgs) {
+export async function action({ request, url }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const form = await parseForm(request, CreateFormSchema);
-  const url = new URL(request.url);
 
   try {
     const response = await apiClient.schedule.scheduleStreamCreateForUser({
@@ -53,18 +59,15 @@ export async function action({ request }: ActionFunctionArgs) {
       color: form.color,
     });
 
+    if (isCreateAndAnother(form.intent)) {
+      return redirect(createAnotherLocation(url));
+    }
+
     return redirect(
       `/app/workspace/calendar/schedule/stream/${response.new_schedule_stream.ref_id}?${url.searchParams}`,
     );
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
-    ) {
-      return json(validationErrorToUIErrorInfo(error.body));
-    }
-
-    throw error;
+    return handleActionApiError(error);
   }
 }
 
@@ -80,7 +83,8 @@ export default function ScheduleStreamNew() {
   const inputsEnabled = navigation.state === "idle";
 
   return (
-    <LeafPanel
+    <EntityPanel
+      kind="leaf"
       key="schedule-stream/new"
       fakeKey="schedule-stream/new"
       inputsEnabled={inputsEnabled}
@@ -102,13 +106,25 @@ export default function ScheduleStreamNew() {
                 value: "create",
                 highlight: true,
               }),
+              ActionSingle({
+                text: "Create & Another",
+                value: CREATE_AND_ANOTHER_INTENT,
+              }),
             ]}
           />
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
-          <OutlinedInput label="name" name="name" readOnly={!inputsEnabled} />
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
+          <OutlinedInput
+            id="name-input"
+            label="Name"
+            name="name"
+            readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
+          />
           <FieldError actionResult={actionData} fieldName="/name" />
         </FormControl>
 
@@ -124,7 +140,7 @@ export default function ScheduleStreamNew() {
           <FieldError actionResult={actionData} fieldName="/color" />
         </FormControl>
       </SectionCard>
-    </LeafPanel>
+    </EntityPanel>
   );
 }
 

@@ -1,17 +1,19 @@
-import { ApiError, WidgetDimension, WidgetType } from "@jupiter/webapi-client";
+import { WidgetDimension, WidgetType } from "@jupiter/webapi-client";
 import { FormControl, InputLabel } from "@mui/material";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
 import {
+  redirect,
   useActionData,
   useLoaderData,
   useNavigation,
   useParams,
   useSearchParams,
-} from "@remix-run/react";
-import { StatusCodes } from "http-status-codes";
-import { useContext, useEffect, useState } from "react";
+} from "react-router";
+import { useContext, useState } from "react";
 import { z } from "zod";
 import { parseForm, parseParams, parseQuery } from "zodix";
 import { WidgetDimensionSelector } from "@jupiter/core/home/component/widget-dimension-selector";
@@ -19,7 +21,7 @@ import { WidgetTypeSelector } from "@jupiter/core/home/component/widget-type-sel
 import { RowAndColSelector } from "@jupiter/core/home/component/row-and-col-selector";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
-import { LeafPanel } from "@jupiter/core/infra/component/layout/leaf-panel";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import {
   ActionSingle,
   SectionActions,
@@ -28,12 +30,14 @@ import {
   ActionsPosition,
   SectionCard,
 } from "@jupiter/core/infra/component/section-card";
-import { validationErrorToUIErrorInfo } from "@jupiter/core/infra/action-result";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import {
+  handleActionApiError,
+  handleLoaderApiError,
+} from "@jupiter/core/infra/errors.server";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
 const ParamsSchema = z.object({
   id: z.string(),
@@ -53,23 +57,28 @@ const CreateFormSchema = z.object({
 
 export const handle = {
   displayType: DisplayType.LEAF,
+  label: "New widget",
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
 
-  const tab = await apiClient.home.homeTabLoad({
-    ref_id: id,
-    allow_archived: false,
-  });
+  try {
+    const tab = await apiClient.home.homeTabLoad({
+      ref_id: id,
+      allow_archived: false,
+    });
 
-  const homeConfig = await apiClient.home.homeConfigLoad({});
-  return json({
-    widgetConstraints: homeConfig.widget_constraints,
-    tab: tab.tab,
-    widgets: tab.widgets,
-  });
+    const homeConfig = await apiClient.home.homeConfigLoad({});
+    return {
+      widgetConstraints: homeConfig.widget_constraints,
+      tab: tab.tab,
+      widgets: tab.widgets,
+    };
+  } catch (error) {
+    handleLoaderApiError(error);
+  }
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -84,20 +93,16 @@ export async function action({ request, params }: ActionFunctionArgs) {
       row: form.widgetRow,
       col: form.widgetCol,
       dimension: form.dimension,
+      // A new widget starts with the defaults for its type. Whatever can be
+      // configured is done on the widget's own page, where we redirect to.
+      properties: null,
     });
 
     return redirect(
       `/app/workspace/home/settings/tabs/${params.id}/widgets/${result.new_widget.ref_id}`,
     );
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
-    ) {
-      return json(validationErrorToUIErrorInfo(error.body));
-    }
-
-    throw error;
+    return handleActionApiError(error);
   }
 }
 
@@ -112,16 +117,13 @@ export default function NewWidget() {
   const topLevelInfo = useContext(TopLevelInfoContext);
   const inputsEnabled = navigation.state === "idle";
   const [searchParams] = useSearchParams();
-  const [query, setQuery] = useState(parseQuery(searchParams, QuerySchema));
+  const query = parseQuery(searchParams, QuerySchema);
 
   const [theType, setTheType] = useState<WidgetType>(WidgetType.MOTD);
 
-  useEffect(() => {
-    setQuery(parseQuery(searchParams, QuerySchema));
-  }, [searchParams]);
-
   return (
-    <LeafPanel
+    <EntityPanel
+      kind="leaf"
       key="home-tab-widgets/new"
       fakeKey={`home/settings/tabs/${id}/widgets/new`}
       returnLocation={`/app/workspace/home/settings/tabs/${id}`}
@@ -151,6 +153,7 @@ export default function NewWidget() {
         <FormControl fullWidth>
           <InputLabel id="type">Type</InputLabel>
           <WidgetTypeSelector
+            labelId="type"
             user={topLevelInfo.user}
             workspace={topLevelInfo.workspace}
             name="type"
@@ -178,6 +181,7 @@ export default function NewWidget() {
         <FormControl fullWidth>
           <InputLabel id="dimension">Dimension</InputLabel>
           <WidgetDimensionSelector
+            labelId="dimension"
             name="dimension"
             inputsEnabled={inputsEnabled}
             defaultValue={
@@ -191,7 +195,7 @@ export default function NewWidget() {
           />
         </FormControl>
       </SectionCard>
-    </LeafPanel>
+    </EntityPanel>
   );
 }
 

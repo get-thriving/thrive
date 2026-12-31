@@ -16,12 +16,10 @@ export function selectZod<R extends string>(zodEntity: z.ZodType<R>) {
         }
         return value.split(",").map((item) => item.trim());
       })
-      .refine((value) => {
-        if (value === undefined) {
-          return undefined;
-        }
-        return z.array(zodEntity).parse(value) as unknown as R[];
-      }),
+      .refine(
+        (value) =>
+          value === undefined || z.array(zodEntity).safeParse(value).success,
+      ),
   ]);
 }
 

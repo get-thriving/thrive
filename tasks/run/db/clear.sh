@@ -26,13 +26,16 @@ pgdata="$(jupiter_postgres_pgdata_dir_abs "$instance")"
 storage_engine="${WEBAPI_STORAGE_ENGINE:-sqlite}"
 
 if [[ "$storage_engine" == "postgres" ]]; then
-    if jupiter_postgres_server_reachable "$JUPITER_POSTGRES_HOST" "$JUPITER_POSTGRES_PORT" "$JUPITER_POSTGRES_USER" "$JUPITER_POSTGRES_PASSWORD" "$JUPITER_POSTGRES_DB"; then
-        log error "Postgres still accepts connections at ${JUPITER_POSTGRES_HOST}:${JUPITER_POSTGRES_PORT}. Stop the Postgres sidecar before clearing."
+    if jupiter_postgres_server_reachable "$POSTGRES_HOST" "$POSTGRES_PORT" "$POSTGRES_USER" "$POSTGRES_PASSWORD" "$POSTGRES_DB"; then
+        log error "Postgres still accepts connections at ${POSTGRES_HOST}:${POSTGRES_PORT}. Stop the Postgres sidecar before clearing."
         exit 1
     fi
     log info "Clearing Postgres data directory for instance ${instance}: $pgdata"
     rm -rf "${pgdata:?}"
     mkdir -p "$pgdata"
+elif [[ "$storage_engine" == "remote-postgres" ]]; then
+    log error "Cannot clear a remote Postgres database via this command (WEBAPI_STORAGE_ENGINE=remote-postgres)."
+    exit 1
 else
     log info "Clearing SQLite database for instance ${instance}: $db_path"
     rm -f "$db_path" "$db_path-wal" "$db_path-shm"

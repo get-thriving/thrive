@@ -11,6 +11,9 @@ import type { RecurringTaskDueAtDay } from './RecurringTaskDueAtDay';
 import type { RecurringTaskDueAtMonth } from './RecurringTaskDueAtMonth';
 import type { RecurringTaskPeriod } from './RecurringTaskPeriod';
 import type { RecurringTaskSkipRule } from './RecurringTaskSkipRule';
+import type { Schedulability } from './Schedulability';
+import type { TimePlanActivityFeasability } from './TimePlanActivityFeasability';
+import type { TimePlanActivityKind } from './TimePlanActivityKind';
 /**
  * ChoreCreate args.
  */
@@ -20,6 +23,9 @@ export type ChoreCreateArgs = {
     aspect_ref_id?: (EntityId | null);
     chapter_ref_id?: (EntityId | null);
     goal_ref_id?: (EntityId | null);
+    time_plan_ref_id?: (EntityId | null);
+    time_plan_activity_kind?: (TimePlanActivityKind | null);
+    time_plan_activity_feasability?: (TimePlanActivityFeasability | null);
     is_key: boolean;
     eisen: Eisen;
     difficulty: Difficulty;
@@ -31,5 +37,9 @@ export type ChoreCreateArgs = {
     skip_rule?: (RecurringTaskSkipRule | null);
     start_at_date?: (ADate | null);
     end_at_date?: (ADate | null);
+    stack_ref_id?: (EntityId | null);
+    schedulability?: (Schedulability | null);
+    scheduling_event_duration_mins?: (number | null);
+    scheduling_event_count?: (number | null);
 };
 

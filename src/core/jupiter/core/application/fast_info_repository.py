@@ -1,29 +1,29 @@
 """A query-like repository for scanning information quickly about entities."""
 
 import abc
+from collections.abc import Collection
 
-from jupiter.core.big_plans.name import BigPlanName
-from jupiter.core.chores.name import ChoreName
+from jupiter.core.apps.big_plans.name import BigPlanName
+from jupiter.core.apps.chores.name import ChoreName
+from jupiter.core.apps.docs.sub.dir.name import DirName
+from jupiter.core.apps.habits.sub.habit.name import HabitName
+from jupiter.core.apps.life_plan.partial_date import PartialDate
+from jupiter.core.apps.life_plan.sub.aspects.name import AspectName
+from jupiter.core.apps.life_plan.sub.chapters.name import ChapterName
+from jupiter.core.apps.life_plan.sub.goals.name import GoalName
+from jupiter.core.apps.life_plan.sub.milestones.name import MilestoneName
+from jupiter.core.apps.metrics.name import MetricName
+from jupiter.core.apps.schedule.sub.stream.color import ScheduleStreamColor
+from jupiter.core.apps.schedule.sub.stream.name import ScheduleStreamName
+from jupiter.core.apps.schedule.sub.stream.source import ScheduleStreamSource
+from jupiter.core.apps.smart_lists.name import SmartListName
+from jupiter.core.apps.todo.name import TodoTaskName
+from jupiter.core.apps.vacations.sub.vacation.name import VacationName
 from jupiter.core.common.entity_icon import EntityIcon
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
+from jupiter.core.common.sub.access.sub.invite.root import AccessInvite
+from jupiter.core.common.sub.access.sub.request.root import AccessRequest
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
-from jupiter.core.common.sub.inbox_tasks.name import InboxTaskName
-from jupiter.core.docs.sub.dir.name import DirName
-from jupiter.core.habits.name import HabitName
-from jupiter.core.life_plan.partial_date import PartialDate
-from jupiter.core.life_plan.sub.aspects.name import AspectName
-from jupiter.core.life_plan.sub.chapters.name import ChapterName
-from jupiter.core.life_plan.sub.goals.name import GoalName
-from jupiter.core.life_plan.sub.milestones.name import MilestoneName
-from jupiter.core.metrics.name import MetricName
-from jupiter.core.schedule.sub.stream.color import (
-    ScheduleStreamColor,
-)
-from jupiter.core.schedule.sub.stream.name import ScheduleStreamName
-from jupiter.core.schedule.sub.stream.source import ScheduleStreamSource
-from jupiter.core.smart_lists.name import SmartListName
-from jupiter.core.todo.name import TodoTaskName
-from jupiter.core.vacations.name import VacationName
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_name import EntityName
@@ -97,14 +97,6 @@ class GoalSummary(CompositeValue):
     name: GoalName
     aspect_ref_id: EntityId
     parent_goal_ref_id: EntityId | None
-
-
-@value
-class InboxTaskSummary(CompositeValue):
-    """Summary information about an inbox task."""
-
-    ref_id: EntityId
-    name: InboxTaskName
 
 
 @value
@@ -191,120 +183,142 @@ class FastInfoRepository(Repository, abc.ABC):
     async def find_all_vacation_summaries(
         self,
         parent_ref_id: EntityId,
+        user_ref_id: EntityId,
         allow_archived: bool,
     ) -> list[VacationSummary]:
-        """Find all summaries about vacations."""
+        """Find all summaries about vacations accessible to the user."""
 
     @abc.abstractmethod
     async def find_all_schedule_stream_summaries(
         self,
         parent_ref_id: EntityId,
+        user_ref_id: EntityId,
         allow_archived: bool,
     ) -> list[ScheduleStreamSummary]:
-        """Find all summaries about schedule streams."""
+        """Find all summaries about schedule streams accessible to the user."""
 
     @abc.abstractmethod
     async def find_all_aspect_summaries(
         self,
         parent_ref_id: EntityId,
+        user_ref_id: EntityId,
         allow_archived: bool,
     ) -> list[AspectSummary]:
-        """Find all summaries about aspects."""
+        """Find all summaries about aspects accessible to the user."""
 
     @abc.abstractmethod
     async def find_all_chapter_summaries(
         self,
         parent_ref_id: EntityId,
+        user_ref_id: EntityId,
         allow_archived: bool,
     ) -> list[ChapterSummary]:
-        """Find all summaries about chapters."""
+        """Find all summaries about chapters accessible to the user."""
 
     @abc.abstractmethod
     async def find_all_milestone_summaries(
         self,
         parent_ref_id: EntityId,
+        user_ref_id: EntityId,
         allow_archived: bool,
     ) -> list[MilestoneSummary]:
-        """Find all summaries about milestones."""
+        """Find all summaries about milestones accessible to the user."""
 
     @abc.abstractmethod
     async def find_all_goal_summaries(
         self,
         parent_ref_id: EntityId,
+        user_ref_id: EntityId,
         allow_archived: bool,
     ) -> list[GoalSummary]:
-        """Find all summaries about goals."""
-
-    @abc.abstractmethod
-    async def find_all_inbox_task_summaries(
-        self,
-        parent_ref_id: EntityId,
-        allow_archived: bool,
-    ) -> list[InboxTaskSummary]:
-        """Find all summaries about inbox tasks."""
+        """Find all summaries about goals accessible to the user."""
 
     @abc.abstractmethod
     async def find_all_todo_task_summaries(
         self,
         parent_ref_id: EntityId,
+        user_ref_id: EntityId,
         allow_archived: bool,
     ) -> list[TodoTaskSummary]:
-        """Find all summaries about todo tasks."""
+        """Find all summaries about todo tasks accessible to the user."""
 
     @abc.abstractmethod
     async def find_all_journal_summaries(
         self,
         parent_ref_id: EntityId,
+        user_ref_id: EntityId,
         allow_archived: bool,
         filter_start_date: ADate,
         filter_end_date: ADate,
     ) -> list[JournalSummary]:
-        """Find all summaries about journals."""
+        """Find all summaries about journals accessible to the user."""
 
     @abc.abstractmethod
     async def find_all_habit_summaries(
         self,
         parent_ref_id: EntityId,
+        user_ref_id: EntityId,
         allow_archived: bool,
     ) -> list[HabitSummary]:
-        """Find all summaries about habits."""
+        """Find all summaries about habits accessible to the user."""
 
     @abc.abstractmethod
     async def find_all_chore_summaries(
         self,
         parent_ref_id: EntityId,
+        user_ref_id: EntityId,
         allow_archived: bool,
     ) -> list[ChoreSummary]:
-        """Find all summaries about chores."""
+        """Find all summaries about chores accessible to the user."""
 
     @abc.abstractmethod
     async def find_all_big_plan_summaries(
         self,
         parent_ref_id: EntityId,
+        user_ref_id: EntityId,
         allow_archived: bool,
     ) -> list[BigPlanSummary]:
-        """Find all summaries about big plans."""
+        """Find all summaries about big plans accessible to the user."""
 
     @abc.abstractmethod
     async def find_all_smart_list_summaries(
         self,
         parent_ref_id: EntityId,
+        user_ref_id: EntityId,
         allow_archived: bool,
     ) -> list[SmartListSummary]:
-        """Find all summaries about smart lists."""
+        """Find all summaries about smart lists accessible to the user."""
 
     @abc.abstractmethod
     async def find_all_metric_summaries(
         self,
         parent_ref_id: EntityId,
+        user_ref_id: EntityId,
         allow_archived: bool,
     ) -> list[MetricSummary]:
-        """Find all summaries about metrics."""
+        """Find all summaries about metrics accessible to the user."""
 
     @abc.abstractmethod
     async def find_all_person_summaries(
         self,
         parent_ref_id: EntityId,
+        user_ref_id: EntityId,
         allow_archived: bool,
     ) -> list[PersonSummary]:
-        """Find all summaries about persons."""
+        """Find all summaries about persons accessible to the user."""
+
+    @abc.abstractmethod
+    async def find_all_access_invites_for_user(
+        self,
+        user_ref_id: EntityId,
+        filter_entity_types: Collection[str],
+    ) -> list[AccessInvite]:
+        """Find unacknowledged invites for non-owner grants held by the user."""
+
+    @abc.abstractmethod
+    async def find_all_incoming_access_requests(
+        self,
+        user_ref_id: EntityId,
+        filter_entity_types: Collection[str],
+    ) -> list[AccessRequest]:
+        """Find open access requests on entities the user owns."""

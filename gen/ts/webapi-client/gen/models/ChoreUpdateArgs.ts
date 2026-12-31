@@ -9,8 +9,8 @@ import type { Eisen } from './Eisen';
 import type { EntityId } from './EntityId';
 import type { RecurringTaskDueAtDay } from './RecurringTaskDueAtDay';
 import type { RecurringTaskDueAtMonth } from './RecurringTaskDueAtMonth';
-import type { RecurringTaskPeriod } from './RecurringTaskPeriod';
 import type { RecurringTaskSkipRule } from './RecurringTaskSkipRule';
+import type { Schedulability } from './Schedulability';
 /**
  * PersonFindArgs.
  */
@@ -32,13 +32,13 @@ export type ChoreUpdateArgs = {
         should_change: boolean;
         value?: (EntityId | null);
     };
+    stack_ref_id: {
+        should_change: boolean;
+        value?: (EntityId | null);
+    };
     is_key: {
         should_change: boolean;
         value?: boolean;
-    };
-    period: {
-        should_change: boolean;
-        value?: RecurringTaskPeriod;
     };
     eisen: {
         should_change: boolean;
@@ -79,6 +79,22 @@ export type ChoreUpdateArgs = {
     end_at_date: {
         should_change: boolean;
         value?: (ADate | null);
+    };
+    schedulability: {
+        should_change: boolean;
+        value?: Schedulability;
+    };
+    scheduling_event_duration_mins: {
+        should_change: boolean;
+        value?: (number | null);
+    };
+    scheduling_event_count: {
+        should_change: boolean;
+        value?: (number | null);
+    };
+    suspended: {
+        should_change: boolean;
+        value?: boolean;
     };
 };
 

@@ -1,7 +1,10 @@
 __pycache__/
+dev.thrive-license
 tsconfig.tsbuildinfo
+output.json
 node_modules/
 secrets
+archive
 Config.project.secret
 .system.lock
 .idea
@@ -17,6 +20,9 @@ site
 .cache/
 src/webui/build/
 src/webui/public/build/
+src/published/build/
+src/landing/build/
+src/published/public/build/
 .env
 gen/ts/webapi-client/dist/
 .sqlite
@@ -28,6 +34,11 @@ dist/
 infra/.terraform
 infra/terraform.tfstate*
 config.yaml
+
+# pytest-html-reporter artifacts. The mise test tasks point --html-report at
+# .build-cache, but a bare `pytest` run drops these in the working directory.
+output.json
+pytest_html_report.html
 
 # Using Android gitignore template: https://github.com/github/gitignore/blob/HEAD/Android.gitignore
 
@@ -54,6 +65,7 @@ out/
 src/mobile/android/build/
 src/mobile/android/app/build/
 src/mobile/android/app/src/main/assets
+src/mobile/android/app/google-services.json
 
 # Local configuration file (sdk path, etc)
 local.properties
@@ -146,3 +158,15 @@ src/mobile/ios/capacitor-cordova-ios-plugins
 # Generated Config files
 src/mobile/ios/App/App/capacitor.config.json
 src/mobile/ios/App/App/config.xml
+
+# React Router generated route types
+src/webui/.react-router/
+src/published/.react-router/
+src/landing/.react-router/
+
+# Default home of uploaded images when a service is run by hand (ADR 0018)
+/src/webapi/*/images/
+/src/cli/images/
+
+# Local archive of the MCP service
+/src/mcp/archive/

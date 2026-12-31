@@ -1,7 +1,9 @@
 """Extra information for how to generate an inbox task."""
 
 import argparse
+import re
 import shlex
+from typing import NoReturn
 
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
@@ -19,6 +21,14 @@ from jupiter.framework.realm.realm import (
     RealmThing,
 )
 from jupiter.framework.value import CompositeValue, value
+
+# A long dash at the start of a word, where an option starts.
+_OPTION_LONG_DASH_RE = re.compile(r"(?<!\S)—(?=[a-z])")
+
+# Inbox task status used to use "accepted" for what is now not-started.
+_LEGACY_INBOX_TASK_STATUS_ALIASES: dict[str, str] = {
+    "accepted": InboxTaskStatus.NOT_STARTED.value,
+}
 
 
 @value
@@ -43,13 +53,14 @@ class PushGenerationExtraInfoDatabaseEncoder(
         """Encode a value."""
         string_pieces = []
         if value.name:
-            string_pieces.append(f'--name="{value.name}"')
+            # Inside double quotes shlex only gives meaning to a backslash and to
+            # a double quote, so those are what a name has escaped.
+            escaped_name = str(value.name).replace("\\", "\\\\").replace('"', '\\"')
+            string_pieces.append(f'--name="{escaped_name}"')
         if value.status:
             string_pieces.append(f"--status={value.status}")
-        if value.eisen:
-            string_pieces.append(f"--eisen={value.eisen}")
-        if value.difficulty:
-            string_pieces.append(f"--difficulty={value.difficulty}")
+        string_pieces.append(f"--eisen={value.eisen}")
+        string_pieces.append(f"--difficulty={value.difficulty}")
         if value.actionable_date:
             string_pieces.append(
                 f"--actionable-date={value.actionable_date}",
@@ -86,7 +97,9 @@ class PushGenerationExtraInfoDatabaseDecoder(
                 due_date=None,
             )
 
-        parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+        parser = _PushGenerationExtraInfoArgumentParser(
+            add_help=False, allow_abbrev=False
+        )
         parser.add_argument("--name", dest="name", help="The name of the inbox task")
         parser.add_argument(
             "--status",
@@ -120,8 +133,13 @@ class PushGenerationExtraInfoDatabaseDecoder(
         try:
             # Browsers are sometimes happy to replace a "--" with a "—" (unicode "long-dash"
             # like https://www.compart.com/en/unicode/U+2015) or others which we must undo.
-            rare_message_data = value.replace("—", "--").replace(
-                "’", "'"  # noqa: RUF001
+            # Only a long dash that starts an option is undone, so one in a name
+            # stays as it is.
+            rare_message_data = _rewrite_legacy_status_flags(
+                _OPTION_LONG_DASH_RE.sub("--", value).replace(
+                    "\u2019",
+                    "'",
+                )
             )
             message_as_options = shlex.split(rare_message_data)
 
@@ -173,10 +191,24 @@ class PushGenerationExtraInfoDatabaseDecoder(
                 ),
             )
         except ValueError as err:
+            # What the parser refuses too: it raises rather than exits.
             raise RealmDecodingError(
                 f"Contents of extra info message `{value}` is invalid",
             ) from err
-        except SystemExit as err:
-            raise RealmDecodingError(
-                f"Contents of extra info message `{value}`is invalid",
-            ) from err
+
+
+class _PushGenerationExtraInfoArgumentParser(argparse.ArgumentParser):
+    """ArgumentParser that raises instead of printing usage and exiting."""
+
+    def error(self, message: str) -> NoReturn:
+        """Raise so callers can map argparse failures to RealmDecodingError."""
+        raise ValueError(message)
+
+
+def _rewrite_legacy_status_flags(value: str) -> str:
+    """Map removed inbox-task status values to their current equivalents."""
+    rewritten = value
+    for legacy, current in _LEGACY_INBOX_TASK_STATUS_ALIASES.items():
+        rewritten = rewritten.replace(f"--status={legacy}", f"--status={current}")
+        rewritten = rewritten.replace(f"--status {legacy}", f"--status {current}")
+    return rewritten

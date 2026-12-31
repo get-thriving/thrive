@@ -16,6 +16,7 @@ if TYPE_CHECKING:
         JournalLoadSettingsResultGenerationInAdvanceDays,
     )
     from ..models.recurring_task_gen_params import RecurringTaskGenParams
+    from ..models.scheduling_params import SchedulingParams
 
 
 T = TypeVar("T", bound="JournalLoadSettingsResult")
@@ -29,6 +30,9 @@ class JournalLoadSettingsResult:
         periods (list[RecurringTaskPeriod]):
         generation_approach (JournalGenerationApproach): The approach to generate journals.
         generation_in_advance_days (JournalLoadSettingsResultGenerationInAdvanceDays):
+        writing_task_scheduling_params (SchedulingParams): Parameters for scheduling the work an entity generates.
+        include_aspects_in_note (bool):
+        include_goals_in_note (bool):
         writing_tasks (list[InboxTask]):
         writing_task_gen_params (None | RecurringTaskGenParams | Unset):
     """
@@ -36,12 +40,15 @@ class JournalLoadSettingsResult:
     periods: list[RecurringTaskPeriod]
     generation_approach: JournalGenerationApproach
     generation_in_advance_days: JournalLoadSettingsResultGenerationInAdvanceDays
+    writing_task_scheduling_params: SchedulingParams
+    include_aspects_in_note: bool
+    include_goals_in_note: bool
     writing_tasks: list[InboxTask]
     writing_task_gen_params: None | RecurringTaskGenParams | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.recurring_task_gen_params import RecurringTaskGenParams
+        from ..models.recurring_task_gen_params import RecurringTaskGenParams  # noqa: PLC0415
 
         periods = []
         for periods_item_data in self.periods:
@@ -51,6 +58,12 @@ class JournalLoadSettingsResult:
         generation_approach = self.generation_approach.value
 
         generation_in_advance_days = self.generation_in_advance_days.to_dict()
+
+        writing_task_scheduling_params = self.writing_task_scheduling_params.to_dict()
+
+        include_aspects_in_note = self.include_aspects_in_note
+
+        include_goals_in_note = self.include_goals_in_note
 
         writing_tasks = []
         for writing_tasks_item_data in self.writing_tasks:
@@ -72,6 +85,9 @@ class JournalLoadSettingsResult:
                 "periods": periods,
                 "generation_approach": generation_approach,
                 "generation_in_advance_days": generation_in_advance_days,
+                "writing_task_scheduling_params": writing_task_scheduling_params,
+                "include_aspects_in_note": include_aspects_in_note,
+                "include_goals_in_note": include_goals_in_note,
                 "writing_tasks": writing_tasks,
             }
         )
@@ -82,11 +98,12 @@ class JournalLoadSettingsResult:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.inbox_task import InboxTask
+        from ..models.inbox_task import InboxTask  # noqa: PLC0415
         from ..models.journal_load_settings_result_generation_in_advance_days import (
-            JournalLoadSettingsResultGenerationInAdvanceDays,
+            JournalLoadSettingsResultGenerationInAdvanceDays,  # noqa: PLC0415
         )
-        from ..models.recurring_task_gen_params import RecurringTaskGenParams
+        from ..models.recurring_task_gen_params import RecurringTaskGenParams  # noqa: PLC0415
+        from ..models.scheduling_params import SchedulingParams  # noqa: PLC0415
 
         d = dict(src_dict)
         periods = []
@@ -101,6 +118,12 @@ class JournalLoadSettingsResult:
         generation_in_advance_days = JournalLoadSettingsResultGenerationInAdvanceDays.from_dict(
             d.pop("generation_in_advance_days")
         )
+
+        writing_task_scheduling_params = SchedulingParams.from_dict(d.pop("writing_task_scheduling_params"))
+
+        include_aspects_in_note = d.pop("include_aspects_in_note")
+
+        include_goals_in_note = d.pop("include_goals_in_note")
 
         writing_tasks = []
         _writing_tasks = d.pop("writing_tasks")
@@ -130,6 +153,9 @@ class JournalLoadSettingsResult:
             periods=periods,
             generation_approach=generation_approach,
             generation_in_advance_days=generation_in_advance_days,
+            writing_task_scheduling_params=writing_task_scheduling_params,
+            include_aspects_in_note=include_aspects_in_note,
+            include_goals_in_note=include_goals_in_note,
             writing_tasks=writing_tasks,
             writing_task_gen_params=writing_task_gen_params,
         )

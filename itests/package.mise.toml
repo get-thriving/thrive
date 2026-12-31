@@ -22,13 +22,13 @@ run = "uv run black itests"
 hide = true
 sources = ["itests/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml itests --fix"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff itests --fix"
 
 ["package:itests:fix:markdownlint"]
 hide = true
 sources = ["itests/README.md"]
 outputs = { auto = true }
-run = "npx markdownlint-cli2 --fix itests/README.md"
+run = "./tasks/_resources/check/lint/markdownlint-cli2.sh --fix itests/README.md"
 
 ["package:itests:fix"]
 description = "Fix itests module"
@@ -51,13 +51,13 @@ run = "uv run mypy --config=tasks/_resources/check/lint/mypy --explicit-package-
 hide = true
 sources = ["itests/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml itests"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff itests"
 
 ["package:itests:lint:markdownlint-readme"]
 hide = true
 sources = ["itests/README.md"]
 outputs = { auto = true }
-run = "npx markdownlint-cli2 itests/README.md"
+run = "./tasks/_resources/check/lint/markdownlint-cli2.sh itests/README.md"
 
 ["package:itests:lint:pyflakes"]
 hide = true

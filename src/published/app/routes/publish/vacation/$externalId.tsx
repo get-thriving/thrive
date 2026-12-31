@@ -1,0 +1,94 @@
+import { NamedEntityTag } from "@jupiter/webapi-client";
+import type { LoaderFunctionArgs, MetaFunction } from "react-router";
+import { z } from "zod";
+import { parseParams } from "zodix";
+import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
+import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
+import { VacationEditor } from "@jupiter/core/apps/vacations/sub/vacation/component/editor";
+import { handleLoaderApiError } from "@jupiter/core/infra/errors.server";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
+
+import {
+  buildPublishedPageMeta,
+  metaDescriptorsForPublishedPage,
+} from "~/rendering/published-meta";
+import { PublishedNote } from "~/rendering/published-note";
+
+const ParamsSchema = z.object({
+  externalId: z.string(),
+});
+
+export const handle = {
+  displayType: DisplayType.LEAF,
+};
+
+export async function loader({ request, url, params }: LoaderFunctionArgs) {
+  try {
+    const { externalId } = parseParams(params, ParamsSchema);
+    const apiClient = await getGuestApiClient(request);
+
+    const result = await apiClient.vacations.vacationLoadPublic({
+      external_id: externalId,
+    });
+
+    return {
+      pageMeta: buildPublishedPageMeta({
+        url,
+        entityType: NamedEntityTag.VACATION,
+        name: result.vacation.name,
+        note: result.note,
+        dateModified: result.vacation.last_modified_time,
+      }),
+      vacation: result.vacation,
+      note: result.note ?? null,
+      timeEventBlock: result.time_event_block,
+      tags: result.tags ?? [],
+      contacts: result.contacts ?? [],
+      locations: result.locations ?? [],
+    };
+  } catch (error) {
+    handleLoaderApiError(error);
+  }
+}
+
+export const meta: MetaFunction<typeof loader> = ({ loaderData }) =>
+  metaDescriptorsForPublishedPage(loaderData?.pageMeta);
+
+export default function PublishedVacation() {
+  const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
+  const { vacation, note, tags, contacts, locations } = loaderData;
+
+  return (
+    <EntityPanel
+      kind="leaf"
+      key={`published-vacation-${vacation.ref_id}`}
+      fakeKey={`published-vacation-${vacation.ref_id}`}
+      inputsEnabled={false}
+      entityNotEditable={true}
+      disabled={true}
+    >
+      <VacationEditor
+        // Read-only: nothing is posted, so the editor needs no action.
+        action=""
+        vacation={vacation}
+        tags={tags}
+        contacts={contacts}
+        locations={locations}
+        allTags={tags}
+        allContacts={contacts}
+        inputsEnabled={false}
+      />
+
+      <PublishedNote note={note} />
+    </EntityPanel>
+  );
+}
+
+export const ErrorBoundary = makeLeafErrorBoundary("/", ParamsSchema, {
+  notFound: (params) =>
+    `Could not find published vacation ${params.externalId}!`,
+  error: (params) =>
+    `There was an error loading published vacation ${params.externalId}! Please try again!`,
+});

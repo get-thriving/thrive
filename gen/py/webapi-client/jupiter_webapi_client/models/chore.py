@@ -9,7 +9,9 @@ from attrs import field as _attrs_field
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.chore_synced_state import ChoreSyncedState
     from ..models.recurring_task_gen_params import RecurringTaskGenParams
+    from ..models.scheduling_params import SchedulingParams
 
 
 T = TypeVar("T", bound="Chore")
@@ -30,14 +32,24 @@ class Chore:
         aspect_ref_id (str): A generic entity id.
         is_key (bool):
         gen_params (RecurringTaskGenParams): Parameters for metric collection.
+        scheduling_params (SchedulingParams): Parameters for scheduling the work an entity generates.
         suspended (bool):
         must_do (bool):
         start_at_date (str): A date or possibly a datetime for the application.
+        synced (ChoreSyncedState): The fields of a chore that its inbox tasks are made from, as last synced.
+
+            Exactly what the gen copies onto the tasks: the name, whether it is key and
+            the gen params. The rest only says whether a task is made at all (its dates,
+            whether it is a must do, whether it is suspended) or is not copied onto the
+            tasks (its scheduling params, its life plan), so a change to them leaves the
+            chore in sync.
         archival_reason (None | str | Unset):
         archived_time (None | str | Unset):
         chapter_ref_id (None | str | Unset):
         goal_ref_id (None | str | Unset):
+        stack_ref_id (None | str | Unset):
         end_at_date (None | str | Unset):
+        sync_pending_since (None | str | Unset):
     """
 
     ref_id: str
@@ -50,14 +62,18 @@ class Chore:
     aspect_ref_id: str
     is_key: bool
     gen_params: RecurringTaskGenParams
+    scheduling_params: SchedulingParams
     suspended: bool
     must_do: bool
     start_at_date: str
+    synced: ChoreSyncedState
     archival_reason: None | str | Unset = UNSET
     archived_time: None | str | Unset = UNSET
     chapter_ref_id: None | str | Unset = UNSET
     goal_ref_id: None | str | Unset = UNSET
+    stack_ref_id: None | str | Unset = UNSET
     end_at_date: None | str | Unset = UNSET
+    sync_pending_since: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -81,11 +97,15 @@ class Chore:
 
         gen_params = self.gen_params.to_dict()
 
+        scheduling_params = self.scheduling_params.to_dict()
+
         suspended = self.suspended
 
         must_do = self.must_do
 
         start_at_date = self.start_at_date
+
+        synced = self.synced.to_dict()
 
         archival_reason: None | str | Unset
         if isinstance(self.archival_reason, Unset):
@@ -111,11 +131,23 @@ class Chore:
         else:
             goal_ref_id = self.goal_ref_id
 
+        stack_ref_id: None | str | Unset
+        if isinstance(self.stack_ref_id, Unset):
+            stack_ref_id = UNSET
+        else:
+            stack_ref_id = self.stack_ref_id
+
         end_at_date: None | str | Unset
         if isinstance(self.end_at_date, Unset):
             end_at_date = UNSET
         else:
             end_at_date = self.end_at_date
+
+        sync_pending_since: None | str | Unset
+        if isinstance(self.sync_pending_since, Unset):
+            sync_pending_since = UNSET
+        else:
+            sync_pending_since = self.sync_pending_since
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -131,9 +163,11 @@ class Chore:
                 "aspect_ref_id": aspect_ref_id,
                 "is_key": is_key,
                 "gen_params": gen_params,
+                "scheduling_params": scheduling_params,
                 "suspended": suspended,
                 "must_do": must_do,
                 "start_at_date": start_at_date,
+                "synced": synced,
             }
         )
         if archival_reason is not UNSET:
@@ -144,14 +178,20 @@ class Chore:
             field_dict["chapter_ref_id"] = chapter_ref_id
         if goal_ref_id is not UNSET:
             field_dict["goal_ref_id"] = goal_ref_id
+        if stack_ref_id is not UNSET:
+            field_dict["stack_ref_id"] = stack_ref_id
         if end_at_date is not UNSET:
             field_dict["end_at_date"] = end_at_date
+        if sync_pending_since is not UNSET:
+            field_dict["sync_pending_since"] = sync_pending_since
 
         return field_dict
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.recurring_task_gen_params import RecurringTaskGenParams
+        from ..models.chore_synced_state import ChoreSyncedState  # noqa: PLC0415
+        from ..models.recurring_task_gen_params import RecurringTaskGenParams  # noqa: PLC0415
+        from ..models.scheduling_params import SchedulingParams  # noqa: PLC0415
 
         d = dict(src_dict)
         ref_id = d.pop("ref_id")
@@ -174,11 +214,15 @@ class Chore:
 
         gen_params = RecurringTaskGenParams.from_dict(d.pop("gen_params"))
 
+        scheduling_params = SchedulingParams.from_dict(d.pop("scheduling_params"))
+
         suspended = d.pop("suspended")
 
         must_do = d.pop("must_do")
 
         start_at_date = d.pop("start_at_date")
+
+        synced = ChoreSyncedState.from_dict(d.pop("synced"))
 
         def _parse_archival_reason(data: object) -> None | str | Unset:
             if data is None:
@@ -216,6 +260,15 @@ class Chore:
 
         goal_ref_id = _parse_goal_ref_id(d.pop("goal_ref_id", UNSET))
 
+        def _parse_stack_ref_id(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        stack_ref_id = _parse_stack_ref_id(d.pop("stack_ref_id", UNSET))
+
         def _parse_end_at_date(data: object) -> None | str | Unset:
             if data is None:
                 return data
@@ -224,6 +277,15 @@ class Chore:
             return cast(None | str | Unset, data)
 
         end_at_date = _parse_end_at_date(d.pop("end_at_date", UNSET))
+
+        def _parse_sync_pending_since(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        sync_pending_since = _parse_sync_pending_since(d.pop("sync_pending_since", UNSET))
 
         chore = cls(
             ref_id=ref_id,
@@ -236,14 +298,18 @@ class Chore:
             aspect_ref_id=aspect_ref_id,
             is_key=is_key,
             gen_params=gen_params,
+            scheduling_params=scheduling_params,
             suspended=suspended,
             must_do=must_do,
             start_at_date=start_at_date,
+            synced=synced,
             archival_reason=archival_reason,
             archived_time=archived_time,
             chapter_ref_id=chapter_ref_id,
             goal_ref_id=goal_ref_id,
+            stack_ref_id=stack_ref_id,
             end_at_date=end_at_date,
+            sync_pending_since=sync_pending_since,
         )
 
         chore.additional_properties = d

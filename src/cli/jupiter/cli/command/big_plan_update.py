@@ -1,7 +1,7 @@
 """UseCase for updating big plans."""
 
 from jupiter.cli.config import JupiterLoggedInMutationCommand
-from jupiter.core.big_plans.use_case.update import (
+from jupiter.core.apps.big_plans.use_case.update import (
     BigPlanUpdateResult,
     BigPlanUpdateUseCase,
 )
@@ -39,13 +39,11 @@ class BigPlanUpdate(
                 f"You scored {result.record_score_result.latest_task_score} {points}. ",
                 style=f"bold {color}",
             )
-            if result.record_score_result.has_lucky_puppy_bonus:
-                rich_text.append(
-                    "You got a 🐶lucky puppy🐶 bonus! ",
-                    style="bold green",
-                )
+            # A big plan never gets the lucky puppy bonus, only an inbox task.
+            score_overview = result.record_score_result.score_overview
             rich_text.append(
-                f"Which brings your total for today to {result.record_score_result.score_overview.daily_score} and for this week to {result.record_score_result.score_overview.weekly_score}."
+                f"Which brings your total for today to {score_overview.daily_score.total_score}"
+                f" and for this week to {score_overview.weekly_score.total_score}."
             )
 
             self.mark_postscript(rich_text)

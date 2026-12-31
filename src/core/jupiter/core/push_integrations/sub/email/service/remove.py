@@ -31,20 +31,22 @@ class EmailTaskRemoveService:
         progress_reporter: ProgressReporter,
         email_task: EmailTask,
     ) -> None:
-        """Execute the service's action."""
+        """Execute the service's action.
+
+        Callers must have already authorized write access to the email task via ACL.
+        """
         email_task_collection = await uow.get_for(EmailTaskCollection).load_by_id(
             email_task.email_task_collection.ref_id,
         )
         push_integration_group = await uow.get_for(PushIntegrationGroup).load_by_id(
             email_task_collection.push_integration_group.ref_id,
         )
-        inbox_task_collection = await uow.get_for(InboxTaskCollection).load_by_parent(
+        await uow.get_for(InboxTaskCollection).load_by_parent(
             push_integration_group.workspace.ref_id,
         )
         inbox_tasks_to_remove = await uow.get(
             InboxTaskRepository
         ).find_all_for_owner_created_desc(
-            parent_ref_id=inbox_task_collection.ref_id,
             allow_archived=True,
             owner=EntityLink.std(NamedEntityTag.EMAIL_TASK.value, email_task.ref_id),
         )

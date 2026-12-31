@@ -1,0 +1,171 @@
+import type { EntityId } from "@jupiter/webapi-client";
+import { RecurringTaskPeriod, DocsHelpSubject } from "@jupiter/webapi-client";
+import { z } from "zod";
+import {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  redirect,
+  Form,
+  ShouldRevalidateFunction,
+  useActionData,
+  useNavigation,
+} from "react-router";
+import { useContext } from "react";
+import { parseForm } from "zodix";
+import { Stack } from "@mui/material";
+
+import { QuestionList } from "#/core/common/component/question-list";
+import { QUESTION_PERIOD_DISPLAY_ORDER } from "#/core/common/question-order";
+import { DisplayType } from "#/core/infra/component/use-nested-entities";
+import { GlobalError } from "#/core/infra/component/errors";
+import { makeBranchErrorBoundary } from "#/core/infra/component/error-boundary";
+import { EntityNoNothingCard } from "#/core/infra/component/entity-no-nothing-card";
+import { NestingAwareBlock } from "#/core/infra/component/layout/nesting-aware-block";
+import { NestedOutlet } from "#/core/infra/component/layout/nested-outlet";
+import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
+import {
+  NavSingle,
+  SectionActions,
+} from "#/core/infra/component/section-actions";
+import { TopLevelInfoContext } from "#/core/infra/top-level-context";
+import { handleActionApiError } from "#/core/infra/errors.server";
+import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
+import { standardShouldRevalidate } from "#/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
+import { getIntent } from "#/core/infra/intent";
+
+const ParamsSchema = z.object({});
+
+const UpdateFormSchema = z.object({
+  intent: z.string(),
+});
+
+export const handle = {
+  displayType: DisplayType.BRANCH,
+  label: "Questions",
+};
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  const apiClient = await getLoggedInApiClient(request);
+
+  const questionsResponse = await apiClient.journals.journalQuestionFind({
+    allow_archived: false,
+  });
+
+  return {
+    questions: questionsResponse.questions,
+    orderOfQuestions: questionsResponse.order_of_questions,
+  };
+}
+
+export async function action({ request }: ActionFunctionArgs) {
+  const apiClient = await getLoggedInApiClient(request);
+  const form = await parseForm(request, UpdateFormSchema);
+
+  const { intent, args } = getIntent<{
+    period: RecurringTaskPeriod;
+    newOrderOfQuestions: EntityId[];
+  }>(form.intent);
+
+  try {
+    switch (intent) {
+      case "reorder": {
+        if (!args?.period || !args?.newOrderOfQuestions) {
+          throw new Response("Missing required arguments", { status: 400 });
+        }
+
+        await apiClient.journals.journalQuestionReorder({
+          period: args.period,
+          order_of_questions: args.newOrderOfQuestions,
+        });
+
+        return redirect("/app/workspace/apps/journals/questions");
+      }
+
+      default:
+        throw new Response("Bad Intent", { status: 400 });
+    }
+  } catch (error) {
+    return handleActionApiError(error);
+  }
+}
+
+export const shouldRevalidate: ShouldRevalidateFunction =
+  standardShouldRevalidate;
+
+export default function JournalQuestions() {
+  const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
+  const actionData = useActionData<typeof action>();
+  const navigation = useNavigation();
+  const inputsEnabled = navigation.state === "idle";
+  const topLevelInfo = useContext(TopLevelInfoContext);
+
+  const periods = QUESTION_PERIOD_DISPLAY_ORDER.filter((period) =>
+    loaderData.questions.some((question) => question.period === period),
+  );
+
+  return (
+    <EntityPanel
+      kind="branch"
+      key={"journals/questions"}
+      returnLocation="/app/workspace/apps/journals"
+      inputsEnabled={inputsEnabled}
+      actions={
+        <SectionActions
+          id="journal-questions-actions"
+          topLevelInfo={topLevelInfo}
+          inputsEnabled={inputsEnabled}
+          actions={[
+            NavSingle({
+              id: "branch-new-leaf-entity",
+              text: "New",
+              link: "/app/workspace/apps/journals/questions/new",
+            }),
+          ]}
+        />
+      }
+    >
+      <NestingAwareBlock>
+        <GlobalError actionResult={actionData} />
+        <Form method="post">
+          <Stack spacing={2} useFlexGap>
+            {loaderData.questions.length === 0 && (
+              <EntityNoNothingCard
+                title="You Have To Start Somewhere"
+                message="There are no standard journal questions yet. Add one and it'll show up here, grouped by period."
+                newEntityLocations="/app/workspace/apps/journals/questions/new"
+                helpSubject={DocsHelpSubject.JOURNALS}
+              />
+            )}
+
+            {periods.map((period) => (
+              <QuestionList
+                key={period}
+                idPrefix="journal-question"
+                linkPrefix="/app/workspace/apps/journals/questions"
+                period={period}
+                questions={loaderData.questions.filter(
+                  (question) => question.period === period,
+                )}
+                orderOfQuestions={loaderData.orderOfQuestions[period] ?? []}
+                inputsEnabled={inputsEnabled}
+              />
+            ))}
+          </Stack>
+        </Form>
+      </NestingAwareBlock>
+
+      <NestedOutlet />
+    </EntityPanel>
+  );
+}
+
+export const ErrorBoundary = makeBranchErrorBoundary(
+  "/app/workspace/apps/journals",
+  ParamsSchema,
+  {
+    notFound: () => `Could not find the journal questions!`,
+    error: () =>
+      `There was an error loading the journal questions! Please try again!`,
+  },
+);

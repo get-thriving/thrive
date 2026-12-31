@@ -16,11 +16,12 @@ webapi_port=$(get_free_port)
 webapi_postgres_port=$(get_free_port)
 api_port=$(get_free_port)
 webui_port=$(get_free_port)
+published_port=$(get_free_port)
 docs_port=$(get_free_port)
 mcp_port=$(get_free_port)
 webapi_url="http://0.0.0.0:${webapi_port}"
 
-log info "Allocated ports: webapi=$webapi_port api=$api_port webui=$webui_port docs=$docs_port mcp=$mcp_port"
+log info "Allocated ports: webapi=$webapi_port api=$api_port webui=$webui_port published=$published_port docs=$docs_port mcp=$mcp_port"
 
 # --- Cleanup trap (set once, covers everything) ---
 _cleanup() {
@@ -33,11 +34,21 @@ _cleanup() {
 }
 trap _cleanup EXIT
 
+# The use cases only some blends offer (the Stripe webhook one is for COMMERCE=stripe) are
+# registered only when the instance has that blend, so the instance whose OpenAPI spec the
+# clients are made from has to have all of them, as it has every hosting (ADR 0008, 0024).
+# The Stripe key and secret are placeholders from Config.project: nothing calls Stripe.
+# The web push key is made for this and forgotten: nothing is sent either (ADR 0032).
+export COMMERCE=stripe
+export NOTIFICATIONS=push
+WEB_PUSH_PRIVATE_KEY=$(uv run python -c "from jupiter.core.notifications.impl.web_push_key import WebPushKey; print(WebPushKey.generate().private_key_base64url)")
+export WEB_PUSH_PRIVATE_KEY
+
 # --- Start services ---
 log info "Starting Jupiter for API generation on webapi port $webapi_port"
 run_jupiter_webapp \
     dev apigen \
-    "$webapi_port" "$webapi_postgres_port" "$api_port" "$webui_port" "$docs_port" "$mcp_port" \
+    "$webapi_port" "$webapi_postgres_port" "$api_port" "$webui_port" "$published_port" "$docs_port" "$mcp_port" \
     wait:webapi:srv no-monit ci local latest pm2 "" sqlite local sql noop
 
 # --- Extract OpenAPI spec ---
@@ -46,7 +57,7 @@ mkdir -p .build-cache/apigen
 rm -f .build-cache/apigen/openapi.json
 
 # Use longer timeout here — service just started
-if ! http --follow --timeout 30 --verify=no --check-status \
+if ! http --ignore-stdin --follow --timeout 30 --verify=no --check-status \
         get "${webapi_url/0.0.0.0/localhost}/openapi.json" \
         > .build-cache/apigen/openapi.json; then
     log error "Failed to fetch openapi.json from $webapi_url"

@@ -5,10 +5,11 @@ description = "A CLI client for Thrive."
 authors = [{ name = "Mike Bestcat", email = "mike@get-thriving.com" }]
 requires-python = ">=3.13,<4"
 readme = "README.md"
-license = "MIT"
+license = "Elastic-2.0"
 dependencies = [
     "jupiter-core",
-    "rich>=13.9.4,<14",
+    "jupiter-framework",
+    "rich>=15.0.0,<16",
     "simpleaudio>=1.0.4,<2",
     "beepy>=1.0.9,<2",
 ]
@@ -26,6 +27,7 @@ package = false
 
 [tool.uv.sources]
 jupiter-core = { workspace = true }
+jupiter-framework = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

@@ -3,6 +3,7 @@
 import abc
 from typing import Final
 
+from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
@@ -26,6 +27,7 @@ ALLOWED_TIME_EVENT_FULL_DAYS_OWNER_TYPES: Final[frozenset[str]] = frozenset(
         NamedEntityTag.SCHEDULE_EVENT_FULL_DAYS_BLOCK.value,
         NamedEntityTag.OCCASION.value,
         NamedEntityTag.VACATION.value,
+        NamedEntityTag.BIG_PLAN_MILESTONE.value,
     }
 )
 
@@ -120,9 +122,8 @@ class TimeEventFullDaysBlock(LeafSupportEntity):
         end_date: ADate,
     ) -> "TimeEventFullDaysBlock":
         """Create a new time event."""
+        # A vacation ends after it starts, so this is a day at least.
         duration_days = end_date.days_since(start_date) + 1
-        if duration_days < 1:
-            raise InputValidationError("Duration must be at least 1 day.")
         return TimeEventFullDaysBlock._new_with_owner(
             ctx,
             time_event_domain_ref_id,
@@ -130,6 +131,26 @@ class TimeEventFullDaysBlock(LeafSupportEntity):
             start_date,
             duration_days,
             end_date,
+        )
+
+    @staticmethod
+    @create_entity_action
+    def new_time_event_for_big_plan_milestone(
+        ctx: DomainContext,
+        time_event_domain_ref_id: EntityId,
+        big_plan_milestone_ref_id: EntityId,
+        milestone_date: ADate,
+    ) -> "TimeEventFullDaysBlock":
+        """Create a new time event."""
+        return TimeEventFullDaysBlock._new_with_owner(
+            ctx,
+            time_event_domain_ref_id,
+            EntityLink.std(
+                NamedEntityTag.BIG_PLAN_MILESTONE.value, big_plan_milestone_ref_id
+            ),
+            milestone_date,
+            1,
+            milestone_date.add_days(1),
         )
 
     @update_entity_action
@@ -166,6 +187,20 @@ class TimeEventFullDaysBlock(LeafSupportEntity):
         )
 
     @update_entity_action
+    def update_for_big_plan_milestone(
+        self,
+        ctx: DomainContext,
+        milestone_date: ADate,
+    ) -> "TimeEventFullDaysBlock":
+        """Update the time event."""
+        return self._new_version(
+            ctx,
+            start_date=milestone_date,
+            duration_days=1,
+            end_date=milestone_date.add_days(1),
+        )
+
+    @update_entity_action
     def update_for_vacation(
         self,
         ctx: DomainContext,
@@ -173,9 +208,8 @@ class TimeEventFullDaysBlock(LeafSupportEntity):
         end_date: ADate,
     ) -> "TimeEventFullDaysBlock":
         """Update the time event."""
+        # A vacation ends after it starts, so this is a day at least.
         duration_days = end_date.days_since(start_date) + 1
-        if duration_days < 1:
-            raise InputValidationError("Duration must be at least 1 day.")
         return self._new_version(
             ctx,
             start_date=start_date,
@@ -209,7 +243,9 @@ class TimeEventFullDaysBlockRepository(
     async def load_for_owner(
         self,
         owner: EntityLink,
-        allow_archived: bool = False,
+        allow_archived: (
+            bool | JupiterArchivalReason | list[JupiterArchivalReason]
+        ) = False,
     ) -> TimeEventFullDaysBlock:
         """Load when exactly one block exists for this owner (schedule event, vacation)."""
 
@@ -217,9 +253,13 @@ class TimeEventFullDaysBlockRepository(
     async def find_for_owner(
         self,
         owner: EntityLink | list[EntityLink],
-        allow_archived: bool = False,
+        allow_archived: (
+            bool | JupiterArchivalReason | list[JupiterArchivalReason]
+        ) = False,
+        start_date: ADate | None = None,
+        end_date: ADate | None = None,
     ) -> list[TimeEventFullDaysBlock]:
-        """Find all blocks for the given owner link(s)."""
+        """Find all blocks for the given owner link(s), optionally scoped to a date range."""
 
     @abc.abstractmethod
     async def find_all_between(
@@ -229,6 +269,22 @@ class TimeEventFullDaysBlockRepository(
         end_date: ADate,
     ) -> list[TimeEventFullDaysBlock]:
         """Find all time events in a range."""
+
+    @abc.abstractmethod
+    async def find_all_for_visible_schedule_events_between(
+        self,
+        start_date: ADate,
+        end_date: ADate,
+        schedule_stream_ref_ids: list[EntityId],
+        user_ref_id: EntityId | None,
+    ) -> list[TimeEventFullDaysBlock]:
+        """Find schedule event blocks overlapping a range that a viewer may see.
+
+        Spans every time event domain, so shared events are reachable, but the
+        visibility test runs in the database: a block comes back only if its
+        event sits in one of ``schedule_stream_ref_ids`` or is shared with
+        ``user_ref_id``. Pass ``None`` for the user to rely on streams alone.
+        """
 
     @abc.abstractmethod
     async def stats_for_all_between(

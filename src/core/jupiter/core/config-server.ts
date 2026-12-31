@@ -1,17 +1,49 @@
-import { Instance, Universe, type Env } from "@jupiter/webapi-client";
+import { existsSync } from "node:fs";
+
+import {
+  Env,
+  Hosting,
+  Instance,
+  JupiterAuthProvider,
+  JupiterCommerceBackend,
+  JupiterCrmBackend,
+  JupiterEmailVerificationStrategy,
+  JupiterLocationResolver,
+  JupiterNotificationsBackend,
+  JupiterTelemetry,
+  Universe,
+} from "@jupiter/webapi-client";
 import { config } from "dotenv";
 
+import { checkedCommerceBackend } from "#/core/commerce-backend";
 import { newOrGenerateInstance } from "#/core/instance";
-import { getHosting } from "#/core/universe";
+import { parseTracesSampleRate } from "#/core/infra/telemetry/sentry/sentry-server";
+import { checkedNotificationsBackend } from "#/core/notifications/notifications-backend";
+import { effectiveHosting, isThriveUniverse } from "#/core/universe";
 
 export interface GlobalPropertiesServer {
   publicName: string;
   description: string;
   universe: Universe;
+  hosting: Hosting;
   env: Env;
   instance: Instance;
   version: string;
+  authProvider: JupiterAuthProvider;
+  emailVerificationStrategy: JupiterEmailVerificationStrategy;
+  telemetry: JupiterTelemetry;
+  // The DSN of this program's Sentry project. Empty unless one is set, which is
+  // how a self-hosted instance stays out of ours (ADR 0026).
+  sentryDsn: string;
+  // The share of requests that are traced, from 0 to 1.
+  sentryTracesSampleRate: number;
+  crmBackend: JupiterCrmBackend;
+  commerceBackend: JupiterCommerceBackend;
+  notificationsBackend: JupiterNotificationsBackend;
+  locationResolver: JupiterLocationResolver;
   hostedGlobalWebUiUrl: string;
+  hostedGlobalPublishedUrl: string;
+  globalHostedInfraRoot: string;
   communityUrl: string;
   appsStorageUrl: string;
   macStoreUrl: string;
@@ -21,31 +53,19 @@ export interface GlobalPropertiesServer {
   privacyPolicyUrl: string;
 }
 
-export interface ServicePropertiesServer {
-  webApiServerUrl: string;
-  webApiProgressReporterUrl: string;
-  webApiUrl: string;
-  apiUrl: string;
-  mcpUrl: string;
-  webUiUrl: string;
-  docsUrl: string;
-  pwaStartUrl: string;
-  sessionCookieSecure: boolean;
-  sessionCookieSecret: string;
-  inboxTasksToAskForGC: number;
-  overdueInfoDays: number;
-  overdueWarningDays: number;
-  overdueDangerDays: number;
-}
-
 // @secureFn
 function loadGlobalPropertiesOnServer(): GlobalPropertiesServer {
-  config({ path: `${process.cwd()}/../Config.global` });
+  // Quiet, as its banner goes to stderr, which is reported as an error (ADR 0026).
+  config({ path: `${process.cwd()}/../Config.global`, quiet: true });
+
+  const universe = process.env.UNIVERSE as Universe;
+  const hosting = effectiveHosting(universe, process.env.HOSTING);
 
   const globalProperties = {
     publicName: process.env.PUBLIC_NAME as string,
     description: process.env.DESCRIPTION as string,
-    universe: process.env.UNIVERSE as Universe,
+    universe,
+    hosting,
     env: process.env.ENV as Env,
     instance: process.env.RENDER
       ? newOrGenerateInstance(
@@ -54,7 +74,29 @@ function loadGlobalPropertiesOnServer(): GlobalPropertiesServer {
         )
       : (process.env.INSTANCE as Instance),
     version: process.env.VERSION as string,
+    // Google and Apple are not for a self-hosted instance, whatever it says.
+    authProvider:
+      hosting === Hosting.SELF_HOSTED
+        ? JupiterAuthProvider.LOCAL
+        : ((process.env.AUTH_PROVIDER ?? "local") as JupiterAuthProvider),
+    emailVerificationStrategy: (process.env.EMAIL_VERIFICATION_STRATEGY ??
+      "none") as JupiterEmailVerificationStrategy,
+    telemetry: (process.env.TELEMETRY ?? "local") as JupiterTelemetry,
+    sentryDsn: (process.env.SENTRY_DSN ?? "").trim(),
+    sentryTracesSampleRate: parseTracesSampleRate(
+      process.env.SENTRY_TRACES_SAMPLE_RATE,
+    ),
+    crmBackend: (process.env.CRM ?? "noop") as JupiterCrmBackend,
+    commerceBackend: checkedCommerceBackend(process.env.COMMERCE, hosting),
+    notificationsBackend: checkedNotificationsBackend(
+      process.env.NOTIFICATIONS,
+      hosting,
+    ),
+    locationResolver: (process.env.LOCATION_RESOLVER ??
+      "noop") as JupiterLocationResolver,
     hostedGlobalWebUiUrl: process.env.HOSTED_GLOBAL_WEBUI_URL as string,
+    hostedGlobalPublishedUrl: process.env.HOSTED_GLOBAL_PUBLISHED_URL as string,
+    globalHostedInfraRoot: process.env.GLOBAL_HOSTED_INFRA_ROOT as string,
     communityUrl: process.env.COMMUNITY_URL as string,
     appsStorageUrl: process.env.APPS_STORAGE_URL as string,
     macStoreUrl: process.env.MAC_STORE_URL as string,
@@ -67,54 +109,68 @@ function loadGlobalPropertiesOnServer(): GlobalPropertiesServer {
   return globalProperties;
 }
 
-function loadServicePropertiesOnServer(): ServicePropertiesServer {
-  config({ path: `${process.cwd()}/Config.project` });
+export function resolveWebUiUrl(
+  globalProperties: GlobalPropertiesServer,
+): string {
+  const webUiUrl = process.env.WEBUI_URL as string;
 
-  const webApiServerHost = process.env.WEBAPI_SERVER_HOST as string;
-  const webApiServerPort = parseInt(
-    process.env.WEBAPI_SERVER_PORT as string,
-    10,
-  );
+  if (
+    isThriveUniverse(globalProperties.universe) &&
+    globalProperties.env === Env.PRODUCTION
+  ) {
+    return globalProperties.hostedGlobalWebUiUrl;
+  }
 
-  const webApiServerUrl = `http://${webApiServerHost}:${webApiServerPort}`;
-  const webApiProgressReporterUrl = process.env
-    .WEBAPI_PROGRESS_REPORTER_URL as string;
+  return webUiUrl;
+}
 
-  const serviceProperties = {
-    webApiServerUrl: webApiServerUrl,
-    webApiProgressReporterUrl: webApiProgressReporterUrl,
-    webApiUrl: process.env.WEBAPI_URL as string,
-    apiUrl: process.env.API_URL as string,
-    mcpUrl: process.env.MCP_URL as string,
-    webUiUrl: process.env.WEBUI_URL as string,
-    docsUrl: process.env.DOCS_URL as string,
-    pwaStartUrl: process.env.PWA_START_URL as string,
-    sessionCookieSecure: process.env.SESSION_COOKIE_SECURE === "true",
-    sessionCookieSecret: process.env.SESSION_COOKIE_SECRET as string,
-    inboxTasksToAskForGC: parseInt(
-      process.env.INBOX_TASKS_TO_ASK_FOR_GC as string,
-      10,
-    ),
-    overdueInfoDays: parseInt(process.env.OVERDUE_INFO_DAYS as string, 10),
-    overdueWarningDays: parseInt(
-      process.env.OVERDUE_WARNING_DAYS as string,
-      10,
-    ),
-    overdueDangerDays: parseInt(process.env.OVERDUE_DANGER_DAYS as string, 10),
-  };
+export function resolvePublishedUrl(
+  globalProperties: GlobalPropertiesServer,
+): string {
+  const publishedUrl = process.env.PUBLISHED_URL as string;
 
-  return serviceProperties;
+  if (
+    isThriveUniverse(globalProperties.universe) &&
+    globalProperties.env === Env.PRODUCTION
+  ) {
+    return globalProperties.hostedGlobalPublishedUrl;
+  }
+
+  return publishedUrl;
 }
 
 export const GLOBAL_PROPERTIES = loadGlobalPropertiesOnServer();
-export const SERVICE_PROPERTIES = loadServicePropertiesOnServer();
 
-// A hack!
-console.log("=".repeat(80));
-console.log(`Starting Jupiter WebUI:`);
-console.log(`  Version: ${GLOBAL_PROPERTIES.version}`);
-console.log(`  Universe: ${GLOBAL_PROPERTIES.universe}`);
-console.log(`  Environment: ${GLOBAL_PROPERTIES.env}`);
-console.log(`  Instance: ${GLOBAL_PROPERTIES.instance}`);
-console.log(`  Hosting: ${getHosting(GLOBAL_PROPERTIES.universe)}`);
-console.log("=".repeat(80));
+/** Load Config.project and optional Config.project.secret from the same directory. */
+export function loadConfigProjectEnv(configProjectPath: string): void {
+  config({ path: configProjectPath, quiet: true });
+  const secretsPath = `${configProjectPath}.secret`;
+  if (existsSync(secretsPath)) {
+    config({ path: secretsPath, override: true, quiet: true });
+  }
+}
+
+// Each service calls this once from its own config module, mirroring the
+// startup banners that the Python services print.
+export function logServiceStartupBanner(serviceName: string) {
+  console.log("=".repeat(80));
+  console.log(`Starting Jupiter ${serviceName}:`);
+  console.log(`  Version: ${GLOBAL_PROPERTIES.version}`);
+  console.log(`  Universe: ${GLOBAL_PROPERTIES.universe}`);
+  console.log(`  Environment: ${GLOBAL_PROPERTIES.env}`);
+  console.log(`  Instance: ${GLOBAL_PROPERTIES.instance}`);
+  console.log(`  Hosting: ${GLOBAL_PROPERTIES.hosting}`);
+  console.log("-".repeat(80));
+  console.log(`  Auth Provider: ${GLOBAL_PROPERTIES.authProvider}`);
+  console.log(
+    `  Email Verification Strategy: ${GLOBAL_PROPERTIES.emailVerificationStrategy}`,
+  );
+  console.log(`  CRM Backend: ${GLOBAL_PROPERTIES.crmBackend}`);
+  console.log(`  Commerce Backend: ${GLOBAL_PROPERTIES.commerceBackend}`);
+  console.log(
+    `  Notifications Backend: ${GLOBAL_PROPERTIES.notificationsBackend}`,
+  );
+  console.log(`  Location Resolver: ${GLOBAL_PROPERTIES.locationResolver}`);
+  console.log(`  Telemetry: ${GLOBAL_PROPERTIES.telemetry}`);
+  console.log("=".repeat(80));
+}

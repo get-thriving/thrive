@@ -20,6 +20,15 @@ class SlackChannelName(AtomicValue[str]):
 
     the_name: str
 
+    def _validate(self) -> None:
+        """Validate the channel name."""
+        if len(self.the_name) == 0:
+            raise InputValidationError("Expected Slack channel name to be non-empty")
+        if not _SLACK_CHANNEL_NAME_RE.match(self.the_name):
+            raise InputValidationError(
+                f"Expected Slack channel name '{self.the_name}' to match '{_SLACK_CHANNEL_NAME_RE.pattern}'",
+            )
+
     def __str__(self) -> str:
         """Transform this to a string version."""
         return self.the_name
@@ -42,16 +51,4 @@ class SlackChannelNameDatabaseDecoder(
 
     def from_raw_str(self, value: str) -> SlackChannelName:
         """Decode from a raw string."""
-        slack_channel_name: str = " ".join(
-            word for word in value.strip().split(" ") if len(word) > 0
-        )
-
-        if len(slack_channel_name) == 0:
-            raise InputValidationError("Expected Slack channel name to be non-empty")
-
-        if not _SLACK_CHANNEL_NAME_RE.match(slack_channel_name):
-            raise InputValidationError(
-                f"Expected Slack channel name '{value}' to match '{_SLACK_CHANNEL_NAME_RE.pattern}",
-            )
-
-        return SlackChannelName(slack_channel_name)
+        return SlackChannelName(value.strip())

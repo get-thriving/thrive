@@ -32,6 +32,7 @@ export function Password(props: PasswordProps) {
       autoComplete={props.autoComplete}
       name={props.name}
       readOnly={!props.inputsEnabled}
+      disabled={!props.inputsEnabled}
       endAdornment={
         <InputAdornment position="end">
           <IconButton

@@ -2,32 +2,29 @@
 
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
-from jupiter.core.common.sub.inbox_tasks.collection import (
-    InboxTaskCollection,
+from jupiter.core.common.scheduling_params import (
+    Schedulability,
+    build_scheduling_params_update,
 )
+from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
 from jupiter.core.common.sub.inbox_tasks.name import InboxTaskName
 from jupiter.core.common.sub.inbox_tasks.root import (
     InboxTask,
     InboxTaskRepository,
 )
 from jupiter.core.common.sub.inbox_tasks.status import InboxTaskStatus
-from jupiter.core.config import (
-    JupiterLoggedInMutationContext,
-    JupiterTransactionalLoggedInMutationUseCase,
+from jupiter.core.config import JupiterLoggedInMutationContext
+from jupiter.core.crown_entity_support import (
+    JupiterUpdateCrownEntityArgs,
+    JupiterUpdateCrownEntityUseCase,
 )
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.gen.service.gen import GenService
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.push_integrations.extra_info import (
-    PushGenerationExtraInfo,
-)
-from jupiter.core.push_integrations.sub.slack.channel_name import (
-    SlackChannelName,
-)
+from jupiter.core.push_integrations.extra_info import PushGenerationExtraInfo
+from jupiter.core.push_integrations.sub.slack.channel_name import SlackChannelName
 from jupiter.core.push_integrations.sub.slack.task import SlackTask
-from jupiter.core.push_integrations.sub.slack.user_name import (
-    SlackUserName,
-)
+from jupiter.core.push_integrations.sub.slack.user_name import SlackUserName
 from jupiter.core.sync_target import SyncTarget
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
@@ -35,14 +32,16 @@ from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
 from jupiter.framework.update_action import UpdateAction
-from jupiter.framework.use_case import (
-    mutation_use_case,
+from jupiter.framework.use_case import mutation_use_case
+from jupiter.framework.use_case_io import (
+    UseCaseResultBase,
+    use_case_args,
+    use_case_result,
 )
-from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
 
 
 @use_case_args
-class SlackTaskUpdateArgs(UseCaseArgsBase):
+class SlackTaskUpdateArgs(JupiterUpdateCrownEntityArgs):
     """PersonFindArgs."""
 
     ref_id: EntityId
@@ -55,11 +54,22 @@ class SlackTaskUpdateArgs(UseCaseArgsBase):
     generation_difficulty: UpdateAction[Difficulty]
     generation_actionable_date: UpdateAction[ADate | None]
     generation_due_date: UpdateAction[ADate | None]
+    schedulability: UpdateAction[Schedulability]
+    scheduling_event_duration_mins: UpdateAction[int | None]
+    scheduling_event_count: UpdateAction[int | None]
+
+
+@use_case_result
+class SlackTaskUpdateResult(UseCaseResultBase):
+    """SlackTaskUpdate result."""
+
+    updated_slack_task: SlackTask
+    updated_inbox_task: InboxTask | None
 
 
 @mutation_use_case(WorkspaceFeature.SLACK_TASKS)
 class SlackTaskUpdateUseCase(
-    JupiterTransactionalLoggedInMutationUseCase[SlackTaskUpdateArgs, None]
+    JupiterUpdateCrownEntityUseCase[SlackTaskUpdateArgs, SlackTaskUpdateResult]
 ):
     """The command for updating a slack task."""
 
@@ -69,12 +79,14 @@ class SlackTaskUpdateUseCase(
         progress_reporter: ProgressReporter,
         context: JupiterLoggedInMutationContext,
         args: SlackTaskUpdateArgs,
-    ) -> None:
+    ) -> SlackTaskUpdateResult:
         """Execute the command's action."""
         user = context.user
         workspace = context.workspace
 
-        slack_task = await uow.get_for(SlackTask).load_by_id(args.ref_id)
+        slack_task = await self.load_entity(
+            uow, context.user.ref_id, SlackTask, args.ref_id
+        )
 
         if (
             args.generation_name.should_change
@@ -110,27 +122,18 @@ class SlackTaskUpdateUseCase(
         else:
             generation_extra_info = UpdateAction.do_nothing()
 
-        inbox_task_collection = await uow.get_for(InboxTaskCollection).load_by_parent(
+        await uow.get_for(InboxTaskCollection).load_by_parent(
             workspace.ref_id,
         )
-        all_inbox_tasks = await uow.get(
-            InboxTaskRepository
-        ).find_all_for_owner_created_desc(
-            parent_ref_id=inbox_task_collection.ref_id,
-            allow_archived=False,
-            owner=EntityLink.std(NamedEntityTag.SLACK_TASK.value, slack_task.ref_id),
+        slack_task_scheduling_params = build_scheduling_params_update(
+            slack_task.scheduling_params,
+            args.schedulability,
+            args.scheduling_event_duration_mins,
+            args.scheduling_event_count,
+            args.generation_difficulty.or_else(
+                slack_task.generation_extra_info.difficulty
+            ),
         )
-        generated_inbox_task = all_inbox_tasks[0]
-
-        generated_inbox_task = generated_inbox_task.update_link_to_slack_task(
-            ctx=context.domain_context,
-            user=slack_task.user,
-            channel=slack_task.channel,
-            message=slack_task.message,
-            generation_extra_info=slack_task.generation_extra_info,
-        )
-
-        await uow.get_for(InboxTask).save(generated_inbox_task)
 
         slack_task = slack_task.update(
             ctx=context.domain_context,
@@ -138,26 +141,57 @@ class SlackTaskUpdateUseCase(
             channel=args.channel,
             message=args.message,
             generation_extra_info=generation_extra_info,
+            scheduling_params=slack_task_scheduling_params,
         )
 
-        await uow.get_for(SlackTask).save(slack_task)
+        slack_task = await uow.get_for(SlackTask).save(slack_task)
         await progress_reporter.mark_updated(slack_task)
+
+        # The inbox task follows the task as it is now. It may not be there yet,
+        # or be archived: the generation after this makes or leaves it.
+        live_inbox_tasks = await uow.get(
+            InboxTaskRepository
+        ).find_all_for_owner_created_desc(
+            allow_archived=False,
+            owner=EntityLink.std(NamedEntityTag.SLACK_TASK.value, slack_task.ref_id),
+        )
+        generated_inbox_task: InboxTask | None = None
+        if len(live_inbox_tasks) > 0:
+            generated_inbox_task = live_inbox_tasks[0].update_link_to_slack_task(
+                ctx=context.domain_context,
+                user=slack_task.user,
+                channel=slack_task.channel,
+                message=slack_task.message,
+                generation_extra_info=slack_task.generation_extra_info,
+            )
+            generated_inbox_task = await uow.get_for(InboxTask).save(
+                generated_inbox_task
+            )
+            await progress_reporter.mark_updated(generated_inbox_task)
+
+        return SlackTaskUpdateResult(
+            updated_slack_task=slack_task,
+            updated_inbox_task=generated_inbox_task,
+        )
 
     async def _perform_post_transactional_mutation_work(
         self,
         progress_reporter: ProgressReporter,
         context: JupiterLoggedInMutationContext,
         args: SlackTaskUpdateArgs,
-        result: None,
+        result: SlackTaskUpdateResult,
     ) -> None:
         """Execute the command's post-mutation work."""
-        await GenService(self._ports.domain_storage_engine).do_it(
+        await GenService(
+            self._ports.domain_storage_engine,
+            self._concept_registry,
+        ).do_it(
             context.domain_context,
             progress_reporter=progress_reporter,
             user=context.user,
             workspace=context.workspace,
             gen_even_if_not_modified=False,
-            today=self._time_provider.get_current_date(),
+            today=context.user.local_date(context.domain_context.action_timestamp),
             gen_targets=[SyncTarget.SLACK_TASKS],
             period=None,
             filter_slack_task_ref_ids=[args.ref_id],

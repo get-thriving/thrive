@@ -21,16 +21,17 @@ export function userFeatureToDocsHelpSubject(
   }
 }
 
+/** The name of the app of the feature, as the rail and the settings have it. */
 export function workspaceFeatureName(feature: WorkspaceFeature): string {
   switch (feature) {
     case WorkspaceFeature.TODO_TASK:
-      return "Todo Tasks";
+      return "Todos";
     case WorkspaceFeature.WORKING_MEM:
       return "Working Mem";
     case WorkspaceFeature.TIME_PLANS:
       return "Time Plans";
     case WorkspaceFeature.SCHEDULE:
-      return "Schedule";
+      return "Calendar";
     case WorkspaceFeature.HABITS:
       return "Habits";
     case WorkspaceFeature.CHORES:
@@ -50,50 +51,11 @@ export function workspaceFeatureName(feature: WorkspaceFeature): string {
     case WorkspaceFeature.METRICS:
       return "Metrics";
     case WorkspaceFeature.PRM:
-      return "Personal Relationships Management";
+      return "PRM";
     case WorkspaceFeature.SLACK_TASKS:
       return "Slack Tasks";
     case WorkspaceFeature.EMAIL_TASKS:
       return "Email Tasks";
-  }
-}
-
-export function workspaceFeatureToDocsHelpSubject(
-  feature: WorkspaceFeature,
-): DocsHelpSubject {
-  switch (feature) {
-    case WorkspaceFeature.TODO_TASK:
-      return DocsHelpSubject.TODOS;
-    case WorkspaceFeature.WORKING_MEM:
-      return DocsHelpSubject.WORKING_MEM;
-    case WorkspaceFeature.TIME_PLANS:
-      return DocsHelpSubject.TIME_PLANS;
-    case WorkspaceFeature.SCHEDULE:
-      return DocsHelpSubject.SCHEDULE;
-    case WorkspaceFeature.HABITS:
-      return DocsHelpSubject.HABITS;
-    case WorkspaceFeature.CHORES:
-      return DocsHelpSubject.CHORES;
-    case WorkspaceFeature.BIG_PLANS:
-      return DocsHelpSubject.BIG_PLANS;
-    case WorkspaceFeature.JOURNALS:
-      return DocsHelpSubject.JOURNALS;
-    case WorkspaceFeature.DOCS:
-      return DocsHelpSubject.DOCS;
-    case WorkspaceFeature.VACATIONS:
-      return DocsHelpSubject.VACATIONS;
-    case WorkspaceFeature.LIFE_PLAN:
-      return DocsHelpSubject.LIFE_PLAN;
-    case WorkspaceFeature.SMART_LISTS:
-      return DocsHelpSubject.SMART_LISTS;
-    case WorkspaceFeature.METRICS:
-      return DocsHelpSubject.METRICS;
-    case WorkspaceFeature.PRM:
-      return DocsHelpSubject.PRM;
-    case WorkspaceFeature.SLACK_TASKS:
-      return DocsHelpSubject.SLACK_TASKS;
-    case WorkspaceFeature.EMAIL_TASKS:
-      return DocsHelpSubject.EMAIL_TASKS;
   }
 }
 

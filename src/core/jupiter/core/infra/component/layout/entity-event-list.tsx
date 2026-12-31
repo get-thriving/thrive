@@ -1,6 +1,6 @@
 import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
 import { Box, Collapse, IconButton, Stack, Typography } from "@mui/material";
-import { Link } from "@remix-run/react";
+import { Link } from "react-router";
 import { DateTime } from "luxon";
 import { useState } from "react";
 
@@ -41,6 +41,20 @@ function stripUseCaseSuffix(name: string): string {
   return name.replace(/UseCase$/, "");
 }
 
+function actorName(
+  userRefId: string,
+  user: EntityEventUser | undefined,
+): string {
+  switch (userRefId) {
+    case "system":
+      return "System";
+    case "guest":
+      return "Guest";
+    default:
+      return user?.name ?? "Unknown";
+  }
+}
+
 interface EntityEventRowProps {
   entry: EntityEventEntryData;
   user: EntityEventUser | undefined;
@@ -51,7 +65,7 @@ export function EntityEventRow({ entry, user }: EntityEventRowProps) {
   const formattedTimestamp = DateTime.fromISO(entry.timestamp).toLocaleString(
     DateTime.DATETIME_MED,
   );
-  const userName = user?.name ?? "Unknown";
+  const userName = actorName(entry.user_ref_id, user);
 
   return (
     <Box
@@ -65,7 +79,7 @@ export function EntityEventRow({ entry, user }: EntityEventRowProps) {
       <Typography variant="body2">
         <strong>{userName}</strong> {eventKindVerb(entry.event_kind)}{" "}
         <strong>{entry.entity_name ?? entry.event_name}</strong>
-        {entry.mutation_name && (
+        {entry.mutation_name && entry.mutation_name !== "Unknown" && (
           <>
             {" "}
             in mutation{" "}
@@ -87,11 +101,21 @@ export function EntityEventRow({ entry, user }: EntityEventRowProps) {
         <em>{entry.event_name}</em>
       </Typography>
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-        <Typography variant="caption" color="text.secondary">
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+          }}
+        >
           {formattedTimestamp} &middot; v{entry.entity_version} &middot;{" "}
           {entry.source}
         </Typography>
-        <IconButton size="small" onClick={() => setShowData((s) => !s)}>
+        <IconButton
+          size="small"
+          aria-label={showData ? "Hide the data" : "Show the data"}
+          aria-expanded={showData}
+          onClick={() => setShowData((s) => !s)}
+        >
           <ExpandMoreIcon
             fontSize="small"
             sx={{
@@ -137,7 +161,12 @@ export function EntityEventList({
   return (
     <Stack spacing={2}>
       {entries.length === 0 && (
-        <Typography variant="body2" color="text.secondary">
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+          }}
+        >
           {emptyMessage}
         </Typography>
       )}

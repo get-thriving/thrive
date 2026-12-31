@@ -9,12 +9,13 @@ from attrs import field as _attrs_field
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
-    from ..models.contact import Contact
+    from ..models.access_status import AccessStatus
     from ..models.inbox_task import InboxTask
     from ..models.metric import Metric
     from ..models.metric_entry import MetricEntry
     from ..models.note import Note
     from ..models.tag import Tag
+    from ..models.user_light import UserLight
 
 
 T = TypeVar("T", bound="MetricFindResponseEntry")
@@ -27,7 +28,8 @@ class MetricFindResponseEntry:
     Attributes:
         metric (Metric): A metric.
         tags (list[Tag]):
-        contacts (list[Contact]):
+        owner (UserLight): A user's ref id, name, and email address.
+        access_status (AccessStatus): The effective access status of a principal over a resource.
         note (None | Note | Unset):
         metric_entries (list[MetricEntry] | None | Unset):
         metric_collection_inbox_tasks (list[InboxTask] | None | Unset):
@@ -36,7 +38,8 @@ class MetricFindResponseEntry:
 
     metric: Metric
     tags: list[Tag]
-    contacts: list[Contact]
+    owner: UserLight
+    access_status: AccessStatus
     note: None | Note | Unset = UNSET
     metric_entries: list[MetricEntry] | None | Unset = UNSET
     metric_collection_inbox_tasks: list[InboxTask] | None | Unset = UNSET
@@ -44,7 +47,7 @@ class MetricFindResponseEntry:
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.note import Note
+        from ..models.note import Note  # noqa: PLC0415
 
         metric = self.metric.to_dict()
 
@@ -53,10 +56,9 @@ class MetricFindResponseEntry:
             tags_item = tags_item_data.to_dict()
             tags.append(tags_item)
 
-        contacts = []
-        for contacts_item_data in self.contacts:
-            contacts_item = contacts_item_data.to_dict()
-            contacts.append(contacts_item)
+        owner = self.owner.to_dict()
+
+        access_status = self.access_status.to_dict()
 
         note: dict[str, Any] | None | Unset
         if isinstance(self.note, Unset):
@@ -108,7 +110,8 @@ class MetricFindResponseEntry:
             {
                 "metric": metric,
                 "tags": tags,
-                "contacts": contacts,
+                "owner": owner,
+                "access_status": access_status,
             }
         )
         if note is not UNSET:
@@ -124,12 +127,13 @@ class MetricFindResponseEntry:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.contact import Contact
-        from ..models.inbox_task import InboxTask
-        from ..models.metric import Metric
-        from ..models.metric_entry import MetricEntry
-        from ..models.note import Note
-        from ..models.tag import Tag
+        from ..models.access_status import AccessStatus  # noqa: PLC0415
+        from ..models.inbox_task import InboxTask  # noqa: PLC0415
+        from ..models.metric import Metric  # noqa: PLC0415
+        from ..models.metric_entry import MetricEntry  # noqa: PLC0415
+        from ..models.note import Note  # noqa: PLC0415
+        from ..models.tag import Tag  # noqa: PLC0415
+        from ..models.user_light import UserLight  # noqa: PLC0415
 
         d = dict(src_dict)
         metric = Metric.from_dict(d.pop("metric"))
@@ -141,12 +145,9 @@ class MetricFindResponseEntry:
 
             tags.append(tags_item)
 
-        contacts = []
-        _contacts = d.pop("contacts")
-        for contacts_item_data in _contacts:
-            contacts_item = Contact.from_dict(contacts_item_data)
+        owner = UserLight.from_dict(d.pop("owner"))
 
-            contacts.append(contacts_item)
+        access_status = AccessStatus.from_dict(d.pop("access_status"))
 
         def _parse_note(data: object) -> None | Note | Unset:
             if data is None:
@@ -238,7 +239,8 @@ class MetricFindResponseEntry:
         metric_find_response_entry = cls(
             metric=metric,
             tags=tags,
-            contacts=contacts,
+            owner=owner,
+            access_status=access_status,
             note=note,
             metric_entries=metric_entries,
             metric_collection_inbox_tasks=metric_collection_inbox_tasks,

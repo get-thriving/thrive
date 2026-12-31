@@ -1,22 +1,37 @@
 import { App as CapacitorApp } from "@capacitor/app";
+import { Browser } from "@capacitor/browser";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { AppPlatform, AppShell } from "@jupiter/webapi-client";
-import type { LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
-import { Outlet, useLoaderData, useNavigate } from "@remix-run/react";
+import type {
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
+import { data, Outlet, useLoaderData, useNavigate } from "react-router";
 import { useEffect } from "react";
 import {
   GlobalPropertiesContext,
   serverToClientGlobalProperties,
-  serverToClientServiceProperties,
-  ServicePropertiesContext,
 } from "@jupiter/core/config-client";
-import {
-  GLOBAL_PROPERTIES,
-  SERVICE_PROPERTIES,
-} from "@jupiter/core/config-server";
+import { GLOBAL_PROPERTIES } from "@jupiter/core/config-server";
+import { FrontDoorInfoContext } from "@jupiter/core/infra/frontdoor-info-context";
+import { GoogleMapsApiKeyContext } from "@jupiter/core/infra/google-maps-api-key-context";
+import { OverdueThresholdsContext } from "@jupiter/core/infra/overdue-thresholds-context";
+import { ServiceLinksContext } from "@jupiter/core/infra/service-links-context";
+import { StartupLoadingScreen } from "@jupiter/core/infra/component/startup-loading-screen";
+import { hasShellFeature, ShellFeature } from "@jupiter/core/frontdoor";
+import { NotificationOpener } from "@jupiter/core/notifications/components/notification-opener";
 import { loadFrontDoorInfo } from "@jupiter/core/frontdoor.server";
+import { ensureDeviceCookie } from "@jupiter/core/users/sub/device/device-cookie.server";
+import {
+  tagBrowserWithAppShell,
+  tagRequestWithAppShell,
+} from "@jupiter/core/infra/telemetry/sentry/sentry-tags";
+
+import { ServicePropertiesContext } from "~/logic/config";
+import {
+  SERVICE_PROPERTIES,
+  serverToClientServiceProperties,
+} from "~/logic/config.server";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   // This is the only place where we can read this field.
@@ -25,14 +40,26 @@ export async function loader({ request }: LoaderFunctionArgs) {
     request.headers.get("Cookie"),
     request.headers.get("User-Agent"),
   );
+  tagRequestWithAppShell(frontDoor);
 
-  return json({
-    globalProperties: serverToClientGlobalProperties(GLOBAL_PROPERTIES),
-    serviceProperties: serverToClientServiceProperties(
-      SERVICE_PROPERTIES,
-      frontDoor,
-    ),
-  });
+  // Before anyone logs in, so that the workspace has an id to register the
+  // device by the first time it loads.
+  const deviceCookie = await ensureDeviceCookie(
+    request,
+    frontDoor,
+    SERVICE_PROPERTIES.sessionCookieSecure,
+  );
+
+  return data(
+    {
+      globalProperties: serverToClientGlobalProperties(GLOBAL_PROPERTIES),
+      serviceProperties: serverToClientServiceProperties(
+        SERVICE_PROPERTIES,
+        frontDoor,
+      ),
+    },
+    deviceCookie ? { headers: { "Set-Cookie": deviceCookie } } : undefined,
+  );
 }
 
 export const shouldRevalidate: ShouldRevalidateFunction = () => false;
@@ -42,41 +69,105 @@ export default function App() {
   const navigate = useNavigate();
 
   useEffect(() => {
+    tagBrowserWithAppShell(loaderData.serviceProperties.frontDoorInfo);
+  }, [loaderData.serviceProperties.frontDoorInfo]);
+
+  useEffect(() => {
+    // The shell already hid the splash on its loading page; this is in case
+    // we got here another way. The StartupLoadingScreen below covers the
+    // page until it is ready.
     if (
       loaderData.serviceProperties.frontDoorInfo.appShell ===
       AppShell.MOBILE_CAPACITOR
     ) {
       SplashScreen.hide();
     }
+  }, [loaderData.serviceProperties.frontDoorInfo]);
 
-    async function setupBackButton() {
-      const backHandler = await CapacitorApp.addListener("backButton", () => {
-        if (window.history.state?.idx > 0) {
-          navigate(-1);
-        } else {
-          CapacitorApp.exitApp();
-        }
-      });
-
-      return () => {
-        backHandler.remove();
-      };
-    }
-
+  useEffect(() => {
     if (
-      loaderData.serviceProperties.frontDoorInfo.appPlatform ===
-        AppPlatform.MOBILE_ANDROID ||
-      loaderData.serviceProperties.frontDoorInfo.appPlatform ===
+      loaderData.serviceProperties.frontDoorInfo.appPlatform !==
+        AppPlatform.MOBILE_ANDROID &&
+      loaderData.serviceProperties.frontDoorInfo.appPlatform !==
         AppPlatform.TABLET_ANDROID
     ) {
-      setupBackButton();
+      return;
     }
+
+    const backHandler = CapacitorApp.addListener("backButton", () => {
+      if (window.history.state?.idx > 0) {
+        navigate(-1);
+      } else {
+        CapacitorApp.exitApp();
+      }
+    });
+
+    return () => {
+      backHandler.then((handler) => handler.remove());
+    };
   }, [loaderData.serviceProperties.frontDoorInfo, navigate]);
+
+  useEffect(() => {
+    // The mobile shell lets the webview go to any server, so a link to
+    // another site would open inside the app with no way back. Send those to
+    // the system browser instead.
+    if (
+      !hasShellFeature(
+        loaderData.serviceProperties.frontDoorInfo,
+        ShellFeature.EXTERNAL_BROWSER,
+      )
+    ) {
+      return;
+    }
+
+    function handleClick(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0) {
+        return;
+      }
+
+      const anchor = (event.target as Element | null)?.closest("a[href]");
+      if (!(anchor instanceof HTMLAnchorElement)) {
+        return;
+      }
+
+      const url = new URL(anchor.href, window.location.href);
+      if (
+        (url.protocol !== "http:" && url.protocol !== "https:") ||
+        url.origin === window.location.origin
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      Browser.open({ url: url.toString() });
+    }
+
+    document.addEventListener("click", handleClick);
+    return () => document.removeEventListener("click", handleClick);
+  }, [loaderData.serviceProperties.frontDoorInfo]);
 
   return (
     <GlobalPropertiesContext.Provider value={loaderData.globalProperties}>
       <ServicePropertiesContext.Provider value={loaderData.serviceProperties}>
-        <Outlet />
+        <FrontDoorInfoContext.Provider
+          value={loaderData.serviceProperties.frontDoorInfo}
+        >
+          <ServiceLinksContext.Provider value={loaderData.serviceProperties}>
+            <OverdueThresholdsContext.Provider
+              value={loaderData.serviceProperties}
+            >
+              <GoogleMapsApiKeyContext.Provider
+                value={loaderData.serviceProperties}
+              >
+                {/* Ahead of the page, so it is drawn first. */}
+                {loaderData.serviceProperties.frontDoorInfo.appShell ===
+                  AppShell.MOBILE_CAPACITOR && <StartupLoadingScreen />}
+                <NotificationOpener />
+                <Outlet />
+              </GoogleMapsApiKeyContext.Provider>
+            </OverdueThresholdsContext.Provider>
+          </ServiceLinksContext.Provider>
+        </FrontDoorInfoContext.Provider>
       </ServicePropertiesContext.Provider>
     </GlobalPropertiesContext.Provider>
   );

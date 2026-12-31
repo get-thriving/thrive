@@ -1,5 +1,7 @@
 """The Jupiter external API."""
 
+# Wiring (ADR 0027): builds the API from its config and serves its routes.
+
 import asyncio
 
 from jupiter.api.config import (
@@ -10,9 +12,12 @@ from jupiter.api.config import (
     build_api_properties,
 )
 from jupiter.api.webapi_client import WebApiClient
+from jupiter.core.backend_blend import JupiterTelemetry
 from jupiter.core.config import build_global_properties
+from jupiter.core.infra.telemetry.sentry.jupiter_sentry_telemetry import (
+    JupiterSentryTelemetry,
+)
 from jupiter.framework.telemetry.local.local import LocalTelemetry
-from jupiter.framework.telemetry.sentry.sentry import SentryTelemetry
 from jupiter.framework.telemetry.telemetry import Telemetry
 from jupiter.framework.time_provider import CronRunTimeProvider, PerRequestTimeProvider
 
@@ -70,14 +75,32 @@ from jupiter_webapi_client.api.chores.chore_load import (
 from jupiter_webapi_client.api.chores.chore_remove import (
     asyncio_detailed as chore_remove,
 )
+from jupiter_webapi_client.api.chores.chore_stack_archive import (
+    asyncio_detailed as chore_stack_archive,
+)
+from jupiter_webapi_client.api.chores.chore_stack_create import (
+    asyncio_detailed as chore_stack_create,
+)
+from jupiter_webapi_client.api.chores.chore_stack_find import (
+    asyncio_detailed as chore_stack_find,
+)
+from jupiter_webapi_client.api.chores.chore_stack_load import (
+    asyncio_detailed as chore_stack_load,
+)
+from jupiter_webapi_client.api.chores.chore_stack_remove import (
+    asyncio_detailed as chore_stack_remove,
+)
+from jupiter_webapi_client.api.chores.chore_stack_update import (
+    asyncio_detailed as chore_stack_update,
+)
 from jupiter_webapi_client.api.chores.chore_suspend import (
     asyncio_detailed as chore_suspend,
 )
 from jupiter_webapi_client.api.chores.chore_unsuspend import (
     asyncio_detailed as chore_unsuspend,
 )
-from jupiter_webapi_client.api.chores.chore_update import (
-    asyncio_detailed as chore_update,
+from jupiter_webapi_client.api.chores.chore_update_and_sync import (
+    asyncio_detailed as chore_update_and_sync,
 )
 
 # --- Contacts API ---
@@ -140,6 +163,9 @@ from jupiter_webapi_client.api.docs.doc_remove import (
 from jupiter_webapi_client.api.docs.doc_update import (
     asyncio_detailed as doc_update,
 )
+from jupiter_webapi_client.api.docs.docs_find_shared import (
+    asyncio_detailed as docs_find_shared,
+)
 
 # --- Habits API ---
 from jupiter_webapi_client.api.habits.habit_archive import (
@@ -157,14 +183,47 @@ from jupiter_webapi_client.api.habits.habit_load import (
 from jupiter_webapi_client.api.habits.habit_remove import (
     asyncio_detailed as habit_remove,
 )
+from jupiter_webapi_client.api.habits.habit_stack_archive import (
+    asyncio_detailed as habit_stack_archive,
+)
+from jupiter_webapi_client.api.habits.habit_stack_create import (
+    asyncio_detailed as habit_stack_create,
+)
+from jupiter_webapi_client.api.habits.habit_stack_find import (
+    asyncio_detailed as habit_stack_find,
+)
+from jupiter_webapi_client.api.habits.habit_stack_load import (
+    asyncio_detailed as habit_stack_load,
+)
+from jupiter_webapi_client.api.habits.habit_stack_remove import (
+    asyncio_detailed as habit_stack_remove,
+)
+from jupiter_webapi_client.api.habits.habit_stack_update import (
+    asyncio_detailed as habit_stack_update,
+)
+from jupiter_webapi_client.api.habits.habit_streak_inactive_period_archive import (
+    asyncio_detailed as habit_streak_inactive_period_archive,
+)
+from jupiter_webapi_client.api.habits.habit_streak_inactive_period_create import (
+    asyncio_detailed as habit_streak_inactive_period_create,
+)
+from jupiter_webapi_client.api.habits.habit_streak_inactive_period_remove import (
+    asyncio_detailed as habit_streak_inactive_period_remove,
+)
+from jupiter_webapi_client.api.habits.habit_streak_inactive_period_reset import (
+    asyncio_detailed as habit_streak_inactive_period_reset,
+)
+from jupiter_webapi_client.api.habits.habit_streak_inactive_period_update import (
+    asyncio_detailed as habit_streak_inactive_period_update,
+)
 from jupiter_webapi_client.api.habits.habit_suspend import (
     asyncio_detailed as habit_suspend,
 )
 from jupiter_webapi_client.api.habits.habit_unsuspend import (
     asyncio_detailed as habit_unsuspend,
 )
-from jupiter_webapi_client.api.habits.habit_update import (
-    asyncio_detailed as habit_update,
+from jupiter_webapi_client.api.habits.habit_update_and_sync import (
+    asyncio_detailed as habit_update_and_sync,
 )
 
 # --- Inbox Tasks API ---
@@ -205,6 +264,27 @@ from jupiter_webapi_client.api.journals.journal_load_for_date_and_period import 
 )
 from jupiter_webapi_client.api.journals.journal_load_settings import (
     asyncio_detailed as journal_load_settings,
+)
+from jupiter_webapi_client.api.journals.journal_question_archive import (
+    asyncio_detailed as journal_question_archive,
+)
+from jupiter_webapi_client.api.journals.journal_question_create import (
+    asyncio_detailed as journal_question_create,
+)
+from jupiter_webapi_client.api.journals.journal_question_find import (
+    asyncio_detailed as journal_question_find,
+)
+from jupiter_webapi_client.api.journals.journal_question_load import (
+    asyncio_detailed as journal_question_load,
+)
+from jupiter_webapi_client.api.journals.journal_question_remove import (
+    asyncio_detailed as journal_question_remove,
+)
+from jupiter_webapi_client.api.journals.journal_question_reorder import (
+    asyncio_detailed as journal_question_reorder,
+)
+from jupiter_webapi_client.api.journals.journal_question_update import (
+    asyncio_detailed as journal_question_update,
 )
 from jupiter_webapi_client.api.journals.journal_remove import (
     asyncio_detailed as journal_remove,
@@ -323,6 +403,35 @@ from jupiter_webapi_client.api.life_plan.vision_remove import (
     asyncio_detailed as vision_remove,
 )
 
+# --- Locations API ---
+from jupiter_webapi_client.api.locations.location_archive import (
+    asyncio_detailed as location_archive,
+)
+from jupiter_webapi_client.api.locations.location_create import (
+    asyncio_detailed as location_create,
+)
+from jupiter_webapi_client.api.locations.location_find import (
+    asyncio_detailed as location_find,
+)
+from jupiter_webapi_client.api.locations.location_link_upsert import (
+    asyncio_detailed as location_link_upsert,
+)
+from jupiter_webapi_client.api.locations.location_link_upsert_from_candidate import (
+    asyncio_detailed as location_link_upsert_from_candidate,
+)
+from jupiter_webapi_client.api.locations.location_load import (
+    asyncio_detailed as location_load,
+)
+from jupiter_webapi_client.api.locations.location_remove import (
+    asyncio_detailed as location_remove,
+)
+from jupiter_webapi_client.api.locations.location_search import (
+    asyncio_detailed as location_search,
+)
+from jupiter_webapi_client.api.locations.location_update import (
+    asyncio_detailed as location_update,
+)
+
 # --- Metrics API ---
 from jupiter_webapi_client.api.metrics.metric_archive import (
     asyncio_detailed as metric_archive,
@@ -357,8 +466,8 @@ from jupiter_webapi_client.api.metrics.metric_load_settings import (
 from jupiter_webapi_client.api.metrics.metric_remove import (
     asyncio_detailed as metric_remove,
 )
-from jupiter_webapi_client.api.metrics.metric_update import (
-    asyncio_detailed as metric_update,
+from jupiter_webapi_client.api.metrics.metric_update_and_sync import (
+    asyncio_detailed as metric_update_and_sync,
 )
 
 # --- Notes API ---
@@ -415,8 +524,8 @@ from jupiter_webapi_client.api.prm.occasion_load import (
 from jupiter_webapi_client.api.prm.occasion_remove import (
     asyncio_detailed as occasion_remove,
 )
-from jupiter_webapi_client.api.prm.occasion_update import (
-    asyncio_detailed as occasion_update,
+from jupiter_webapi_client.api.prm.occasion_update_and_sync import (
+    asyncio_detailed as occasion_update_and_sync,
 )
 from jupiter_webapi_client.api.prm.person_archive import (
     asyncio_detailed as person_archive,
@@ -436,8 +545,25 @@ from jupiter_webapi_client.api.prm.person_load_settings import (
 from jupiter_webapi_client.api.prm.person_remove import (
     asyncio_detailed as person_remove,
 )
-from jupiter_webapi_client.api.prm.person_update import (
-    asyncio_detailed as person_update,
+from jupiter_webapi_client.api.prm.person_update_and_sync import (
+    asyncio_detailed as person_update_and_sync,
+)
+
+# --- Publish API ---
+from jupiter_webapi_client.api.publish.publish_entity_activate import (
+    asyncio_detailed as publish_entity_activate,
+)
+from jupiter_webapi_client.api.publish.publish_entity_create import (
+    asyncio_detailed as publish_entity_create,
+)
+from jupiter_webapi_client.api.publish.publish_entity_load import (
+    asyncio_detailed as publish_entity_load,
+)
+from jupiter_webapi_client.api.publish.publish_entity_load_by_external_id import (
+    asyncio_detailed as publish_entity_load_by_external_id,
+)
+from jupiter_webapi_client.api.publish.publish_entity_to_draft import (
+    asyncio_detailed as publish_entity_to_draft,
 )
 from jupiter_webapi_client.api.schedule.schedule_event_full_days_archive import (
     asyncio_detailed as schedule_event_full_days_archive,
@@ -593,8 +719,14 @@ from jupiter_webapi_client.api.time_events.time_event_in_day_block_create_for_bi
 from jupiter_webapi_client.api.time_events.time_event_in_day_block_create_for_chore import (
     asyncio_detailed as time_event_in_day_block_create_for_chore,
 )
+from jupiter_webapi_client.api.time_events.time_event_in_day_block_create_for_chore_stack import (
+    asyncio_detailed as time_event_in_day_block_create_for_chore_stack,
+)
 from jupiter_webapi_client.api.time_events.time_event_in_day_block_create_for_habit import (
     asyncio_detailed as time_event_in_day_block_create_for_habit,
+)
+from jupiter_webapi_client.api.time_events.time_event_in_day_block_create_for_habit_stack import (
+    asyncio_detailed as time_event_in_day_block_create_for_habit_stack,
 )
 from jupiter_webapi_client.api.time_events.time_event_in_day_block_create_for_time_plan_activity import (
     asyncio_detailed as time_event_in_day_block_create_for_time_plan_activity,
@@ -634,8 +766,17 @@ from jupiter_webapi_client.api.time_plans.time_plan_archive import (
 from jupiter_webapi_client.api.time_plans.time_plan_associate_big_plan_with_plan import (
     asyncio_detailed as time_plan_associate_big_plan_with_plan,
 )
+from jupiter_webapi_client.api.time_plans.time_plan_associate_chore_with_plan import (
+    asyncio_detailed as time_plan_associate_chore_with_plan,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_associate_habit_with_plan import (
+    asyncio_detailed as time_plan_associate_habit_with_plan,
+)
 from jupiter_webapi_client.api.time_plans.time_plan_associate_inbox_task_with_plan import (
     asyncio_detailed as time_plan_associate_inbox_task_with_plan,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_associate_todo_task_with_plan import (
+    asyncio_detailed as time_plan_associate_todo_task_with_plan,
 )
 from jupiter_webapi_client.api.time_plans.time_plan_associate_with_activities import (
     asyncio_detailed as time_plan_associate_with_activities,
@@ -643,8 +784,23 @@ from jupiter_webapi_client.api.time_plans.time_plan_associate_with_activities im
 from jupiter_webapi_client.api.time_plans.time_plan_associate_with_big_plans import (
     asyncio_detailed as time_plan_associate_with_big_plans,
 )
+from jupiter_webapi_client.api.time_plans.time_plan_associate_with_chore_stacks import (
+    asyncio_detailed as time_plan_associate_with_chore_stacks,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_associate_with_chores import (
+    asyncio_detailed as time_plan_associate_with_chores,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_associate_with_habit_stacks import (
+    asyncio_detailed as time_plan_associate_with_habit_stacks,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_associate_with_habits import (
+    asyncio_detailed as time_plan_associate_with_habits,
+)
 from jupiter_webapi_client.api.time_plans.time_plan_associate_with_inbox_tasks import (
     asyncio_detailed as time_plan_associate_with_inbox_tasks,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_associate_with_todo_tasks import (
+    asyncio_detailed as time_plan_associate_with_todo_tasks,
 )
 from jupiter_webapi_client.api.time_plans.time_plan_change_time_config import (
     asyncio_detailed as time_plan_change_time_config,
@@ -663,6 +819,27 @@ from jupiter_webapi_client.api.time_plans.time_plan_load_for_time_date_and_perio
 )
 from jupiter_webapi_client.api.time_plans.time_plan_load_settings import (
     asyncio_detailed as time_plan_load_settings,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_question_archive import (
+    asyncio_detailed as time_plan_question_archive,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_question_create import (
+    asyncio_detailed as time_plan_question_create,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_question_find import (
+    asyncio_detailed as time_plan_question_find,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_question_load import (
+    asyncio_detailed as time_plan_question_load,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_question_remove import (
+    asyncio_detailed as time_plan_question_remove,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_question_reorder import (
+    asyncio_detailed as time_plan_question_reorder,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_question_update import (
+    asyncio_detailed as time_plan_question_update,
 )
 from jupiter_webapi_client.api.time_plans.time_plan_remove import (
     asyncio_detailed as time_plan_remove,
@@ -690,6 +867,24 @@ from jupiter_webapi_client.api.todo.todo_task_remove import (
 from jupiter_webapi_client.api.todo.todo_task_update import (
     asyncio_detailed as todo_task_update,
 )
+from jupiter_webapi_client.api.vacations.travel_wish_archive import (
+    asyncio_detailed as travel_wish_archive,
+)
+from jupiter_webapi_client.api.vacations.travel_wish_create import (
+    asyncio_detailed as travel_wish_create,
+)
+from jupiter_webapi_client.api.vacations.travel_wish_find import (
+    asyncio_detailed as travel_wish_find,
+)
+from jupiter_webapi_client.api.vacations.travel_wish_load import (
+    asyncio_detailed as travel_wish_load,
+)
+from jupiter_webapi_client.api.vacations.travel_wish_remove import (
+    asyncio_detailed as travel_wish_remove,
+)
+from jupiter_webapi_client.api.vacations.travel_wish_update import (
+    asyncio_detailed as travel_wish_update,
+)
 
 # --- Vacations API ---
 from jupiter_webapi_client.api.vacations.vacation_archive import (
@@ -697,6 +892,9 @@ from jupiter_webapi_client.api.vacations.vacation_archive import (
 )
 from jupiter_webapi_client.api.vacations.vacation_create import (
     asyncio_detailed as vacation_create,
+)
+from jupiter_webapi_client.api.vacations.vacation_create_from_travel_wish import (
+    asyncio_detailed as vacation_create_from_travel_wish,
 )
 from jupiter_webapi_client.api.vacations.vacation_find import (
     asyncio_detailed as vacation_find,
@@ -729,20 +927,26 @@ async def main() -> None:
     global_properties = build_global_properties()
     service_properties = build_api_properties()
 
-    request_time_provider = PerRequestTimeProvider()
-    cron_run_time_provider = CronRunTimeProvider()
-
+    # Telemetry comes before anything else is built, so a failure in the rest of
+    # the startup is reported too (ADR 0026).
     telemetry: Telemetry
-
-    if (
-        global_properties.env.is_live
-        and global_properties.universe.hosting.is_hosted_global
-    ):
-        telemetry = SentryTelemetry(service_properties.sentry_dsn)
+    if global_properties.telemetry == JupiterTelemetry.SENTRY:
+        telemetry = JupiterSentryTelemetry(
+            global_properties,
+            service_properties.sentry_dsn,
+            service="api",
+            long_running=True,
+            traces_sample_rate=service_properties.sentry_traces_sample_rate,
+            # Third parties are not told: they would learn our trace ids and the
+            # release.
+            trace_propagation_targets=(service_properties.webapi_url,),
+        )
     else:
         telemetry = LocalTelemetry()
-
     telemetry.prepare()
+
+    request_time_provider = PerRequestTimeProvider()
+    cron_run_time_provider = CronRunTimeProvider()
 
     webapi_client = WebApiClient(global_properties, service_properties.webapi_url)
 
@@ -781,6 +985,25 @@ async def main() -> None:
                 JupiterApiGatewayMethod.get(time_plan_load_for_date_and_period),
             ),
             JupiterApiResource.build(
+                "questions",
+                JupiterApiGatewayMethod.get(time_plan_question_find),
+                JupiterApiGatewayMethod.post(time_plan_question_create),
+                JupiterApiResource.build(
+                    "reorder",
+                    JupiterApiGatewayMethod.post(time_plan_question_reorder),
+                ),
+                JupiterApiResource.build(
+                    ":ref_id",
+                    JupiterApiGatewayMethod.get(time_plan_question_load),
+                    JupiterApiGatewayMethod.put(time_plan_question_update),
+                    JupiterApiGatewayMethod.delete(time_plan_question_archive),
+                    JupiterApiResource.build(
+                        "remove",
+                        JupiterApiGatewayMethod.delete(time_plan_question_remove),
+                    ),
+                ),
+            ),
+            JupiterApiResource.build(
                 ":ref_id",
                 JupiterApiGatewayMethod.get(time_plan_load),
                 JupiterApiGatewayMethod.delete(time_plan_archive),
@@ -799,6 +1022,24 @@ async def main() -> None:
                     ),
                 ),
                 JupiterApiResource.build(
+                    "associate-habit",
+                    JupiterApiGatewayMethod.post(
+                        time_plan_associate_habit_with_plan,
+                    ),
+                ),
+                JupiterApiResource.build(
+                    "associate-chore",
+                    JupiterApiGatewayMethod.post(
+                        time_plan_associate_chore_with_plan,
+                    ),
+                ),
+                JupiterApiResource.build(
+                    "associate-todo-task",
+                    JupiterApiGatewayMethod.post(
+                        time_plan_associate_todo_task_with_plan,
+                    ),
+                ),
+                JupiterApiResource.build(
                     "associate-inbox-task",
                     JupiterApiGatewayMethod.post(
                         time_plan_associate_inbox_task_with_plan,
@@ -814,6 +1055,36 @@ async def main() -> None:
                     "associate-with-big-plans",
                     JupiterApiGatewayMethod.post(
                         time_plan_associate_with_big_plans,
+                    ),
+                ),
+                JupiterApiResource.build(
+                    "associate-with-habits",
+                    JupiterApiGatewayMethod.post(
+                        time_plan_associate_with_habits,
+                    ),
+                ),
+                JupiterApiResource.build(
+                    "associate-with-chores",
+                    JupiterApiGatewayMethod.post(
+                        time_plan_associate_with_chores,
+                    ),
+                ),
+                JupiterApiResource.build(
+                    "associate-with-habit-stacks",
+                    JupiterApiGatewayMethod.post(
+                        time_plan_associate_with_habit_stacks,
+                    ),
+                ),
+                JupiterApiResource.build(
+                    "associate-with-chore-stacks",
+                    JupiterApiGatewayMethod.post(
+                        time_plan_associate_with_chore_stacks,
+                    ),
+                ),
+                JupiterApiResource.build(
+                    "associate-with-todo-tasks",
+                    JupiterApiGatewayMethod.post(
+                        time_plan_associate_with_todo_tasks,
                     ),
                 ),
                 JupiterApiResource.build(
@@ -941,9 +1212,45 @@ async def main() -> None:
             JupiterApiGatewayMethod.get(habit_find),
             JupiterApiGatewayMethod.post(habit_create),
             JupiterApiResource.build(
+                "streak-inactive-periods",
+                JupiterApiGatewayMethod.post(habit_streak_inactive_period_create),
+                JupiterApiResource.build(
+                    "reset",
+                    JupiterApiGatewayMethod.post(habit_streak_inactive_period_reset),
+                ),
+                JupiterApiResource.build(
+                    ":ref_id",
+                    JupiterApiGatewayMethod.put(habit_streak_inactive_period_update),
+                    JupiterApiGatewayMethod.delete(
+                        habit_streak_inactive_period_archive
+                    ),
+                    JupiterApiResource.build(
+                        "remove",
+                        JupiterApiGatewayMethod.delete(
+                            habit_streak_inactive_period_remove
+                        ),
+                    ),
+                ),
+            ),
+            JupiterApiResource.build(
+                "stacks",
+                JupiterApiGatewayMethod.get(habit_stack_find),
+                JupiterApiGatewayMethod.post(habit_stack_create),
+                JupiterApiResource.build(
+                    ":ref_id",
+                    JupiterApiGatewayMethod.get(habit_stack_load),
+                    JupiterApiGatewayMethod.put(habit_stack_update),
+                    JupiterApiGatewayMethod.delete(habit_stack_archive),
+                    JupiterApiResource.build(
+                        "remove",
+                        JupiterApiGatewayMethod.delete(habit_stack_remove),
+                    ),
+                ),
+            ),
+            JupiterApiResource.build(
                 ":ref_id",
                 JupiterApiGatewayMethod.get(habit_load),
-                JupiterApiGatewayMethod.put(habit_update),
+                JupiterApiGatewayMethod.put(habit_update_and_sync),
                 JupiterApiGatewayMethod.delete(habit_archive),
                 JupiterApiResource.build(
                     "remove",
@@ -965,9 +1272,24 @@ async def main() -> None:
             JupiterApiGatewayMethod.get(chore_find),
             JupiterApiGatewayMethod.post(chore_create),
             JupiterApiResource.build(
+                "stacks",
+                JupiterApiGatewayMethod.get(chore_stack_find),
+                JupiterApiGatewayMethod.post(chore_stack_create),
+                JupiterApiResource.build(
+                    ":ref_id",
+                    JupiterApiGatewayMethod.get(chore_stack_load),
+                    JupiterApiGatewayMethod.put(chore_stack_update),
+                    JupiterApiGatewayMethod.delete(chore_stack_archive),
+                    JupiterApiResource.build(
+                        "remove",
+                        JupiterApiGatewayMethod.delete(chore_stack_remove),
+                    ),
+                ),
+            ),
+            JupiterApiResource.build(
                 ":ref_id",
                 JupiterApiGatewayMethod.get(chore_load),
-                JupiterApiGatewayMethod.put(chore_update),
+                JupiterApiGatewayMethod.put(chore_update_and_sync),
                 JupiterApiGatewayMethod.delete(chore_archive),
                 JupiterApiResource.build(
                     "remove",
@@ -1052,6 +1374,10 @@ async def main() -> None:
                     ),
                 ),
             ),
+            JupiterApiResource.build(
+                "shared",
+                JupiterApiGatewayMethod.get(docs_find_shared),
+            ),
         ),
         # Journals
         JupiterApiResource.build(
@@ -1066,6 +1392,25 @@ async def main() -> None:
             JupiterApiResource.build(
                 "for-date-and-period",
                 JupiterApiGatewayMethod.get(journal_load_for_date_and_period),
+            ),
+            JupiterApiResource.build(
+                "questions",
+                JupiterApiGatewayMethod.get(journal_question_find),
+                JupiterApiGatewayMethod.post(journal_question_create),
+                JupiterApiResource.build(
+                    "reorder",
+                    JupiterApiGatewayMethod.post(journal_question_reorder),
+                ),
+                JupiterApiResource.build(
+                    ":ref_id",
+                    JupiterApiGatewayMethod.get(journal_question_load),
+                    JupiterApiGatewayMethod.put(journal_question_update),
+                    JupiterApiGatewayMethod.delete(journal_question_archive),
+                    JupiterApiResource.build(
+                        "remove",
+                        JupiterApiGatewayMethod.delete(journal_question_remove),
+                    ),
+                ),
             ),
             JupiterApiResource.build(
                 ":ref_id",
@@ -1196,7 +1541,7 @@ async def main() -> None:
             JupiterApiResource.build(
                 ":ref_id",
                 JupiterApiGatewayMethod.get(metric_load),
-                JupiterApiGatewayMethod.put(metric_update),
+                JupiterApiGatewayMethod.put(metric_update_and_sync),
                 JupiterApiGatewayMethod.delete(metric_archive),
                 JupiterApiResource.build(
                     "remove",
@@ -1232,7 +1577,7 @@ async def main() -> None:
                 JupiterApiResource.build(
                     ":ref_id",
                     JupiterApiGatewayMethod.get(person_load),
-                    JupiterApiGatewayMethod.put(person_update),
+                    JupiterApiGatewayMethod.put(person_update_and_sync),
                     JupiterApiGatewayMethod.delete(person_archive),
                     JupiterApiResource.build(
                         "remove",
@@ -1244,7 +1589,7 @@ async def main() -> None:
                         JupiterApiResource.build(
                             ":occasions:ref_id",
                             JupiterApiGatewayMethod.get(occasion_load),
-                            JupiterApiGatewayMethod.put(occasion_update),
+                            JupiterApiGatewayMethod.put(occasion_update_and_sync),
                             JupiterApiGatewayMethod.delete(occasion_archive),
                             JupiterApiResource.build(
                                 "remove",
@@ -1300,19 +1645,41 @@ async def main() -> None:
                 ),
             ),
         ),
-        # Vacations
+        # Vacations (vacations under vacations/vacations, travel wishes under vacations/travel-wishes)
         JupiterApiResource.build(
             "vacations",
-            JupiterApiGatewayMethod.get(vacation_find),
-            JupiterApiGatewayMethod.post(vacation_create),
             JupiterApiResource.build(
-                ":ref_id",
-                JupiterApiGatewayMethod.get(vacation_load),
-                JupiterApiGatewayMethod.put(vacation_update),
-                JupiterApiGatewayMethod.delete(vacation_archive),
+                "vacations",
+                JupiterApiGatewayMethod.get(vacation_find),
+                JupiterApiGatewayMethod.post(vacation_create),
                 JupiterApiResource.build(
-                    "remove",
-                    JupiterApiGatewayMethod.delete(vacation_remove),
+                    "from-travel-wish",
+                    JupiterApiGatewayMethod.post(vacation_create_from_travel_wish),
+                ),
+                JupiterApiResource.build(
+                    ":ref_id",
+                    JupiterApiGatewayMethod.get(vacation_load),
+                    JupiterApiGatewayMethod.put(vacation_update),
+                    JupiterApiGatewayMethod.delete(vacation_archive),
+                    JupiterApiResource.build(
+                        "remove",
+                        JupiterApiGatewayMethod.delete(vacation_remove),
+                    ),
+                ),
+            ),
+            JupiterApiResource.build(
+                "travel-wishes",
+                JupiterApiGatewayMethod.get(travel_wish_find),
+                JupiterApiGatewayMethod.post(travel_wish_create),
+                JupiterApiResource.build(
+                    ":ref_id",
+                    JupiterApiGatewayMethod.get(travel_wish_load),
+                    JupiterApiGatewayMethod.put(travel_wish_update),
+                    JupiterApiGatewayMethod.delete(travel_wish_archive),
+                    JupiterApiResource.build(
+                        "remove",
+                        JupiterApiGatewayMethod.delete(travel_wish_remove),
+                    ),
                 ),
             ),
         ),
@@ -1389,6 +1756,34 @@ async def main() -> None:
                     ),
                 ),
             ),
+            # Locations
+            JupiterApiResource.build(
+                "locations",
+                JupiterApiGatewayMethod.get(location_find),
+                JupiterApiGatewayMethod.post(location_create),
+                JupiterApiResource.build(
+                    "search",
+                    JupiterApiGatewayMethod.post(location_search),
+                ),
+                JupiterApiResource.build(
+                    "link",
+                    JupiterApiGatewayMethod.post(location_link_upsert),
+                ),
+                JupiterApiResource.build(
+                    "link-from-candidate",
+                    JupiterApiGatewayMethod.post(location_link_upsert_from_candidate),
+                ),
+                JupiterApiResource.build(
+                    ":ref_id",
+                    JupiterApiGatewayMethod.get(location_load),
+                    JupiterApiGatewayMethod.put(location_update),
+                    JupiterApiGatewayMethod.delete(location_archive),
+                    JupiterApiResource.build(
+                        "remove",
+                        JupiterApiGatewayMethod.delete(location_remove),
+                    ),
+                ),
+            ),
             # Tags
             JupiterApiResource.build(
                 "tags",
@@ -1406,6 +1801,32 @@ async def main() -> None:
                     JupiterApiResource.build(
                         "remove",
                         JupiterApiGatewayMethod.delete(tag_remove),
+                    ),
+                ),
+            ),
+            # Publish
+            JupiterApiResource.build(
+                "publish",
+                JupiterApiResource.build(
+                    "entities",
+                    JupiterApiGatewayMethod.post(publish_entity_create),
+                    JupiterApiResource.build(
+                        "load-by-external-id",
+                        JupiterApiGatewayMethod.post(
+                            publish_entity_load_by_external_id
+                        ),
+                    ),
+                    JupiterApiResource.build(
+                        ":ref_id",
+                        JupiterApiGatewayMethod.get(publish_entity_load),
+                        JupiterApiResource.build(
+                            "activate",
+                            JupiterApiGatewayMethod.post(publish_entity_activate),
+                        ),
+                        JupiterApiResource.build(
+                            "to-draft",
+                            JupiterApiGatewayMethod.post(publish_entity_to_draft),
+                        ),
                     ),
                 ),
             ),
@@ -1436,6 +1857,18 @@ async def main() -> None:
                         "for-chore",
                         JupiterApiGatewayMethod.post(
                             time_event_in_day_block_create_for_chore,
+                        ),
+                    ),
+                    JupiterApiResource.build(
+                        "for-habit-stack",
+                        JupiterApiGatewayMethod.post(
+                            time_event_in_day_block_create_for_habit_stack,
+                        ),
+                    ),
+                    JupiterApiResource.build(
+                        "for-chore-stack",
+                        JupiterApiGatewayMethod.post(
+                            time_event_in_day_block_create_for_chore_stack,
                         ),
                     ),
                     JupiterApiResource.build(
@@ -1474,7 +1907,7 @@ async def main() -> None:
     rich_print(f"  Universe: {global_properties.universe}")
     rich_print(f"  Environment: {global_properties.env}")
     rich_print(f"  Instance: {global_properties.instance}")
-    rich_print(f"  Hosting: {global_properties.universe.hosting}")
+    rich_print(f"  Hosting: {global_properties.hosting}")
     rich_print("=" * 80)
 
     await api_service.run()
@@ -1482,7 +1915,13 @@ async def main() -> None:
 
 def sync_main() -> None:
     """Run the main function synchronously."""
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        # How watchfiles stops the service to reload it on a change, and how a
+        # person stops it. Uvicorn finishes shutting down and then raises the
+        # signal again, which is no error to print a traceback for.
+        pass
 
 
 if __name__ == "__main__":

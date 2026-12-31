@@ -10,10 +10,11 @@ interface TimeDiffTagProps {
   today: ADate;
   labelPrefix: string;
   collectionTime: ADate | Timestamp;
-  /** Shorter label prefix (e.g. "Last modified" → "Modified") and largest unit only (`10m ago`, `5d ago`, …). */
+  /** Largest unit only (`10m ago`, `5d ago`, …), rather than all of them (`1y 10m 5d ago`). */
   compact?: boolean;
 }
 
+/** A shorter label prefix, e.g. "Last modified" → "Modified". */
 function abbreviatedTimeDiffLabelPrefix(labelPrefix: string): string {
   const match = /^Last\s+(.+)$/i.exec(labelPrefix.trim());
   if (match) {
@@ -74,50 +75,18 @@ export function TimeDiffTag(props: TimeDiffTagProps) {
     const collectionTime = timestampToDate(props.collectionTime);
     const diff = today.diff(collectionTime, ["years", "months", "days"]);
 
-    const diffYears = Math.ceil(diff.years);
-    const diffMonths = Math.ceil(diff.months);
-    const diffDays = Math.ceil(diff.days);
+    const parts = [
+      { value: Math.ceil(diff.years), unit: "y" },
+      { value: Math.ceil(diff.months), unit: "m" },
+      { value: Math.ceil(diff.days), unit: "d" },
+    ]
+      .filter((part) => part.value > 0)
+      .map((part) => `${part.value}${part.unit}`);
 
-    if (diffYears > 0) {
-      if (diffYears === 1) {
-        diffStr += "1 year";
-      } else {
-        diffStr += `${diffYears} years`;
-      }
-    }
-
-    if (diffMonths > 0) {
-      if (diffStr.length > 0) {
-        diffStr += ", ";
-      }
-      if (diffMonths === 1) {
-        diffStr += "1 month";
-      } else {
-        diffStr += `${diffMonths} months`;
-      }
-    }
-
-    if (diffDays > 0) {
-      if (diffStr.length > 0) {
-        diffStr += ", ";
-      }
-      if (diffDays === 1) {
-        diffStr += "1 day";
-      } else {
-        diffStr += `${diffDays} days`;
-      }
-    }
-
-    if (diffStr.length === 0) {
-      diffStr = "today";
-    } else {
-      diffStr += " ago";
-    }
+    diffStr = parts.length === 0 ? "today" : `${parts.join(" ")} ago`;
   }
 
-  const labelPrefix = props.compact
-    ? abbreviatedTimeDiffLabelPrefix(props.labelPrefix)
-    : props.labelPrefix;
+  const labelPrefix = abbreviatedTimeDiffLabelPrefix(props.labelPrefix);
 
   return (
     <ClientOnly fallback={<></>}>

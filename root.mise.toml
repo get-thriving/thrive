@@ -6,7 +6,7 @@ run = "true"
 hide = true
 sources = ["README.md"]
 outputs = { auto = true }
-run = "npx markdownlint-cli2 --fix README.md"
+run = "./tasks/_resources/check/lint/markdownlint-cli2.sh --fix README.md"
 
 ["root:fix"]
 description = "Fix the root"
@@ -17,6 +17,11 @@ run = "true"
 hide = true
 outputs = { auto = true }
 run = "mkdir -p secrets && touch secrets/Config.secrets"
+
+["root:install:license-dev-key"]
+hide = true
+depends = ["root:install:prepare-secrets", "root:install:pyproject"]
+run = "python tasks/_resources/generate-license-dev-key.py"
 
 ["root:install:pyproject"]
 hide = true
@@ -95,7 +100,7 @@ run = "libyear toml pyproject.toml"
 
 ["root:libyear:pnpm-libyear"]
 hide = true
-run = "npx libyear"
+run = "npx libyear --package-manager pnpm"
 
 ["root:libyear"]
 description = "Check root libyear"
@@ -118,7 +123,12 @@ run = "uv run yamllint --config-file=./tasks/_resources/check/lint/yamllint .git
 hide = true
 sources = ["README.md"]
 outputs = { auto = true }
-run = "npx markdownlint-cli2 README.md"
+run = "./tasks/_resources/check/lint/markdownlint-cli2.sh README.md"
+
+["root:lint:conventions"]
+hide = true
+description = "Check that the parts of the repository agree (ADR 0027)"
+run = "uv run pytest -q -c tasks/_resources/check/conventions/pytest.ini --rootdir tasks/_resources/check/conventions tasks/_resources/check/conventions"
 
 ["root:lint"]
 description = "Check root lint"

@@ -1,39 +1,44 @@
-import { ApiError } from "@jupiter/webapi-client";
 import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
-import type { ActionFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
-import { useActionData, useNavigation } from "@remix-run/react";
-import { StatusCodes } from "http-status-codes";
+import type {
+  ActionFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
+import { redirect, useActionData, useNavigation } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
 import { parseForm } from "zodix";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
-import { LeafPanel } from "@jupiter/core/infra/component/layout/leaf-panel";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import {
   ActionSingle,
   SectionActions,
 } from "@jupiter/core/infra/component/section-actions";
-import { validationErrorToUIErrorInfo } from "@jupiter/core/infra/action-result";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { handleActionApiError } from "@jupiter/core/infra/errors.server";
+import {
+  CREATE_AND_ANOTHER_INTENT,
+  createAnotherLocation,
+  isCreateAndAnother,
+} from "@jupiter/core/infra/create-and-another";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
 const ParamsSchema = z.object({});
 
 const CreateFormSchema = z.object({
+  intent: z.string().optional(),
   name: z.string(),
 });
 
 export const handle = {
   displayType: DisplayType.LEAF,
+  label: "New tag",
 };
 
-export async function action({ request }: ActionFunctionArgs) {
+export async function action({ request, url }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const form = await parseForm(request, CreateFormSchema);
 
@@ -42,16 +47,13 @@ export async function action({ request }: ActionFunctionArgs) {
       name: form.name,
     });
 
-    return redirect(`/app/workspace/core/tags/${result.new_tag.ref_id}`);
-  } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
-    ) {
-      return json(validationErrorToUIErrorInfo(error.body));
+    if (isCreateAndAnother(form.intent)) {
+      return redirect(createAnotherLocation(url));
     }
 
-    throw error;
+    return redirect(`/app/workspace/core/tags/${result.new_tag.ref_id}`);
+  } catch (error) {
+    return handleActionApiError(error);
   }
 }
 
@@ -65,7 +67,8 @@ export default function NewTag() {
   const inputsEnabled = navigation.state === "idle";
 
   return (
-    <LeafPanel
+    <EntityPanel
+      kind="leaf"
       key="core/tags/new"
       fakeKey={"core/tags/new"}
       returnLocation="/app/workspace/core/tags"
@@ -87,17 +90,30 @@ export default function NewTag() {
                 value: "create",
                 highlight: true,
               }),
+              ActionSingle({
+                id: "tag-create-and-another",
+                text: "Create & Another",
+                value: CREATE_AND_ANOTHER_INTENT,
+              }),
             ]}
           />
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
-          <OutlinedInput label="Name" name="name" readOnly={!inputsEnabled} />
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
+          <OutlinedInput
+            id="name-input"
+            label="Name"
+            name="name"
+            readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
+          />
           <FieldError actionResult={actionData} fieldName="/name" />
         </FormControl>
       </SectionCard>
-    </LeafPanel>
+    </EntityPanel>
   );
 }
 

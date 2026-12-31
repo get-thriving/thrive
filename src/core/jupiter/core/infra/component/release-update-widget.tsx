@@ -5,55 +5,76 @@ import {
   AppShell,
 } from "@jupiter/webapi-client";
 import {
-  Box,
   Button,
   Card,
   CardActions,
   CardContent,
   Typography,
-  styled,
 } from "@mui/material";
-import { useFetcher } from "@remix-run/react";
 import { useContext, useEffect, useState } from "react";
 
-import {
-  GlobalPropertiesContext,
-  ServicePropertiesContext,
-} from "#/core/config-client";
+import { GlobalPropertiesContext } from "#/core/config-client";
+import { FloatingBox } from "#/core/infra/component/floating-box";
+import { FrontDoorInfoContext } from "#/core/infra/frontdoor-info-context";
 import type { ReleaseManifestResult } from "#/core/infra/release";
 
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 
+async function loadReleaseManifest(): Promise<
+  ReleaseManifestResult | undefined
+> {
+  try {
+    const response = await fetch("/release-manifest", { cache: "no-store" });
+    return (await response.json()) as ReleaseManifestResult;
+  } catch (error) {
+    console.error("Failed to check for a new version", error);
+    return undefined;
+  }
+}
+
 export function ReleaseUpdateWidget() {
-  const releaseManifestFetcher = useFetcher<ReleaseManifestResult>();
   const globalProperties = useContext(GlobalPropertiesContext);
-  const serviceProperties = useContext(ServicePropertiesContext);
+  const frontDoorInfo = useContext(FrontDoorInfoContext);
   const [dismiss, setDismiss] = useState(false);
+  const [releaseManifestData, setReleaseManifestData] = useState<
+    ReleaseManifestResult | undefined
+  >(undefined);
 
   useEffect(() => {
-    const intervalId = setInterval(() => {
-      releaseManifestFetcher.load("/release-manifest");
-    }, REFRESH_INTERVAL_MS);
+    let cancelled = false;
 
-    return () => clearInterval(intervalId);
-  }, [releaseManifestFetcher]);
+    const refresh = () => {
+      void loadReleaseManifest().then((data) => {
+        if (!cancelled && data !== undefined) {
+          setReleaseManifestData(data);
+        }
+      });
+    };
+
+    // Once on load, so an app that is behind hears of it at once, and then
+    // every so often for a release that comes out while it is open.
+    refresh();
+    const intervalId = setInterval(refresh, REFRESH_INTERVAL_MS);
+
+    return () => {
+      cancelled = true;
+      clearInterval(intervalId);
+    };
+  }, []);
 
   if (dismiss) {
     return <></>;
   }
 
-  if (releaseManifestFetcher.data === undefined) {
+  if (releaseManifestData === undefined) {
     return <></>;
   }
 
-  if (
-    releaseManifestFetcher.data.ok === false ||
-    !releaseManifestFetcher.data.res
-  ) {
+  if (releaseManifestData.ok === false || !releaseManifestData.res) {
     return <></>;
   }
 
-  const releaseManifestResult = releaseManifestFetcher.data.res;
+  const releaseManifestResult = releaseManifestData.res;
 
   // First thing we check is if the latest server version is different from the client version.
   //   * Typically, we release a new version of the app much rarer than we do a new release of webui.
@@ -64,18 +85,17 @@ export function ReleaseUpdateWidget() {
   // If there is, we will show the download button.
   // If there isn't, we continue the analysis.
   if (
-    releaseManifestResult.latestServerVersion !==
-    serviceProperties.frontDoorInfo.clientVersion
+    releaseManifestResult.latestServerVersion !== frontDoorInfo.clientVersion
   ) {
     let action = false;
 
-    switch (serviceProperties.frontDoorInfo.appShell) {
+    switch (frontDoorInfo.appShell) {
       case AppShell.BROWSER:
       case AppShell.PWA:
         break;
 
       case AppShell.DESKTOP_ELECTRON:
-        switch (serviceProperties.frontDoorInfo.appDistribution) {
+        switch (frontDoorInfo.appDistribution) {
           case AppDistribution.MAC_WEB:
             if (
               releaseManifestResult.manifest[AppDistribution.MAC_WEB] ===
@@ -95,7 +115,7 @@ export function ReleaseUpdateWidget() {
         }
         break;
       case AppShell.MOBILE_CAPACITOR:
-        switch (serviceProperties.frontDoorInfo.appPlatform) {
+        switch (frontDoorInfo.appPlatform) {
           case AppPlatform.MOBILE_IOS:
           case AppPlatform.TABLET_IOS:
             if (
@@ -121,7 +141,7 @@ export function ReleaseUpdateWidget() {
 
     if (action) {
       return (
-        <StyledFloatingBox>
+        <FloatingBox>
           <Card>
             <CardContent>
               <Typography variant="body1">
@@ -135,7 +155,7 @@ export function ReleaseUpdateWidget() {
                 color="primary"
                 component={"a"}
                 target="_blank"
-                href={`/apps-latest-versions?distribution=${serviceProperties.frontDoorInfo.appDistribution}`}
+                href={`/apps-latest-versions?distribution=${frontDoorInfo.appDistribution}`}
               >
                 Download
               </Button>
@@ -148,7 +168,7 @@ export function ReleaseUpdateWidget() {
               </Button>
             </CardActions>
           </Card>
-        </StyledFloatingBox>
+        </FloatingBox>
       );
     }
   }
@@ -157,7 +177,7 @@ export function ReleaseUpdateWidget() {
   // This means that the core that's running locally inside the app shell needs a reload.
   if (releaseManifestResult.latestServerVersion !== globalProperties.version) {
     return (
-      <StyledFloatingBox>
+      <FloatingBox>
         <Card>
           <CardContent>
             <Typography variant="body1">
@@ -181,20 +201,10 @@ export function ReleaseUpdateWidget() {
             </Button>
           </CardActions>
         </Card>
-      </StyledFloatingBox>
+      </FloatingBox>
     );
   }
 
   // Nothing to update!
   return <></>;
 }
-
-const StyledFloatingBox = styled(Box)({
-  position: "fixed",
-  bottom: 0,
-  left: "calc(50% - 150px)",
-  width: "300px",
-  marginBottom: "1rem",
-  padding: "1rem",
-  borderRadius: "1rem",
-});

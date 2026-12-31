@@ -1,6 +1,8 @@
 import {
   ADate,
   ChapterSummary,
+  CollaborationInviteEntry,
+  CollaborationRequestEntry,
   InboxTask,
   LifePlan,
   MOTD,
@@ -8,13 +10,19 @@ import {
   Timezone,
   TimePlanActivityDoneness,
   BigPlan,
+  TodoTask,
   TimePlanActivity,
   TimePlan,
   CalendarEventsEntries,
   RecurringTaskPeriod,
   Habit,
+  HabitStack,
+  Chore,
+  ChoreStack,
   HabitStreakMark,
   UserScoreOverview,
+  UserStreakHistory,
+  UserStreakOverview,
   UserScoreHistory,
   BigPlanStats,
   Vision,
@@ -36,12 +44,14 @@ import {
 } from "@mui/material";
 import { DateTime } from "luxon";
 import { PropsWithChildren } from "react";
-import { Link } from "@remix-run/react";
+import { Link } from "react-router";
 
 import {
   InboxTaskParent,
   InboxTaskOptimisticState,
 } from "#/core/common/sub/inbox_tasks/root";
+import type { StreakInactivePeriodRange } from "#/core/apps/habits/streak-calendar";
+import type { HomeWidgetProperties } from "#/core/home/sub/widget/root";
 import {
   isWidgetDimensionFlex,
   isWidgetDimensionKSized,
@@ -57,6 +67,7 @@ const WIDGET_HEIGHT_IN_REM_BASE = 14;
 interface HabitStreakEntry {
   habit: Habit;
   streakMarks: HabitStreakMark[];
+  streakInactivePeriods: StreakInactivePeriodRange[];
 }
 
 interface BigPlanEntry {
@@ -124,6 +135,11 @@ export interface WidgetProps {
       activities: TimePlanActivity[];
       targetInboxTasks: InboxTask[];
       targetBigPlans: BigPlan[];
+      targetTodoTasks: TodoTask[];
+      targetHabits: Habit[];
+      targetHabitStacks?: HabitStack[];
+      targetChoreStacks?: ChoreStack[];
+      targetChores: Chore[];
       activityDoneness: Record<string, TimePlanActivityDoneness>;
     };
     timePlanForWeek?: {
@@ -131,16 +147,38 @@ export interface WidgetProps {
       activities: TimePlanActivity[];
       targetInboxTasks: InboxTask[];
       targetBigPlans: BigPlan[];
+      targetTodoTasks: TodoTask[];
+      targetHabits: Habit[];
+      targetHabitStacks?: HabitStack[];
+      targetChoreStacks?: ChoreStack[];
+      targetChores: Chore[];
       activityDoneness: Record<string, TimePlanActivityDoneness>;
     };
   };
   gamificationOverview?: UserScoreOverview;
   gamificationHistory?: UserScoreHistory;
+  streakOverview?: UserStreakOverview;
+  streakHistory?: UserStreakHistory;
   lifePlan?: LifePlan;
   activeVision?: { vision: Vision; note: Note };
   activeChapters?: ChapterSummary[];
   aspectsByRefId?: Record<string, AspectSummary>;
+  collaboration?: {
+    invites: CollaborationInviteEntry[];
+    incomingRequests: CollaborationRequestEntry[];
+    outgoingRequests: CollaborationRequestEntry[];
+    inputsEnabled: boolean;
+    onAcknowledgeInvite: (accessInviteRefId: string) => void;
+    onCancelInvite: (accessInviteRefId: string) => void;
+    onAcceptRequest: (accessRequestRefId: string) => void;
+    onRejectRequest: (accessRequestRefId: string) => void;
+  };
   geometry: WidgetGeometry;
+  /** What the widget was configured with, for a widget placed on a home tab.
+   * A widget shown anywhere else has none, and shows everything. */
+  properties?: HomeWidgetProperties;
+  /** Where the placed widget gets configured. */
+  settingsLocation?: string;
 }
 
 export type WidgetPropsNoGeometry = Omit<WidgetProps, "geometry">;
@@ -174,7 +212,15 @@ export function WidgetContainer(
   return (
     <Box
       sx={{
-        width: isBigScreen ? "100%" : "calc(100% - 2 * 0.4rem)",
+        // On a small screen the widget takes the whole width it is given, by
+        // stretching rather than by a calculated width: a `Stack` around it
+        // takes its margins away, which the calculation counted on.
+        width: isBigScreen ? "100%" : "auto",
+        alignSelf: isBigScreen ? undefined : "stretch",
+        // Without this a widget wider than its column drags the whole grid
+        // (and the page) sideways instead of scrolling inside its own box.
+        minWidth: 0,
+        overflowX: "auto",
         height: heightInRem,
         minHeight: minHeightInRem,
         maxHeight: maxHeightInRem,
@@ -258,12 +304,13 @@ export function getDeterministicRandomElement<T>(array: T[], date: ADate): T {
     throw new Error("Cannot select random element from empty array");
   }
 
-  // Create a deterministic seed based on the date
-  const seed = date
-    .split("")
-    .reduce((acc, char) => acc + char.charCodeAt(0), 0);
+  // A 32-bit FNV-1a hash of the day. A sum of its characters gave the same
+  // pick to days that are the same digits in another order (06-15, 05-16).
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < date.length; i++) {
+    hash ^= date.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
 
-  // Use the seed to select an element
-  const index = Math.abs(seed) % array.length;
-  return array[index];
+  return array[(hash >>> 0) % array.length];
 }

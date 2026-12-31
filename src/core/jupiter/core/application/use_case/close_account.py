@@ -5,17 +5,14 @@ from jupiter.core.config import (
     JupiterLoggedInMutationContext,
     JupiterTransactionalLoggedInMutationUseCase,
 )
-from jupiter.core.user_workspace_link.user_workspace_link import (
-    UserWorkspaceLink,
-    UserWorkspaceLinkRepository,
-)
-from jupiter.core.users.root import User
-from jupiter.core.workspaces.root import Workspace
+from jupiter.core.users.role import UserRole
+from jupiter.core.users.service.close_user_account import CloseUserAccountService
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.secure import secure_class
 from jupiter.framework.storage.repository import DomainUnitOfWork
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
-from jupiter.framework.utils.generic_full_archiver import generic_full_archiver
 
 
 @use_case_args
@@ -24,6 +21,7 @@ class CloseAccountArgs(UseCaseArgsBase):
 
 
 @secure_class
+@mutation_use_case()
 class CloseAccountUseCase(
     JupiterTransactionalLoggedInMutationUseCase[CloseAccountArgs, None]
 ):
@@ -37,32 +35,28 @@ class CloseAccountUseCase(
         args: CloseAccountArgs,
     ) -> None:
         """Execute the command's action."""
-        user = context.user
-        workspace = context.workspace
-
-        async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-            user_workspace_link = await uow.get(
-                UserWorkspaceLinkRepository
-            ).load_by_user(user.ref_id)
-            await generic_full_archiver(
-                context.domain_context,
-                uow,
-                UserWorkspaceLink,
-                user_workspace_link.ref_id,
-                JupiterArchivalReason.USER,
+        # On hosted, roles grant nothing, so an admin there is a user like any.
+        if (
+            not self._global_properties.hosting.is_hosted_global
+            and context.user.role == UserRole.ADMIN
+        ):
+            raise InputValidationError(
+                "An admin cannot close their account, as the instance would be "
+                "left without one."
             )
 
-            await generic_full_archiver(
-                context.domain_context,
-                uow,
-                Workspace,
-                workspace.ref_id,
-                JupiterArchivalReason.USER,
-            )
-            await generic_full_archiver(
-                context.domain_context,
-                uow,
-                User,
-                user.ref_id,
-                JupiterArchivalReason.USER,
-            )
+        await CloseUserAccountService(self._ports).archive_in_transaction(
+            context.domain_context, uow, context.user, JupiterArchivalReason.USER
+        )
+
+    async def _perform_post_transactional_mutation_work(
+        self,
+        progress_reporter: ProgressReporter,
+        context: JupiterLoggedInMutationContext,
+        args: CloseAccountArgs,
+        result: None,
+    ) -> None:
+        """Clear provider auth credentials and pictures after the account is archived."""
+        await CloseUserAccountService(self._ports).clean_up_after_commit(
+            context.domain_context, context.user, context.workspace.ref_id
+        )

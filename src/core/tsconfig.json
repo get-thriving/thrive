@@ -1,5 +1,11 @@
 {
-  "include": ["editorjs.d.ts", "jupiter/core/**/*.ts", "jupiter/core/**/*.tsx"],
+  "include": [
+    "editorjs.d.ts",
+    "luxon.d.ts",
+    "jupiter/core/**/*.ts",
+    "jupiter/core/**/*.tsx",
+    "vitest.config.ts"
+  ],
   "exclude": ["**/*.py", "**/__pycache__", ".mypy_cache"],
   "compilerOptions": {
     "skipLibCheck": true,
@@ -15,12 +21,12 @@
     "strict": true,
     "allowJs": true,
     "forceConsistentCasingInFileNames": true,
-    "baseUrl": ".",
     "rootDir": ".",
     "paths": {
       "#/core/*": ["./jupiter/core/*"]
     },
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true
   }

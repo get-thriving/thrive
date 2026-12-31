@@ -1,4 +1,4 @@
-import { ApiError, SyncTarget, WorkspaceFeature } from "@jupiter/webapi-client";
+import { SyncTarget, WorkspaceFeature } from "@jupiter/webapi-client";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
   Accordion,
@@ -12,11 +12,12 @@ import {
   TextField,
   styled,
 } from "@mui/material";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
-import { useActionData, useNavigation } from "@remix-run/react";
-import { StatusCodes } from "http-status-codes";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
+import { useActionData, useNavigation } from "react-router";
 import { useContext, useState } from "react";
 import { z } from "zod";
 import { parseForm } from "zodix";
@@ -33,11 +34,8 @@ import { SyncTargetTag } from "@jupiter/core/common/component/sync-target-tag";
 import { TimeDiffTag } from "@jupiter/core/common/component/time-diff-tag";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-import {
-  validationErrorToUIErrorInfo,
-  noErrorNoData,
-} from "@jupiter/core/infra/action-result";
-import { autocompleteSingleLineSx } from "@jupiter/core/common/component/autocomplete-sx";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
+import { autocompleteSingleLineSx } from "@jupiter/core/common/component/autocomplete";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import {
   ActionSingle,
@@ -48,10 +46,10 @@ import {
   fixSelectOutputToEnum,
   selectZod,
 } from "@jupiter/core/common/select-form";
-
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { handleActionApiError } from "@jupiter/core/infra/errors.server";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
 interface HabitOptions {
   refId: string;
@@ -78,6 +76,7 @@ const StatsFormSchema = z.object({
 
 export const handle = {
   displayType: DisplayType.TOOL,
+  label: "Compute stats",
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -88,10 +87,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
     include_journals_last_year: true,
   });
   const response = await apiClient.stats.statsLoadRuns({});
-  return json({
+  return {
     summaries: summariesResponse,
     loadRuns: response.entries,
-  });
+  };
 }
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -109,16 +108,9 @@ export async function action({ request }: ActionFunctionArgs) {
       filter_journal_ref_ids: fixSelectOutputEntityId(form.filterJournalRefIds),
     });
 
-    return json(noErrorNoData());
+    return noErrorNoData();
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
-    ) {
-      return json(validationErrorToUIErrorInfo(error.body));
-    }
-
-    throw error;
+    return handleActionApiError(error);
   }
 }
 
@@ -196,7 +188,7 @@ export default function Stats() {
           </AccordionSummary>
 
           <AccordionDetails>
-            <Stack spacing={2} useFlexGap>
+            <Stack spacing={1.25} useFlexGap>
               {isWorkspaceFeatureAvailable(
                 topLevelInfo.workspace,
                 WorkspaceFeature.HABITS,
@@ -213,11 +205,7 @@ export default function Stats() {
                     onChange={(e, vol) => setSelectedHabits(vol)}
                     isOptionEqualToValue={(o, v) => o.refId === v.refId}
                     renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        name="filterHabitRefIds"
-                        label="Generate Only For Habits"
-                      />
+                      <TextField {...params} label="Generate Only For Habits" />
                     )}
                   />
                   <input
@@ -250,7 +238,6 @@ export default function Stats() {
                     renderInput={(params) => (
                       <TextField
                         {...params}
-                        name="filterBigPlanRefIds"
                         label="Generate Only For Big Plans"
                       />
                     )}
@@ -285,7 +272,6 @@ export default function Stats() {
                     renderInput={(params) => (
                       <TextField
                         {...params}
-                        name="filterJournalRefIds"
                         label="Generate Only For Journals"
                       />
                     )}

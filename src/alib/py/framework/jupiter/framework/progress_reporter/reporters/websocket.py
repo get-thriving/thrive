@@ -129,8 +129,10 @@ class WebsocketProgressReporter(ProgressReporter):
             section_text += " // "
             section_text += section_title
         await self._send_section(section_text)
-        yield None
-        self._sections.pop()
+        try:
+            yield None
+        finally:
+            self._sections.pop()
 
     async def mark_created(self, entity: CrownEntity) -> None:
         """Mark an entity as created."""

@@ -16,10 +16,21 @@ theme:
     name: material
     favicon: assets/favicon.ico
     logo: assets/jupiter.png
-    highlightjs: true
-    hljs_style: obsidian
+    # Fonts are self-hosted, see assets/stylesheet.css (ADR 0019).
+    font: false
+    # Pages swap in place, so the fonts stay loaded between them.
+    features:
+        - navigation.instant
+    # Strata, in the scheme of the device, as the landing page.
     palette:
-        primary: custom
+        - media: "(prefers-color-scheme: light)"
+          scheme: strata-light
+          primary: custom
+          accent: custom
+        - media: "(prefers-color-scheme: dark)"
+          scheme: strata-dark
+          primary: custom
+          accent: custom
 
 extra_css:
     - assets/stylesheet.css
@@ -30,12 +41,15 @@ nav:
     - Features: 'features.md'
     - Concepts:
           - 'Overview': 'concepts/overview.md'
+          - 'Apps': 'concepts/apps.md'
           - 'Hosting Options': 'concepts/hosting-options.md'
           - 'Clients': 'concepts/clients.md'
           - 'Accounts': 'concepts/accounts.md'
           - 'Workspace': 'concepts/workspaces.md'
           - 'Feature Flags': 'concepts/feature-flags.md'
           - 'Home Page': 'concepts/home-page.md'
+          - 'Collaboration': 'concepts/collaboration.md'
+          - 'Publish': 'concepts/publish.md'
           - 'Core Entities':
                 - 'Inbox Tasks': 'concepts/core-entities/inbox-tasks.md'
                 - 'Events': 'concepts/core-entities/events.md'
@@ -49,6 +63,7 @@ nav:
           - 'Chores': 'concepts/chores.md'
           - 'Big Plans': 'concepts/big-plans.md'
           - 'Journals': 'concepts/journals.md'
+          - 'Docs': 'concepts/docs.md'
           - 'Vacations': 'concepts/vacations.md'
           - 'Life Plan':
                 - 'Overview': 'concepts/life-plan/overview.md'
@@ -66,38 +81,46 @@ nav:
                 - 'Occasions': 'concepts/prm/occasions.md'
                 - 'Circles': 'concepts/prm/circles.md'
           - 'Gamification': 'concepts/gamification.md'
+          - 'Notifications': 'concepts/notifications.md'
           - 'Reporting': 'concepts/reporting.md'
           - 'Stats': 'concepts/stats.md'
           - 'Tasks Generation': 'concepts/tasks-generation.md'
+          - 'Scheduling Constraints': 'concepts/scheduling-constraints.md'
           - 'Garbage Collection': 'concepts/garbage-collection.md'
           - 'Removal': 'concepts/archival-and-removal.md'
           - 'API': 'concepts/api.md'
+          - 'MCP': 'concepts/mcp.md'
     - 'Tools':
           - 'Pomodoro Timer': 'tools/pomodoro-timer.md'
           - 'Search': 'tools/search.md'
+          - 'Keyboard Shortcuts': 'tools/keyboard-shortcuts.md'
     - 'How Tos':
           - 'Installation': 'how-tos/install.md'
           - 'Self-Hosting': 'how-tos/self-hosting.md'
           - 'Do Garbage Collection': 'how-tos/do-garbage-collection.md'
+          - 'Share an Entity': 'how-tos/share-an-entity.md'
+          - 'Collaborate on an Entity': 'how-tos/collaborate-on-an-entity.md'
           - 'Recover Your Account': 'how-tos/recover-your-account.md'
+          - 'Work With The Keyboard': 'how-tos/work-with-the-keyboard.md'
     - Roadmap: 'roadmap.md'
     - Releases:
-          - 'Version 1.3.3': 'releases/version-1.3.3.md'
-          - 'Version 1.3.2': 'releases/version-1.3.2.md'
-          - 'Version 1.3.1': 'releases/version-1.3.1.md'
+          - 'Version 1.4.0': 'releases/version-1.4.0.md'
           - Older:
+                - 'Version 1.3.3': 'releases/version-1.3.3.md'
+                - 'Version 1.3.2': 'releases/version-1.3.2.md'
+                - 'Version 1.3.1': 'releases/version-1.3.1.md'
                 - 'Version 1.3.0': 'releases/version-1.3.0.md'
-                - 'Version 1.2.0': 'releases/version-1.2.0.md'
-                - 'Version 1.1.4': 'releases/version-1.1.4.md'
-                - 'Version 1.1.3': 'releases/version-1.1.3.md'
-                - 'Version 1.1.2': 'releases/version-1.1.2.md'
-                - 'Version 1.1.1': 'releases/version-1.1.1.md'
-                - 'Version 1.1.0': 'releases/version-1.1.0.md'
-                - 'Version 1.0.6': 'releases/version-1.0.6.md'
-                - 'Version 1.0.3': 'releases/version-1.0.3.md'
-                - 'Version 1.0.5': 'releases/version-1.0.5.md'
-                - 'Version 1.0.4': 'releases/version-1.0.4.md'
                 - Ancient:
+                      - 'Version 1.2.0': 'releases/version-1.2.0.md'
+                      - 'Version 1.1.4': 'releases/version-1.1.4.md'
+                      - 'Version 1.1.3': 'releases/version-1.1.3.md'
+                      - 'Version 1.1.2': 'releases/version-1.1.2.md'
+                      - 'Version 1.1.1': 'releases/version-1.1.1.md'
+                      - 'Version 1.1.0': 'releases/version-1.1.0.md'
+                      - 'Version 1.0.6': 'releases/version-1.0.6.md'
+                      - 'Version 1.0.3': 'releases/version-1.0.3.md'
+                      - 'Version 1.0.5': 'releases/version-1.0.5.md'
+                      - 'Version 1.0.4': 'releases/version-1.0.4.md'
                       - 'Version 0.10.1': 'releases/version-0.10.1.md'
                       - 'Version 0.10.0': 'releases/version-0.10.0.md'
                       - 'Version 0.9.0': 'releases/version-0.9.0.md'

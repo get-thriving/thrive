@@ -10,7 +10,9 @@ from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
     from ..models.contact import Contact
+    from ..models.location import Location
     from ..models.note import Note
+    from ..models.publish_entity import PublishEntity
     from ..models.smart_list_item import SmartListItem
     from ..models.tag import Tag
 
@@ -26,17 +28,23 @@ class SmartListItemLoadResult:
         item (SmartListItem): A smart list item.
         generic_tags (list[Tag]):
         contacts (list[Contact]):
+        location (Location | None | Unset):
         note (None | Note | Unset):
+        publish_entity (None | PublishEntity | Unset):
     """
 
     item: SmartListItem
     generic_tags: list[Tag]
     contacts: list[Contact]
+    location: Location | None | Unset = UNSET
     note: None | Note | Unset = UNSET
+    publish_entity: None | PublishEntity | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.note import Note
+        from ..models.location import Location  # noqa: PLC0415
+        from ..models.note import Note  # noqa: PLC0415
+        from ..models.publish_entity import PublishEntity  # noqa: PLC0415
 
         item = self.item.to_dict()
 
@@ -50,6 +58,14 @@ class SmartListItemLoadResult:
             contacts_item = contacts_item_data.to_dict()
             contacts.append(contacts_item)
 
+        location: dict[str, Any] | None | Unset
+        if isinstance(self.location, Unset):
+            location = UNSET
+        elif isinstance(self.location, Location):
+            location = self.location.to_dict()
+        else:
+            location = self.location
+
         note: dict[str, Any] | None | Unset
         if isinstance(self.note, Unset):
             note = UNSET
@@ -57,6 +73,14 @@ class SmartListItemLoadResult:
             note = self.note.to_dict()
         else:
             note = self.note
+
+        publish_entity: dict[str, Any] | None | Unset
+        if isinstance(self.publish_entity, Unset):
+            publish_entity = UNSET
+        elif isinstance(self.publish_entity, PublishEntity):
+            publish_entity = self.publish_entity.to_dict()
+        else:
+            publish_entity = self.publish_entity
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -67,17 +91,23 @@ class SmartListItemLoadResult:
                 "contacts": contacts,
             }
         )
+        if location is not UNSET:
+            field_dict["location"] = location
         if note is not UNSET:
             field_dict["note"] = note
+        if publish_entity is not UNSET:
+            field_dict["publish_entity"] = publish_entity
 
         return field_dict
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.contact import Contact
-        from ..models.note import Note
-        from ..models.smart_list_item import SmartListItem
-        from ..models.tag import Tag
+        from ..models.contact import Contact  # noqa: PLC0415
+        from ..models.location import Location  # noqa: PLC0415
+        from ..models.note import Note  # noqa: PLC0415
+        from ..models.publish_entity import PublishEntity  # noqa: PLC0415
+        from ..models.smart_list_item import SmartListItem  # noqa: PLC0415
+        from ..models.tag import Tag  # noqa: PLC0415
 
         d = dict(src_dict)
         item = SmartListItem.from_dict(d.pop("item"))
@@ -96,6 +126,23 @@ class SmartListItemLoadResult:
 
             contacts.append(contacts_item)
 
+        def _parse_location(data: object) -> Location | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                location_type_0 = Location.from_dict(data)
+
+                return location_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(Location | None | Unset, data)
+
+        location = _parse_location(d.pop("location", UNSET))
+
         def _parse_note(data: object) -> None | Note | Unset:
             if data is None:
                 return data
@@ -113,11 +160,30 @@ class SmartListItemLoadResult:
 
         note = _parse_note(d.pop("note", UNSET))
 
+        def _parse_publish_entity(data: object) -> None | PublishEntity | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                publish_entity_type_0 = PublishEntity.from_dict(data)
+
+                return publish_entity_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | PublishEntity | Unset, data)
+
+        publish_entity = _parse_publish_entity(d.pop("publish_entity", UNSET))
+
         smart_list_item_load_result = cls(
             item=item,
             generic_tags=generic_tags,
             contacts=contacts,
+            location=location,
             note=note,
+            publish_entity=publish_entity,
         )
 
         smart_list_item_load_result.additional_properties = d

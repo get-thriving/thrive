@@ -9,14 +9,18 @@ from attrs import field as _attrs_field
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.access_status import AccessStatus
     from ..models.aspect import Aspect
     from ..models.chapter import Chapter
     from ..models.chore import Chore
+    from ..models.chore_stack import ChoreStack
     from ..models.contact import Contact
     from ..models.goal import Goal
     from ..models.inbox_task import InboxTask
+    from ..models.location import Location
     from ..models.note import Note
     from ..models.tag import Tag
+    from ..models.user_light import UserLight
 
 
 T = TypeVar("T", bound="ChoreFindResultEntry")
@@ -30,28 +34,38 @@ class ChoreFindResultEntry:
         chore (Chore): A chore.
         tags (list[Tag]):
         contacts (list[Contact]):
+        owner (UserLight): A user's ref id, name, and email address.
+        access_status (AccessStatus): The effective access status of a principal over a resource.
+        stack (ChoreStack | None | Unset):
         note (None | Note | Unset):
         aspect (Aspect | None | Unset):
         chapter (Chapter | None | Unset):
         goal (Goal | None | Unset):
         inbox_tasks (list[InboxTask] | None | Unset):
+        location (Location | None | Unset):
     """
 
     chore: Chore
     tags: list[Tag]
     contacts: list[Contact]
+    owner: UserLight
+    access_status: AccessStatus
+    stack: ChoreStack | None | Unset = UNSET
     note: None | Note | Unset = UNSET
     aspect: Aspect | None | Unset = UNSET
     chapter: Chapter | None | Unset = UNSET
     goal: Goal | None | Unset = UNSET
     inbox_tasks: list[InboxTask] | None | Unset = UNSET
+    location: Location | None | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.aspect import Aspect
-        from ..models.chapter import Chapter
-        from ..models.goal import Goal
-        from ..models.note import Note
+        from ..models.aspect import Aspect  # noqa: PLC0415
+        from ..models.chapter import Chapter  # noqa: PLC0415
+        from ..models.chore_stack import ChoreStack  # noqa: PLC0415
+        from ..models.goal import Goal  # noqa: PLC0415
+        from ..models.location import Location  # noqa: PLC0415
+        from ..models.note import Note  # noqa: PLC0415
 
         chore = self.chore.to_dict()
 
@@ -64,6 +78,18 @@ class ChoreFindResultEntry:
         for contacts_item_data in self.contacts:
             contacts_item = contacts_item_data.to_dict()
             contacts.append(contacts_item)
+
+        owner = self.owner.to_dict()
+
+        access_status = self.access_status.to_dict()
+
+        stack: dict[str, Any] | None | Unset
+        if isinstance(self.stack, Unset):
+            stack = UNSET
+        elif isinstance(self.stack, ChoreStack):
+            stack = self.stack.to_dict()
+        else:
+            stack = self.stack
 
         note: dict[str, Any] | None | Unset
         if isinstance(self.note, Unset):
@@ -109,6 +135,14 @@ class ChoreFindResultEntry:
         else:
             inbox_tasks = self.inbox_tasks
 
+        location: dict[str, Any] | None | Unset
+        if isinstance(self.location, Unset):
+            location = UNSET
+        elif isinstance(self.location, Location):
+            location = self.location.to_dict()
+        else:
+            location = self.location
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -116,8 +150,12 @@ class ChoreFindResultEntry:
                 "chore": chore,
                 "tags": tags,
                 "contacts": contacts,
+                "owner": owner,
+                "access_status": access_status,
             }
         )
+        if stack is not UNSET:
+            field_dict["stack"] = stack
         if note is not UNSET:
             field_dict["note"] = note
         if aspect is not UNSET:
@@ -128,19 +166,25 @@ class ChoreFindResultEntry:
             field_dict["goal"] = goal
         if inbox_tasks is not UNSET:
             field_dict["inbox_tasks"] = inbox_tasks
+        if location is not UNSET:
+            field_dict["location"] = location
 
         return field_dict
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.aspect import Aspect
-        from ..models.chapter import Chapter
-        from ..models.chore import Chore
-        from ..models.contact import Contact
-        from ..models.goal import Goal
-        from ..models.inbox_task import InboxTask
-        from ..models.note import Note
-        from ..models.tag import Tag
+        from ..models.access_status import AccessStatus  # noqa: PLC0415
+        from ..models.aspect import Aspect  # noqa: PLC0415
+        from ..models.chapter import Chapter  # noqa: PLC0415
+        from ..models.chore import Chore  # noqa: PLC0415
+        from ..models.chore_stack import ChoreStack  # noqa: PLC0415
+        from ..models.contact import Contact  # noqa: PLC0415
+        from ..models.goal import Goal  # noqa: PLC0415
+        from ..models.inbox_task import InboxTask  # noqa: PLC0415
+        from ..models.location import Location  # noqa: PLC0415
+        from ..models.note import Note  # noqa: PLC0415
+        from ..models.tag import Tag  # noqa: PLC0415
+        from ..models.user_light import UserLight  # noqa: PLC0415
 
         d = dict(src_dict)
         chore = Chore.from_dict(d.pop("chore"))
@@ -158,6 +202,27 @@ class ChoreFindResultEntry:
             contacts_item = Contact.from_dict(contacts_item_data)
 
             contacts.append(contacts_item)
+
+        owner = UserLight.from_dict(d.pop("owner"))
+
+        access_status = AccessStatus.from_dict(d.pop("access_status"))
+
+        def _parse_stack(data: object) -> ChoreStack | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                stack_type_0 = ChoreStack.from_dict(data)
+
+                return stack_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(ChoreStack | None | Unset, data)
+
+        stack = _parse_stack(d.pop("stack", UNSET))
 
         def _parse_note(data: object) -> None | Note | Unset:
             if data is None:
@@ -249,15 +314,36 @@ class ChoreFindResultEntry:
 
         inbox_tasks = _parse_inbox_tasks(d.pop("inbox_tasks", UNSET))
 
+        def _parse_location(data: object) -> Location | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                location_type_0 = Location.from_dict(data)
+
+                return location_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(Location | None | Unset, data)
+
+        location = _parse_location(d.pop("location", UNSET))
+
         chore_find_result_entry = cls(
             chore=chore,
             tags=tags,
             contacts=contacts,
+            owner=owner,
+            access_status=access_status,
+            stack=stack,
             note=note,
             aspect=aspect,
             chapter=chapter,
             goal=goal,
             inbox_tasks=inbox_tasks,
+            location=location,
         )
 
         chore_find_result_entry.additional_properties = d

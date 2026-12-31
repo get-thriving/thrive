@@ -19,7 +19,7 @@ run = "npx prettier --write --list-different src/desktop"
 hide = true
 sources = ["src/desktop/README.md"]
 outputs = { auto = true }
-run = "npx markdownlint-cli2 --fix src/desktop/README.md"
+run = "./tasks/_resources/check/lint/markdownlint-cli2.sh --fix src/desktop/README.md"
 
 ["package:src:desktop:fix"]
 description = "Fix src/desktop module"
@@ -49,11 +49,21 @@ run = "npx prettier --check src/desktop"
 hide = true
 sources = ["src/desktop/README.md"]
 outputs = { auto = true }
-run = "npx markdownlint-cli2 src/desktop/README.md"
+run = "./tasks/_resources/check/lint/markdownlint-cli2.sh src/desktop/README.md"
 
 ["package:src:desktop:lint"]
 description = "Check src/desktop module"
 depends = ["package:src:desktop:lint:*"]
+run = "true"
+
+["package:src:desktop:test:vitest"]
+hide = true
+sources = ["src/desktop/**/*.js"]
+run = "cd src/desktop && npx vitest run"
+
+["package:src:desktop:test"]
+description = "Run tests"
+depends = ["package:src:desktop:test:*"]
 run = "true"
 
 ["package:src:desktop:audit:pnpm-audit"]
@@ -67,7 +77,7 @@ run = "true"
 
 ["package:src:desktop:libyear:pnpm-libyear"]
 hide = true
-run = "cd src/desktop && npx libyear"
+run = "cd src/desktop && npx libyear --package-manager pnpm"
 
 ["package:src:desktop:libyear"]
 description = "Check src/desktop libyear"

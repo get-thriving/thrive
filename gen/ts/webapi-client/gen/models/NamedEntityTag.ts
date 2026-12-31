@@ -7,7 +7,6 @@
  */
 export enum NamedEntityTag {
     OTHER = 'Other',
-    SCORE_LOG_ENTRY = 'ScoreLogEntry',
     HOME_TAB = 'HomeTab',
     HOME_WIDGET = 'HomeWidget',
     TODO_TASK = 'TodoTask',
@@ -18,9 +17,10 @@ export enum NamedEntityTag {
     SCHEDULE_EXPORT = 'ScheduleExport',
     SCHEDULE_EVENT_IN_DAY = 'ScheduleEventInDay',
     SCHEDULE_EVENT_FULL_DAYS = 'ScheduleEventFullDays',
-    SCHEDULE_EXTERNAL_SYNC_LOG = 'ScheduleExternalSyncLog',
     HABIT = 'Habit',
+    HABIT_STACK = 'HabitStack',
     CHORE = 'Chore',
+    CHORE_STACK = 'ChoreStack',
     BIG_PLAN = 'BigPlan',
     BIG_PLAN_MILESTONE = 'BigPlanMilestone',
     DOC = 'Doc',
@@ -31,6 +31,7 @@ export enum NamedEntityTag {
     MILESTONE = 'Milestone',
     VISION = 'Vision',
     VACATION = 'Vacation',
+    TRAVEL_WISH = 'TravelWish',
     ASPECT = 'Aspect',
     SMART_LIST = 'SmartList',
     SMART_LIST_ITEM = 'SmartListItem',

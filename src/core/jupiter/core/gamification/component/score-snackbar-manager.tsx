@@ -1,41 +1,54 @@
+import type { UserStreakOverview } from "@jupiter/webapi-client";
 import Cookies from "js-cookie";
 import { useSnackbar } from "notistack";
 import { useEffect, useState } from "react";
 
-import type { ScoreAction } from "#/core/gamification/scores";
-import { SCORE_ACTION_COOKIE_SCHEMA } from "#/core/gamification/scores";
+import {
+  newStreakDayOf,
+  SCORE_ACTION_COOKIE_SCHEMA,
+  type ScoreAction,
+  scoreText,
+} from "#/core/gamification/scores";
+import { streakDays } from "#/core/gamification/streaks";
 import { SCORE_ACTION_COOKIE_NAME } from "#/core/infra/names";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 
-function formatScoreUpdate(result: ScoreAction, isBigScreen: boolean): string {
-  let resultStr = "";
+type Score = NonNullable<ScoreAction["score"]>;
 
-  const pointsStr =
-    Math.abs(result.latest_task_score) === 1 ? "point" : "points";
-
-  if (result.latest_task_score > 0) {
-    resultStr += `⭐ Great! You scored ${result.latest_task_score} ${pointsStr}!`;
-  } else {
-    resultStr += `😿 Snap! You lost ${Math.abs(
-      result.latest_task_score,
-    )} ${pointsStr}!`;
-  }
-
-  if (result.has_lucky_puppy_bonus) {
-    resultStr += " You got a 🐶lucky puppy🐶 bonus! ";
-  }
-
-  if (isBigScreen) {
-    resultStr += ` Which brings your total for today to ${result.daily_total_score} and for this week to ${result.weekly_total_score}.`;
-  }
-
-  return resultStr;
+function formatScoreUpdate(
+  score: Score,
+  opening: string,
+  isBigScreen: boolean,
+): string {
+  const text = `${score.latest_task_score > 0 ? opening : "😿 Snap!"} ${scoreText(score)}`;
+  return isBigScreen
+    ? `${text} Which brings your total for today to ${score.daily_total_score} and for this week to ${score.weekly_total_score}.`
+    : text;
 }
 
-export function useScoreActionSingleton() {
-  const [scoreAction, setScoreAction] = useState<ScoreAction | undefined>(
-    undefined,
-  );
+/** One message for both, or none if nothing is worth one. */
+function formatScoreAction(
+  { score, streak }: ScoreAction,
+  isBigScreen: boolean,
+): string | undefined {
+  const opening = streak?.has_new_any_habit_day
+    ? `🔥 Day ${streakDays(streak.streak_overview.any_habit!)} with a habit!`
+    : undefined;
+  return score
+    ? formatScoreUpdate(score, opening ?? "⭐ Great!", isBigScreen)
+    : opening;
+}
+
+/** The last action that changed the scores or the streaks, and each of them. */
+export interface LatestScoreAction {
+  scoreAction?: ScoreAction;
+  // An action does not have to change both, so these can be of earlier ones.
+  score?: Score;
+  streakOverview?: UserStreakOverview;
+}
+
+export function useScoreActionSingleton(): LatestScoreAction {
+  const [latest, setLatest] = useState<LatestScoreAction>({});
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -43,17 +56,26 @@ export function useScoreActionSingleton() {
       if (scoreActionStr === undefined) {
         return;
       }
-      const scoreAction = SCORE_ACTION_COOKIE_SCHEMA.parse(
-        JSON.parse(atob(scoreActionStr)),
-      );
-      setScoreAction(scoreAction);
+      // First, so that one that can't be read is not tried again and again.
       Cookies.remove(SCORE_ACTION_COOKIE_NAME);
+      const scoreAction = SCORE_ACTION_COOKIE_SCHEMA.safeParse(
+        JSON.parse(atob(scoreActionStr)),
+      ).data;
+      if (scoreAction === undefined) {
+        return;
+      }
+      setLatest((before) => ({
+        scoreAction,
+        score: scoreAction.score ?? before.score,
+        streakOverview:
+          scoreAction.streak?.streak_overview ?? before.streakOverview,
+      }));
     }, 100);
 
     return () => clearInterval(interval);
   }, []);
 
-  return scoreAction;
+  return latest;
 }
 
 interface ScoreSnackbarManagerProps {
@@ -67,12 +89,20 @@ export function ScoreSnackbarManager({
   const isBigScreen = useBigScreen();
 
   useEffect(() => {
-    if (scoreAction !== undefined) {
-      enqueueSnackbar(formatScoreUpdate(scoreAction, isBigScreen), {
+    // A new day of the streak is for `StreakCelebration`, over the page.
+    if (scoreAction === undefined || newStreakDayOf(scoreAction)) {
+      return;
+    }
+    const message = formatScoreAction(scoreAction, isBigScreen);
+    if (message !== undefined) {
+      enqueueSnackbar(message, {
         key: "gamification",
         autoHideDuration: 3000,
         hideIconVariant: true,
-        variant: scoreAction.latest_task_score > 0 ? "success" : "warning",
+        variant:
+          scoreAction.score && scoreAction.score.latest_task_score <= 0
+            ? "warning"
+            : "success",
       });
     }
   }, [enqueueSnackbar, isBigScreen, scoreAction]);

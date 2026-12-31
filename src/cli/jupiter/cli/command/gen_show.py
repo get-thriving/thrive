@@ -1,4 +1,4 @@
-"""ommand for loading previous runs of Gen."""
+"""Command for loading previous runs of Gen."""
 
 from jupiter.cli.command.rendering import (
     boolean_to_rich_text,
@@ -10,11 +10,13 @@ from jupiter.cli.command.rendering import (
     sync_target_to_rich_text,
 )
 from jupiter.cli.config import JupiterLoggedInReadonlyCommand
+from jupiter.core.common.entity_summary import EntitySummary
 from jupiter.core.config import JupiterLoggedInReadonlyContext
 from jupiter.core.gen.use_case.load_runs import (
     GenLoadRunsResult,
     GenLoadRunsUseCase,
 )
+from jupiter.framework.base.entity_id import EntityId
 from rich.console import Console
 from rich.text import Text
 from rich.tree import Tree
@@ -67,107 +69,46 @@ class GenShow(JupiterLoggedInReadonlyCommand[GenLoadRunsUseCase, GenLoadRunsResu
                 period_text.append(" All")
             entry_tree.add(period_text)
 
-            filter_aspect_ref_ids_text = Text("Filter aspect ref ids:")
-            if entry.filter_aspect_ref_ids is not None:
-                for ref_id in entry.filter_aspect_ref_ids:
-                    filter_aspect_ref_ids_text.append(" ")
-                    filter_aspect_ref_ids_text.append(entity_id_to_rich_text(ref_id))
-            else:
-                filter_aspect_ref_ids_text.append(" All")
-            entry_tree.add(filter_aspect_ref_ids_text)
+            for label, ref_ids in (
+                ("aspect", entry.filter_aspect_ref_ids),
+                ("habit", entry.filter_habit_ref_ids),
+                ("chore", entry.filter_chore_ref_ids),
+                ("metric", entry.filter_metric_ref_ids),
+                ("person", entry.filter_person_ref_ids),
+                ("Slack task", entry.filter_slack_task_ref_ids),
+                ("email task", entry.filter_email_task_ref_ids),
+            ):
+                entry_tree.add(_ref_ids_text(f"Filter {label} ref ids:", ref_ids))
 
-            filter_habit_ref_ids_text = Text("Filter habit ref ids:")
-            if entry.filter_habit_ref_ids is not None:
-                for ref_id in entry.filter_habit_ref_ids:
-                    filter_habit_ref_ids_text.append(" ")
-                    filter_habit_ref_ids_text.append(entity_id_to_rich_text(ref_id))
-            else:
-                filter_habit_ref_ids_text.append(" All")
-            entry_tree.add(filter_habit_ref_ids_text)
-
-            filter_chore_ref_ids_text = Text("Filter chore ref ids:")
-            if entry.filter_chore_ref_ids is not None:
-                for ref_id in entry.filter_chore_ref_ids:
-                    filter_chore_ref_ids_text.append(" ")
-                    filter_chore_ref_ids_text.append(entity_id_to_rich_text(ref_id))
-            else:
-                filter_chore_ref_ids_text.append(" All")
-            entry_tree.add(filter_chore_ref_ids_text)
-
-            filter_metric_ref_ids_text = Text("Filter metric ref ids:")
-            if entry.filter_metric_ref_ids is not None:
-                for ref_id in entry.filter_metric_ref_ids:
-                    filter_metric_ref_ids_text.append(" ")
-                    filter_metric_ref_ids_text.append(entity_id_to_rich_text(ref_id))
-            else:
-                filter_metric_ref_ids_text.append(" All")
-            entry_tree.add(filter_metric_ref_ids_text)
-
-            filter_person_ref_ids_text = Text("Filter person ref ids:")
-            if entry.filter_person_ref_ids is not None:
-                for ref_id in entry.filter_person_ref_ids:
-                    filter_person_ref_ids_text.append(" ")
-                    filter_person_ref_ids_text.append(entity_id_to_rich_text(ref_id))
-            else:
-                filter_person_ref_ids_text.append(" All")
-            entry_tree.add(filter_person_ref_ids_text)
-
-            filter_slack_task_ref_ids_text = Text("Filter Slack task ref ids:")
-            if entry.filter_slack_task_ref_ids is not None:
-                for ref_id in entry.filter_slack_task_ref_ids:
-                    filter_slack_task_ref_ids_text.append(" ")
-                    filter_slack_task_ref_ids_text.append(
-                        entity_id_to_rich_text(ref_id)
-                    )
-            else:
-                filter_slack_task_ref_ids_text.append(" All")
-            entry_tree.add(filter_slack_task_ref_ids_text)
-
-            filter_email_task_ref_ids_text = Text("Filter email task ref ids:")
-            if entry.filter_email_task_ref_ids is not None:
-                for ref_id in entry.filter_email_task_ref_ids:
-                    filter_email_task_ref_ids_text.append(" ")
-                    filter_email_task_ref_ids_text.append(
-                        entity_id_to_rich_text(ref_id)
-                    )
-            else:
-                filter_email_task_ref_ids_text.append(" All")
-            entry_tree.add(filter_email_task_ref_ids_text)
-
-            if len(entry.entity_created_records) > 0:
-                created_entity_tree = entry_tree.add("Created entities:")
-
-                for entity_record in entry.entity_created_records:
-                    record_text = entity_tag_to_rich_text(entity_record.entity_tag)
-                    record_text.append(entity_id_to_rich_text(entity_record.ref_id))
-                    record_text.append(" ")
-                    record_text.append(
-                        entity_summary_snippet_to_rich_text(str(entity_record.name))
-                    )
-                    created_entity_tree.add(record_text)
-
-            if len(entry.entity_updated_records) > 0:
-                updated_entity_tree = entry_tree.add("Updated entities:")
-
-                for entity_record in entry.entity_updated_records:
-                    record_text = entity_tag_to_rich_text(entity_record.entity_tag)
-                    record_text.append(entity_id_to_rich_text(entity_record.ref_id))
-                    record_text.append(" ")
-                    record_text.append(
-                        entity_summary_snippet_to_rich_text(str(entity_record.name))
-                    )
-                    updated_entity_tree.add(record_text)
-
-            if len(entry.entity_removed_records) > 0:
-                removed_entity_tree = entry_tree.add("Removed entities:")
-
-                for entity_record in entry.entity_removed_records:
-                    record_text = entity_tag_to_rich_text(entity_record.entity_tag)
-                    record_text.append(entity_id_to_rich_text(entity_record.ref_id))
-                    record_text.append(" ")
-                    record_text.append(
-                        entity_summary_snippet_to_rich_text(str(entity_record.name))
-                    )
-                    removed_entity_tree.add(record_text)
+            for label, records in (
+                ("Created", entry.entity_created_records),
+                ("Updated", entry.entity_updated_records),
+                ("Removed", entry.entity_removed_records),
+            ):
+                if records:
+                    records_tree = entry_tree.add(f"{label} entities:")
+                    for record in records:
+                        records_tree.add(_record_text(record))
 
         console.print(rich_tree)
+
+
+def _ref_ids_text(label: str, ref_ids: list[EntityId] | None) -> Text:
+    """The ids a run was filtered to, or all when it was not."""
+    text = Text(label)
+    if ref_ids is None:
+        return text.append(" All")
+    for ref_id in ref_ids:
+        text.append(" ")
+        text.append(entity_id_to_rich_text(ref_id))
+    return text
+
+
+def _record_text(record: EntitySummary) -> Text:
+    """An entity a run made, changed or removed: its kind, its id and its name."""
+    text = entity_tag_to_rich_text(record.entity_tag)
+    text.append(" ")
+    text.append(entity_id_to_rich_text(record.ref_id))
+    text.append(" ")
+    text.append(entity_summary_snippet_to_rich_text(str(record.name)))
+    return text

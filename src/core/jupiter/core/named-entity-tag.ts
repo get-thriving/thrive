@@ -4,8 +4,6 @@ export function entityTagName(entityTag: NamedEntityTag): string {
   switch (entityTag) {
     case NamedEntityTag.OTHER:
       return "Other";
-    case NamedEntityTag.SCORE_LOG_ENTRY:
-      return "Score Log Entry";
     case NamedEntityTag.TODO_TASK:
       return "Todo Task";
     case NamedEntityTag.HOME_TAB:
@@ -26,12 +24,14 @@ export function entityTagName(entityTag: NamedEntityTag): string {
       return "Schedule Event In Day";
     case NamedEntityTag.SCHEDULE_EVENT_FULL_DAYS:
       return "Schedule Event Full Days";
-    case NamedEntityTag.SCHEDULE_EXTERNAL_SYNC_LOG:
-      return "Schedule External Sync Log";
     case NamedEntityTag.HABIT:
       return "Habit";
+    case NamedEntityTag.HABIT_STACK:
+      return "Habit Stack";
     case NamedEntityTag.CHORE:
       return "Chore";
+    case NamedEntityTag.CHORE_STACK:
+      return "Chore Stack";
     case NamedEntityTag.BIG_PLAN:
       return "Big Plan";
     case NamedEntityTag.BIG_PLAN_MILESTONE:
@@ -49,9 +49,11 @@ export function entityTagName(entityTag: NamedEntityTag): string {
     case NamedEntityTag.DOC:
       return "Doc";
     case NamedEntityTag.DIR:
-      return "Dir";
+      return "Folder";
     case NamedEntityTag.VACATION:
       return "Vacation";
+    case NamedEntityTag.TRAVEL_WISH:
+      return "Travel Wish";
     case NamedEntityTag.ASPECT:
       return "Aspect";
     case NamedEntityTag.SMART_LIST:

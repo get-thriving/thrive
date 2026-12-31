@@ -18,13 +18,13 @@ run = "uv run black src/alib/py/framework"
 hide = true
 sources = ["src/alib/py/framework/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/alib/py/framework --fix"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/alib/py/framework --fix"
 
 ["package:src:alib:py:framework:fix:markdownlint"]
 hide = true
 sources = ["src/alib/py/framework/README.md"]
 outputs = { auto = true }
-run = "npx markdownlint-cli2 --fix src/alib/py/framework/README.md"
+run = "./tasks/_resources/check/lint/markdownlint-cli2.sh --fix src/alib/py/framework/README.md"
 
 ["package:src:alib:py:framework:fix"]
 description = "Fix src/alib/py/framework module"
@@ -41,19 +41,19 @@ run = "npx eslint src/alib/py/framework/package.mise.toml"
 hide = true
 sources = ["src/alib/py/framework/**/*.py"]
 outputs = { auto = true }
-run = "cd src/alib/py/framework && uv run mypy --config=../../../../tasks/_resources/check/lint/mypy --package jupiter.framework --explicit-package-bases --show-absolute-path"
+run = "cd src/alib/py/framework && uv run mypy --config=../../../../tasks/_resources/check/lint/mypy --package jupiter.framework --explicit-package-bases --show-absolute-path && ../../../../tasks/_resources/check/lint/mypy-tests.sh"
 
 ["package:src:alib:py:framework:lint:ruff"]
 hide = true
 sources = ["src/alib/py/framework/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/alib/py/framework"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/alib/py/framework"
 
 ["package:src:alib:py:framework:lint:markdownlint-readme"]
 hide = true
 sources = ["src/alib/py/framework/README.md"]
 outputs = { auto = true }
-run = "npx markdownlint-cli2 src/alib/py/framework/README.md"
+run = "./tasks/_resources/check/lint/markdownlint-cli2.sh src/alib/py/framework/README.md"
 
 ["package:src:alib:py:framework:lint:pyflakes"]
 hide = true
@@ -80,10 +80,7 @@ run = "true"
 
 ["package:src:alib:py:framework:test"]
 description = "Run tests"
-run = '''
-mkdir -p .build-cache/test
-pytest src/alib/py/framework --html-report=.build-cache/test/test-report.html --title="Jupiter Tests" $@
-'''
+run = "pytest -c tasks/_resources/test/pytest.ini --rootdir . src/alib/py/framework $@"
 
 ["package:src:alib:py:framework:audit:pip-audit"]
 hide = true

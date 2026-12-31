@@ -1,10 +1,10 @@
-import type { LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
-import { Outlet, useNavigation, useSearchParams } from "@remix-run/react";
-import { AnimatePresence } from "framer-motion";
+import type {
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
+import { useNavigation, useSearchParams } from "react-router";
 import { z } from "zod";
-import { useContext, useState } from "react";
+import { useContext } from "react";
 import { EntityNameComponent } from "@jupiter/core/common/component/entity-name";
 import {
   EntityCard,
@@ -12,13 +12,12 @@ import {
 } from "@jupiter/core/infra/component/entity-card";
 import { EntityStack } from "@jupiter/core/infra/component/entity-stack";
 import { makeBranchErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { BranchPanel } from "@jupiter/core/infra/component/layout/branch-panel";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
+import { NestedOutlet } from "@jupiter/core/infra/component/layout/nested-outlet";
 import { NestingAwareBlock } from "@jupiter/core/infra/component/layout/nesting-aware-block";
-import { ScheduleStreamColorTag } from "@jupiter/core/schedule/component/color-tag";
-import {
-  DisplayType,
-  useBranchNeedsToShowLeaf,
-} from "@jupiter/core/infra/component/use-nested-entities";
+import { ScheduleStreamColorTag } from "@jupiter/core/apps/schedule/component/color-tag";
+import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
+import type { StrataHandle } from "@jupiter/core/infra/strata/strata-handle";
 import {
   FilterManyOptions,
   NavSingle,
@@ -26,16 +25,19 @@ import {
 } from "@jupiter/core/infra/component/section-actions";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import { TagTag } from "@jupiter/core/common/sub/tags/component/tag-tag";
+import { UserLightChip } from "#/core/users/components/user-light-chip";
 import type { Tag } from "@jupiter/webapi-client";
-
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { basicShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { basicShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import { useSectionFilters } from "@jupiter/core/infra/component/use-section-filter";
 
 const ParamsSchema = z.object({});
 
 export const handle = {
   displayType: DisplayType.BRANCH,
+  strata: { size: "M" } satisfies StrataHandle,
+  label: "Streams",
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -50,13 +52,19 @@ export async function loader({ request }: LoaderFunctionArgs) {
     allow_archived: false,
   });
 
-  return json({
+  return {
     entries: response.entries,
     allTags: allTags.tags as Array<Tag>,
-  });
+  };
 }
 
 export const shouldRevalidate: ShouldRevalidateFunction = basicShouldRevalidate;
+
+const PANEL_ID = "schedule-streams";
+
+const FILTERS = z.object({
+  tags: z.array(z.string()).default([]),
+});
 
 export default function ScheduleStreamViewAll() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
@@ -65,8 +73,10 @@ export default function ScheduleStreamViewAll() {
   const navigation = useNavigation();
   const inputsEnabled = navigation.state === "idle";
 
-  const shouldShowALeaf = useBranchNeedsToShowLeaf();
-  const [selectedTagsRefId, setSelectedTagsRefId] = useState<string[]>([]);
+  const [{ tags: selectedTagsRefId }, setFilters] = useSectionFilters(
+    PANEL_ID,
+    FILTERS,
+  );
 
   const filteredEntries = loaderData.entries.filter((entry) => {
     if (selectedTagsRefId.length === 0) {
@@ -78,9 +88,10 @@ export default function ScheduleStreamViewAll() {
   });
 
   return (
-    <BranchPanel
+    <EntityPanel
+      kind="branch"
+      title="Calendar streams"
       key="calendar-schedule-stream"
-      createLocation={`/app/workspace/calendar/schedule/stream/new?${query}`}
       returnLocation={`/app/workspace/calendar?${query}`}
       actions={
         <SectionActions
@@ -88,6 +99,11 @@ export default function ScheduleStreamViewAll() {
           topLevelInfo={topLevelInfo}
           inputsEnabled={inputsEnabled}
           actions={[
+            NavSingle({
+              id: "branch-new-leaf-entity",
+              text: "New",
+              link: `/app/workspace/calendar/schedule/stream/new?${query}`,
+            }),
             NavSingle({
               text: "New External",
               link: `/app/workspace/calendar/schedule/stream/new-external?${query}`,
@@ -98,19 +114,24 @@ export default function ScheduleStreamViewAll() {
                 value: tag.ref_id,
                 text: tag.name,
               })),
-              setSelectedTagsRefId,
+              selectedTagsRefId,
+              (tags) => setFilters({ tags }),
             ),
           ]}
         />
       }
     >
-      <NestingAwareBlock shouldHide={shouldShowALeaf}>
+      <NestingAwareBlock>
         <EntityStack>
           {filteredEntries.map((entry) => (
             <EntityCard
               entityId={`schedule-stream-${entry.schedule_stream.ref_id}`}
               key={`schedule-stream-${entry.schedule_stream.ref_id}`}
             >
+              <UserLightChip
+                user={entry.owner}
+                currentUserRefId={topLevelInfo.user.ref_id}
+              />
               <EntityLink
                 to={`/app/workspace/calendar/schedule/stream/${entry.schedule_stream.ref_id}?${query}`}
               >
@@ -125,10 +146,8 @@ export default function ScheduleStreamViewAll() {
         </EntityStack>
       </NestingAwareBlock>
 
-      <AnimatePresence mode="wait" initial={false}>
-        <Outlet />
-      </AnimatePresence>
-    </BranchPanel>
+      <NestedOutlet />
+    </EntityPanel>
   );
 }
 
@@ -136,6 +155,6 @@ export const ErrorBoundary = makeBranchErrorBoundary(
   (_params, searchParams) => `/app/workspace/calendar?${searchParams}`,
   ParamsSchema,
   {
-    error: () => "There was an error loading time plan calendar streams!",
+    error: () => "There was an error loading calendar streams!",
   },
 );

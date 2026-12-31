@@ -1,14 +1,18 @@
 {
   "include": [
-    "remix.env.d.ts",
+    "env.d.ts",
     "from-electron.d.ts",
+    "from-capacitor.d.ts",
     "**/*.ts",
     "**/*.tsx",
     "vite.config.mts",
-    "../core/editorjs.d.ts"
+    "react-router.config.ts",
+    "../core/jupiter/core/testing/setup.ts",
+    "../core/editorjs.d.ts",
+    "../core/luxon.d.ts"
   ],
   "compilerOptions": {
-    "types": ["@remix-run/node", "vite/client"],
+    "types": ["@react-router/node", "vite/client", "google.maps"],
     "skipLibCheck": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
@@ -22,13 +26,13 @@
     "strict": true,
     "allowJs": true,
     "forceConsistentCasingInFileNames": true,
-    "baseUrl": ".",
     "paths": {
       "~/*": ["./app/*"],
       "#/core/*": ["../core/jupiter/core/*"],
       "@jupiter/core/*": ["../core/jupiter/core/*"]
     },
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true
   }

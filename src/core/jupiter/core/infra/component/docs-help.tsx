@@ -3,7 +3,7 @@ import { HelpCenter as HelpCenterIcon } from "@mui/icons-material";
 import { IconButton } from "@mui/material";
 import { useContext } from "react";
 
-import { ServicePropertiesContext } from "#/core/config-client";
+import { ServiceLinksContext } from "#/core/infra/service-links-context";
 
 interface DocsHelpProps {
   size: "small" | "medium" | "large";
@@ -12,12 +12,9 @@ interface DocsHelpProps {
 }
 
 export function DocsHelp(props: DocsHelpProps) {
-  const serviceProperties = useContext(ServicePropertiesContext);
+  const serviceLinks = useContext(ServiceLinksContext);
 
-  const helpUrl = new URL(
-    subjectToUrl(props.subject),
-    serviceProperties.docsUrl,
-  );
+  const helpUrl = new URL(subjectToUrl(props.subject), serviceLinks.docsUrl);
 
   return (
     <IconButton
@@ -39,7 +36,7 @@ function subjectToUrl(subject: DocsHelpSubject) {
     case DocsHelpSubject.ROOT:
       return "";
     case DocsHelpSubject.HOME:
-      return "concepts/home";
+      return "concepts/home-page";
     case DocsHelpSubject.GAMIFICATION:
       return "concepts/gamification";
     case DocsHelpSubject.TODOS:
@@ -63,7 +60,7 @@ function subjectToUrl(subject: DocsHelpSubject) {
     case DocsHelpSubject.VACATIONS:
       return "concepts/vacations";
     case DocsHelpSubject.LIFE_PLAN:
-      return "concepts/life-plan";
+      return "concepts/life-plan/overview";
     case DocsHelpSubject.LIFE_PLAN_ASPECTS:
       return "concepts/life-plan/aspects";
     case DocsHelpSubject.LIFE_PLAN_CHAPTERS:
@@ -73,7 +70,7 @@ function subjectToUrl(subject: DocsHelpSubject) {
     case DocsHelpSubject.LIFE_PLAN_MILESTONES:
       return "concepts/life-plan/milestones";
     case DocsHelpSubject.LIFE_PLAN_VISIONS:
-      return "concepts/life-plan/visions";
+      return "concepts/life-plan/vision";
     case DocsHelpSubject.SMART_LISTS:
       return "concepts/smart-lists";
     case DocsHelpSubject.METRICS:
@@ -87,9 +84,9 @@ function subjectToUrl(subject: DocsHelpSubject) {
     case DocsHelpSubject.PRM_OCCASIONS:
       return "concepts/prm/occasions";
     case DocsHelpSubject.SLACK_TASKS:
-      return "concepts/slack-tasks";
+      return "features";
     case DocsHelpSubject.EMAIL_TASKS:
-      return "concepts/email-tasks";
+      return "features";
     case DocsHelpSubject.API:
       return "concepts/api";
     case DocsHelpSubject.MCP:

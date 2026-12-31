@@ -1,4 +1,5 @@
-import { ApiError, ScheduleStreamSource } from "@jupiter/webapi-client";
+import type { Timezone } from "@jupiter/webapi-client";
+import { ScheduleStreamSource } from "@jupiter/webapi-client";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
   Accordion,
@@ -7,19 +8,17 @@ import {
   Box,
   FormControl,
   FormControlLabel,
+  FormHelperText,
   InputLabel,
   Switch,
   styled,
 } from "@mui/material";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
-import {
-  useActionData,
-  useNavigation,
-  useSearchParams,
-} from "@remix-run/react";
-import { StatusCodes } from "http-status-codes";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
+import { useActionData, useNavigation, useSearchParams } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
 import { CheckboxAsString, parseForm } from "zodix";
@@ -31,72 +30,93 @@ import {
 } from "@jupiter/core/infra/component/entity-card";
 import { makeBranchErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
-import { BranchPanel } from "@jupiter/core/infra/component/layout/branch-panel";
-import { ScheduleStreamMultiSelect } from "@jupiter/core/schedule/component/multi-select";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
+import { ScheduleStreamMultiSelect } from "@jupiter/core/apps/schedule/component/multi-select";
+import { AdditionalTimezonesSelect } from "@jupiter/core/common/component/additional-timezones-select";
+import { MAX_ADDITIONAL_TIMEZONES } from "@jupiter/core/common/timezone";
 import { StandardDivider } from "@jupiter/core/infra/component/standard-divider";
 import { TimeDiffTag } from "@jupiter/core/common/component/time-diff-tag";
-import {
-  noErrorNoData,
-  validationErrorToUIErrorInfo,
-} from "@jupiter/core/infra/action-result";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
-import { SectionCard } from "@jupiter/core/infra/component/section-card";
+import { StrataSection } from "@jupiter/core/infra/component/strata-section";
+import { InlineRowField } from "@jupiter/core/infra/component/inline-row";
+import { useInlineRow } from "@jupiter/core/infra/component/use-inline-row";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import {
   SectionActions,
   ActionSingle,
-  ActionsExpansion,
 } from "@jupiter/core/infra/component/section-actions";
 import { selectZod } from "@jupiter/core/common/select-form";
-
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { handleActionApiError } from "@jupiter/core/infra/errors.server";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
 const ParamsSchema = z.object({});
 
-const ScheduleExternalSyncFormSchema = z.object({
-  scheduleStreamRefIds: selectZod(z.string()),
-  syncEvenIfNotModified: CheckboxAsString,
-});
+const UpdateFormSchema = z.discriminatedUnion("intent", [
+  z.object({
+    intent: z.literal("sync"),
+    scheduleStreamRefIds: selectZod(z.string()),
+    syncEvenIfNotModified: CheckboxAsString,
+  }),
+  z.object({
+    intent: z.literal("row"),
+    row: z.literal("timezones"),
+    additionalTimezones: selectZod(z.string()),
+  }),
+]);
 
 export const handle = {
   displayType: DisplayType.BRANCH,
+  label: "Settings",
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
-  const summaryResponse = await apiClient.application.getSummaries({
-    include_schedule_streams: true,
-  });
-  const response = await apiClient.schedule.scheduleExternalSyncLoadRuns({});
+  const [summaryResponse, response, settingsResponse] = await Promise.all([
+    apiClient.application.getSummaries({
+      include_schedule_streams: true,
+    }),
+    apiClient.schedule.scheduleExternalSyncLoadRuns({}),
+    apiClient.calendar.calendarLoadSettings({}),
+  ]);
 
-  return json({
-    scheduleStreams: summaryResponse.schedule_streams!,
+  return {
+    scheduleStreams: summaryResponse.schedule_streams ?? [],
     entries: response.entries,
-  });
+    additionalTimezones: settingsResponse.additional_timezones,
+  };
 }
 
 export async function action({ request }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
-  const form = await parseForm(request, ScheduleExternalSyncFormSchema);
+  const form = await parseForm(request, UpdateFormSchema);
 
   try {
-    await apiClient.schedule.scheduleExternalSyncDo({
-      sync_even_if_not_modified: form.syncEvenIfNotModified,
-      filter_schedule_stream_ref_id: form.scheduleStreamRefIds,
-    });
+    switch (form.intent) {
+      case "sync": {
+        await apiClient.schedule.scheduleExternalSyncDo({
+          sync_even_if_not_modified: form.syncEvenIfNotModified,
+          filter_schedule_stream_ref_id: form.scheduleStreamRefIds,
+        });
 
-    return json(noErrorNoData());
-  } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
-    ) {
-      return json(validationErrorToUIErrorInfo(error.body));
+        return noErrorNoData();
+      }
+
+      case "row": {
+        await apiClient.calendar.calendarUpdateSettings({
+          additional_timezones: {
+            should_change: true,
+            value: form.additionalTimezones ?? [],
+          },
+        });
+
+        return noErrorNoData();
+      }
     }
-
-    throw error;
+  } catch (error) {
+    return handleActionApiError(error);
   }
 }
 
@@ -113,25 +133,64 @@ export default function CalendarSettings() {
 
   const [query] = useSearchParams();
 
+  const timezones = useInlineRow({
+    action: "/app/workspace/calendar/settings",
+    row: "timezones",
+    saved: loaderData.additionalTimezones,
+    toFields: (value: Array<Timezone>) => ({
+      additionalTimezones: value.join(","),
+    }),
+  });
+
   const scheduleStreamsByRefId = new Map(
     loaderData.scheduleStreams.map((stream) => [stream.ref_id, stream]),
   );
 
   return (
-    <BranchPanel
+    <EntityPanel
+      kind="branch"
+      sectionsPanelId="calendar-settings"
       key="calendar-settings"
       returnLocation={`/app/workspace/calendar?${query}`}
     >
       <GlobalError actionResult={actionData} />
 
-      <SectionCard
+      <StrataSection
+        id="calendar-timezones-section"
+        title="Timezones"
+        items={1}
+      >
+        <FormControl fullWidth>
+          <InlineRowField
+            id="timezones"
+            label="Other Timezones"
+            row={timezones}
+          >
+            <AdditionalTimezonesSelect
+              id="additionalTimezones"
+              label="Other Timezones"
+              value={timezones.value}
+              onChange={(value) => timezones.commit(value)}
+              maxTimezones={MAX_ADDITIONAL_TIMEZONES}
+              inputsEnabled={inputsEnabled}
+            />
+          </InlineRowField>
+          <FormHelperText>
+            Up to {MAX_ADDITIONAL_TIMEZONES} timezones shown next to the hours
+            in the daily and weekly calendar, besides your own one.
+          </FormHelperText>
+        </FormControl>
+      </StrataSection>
+
+      <StrataSection
+        id="calendar-external-sync-section"
         title="External Calendar Sync"
+        items={1}
         actions={
           <SectionActions
             id="calendar-external-sync"
             topLevelInfo={topLevelInfo}
             inputsEnabled={inputsEnabled}
-            expansion={ActionsExpansion.ALWAYS_SHOW}
             actions={[
               ActionSingle({
                 text: "Sync",
@@ -143,7 +202,7 @@ export default function CalendarSettings() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="scheduleStreamRefId">Schedule Streams</InputLabel>
+          <InputLabel id="scheduleStreamRefIds">Schedule Streams</InputLabel>
           <ScheduleStreamMultiSelect
             labelId="scheduleStreamRefIds"
             label="Schedule Streams"
@@ -176,72 +235,79 @@ export default function CalendarSettings() {
             fieldName="/sync_even_if_not_modified"
           />
         </FormControl>
-      </SectionCard>
+      </StrataSection>
 
-      <StandardDivider title="Previous Runs" size="large" />
+      <StrataSection
+        id="calendar-previous-runs-section"
+        title="Previous Runs"
+        summary={`${loaderData.entries.length}`}
+        items={loaderData.entries.length}
+        split={{ size: 2, grow: true }}
+      >
+        {loaderData.entries.map((entry) => {
+          return (
+            <Accordion key={entry.ref_id}>
+              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                <AccordionHeader>
+                  Run from <AppComponentTag source={entry.source} />
+                  on {entry.today} from {entry.start_of_window} to{" "}
+                  {entry.end_of_window}{" "}
+                  {entry.sync_even_if_not_modified ? "and sync forced " : " "}
+                  with {entry.entity_records.length}
+                  {entry.even_more_entity_records ? "+" : ""} entities synced
+                  <TimeDiffTag
+                    today={topLevelInfo.today}
+                    labelPrefix="from"
+                    collectionTime={entry.created_time}
+                  />
+                </AccordionHeader>
+              </AccordionSummary>
 
-      {loaderData.entries.map((entry) => {
-        return (
-          <Accordion key={entry.ref_id}>
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <AccordionHeader>
-                Run from <AppComponentTag source={entry.source} />
-                on {entry.today} from {entry.start_of_window} to{" "}
-                {entry.end_of_window}{" "}
-                {entry.sync_even_if_not_modified ? "and sync forced " : " "}
-                with {entry.entity_records.length}
-                {entry.even_more_entity_records ? "+" : ""} entities synced
-                <TimeDiffTag
-                  today={topLevelInfo.today}
-                  labelPrefix="from"
-                  collectionTime={entry.created_time}
-                />
-              </AccordionHeader>
-            </AccordionSummary>
-
-            <AccordionDetails>
-              <ExternalSyncTargetsSection>
-                Synced Streams
-                {entry.per_stream_results.map((stream) => (
-                  <EntityCard
-                    key={`calendar-streams-${entry.ref_id}-${stream.schedule_stream_ref_id}`}
-                  >
-                    <EntityLink
-                      to={`/app/workspace/calendar/schedule/stream/${stream.schedule_stream_ref_id}`}
-                    >
-                      {scheduleStreamsByRefId.get(stream.schedule_stream_ref_id)
-                        ?.name || "Archived Stream"}
-                    </EntityLink>
-
-                    {stream.error_msg && (
-                      <Box>
-                        <ErrorDisplay>{stream.error_msg}</ErrorDisplay>
-                      </Box>
-                    )}
-                  </EntityCard>
-                ))}
-              </ExternalSyncTargetsSection>
-
-              {entry.entity_records.length > 0 && (
-                <>
-                  <StandardDivider title="Entities" size="large" />
-                  {entry.entity_records.map((record) => (
+              <AccordionDetails>
+                <ExternalSyncTargetsSection>
+                  Synced Streams
+                  {entry.per_stream_results.map((stream) => (
                     <EntityCard
-                      key={`entities-${entry.ref_id}-${record.ref_id}`}
+                      key={`calendar-streams-${entry.ref_id}-${stream.schedule_stream_ref_id}`}
                     >
-                      <EntitySummaryLink
-                        today={topLevelInfo.today}
-                        summary={record}
-                      />
+                      <EntityLink
+                        to={`/app/workspace/calendar/schedule/stream/${stream.schedule_stream_ref_id}`}
+                      >
+                        {scheduleStreamsByRefId.get(
+                          stream.schedule_stream_ref_id,
+                        )?.name || "Archived Stream"}
+                      </EntityLink>
+
+                      {stream.error_msg && (
+                        <Box>
+                          <ErrorDisplay>{stream.error_msg}</ErrorDisplay>
+                        </Box>
+                      )}
                     </EntityCard>
                   ))}
-                </>
-              )}
-            </AccordionDetails>
-          </Accordion>
-        );
-      })}
-    </BranchPanel>
+                </ExternalSyncTargetsSection>
+
+                {entry.entity_records.length > 0 && (
+                  <>
+                    <StandardDivider title="Entities" size="large" />
+                    {entry.entity_records.map((record) => (
+                      <EntityCard
+                        key={`entities-${entry.ref_id}-${record.ref_id}`}
+                      >
+                        <EntitySummaryLink
+                          today={topLevelInfo.today}
+                          summary={record}
+                        />
+                      </EntityCard>
+                    ))}
+                  </>
+                )}
+              </AccordionDetails>
+            </Accordion>
+          );
+        })}
+      </StrataSection>
+    </EntityPanel>
   );
 }
 
@@ -250,7 +316,7 @@ export const ErrorBoundary = makeBranchErrorBoundary(
   ParamsSchema,
   {
     error: () =>
-      `There was an error creating the event in day! Please try again!`,
+      `There was an error loading the calendar settings! Please try again!`,
   },
 );
 

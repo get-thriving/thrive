@@ -1,22 +1,52 @@
 #!/usr/bin/env bash
 
-#MISE description="Build Docker images for webapi, webapi crons, webui, api, mcp, docs, and cli"
+#MISE description="Build Docker images for webapi, webapi crons, webui, published, api, mcp, docs, and cli"
 #USAGE flag "--log <log>" default="info" help="Log output" {
 #USAGE   choices "info" "debug" "trace"
 #USAGE }
-#USAGE flag "--platform <platform>" default="amd64" help="Target platform" {
-#USAGE   choices "amd64" "arm64"
+#USAGE flag "--arch <arch>" default="arm64" help="Image architecture. 'all' builds arm64 and amd64." {
+#USAGE   choices "arm64" "amd64" "all"
 #USAGE }
+#USAGE flag "--no-cache" help="Do not use the build cache (full rebuild)"
+#USAGE flag "--pull" help="Pull newer base images (python, node, etc.) before building"
 
 set -e -o pipefail
 
-: "${usage_platform:=}"
+: "${usage_arch:=arm64}"
+: "${usage_no_cache:=}"
+: "${usage_pull:=}"
 
 source tasks/_common.sh
 
+if [ -z "${VERSION:-}" ]; then
+    log info "VERSION is not set after sourcing src/Config.global"
+    exit 1
+fi
+
+if ! [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    log info "VERSION in src/Config.global is not a valid X.Y.Z semver: ${VERSION}"
+    exit 1
+fi
+
+case "${usage_arch}" in
+    arm64 | amd64)
+        archs=("${usage_arch}")
+        ;;
+    all)
+        # Native arch first so a Mac still has usable images if the emulated
+        # arch fails partway through.
+        archs=(arm64 amd64)
+        ;;
+    *)
+        log error "arch must be arm64, amd64, or all (got: ${usage_arch})"
+        exit 1
+        ;;
+esac
+
+log info "Docker build VERSION=${VERSION} arch=${usage_arch} platforms=${archs[*]} no-cache=${usage_no_cache:-false} pull=${usage_pull:-false}"
+
 log info "Setting up Docker buildx builder"
 
-# Create a buildx builder if it doesn't exist
 if ! docker buildx inspect jupiter-builder >/dev/null 2>&1; then
     log info "Creating buildx builder 'jupiter-builder'"
     docker buildx create --name jupiter-builder --use
@@ -25,135 +55,25 @@ else
     docker buildx use jupiter-builder
 fi
 
-# Bootstrap the builder
 docker buildx inspect --bootstrap
 
-log info "Building Docker images for webapi (platform: ${usage_platform})"
+bake_args=(
+    --builder jupiter-builder
+    --file docker-bake.hcl
+    --provenance=false
+    --sbom=false
+)
 
-docker buildx build \
-    --platform "linux/${usage_platform}" \
-    --tag "jupiter/webapi:latest-${usage_platform}" \
-    --tag "jupiter/webapi:${VERSION}-${usage_platform}" \
-    --file src/webapi/srv/Dockerfile \
-    --load \
-    .
+if [[ "${usage_no_cache}" == "true" ]]; then
+    bake_args+=(--no-cache)
+fi
+if [[ "${usage_pull}" == "true" ]]; then
+    bake_args+=(--pull)
+fi
 
-log info "Building Docker images for webapi gc-do-all (platform: ${usage_platform})"
+for arch in "${archs[@]}"; do
+    log info "Building all images for linux/${arch}"
+    VERSION="${VERSION}" ARCH="${arch}" docker buildx bake "${bake_args[@]}"
+done
 
-docker buildx build \
-    --platform "linux/${usage_platform}" \
-    --tag "jupiter/webapi-gc-do-all:latest-${usage_platform}" \
-    --tag "jupiter/webapi-gc-do-all:${VERSION}-${usage_platform}" \
-    --file src/webapi/gc-do-all/Dockerfile \
-    --load \
-    .
-
-log info "Building Docker images for webapi gen-do-all (platform: ${usage_platform})"
-
-docker buildx build \
-    --platform "linux/${usage_platform}" \
-    --tag "jupiter/webapi-gen-do-all:latest-${usage_platform}" \
-    --tag "jupiter/webapi-gen-do-all:${VERSION}-${usage_platform}" \
-    --file src/webapi/gen-do-all/Dockerfile \
-    --load \
-    .
-
-log info "Building Docker images for webapi schedule-external-sync-do-all (platform: ${usage_platform})"
-
-docker buildx build \
-    --platform "linux/${usage_platform}" \
-    --tag "jupiter/webapi-schedule-external-sync-do-all:latest-${usage_platform}" \
-    --tag "jupiter/webapi-schedule-external-sync-do-all:${VERSION}-${usage_platform}" \
-    --file src/webapi/schedule-external-sync-do-all/Dockerfile \
-    --load \
-    .
-
-log info "Building Docker images for webapi search-index-backfill-do-all (platform: ${usage_platform})"
-
-docker buildx build \
-    --platform "linux/${usage_platform}" \
-    --tag "jupiter/webapi-search-index-backfill-do-all:latest-${usage_platform}" \
-    --tag "jupiter/webapi-search-index-backfill-do-all:${VERSION}-${usage_platform}" \
-    --file src/webapi/search-index-backfill-do-all/Dockerfile \
-    --load \
-    .
-
-log info "Building Docker images for webapi search-mutation-log-drain-do-all (platform: ${usage_platform})"
-
-docker buildx build \
-    --platform "linux/${usage_platform}" \
-    --tag "jupiter/webapi-search-mutation-log-drain-do-all:latest-${usage_platform}" \
-    --tag "jupiter/webapi-search-mutation-log-drain-do-all:${VERSION}-${usage_platform}" \
-    --file src/webapi/search-mutation-log-drain-do-all/Dockerfile \
-    --load \
-    .
-
-log info "Building Docker images for webapi search-mutation-log-processing-requeue-do-all (platform: ${usage_platform})"
-
-docker buildx build \
-    --platform "linux/${usage_platform}" \
-    --tag "jupiter/webapi-search-mutation-log-processing-requeue-do-all:latest-${usage_platform}" \
-    --tag "jupiter/webapi-search-mutation-log-processing-requeue-do-all:${VERSION}-${usage_platform}" \
-    --file src/webapi/search-mutation-log-processing-requeue-do-all/Dockerfile \
-    --load \
-    .
-
-log info "Building Docker images for webapi stats-do-all (platform: ${usage_platform})"
-
-docker buildx build \
-    --platform "linux/${usage_platform}" \
-    --tag "jupiter/webapi-stats-do-all:latest-${usage_platform}" \
-    --tag "jupiter/webapi-stats-do-all:${VERSION}-${usage_platform}" \
-    --file src/webapi/stats-do-all/Dockerfile \
-    --load \
-    .
-
-log info "Building Docker images for api (platform: ${usage_platform})"
-
-docker buildx build \
-    --platform "linux/${usage_platform}" \
-    --tag "jupiter/api:latest-${usage_platform}" \
-    --tag "jupiter/api:${VERSION}-${usage_platform}" \
-    --file src/api/Dockerfile \
-    --load \
-    .
-
-log info "Building Docker images for mcp (platform: ${usage_platform})"
-
-docker buildx build \
-    --platform "linux/${usage_platform}" \
-    --tag "jupiter/mcp:latest-${usage_platform}" \
-    --tag "jupiter/mcp:${VERSION}-${usage_platform}" \
-    --file src/mcp/Dockerfile \
-    --load \
-    .
-
-log info "Building Docker images for webui (platform: ${usage_platform})"
-
-docker buildx build \
-    --platform "linux/${usage_platform}" \
-    --tag "jupiter/webui:latest-${usage_platform}" \
-    --tag "jupiter/webui:${VERSION}-${usage_platform}" \
-    --file src/webui/Dockerfile \
-    --load \
-    .
-
-log info "Building Docker images for docs (platform: ${usage_platform})"
-
-docker buildx build \
-    --platform "linux/${usage_platform}" \
-    --tag "jupiter/docs:latest-${usage_platform}" \
-    --tag "jupiter/docs:${VERSION}-${usage_platform}" \
-    --file src/docs/Dockerfile \
-    --load \
-    .
-
-log info "Building Docker images for cli (platform: ${usage_platform})"
-
-docker buildx build \
-    --platform "linux/${usage_platform}" \
-    --tag "jupiter/cli:latest-${usage_platform}" \
-    --tag "jupiter/cli:${VERSION}-${usage_platform}" \
-    --file src/cli/Dockerfile \
-    --load \
-    .
+log info "Docker build complete for VERSION=${VERSION} arch=${usage_arch}"

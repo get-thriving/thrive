@@ -36,84 +36,176 @@ export interface BlockEditorProps {
   dataTestId?: string;
 }
 
+/**
+ * The editor is loaded lazily, so it can become ready well after the page did.
+ * Autofocusing then yanks the caret out of whatever the user is already typing
+ * in - a settings panel opened over the doc, for instance - and sends the
+ * keystrokes into the doc body.
+ */
+function hasFocusOutside(holder: HTMLElement): boolean {
+  const active = holder.ownerDocument.activeElement;
+  return (
+    active !== null &&
+    active !== holder.ownerDocument.body &&
+    active !== holder.ownerDocument.documentElement &&
+    !holder.contains(active)
+  );
+}
+
 export default function BlockEditor(props: BlockEditorProps) {
-  const ejInstance = useRef<EditorJS>();
+  const holderRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<EditorJS | null>(null);
+  const onChangeRef = useRef(props.onChange);
+  onChangeRef.current = props.onChange;
+  const inputsEnabledRef = useRef(props.inputsEnabled);
+  inputsEnabledRef.current = props.inputsEnabled;
 
-  const initEditor = () => {
-    const editor = new EditorJS({
-      holder: `editorjs-${props.editorSlug}`,
-      placeholder: "Start writing...",
-      autofocus: props.autofocus,
-      readOnly: !props.inputsEnabled,
-      data: props.initialContent
-        ? transformContentBlocksToEditorJs(props.initialContent)
-        : undefined,
-      onReady: () => {
-        ejInstance.current = editor;
-        new DragDrop(editor);
-      },
-      onChange: async () => {
-        const content = await editor.saver.save();
-
-        if (props.onChange) {
-          props.onChange(transformEditorJsToContentBlocks(content));
-        }
-      },
-      tools: {
-        header: {
-          class: Header,
-          inlineToolbar: true,
-          config: {
-            levels: [1, 2, 3],
-          },
-        },
-        list: {
-          class: NestedList,
-          inlineToolbar: true,
-        },
-        checklist: {
-          class: Checklist,
-          inlineToolbar: true,
-        },
-        table: {
-          class: Table,
-          inlineToolbar: true,
-          config: {
-            rows: 2,
-            cols: 3,
-          },
-        },
-        code: editorjsCodecup,
-        quote: {
-          class: Quote,
-          inlineToolbar: true,
-        },
-        delimiter: Delimiter,
-      },
-    });
+  const applyReadOnly = (editor: EditorJS) => {
+    const wantReadOnly = !inputsEnabledRef.current;
+    if (editor.readOnly.isEnabled !== wantReadOnly) {
+      void editor.readOnly.toggle(wantReadOnly);
+    }
   };
 
-  // This will run only once
   useEffect(() => {
-    if (!ejInstance.current) {
-      initEditor();
+    const holder = holderRef.current;
+    if (!holder) {
+      return;
     }
 
-    return () => {
-      if (ejInstance.current) {
-        ejInstance.current.destroy();
+    let detached = false;
+    let editor: EditorJS | null = null;
+
+    // Creation is deferred by a tick so React Strict Mode's throwaway mount
+    // cancels before an editor exists. Instantiating on both mounts leaves two
+    // `.codex-editor` trees in the holder, since `destroy()` empties the whole
+    // holder and cannot be run against just one of them.
+    const initHandle = setTimeout(() => {
+      if (detached) {
+        return;
       }
-      ejInstance.current = undefined;
+
+      holder.innerHTML = "";
+      delete holder.dataset.editorReady;
+
+      editor = new EditorJS({
+        holder,
+        placeholder: "Start writing...",
+        autofocus: props.autofocus && !hasFocusOutside(holder),
+        readOnly: !inputsEnabledRef.current,
+        data: props.initialContent
+          ? transformContentBlocksToEditorJs(props.initialContent)
+          : undefined,
+        onReady: () => {
+          if (detached || editor === null) {
+            return;
+          }
+          new DragDrop(editor);
+          holder.dataset.editorReady = "true";
+          applyReadOnly(editor);
+        },
+        onChange: async () => {
+          if (detached || editor === null) {
+            return;
+          }
+          const content = await editor.saver.save();
+          if (detached) {
+            return;
+          }
+          onChangeRef.current?.(transformEditorJsToContentBlocks(content));
+        },
+        tools: {
+          header: {
+            class: Header,
+            inlineToolbar: true,
+            config: {
+              levels: [1, 2, 3],
+            },
+          },
+          list: {
+            class: NestedList,
+            inlineToolbar: true,
+          },
+          checklist: {
+            class: Checklist,
+            inlineToolbar: true,
+          },
+          table: {
+            class: Table,
+            inlineToolbar: true,
+            config: {
+              rows: 2,
+              cols: 3,
+            },
+          },
+          code: editorjsCodecup,
+          quote: {
+            class: Quote,
+            inlineToolbar: true,
+          },
+          delimiter: Delimiter,
+        },
+      });
+
+      editorRef.current = editor;
+    }, 0);
+
+    return () => {
+      detached = true;
+      clearTimeout(initHandle);
+      delete holder.dataset.editorReady;
+
+      const createdEditor = editor;
+      if (createdEditor === null) {
+        return;
+      }
+      if (editorRef.current === createdEditor) {
+        editorRef.current = null;
+      }
+      void createdEditor.isReady
+        .then(() => {
+          createdEditor.destroy();
+        })
+        .catch(() => {
+          // Init failed or the editor was already torn down.
+        });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) {
+      return;
+    }
+    void editor.isReady
+      .then(() => {
+        if (editorRef.current !== editor) {
+          return;
+        }
+        applyReadOnly(editor);
+      })
+      .catch(() => {
+        // Editor was destroyed before it became ready.
+      });
+  }, [props.inputsEnabled]);
+
   return (
     <div
+      ref={holderRef}
       id={`editorjs-${props.editorSlug}`}
       data-testid={props.dataTestId}
+      style={{ minHeight: "12rem" }}
     ></div>
   );
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/gu, "&amp;")
+    .replace(/</gu, "&lt;")
+    .replace(/>/gu, "&gt;")
+    .replace(/"/gu, "&quot;");
 }
 
 type EditorJsListItem = {
@@ -212,12 +304,26 @@ function transformContentBlocksToEditorJs(
             id: block.correlation_id,
             data: {},
           };
+        // The editor has no blocks of these kinds. They are drawn as the
+        // text the WebAPI reads them as (a paragraph), rather than leave a
+        // note made through the API or MCP with them in it unopenable; an edit
+        // keeps them as that paragraph.
         case LinkBlock.kind.LINK:
-          throw new Error("Link blocks are not supported right now");
+          return {
+            type: "paragraph",
+            id: block.correlation_id,
+            data: {
+              text: `<a href="${escapeHtml(block.url)}">${escapeHtml(block.url)}</a>`,
+            },
+          };
         case EntityReferenceBlock.kind.ENTITY_REFERENCE:
-          throw new Error(
-            "Entity reference blocks are not supported right now",
-          );
+          return {
+            type: "paragraph",
+            id: block.correlation_id,
+            data: {
+              text: escapeHtml(`${block.entity_tag} ${block.ref_id}`),
+            },
+          };
         default:
           throw new Error(`Unknown block kind: ${block}`);
       }

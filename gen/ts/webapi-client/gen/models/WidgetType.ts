@@ -18,10 +18,12 @@ export enum WidgetType {
     CALENDAR_DAY = 'calendar-day',
     SCHEDULE_DAY = 'schedule-day',
     TIME_PLAN_VIEW = 'time-plan-view',
+    GAMIFICATION_STREAK = 'gamification-streak',
     GAMIFICATION_OVERVIEW = 'gamification-overview',
     GAMIFICATION_HISTORY_WEEKLY = 'gamification-history-weekly',
     GAMIFICATION_HISTORY_MONTHLY = 'gamification-history-monthly',
     LIFE_WEEKS = 'life-weeks',
     LIFE_VISION = 'life-vision',
     LIFE_CHAPTERS = 'life-chapters',
+    COLLABORATION = 'collaboration',
 }

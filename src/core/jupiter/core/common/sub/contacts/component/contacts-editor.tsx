@@ -6,19 +6,30 @@ import {
   TextField,
   useTheme,
 } from "@mui/material";
-import { useFetcher } from "@remix-run/react";
+import { useFetcher } from "react-router";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 
+import {
+  entityLinkAutocompleteSx,
+  entityLinkSelectRootSx,
+  renderLimitedAutocompleteTags,
+} from "#/core/common/component/autocomplete";
+import { entityOwnedByCurrentUser } from "#/core/common/sub/access/access-level";
 import type { SomeErrorNoData } from "#/core/infra/action-result";
 import { FieldError, GlobalError } from "#/core/infra/component/errors";
-import { useBigScreen } from "#/core/infra/component/use-big-screen";
+import { useAutoSave } from "#/core/infra/component/use-auto-save";
+import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 
 interface Props {
   name: string;
   allContacts: Array<Contact>;
+  /** Contacts already linked to the entity (may belong to another workspace). */
+  linkedContacts?: Array<Contact>;
   defaultValue: Array<string>;
   inputsEnabled: boolean;
+  /** Owner of the entity whose contacts are edited; blocks edit when shared. */
+  entityOwnerRefId?: string;
   /** Wire-form owner link ``{theType}:std:{refId}`` (see ``EntityLink``). */
   owner: string;
   label?: ReactNode;
@@ -28,28 +39,44 @@ interface Props {
 export function ContactsEditor({
   name,
   allContacts,
+  linkedContacts = [],
   defaultValue,
   inputsEnabled,
+  entityOwnerRefId,
   owner,
   label,
   aloneOnLine = false,
 }: Props) {
   const cardActionFetcher = useFetcher<SomeErrorNoData>();
   const theme = useTheme();
-  const isBigScreen = useBigScreen();
+  const topLevelInfo = useContext(TopLevelInfoContext);
+  const editable =
+    inputsEnabled &&
+    entityOwnedByCurrentUser(entityOwnerRefId, topLevelInfo.user.ref_id);
+
+  const knownContacts = useMemo(() => {
+    const byRefId = new Map<string, Contact>();
+    for (const contact of allContacts) {
+      byRefId.set(contact.ref_id, contact);
+    }
+    for (const contact of linkedContacts) {
+      byRefId.set(contact.ref_id, contact);
+    }
+    return Array.from(byRefId.values());
+  }, [allContacts, linkedContacts]);
 
   const allContactsAsOptions = useMemo(
-    () => allContacts.map((contact) => contact.name),
-    [allContacts],
+    () => knownContacts.map((contact) => contact.name),
+    [knownContacts],
   );
 
   const contactsByRefId: { [contact: string]: Contact } = useMemo(() => {
     const result: { [contact: string]: Contact } = {};
-    for (const contact of allContacts) {
+    for (const contact of knownContacts) {
       result[contact.ref_id] = contact;
     }
     return result;
-  }, [allContacts]);
+  }, [knownContacts]);
 
   const initialDefaultValue = useMemo(() => {
     return defaultValue
@@ -60,13 +87,7 @@ export function ContactsEditor({
   const [contactsHiddenValue, setContactsHiddenValue] = useState(
     initialDefaultValue.join(","),
   );
-  const [dataModified, setDataModified] = useState(false);
-  const [shouldAct, setShouldAct] = useState(false);
-  const [isActing, setIsActing] = useState(false);
-  const [hasActed, setHasActed] = useState(false);
-
-  const act = useCallback(() => {
-    setIsActing(true);
+  const autoSave = useAutoSave(cardActionFetcher.state, () => {
     cardActionFetcher.submit(
       {
         owner,
@@ -77,46 +98,16 @@ export function ContactsEditor({
         action: "/app/workspace/core/contacts/upsert-contacts",
       },
     );
-    setDataModified(false);
-  }, [cardActionFetcher, owner, contactsHiddenValue]);
-
-  useEffect(() => {
-    if (dataModified) {
-      if (!isActing) {
-        act();
-      } else {
-        setShouldAct(true);
-      }
-    }
-  }, [act, dataModified, isActing]);
-
-  useEffect(() => {
-    if (
-      isActing &&
-      cardActionFetcher.state === "idle" &&
-      cardActionFetcher.data
-    ) {
-      setIsActing(false);
-      if (shouldAct) {
-        act();
-        setShouldAct(false);
-      } else {
-        setHasActed(true);
-        setTimeout(() => {
-          setHasActed(false);
-        }, 1000);
-      }
-    }
-  }, [act, isActing, cardActionFetcher, shouldAct]);
+  });
 
   return (
-    <Box sx={{ position: "relative" }}>
+    <Box sx={entityLinkSelectRootSx}>
       <GlobalError actionResult={cardActionFetcher.data} />
       <FieldError
         actionResult={cardActionFetcher.data}
         fieldName="/contact_names"
       />
-      {isActing && (
+      {autoSave.saving && (
         <Box
           sx={{
             position: "absolute",
@@ -129,7 +120,7 @@ export function ContactsEditor({
           Saving...
         </Box>
       )}
-      {hasActed && (
+      {autoSave.saved && (
         <Box
           sx={{
             position: "absolute",
@@ -145,17 +136,20 @@ export function ContactsEditor({
       <Autocomplete
         disablePortal
         multiple
-        limitTags={2}
         filterSelectedOptions
         freeSolo
         onChange={(_event, newValue) => {
+          if (!editable) {
+            return;
+          }
           setContactsHiddenValue(newValue.join(","));
-          setDataModified(true);
+          autoSave.changed();
         }}
         options={allContactsAsOptions}
-        readOnly={!inputsEnabled}
+        readOnly={!editable}
         disableCloseOnSelect
         defaultValue={initialDefaultValue}
+        renderValue={renderLimitedAutocompleteTags<string>()}
         renderOption={(props, option, { selected }) => (
           <li {...props}>
             <Checkbox
@@ -170,29 +164,7 @@ export function ContactsEditor({
         renderInput={(params) => (
           <TextField {...params} label={label ?? "Contacts"} />
         )}
-        sx={{
-          maxWidth: aloneOnLine ? "100%" : "14rem",
-          minWidth: isBigScreen ? "8rem" : "4rem",
-          "& .MuiAutocomplete-inputRoot": {
-            flexWrap: "nowrap",
-            overflowX: "auto",
-            overflowY: "hidden",
-            alignItems: "center",
-            scrollbarWidth: "none",
-            "&::-webkit-scrollbar": { display: "none" },
-          },
-
-          "& .MuiAutocomplete-tag": {
-            maxWidth: 140,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-          },
-
-          "& .MuiAutocomplete-input": {
-            minWidth: 60,
-            flexGrow: 1,
-          },
-        }}
+        sx={entityLinkAutocompleteSx(aloneOnLine)}
       />
       <input name={name} type="hidden" value={contactsHiddenValue} />
     </Box>

@@ -1,4 +1,6 @@
-/** Parsed ``EntityLink`` string from the API (``theType:refId:purpose``). */
+import { parseEntityLink } from "#/core/common/entity-link";
+
+/** Parsed ``EntityLink`` string from the API (``theType:purpose:refId``). */
 export type ParsedNoteOwner = {
   theType: string;
   refId: string;
@@ -6,12 +8,9 @@ export type ParsedNoteOwner = {
 };
 
 export function parseNoteOwner(owner: string): ParsedNoteOwner {
-  const parts = owner.split(":");
-  if (parts.length < 3) {
+  try {
+    return parseEntityLink(owner);
+  } catch {
     throw new Error(`Invalid note owner link: ${owner}`);
   }
-  const purpose = parts[parts.length - 1]!;
-  const refId = parts[parts.length - 2]!;
-  const theType = parts.slice(0, -2).join(":");
-  return { theType, refId, purpose };
 }

@@ -37,6 +37,58 @@ class SqliteContactRepository(SqliteLeafEntityRepository[Contact], ContactReposi
             already_exists_err_cls=ContactAlreadyExistsError,
         )
 
+    async def upsert(self, contact: Contact) -> Contact:
+        """Upsert a contact for a name within the contact domain."""
+        stmt = (
+            sqlite_insert(self._table)
+            .values(
+                ref_id=await self._next_ref_id(),
+                version=contact.version,
+                archived=contact.archived,
+                archival_reason=contact.archival_reason,
+                created_time=self._realm_codec_registry.db_encode(contact.created_time),
+                last_modified_time=self._realm_codec_registry.db_encode(
+                    contact.last_modified_time
+                ),
+                archived_time=self._realm_codec_registry.db_encode(
+                    contact.archived_time
+                ),
+                contact_domain_ref_id=contact.contact_domain.ref_id.as_int(),
+                name=contact.name.the_name,
+            )
+            .on_conflict_do_update(
+                index_elements=["contact_domain_ref_id", "name"],
+                set_={
+                    "version": self._table.c.version + 1,
+                    "archived": contact.archived,
+                    "archival_reason": contact.archival_reason,
+                    "last_modified_time": self._realm_codec_registry.db_encode(
+                        contact.last_modified_time
+                    ),
+                    "archived_time": self._realm_codec_registry.db_encode(
+                        contact.archived_time
+                    ),
+                },
+            )
+            .returning(self._table.c.ref_id, self._table.c.version)
+        )
+
+        result = await self._connection.execute(stmt)
+        new_id, new_version = result.one()
+
+        contact = contact.assign_ref_id(EntityId(str(new_id))).assign_stored_version(
+            new_version
+        )
+
+        await upsert_events(
+            self._realm_codec_registry,
+            self._connection,
+            self._event_table,
+            contact,
+        )
+
+        return contact
+
     async def get_by_name(
         self,
         contact_domain_ref_id: EntityId,
@@ -69,6 +121,7 @@ class SqliteContactLinkRepository(
         stmt = (
             sqlite_insert(self._table)
             .values(
+                ref_id=await self._next_ref_id(),
                 version=contact_link.version,
                 archived=contact_link.archived,
                 archival_reason=contact_link.archival_reason,
@@ -91,7 +144,7 @@ class SqliteContactLinkRepository(
             .on_conflict_do_update(
                 index_elements=["owner"],
                 set_={
-                    "version": contact_link.version,
+                    "version": self._table.c.version + 1,
                     "archived": contact_link.archived,
                     "archival_reason": contact_link.archival_reason,
                     "contact_domain_ref_id": contact_link.contact_domain.ref_id.as_int(),
@@ -106,13 +159,15 @@ class SqliteContactLinkRepository(
                     ],
                 },
             )
-            .returning(self._table.c.ref_id)
+            .returning(self._table.c.ref_id, self._table.c.version)
         )
 
         result = await self._connection.execute(stmt)
-        new_id = result.scalar_one()
+        new_id, new_version = result.one()
 
-        contact_link = contact_link.assign_ref_id(EntityId(new_id))
+        contact_link = contact_link.assign_ref_id(
+            EntityId(str(new_id))
+        ).assign_stored_version(new_version)
 
         await upsert_events(
             self._realm_codec_registry,

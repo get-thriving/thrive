@@ -1,18 +1,20 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class NamedEntityTag(str, Enum):
+class NamedEntityTag(StrEnum):
     ASPECT = "Aspect"
     BIGPLAN = "BigPlan"
     BIGPLANMILESTONE = "BigPlanMilestone"
     CHAPTER = "Chapter"
     CHORE = "Chore"
+    CHORESTACK = "ChoreStack"
     CIRCLE = "Circle"
     DIR = "Dir"
     DOC = "Doc"
     EMAILTASK = "EmailTask"
     GOAL = "Goal"
     HABIT = "Habit"
+    HABITSTACK = "HabitStack"
     HOMETAB = "HomeTab"
     HOMEWIDGET = "HomeWidget"
     JOURNAL = "Journal"
@@ -25,15 +27,14 @@ class NamedEntityTag(str, Enum):
     SCHEDULEEVENTFULLDAYS = "ScheduleEventFullDays"
     SCHEDULEEVENTINDAY = "ScheduleEventInDay"
     SCHEDULEEXPORT = "ScheduleExport"
-    SCHEDULEEXTERNALSYNCLOG = "ScheduleExternalSyncLog"
     SCHEDULESTREAM = "ScheduleStream"
-    SCORELOGENTRY = "ScoreLogEntry"
     SLACKTASK = "SlackTask"
     SMARTLIST = "SmartList"
     SMARTLISTITEM = "SmartListItem"
     TIMEPLAN = "TimePlan"
     TIMEPLANACTIVITY = "TimePlanActivity"
     TODOTASK = "TodoTask"
+    TRAVELWISH = "TravelWish"
     VACATION = "Vacation"
     VISION = "Vision"
     WORKINGMEM = "WorkingMem"

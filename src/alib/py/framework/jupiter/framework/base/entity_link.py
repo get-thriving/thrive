@@ -66,11 +66,12 @@ class EntityLinkDatabaseDecoder(RealmDecoder[EntityLink, DatabaseRealm]):
             raise RealmDecodingError(
                 f"Expected value for {self.__class__} to be a string but was {value}",
             )
-        if ":" not in value:
+        parts = value.rsplit(":", 2)
+        if len(parts) != 3:
             raise RealmDecodingError(
-                f"Expected entity link to contain ':' but got {value!r}",
+                f"Expected entity link to be type:purpose:ref_id but got {value!r}",
             )
-        the_type, purpose, ref_id_str = value.rsplit(":", 2)
+        the_type, purpose, ref_id_str = parts
         if not the_type or not ref_id_str or not purpose:
             raise RealmDecodingError(
                 f"Expected entity link to have non-empty type, purpose, and ref id but got {value!r}",
@@ -83,11 +84,8 @@ class EntityLinkDatabaseDecoder(RealmDecoder[EntityLink, DatabaseRealm]):
             raise RealmDecodingError(
                 f"Expected entity link purpose to be alphanumeric (with optional hyphen/underscore) but got {purpose!r}",
             )
-        try:
-            return EntityLink(
-                the_type=the_type,
-                ref_id=EntityId(ref_id_str),
-                purpose=purpose,
-            )
-        except InputValidationError as err:
-            raise RealmDecodingError(str(err)) from err
+        return EntityLink(
+            the_type=the_type,
+            ref_id=EntityId(ref_id_str),
+            purpose=purpose,
+        )

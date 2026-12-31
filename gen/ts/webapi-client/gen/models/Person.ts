@@ -4,7 +4,9 @@
 /* eslint-disable */
 import type { EntityId } from './EntityId';
 import type { EntityName } from './EntityName';
+import type { PersonSyncedState } from './PersonSyncedState';
 import type { RecurringTaskGenParams } from './RecurringTaskGenParams';
+import type { SchedulingParams } from './SchedulingParams';
 import type { Timestamp } from './Timestamp';
 /**
  * A person.
@@ -20,5 +22,8 @@ export type Person = {
     name: EntityName;
     prm_ref_id: string;
     catch_up_params?: (RecurringTaskGenParams | null);
+    scheduling_params: SchedulingParams;
+    synced: PersonSyncedState;
+    sync_pending_since?: (Timestamp | null);
 };
 

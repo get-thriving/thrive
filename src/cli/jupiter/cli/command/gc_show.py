@@ -45,6 +45,7 @@ class GCShow(JupiterLoggedInReadonlyCommand[GCLoadRunsUseCase, GCLoadRunsResult]
 
             for entity_record in entry.entity_records:
                 record_text = entity_tag_to_rich_text(entity_record.entity_tag)
+                record_text.append(" ")
                 record_text.append(entity_id_to_rich_text(entity_record.ref_id))
                 record_text.append(" ")
                 record_text.append(

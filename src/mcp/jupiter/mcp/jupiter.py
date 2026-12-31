@@ -1,10 +1,15 @@
 """The Jupiter MCP server."""
 
+# Wiring (ADR 0027): builds the MCP server from its config and serves its tools.
+
 import asyncio
 
+from jupiter.core.backend_blend import JupiterTelemetry
 from jupiter.core.config import build_global_properties
+from jupiter.core.infra.telemetry.sentry.jupiter_sentry_telemetry import (
+    JupiterSentryTelemetry,
+)
 from jupiter.framework.telemetry.local.local import LocalTelemetry
-from jupiter.framework.telemetry.sentry.sentry import SentryTelemetry
 from jupiter.framework.telemetry.telemetry import Telemetry
 from jupiter.mcp.config import (
     JupiterMcpPorts,
@@ -69,14 +74,32 @@ from jupiter_webapi_client.api.chores.chore_load import (
 from jupiter_webapi_client.api.chores.chore_remove import (
     asyncio_detailed as chore_remove,
 )
+from jupiter_webapi_client.api.chores.chore_stack_archive import (
+    asyncio_detailed as chore_stack_archive,
+)
+from jupiter_webapi_client.api.chores.chore_stack_create import (
+    asyncio_detailed as chore_stack_create,
+)
+from jupiter_webapi_client.api.chores.chore_stack_find import (
+    asyncio_detailed as chore_stack_find,
+)
+from jupiter_webapi_client.api.chores.chore_stack_load import (
+    asyncio_detailed as chore_stack_load,
+)
+from jupiter_webapi_client.api.chores.chore_stack_remove import (
+    asyncio_detailed as chore_stack_remove,
+)
+from jupiter_webapi_client.api.chores.chore_stack_update import (
+    asyncio_detailed as chore_stack_update,
+)
 from jupiter_webapi_client.api.chores.chore_suspend import (
     asyncio_detailed as chore_suspend,
 )
 from jupiter_webapi_client.api.chores.chore_unsuspend import (
     asyncio_detailed as chore_unsuspend,
 )
-from jupiter_webapi_client.api.chores.chore_update import (
-    asyncio_detailed as chore_update,
+from jupiter_webapi_client.api.chores.chore_update_and_sync import (
+    asyncio_detailed as chore_update_and_sync,
 )
 
 # --- Contacts API ---
@@ -156,14 +179,47 @@ from jupiter_webapi_client.api.habits.habit_load import (
 from jupiter_webapi_client.api.habits.habit_remove import (
     asyncio_detailed as habit_remove,
 )
+from jupiter_webapi_client.api.habits.habit_stack_archive import (
+    asyncio_detailed as habit_stack_archive,
+)
+from jupiter_webapi_client.api.habits.habit_stack_create import (
+    asyncio_detailed as habit_stack_create,
+)
+from jupiter_webapi_client.api.habits.habit_stack_find import (
+    asyncio_detailed as habit_stack_find,
+)
+from jupiter_webapi_client.api.habits.habit_stack_load import (
+    asyncio_detailed as habit_stack_load,
+)
+from jupiter_webapi_client.api.habits.habit_stack_remove import (
+    asyncio_detailed as habit_stack_remove,
+)
+from jupiter_webapi_client.api.habits.habit_stack_update import (
+    asyncio_detailed as habit_stack_update,
+)
+from jupiter_webapi_client.api.habits.habit_streak_inactive_period_archive import (
+    asyncio_detailed as habit_streak_inactive_period_archive,
+)
+from jupiter_webapi_client.api.habits.habit_streak_inactive_period_create import (
+    asyncio_detailed as habit_streak_inactive_period_create,
+)
+from jupiter_webapi_client.api.habits.habit_streak_inactive_period_remove import (
+    asyncio_detailed as habit_streak_inactive_period_remove,
+)
+from jupiter_webapi_client.api.habits.habit_streak_inactive_period_reset import (
+    asyncio_detailed as habit_streak_inactive_period_reset,
+)
+from jupiter_webapi_client.api.habits.habit_streak_inactive_period_update import (
+    asyncio_detailed as habit_streak_inactive_period_update,
+)
 from jupiter_webapi_client.api.habits.habit_suspend import (
     asyncio_detailed as habit_suspend,
 )
 from jupiter_webapi_client.api.habits.habit_unsuspend import (
     asyncio_detailed as habit_unsuspend,
 )
-from jupiter_webapi_client.api.habits.habit_update import (
-    asyncio_detailed as habit_update,
+from jupiter_webapi_client.api.habits.habit_update_and_sync import (
+    asyncio_detailed as habit_update_and_sync,
 )
 
 # --- Inbox Tasks API ---
@@ -204,6 +260,27 @@ from jupiter_webapi_client.api.journals.journal_load_for_date_and_period import 
 )
 from jupiter_webapi_client.api.journals.journal_load_settings import (
     asyncio_detailed as journal_load_settings,
+)
+from jupiter_webapi_client.api.journals.journal_question_archive import (
+    asyncio_detailed as journal_question_archive,
+)
+from jupiter_webapi_client.api.journals.journal_question_create import (
+    asyncio_detailed as journal_question_create,
+)
+from jupiter_webapi_client.api.journals.journal_question_find import (
+    asyncio_detailed as journal_question_find,
+)
+from jupiter_webapi_client.api.journals.journal_question_load import (
+    asyncio_detailed as journal_question_load,
+)
+from jupiter_webapi_client.api.journals.journal_question_remove import (
+    asyncio_detailed as journal_question_remove,
+)
+from jupiter_webapi_client.api.journals.journal_question_reorder import (
+    asyncio_detailed as journal_question_reorder,
+)
+from jupiter_webapi_client.api.journals.journal_question_update import (
+    asyncio_detailed as journal_question_update,
 )
 from jupiter_webapi_client.api.journals.journal_remove import (
     asyncio_detailed as journal_remove,
@@ -313,6 +390,35 @@ from jupiter_webapi_client.api.life_plan.vision_remove import (
     asyncio_detailed as vision_remove,
 )
 
+# --- Locations API ---
+from jupiter_webapi_client.api.locations.location_archive import (
+    asyncio_detailed as location_archive,
+)
+from jupiter_webapi_client.api.locations.location_create import (
+    asyncio_detailed as location_create,
+)
+from jupiter_webapi_client.api.locations.location_find import (
+    asyncio_detailed as location_find,
+)
+from jupiter_webapi_client.api.locations.location_link_upsert import (
+    asyncio_detailed as location_link_upsert,
+)
+from jupiter_webapi_client.api.locations.location_link_upsert_from_candidate import (
+    asyncio_detailed as location_link_upsert_from_candidate,
+)
+from jupiter_webapi_client.api.locations.location_load import (
+    asyncio_detailed as location_load,
+)
+from jupiter_webapi_client.api.locations.location_remove import (
+    asyncio_detailed as location_remove,
+)
+from jupiter_webapi_client.api.locations.location_search import (
+    asyncio_detailed as location_search,
+)
+from jupiter_webapi_client.api.locations.location_update import (
+    asyncio_detailed as location_update,
+)
+
 # --- Metrics API ---
 from jupiter_webapi_client.api.metrics.metric_archive import (
     asyncio_detailed as metric_archive,
@@ -347,8 +453,8 @@ from jupiter_webapi_client.api.metrics.metric_load_settings import (
 from jupiter_webapi_client.api.metrics.metric_remove import (
     asyncio_detailed as metric_remove,
 )
-from jupiter_webapi_client.api.metrics.metric_update import (
-    asyncio_detailed as metric_update,
+from jupiter_webapi_client.api.metrics.metric_update_and_sync import (
+    asyncio_detailed as metric_update_and_sync,
 )
 
 # --- Notes API ---
@@ -405,8 +511,8 @@ from jupiter_webapi_client.api.prm.occasion_load import (
 from jupiter_webapi_client.api.prm.occasion_remove import (
     asyncio_detailed as occasion_remove,
 )
-from jupiter_webapi_client.api.prm.occasion_update import (
-    asyncio_detailed as occasion_update,
+from jupiter_webapi_client.api.prm.occasion_update_and_sync import (
+    asyncio_detailed as occasion_update_and_sync,
 )
 from jupiter_webapi_client.api.prm.person_archive import (
     asyncio_detailed as person_archive,
@@ -426,8 +532,22 @@ from jupiter_webapi_client.api.prm.person_load_settings import (
 from jupiter_webapi_client.api.prm.person_remove import (
     asyncio_detailed as person_remove,
 )
-from jupiter_webapi_client.api.prm.person_update import (
-    asyncio_detailed as person_update,
+from jupiter_webapi_client.api.prm.person_update_and_sync import (
+    asyncio_detailed as person_update_and_sync,
+)
+
+# --- Publish API ---
+from jupiter_webapi_client.api.publish.publish_entity_activate import (
+    asyncio_detailed as publish_entity_activate,
+)
+from jupiter_webapi_client.api.publish.publish_entity_create import (
+    asyncio_detailed as publish_entity_create,
+)
+from jupiter_webapi_client.api.publish.publish_entity_load_by_external_id import (
+    asyncio_detailed as publish_entity_load_by_external_id,
+)
+from jupiter_webapi_client.api.publish.publish_entity_to_draft import (
+    asyncio_detailed as publish_entity_to_draft,
 )
 from jupiter_webapi_client.api.schedule.schedule_event_full_days_archive import (
     asyncio_detailed as schedule_event_full_days_archive,
@@ -619,8 +739,17 @@ from jupiter_webapi_client.api.time_plans.time_plan_archive import (
 from jupiter_webapi_client.api.time_plans.time_plan_associate_big_plan_with_plan import (
     asyncio_detailed as time_plan_associate_big_plan_with_plan,
 )
+from jupiter_webapi_client.api.time_plans.time_plan_associate_chore_with_plan import (
+    asyncio_detailed as time_plan_associate_chore_with_plan,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_associate_habit_with_plan import (
+    asyncio_detailed as time_plan_associate_habit_with_plan,
+)
 from jupiter_webapi_client.api.time_plans.time_plan_associate_inbox_task_with_plan import (
     asyncio_detailed as time_plan_associate_inbox_task_with_plan,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_associate_todo_task_with_plan import (
+    asyncio_detailed as time_plan_associate_todo_task_with_plan,
 )
 from jupiter_webapi_client.api.time_plans.time_plan_associate_with_activities import (
     asyncio_detailed as time_plan_associate_with_activities,
@@ -628,8 +757,17 @@ from jupiter_webapi_client.api.time_plans.time_plan_associate_with_activities im
 from jupiter_webapi_client.api.time_plans.time_plan_associate_with_big_plans import (
     asyncio_detailed as time_plan_associate_with_big_plans,
 )
+from jupiter_webapi_client.api.time_plans.time_plan_associate_with_chores import (
+    asyncio_detailed as time_plan_associate_with_chores,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_associate_with_habits import (
+    asyncio_detailed as time_plan_associate_with_habits,
+)
 from jupiter_webapi_client.api.time_plans.time_plan_associate_with_inbox_tasks import (
     asyncio_detailed as time_plan_associate_with_inbox_tasks,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_associate_with_todo_tasks import (
+    asyncio_detailed as time_plan_associate_with_todo_tasks,
 )
 from jupiter_webapi_client.api.time_plans.time_plan_change_time_config import (
     asyncio_detailed as time_plan_change_time_config,
@@ -648,6 +786,27 @@ from jupiter_webapi_client.api.time_plans.time_plan_load_for_time_date_and_perio
 )
 from jupiter_webapi_client.api.time_plans.time_plan_load_settings import (
     asyncio_detailed as time_plan_load_settings,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_question_archive import (
+    asyncio_detailed as time_plan_question_archive,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_question_create import (
+    asyncio_detailed as time_plan_question_create,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_question_find import (
+    asyncio_detailed as time_plan_question_find,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_question_load import (
+    asyncio_detailed as time_plan_question_load,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_question_remove import (
+    asyncio_detailed as time_plan_question_remove,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_question_reorder import (
+    asyncio_detailed as time_plan_question_reorder,
+)
+from jupiter_webapi_client.api.time_plans.time_plan_question_update import (
+    asyncio_detailed as time_plan_question_update,
 )
 from jupiter_webapi_client.api.time_plans.time_plan_remove import (
     asyncio_detailed as time_plan_remove,
@@ -675,6 +834,24 @@ from jupiter_webapi_client.api.todo.todo_task_remove import (
 from jupiter_webapi_client.api.todo.todo_task_update import (
     asyncio_detailed as todo_task_update,
 )
+from jupiter_webapi_client.api.vacations.travel_wish_archive import (
+    asyncio_detailed as travel_wish_archive,
+)
+from jupiter_webapi_client.api.vacations.travel_wish_create import (
+    asyncio_detailed as travel_wish_create,
+)
+from jupiter_webapi_client.api.vacations.travel_wish_find import (
+    asyncio_detailed as travel_wish_find,
+)
+from jupiter_webapi_client.api.vacations.travel_wish_load import (
+    asyncio_detailed as travel_wish_load,
+)
+from jupiter_webapi_client.api.vacations.travel_wish_remove import (
+    asyncio_detailed as travel_wish_remove,
+)
+from jupiter_webapi_client.api.vacations.travel_wish_update import (
+    asyncio_detailed as travel_wish_update,
+)
 
 # --- Vacations API ---
 from jupiter_webapi_client.api.vacations.vacation_archive import (
@@ -682,6 +859,9 @@ from jupiter_webapi_client.api.vacations.vacation_archive import (
 )
 from jupiter_webapi_client.api.vacations.vacation_create import (
     asyncio_detailed as vacation_create,
+)
+from jupiter_webapi_client.api.vacations.vacation_create_from_travel_wish import (
+    asyncio_detailed as vacation_create_from_travel_wish,
 )
 from jupiter_webapi_client.api.vacations.vacation_find import (
     asyncio_detailed as vacation_find,
@@ -714,16 +894,22 @@ async def main() -> None:
     global_properties = build_global_properties()
     service_properties = build_mcp_properties()
 
+    # Telemetry comes before anything else is built, so a failure in the rest of
+    # the startup is reported too (ADR 0026).
     telemetry: Telemetry
-
-    if (
-        global_properties.env.is_live
-        and global_properties.universe.hosting.is_hosted_global
-    ):
-        telemetry = SentryTelemetry(service_properties.sentry_dsn)
+    if global_properties.telemetry == JupiterTelemetry.SENTRY:
+        telemetry = JupiterSentryTelemetry(
+            global_properties,
+            service_properties.sentry_dsn,
+            service="mcp",
+            long_running=True,
+            traces_sample_rate=service_properties.sentry_traces_sample_rate,
+            # Third parties are not told: they would learn our trace ids and the
+            # release.
+            trace_propagation_targets=(service_properties.webapi_url,),
+        )
     else:
         telemetry = LocalTelemetry()
-
     telemetry.prepare()
 
     webapi_client = WebApiClient(global_properties, service_properties.webapi_url)
@@ -786,6 +972,21 @@ async def main() -> None:
             time_plan_associate_big_plan_with_plan,
         ),
         JupiterMcpTool.tool(
+            "associate-habit-with-time-plan",
+            "Associate a habit with a time plan",
+            time_plan_associate_habit_with_plan,
+        ),
+        JupiterMcpTool.tool(
+            "associate-chore-with-time-plan",
+            "Associate a chore with a time plan",
+            time_plan_associate_chore_with_plan,
+        ),
+        JupiterMcpTool.tool(
+            "associate-todo-task-with-time-plan",
+            "Associate a todo task with a time plan",
+            time_plan_associate_todo_task_with_plan,
+        ),
+        JupiterMcpTool.tool(
             "associate-inbox-task-with-time-plan",
             "Associate an inbox task with a time plan",
             time_plan_associate_inbox_task_with_plan,
@@ -799,6 +1000,21 @@ async def main() -> None:
             "associate-time-plan-with-big-plans",
             "Associate a time plan with big plans",
             time_plan_associate_with_big_plans,
+        ),
+        JupiterMcpTool.tool(
+            "associate-time-plan-with-habits",
+            "Associate a time plan with habits",
+            time_plan_associate_with_habits,
+        ),
+        JupiterMcpTool.tool(
+            "associate-time-plan-with-chores",
+            "Associate a time plan with chores",
+            time_plan_associate_with_chores,
+        ),
+        JupiterMcpTool.tool(
+            "associate-time-plan-with-todo-tasks",
+            "Associate a time plan with todo tasks",
+            time_plan_associate_with_todo_tasks,
         ),
         JupiterMcpTool.tool(
             "associate-time-plan-with-inbox-tasks",
@@ -830,6 +1046,44 @@ async def main() -> None:
             "remove-time-plan-activity",
             "Remove a time plan activity",
             time_plan_activity_remove,
+        ),
+        JupiterMcpResource.resource(
+            "jupiter://time-plans/questions", time_plan_question_find
+        ),
+        JupiterMcpTool.tool(
+            "find-time-plan-questions",
+            "Find standard time plan questions",
+            time_plan_question_find,
+        ),
+        JupiterMcpTool.tool(
+            "create-time-plan-question",
+            "Create a standard time plan question",
+            time_plan_question_create,
+        ),
+        JupiterMcpTool.tool(
+            "load-time-plan-question",
+            "Load a standard time plan question",
+            time_plan_question_load,
+        ),
+        JupiterMcpTool.tool(
+            "update-time-plan-question",
+            "Update a standard time plan question",
+            time_plan_question_update,
+        ),
+        JupiterMcpTool.tool(
+            "archive-time-plan-question",
+            "Archive a standard time plan question",
+            time_plan_question_archive,
+        ),
+        JupiterMcpTool.tool(
+            "remove-time-plan-question",
+            "Remove a standard time plan question",
+            time_plan_question_remove,
+        ),
+        JupiterMcpTool.tool(
+            "reorder-time-plan-questions",
+            "Reorder standard time plan questions for a period",
+            time_plan_question_reorder,
         ),
         # --- Schedule Streams ---
         JupiterMcpResource.resource("jupiter://schedule/streams", schedule_stream_find),
@@ -949,21 +1203,86 @@ async def main() -> None:
         JupiterMcpTool.tool("find-habits", "Find habits", habit_find),
         JupiterMcpTool.tool("create-habit", "Create a habit", habit_create),
         JupiterMcpTool.tool("load-habit", "Load a habit", habit_load),
-        JupiterMcpTool.tool("update-habit", "Update a habit", habit_update),
+        JupiterMcpTool.tool(
+            "update-habit",
+            "Update a habit, and bring its inbox tasks in line with it",
+            habit_update_and_sync,
+        ),
         JupiterMcpTool.tool("archive-habit", "Archive a habit", habit_archive),
         JupiterMcpTool.tool("remove-habit", "Remove a habit", habit_remove),
         JupiterMcpTool.tool("suspend-habit", "Suspend a habit", habit_suspend),
         JupiterMcpTool.tool("unsuspend-habit", "Unsuspend a habit", habit_unsuspend),
+        JupiterMcpTool.tool(
+            "create-habit-streak-inactive-period",
+            "Mark a date range on a habit streak as inactive",
+            habit_streak_inactive_period_create,
+        ),
+        JupiterMcpTool.tool(
+            "reset-habit-streak",
+            "Mark a habit streak inactive through yesterday",
+            habit_streak_inactive_period_reset,
+        ),
+        JupiterMcpTool.tool(
+            "update-habit-streak-inactive-period",
+            "Update a habit streak inactive period",
+            habit_streak_inactive_period_update,
+        ),
+        JupiterMcpTool.tool(
+            "archive-habit-streak-inactive-period",
+            "Archive a habit streak inactive period",
+            habit_streak_inactive_period_archive,
+        ),
+        JupiterMcpTool.tool(
+            "remove-habit-streak-inactive-period",
+            "Remove a habit streak inactive period",
+            habit_streak_inactive_period_remove,
+        ),
+        # --- Habit Stacks ---
+        JupiterMcpResource.resource("jupiter://habit-stacks", habit_stack_find),
+        JupiterMcpTool.tool("find-habit-stacks", "Find habit stacks", habit_stack_find),
+        JupiterMcpTool.tool(
+            "create-habit-stack", "Create a habit stack", habit_stack_create
+        ),
+        JupiterMcpTool.tool("load-habit-stack", "Load a habit stack", habit_stack_load),
+        JupiterMcpTool.tool(
+            "update-habit-stack", "Update a habit stack", habit_stack_update
+        ),
+        JupiterMcpTool.tool(
+            "archive-habit-stack", "Archive a habit stack", habit_stack_archive
+        ),
+        JupiterMcpTool.tool(
+            "remove-habit-stack", "Remove a habit stack", habit_stack_remove
+        ),
         # --- Chores ---
         JupiterMcpResource.resource("jupiter://chores", chore_find),
         JupiterMcpTool.tool("find-chores", "Find chores", chore_find),
         JupiterMcpTool.tool("create-chore", "Create a chore", chore_create),
         JupiterMcpTool.tool("load-chore", "Load a chore", chore_load),
-        JupiterMcpTool.tool("update-chore", "Update a chore", chore_update),
+        JupiterMcpTool.tool(
+            "update-chore",
+            "Update a chore, and bring its inbox tasks in line with it",
+            chore_update_and_sync,
+        ),
         JupiterMcpTool.tool("archive-chore", "Archive a chore", chore_archive),
         JupiterMcpTool.tool("remove-chore", "Remove a chore", chore_remove),
         JupiterMcpTool.tool("suspend-chore", "Suspend a chore", chore_suspend),
         JupiterMcpTool.tool("unsuspend-chore", "Unsuspend a chore", chore_unsuspend),
+        # --- Chore Stacks ---
+        JupiterMcpResource.resource("jupiter://chore-stacks", chore_stack_find),
+        JupiterMcpTool.tool("find-chore-stacks", "Find chore stacks", chore_stack_find),
+        JupiterMcpTool.tool(
+            "create-chore-stack", "Create a chore stack", chore_stack_create
+        ),
+        JupiterMcpTool.tool("load-chore-stack", "Load a chore stack", chore_stack_load),
+        JupiterMcpTool.tool(
+            "update-chore-stack", "Update a chore stack", chore_stack_update
+        ),
+        JupiterMcpTool.tool(
+            "archive-chore-stack", "Archive a chore stack", chore_stack_archive
+        ),
+        JupiterMcpTool.tool(
+            "remove-chore-stack", "Remove a chore stack", chore_stack_remove
+        ),
         # --- Big Plans ---
         JupiterMcpResource.resource("jupiter://big-plans", big_plan_find),
         JupiterMcpTool.tool("find-big-plans", "Find big plans", big_plan_find),
@@ -1044,6 +1363,44 @@ async def main() -> None:
             "Change the time configuration of a journal",
             journal_change_time_config,
         ),
+        JupiterMcpResource.resource(
+            "jupiter://journals/questions", journal_question_find
+        ),
+        JupiterMcpTool.tool(
+            "find-journal-questions",
+            "Find standard journal questions",
+            journal_question_find,
+        ),
+        JupiterMcpTool.tool(
+            "create-journal-question",
+            "Create a standard journal question",
+            journal_question_create,
+        ),
+        JupiterMcpTool.tool(
+            "load-journal-question",
+            "Load a standard journal question",
+            journal_question_load,
+        ),
+        JupiterMcpTool.tool(
+            "update-journal-question",
+            "Update a standard journal question",
+            journal_question_update,
+        ),
+        JupiterMcpTool.tool(
+            "archive-journal-question",
+            "Archive a standard journal question",
+            journal_question_archive,
+        ),
+        JupiterMcpTool.tool(
+            "remove-journal-question",
+            "Remove a standard journal question",
+            journal_question_remove,
+        ),
+        JupiterMcpTool.tool(
+            "reorder-journal-questions",
+            "Reorder standard journal questions for a period",
+            journal_question_reorder,
+        ),
         # --- Life Plan ---
         JupiterMcpTool.tool(
             "update-life-plan", "Update the life plan", life_plan_update
@@ -1109,7 +1466,11 @@ async def main() -> None:
         JupiterMcpTool.tool("find-metrics", "Find metrics", metric_find),
         JupiterMcpTool.tool("create-metric", "Create a metric", metric_create),
         JupiterMcpTool.tool("load-metric", "Load a metric", metric_load),
-        JupiterMcpTool.tool("update-metric", "Update a metric", metric_update),
+        JupiterMcpTool.tool(
+            "update-metric",
+            "Update a metric, and bring its collection tasks in line with it",
+            metric_update_and_sync,
+        ),
         JupiterMcpTool.tool("archive-metric", "Archive a metric", metric_archive),
         JupiterMcpTool.tool("remove-metric", "Remove a metric", metric_remove),
         JupiterMcpTool.tool(
@@ -1140,7 +1501,11 @@ async def main() -> None:
         JupiterMcpTool.tool("find-persons", "Find persons", person_find),
         JupiterMcpTool.tool("create-person", "Create a person", person_create),
         JupiterMcpTool.tool("load-person", "Load a person", person_load),
-        JupiterMcpTool.tool("update-person", "Update a person", person_update),
+        JupiterMcpTool.tool(
+            "update-person",
+            "Update a person, and bring its catch up and occasion tasks in line with it",
+            person_update_and_sync,
+        ),
         JupiterMcpTool.tool("archive-person", "Archive a person", person_archive),
         JupiterMcpTool.tool("remove-person", "Remove a person", person_remove),
         # --- Occasions ---
@@ -1148,7 +1513,11 @@ async def main() -> None:
             "create-occasion", "Create an occasion for a person", occasion_create
         ),
         JupiterMcpTool.tool("load-occasion", "Load an occasion", occasion_load),
-        JupiterMcpTool.tool("update-occasion", "Update an occasion", occasion_update),
+        JupiterMcpTool.tool(
+            "update-occasion",
+            "Update an occasion, and bring its tasks and blocks in line with it",
+            occasion_update_and_sync,
+        ),
         JupiterMcpTool.tool(
             "archive-occasion", "Archive an occasion", occasion_archive
         ),
@@ -1196,13 +1565,38 @@ async def main() -> None:
             "remove-smart-list-item", "Remove a smart list item", smart_list_item_remove
         ),
         # --- Vacations ---
-        JupiterMcpResource.resource("jupiter://vacations", vacation_find),
+        JupiterMcpResource.resource("jupiter://vacations/vacations", vacation_find),
         JupiterMcpTool.tool("find-vacations", "Find vacations", vacation_find),
         JupiterMcpTool.tool("create-vacation", "Create a vacation", vacation_create),
+        JupiterMcpTool.tool(
+            "create-vacation-from-travel-wish",
+            "Create a vacation from a travel wish",
+            vacation_create_from_travel_wish,
+        ),
         JupiterMcpTool.tool("load-vacation", "Load a vacation", vacation_load),
         JupiterMcpTool.tool("update-vacation", "Update a vacation", vacation_update),
         JupiterMcpTool.tool("archive-vacation", "Archive a vacation", vacation_archive),
         JupiterMcpTool.tool("remove-vacation", "Remove a vacation", vacation_remove),
+        # --- Travel wishes ---
+        JupiterMcpResource.resource(
+            "jupiter://vacations/travel-wishes", travel_wish_find
+        ),
+        JupiterMcpTool.tool(
+            "find-travel-wishes", "Find travel wishes", travel_wish_find
+        ),
+        JupiterMcpTool.tool(
+            "create-travel-wish", "Create a travel wish", travel_wish_create
+        ),
+        JupiterMcpTool.tool("load-travel-wish", "Load a travel wish", travel_wish_load),
+        JupiterMcpTool.tool(
+            "update-travel-wish", "Update a travel wish", travel_wish_update
+        ),
+        JupiterMcpTool.tool(
+            "archive-travel-wish", "Archive a travel wish", travel_wish_archive
+        ),
+        JupiterMcpTool.tool(
+            "remove-travel-wish", "Remove a travel wish", travel_wish_remove
+        ),
         # --- Todo ---
         JupiterMcpResource.resource("jupiter://todos", todo_task_find),
         JupiterMcpTool.tool("find-todos", "Find todo tasks", todo_task_find),
@@ -1248,6 +1642,27 @@ async def main() -> None:
         JupiterMcpTool.tool(
             "upsert-tag-link", "Create or update a tag link", tag_link_upsert
         ),
+        # --- Publish ---
+        JupiterMcpTool.tool(
+            "create-publish-entity",
+            "Create a publish entity",
+            publish_entity_create,
+        ),
+        JupiterMcpTool.tool(
+            "activate-publish-entity",
+            "Activate a publish entity",
+            publish_entity_activate,
+        ),
+        JupiterMcpTool.tool(
+            "to-draft-publish-entity",
+            "Move a publish entity back to draft",
+            publish_entity_to_draft,
+        ),
+        JupiterMcpTool.tool(
+            "load-publish-entity-by-external-id",
+            "Load a publish entity by external id",
+            publish_entity_load_by_external_id,
+        ),
         # --- Contacts ---
         JupiterMcpResource.resource("jupiter://contacts", contact_find),
         JupiterMcpTool.tool("find-contacts", "Find contacts", contact_find),
@@ -1260,6 +1675,29 @@ async def main() -> None:
             "upsert-contact-link",
             "Create or update a contact link",
             contact_link_upsert,
+        ),
+        # --- Locations ---
+        JupiterMcpResource.resource("jupiter://locations", location_find),
+        JupiterMcpTool.tool("find-locations", "Find locations", location_find),
+        JupiterMcpTool.tool(
+            "search-locations",
+            "Search existing locations and resolver candidates",
+            location_search,
+        ),
+        JupiterMcpTool.tool("create-location", "Create a location", location_create),
+        JupiterMcpTool.tool("load-location", "Load a location", location_load),
+        JupiterMcpTool.tool("update-location", "Update a location", location_update),
+        JupiterMcpTool.tool("archive-location", "Archive a location", location_archive),
+        JupiterMcpTool.tool("remove-location", "Remove a location", location_remove),
+        JupiterMcpTool.tool(
+            "upsert-location-link",
+            "Create or update a location link",
+            location_link_upsert,
+        ),
+        JupiterMcpTool.tool(
+            "upsert-location-link-from-candidate",
+            "Create a location from a candidate and link it to an entity",
+            location_link_upsert_from_candidate,
         ),
         # --- Time Events ---
         JupiterMcpTool.tool(
@@ -1320,14 +1758,20 @@ async def main() -> None:
     rich_print(f"  Universe: {global_properties.universe}")
     rich_print(f"  Environment: {global_properties.env}")
     rich_print(f"  Instance: {global_properties.instance}")
-    rich_print(f"  Hosting: {global_properties.universe.hosting}")
+    rich_print(f"  Hosting: {global_properties.hosting}")
 
     await mcp_service.run()
 
 
 def sync_main() -> None:
     """Run the main function synchronously."""
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        # How watchfiles stops the service to reload it on a change, and how a
+        # person stops it. Uvicorn finishes shutting down and then raises the
+        # signal again, which is no error to print a traceback for.
+        pass
 
 
 if __name__ == "__main__":

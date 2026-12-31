@@ -3,8 +3,8 @@
 import abc
 import random
 
-from jupiter.core.big_plans.root import BigPlan
-from jupiter.core.big_plans.status import BigPlanStatus
+from jupiter.core.apps.big_plans.root import BigPlan
+from jupiter.core.apps.big_plans.status import BigPlanStatus
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.common.sub.inbox_tasks.status import InboxTaskStatus
@@ -13,16 +13,17 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_name import EntityName
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
-    LeafEntity,
+    LeafSupportEntity,
     ParentLink,
     create_entity_action,
     entity,
 )
+from jupiter.framework.errors import InputValidationError
 from jupiter.framework.storage.repository import LeafEntityRepository
 
 
 @entity("ScoreLog")
-class ScoreLogEntry(LeafEntity):
+class ScoreLogEntry(LeafSupportEntity):
     """A record of a win or loss in accomplishing a task."""
 
     score_log: ParentLink
@@ -42,8 +43,8 @@ class ScoreLogEntry(LeafEntity):
     ) -> "ScoreLogEntry":
         """Create an entry from an inbox task."""
         if not inbox_task.status.is_completed:
-            raise Exception(
-                "Cannot create score logs for inbox tasks that are not complete!"
+            raise InputValidationError(
+                "Cannot create score logs for inbox tasks that are not complete"
             )
 
         has_lucky_puppy_bonus = None
@@ -71,10 +72,10 @@ class ScoreLogEntry(LeafEntity):
         score_log_ref_id: EntityId,
         big_plan: BigPlan,
     ) -> "ScoreLogEntry":
-        """Create an entry from an inbox task."""
+        """Create an entry from a big plan."""
         if not big_plan.status.is_completed:
-            raise Exception(
-                "Cannot create score logs for big plans that are not completed!e"
+            raise InputValidationError(
+                "Cannot create score logs for big plans that are not complete"
             )
 
         return ScoreLogEntry._create(

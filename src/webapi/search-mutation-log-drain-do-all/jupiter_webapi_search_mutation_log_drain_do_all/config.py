@@ -4,25 +4,29 @@ import abc
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Generic, TypeVar, Union, cast
+from typing import Generic, TypeVar, cast
 
-import dotenv
 from jupiter.core.backend_blend import (
-    JupiterWebApiCrmBackend,
+    JupiterCrmBackend,
+    JupiterTelemetry,
     JupiterWebApiSearchBackend,
     JupiterWebApiStorageEngine,
-    JupiterWebApiTelemetry,
+)
+from jupiter.core.common.sub.images.sub.image.image_store_properties import (
+    ImageStoreProperties,
 )
 from jupiter.core.config import (
     JupiterComponentProperties,
     JupiterGlobalProperties,
     JupiterPorts,
+    load_config_project_env,
 )
 from jupiter.framework.appform.cron.appform import Cron
 from jupiter.framework.appform.cron.exception import CronExceptionHandler
 from jupiter.framework.appform.cron.execution_mode import CronExecutionMode
 from jupiter.framework.service_properties import ServiceProperties
 from jupiter.framework.sqlalchemy_async_url import normalized_async_sqlalchemy_db_url
+from jupiter.framework.utils.find_up_the_dir_tree import find_up_the_dir_tree
 
 _ExceptionT = TypeVar("_ExceptionT", bound=Exception)
 
@@ -32,9 +36,10 @@ class JupiterWebApiProperties(ServiceProperties):
     """Properties of a Jupiter WebAPI cron process."""
 
     storage_engine: JupiterWebApiStorageEngine
-    telemetry: JupiterWebApiTelemetry
+    telemetry: JupiterTelemetry
     search_backend: JupiterWebApiSearchBackend
-    crm_backend: JupiterWebApiCrmBackend
+    image_store: ImageStoreProperties
+    crm_backend: JupiterCrmBackend
     execution_mode: CronExecutionMode
     sqlite_db_url: str
     postgres_db_url: str
@@ -42,9 +47,7 @@ class JupiterWebApiProperties(ServiceProperties):
     alembic_migrations_path: Path
     auth_token_secret: str
     sentry_dsn: str
-    wix_api_key: str
-    wix_account_id: str
-    wix_site_id: str
+    resend_api_key: str
     algolia_app_id: str
     algolia_write_api_key: str
 
@@ -56,21 +59,8 @@ class JupiterWebApiProperties(ServiceProperties):
 
 def build_web_api_properties() -> JupiterWebApiProperties:
     """Build cron service properties from the environment."""
-
-    def find_up_the_dir_tree(partial_path: Union[str, Path]) -> Path:
-        last_here = None
-        right_here = Path(os.path.relpath(__file__)).parent
-        while True:
-            if last_here == right_here:
-                raise Exception(f"Critical error - missing config file {partial_path}")
-            config_file = right_here / partial_path
-            if config_file.exists():
-                return config_file
-            last_here = right_here
-            right_here = right_here.parent
-
-    service_config_path = find_up_the_dir_tree("Config.project")
-    dotenv.load_dotenv(dotenv_path=service_config_path, verbose=True)
+    service_config_path = find_up_the_dir_tree(Path(__file__).parent, "Config.project")
+    load_config_project_env(service_config_path)
 
     sqlite_db_url = normalized_async_sqlalchemy_db_url(
         os.getenv("SQLITE_DB_URL"),
@@ -90,30 +80,31 @@ def build_web_api_properties() -> JupiterWebApiProperties:
     alembic_migrations_path = Path(cast(str, os.getenv("ALEMBIC_MIGRATIONS_PATH")))
     auth_token_secret = cast(str, os.getenv("AUTH_TOKEN_SECRET"))
     sentry_dsn = cast(str, os.getenv("SENTRY_DSN"))
-    wix_api_key = cast(str, os.getenv("WIX_API_KEY"))
-    wix_account_id = cast(str, os.getenv("WIX_ACCOUNT_ID"))
-    wix_site_id = cast(str, os.getenv("WIX_SITE_ID"))
+    resend_api_key = cast(str, os.getenv("RESEND_API_KEY", ""))
     algolia_app_id = cast(str, os.getenv("ALGOLIA_APP_ID"))
     algolia_write_api_key = cast(str, os.getenv("ALGOLIA_WRITE_API_KEY"))
     storage_engine = JupiterWebApiStorageEngine(
         cast(str, os.getenv("WEBAPI_STORAGE_ENGINE"))
     )
-    telemetry = JupiterWebApiTelemetry(cast(str, os.getenv("WEBAPI_TELEMETRY")))
+    telemetry = JupiterTelemetry(cast(str, os.getenv("TELEMETRY")))
     search_backend = JupiterWebApiSearchBackend(cast(str, os.getenv("WEBAPI_SEARCH")))
-    crm_backend = JupiterWebApiCrmBackend(cast(str, os.getenv("WEBAPI_CRM")))
+    crm_backend = JupiterCrmBackend(cast(str, os.getenv("CRM")))
     execution_mode = CronExecutionMode(
         cast(str, os.getenv("WEBAPI_CRON_EXECUTION_MODE"))
     )
 
     if not alembic_ini_path.is_absolute():
-        alembic_ini_path = find_up_the_dir_tree(alembic_ini_path)
+        alembic_ini_path = find_up_the_dir_tree(Path(__file__).parent, alembic_ini_path)
     if not alembic_migrations_path.is_absolute():
-        alembic_migrations_path = find_up_the_dir_tree(alembic_migrations_path)
+        alembic_migrations_path = find_up_the_dir_tree(
+            Path(__file__).parent, alembic_migrations_path
+        )
 
     return JupiterWebApiProperties(
         storage_engine=storage_engine,
         telemetry=telemetry,
         search_backend=search_backend,
+        image_store=ImageStoreProperties.from_env(),
         crm_backend=crm_backend,
         execution_mode=execution_mode,
         sentry_dsn=sentry_dsn,
@@ -122,9 +113,7 @@ def build_web_api_properties() -> JupiterWebApiProperties:
         alembic_ini_path=alembic_ini_path,
         alembic_migrations_path=alembic_migrations_path,
         auth_token_secret=auth_token_secret,
-        wix_api_key=wix_api_key,
-        wix_account_id=wix_account_id,
-        wix_site_id=wix_site_id,
+        resend_api_key=resend_api_key,
         algolia_app_id=algolia_app_id,
         algolia_write_api_key=algolia_write_api_key,
     )

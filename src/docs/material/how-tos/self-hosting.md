@@ -238,7 +238,7 @@ Discord, etc) for help.
 You can now access thrive by visiting the IP address or domain associated with
 your VPS.
 
-Currently only the webapp, desktop app, and PWA are supported ways of
+The webapp, desktop app, mobile apps, and PWA are all supported ways of
 interacting with yourself hosted version.
 
 Whereas the webapp and PWA have a straightforward interactin pattern - visit
@@ -254,6 +254,51 @@ screen,which will take you to something like this:
 You can enter the URL of your server (typically `https://your-domain.com`) and
 the app will reconfigure to speak with it instead of the global hosted server.
 You can always come back to the global one, or switch between several instances.
+
+If the app can't reach the server it's configured for, the error screen also
+has a "Change Server" button that takes you to the same picker.
+
+The mobile apps work the same way. Both the desktop and mobile apps only
+connect to `https://` servers, so your instance needs a certificate.
+
+### Apps, Scripts, And AI Assistants
+
+Thrive can be used programmatically, not just through its own apps. All three
+ways work on a self-hosted instance with the standard setup, under your domain:
+
+* **Scripts and programs** use the [API](../concepts/api.md) with an API key. It
+  lives at `https://my-thrive-instance.com/api`, with live documentation at
+  `https://my-thrive-instance.com/api/redoc`.
+* **AI assistants** use the [MCP server](../concepts/mcp.md). An assistant that
+  can sign in, such as Claude, connects to `https://my-thrive-instance.com/mcp`
+  and sends you to your own Thrive to approve it. An assistant that cannot sign in
+  uses an MCP key instead, with an address like
+  `https://my-thrive-instance.com/mcp/v1/YOUR_KEY_HERE/mcp`.
+
+The keys and the apps you have approved are managed from the Access page of your
+instance, in the account menu. Each person on an instance manages their own.
+
+A few things to know about this part of the setup:
+
+* **The nginx config does the routing.** Besides `/api` and `/mcp`, the MCP
+  server also answers a few paths at the root of your domain, which assistants use
+  to sign in: `/authorize`, `/token`, `/.well-known/oauth-protected-resource`
+  and `/.well-known/oauth-authorization-server`. The `webui.conf` you downloaded
+  forwards them, and also turns an MCP key address into the form the server
+  expects. If you put your own reverse proxy in front instead, you need to do the
+  same.
+* **It needs the domain.** The configuration for running
+  [without a domain](#running-without-the-domain-optional) does not forward the
+  MCP server. MCP keys and signing in need the standard setup, with a domain and a
+  certificate.
+* **Who needs to reach your server.** Assistants that run in the cloud, such as
+  Claude on the web and ChatGPT, connect from the internet, so your instance must
+  be reachable from there. Claude Code runs on your own machine, so it can also
+  connect to an instance that is only reachable from it.
+* **A different public address.** The server works out its own address from
+  `DOMAIN`. If people reach it under another one, add `MCP_SERVER_URL` to `.env`
+  with the public address, without the `/mcp` at the end, such as
+  `https://thrive.example.net`.
 
 ### Backups
 
@@ -290,6 +335,135 @@ sudo docker compose logs -f
 
 Thrive is built in such a way that it will ensure there's a smooth update, and
 allcomponents are updated and made compatible with the new version.
+
+## The License
+
+The source is public, under the
+[Elastic License 2.0](https://github.com/get-thriving/thrive/blob/master/LICENSE),
+but running an instance needs a **license**, which
+covers one instance for up to five people. A new instance starts with a 30 day
+trial. When there is no license in force, the instance becomes **read-only**:
+everyone can still see and export their data, but nothing new can be added. A
+license that has just ended gives a further 30 days of grace first, and a banner
+tells people where the instance stands.
+
+To buy one:
+
+1. Open the **Buy a license** button on the [landing page](https://get-thriving.com),
+   or the link on the **Admin → License** page of your instance, which opens
+   the store in a new tab.
+2. Enter who the license is for (it is shown on the License page) and pay on
+   Stripe. There is no account to make: Stripe asks for an email address, and
+   the license is sent there.
+3. The page you land on after paying has your license as a **`.thrive-license`
+   file** to download, and the same file arrives by email.
+4. An admin opens **Admin → License** on the instance and chooses the file. It
+   takes effect at once.
+
+The subscription renews every year, and every renewal sends a new license file by
+email, with a link to manage the subscription (change the card, cancel at the
+end of the period) and these same instructions. Upload each one when it comes.
+Uploading is how an instance learns of a renewal, as it never calls anyone: it
+checks the license file against a public key, so it works with no internet.
+
+To change the card or cancel at the end of the period, use **Manage your
+subscription** on the same page: it takes you to Stripe, which asks for the
+email you paid with and sends a link to it.
+
+If you lose the file, open **I already bought one** in the store and enter the
+email you paid with. If it belongs to an active subscription, the latest license
+is sent to it again (the answer is the same whatever was typed, so the page
+can't be used to find out who has bought one, and it can be asked for once every
+ten minutes).
+
+## Admins And Users
+
+An instance can have more than one user, each with their own workspace and
+their own data. One of them is the **admin**, and looks after the instance for
+the others.
+
+Signing up on an instance is **by invite only**, and there is one way in at a
+time:
+
+* **A new instance has no users**, so opening it asks you to set it up. The
+  account you create there is the first one, and it is the admin. The login page
+  offers **Set Up Instance** for as long as there are no users.
+* **Once there is a user**, the set up page is closed for good, even if every
+  account is closed later. The login page has no link to start a workspace, and
+  the sign-up page is no longer there. The only way to get an account is an
+  invite from an admin, which comes as a link (see below).
+
+Signing in with Google or Apple is **not available on a self-hosted instance**.
+Setting `AUTH_PROVIDER` for it makes no difference, and there are no Google or
+Apple buttons. Everyone signs in with the email and password they signed up
+with.
+
+An admin can make other users admins (see below), but nobody can be demoted.
+Only admins see the **Admin** entry in the account menu, which opens the Admin
+pages. A narrow column lists the two places there are, and each opens beside it:
+
+* **Users** lists everyone on the instance: their name, email, role, and when
+  they joined. You're marked as _you_ in the list. Selecting someone shows their
+  details, and none of them are editable. Under it are the invites you have
+  made, with their status.
+* **License** is where the license of the instance is managed: where it stands,
+  who it is licensed to, how many seats are used, and every license that was
+  uploaded. See below.
+
+### Inviting someone
+
+Select **Invite** on the Users page, and give the email address of the person
+you'd like on the instance. You can also leave a note, which only admins see,
+such as who they are. Select **Create**.
+
+You get a page for the invite, with a link and a button to copy it. Send the
+link to the person. It's yours to send, as Thrive doesn't email it. The link
+opens a page that says you invited them, and asks for their name and a
+password. It only works with the email address you invited, and the address is
+already filled in.
+
+An invite is good for 30 days. It has one of these statuses, which you can see in
+the list and on the invite itself:
+
+* **Pending**: the person can still sign up with it.
+* **Used**: they signed up with it. The link doesn't work again.
+* **Expired**: 30 days passed without it being used. Make a new one.
+* **Revoked**: you took it back.
+
+To take an invite back, open it and select **Revoke**. You'll be asked to
+confirm. The link stops working at once, and can't be brought back: make a new
+invite. You can't revoke one that was used or has expired. An address can only
+have one pending invite, and an address that already has an account can't be
+invited.
+
+Anyone who has the link and the address can sign up, so take care where it
+ends up. The link is hard to guess, but it isn't secret once you've sent it.
+
+The link is built out of the address you gave the instance when you set it up
+(`DOMAIN`, or `WEBUI_SERVER_URL` if you set that one). If it's wrong, that's the
+place to fix it.
+
+### Removing a user
+
+Select the user in the Users list, and then **Remove**. You'll be asked to
+confirm. Removing a user archives their account and their workspace, and they
+won't be able to use Thrive again. It doesn't delete their data from the
+database, which is how closing your own account from the Account page works too.
+A removed user doesn't appear in the list any more.
+
+There are two people you can't remove from here: yourself, and another admin.
+Admins can't close their own account from the Account page either, so that the
+instance is never left without anyone to look after it.
+
+### Making a user an admin
+
+Select the user in the Users list, and then **Make admin**. You'll be asked to
+confirm. Admins see the Admin pages and can remove users, just as you can. Think
+twice before doing it: there is no way back. An admin can't be demoted, removed,
+or close their own account.
+
+> None of this applies to the [hosted version](https://get-thriving.com), which
+has no admin page.
 
 ## With A High-Level Hosting Service (Render, Vercel, Genezio, etc.)
 

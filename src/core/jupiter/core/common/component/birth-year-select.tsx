@@ -2,7 +2,7 @@ import { BirthYear } from "@jupiter/webapi-client/dist/models/BirthYear";
 import { Autocomplete, TextField } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
 
-import { autocompleteSingleLineSx } from "#/core/common/component/autocomplete-sx";
+import { autocompleteSingleLineSx } from "#/core/common/component/autocomplete";
 
 const MIN_BIRTH_YEAR = 1901;
 const MAX_BIRTH_YEAR = 2099;
@@ -25,7 +25,8 @@ interface BirthYearSelectProps {
   inputsEnabled: boolean;
   disabled?: boolean;
   allowNoneBirthYear?: boolean;
-  onChange?: (year: number) => void;
+  /** The year picked, or null for "N/A". */
+  onChange?: (year: number | null) => void;
 }
 
 const NONE_OPTION: BirthYearOption = { year: null, label: "N/A" };
@@ -99,11 +100,12 @@ export function BirthYearSelect(props: BirthYearSelectProps) {
           if (v === null) {
             if (allowNoneBirthYear) {
               setSelectedBirthYear(NONE_OPTION);
+              props.onChange?.(null);
             }
             return;
           }
           setSelectedBirthYear(v);
-          props.onChange?.(v.year ?? DEFAULT_BIRTH_YEAR);
+          props.onChange?.(v.year);
         }}
         isOptionEqualToValue={(o, v) => o.year === v.year}
         renderOption={(props, option) => {

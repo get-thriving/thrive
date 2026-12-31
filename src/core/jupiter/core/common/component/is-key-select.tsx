@@ -22,9 +22,14 @@ export function IsKeySelect(props: IsKeySelectProps) {
     <>
       <ToggleButton
         value={props.name}
+        aria-label="Key"
+        title="Key"
         selected={value}
         disabled={!props.inputsEnabled}
-        onChange={() => setValue((prevSelected) => !prevSelected)}
+        onChange={() => {
+          setValue(!value);
+          props.onChange?.(!value);
+        }}
         sx={{ height: "100%", minWidth: "2rem" }}
       >
         <KeyIcon />

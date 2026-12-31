@@ -1,24 +1,16 @@
-import type { ShouldRevalidateFunction } from "@remix-run/react";
-import { Outlet } from "@remix-run/react";
-import { AnimatePresence } from "framer-motion";
-import { TrunkPanel } from "@jupiter/core/infra/component/layout/trunk-panel";
-import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
+import type { ShouldRevalidateFunction } from "react-router";
+import { NestedOutlet } from "@jupiter/core/infra/component/layout/nested-outlet";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-
+// Not a panel: a tool page stands where a trunk would (ADR 0020), so this route
+// only groups the tools, and gives their crumb its name.
 export const handle = {
-  displayType: DisplayType.TRUNK,
+  label: "Tools",
 };
 
 export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
 
 export default function Tools() {
-  return (
-    <TrunkPanel key={"tools"} returnLocation="/app/workspace">
-      <AnimatePresence mode="wait" initial={false}>
-        <Outlet />
-      </AnimatePresence>
-    </TrunkPanel>
-  );
+  return <NestedOutlet />;
 }

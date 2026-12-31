@@ -1,56 +1,78 @@
 import {
-  ApiError,
   NamedEntityTag,
   ScheduleStreamSource,
   ScheduleStreamColor,
   Tag,
 } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, OutlinedInput, Stack } from "@mui/material";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
 import {
+  Box,
+  FormControl,
+  InputLabel,
+  OutlinedInput,
+  Stack,
+} from "@mui/material";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
+import {
+  redirect,
   useActionData,
   useNavigation,
   useSearchParams,
-} from "@remix-run/react";
-import { ReasonPhrases, StatusCodes } from "http-status-codes";
+} from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
-import { isCorePropertyEditable } from "@jupiter/core/schedule/sub/stream/root";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
+import { isCorePropertyEditable } from "@jupiter/core/apps/schedule/sub/stream/root";
 import { EntityNoteEditor } from "@jupiter/core/infra/component/entity-note-editor";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
-import { LeafPanel } from "@jupiter/core/infra/component/layout/leaf-panel";
+import { GlobalError } from "@jupiter/core/infra/component/errors";
+import { InlineRowField } from "@jupiter/core/infra/component/inline-row";
+import {
+  InlineTextRow,
+  needsText,
+} from "@jupiter/core/infra/component/inline-text-row";
+import { useInlineRow } from "@jupiter/core/infra/component/use-inline-row";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import {
   ActionSingle,
   SectionActions,
 } from "@jupiter/core/infra/component/section-actions";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
-import { ScheduleStreamColorInput } from "@jupiter/core/schedule/component/color-input";
-import { validationErrorToUIErrorInfo } from "@jupiter/core/infra/action-result";
+import { ScheduleStreamColorInput } from "@jupiter/core/apps/schedule/component/color-input";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import { useBigScreen } from "@jupiter/core/infra/component/use-big-screen";
 import { entityLinkStd } from "@jupiter/core/common/entity-link";
 import { TagsEditor } from "@jupiter/core/common/sub/tags/component/tags-editor";
 import { noteStdOwner } from "#/core/common/sub/notes/note-std-owner";
-
-import { basicShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { accessStatusAllowsWriterOrAbove } from "#/core/common/sub/access/access-level";
+import {
+  handleActionApiError,
+  handleLoaderApiError,
+} from "@jupiter/core/infra/errors.server";
+import { basicShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import { strataEntityLabel } from "@jupiter/core/infra/strata/strata-entity-label";
 
 const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// Each row of the inline editor (ADR 0029).
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("name"), name: z.string() }),
   z.object({
-    intent: z.literal("update"),
-    name: z.string(),
+    row: z.literal("color"),
     color: z.nativeEnum(ScheduleStreamColor),
   }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("create-note"),
   }),
@@ -63,10 +85,23 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("remove"),
   }),
+  z.object({
+    intent: z.literal("create-publish"),
+    publishOwner: z.string(),
+  }),
+  z.object({
+    intent: z.literal("activate-publish"),
+    publishEntityRefId: z.string(),
+  }),
+  z.object({
+    intent: z.literal("to-draft-publish"),
+    publishEntityRefId: z.string(),
+  }),
 ]);
 
 export const handle = {
   displayType: DisplayType.LEAF,
+  label: strataEntityLabel("Stream"),
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -83,50 +118,50 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       allow_archived: false,
     });
 
-    return json({
+    return {
       scheduleStream: response.schedule_stream,
       note: response.note,
       tags: response.tags as Array<Tag>,
       allTags: allTags.tags as Array<Tag>,
-    });
+      publishEntity: response.publish_entity ?? null,
+      owner: response.owner,
+      accessStatus: response.access_status ?? null,
+    };
   } catch (error) {
-    if (error instanceof ApiError && error.status === StatusCodes.NOT_FOUND) {
-      throw new Response(ReasonPhrases.NOT_FOUND, {
-        status: StatusCodes.NOT_FOUND,
-        statusText: ReasonPhrases.NOT_FOUND,
-      });
-    }
-
-    throw error;
+    handleLoaderApiError(error);
   }
 }
 
-export async function action({ request, params }: ActionFunctionArgs) {
+export async function action({ request, url, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as the list does.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.schedule.scheduleStreamUpdate({
+        ref_id: id,
+        name:
+          row.row === "name"
+            ? { should_change: true, value: row.name }
+            : { should_change: false },
+        color:
+          row.row === "color"
+            ? { should_change: true, value: row.color }
+            : { should_change: false },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
-  const url = new URL(request.url);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.schedule.scheduleStreamUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          color: {
-            should_change: true,
-            value: form.color,
-          },
-        });
-
-        return redirect(
-          `/app/workspace/calendar/schedule/stream?${url.searchParams}`,
-        );
-      }
-
       case "create-note": {
         await apiClient.notes.noteCreate({
           owner: noteStdOwner(NamedEntityTag.SCHEDULE_STREAM, id),
@@ -169,18 +204,38 @@ export async function action({ request, params }: ActionFunctionArgs) {
         );
       }
 
-      default:
-        throw new Response("Bad Intent", { status: 500 });
+      case "create-publish": {
+        await apiClient.publish.publishEntityCreate({
+          owner: form.publishOwner,
+        });
+
+        return redirect(
+          `/app/workspace/calendar/schedule/stream/${id}?${url.searchParams}`,
+        );
+      }
+
+      case "activate-publish": {
+        await apiClient.publish.publishEntityActivate({
+          ref_id: form.publishEntityRefId,
+        });
+
+        return redirect(
+          `/app/workspace/calendar/schedule/stream/${id}?${url.searchParams}`,
+        );
+      }
+
+      case "to-draft-publish": {
+        await apiClient.publish.publishEntityToDraft({
+          ref_id: form.publishEntityRefId,
+        });
+
+        return redirect(
+          `/app/workspace/calendar/schedule/stream/${id}?${url.searchParams}`,
+        );
+      }
     }
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
-    ) {
-      return json(validationErrorToUIErrorInfo(error.body));
-    }
-
-    throw error;
+    return handleActionApiError(error);
   }
 }
 
@@ -195,13 +250,23 @@ export default function ScheduleStreamViewOne() {
   const isBigScreen = useBigScreen();
 
   const inputsEnabled =
-    navigation.state === "idle" && !loaderData.scheduleStream.archived;
+    navigation.state === "idle" &&
+    !loaderData.scheduleStream.archived &&
+    accessStatusAllowsWriterOrAbove(loaderData.accessStatus);
   const corePropertyEditable = isCorePropertyEditable(
     loaderData.scheduleStream,
   );
+  const rowAction = `/app/workspace/calendar/schedule/stream/${loaderData.scheduleStream.ref_id}`;
+  const color = useInlineRow({
+    action: rowAction,
+    row: "color",
+    saved: loaderData.scheduleStream.color,
+    toFields: (value: ScheduleStreamColor) => ({ color: value }),
+  });
 
   return (
-    <LeafPanel
+    <EntityPanel
+      kind="leaf"
       key={`schedule-stream-${loaderData.scheduleStream.ref_id}`}
       entityType={NamedEntityTag.SCHEDULE_STREAM}
       entityRefId={loaderData.scheduleStream.ref_id}
@@ -211,6 +276,11 @@ export default function ScheduleStreamViewOne() {
       entityNotEditable={!corePropertyEditable}
       entityArchived={loaderData.scheduleStream.archived}
       returnLocation={`/app/workspace/calendar/schedule/stream?${query}`}
+      publishable
+      publishEntity={loaderData.publishEntity ?? undefined}
+      accessable
+      accessOwner={loaderData.owner}
+      accessStatus={loaderData.accessStatus}
     >
       <GlobalError actionResult={actionData} />
       <SectionCard
@@ -223,11 +293,7 @@ export default function ScheduleStreamViewOne() {
             inputsEnabled={inputsEnabled}
             actions={[
               ActionSingle({
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-              ActionSingle({
+                id: "schedule-stream-sync",
                 text: "Sync",
                 value: "sync",
                 disabled:
@@ -241,9 +307,12 @@ export default function ScheduleStreamViewOne() {
         {loaderData.scheduleStream.source ===
           ScheduleStreamSource.EXTERNAL_ICAL && (
           <FormControl fullWidth>
-            <InputLabel id="sourceIcalUrl">Source iCal URL</InputLabel>
+            <InputLabel htmlFor="sourceIcalUrl-input" id="sourceIcalUrl">
+              Source iCal URL
+            </InputLabel>
             <OutlinedInput
-              label="sourceIcalUrl"
+              id="sourceIcalUrl-input"
+              label="Source iCal URL"
               name="sourceIcalUrl"
               defaultValue={loaderData.scheduleStream.source_ical_url!}
               readOnly={true}
@@ -253,21 +322,22 @@ export default function ScheduleStreamViewOne() {
 
         <Stack
           direction={isBigScreen ? "row" : "column"}
-          spacing={2}
+          spacing={1.25}
           useFlexGap
         >
-          <FormControl fullWidth={!isBigScreen} sx={{ flexGrow: 1 }}>
-            <InputLabel id="name">Name</InputLabel>
-            <OutlinedInput
-              label="name"
-              name="name"
-              readOnly={!inputsEnabled || !corePropertyEditable}
-              defaultValue={loaderData.scheduleStream.name}
+          <Box sx={{ flexGrow: 1 }}>
+            <InlineTextRow
+              action={rowAction}
+              row="name"
+              field="name"
+              label="Name"
+              saved={loaderData.scheduleStream.name}
+              inputsEnabled={inputsEnabled && corePropertyEditable}
+              validate={needsText("A stream needs a name")}
             />
-            <FieldError actionResult={actionData} fieldName="/name" />
-          </FormControl>
+          </Box>
 
-          <FormControl fullWidth={!isBigScreen}>
+          <FormControl fullWidth={!isBigScreen} sx={{ minWidth: 0 }}>
             <TagsEditor
               name="tags_names"
               allTags={loaderData.allTags}
@@ -277,21 +347,22 @@ export default function ScheduleStreamViewOne() {
                 NamedEntityTag.SCHEDULE_STREAM,
                 loaderData.scheduleStream.ref_id,
               )}
+              entityOwnerRefId={loaderData.owner?.ref_id}
             />
           </FormControl>
         </Stack>
 
-        <FormControl fullWidth>
-          <InputLabel id="color">Color</InputLabel>
-          <ScheduleStreamColorInput
-            labelId="color"
-            label="Color"
-            name="color"
-            value={loaderData.scheduleStream.color}
-            readOnly={!inputsEnabled}
-          />
-          <FieldError actionResult={actionData} fieldName="/color" />
-        </FormControl>
+        <InlineRowField id="color" label="Color" row={color}>
+          <FormControl fullWidth>
+            <ScheduleStreamColorInput
+              labelId="inline-row-color-label"
+              name="color"
+              value={color.value}
+              onChange={(value) => color.commit(value)}
+              readOnly={!inputsEnabled}
+            />
+          </FormControl>
+        </InlineRowField>
       </SectionCard>
 
       <SectionCard
@@ -321,12 +392,13 @@ export default function ScheduleStreamViewOne() {
           </>
         )}
       </SectionCard>
-    </LeafPanel>
+    </EntityPanel>
   );
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  (params) => `/app/workspace/calendar/schedule/stream/${params.id}`,
+  (_params, searchParams) =>
+    `/app/workspace/calendar/schedule/stream?${searchParams}`,
   ParamsSchema,
   {
     notFound: (params) => `Could not find stream #${params.id}!`,

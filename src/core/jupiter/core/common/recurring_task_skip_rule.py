@@ -1,6 +1,6 @@
 """The rules for skipping a recurring task."""
 
-from typing import Literal, cast
+from typing import Final, Literal, assert_never, cast, get_args
 
 import pendulum
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
@@ -13,21 +13,41 @@ from jupiter.framework.realm.standard import (
 from jupiter.framework.value import AtomicValue, value
 from pendulum.date import Date
 
+_SkipRuleType = Literal[
+    "even",
+    "odd",
+    "every",
+    "custom_daily_rel_weekly",
+    "custom_daily_rel_monthly",
+    "custom_weekly_rel_yearly",
+    "custom_monthly_rel_yearly",
+    "custom_quarterly_rel_yearly",
+]
+_CustomSkipRuleType = Literal[
+    "custom_daily_rel_weekly",
+    "custom_daily_rel_monthly",
+    "custom_weekly_rel_yearly",
+    "custom_monthly_rel_yearly",
+    "custom_quarterly_rel_yearly",
+]
+
+# Each custom rule keeps the tasks of a period whose place in a larger one is
+# in a list: its own field, named for it, with what the places are and how many.
+_CUSTOM: Final[dict[str, tuple[RecurringTaskPeriod, str, int]]] = {
+    "custom_daily_rel_weekly": (RecurringTaskPeriod.DAILY, "day", 7),
+    "custom_daily_rel_monthly": (RecurringTaskPeriod.DAILY, "day", 31),
+    "custom_weekly_rel_yearly": (RecurringTaskPeriod.WEEKLY, "week", 52),
+    "custom_monthly_rel_yearly": (RecurringTaskPeriod.MONTHLY, "month", 12),
+    "custom_quarterly_rel_yearly": (RecurringTaskPeriod.QUARTERLY, "quarter", 4),
+}
+_FIELDS: Final[tuple[str, ...]] = ("every_n_k", *_CUSTOM)
+
 
 @value
 class RecurringTaskSkipRule(AtomicValue[str]):
     """The rules for skipping a recurring task."""
 
-    the_type: Literal[
-        "even",
-        "odd",
-        "every",
-        "custom_daily_rel_weekly",
-        "custom_daily_rel_monthly",
-        "custom_weekly_rel_yearly",
-        "custom_monthly_rel_yearly",
-        "custom_quarterly_rel_yearly",
-    ]
+    the_type: _SkipRuleType
     every_n_k: tuple[int, int] | None
     custom_daily_rel_weekly: list[int] | None
     custom_daily_rel_monthly: list[int] | None
@@ -36,453 +56,168 @@ class RecurringTaskSkipRule(AtomicValue[str]):
     custom_quarterly_rel_yearly: list[int] | None
 
     @staticmethod
+    def _of(
+        the_type: _SkipRuleType, field_value: tuple[int, int] | list[int] | None = None
+    ) -> "RecurringTaskSkipRule":
+        """A rule of a type, with the one field it needs, if it needs one."""
+        fields: dict[str, tuple[int, int] | list[int] | None] = dict.fromkeys(_FIELDS)
+        if the_type == "every":
+            fields["every_n_k"] = field_value
+        elif the_type in _CUSTOM:
+            fields[the_type] = field_value
+        return RecurringTaskSkipRule(the_type=the_type, **fields)  # type: ignore[arg-type]
+
+    @staticmethod
     def do_even() -> "RecurringTaskSkipRule":
         """Skip even days."""
-        return RecurringTaskSkipRule(
-            the_type="even",
-            every_n_k=None,
-            custom_daily_rel_weekly=None,
-            custom_daily_rel_monthly=None,
-            custom_weekly_rel_yearly=None,
-            custom_monthly_rel_yearly=None,
-            custom_quarterly_rel_yearly=None,
-        )
+        return RecurringTaskSkipRule._of("even")
 
     @staticmethod
     def do_odd() -> "RecurringTaskSkipRule":
         """Skip odd days."""
-        return RecurringTaskSkipRule(
-            the_type="odd",
-            every_n_k=None,
-            custom_daily_rel_weekly=None,
-            custom_daily_rel_monthly=None,
-            custom_weekly_rel_yearly=None,
-            custom_monthly_rel_yearly=None,
-            custom_quarterly_rel_yearly=None,
-        )
+        return RecurringTaskSkipRule._of("odd")
 
     @staticmethod
     def do_every_n_k(n: int, k: int) -> "RecurringTaskSkipRule":
         """Construct a skip rule that skips every n days shifting by k."""
-        return RecurringTaskSkipRule(
-            the_type="every",
-            every_n_k=(n, k),
-            custom_daily_rel_weekly=None,
-            custom_daily_rel_monthly=None,
-            custom_weekly_rel_yearly=None,
-            custom_monthly_rel_yearly=None,
-            custom_quarterly_rel_yearly=None,
-        )
+        return RecurringTaskSkipRule._of("every", (n, k))
 
     @staticmethod
     def do_custom_daily_rel_weekly(days: list[int]) -> "RecurringTaskSkipRule":
         """Skip custom days in a week."""
-        return RecurringTaskSkipRule(
-            the_type="custom_daily_rel_weekly",
-            every_n_k=None,
-            custom_daily_rel_weekly=days,
-            custom_daily_rel_monthly=None,
-            custom_weekly_rel_yearly=None,
-            custom_monthly_rel_yearly=None,
-            custom_quarterly_rel_yearly=None,
-        )
+        return RecurringTaskSkipRule._of("custom_daily_rel_weekly", days)
 
     @staticmethod
     def do_custom_daily_rel_monthly(days: list[int]) -> "RecurringTaskSkipRule":
         """Skip custom days in a month."""
-        return RecurringTaskSkipRule(
-            the_type="custom_daily_rel_monthly",
-            every_n_k=None,
-            custom_daily_rel_weekly=None,
-            custom_daily_rel_monthly=days,
-            custom_weekly_rel_yearly=None,
-            custom_monthly_rel_yearly=None,
-            custom_quarterly_rel_yearly=None,
-        )
+        return RecurringTaskSkipRule._of("custom_daily_rel_monthly", days)
 
     @staticmethod
     def do_custom_weekly_rel_yearly(weeks: list[int]) -> "RecurringTaskSkipRule":
-        """Skip custom weeks in a month."""
-        return RecurringTaskSkipRule(
-            the_type="custom_weekly_rel_yearly",
-            every_n_k=None,
-            custom_daily_rel_weekly=None,
-            custom_daily_rel_monthly=None,
-            custom_weekly_rel_yearly=weeks,
-            custom_monthly_rel_yearly=None,
-            custom_quarterly_rel_yearly=None,
-        )
+        """Skip custom weeks in a year."""
+        return RecurringTaskSkipRule._of("custom_weekly_rel_yearly", weeks)
 
     @staticmethod
     def do_custom_monthly_rel_yearly(months: list[int]) -> "RecurringTaskSkipRule":
         """Skip custom months in a year."""
-        return RecurringTaskSkipRule(
-            the_type="custom_monthly_rel_yearly",
-            every_n_k=None,
-            custom_daily_rel_weekly=None,
-            custom_daily_rel_monthly=None,
-            custom_weekly_rel_yearly=None,
-            custom_monthly_rel_yearly=months,
-            custom_quarterly_rel_yearly=None,
-        )
+        return RecurringTaskSkipRule._of("custom_monthly_rel_yearly", months)
 
     @staticmethod
     def do_custom_quarterly_rel_yearly(quarters: list[int]) -> "RecurringTaskSkipRule":
         """Skip custom quarters in a year."""
-        return RecurringTaskSkipRule(
-            the_type="custom_quarterly_rel_yearly",
-            every_n_k=None,
-            custom_daily_rel_weekly=None,
-            custom_daily_rel_monthly=None,
-            custom_weekly_rel_yearly=None,
-            custom_monthly_rel_yearly=None,
-            custom_quarterly_rel_yearly=quarters,
-        )
+        return RecurringTaskSkipRule._of("custom_quarterly_rel_yearly", quarters)
 
     def is_compatible_with(self, period: RecurringTaskPeriod) -> bool:
         """Check if the skip rule is compatible with the period."""
-        if period == RecurringTaskPeriod.DAILY:
-            return self.the_type in [
-                "even",
-                "odd",
-                "every",
-                "custom_daily_rel_weekly",
-                "custom_daily_rel_monthly",
-            ]
-        elif period == RecurringTaskPeriod.WEEKLY:
-            return self.the_type in ["even", "odd", "every", "custom_weekly_rel_yearly"]
-        elif period == RecurringTaskPeriod.MONTHLY:
-            return self.the_type in [
-                "even",
-                "odd",
-                "every",
-                "custom_monthly_rel_yearly",
-            ]
-        elif period == RecurringTaskPeriod.QUARTERLY:
-            return self.the_type in [
-                "even",
-                "odd",
-                "every",
-                "custom_quarterly_rel_yearly",
-            ]
-        else:
-            return self.the_type in ["even", "odd", "every"]
+        if self.the_type in ("even", "odd", "every"):
+            return True
+        return _CUSTOM[self.the_type][0] == period
 
     def should_keep(self, period: RecurringTaskPeriod, date: Date) -> bool:
         """Apply the skip rule to a date."""
-        epoch_date = pendulum.from_timestamp(0).date()
-        if period == RecurringTaskPeriod.DAILY:
-            days_since_epoch = date.diff(epoch_date).in_days()
-            if self.the_type == "even":
-                return days_since_epoch % 2 == 0
-            elif self.the_type == "odd":
-                return days_since_epoch % 2 != 0
-            elif self.the_type == "every":
+        match self.the_type:
+            case "even":
+                return _index_in(period, date) % 2 == 0
+            case "odd":
+                return _index_in(period, date) % 2 != 0
+            case "every":
                 n, k = cast(tuple[int, int], self.every_n_k)
-                return days_since_epoch % n == k
-            elif self.the_type == "custom_daily_rel_weekly":
-                return date.isoweekday() in cast(
-                    list[int], self.custom_daily_rel_weekly
-                )
-            elif self.the_type == "custom_daily_rel_monthly":
-                return date.day in cast(list[int], self.custom_daily_rel_monthly)
-            else:
-                return False
-        elif period == RecurringTaskPeriod.WEEKLY:
-            if self.the_type == "even":
-                return date.week_of_year % 2 == 0
-            elif self.the_type == "odd":
-                return date.week_of_year % 2 != 0
-            elif self.the_type == "every":
-                n, k = cast(tuple[int, int], self.every_n_k)
-                return date.week_of_year % n == k
-            elif self.the_type == "custom_weekly_rel_yearly":
-                return date.week_of_year in cast(
-                    list[int], self.custom_weekly_rel_yearly
-                )
-            else:
-                return False
-        elif period == RecurringTaskPeriod.MONTHLY:
-            if self.the_type == "even":
-                return date.month % 2 == 0
-            elif self.the_type == "odd":
-                return date.month % 2 != 0
-            elif self.the_type == "every":
-                n, k = cast(tuple[int, int], self.every_n_k)
-                return date.month % n == k
-            elif self.the_type == "custom_monthly_rel_yearly":
-                return date.month in cast(list[int], self.custom_monthly_rel_yearly)
-            else:
-                return False
-        elif period == RecurringTaskPeriod.QUARTERLY:
-            if self.the_type == "even":
-                return date.quarter % 2 == 0
-            elif self.the_type == "odd":
-                return date.quarter % 2 != 0
-            elif self.the_type == "every":
-                n, k = cast(tuple[int, int], self.every_n_k)
-                return date.quarter % n == k
-            elif self.the_type == "custom_quarterly_rel_yearly":
-                return date.quarter in cast(list[int], self.custom_quarterly_rel_yearly)
-            else:
-                return False
-        else:
-            if self.the_type == "even":
-                return date.year % 2 == 0
-            elif self.the_type == "odd":
-                return date.year % 2 != 0
-            elif self.the_type == "every":
-                n, k = cast(tuple[int, int], self.every_n_k)
-                return date.year % n == k
-            else:
-                return False
+                return _index_in(period, date) % n == k
+            case (
+                "custom_daily_rel_weekly"
+                | "custom_daily_rel_monthly"
+                | "custom_weekly_rel_yearly"
+                | "custom_monthly_rel_yearly"
+                | "custom_quarterly_rel_yearly"
+            ):
+                if not self.is_compatible_with(period):
+                    return False
+                return _place_in(self.the_type, date) in self._custom_places()
+            case _:
+                assert_never(self.the_type)
+
+    def _custom_places(self) -> list[int]:
+        return cast(list[int], getattr(self, self.the_type))
 
     def _validate(self) -> None:
-        if self.the_type == "even":
-            if self.every_n_k is not None:
-                raise InputValidationError("every_n_k must not be specified")
-            if self.custom_daily_rel_weekly is not None:
-                raise InputValidationError(
-                    "custom_daily_rel_weekly must not be specified"
-                )
-            if self.custom_daily_rel_monthly is not None:
-                raise InputValidationError(
-                    "custom_daily_rel_monthly must not be specified"
-                )
-            if self.custom_weekly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_weekly_rel_yearly must not be specified"
-                )
-            if self.custom_monthly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_monthly_rel_yearly must not be specified"
-                )
-            if self.custom_quarterly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_quarterly_rel_yearly must not be specified"
-                )
-        elif self.the_type == "odd":
-            if self.every_n_k is not None:
-                raise InputValidationError("every_n_k must not be specified")
-            if self.custom_daily_rel_weekly is not None:
-                raise InputValidationError(
-                    "custom_daily_rel_weekly must not be specified"
-                )
-            if self.custom_daily_rel_monthly is not None:
-                raise InputValidationError(
-                    "custom_daily_rel_monthly must not be specified"
-                )
-            if self.custom_weekly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_weekly_rel_yearly must not be specified"
-                )
-            if self.custom_monthly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_monthly_rel_yearly must not be specified"
-                )
-            if self.custom_quarterly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_quarterly_rel_yearly must not be specified"
-                )
-        elif self.the_type == "every":
-            if self.every_n_k is None:
-                raise InputValidationError("every_n_k must be specified")
-            if self.custom_daily_rel_weekly is not None:
-                raise InputValidationError(
-                    "custom_daily_rel_weekly must not be specified"
-                )
-            if self.custom_daily_rel_monthly is not None:
-                raise InputValidationError(
-                    "custom_daily_rel_monthly must not be specified"
-                )
-            if self.custom_weekly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_weekly_rel_yearly must not be specified"
-                )
-            if self.custom_monthly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_monthly_rel_yearly must not be specified"
-                )
-            if self.custom_quarterly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_quarterly_rel_yearly must not be specified"
-                )
+        if self.the_type not in get_args(_SkipRuleType):
+            raise InputValidationError(f"Invalid skip rule type {self.the_type}")
+
+        needed = "every_n_k" if self.the_type == "every" else self.the_type
+        for field in _FIELDS:
+            if field == needed:
+                if getattr(self, field) is None:
+                    raise InputValidationError(f"{field} must be specified")
+            elif getattr(self, field) is not None:
+                raise InputValidationError(f"{field} must not be specified")
+
+        if self.the_type == "every":
             n, k = cast(tuple[int, int], self.every_n_k)
             if n < 1:
-                raise InputValidationError("n must be non-negative")
+                raise InputValidationError("n must be positive")
             if k < 0:
                 raise InputValidationError("k must be non-negative")
             if k >= n:
                 raise InputValidationError("k must be less than n")
-        elif self.the_type == "custom_daily_rel_weekly":
-            if self.every_n_k is not None:
-                raise InputValidationError("every_n_k must not be specified")
-            if self.custom_daily_rel_weekly is None:
-                raise InputValidationError("custom_daily_rel_weekly must be specified")
-            if self.custom_daily_rel_monthly is not None:
+        elif self.the_type in _CUSTOM:
+            _, unit, most = _CUSTOM[self.the_type]
+            places = self._custom_places()
+            if len(places) == 0:
+                raise InputValidationError(f"At least one {unit} must be specified")
+            if len(places) > most:
+                raise InputValidationError(f"At most {most} {unit}s can be specified")
+            if any(place < 1 or place > most for place in places):
                 raise InputValidationError(
-                    "custom_daily_rel_monthly must not be specified"
+                    f"{unit.capitalize()}s must be between 1 and {most}"
                 )
-            if self.custom_weekly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_weekly_rel_yearly must not be specified"
-                )
-            if self.custom_monthly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_monthly_rel_yearly must not be specified"
-                )
-            if self.custom_quarterly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_quarterly_rel_yearly must not be specified"
-                )
-            days = cast(list[int], self.custom_daily_rel_weekly)
-            if len(days) == 0:
-                raise InputValidationError("At least one day must be specified")
-            if len(days) > 7:
-                raise InputValidationError("At most 7 days can be specified")
-            if any(day < 1 or day > 7 for day in days):
-                raise InputValidationError("Days must be between 1 and 7")
-        elif self.the_type == "custom_daily_rel_monthly":
-            if self.every_n_k is not None:
-                raise InputValidationError("every_n_k must not be specified")
-            if self.custom_daily_rel_weekly is not None:
-                raise InputValidationError(
-                    "custom_daily_rel_weekly must not be specified"
-                )
-            if self.custom_daily_rel_monthly is None:
-                raise InputValidationError("custom_daily_rel_monthly must be specified")
-            if self.custom_weekly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_weekly_rel_yearly must not be specified"
-                )
-            if self.custom_monthly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_monthly_rel_yearly must not be specified"
-                )
-            if self.custom_quarterly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_quarterly_rel_yearly must not be specified"
-                )
-            days = cast(list[int], self.custom_daily_rel_monthly)
-            if len(days) == 0:
-                raise InputValidationError("At least one day must be specified")
-            if len(days) > 31:
-                raise InputValidationError("At most 31 days can be specified")
-            if any(day < 1 or day > 31 for day in days):
-                raise InputValidationError("Days must be between 1 and 31")
-        elif self.the_type == "custom_weekly_rel_yearly":
-            if self.every_n_k is not None:
-                raise InputValidationError("every_n_k must not be specified")
-            if self.custom_daily_rel_weekly is not None:
-                raise InputValidationError(
-                    "custom_daily_rel_weekly must not be specified"
-                )
-            if self.custom_daily_rel_monthly is not None:
-                raise InputValidationError(
-                    "custom_daily_rel_monthly must not be specified"
-                )
-            if self.custom_weekly_rel_yearly is None:
-                raise InputValidationError("custom_weekly_rel_yearly must be specified")
-            if self.custom_monthly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_monthly_rel_yearly must not be specified"
-                )
-            if self.custom_quarterly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_quarterly_rel_yearly must not be specified"
-                )
-            weeks = cast(list[int], self.custom_weekly_rel_yearly)
-            if len(weeks) == 0:
-                raise InputValidationError("At least one week must be specified")
-            if len(weeks) > 52:
-                raise InputValidationError("At most 5 weeks can be specified")
-            if any(week < 1 or week > 52 for week in weeks):
-                raise InputValidationError("Weeks must be between 1 and 52")
-        elif self.the_type == "custom_monthly_rel_yearly":
-            if self.every_n_k is not None:
-                raise InputValidationError("every_n_k must not be specified")
-            if self.custom_daily_rel_weekly is not None:
-                raise InputValidationError(
-                    "custom_daily_rel_weekly must not be specified"
-                )
-            if self.custom_daily_rel_monthly is not None:
-                raise InputValidationError(
-                    "custom_daily_rel_monthly must not be specified"
-                )
-            if self.custom_weekly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_weekly_rel_yearly must not be specified"
-                )
-            if self.custom_monthly_rel_yearly is None:
-                raise InputValidationError(
-                    "custom_monthly_rel_yearly must be specified"
-                )
-            if self.custom_quarterly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_quarterly_rel_yearly must not be specified"
-                )
-            months = cast(list[int], self.custom_monthly_rel_yearly)
-            if len(months) == 0:
-                raise InputValidationError("At least one month must be specified")
-            if len(months) > 12:
-                raise InputValidationError("At most 12 months can be specified")
-            if any(month < 1 or month > 12 for month in months):
-                raise InputValidationError("Months must be between 1 and 12")
-        elif self.the_type == "custom_quarterly_rel_yearly":
-            if self.every_n_k is not None:
-                raise InputValidationError("every_n_k must not be specified")
-            if self.custom_daily_rel_weekly is not None:
-                raise InputValidationError(
-                    "custom_daily_rel_weekly must not be specified"
-                )
-            if self.custom_daily_rel_monthly is not None:
-                raise InputValidationError(
-                    "custom_daily_rel_monthly must not be specified"
-                )
-            if self.custom_weekly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_weekly_rel_yearly must not be specified"
-                )
-            if self.custom_monthly_rel_yearly is not None:
-                raise InputValidationError(
-                    "custom_monthly_rel_yearly must not be specified"
-                )
-            if self.custom_quarterly_rel_yearly is None:
-                raise InputValidationError(
-                    "custom_quarterly_rel_yearly must be specified"
-                )
-            quarters = cast(list[int], self.custom_quarterly_rel_yearly)
-            if len(quarters) == 0:
-                raise InputValidationError("At least one quarter must be specified")
-            if len(quarters) > 4:
-                raise InputValidationError("At most 4 quarters can be specified")
-            if any(quarter < 1 or quarter > 4 for quarter in quarters):
-                raise InputValidationError("Quarters must be between 1 and 4")
-        else:
-            raise InputValidationError(f"Invalid skip rule type {self.the_type}")
 
     def __str__(self) -> str:
         """Transform this to a string version."""
-        if self.the_type == "even":
-            return "even"
-        elif self.the_type == "odd":
-            return "odd"
-        elif self.the_type == "every":
-            n, k = cast(tuple[int, int], self.every_n_k)
-            return f"every {n} times, starting from {k}"
-        elif self.the_type == "custom_daily_rel_weekly":
-            return f"custom daily relative to weekly: {self.custom_daily_rel_weekly}"
-        elif self.the_type == "custom_daily_rel_monthly":
-            return f"custom daily relative to monthly: {self.custom_daily_rel_monthly}"
-        elif self.the_type == "custom_weekly_rel_yearly":
-            return f"custom weekly relative to yearly: {self.custom_weekly_rel_yearly}"
-        elif self.the_type == "custom_monthly_rel_yearly":
-            return (
-                f"custom monthly relative to yearly: {self.custom_monthly_rel_yearly}"
-            )
-        elif self.the_type == "custom_quarterly_rel_yearly":
-            return f"custom quarterly relative to yearly: {self.custom_quarterly_rel_yearly}"
-        raise Exception(f"Invalid skip rule type {self.the_type}")
+        match self.the_type:
+            case "even" | "odd":
+                return self.the_type
+            case "every":
+                n, k = cast(tuple[int, int], self.every_n_k)
+                return f"every {n} times, starting from {k}"
+            case _:
+                label = self.the_type.replace("_rel_", " relative to ").replace(
+                    "_", " "
+                )
+                return f"{label}: {self._custom_places()}"
+
+
+def _index_in(period: RecurringTaskPeriod, date: Date) -> int:
+    """Which one of its period a date is in, counted from an origin."""
+    match period:
+        case RecurringTaskPeriod.DAILY:
+            return date.diff(pendulum.from_timestamp(0).date()).in_days()
+        case RecurringTaskPeriod.WEEKLY:
+            return date.week_of_year
+        case RecurringTaskPeriod.MONTHLY:
+            return date.month
+        case RecurringTaskPeriod.QUARTERLY:
+            return date.quarter
+        case RecurringTaskPeriod.YEARLY:
+            return date.year
+        case _:
+            assert_never(period)
+
+
+def _place_in(the_type: _CustomSkipRuleType, date: Date) -> int:
+    """Where a date is in the larger period of a custom rule."""
+    match the_type:
+        case "custom_daily_rel_weekly":
+            return date.isoweekday()
+        case "custom_daily_rel_monthly":
+            return date.day
+        case "custom_weekly_rel_yearly":
+            return date.week_of_year
+        case "custom_monthly_rel_yearly":
+            return date.month
+        case "custom_quarterly_rel_yearly":
+            return date.quarter
+        case _:
+            assert_never(the_type)
 
 
 class RecurringTaskSkipRuleDatabaseEncoder(
@@ -492,23 +227,15 @@ class RecurringTaskSkipRuleDatabaseEncoder(
 
     def to_primitive(self, value: RecurringTaskSkipRule) -> Primitive:
         """Encode to a primtiive."""
-        if value.the_type == "even":
-            return "even"
-        elif value.the_type == "odd":
-            return "odd"
-        elif value.the_type == "every":
-            n, k = cast(tuple[int, int], value.every_n_k)
-            return f"every {n} {k}"
-        elif value.the_type == "custom_daily_rel_weekly":
-            return f"custom_daily_rel_weekly {' '.join(str(day) for day in cast(list[int], value.custom_daily_rel_weekly))}"
-        elif value.the_type == "custom_daily_rel_monthly":
-            return f"custom_daily_rel_monthly {' '.join(str(day) for day in cast(list[int], value.custom_daily_rel_monthly))}"
-        elif value.the_type == "custom_weekly_rel_yearly":
-            return f"custom_weekly_rel_yearly {' '.join(str(week) for week in cast(list[int], value.custom_weekly_rel_yearly))}"
-        elif value.the_type == "custom_monthly_rel_yearly":
-            return f"custom_monthly_rel_yearly {' '.join(str(month) for month in cast(list[int], value.custom_monthly_rel_yearly))}"
-        elif value.the_type == "custom_quarterly_rel_yearly":
-            return f"custom_quarterly_rel_yearly {' '.join(str(quarter) for quarter in cast(list[int], value.custom_quarterly_rel_yearly))}"
+        match value.the_type:
+            case "even" | "odd":
+                return value.the_type
+            case "every":
+                n, k = cast(tuple[int, int], value.every_n_k)
+                return f"every {n} {k}"
+            case _:
+                places = " ".join(str(place) for place in value._custom_places())
+                return f"{value.the_type} {places}"
 
 
 class RecurringTaskSkipRuleDatabaseDecoder(
@@ -518,75 +245,23 @@ class RecurringTaskSkipRuleDatabaseDecoder(
 
     def from_raw_str(self, primitive: str) -> RecurringTaskSkipRule:
         """Decode from a raw string."""
-        parts = primitive.strip().split(" ")
-        if len(parts) == 1:
-            if parts[0] == "even":
-                return RecurringTaskSkipRule.do_even()
-            elif parts[0] == "odd":
-                return RecurringTaskSkipRule.do_odd()
-            else:
-                raise InputValidationError(
-                    f"Invalid format for skip rule '{primitive}'"
-                )
-        elif len(parts) >= 2:
-            if parts[0] == "every":
-                if len(parts) != 3:
-                    raise InputValidationError(
-                        f"Invalid format for skip rule '{primitive}'"
-                    )
-                try:
-                    n = int(parts[1], base=10)
-                    k = int(parts[2], base=10)
-                    return RecurringTaskSkipRule.do_every_n_k(n, k)
-                except ValueError as err:
-                    raise InputValidationError(
-                        f"Invalid n or k value in '{primitive}'"
-                    ) from err
-            elif parts[0] == "custom_daily_rel_weekly":
-                try:
-                    days = [int(day, base=10) for day in parts[1:]]
-                    return RecurringTaskSkipRule.do_custom_daily_rel_weekly(days)
-                except ValueError as err:
-                    raise InputValidationError(
-                        f"Invalid day value in '{primitive}'"
-                    ) from err
-            elif parts[0] == "custom_daily_rel_monthly":
-                try:
-                    days = [int(day, base=10) for day in parts[1:]]
-                    return RecurringTaskSkipRule.do_custom_daily_rel_monthly(days)
-                except ValueError as err:
-                    raise InputValidationError(
-                        f"Invalid day value in '{primitive}'"
-                    ) from err
-            elif parts[0] == "custom_weekly_rel_yearly":
-                try:
-                    weeks = [int(week, base=10) for week in parts[1:]]
-                    return RecurringTaskSkipRule.do_custom_weekly_rel_yearly(weeks)
-                except ValueError as err:
-                    raise InputValidationError(
-                        f"Invalid week value in '{primitive}'"
-                    ) from err
-            elif parts[0] == "custom_monthly_rel_yearly":
-                try:
-                    months = [int(month, base=10) for month in parts[1:]]
-                    return RecurringTaskSkipRule.do_custom_monthly_rel_yearly(months)
-                except ValueError as err:
-                    raise InputValidationError(
-                        f"Invalid month value in '{primitive}'"
-                    ) from err
-            elif parts[0] == "custom_quarterly_rel_yearly":
-                try:
-                    quarters = [int(quarter, base=10) for quarter in parts[1:]]
-                    return RecurringTaskSkipRule.do_custom_quarterly_rel_yearly(
-                        quarters
-                    )
-                except ValueError as err:
-                    raise InputValidationError(
-                        f"Invalid quarter value in '{primitive}'"
-                    ) from err
-            else:
-                raise InputValidationError(
-                    f"Invalid format for skip rule '{primitive}'"
-                )
+        kind, *args = primitive.strip().split(" ")
+        if kind in ("even", "odd") and not args:
+            return RecurringTaskSkipRule._of(cast(_SkipRuleType, kind))
+        if kind == "every" and len(args) == 2:
+            what = "n or k"
+        elif kind in _CUSTOM and args:
+            what = _CUSTOM[kind][1]
         else:
             raise InputValidationError(f"Invalid format for skip rule '{primitive}'")
+
+        try:
+            numbers = [int(arg, base=10) for arg in args]
+        except ValueError as err:
+            raise InputValidationError(
+                f"Invalid {what} value in '{primitive}'"
+            ) from err
+
+        if kind == "every":
+            return RecurringTaskSkipRule.do_every_n_k(numbers[0], numbers[1])
+        return RecurringTaskSkipRule._of(cast(_SkipRuleType, kind), numbers)

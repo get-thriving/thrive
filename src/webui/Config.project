@@ -5,6 +5,7 @@ WEBAPI_URL=http://localhost:8004/
 API_URL=http://localhost:8020/
 MCP_URL=http://localhost:8030/
 WEBUI_URL=http://localhost:10020/
+PUBLISHED_URL=http://localhost:10040/
 DOCS_URL=http://localhost:8000/
 PWA_START_URL=/frontdoor?clientVersion=to-fill&appShell=pwa&appPlatform=to-fill&appDistribution=web
 SESSION_COOKIE_SECURE=false
@@ -13,3 +14,6 @@ INBOX_TASKS_TO_ASK_FOR_GC=20
 OVERDUE_INFO_DAYS=1
 OVERDUE_WARNING_DAYS=7
 OVERDUE_DANGER_DAYS=21
+GOOGLE_MAPS_API_KEY=FAKEFAKE
+GOOGLE_CLIENT_ID=FAKEFAKE
+GOOGLE_IOS_CLIENT_ID=FAKEFAKE

@@ -1,22 +1,39 @@
 """The command for removeing all branch and leaf type entities."""
 
+from jupiter.core.apps.crm.root import (
+    THE_CRM_DOMAIN_REF_ID,
+    CRMDomain,
+)
+from jupiter.core.common.sub.access.sub.grant.service.remove_access_for_workspace_and_user import (
+    RemoveAccessForWorkspaceAndUserService,
+)
+from jupiter.core.common.sub.images.service.remove_owner_image_objects import (
+    RemoveOwnerImageObjectsService,
+)
+from jupiter.core.common.sub.images.service.remove_owner_image_rows import (
+    RemoveOwnerImageRowsService,
+)
+from jupiter.core.common.sub.search.domain import SearchDomain
 from jupiter.core.config import (
     JupiterLoggedInMutationContext,
     JupiterLoggedInMutationUseCase,
 )
 from jupiter.core.env import Env
+from jupiter.core.licensing.service.keep_instance_licenses import (
+    KeepInstanceLicensesService,
+)
 from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLink,
     UserWorkspaceLinkRepository,
 )
 from jupiter.core.users.root import User
 from jupiter.core.workspaces.root import Workspace
+from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
 from jupiter.framework.utils.generic_destroyer import generic_destroyer
+from jupiter.framework.utils.generic_root_remover import generic_root_remover
 
 
 @use_case_args
@@ -38,21 +55,40 @@ class RemoveAllUseCase(JupiterLoggedInMutationUseCase[RemoveAllArgs, None]):
         user = context.user
         workspace = context.workspace
 
+        # The rows are removed below, but the images are objects in a store that
+        # knows nothing of that.
+        owners = [
+            EntityLink.std(User.__name__, user.ref_id),
+            EntityLink.std(Workspace.__name__, workspace.ref_id),
+        ]
+        for owner in owners:
+            await RemoveOwnerImageObjectsService(
+                self._ports.domain_storage_engine, self._ports.image_store
+            ).do_it(owner)
+
         # Search tables FK workspace — drop derived search state before deleting the workspace row.
         async with self._ports.search_storage_engine.get_unit_of_work() as search_uow:
             await search_uow.search_repository.drop(workspace.ref_id)
 
+        async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+            search_domain = await uow.get_for(SearchDomain).load_by_parent(
+                workspace.ref_id
+            )
+
         async with (
             self._ports.search_indexing_storage_engine.get_unit_of_work() as iuow
         ):
-            await iuow.search_entity_indexing_map_repository.remove_all_for_workspace(
-                workspace.ref_id,
+            await iuow.search_entity_indexing_record_repository.remove_all_for_search_domain(
+                search_domain.ref_id,
             )
-            await iuow.search_mutation_log_repository.remove_all_for_workspace(
-                workspace.ref_id,
+            await (
+                iuow.search_mutation_log_record_repository.remove_all_for_search_domain(
+                    search_domain.ref_id,
+                )
             )
 
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+            # A user who is logged in has a workspace.
             user_workspace_link = await uow.get(
                 UserWorkspaceLinkRepository
             ).load_by_user(user.ref_id)
@@ -61,9 +97,45 @@ class RemoveAllUseCase(JupiterLoggedInMutationUseCase[RemoveAllArgs, None]):
                 user_workspace_link.ref_id,
             )
 
+            async with progress_reporter.section("Removing access control data"):
+                access_cleanup = RemoveAccessForWorkspaceAndUserService()
+                await access_cleanup.remove_for_workspace(
+                    context.domain_context,
+                    uow,
+                    user.ref_id,
+                )
+                await access_cleanup.remove_for_user(
+                    context.domain_context,
+                    uow,
+                    user.ref_id,
+                )
+
+            for owner in owners:
+                await RemoveOwnerImageRowsService().do_it(
+                    context.domain_context, uow, owner
+                )
+            # The instance's licenses may be kept with this user, and the others
+            # must not lose them.
+            await KeepInstanceLicensesService().do_it(
+                context.domain_context, uow, user.ref_id
+            )
             await generic_destroyer(
                 context.domain_context, uow, Workspace, workspace.ref_id
             )
             await generic_destroyer(context.domain_context, uow, User, user.ref_id)
+
+        async with self._ports.crm_indexing_storage_engine.get_unit_of_work() as iuow:
+            await iuow.crm_entity_indexing_record_repository.remove_all_for_crm_domain(
+                THE_CRM_DOMAIN_REF_ID,
+            )
+
+        async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+            await generic_root_remover(
+                context.domain_context,
+                uow,
+                progress_reporter,
+                CRMDomain,
+                THE_CRM_DOMAIN_REF_ID,
+            )
 
         await self._invocation_recorder.clear_all(context.as_str())

@@ -11,10 +11,14 @@ import {
 } from "@mui/material";
 import type { PanInfo } from "framer-motion";
 import { motion, useMotionValue, useTransform } from "framer-motion";
-import type { PropsWithChildren } from "react";
+import type { JSX, PropsWithChildren } from "react";
+import type { LinkProps } from "react-router";
 
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import { FakeLink, StandardLink } from "#/core/infra/component/standard-link";
+import { strataColors } from "#/core/infra/component/strata-tokens";
+import { useDelayedPrefetch } from "#/core/infra/component/use-delayed-prefetch";
+import { useSectionFiltersPreservedTo } from "#/core/infra/component/use-section-filter";
 
 const SWIPE_THRESHOLD = 200;
 const SWIPE_COMPLETE_THRESHOLD = 150;
@@ -71,6 +75,11 @@ export function EntityCard(props: PropsWithChildren<EntityCardProps>) {
     }
   }
 
+  const selectedShadow =
+    props.allowSelect && props.selected
+      ? `inset 0 0 4px ${theme.palette.primary.main}`
+      : undefined;
+
   const x = useMotionValue(0);
   const background = useTransform(
     x,
@@ -100,17 +109,34 @@ export function EntityCard(props: PropsWithChildren<EntityCardProps>) {
     >
       <Card
         id={props.entityId}
+        // An item of a list: `e` goes into the list of a section, and then `j`
+        // and `k` move between the items and `↵` opens one (ADR 0021).
+        data-strata-item=""
+        // A card that is picked, not opened: `↵` and the hints select it
+        // rather than following the link in it.
+        data-strata-selectable={
+          props.allowSelect && props.onClick ? "" : undefined
+        }
+        tabIndex={-1}
         sx={{
+          // The one with the keyboard focus is marked by a line on its left,
+          // which sits on top of the selection's glow rather than replacing it,
+          // so a card picked with `↵` shows as picked at once.
+          // An item `j` and `k` were last on keeps it too (`data-strata-remembered`)
+          // while the keyboard is elsewhere, in the column that shows it open.
+          "&:focus, &[data-strata-remembered]": {
+            outline: "none",
+            boxShadow: selectedShadow
+              ? `inset 2px 0 0 ${strataColors.amber}, ${selectedShadow}`
+              : `inset 2px 0 0 ${strataColors.amber}`,
+          },
           display: "flex",
           marginLeft: props.indent ? `${props.indent}rem` : "0",
           justifyContent: "space-between",
           alignItems: "center",
           touchAction: "pan-y",
           position: "relative",
-          boxShadow:
-            props.allowSelect && props.selected
-              ? `inset 0 0 4px ${theme.palette.primary.main};`
-              : undefined,
+          boxShadow: selectedShadow,
           backgroundColor:
             backgroundHint === "neutral"
               ? props.showAsArchived
@@ -145,7 +171,12 @@ export function EntityCard(props: PropsWithChildren<EntityCardProps>) {
         >
           {props.extraControls}
           {isBigScreen && props.allowMarkDone && (
-            <IconButton size="medium" color="success" onClick={markDoneHandler}>
+            <IconButton
+              size="medium"
+              color="success"
+              aria-label="Mark done"
+              onClick={markDoneHandler}
+            >
               <CheckCircleIcon fontSize="medium" />
             </IconButton>
           )}
@@ -153,6 +184,7 @@ export function EntityCard(props: PropsWithChildren<EntityCardProps>) {
             <IconButton
               size="medium"
               color="warning"
+              aria-label="Mark not done"
               onClick={markNotDoneHandler}
             >
               <DeleteIcon fontSize="medium" />
@@ -170,17 +202,29 @@ interface EntityLinkProps {
   light?: boolean;
   inline?: boolean;
   singleLine?: boolean;
+  dense?: boolean;
+  // "intent" loads what the link points at once the pointer settles on it, so
+  // opening it doesn't wait for a round trip - without loading everything the
+  // pointer merely passes over on the way.
+  prefetch?: LinkProps["prefetch"];
 }
 
 export function EntityLink(props: PropsWithChildren<EntityLinkProps>) {
+  const { prefetch, handlers } = useDelayedPrefetch(props.prefetch);
+  // Opening an entity from a filtered list keeps the list filtered.
+  const to = useSectionFiltersPreservedTo(props.to);
+
   if (!(props.block === true)) {
     return (
       <StandardLink
         onMouseDown={(e) => e.preventDefault()}
-        to={props.to}
+        {...handlers}
+        to={to}
+        prefetch={prefetch}
         inline={props.inline === true ? "true" : "false"}
         light={props.light === true ? "true" : "false"}
         singleline={props.singleLine ? "true" : "false"}
+        dense={props.dense ? "true" : "false"}
       >
         {props.children}
       </StandardLink>

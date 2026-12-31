@@ -8,14 +8,17 @@ import { ClientOnly } from "#/core/infra/component/client-only";
 interface Props {
   defaultIcon?: string | null;
   readOnly: boolean;
+  /** Told of each change, as it is made: "" when cleared. */
+  onChange?: (icon: string) => void;
 }
 
-export function IconSelector({ defaultIcon, readOnly }: Props) {
+export function IconSelector({ defaultIcon, readOnly, onChange }: Props) {
   const [selectedIcon, setSelectedIcon] = useState(defaultIcon);
   const [showIconSelector, setShowIconSelector] = useState(false);
 
   function handleClear() {
     setSelectedIcon("");
+    onChange?.("");
   }
 
   function handleChoose() {
@@ -25,11 +28,13 @@ export function IconSelector({ defaultIcon, readOnly }: Props) {
   function handleSelect(emojiData: EmojiClickData) {
     setSelectedIcon(emojiData.emoji);
     setShowIconSelector(false);
+    onChange?.(emojiData.emoji);
   }
 
   return (
     <>
       <OutlinedInput
+        id="icon-input"
         label="Icon"
         name="icon"
         readOnly={true}

@@ -325,6 +325,17 @@ class _UnionDecoder(RealmDecoder[DomainThing, _RealmT], Generic[_RealmT]):
         self._the_types = the_types
         self._realm = realm
 
+    @property
+    def treat_missing_as_none(self) -> bool:
+        """Whether to treat missing fields as None."""
+        if any(
+            t is None or t == type(None) or (isinstance(t, str) and t == "None")
+            for t in self._the_types
+        ):
+            return True
+
+        return False
+
     def decode(self, value: RealmThing) -> DomainThing:
         """Decode a realm from a string."""
         for attempt_type in self._the_types:
@@ -882,18 +893,46 @@ class _StandardCompositeValueDecoder(
         ctor_args: dict[str, DomainThing] = {}
 
         for field in all_fields:
-            if field.name not in value:
+            decoder = self._realm_codec_registry.get_decoder(
+                field.type, self._realm, self._the_type
+            )
+
+            if field.name not in value and not decoder.treat_missing_as_none:
                 raise RealmDecodingError(
                     f"Expected value of type {self._the_type.__name__} to have field {field.name}"
                 )
 
-            decoder = self._realm_codec_registry.get_decoder(
-                field.type, self._realm, self._the_type
-            )
-            field_value = value[field.name]
+            field_value = value.get(field.name, None)
             ctor_args[field.name] = decoder.decode(field_value)
 
         return self._the_type(**ctor_args)
+
+
+_COMPOSITE_AUTO_CODEC_REALMS: Final[tuple[type[Realm], ...]] = (
+    DatabaseRealm,
+    CliRealm,
+    WebRealm,
+)
+
+
+def _register_standard_composite_codecs(
+    registry: "ModuleExplorerRealmCodecRegistry",
+    composite_value_type: type[CompositeValue],
+) -> None:
+    """Register standard composite codecs for every realm the type is allowed in."""
+    for realm in _COMPOSITE_AUTO_CODEC_REALMS:
+        if not allowed_in_realm(composite_value_type, realm):
+            continue
+        registry._add_encoder_unless_custom(
+            composite_value_type,
+            realm,
+            _StandardCompositeValueEncoder(registry, composite_value_type, realm),
+        )
+        registry._add_decoder_unless_custom(
+            composite_value_type,
+            realm,
+            _StandardCompositeValueDecoder(registry, composite_value_type, realm),
+        )
 
 
 class _StandardEnumValueDatabaseEncoder(
@@ -1544,13 +1583,13 @@ class ModuleExplorerRealmCodecRegistry(RealmCodecRegistry):
                     if isinstance(base_arg, type) and issubclass(base_arg, Realm):
                         return base_arg
 
+                # A base with arguments is a generic alias, never its own origin.
                 origin_base = cast(type | GenericAlias, get_origin(base))
-                if origin_base != base:
-                    possible_concept_type = figure_out_realm(
-                        cast(type, origin_base)
-                    )  # We know better!
-                    if possible_concept_type is not None:
-                        return possible_concept_type
+                possible_concept_type = figure_out_realm(
+                    cast(type, origin_base)
+                )  # We know better!
+                if possible_concept_type is not None:
+                    return possible_concept_type
 
             return None
 
@@ -1566,13 +1605,13 @@ class ModuleExplorerRealmCodecRegistry(RealmCodecRegistry):
                     if isinstance(base_arg, type) and issubclass(base_arg, Concept):
                         return base_arg
 
+                # A base with arguments is a generic alias, never its own origin.
                 origin_base = cast(type | GenericAlias, get_origin(base))
-                if origin_base != base:
-                    possible_concept_type = figure_out_concept(
-                        cast(type, origin_base)
-                    )  # We know better!
-                    if possible_concept_type is not None:
-                        return possible_concept_type
+                possible_concept_type = figure_out_concept(
+                    cast(type, origin_base)
+                )  # We know better!
+                if possible_concept_type is not None:
+                    return possible_concept_type
 
             return None
 
@@ -1783,8 +1822,6 @@ class ModuleExplorerRealmCodecRegistry(RealmCodecRegistry):
                             DatabaseRealm,
                             EntityNameDatabaseEncoder(atomic_value_type),
                         )
-                    elif registry._has_encoder(atomic_value_type, DatabaseRealm):
-                        continue
                     else:
                         raise EncoderNotFoundError(
                             f"No encoder for {atomic_value_type}"
@@ -1797,232 +1834,141 @@ class ModuleExplorerRealmCodecRegistry(RealmCodecRegistry):
                             DatabaseRealm,
                             EntityNameDatabaseDecoder(atomic_value_type),
                         )
-                    elif registry._has_decoder(atomic_value_type, DatabaseRealm):
-                        continue
                     else:
                         raise DecoderNotFoundError(
                             f"No decoder for {atomic_value_type}"
                         )
 
             for composite_value_type in extract_composite_values(m):
-                if not allowed_in_realm(composite_value_type, DatabaseRealm):
-                    continue
-
-                if not registry._has_encoder(composite_value_type, DatabaseRealm):
-                    registry._add_encoder(
-                        composite_value_type,
-                        DatabaseRealm,
-                        _StandardCompositeValueEncoder(
-                            registry, composite_value_type, DatabaseRealm
-                        ),
-                    )
-
-                if not registry._has_encoder(composite_value_type, CliRealm):
-                    db_encoder = registry._encoders_registry.get(
-                        (cast(type[Thing], composite_value_type), DatabaseRealm)
-                    )
-                    if isinstance(db_encoder, _StandardCompositeValueEncoder):
-                        registry._add_encoder(
-                            composite_value_type,
-                            CliRealm,
-                            _StandardCompositeValueEncoder(
-                                registry, composite_value_type, CliRealm
-                            ),
-                        )
-
-                if not registry._has_encoder(composite_value_type, WebRealm):
-                    db_encoder = registry._encoders_registry.get(
-                        (cast(type[Thing], composite_value_type), DatabaseRealm)
-                    )
-                    if isinstance(db_encoder, _StandardCompositeValueEncoder):
-                        registry._add_encoder(
-                            composite_value_type,
-                            WebRealm,
-                            _StandardCompositeValueEncoder(
-                                registry, composite_value_type, WebRealm
-                            ),
-                        )
-
-                if not registry._has_decoder(composite_value_type, DatabaseRealm):
-                    registry._add_decoder(
-                        composite_value_type,
-                        DatabaseRealm,
-                        _StandardCompositeValueDecoder(
-                            registry, composite_value_type, DatabaseRealm
-                        ),
-                    )
-
-                if not registry._has_decoder(composite_value_type, CliRealm):
-                    db_decoder = registry._decoders_registry.get(
-                        (cast(type[Thing], composite_value_type), DatabaseRealm)
-                    )
-                    if isinstance(db_decoder, _StandardCompositeValueDecoder):
-                        registry._add_decoder(
-                            composite_value_type,
-                            CliRealm,
-                            _StandardCompositeValueDecoder(
-                                registry, composite_value_type, CliRealm
-                            ),
-                        )
-
-                if not registry._has_decoder(composite_value_type, WebRealm):
-                    db_decoder = registry._decoders_registry.get(
-                        (cast(type[Thing], composite_value_type), DatabaseRealm)
-                    )
-                    if isinstance(db_decoder, _StandardCompositeValueDecoder):
-                        registry._add_decoder(
-                            composite_value_type,
-                            WebRealm,
-                            _StandardCompositeValueDecoder(
-                                registry, composite_value_type, WebRealm
-                            ),
-                        )
+                _register_standard_composite_codecs(registry, composite_value_type)
 
             for enum_value_type in extract_enum_values(m):
                 if not allowed_in_realm(enum_value_type, DatabaseRealm):
                     continue
 
-                if not registry._has_encoder(enum_value_type, DatabaseRealm):
-                    registry._add_encoder(
-                        enum_value_type,
-                        DatabaseRealm,
-                        _StandardEnumValueDatabaseEncoder(enum_value_type),
-                    )
+                registry._add_encoder_unless_custom(
+                    enum_value_type,
+                    DatabaseRealm,
+                    _StandardEnumValueDatabaseEncoder(enum_value_type),
+                )
 
-                if not registry._has_decoder(enum_value_type, DatabaseRealm):
-                    registry._add_decoder(
-                        enum_value_type,
-                        DatabaseRealm,
-                        _StandardEnumValueDatabaseDecoder(enum_value_type),
-                    )
+                registry._add_decoder_unless_custom(
+                    enum_value_type,
+                    DatabaseRealm,
+                    _StandardEnumValueDatabaseDecoder(enum_value_type),
+                )
 
             for entity in extract_entities(m):
                 if not allowed_in_realm(entity, DatabaseRealm):
                     continue
 
-                if not registry._has_encoder(entity, DatabaseRealm):
-                    registry._add_encoder(
-                        entity,
-                        DatabaseRealm,
-                        _StandardEntityEncoder(registry, entity, DatabaseRealm),
-                    )
+                registry._add_encoder_unless_custom(
+                    entity,
+                    DatabaseRealm,
+                    _StandardEntityEncoder(registry, entity, DatabaseRealm),
+                )
 
-                if not registry._has_encoder(entity, CliRealm):
-                    registry._add_encoder(
-                        entity,
-                        CliRealm,
-                        _StandardEntityEncoder(registry, entity, CliRealm),
-                    )
+                registry._add_encoder_unless_custom(
+                    entity,
+                    CliRealm,
+                    _StandardEntityEncoder(registry, entity, CliRealm),
+                )
 
-                if not registry._has_encoder(entity, WebRealm):
-                    registry._add_encoder(
-                        entity,
-                        WebRealm,
-                        _StandardEntityEncoder(registry, entity, WebRealm),
-                    )
+                registry._add_encoder_unless_custom(
+                    entity,
+                    WebRealm,
+                    _StandardEntityEncoder(registry, entity, WebRealm),
+                )
 
-                if not registry._has_decoder(entity, DatabaseRealm):
-                    registry._add_decoder(
-                        entity,
-                        DatabaseRealm,
-                        _StandardEntityDecoder(registry, entity, DatabaseRealm),
-                    )
+                registry._add_decoder_unless_custom(
+                    entity,
+                    DatabaseRealm,
+                    _StandardEntityDecoder(registry, entity, DatabaseRealm),
+                )
 
-                if not registry._has_decoder(entity, CliRealm):
-                    registry._add_decoder(
-                        entity,
-                        CliRealm,
-                        _StandardEntityDecoder(registry, entity, CliRealm),
-                    )
+                registry._add_decoder_unless_custom(
+                    entity,
+                    CliRealm,
+                    _StandardEntityDecoder(registry, entity, CliRealm),
+                )
 
-                if not registry._has_decoder(entity, WebRealm):
-                    registry._add_decoder(
-                        entity,
-                        WebRealm,
-                        _StandardEntityDecoder(registry, entity, WebRealm),
-                    )
+                registry._add_decoder_unless_custom(
+                    entity,
+                    WebRealm,
+                    _StandardEntityDecoder(registry, entity, WebRealm),
+                )
 
             for record in extract_records(m):
                 if not allowed_in_realm(record, DatabaseRealm):
                     continue
 
-                if not registry._has_encoder(record, DatabaseRealm):
-                    registry._add_encoder(
-                        record,
-                        DatabaseRealm,
-                        _StandardRecordEncoder(registry, record, DatabaseRealm),
-                    )
+                registry._add_encoder_unless_custom(
+                    record,
+                    DatabaseRealm,
+                    _StandardRecordEncoder(registry, record, DatabaseRealm),
+                )
 
-                if not registry._has_encoder(record, CliRealm):
-                    registry._add_encoder(
-                        record,
-                        CliRealm,
-                        _StandardRecordEncoder(registry, record, CliRealm),
-                    )
+                registry._add_encoder_unless_custom(
+                    record,
+                    CliRealm,
+                    _StandardRecordEncoder(registry, record, CliRealm),
+                )
 
-                if not registry._has_encoder(record, WebRealm):
-                    registry._add_encoder(
-                        record,
-                        WebRealm,
-                        _StandardRecordEncoder(registry, record, WebRealm),
-                    )
+                registry._add_encoder_unless_custom(
+                    record,
+                    WebRealm,
+                    _StandardRecordEncoder(registry, record, WebRealm),
+                )
 
-                if not registry._has_decoder(record, DatabaseRealm):
-                    registry._add_decoder(
-                        record,
-                        DatabaseRealm,
-                        _StandardRecordDecoder(registry, record, DatabaseRealm),
-                    )
+                registry._add_decoder_unless_custom(
+                    record,
+                    DatabaseRealm,
+                    _StandardRecordDecoder(registry, record, DatabaseRealm),
+                )
 
-                if not registry._has_decoder(record, CliRealm):
-                    registry._add_decoder(
-                        record,
-                        CliRealm,
-                        _StandardRecordDecoder(registry, record, CliRealm),
-                    )
+                registry._add_decoder_unless_custom(
+                    record,
+                    CliRealm,
+                    _StandardRecordDecoder(registry, record, CliRealm),
+                )
 
-                if not registry._has_decoder(record, WebRealm):
-                    registry._add_decoder(
-                        record,
-                        WebRealm,
-                        _StandardRecordDecoder(registry, record, WebRealm),
-                    )
+                registry._add_decoder_unless_custom(
+                    record,
+                    WebRealm,
+                    _StandardRecordDecoder(registry, record, WebRealm),
+                )
 
             for use_case_args in extract_use_case_args(m):
                 if not allowed_in_realm(use_case_args, CliRealm):
                     continue
 
-                if not registry._has_encoder(use_case_args, EventStoreRealm):
-                    registry._add_encoder(
-                        use_case_args,
-                        EventStoreRealm,
-                        _StandardUseCaseArgsEventStoreEncoder(registry, use_case_args),
-                    )
+                registry._add_encoder_unless_custom(
+                    use_case_args,
+                    EventStoreRealm,
+                    _StandardUseCaseArgsEventStoreEncoder(registry, use_case_args),
+                )
 
-                if not registry._has_decoder(use_case_args, CliRealm):
-                    registry._add_decoder(
-                        use_case_args,
-                        CliRealm,
-                        _StandardUseCaseArgsCliDecoder(registry, use_case_args),
-                    )
+                registry._add_decoder_unless_custom(
+                    use_case_args,
+                    CliRealm,
+                    _StandardUseCaseArgsCliDecoder(registry, use_case_args),
+                )
 
-                if not registry._has_decoder(use_case_args, WebRealm):
-                    registry._add_decoder(
-                        use_case_args,
-                        WebRealm,
-                        _StandardUseCaseArgsWebDecoder(registry, use_case_args),
-                    )
+                registry._add_decoder_unless_custom(
+                    use_case_args,
+                    WebRealm,
+                    _StandardUseCaseArgsWebDecoder(registry, use_case_args),
+                )
 
             for use_case_result in extract_use_case_result(m):
-                if not allowed_in_realm(use_case_args, WebRealm):
+                if not allowed_in_realm(use_case_result, WebRealm):
                     continue
 
-                if not registry._has_encoder(use_case_result, WebRealm):
-                    registry._add_encoder(
-                        use_case_result,
-                        WebRealm,
-                        _StandardUseCaseResultWebEncoder(registry, use_case_result),
-                    )
+                registry._add_encoder_unless_custom(
+                    use_case_result,
+                    WebRealm,
+                    _StandardUseCaseResultWebEncoder(registry, use_case_result),
+                )
 
         return registry
 
@@ -2040,7 +1986,7 @@ class ModuleExplorerRealmCodecRegistry(RealmCodecRegistry):
             if issubclass(the_type, base_type) and (
                 type_realm is realm or type_realm is DatabaseRealm
             ):
-                yielded_types.add(the_type)
+                yielded_types.add(the_type)  # type: ignore[arg-type]
                 yield the_type
 
         for the_type, type_realm in self._decoders_registry.keys():
@@ -2051,7 +1997,7 @@ class ModuleExplorerRealmCodecRegistry(RealmCodecRegistry):
             if issubclass(the_type, base_type) and (
                 type_realm is realm or type_realm is DatabaseRealm
             ):
-                yielded_types.add(the_type)
+                yielded_types.add(the_type)  # type: ignore[arg-type]
                 yield the_type
 
     def get_encoder(
@@ -2351,6 +2297,16 @@ class ModuleExplorerRealmCodecRegistry(RealmCodecRegistry):
             cast(tuple[type[Thing], type[Realm]], (thing_type, realm))
         ] = cast(RealmEncoder[Thing, Realm], encoder)
 
+    def _add_encoder_unless_custom(
+        self,
+        thing_type: type[_DomainThingT],
+        realm: type[_RealmT],
+        encoder: RealmEncoder[_DomainThingT, _RealmT],
+    ) -> None:
+        """Add the standard encoder, unless the thing defines its own."""
+        if not self._has_encoder(thing_type, realm):
+            self._add_encoder(thing_type, realm, encoder)
+
     def _has_decoder(
         self,
         thing_type: type[_DomainThingT],
@@ -2374,28 +2330,36 @@ class ModuleExplorerRealmCodecRegistry(RealmCodecRegistry):
             cast(tuple[type[Thing], type[Realm]], (thing_type, realm))
         ] = cast(RealmDecoder[Thing, Realm], decoder)
 
+    def _add_decoder_unless_custom(
+        self,
+        thing_type: type[_DomainThingT],
+        realm: type[_RealmT],
+        decoder: RealmDecoder[_DomainThingT, _RealmT],
+    ) -> None:
+        """Add the standard decoder, unless the thing defines its own."""
+        if not self._has_decoder(thing_type, realm):
+            self._add_decoder(thing_type, realm, decoder)
+
     def _build_encoder(
         self, encoder_type: type[RealmEncoder[Concept, Realm]]
     ) -> RealmEncoder[Concept, Realm]:
         new_encoder = encoder_type()
-        for name in new_encoder.__class__.__dict__:
-            if name != "_realm_codec_registry":
-                continue
-            codec_registry_ref = getattr(new_encoder, name)
-            if codec_registry_ref is not PROVIDE_VIA_REGISTRY:
-                continue
-            setattr(new_encoder, name, self)
+        if (
+            new_encoder.__class__.__dict__.get("_realm_codec_registry")
+            is PROVIDE_VIA_REGISTRY
+        ):
+            # Not every encoder declares the attribute, so it is set by name.
+            setattr(new_encoder, "_realm_codec_registry", self)  # noqa: B010
         return new_encoder
 
     def _build_decoder(
         self, decoder_type: type[RealmDecoder[Concept, Realm]]
     ) -> RealmDecoder[Concept, Realm]:
         new_decoder = decoder_type()
-        for name in new_decoder.__class__.__dict__:
-            if name != "_realm_codec_registry":
-                continue
-            codec_registry_ref = getattr(new_decoder, name)
-            if codec_registry_ref is not PROVIDE_VIA_REGISTRY:
-                continue
-            setattr(new_decoder, name, self)
+        if (
+            new_decoder.__class__.__dict__.get("_realm_codec_registry")
+            is PROVIDE_VIA_REGISTRY
+        ):
+            # Not every decoder declares the attribute, so it is set by name.
+            setattr(new_decoder, "_realm_codec_registry", self)  # noqa: B010
         return new_decoder

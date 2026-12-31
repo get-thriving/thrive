@@ -7,7 +7,7 @@ import {
   CardHeader,
   Typography,
 } from "@mui/material";
-import { Link } from "@remix-run/react";
+import { Link } from "react-router";
 
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 import type { TopLevelInfo } from "#/core/infra/top-level-context";
@@ -54,7 +54,7 @@ export function InboxTasksNoNothingCard(props: InboxTasksNoNothingCardProps) {
             variant="contained"
             size="small"
             component={Link}
-            to="/app/workspace/habits/new"
+            to="/app/workspace/apps/habits/habits/new"
           >
             New Habit
           </Button>
@@ -67,7 +67,7 @@ export function InboxTasksNoNothingCard(props: InboxTasksNoNothingCardProps) {
             variant="contained"
             size="small"
             component={Link}
-            to="/app/workspace/chores/new"
+            to="/app/workspace/apps/chores/chores/new"
           >
             New Chore
           </Button>
@@ -80,7 +80,7 @@ export function InboxTasksNoNothingCard(props: InboxTasksNoNothingCardProps) {
             variant="contained"
             size="small"
             component={Link}
-            to="/app/workspace/todos/new"
+            to="/app/workspace/apps/todos/new"
           >
             New Todo
           </Button>

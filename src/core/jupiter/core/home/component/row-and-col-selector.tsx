@@ -31,7 +31,7 @@ export function RowAndColSelector(props: RowAndColSelectorProps) {
   }, [props.row, props.col]);
 
   return (
-    <Stack direction="row" spacing={2}>
+    <Stack direction="row" spacing={1.25}>
       <TextField
         label="Row"
         type="number"
@@ -47,7 +47,9 @@ export function RowAndColSelector(props: RowAndColSelectorProps) {
         }}
         disabled={!props.inputsEnabled}
         fullWidth
-        inputProps={{ min: 0, readOnly: true }}
+        slotProps={{
+          htmlInput: { min: 0, readOnly: true },
+        }}
       />
       <TextField
         label="Column"
@@ -64,9 +66,11 @@ export function RowAndColSelector(props: RowAndColSelectorProps) {
         }}
         disabled={!props.inputsEnabled}
         fullWidth
-        inputProps={{
-          min: 0,
-          readOnly: true,
+        slotProps={{
+          htmlInput: {
+            min: 0,
+            readOnly: true,
+          },
         }}
       />
       <WidgetPlacementQuickSelector

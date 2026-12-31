@@ -1,0 +1,50 @@
+# The coverage config for the unit tests of every Python package (`mise run test`).
+#
+# Every source file of the packages below counts, whether a test imported it or not,
+# so the total is the coverage of the code base and not only of what was tested.
+[run]
+data_file = .build-cache/test/coverage/python/.coverage
+relative_files = true
+branch = true
+# SQLAlchemy runs its async calls on greenlets. Without this, the lines after a
+# database call in a use case go uncounted, though they ran (the last line of
+# nearly every use case). With it, a few lines elsewhere are missed instead, so
+# it is closer to the truth but not all of it: about 470 lines more counted
+# right, about a dozen less.
+concurrency =
+    greenlet
+    thread
+source =
+    src/alib/py/framework/jupiter
+    src/core/jupiter
+    src/api/jupiter
+    src/cli/jupiter
+    src/mcp/jupiter
+    src/webhooks/jupiter
+    src/webapi/srv/jupiter
+omit =
+    */*.test.py
+    */conftest.py
+    # What tests are built on, which is not tested itself: every `testing`
+    # package, the shared ones and each app's own (ADR 0027).
+    */testing/*
+# The files that only wire a service together say `# Wiring (ADR 0027): ...` near
+# their top. They are measured here, and the report at the end of `mise run test`
+# leaves them out (`report.py`).
+
+[report]
+# A line the type checker proves cannot run is not counted: the end of an
+# exhaustive `match` or `if` chain on an enum, which says so with
+# `assert_never(...)` (ADR 0027). Anything else that cannot run is deleted, not
+# excluded.
+exclude_also =
+    assert_never\(
+include_namespace_packages = true
+skip_empty = true
+precision = 1
+
+[json]
+output = .build-cache/test/coverage/python/coverage.json
+
+[html]
+directory = .build-cache/test/coverage/python/html

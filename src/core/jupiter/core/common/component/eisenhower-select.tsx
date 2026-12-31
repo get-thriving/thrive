@@ -9,6 +9,7 @@ interface EisenhowerSelectProps {
   name: string;
   defaultValue: Eisen;
   inputsEnabled: boolean;
+  onChange?: (eisen: Eisen) => void;
 }
 
 export function EisenhowerSelect(props: EisenhowerSelectProps) {
@@ -25,7 +26,13 @@ export function EisenhowerSelect(props: EisenhowerSelectProps) {
         value={eisen}
         exclusive
         fullWidth
-        onChange={(_, newEisen) => newEisen !== null && setEisen(newEisen)}
+        onChange={(_, newEisen) => {
+          if (newEisen === null) {
+            return;
+          }
+          setEisen(newEisen);
+          props.onChange?.(newEisen);
+        }}
       >
         <ToggleButton
           size="small"

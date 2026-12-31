@@ -3,7 +3,7 @@ import type {
   AspectSummary,
   ReportResult,
 } from "@jupiter/webapi-client";
-import { ApiError, RecurringTaskPeriod } from "@jupiter/webapi-client";
+import { RecurringTaskPeriod } from "@jupiter/webapi-client";
 import {
   FormControl,
   FormLabel,
@@ -11,14 +11,14 @@ import {
   OutlinedInput,
   Stack,
 } from "@mui/material";
-import type { LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
-import { useNavigation } from "@remix-run/react";
-import { StatusCodes } from "http-status-codes";
-import { DateTime } from "luxon";
+import type {
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
+import { useNavigation, useSearchParams } from "react-router";
 import { useContext, useState } from "react";
 import { z } from "zod";
+import { aDateSchema } from "@jupiter/core/common/adate-schema";
 import { parseQuery } from "zodix";
 import { oneLessThanPeriod } from "@jupiter/core/common/recurring-task-period";
 import { makeToolErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
@@ -30,7 +30,6 @@ import type { ActionResult } from "@jupiter/core/infra/action-result";
 import {
   isNoErrorSomeData,
   noErrorSomeData,
-  validationErrorToUIErrorInfo,
 } from "@jupiter/core/infra/action-result";
 import { useBigScreen } from "@jupiter/core/infra/component/use-big-screen";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
@@ -40,16 +39,13 @@ import {
   ActionSingle,
   SectionActions,
 } from "@jupiter/core/infra/component/section-actions";
-
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { handleActionApiError } from "@jupiter/core/infra/errors.server";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
 const QuerySchema = z.object({
-  today: z
-    .string()
-    .regex(/[0-9][0-9][0-9][0-9][-][0-9][0-9][-][0-9][0-9]/)
-    .optional(),
+  today: aDateSchema.optional(),
   period: z.nativeEnum(RecurringTaskPeriod).optional(),
   breakdownPeriod: z
     .union([z.nativeEnum(RecurringTaskPeriod), z.literal("none")])
@@ -58,6 +54,7 @@ const QuerySchema = z.object({
 
 export const handle = {
   displayType: DisplayType.TOOL,
+  label: "Report",
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -69,7 +66,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     period === undefined ||
     breakdownPeriod === undefined
   ) {
-    return json(noErrorSomeData({ report: undefined }));
+    return noErrorSomeData({ report: undefined });
   }
 
   const summaryResponse = await apiClient.application.getSummaries({
@@ -85,22 +82,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
         breakdownPeriod !== "none" ? breakdownPeriod : undefined,
     });
 
-    return json(
-      noErrorSomeData({
-        allAspects: summaryResponse.aspects,
-        allGoals: summaryResponse.goals,
-        report: reportResponse,
-      }),
-    );
+    return noErrorSomeData({
+      allAspects: summaryResponse.aspects,
+      allGoals: summaryResponse.goals,
+      report: reportResponse,
+    });
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
-    ) {
-      return json(validationErrorToUIErrorInfo(error.body));
-    }
-
-    throw error;
+    return handleActionApiError(error);
   }
 }
 
@@ -119,37 +107,26 @@ export default function Report() {
   const topLevelInfo = useContext(TopLevelInfoContext);
   const isBigScreen = useBigScreen();
 
-  const [period, setPeriod] = useState(RecurringTaskPeriod.MONTHLY);
+  // A report that was run keeps the periods it was run with.
+  const [searchParams] = useSearchParams();
+  const query = parseQuery(searchParams, QuerySchema);
+  const [period, setPeriod] = useState(
+    query.period ?? RecurringTaskPeriod.MONTHLY,
+  );
   const [breakdownPeriod, setBreakdownPeriod] = useState<
     RecurringTaskPeriod | "none"
-  >(RecurringTaskPeriod.WEEKLY);
+  >(query.breakdownPeriod ?? RecurringTaskPeriod.WEEKLY);
 
   const inputsEnabled = navigation.state === "idle";
 
-  function handleChangePeriod(
-    newPeriod: RecurringTaskPeriod | RecurringTaskPeriod[] | "none",
-  ) {
-    if (newPeriod === "none") {
-      return;
-    }
-    if (Array.isArray(newPeriod)) {
-      newPeriod = newPeriod[0];
-    }
+  // The period offers neither "none" nor more than one.
+  function handleChangePeriod(newPeriod: RecurringTaskPeriod) {
     setPeriod(newPeriod);
-    if (newPeriod === RecurringTaskPeriod.DAILY) {
-      setBreakdownPeriod("none");
-    } else {
-      setBreakdownPeriod(oneLessThanPeriod(newPeriod));
-    }
-  }
-
-  function handleChangeBreakdownPeriod(
-    newPeriod: RecurringTaskPeriod | RecurringTaskPeriod[] | "none",
-  ) {
-    if (Array.isArray(newPeriod)) {
-      newPeriod = newPeriod[0];
-    }
-    setBreakdownPeriod(newPeriod);
+    setBreakdownPeriod(
+      newPeriod === RecurringTaskPeriod.DAILY
+        ? "none"
+        : oneLessThanPeriod(newPeriod),
+    );
   }
 
   return (
@@ -175,24 +152,16 @@ export default function Report() {
         }
       >
         <FormControl fullWidth>
-          <InputLabel id="today" shrink>
+          <InputLabel htmlFor="today-input" id="today" shrink>
             Today
           </InputLabel>
           <OutlinedInput
+            id="today-input"
             type="date"
             notched
             label="Today"
             name="today"
-            defaultValue={
-              isNoErrorSomeData(loaderData)
-                ? (loaderData.data.report?.period_result.today ??
-                  DateTime.local({
-                    zone: topLevelInfo.user.timezone,
-                  }).toISODate())
-                : DateTime.local({
-                    zone: topLevelInfo.user.timezone,
-                  }).toISODate()
-            }
+            defaultValue={query.today ?? topLevelInfo.today}
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
           />
@@ -201,7 +170,7 @@ export default function Report() {
         </FormControl>
 
         <Stack
-          spacing={2}
+          spacing={1.25}
           useFlexGap
           direction={isBigScreen ? "row" : "column"}
         >
@@ -213,9 +182,9 @@ export default function Report() {
               name="period"
               inputsEnabled={inputsEnabled}
               value={period}
-              onChange={handleChangePeriod}
+              onChange={(p) => handleChangePeriod(p as RecurringTaskPeriod)}
             />
-            <FieldError actionResult={loaderData} fieldName="/status" />
+            <FieldError actionResult={loaderData} fieldName="/period" />
           </FormControl>
 
           <FormControl fullWidth>
@@ -227,7 +196,9 @@ export default function Report() {
               inputsEnabled={inputsEnabled}
               allowNonePeriod
               value={breakdownPeriod}
-              onChange={handleChangeBreakdownPeriod}
+              onChange={(p) =>
+                setBreakdownPeriod(p as RecurringTaskPeriod | "none")
+              }
             />
             <FieldError
               actionResult={loaderData}
@@ -242,7 +213,7 @@ export default function Report() {
         loaderData.data.report !== undefined && (
           <ShowReport
             topLevelInfo={topLevelInfo}
-            allAspects={loaderData.data.allAspects ?? []}
+            allAspects={loaderData.data.allAspects}
             allGoals={loaderData.data.allGoals ?? []}
             report={loaderData.data.report.period_result}
           />

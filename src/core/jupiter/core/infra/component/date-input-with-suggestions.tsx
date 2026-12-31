@@ -43,8 +43,15 @@ export function DateInputWithSuggestions(props: DateInputWithSuggestionsProps) {
   };
 
   return (
-    <Stack direction="row" spacing={1} alignItems="center">
+    <Stack
+      direction="row"
+      spacing={1}
+      sx={{
+        alignItems: "center",
+      }}
+    >
       <OutlinedInput
+        id={`${props.name}-input`}
         type="date"
         label={props.label}
         readOnly={!props.inputsEnabled}
@@ -65,6 +72,7 @@ export function DateInputWithSuggestions(props: DateInputWithSuggestionsProps) {
             onClick={() => setIsDialogOpen(true)}
             disabled={!props.inputsEnabled}
             size="small"
+            aria-label="Pick a suggested date"
           >
             <CalendarMonthIcon />
           </IconButton>
@@ -73,7 +81,6 @@ export function DateInputWithSuggestions(props: DateInputWithSuggestionsProps) {
             onClose={() => setIsDialogOpen(false)}
             maxWidth="xs"
             fullWidth
-            disablePortal
           >
             <DialogTitle>Suggested Dates</DialogTitle>
             <DialogContent>

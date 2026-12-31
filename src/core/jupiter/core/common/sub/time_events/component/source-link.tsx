@@ -1,4 +1,5 @@
 import type {
+  BigPlan,
   Person,
   TimeEventFullDaysBlock,
   TimeEventInDayBlock,
@@ -6,7 +7,7 @@ import type {
 import { NamedEntityTag } from "@jupiter/webapi-client";
 import { Launch as LaunchIcon } from "@mui/icons-material";
 import { Button } from "@mui/material";
-import { Link } from "@remix-run/react";
+import { Link } from "react-router";
 
 import { parseEntityLinkStd } from "#/core/common/entity-link";
 
@@ -14,6 +15,7 @@ interface TimeEventSourceLinkProps {
   timeEvent: TimeEventFullDaysBlock | TimeEventInDayBlock;
   extraInfo?: {
     person?: Person;
+    bigPlan?: BigPlan;
   };
 }
 
@@ -41,7 +43,7 @@ export function TimeEventSourceLink(props: TimeEventSourceLinkProps) {
           variant="outlined"
           size="small"
           component={Link}
-          to={`/app/workspace/big-plans/${refId}`}
+          to={`/app/workspace/apps/big-plans/${refId}`}
         >
           Link
         </Button>
@@ -55,7 +57,7 @@ export function TimeEventSourceLink(props: TimeEventSourceLinkProps) {
           variant="outlined"
           size="small"
           component={Link}
-          to={`/app/workspace/todos/${refId}`}
+          to={`/app/workspace/apps/todos/${refId}`}
         >
           Link
         </Button>
@@ -69,7 +71,7 @@ export function TimeEventSourceLink(props: TimeEventSourceLinkProps) {
           variant="outlined"
           size="small"
           component={Link}
-          to={`/app/workspace/habits/${refId}`}
+          to={`/app/workspace/apps/habits/habits/${refId}`}
         >
           Link
         </Button>
@@ -83,7 +85,7 @@ export function TimeEventSourceLink(props: TimeEventSourceLinkProps) {
           variant="outlined"
           size="small"
           component={Link}
-          to={`/app/workspace/chores/${refId}`}
+          to={`/app/workspace/apps/chores/chores/${refId}`}
         >
           Link
         </Button>
@@ -97,7 +99,7 @@ export function TimeEventSourceLink(props: TimeEventSourceLinkProps) {
           variant="outlined"
           size="small"
           component={Link}
-          to={`/app/workspace/time-plans/no-parent/${refId}`}
+          to={`/app/workspace/apps/time-plans/no-parent/${refId}`}
         >
           Link
         </Button>
@@ -125,7 +127,7 @@ export function TimeEventSourceLink(props: TimeEventSourceLinkProps) {
           variant="outlined"
           size="small"
           component={Link}
-          to={`/app/workspace/prm/persons/${props.extraInfo?.person?.ref_id}/occasions/${refId}`}
+          to={`/app/workspace/apps/prm/persons/${props.extraInfo?.person?.ref_id}/occasions/${refId}`}
         >
           Link
         </Button>
@@ -139,7 +141,21 @@ export function TimeEventSourceLink(props: TimeEventSourceLinkProps) {
           variant="outlined"
           size="small"
           component={Link}
-          to={`/app/workspace/vacations/${refId}`}
+          to={`/app/workspace/apps/vacations/vacation/${refId}`}
+        >
+          Link
+        </Button>
+      );
+    }
+
+    case NamedEntityTag.BIG_PLAN_MILESTONE: {
+      return (
+        <Button
+          startIcon={<LaunchIcon />}
+          variant="outlined"
+          size="small"
+          component={Link}
+          to={`/app/workspace/apps/big-plans/${props.extraInfo?.bigPlan?.ref_id}/milestones/${refId}`}
         >
           Link
         </Button>

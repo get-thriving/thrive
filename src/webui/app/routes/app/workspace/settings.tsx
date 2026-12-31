@@ -1,62 +1,86 @@
-import { ApiError, WorkspaceFeature } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, OutlinedInput } from "@mui/material";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirectDocument } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
-import { useActionData, useNavigation } from "@remix-run/react";
-import { StatusCodes } from "http-status-codes";
+import { WorkspaceFeature } from "@jupiter/webapi-client";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
+import { redirectDocument, useActionData, useNavigation } from "react-router";
+import { Typography } from "@mui/material";
 import { useContext } from "react";
 import { z } from "zod";
 import { parseForm } from "zodix";
-import { WorkspaceFeatureFlagsEditor } from "@jupiter/core/workspaces/component/feature-flags-editor";
+import { WorkspaceAppsPicker } from "@jupiter/core/workspaces/component/apps-picker";
 import { makeTrunkErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
-import { ToolPanel } from "@jupiter/core/infra/component/layout/tool-panel";
-import { TrunkPanel } from "@jupiter/core/infra/component/layout/trunk-panel";
-import { SectionCard } from "@jupiter/core/infra/component/section-card";
+import { DocsPageLink } from "@jupiter/core/infra/component/docs-page-link";
+import { GlobalError } from "@jupiter/core/infra/component/errors";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
+import {
+  InlineTextRow,
+  needsText,
+} from "@jupiter/core/infra/component/inline-text-row";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
+import { StrataSection } from "@jupiter/core/infra/component/strata-section";
 import {
   SectionActions,
   ActionSingle,
 } from "@jupiter/core/infra/component/section-actions";
-import { GlobalPropertiesContext } from "@jupiter/core/config-client";
-import { validationErrorToUIErrorInfo } from "@jupiter/core/infra/action-result";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-import { getHosting } from "#/core/universe";
+import { handleActionApiError } from "@jupiter/core/infra/errors.server";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { getLoggedInApiClient } from "~/api-clients.server";
+// The one row of the inline editor (ADR 0029). The apps keep their button:
+// changing them loads the whole app again.
+const RowFormSchema = z.object({ row: z.literal("name"), name: z.string() });
 
 const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-  }),
-  z.object({
     intent: z.literal("change-feature-flags"),
-    featureFlags: z.array(z.nativeEnum(WorkspaceFeature)),
+    // A form posts a field once for one value and not at all for none.
+    featureFlags: z
+      .nativeEnum(WorkspaceFeature)
+      .optional()
+      .or(z.array(z.nativeEnum(WorkspaceFeature)))
+      .transform((v) => (v ? (Array.isArray(v) ? v : [v]) : [])),
   }),
 ]);
 
 export const handle = {
-  displayType: DisplayType.TOOL,
+  displayType: DisplayType.TRUNK,
+  label: "Settings",
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const result = await apiClient.workspaces.workspaceLoad({});
 
-  return json({
+  return {
     workspace: result.workspace,
-  });
+  };
 }
 
 export async function action({ request }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // The name shows nowhere else, so the row stays on the page.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.workspaces.workspaceUpdate({
+        name: { should_change: true, value: row.name },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
-  // We do a hard redirect for all actions here, because changing these
+  // We do a hard redirect for the other actions here, because changing these
   // vary basic properties of the properties, most assuredly will
   // modify topLevelInfo which will need to invalidate all the
   // routes. Since there's some caching over there, we take this
@@ -64,17 +88,6 @@ export async function action({ request }: ActionFunctionArgs) {
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.workspaces.workspaceUpdate({
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-        });
-
-        return redirectDocument(`/app/workspace/settings`);
-      }
-
       case "change-feature-flags": {
         await apiClient.workspaces.workspaceChangeFeatureFlags({
           feature_flags: form.featureFlags,
@@ -82,19 +95,9 @@ export async function action({ request }: ActionFunctionArgs) {
 
         return redirectDocument(`/app/workspace/settings`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
-    ) {
-      return json(validationErrorToUIErrorInfo(error.body, form.intent));
-    }
-
-    throw error;
+    return handleActionApiError(error, form.intent);
   }
 }
 
@@ -106,74 +109,62 @@ export default function Settings() {
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
 
-  const globalProperties = useContext(GlobalPropertiesContext);
   const topLevelInfo = useContext(TopLevelInfoContext);
 
   const inputsEnabled = navigation.state === "idle";
 
   return (
-    <TrunkPanel key={"settings"} returnLocation="/app/workspace">
-      <ToolPanel>
-        <GlobalError intent="update" actionResult={actionData} />
-        <SectionCard
-          id="general"
-          title="General"
-          actions={
-            <SectionActions
-              id="general-actions"
-              topLevelInfo={topLevelInfo}
-              inputsEnabled={inputsEnabled}
-              actions={[
-                ActionSingle({
-                  text: "Save",
-                  value: "update",
-                  highlight: true,
-                }),
-              ]}
-            />
-          }
-        >
-          <FormControl fullWidth>
-            <InputLabel id="name">Name</InputLabel>
-            <OutlinedInput
-              label="Name"
-              name="name"
-              readOnly={!inputsEnabled}
-              defaultValue={loaderData.workspace.name}
-            />
-            <FieldError actionResult={actionData} fieldName="/name" />
-          </FormControl>
-        </SectionCard>
+    <EntityPanel
+      kind="trunk"
+      sectionsPanelId="settings"
+      title="Settings"
+      key="settings"
+      returnLocation="/app/workspace"
+    >
+      <StrataSection id="general-section" fixed title="General">
+        <InlineTextRow
+          action="/app/workspace/settings"
+          row="name"
+          field="name"
+          label="Name"
+          saved={loaderData.workspace.name}
+          inputsEnabled={inputsEnabled}
+          validate={needsText("A workspace needs a name")}
+        />
+      </StrataSection>
 
-        <GlobalError intent="change-feature-flags" actionResult={actionData} />
-        <SectionCard
-          id="feature-flags"
-          title="Feature Flags"
-          actions={
-            <SectionActions
-              id="feature-flags-actions"
-              topLevelInfo={topLevelInfo}
-              inputsEnabled={inputsEnabled}
-              actions={[
-                ActionSingle({
-                  text: "Change Feature Flags",
-                  value: "change-feature-flags",
-                  highlight: true,
-                }),
-              ]}
-            />
-          }
-        >
-          <WorkspaceFeatureFlagsEditor
-            name="featureFlags"
+      <StrataSection
+        id="apps-section"
+        title="Apps"
+        actions={
+          <SectionActions
+            id="apps-actions"
+            topLevelInfo={topLevelInfo}
             inputsEnabled={inputsEnabled}
-            featureFlagsControls={topLevelInfo.workspaceFeatureFlagControls}
-            defaultFeatureFlags={loaderData.workspace.feature_flags}
-            hosting={getHosting(globalProperties.universe)}
+            actions={[
+              ActionSingle({
+                text: "Change Apps",
+                value: "change-feature-flags",
+                highlight: true,
+              }),
+            ]}
           />
-        </SectionCard>
-      </ToolPanel>
-    </TrunkPanel>
+        }
+      >
+        <GlobalError intent="change-feature-flags" actionResult={actionData} />
+        <Typography>
+          Pick the apps you want to use. Nothing is lost when you turn one off.
+          Not sure what they are? Read about{" "}
+          <DocsPageLink page="concepts/apps">what each app does</DocsPageLink>.
+        </Typography>
+        <WorkspaceAppsPicker
+          name="featureFlags"
+          inputsEnabled={inputsEnabled}
+          featureFlagsControls={topLevelInfo.workspaceFeatureFlagControls}
+          defaultFeatureFlags={loaderData.workspace.feature_flags}
+        />
+      </StrataSection>
+    </EntityPanel>
   );
 }
 

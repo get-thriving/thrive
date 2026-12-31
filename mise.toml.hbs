@@ -8,7 +8,7 @@ lockfile = true
 gcloud = "latest"
 "github:cli/cli" = "latest"
 jq = "latest"
-node = "22.14.0"
+node = "22.23.3"
 python = "3.13.0"
 rust = "latest"
 uv = "latest"
@@ -16,7 +16,7 @@ pnpm = "latest"
 postgres = "18.3"
 terraform = "latest"
 ruby = "3.2.10"
-java = "openjdk-17"
+java = "openjdk-21"
 
 [env]
 UV_PROJECT_ENVIRONMENT = "\{{ config_root }}/.build-cache/venv"
@@ -35,17 +35,27 @@ includes = [
     "src/core/package.mise.toml",
     "src/cli/package.mise.toml",
     "src/webapi/gc-do-all/package.mise.toml",
+    "src/webapi/clear-abandoned-users-do-all/package.mise.toml",
+    "src/webapi/commerce-sync-do-all/package.mise.toml",
+    "src/webapi/notifications-do-all/package.mise.toml",
+    "src/webapi/image-gc-do-all/package.mise.toml",
+    "src/webapi/sync-google-user-data-do-all/package.mise.toml",
+    "src/webapi/sync-apple-user-data-do-all/package.mise.toml",
     "src/webapi/gen-do-all/package.mise.toml",
     "src/webapi/schedule-external-sync-do-all/package.mise.toml",
     "src/webapi/search-index-backfill-do-all/package.mise.toml",
+    "src/webapi/crm-backfill-do-all/package.mise.toml",
     "src/webapi/search-mutation-log-drain-do-all/package.mise.toml",
-    "src/webapi/search-mutation-log-processing-requeue-do-all/package.mise.toml",
+    "src/webapi/search-mutation-requeue-do-all/package.mise.toml",
     "src/webapi/stats-do-all/package.mise.toml",
     "src/webapi/srv/package.mise.toml",
     "src/api/package.mise.toml",
     "src/mcp/package.mise.toml",
+    "src/webhooks/package.mise.toml",
     "src/docs/package.mise.toml",
     "src/webui/package.mise.toml",
+    "src/published/package.mise.toml",
+    "src/landing/package.mise.toml",
     "src/desktop/package.mise.toml",
     "src/mobile/package.mise.toml",
     "itests/package.mise.toml",

@@ -19,7 +19,7 @@ run = "npx prettier --write --list-different src/mobile"
 hide = true
 sources = ["src/mobile/README.md"]
 outputs = { auto = true }
-run = "npx markdownlint-cli2 --fix src/mobile/README.md"
+run = "./tasks/_resources/check/lint/markdownlint-cli2.sh --fix src/mobile/README.md"
 
 ["package:src:mobile:fix"]
 description = "Fix src/mobile module"
@@ -49,11 +49,21 @@ run = "npx prettier --check src/mobile"
 hide = true
 sources = ["src/mobile/README.md"]
 outputs = { auto = true }
-run = "npx markdownlint-cli2 src/mobile/README.md"
+run = "./tasks/_resources/check/lint/markdownlint-cli2.sh src/mobile/README.md"
 
 ["package:src:mobile:lint"]
 description = "Check src/mobile module"
 depends = ["package:src:mobile:lint:*"]
+run = "true"
+
+["package:src:mobile:test:vitest"]
+hide = true
+sources = ["src/mobile/**/*.js"]
+run = "cd src/mobile && npx vitest run"
+
+["package:src:mobile:test"]
+description = "Run tests"
+depends = ["package:src:mobile:test:*"]
 run = "true"
 
 ["package:src:mobile:audit:pnpm-audit"]
@@ -67,7 +77,7 @@ run = "true"
 
 ["package:src:mobile:libyear:pnpm-libyear"]
 hide = true
-run = "cd src/mobile && npx libyear"
+run = "cd src/mobile && npx libyear --package-manager pnpm"
 
 ["package:src:mobile:libyear"]
 description = "Check src/mobile libyear"

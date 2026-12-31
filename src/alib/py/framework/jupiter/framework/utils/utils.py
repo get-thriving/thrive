@@ -4,7 +4,7 @@ import importlib
 import pkgutil
 from datetime import date, datetime
 from types import ModuleType
-from typing import Any, TypeGuard, get_origin
+from typing import Any, Final, TypeGuard, get_origin
 
 from jupiter.framework.entity import Entity
 from jupiter.framework.primitive import Primitive
@@ -20,11 +20,16 @@ from jupiter.framework.value import (
 from pendulum.date import Date
 from pendulum.datetime import DateTime
 
+# Packages that hold what tests are built on. They import test-only
+# dependencies, which a deployed service does not have, so they are never
+# explored.
+_TESTING_PACKAGE: Final[str] = "testing"
+
 
 def find_all_modules(
     *module_roots: ModuleType,
 ) -> list[ModuleType]:
-    """Find all modules in the given module roots."""
+    """Find all modules in the given module roots, leaving out `testing` packages."""
     all_modules = []
 
     def explore_module_tree(the_module: ModuleType) -> None:
@@ -32,6 +37,8 @@ def find_all_modules(
             all_modules.append(the_module)
         else:
             for _, name, is_pkg in pkgutil.iter_modules(the_module.__path__):
+                if is_pkg and name == _TESTING_PACKAGE:
+                    continue
                 full_name = the_module.__name__ + "." + name
                 all_modules.append(importlib.import_module(full_name))
                 if is_pkg:

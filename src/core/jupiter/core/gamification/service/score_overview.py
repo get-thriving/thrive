@@ -1,22 +1,17 @@
 """A service for getting the scores overview for a user."""
 
-import asyncio
-
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
 from jupiter.core.common.timeline import infer_timeline
 from jupiter.core.gamification.score_log import ScoreLog
-from jupiter.core.gamification.score_period_best import (
-    ScorePeriodBestRepository,
-)
-from jupiter.core.gamification.score_stats import (
-    ScoreStatsRepository,
-)
+from jupiter.core.gamification.score_period_best import ScorePeriodBestRepository
+from jupiter.core.gamification.score_stats import ScoreStatsRepository
 from jupiter.core.gamification.user_score_overview import (
     UserScore,
     UserScoreOverview,
 )
 from jupiter.core.users.root import User
 from jupiter.framework.base.timestamp import Timestamp
+from jupiter.framework.storage.gather_settled import gather_settled
 from jupiter.framework.storage.repository import DomainUnitOfWork
 
 
@@ -36,7 +31,7 @@ class ScoreOverviewService:
             quarterly_score,
             yearly_score,
             lifetime_score,
-        ) = await asyncio.gather(
+        ) = await gather_settled(
             self._load_stats(uow, score_log, RecurringTaskPeriod.DAILY, right_now),
             self._load_stats(uow, score_log, RecurringTaskPeriod.WEEKLY, right_now),
             self._load_stats(uow, score_log, RecurringTaskPeriod.MONTHLY, right_now),
@@ -49,7 +44,7 @@ class ScoreOverviewService:
             best_quarterly_daily_score,
             best_quarterly_weekly_score,
             best_quarterly_monthly_score,
-        ) = await asyncio.gather(
+        ) = await gather_settled(
             self._load_period_best(
                 uow,
                 score_log,
@@ -78,7 +73,7 @@ class ScoreOverviewService:
             best_yearly_weekly_score,
             best_yearly_monthly_score,
             best_yearly_quarterly_score,
-        ) = await asyncio.gather(
+        ) = await gather_settled(
             self._load_period_best(
                 uow,
                 score_log,
@@ -115,7 +110,7 @@ class ScoreOverviewService:
             best_lifetime_monthly_score,
             best_lifetime_quarterly_score,
             best_lifetime_yearly_score,
-        ) = await asyncio.gather(
+        ) = await gather_settled(
             self._load_period_best(
                 uow, score_log, None, right_now, RecurringTaskPeriod.DAILY
             ),

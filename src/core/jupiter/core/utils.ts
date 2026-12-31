@@ -1,6 +1,4 @@
-import { Hosting, Universe, Instance } from "@jupiter/webapi-client";
-
-import { getHosting } from "#/core/universe";
+import { Hosting, Instance } from "@jupiter/webapi-client";
 
 const STANDARD_WIDTHS = [
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -32,18 +30,18 @@ export function measureText(str: string, fontSize: number): number {
 
 interface GetPublicNameProps {
   publicName: string;
-  universe: Universe;
+  hosting: Hosting;
   instance: Instance;
 }
 
 export function getPublicName({
   publicName,
-  universe,
+  hosting,
   instance,
 }: GetPublicNameProps): string {
-  if (getHosting(universe) === Hosting.HOSTED_GLOBAL) {
+  if (hosting === Hosting.HOSTED_GLOBAL) {
     return publicName;
-  } else if (getHosting(universe) === Hosting.SELF_HOSTED) {
+  } else if (hosting === Hosting.SELF_HOSTED) {
     return `${publicName} - ${instance}`;
   } else {
     return publicName;

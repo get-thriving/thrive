@@ -33,6 +33,7 @@ from jupiter.framework.use_case import (
     UseCase,
 )
 from jupiter.framework.use_case_io import UseCaseArgsBase, UseCaseResultBase
+from jupiter.framework.utils.type_args import first_type_args
 from jupiter.framework.value import (
     AtomicValue,
     CompositeValue,
@@ -179,14 +180,10 @@ class UseCaseCommand(
 
     @staticmethod
     def _infer_args_class(use_case: _UseCaseT) -> type[UseCaseArgsBase]:
-        use_case_type = use_case.__class__
-        if not hasattr(use_case_type, "__orig_bases__"):
+        args = first_type_args(use_case.__class__)
+        if len(args) <= 0:
             raise Exception("No args class found")
-        for base in use_case_type.__orig_bases__:  # type: ignore
-            args = get_args(base)
-            if len(args) > 0:
-                return cast(type[UseCaseArgsBase], args[0])
-        raise Exception("No args class found")
+        return cast(type[UseCaseArgsBase], args[0])
 
     @staticmethod
     def _build_parser_for_use_case_args(
@@ -222,23 +219,26 @@ class UseCaseCommand(
 
         def add_bool_field(
             field: dataclasses.Field[Thing],
+            field_optional: bool,
         ) -> None:
+            # An optional flag that is not given is not asked about: None, not off.
+            default = (
+                field.default
+                if field.default is not dataclasses.MISSING
+                else None if field_optional else False
+            )
             bool_field = parser.add_mutually_exclusive_group()
             bool_field.add_argument(
                 f"--{field_name_to_arg_name(field.name)}",
                 dest=field.name,
-                default=(
-                    field.default if field.default is not dataclasses.MISSING else False
-                ),
+                default=default,
                 action="store_true",
                 help=field.metadata.get("help", ""),
             )
             bool_field.add_argument(
                 f"--no-{field_name_to_arg_name(field.name)}",
                 dest=field.name,
-                default=(
-                    field.default if field.default is not dataclasses.MISSING else False
-                ),
+                default=default,
                 action="store_false",
                 help=field.metadata.get("help", ""),
             )
@@ -451,7 +451,7 @@ class UseCaseCommand(
                 )
 
                 if field_type is bool:
-                    add_bool_field(field)
+                    add_bool_field(field, field_optional)
                 elif isinstance(field_type, type) and issubclass(
                     field_type, (int, float, str, date, datetime, Date, DateTime)
                 ):
@@ -463,7 +463,7 @@ class UseCaseCommand(
                 ):
                     basic_field_type = field_type.base_type_hack()
                     if basic_field_type is bool:
-                        add_bool_field(field)
+                        add_bool_field(field, field_optional)
                     elif issubclass(
                         basic_field_type,
                         (int, float, str, date, datetime, Date, DateTime),
@@ -479,7 +479,7 @@ class UseCaseCommand(
                     and issubclass(field_type, CompositeValue)
                 ):
                     raise Exception(
-                        f"Unsupported fiedl type {field_type}+{basic_field_type} for {args_type.__name__}:{field.name}"
+                        f"Unsupported field type {field_type} for {args_type.__name__}:{field.name}"
                     )
                 elif (
                     isinstance(field_type, type)
@@ -521,7 +521,7 @@ class UseCaseCommand(
                         ):
                             basic_update_field_type = update_field_type.base_type_hack()
                             if basic_update_field_type is bool:
-                                add_bool_field(field)
+                                add_update_bool_field(field)
                             elif issubclass(
                                 basic_update_field_type,
                                 (int, float, str, date, datetime, Date, DateTime),
@@ -533,7 +533,7 @@ class UseCaseCommand(
                                 )
                             else:
                                 raise Exception(
-                                    f"Unsupported field type {field_type}+{basic_field_type} for {args_type.__name__}:{field.name}"
+                                    f"Unsupported field type {field_type}+{basic_update_field_type} for {args_type.__name__}:{field.name}"
                                 )
                         elif (
                             isinstance(update_field_type, type)
@@ -547,10 +547,9 @@ class UseCaseCommand(
                             origin_update_field_type = get_origin(update_field_type)
                             if origin_update_field_type in (list, set):
                                 update_field_list_item = get_args(update_field_type)[0]
-                                (
-                                    update_field_list_item_type,
-                                    update_field_list_item_optional,
-                                ) = extract_field_type(update_field_list_item)
+                                update_field_list_item_type, _ = extract_field_type(
+                                    update_field_list_item
+                                )
                                 if (
                                     isinstance(update_field_list_item_type, type)
                                     and get_origin(update_field_list_item_type) is None
@@ -570,7 +569,7 @@ class UseCaseCommand(
                                     add_update_field_list(
                                         field,
                                         update_field_list_item_type,
-                                        update_field_list_item_optional,
+                                        update_field_optional,
                                     )
                                 elif (
                                     isinstance(update_field_list_item_type, type)
@@ -597,11 +596,11 @@ class UseCaseCommand(
                                         add_update_field_list(
                                             field,
                                             basic_field_item_type_type,
-                                            update_field_list_item_optional,
+                                            update_field_optional,
                                         )
                                     else:
                                         raise Exception(
-                                            f"Unsupported field type {field_type}+{basic_field_type} for {args_type.__name__}:{field.name}"
+                                            f"Unsupported field type {field_type}+{basic_field_item_type_type} for {args_type.__name__}:{field.name}"
                                         )
                                 else:
                                     raise Exception(

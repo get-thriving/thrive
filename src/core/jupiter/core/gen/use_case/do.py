@@ -42,6 +42,9 @@ class GenDoArgs(UseCaseArgsBase):
 class GenDoUseCase(JupiterLoggedInMutationUseCase[GenDoArgs, None]):
     """The command for generating new tasks."""
 
+    # It makes new things for the user, which needs a license in force.
+    requires_license = True
+
     async def _perform_mutation(
         self,
         progress_reporter: ProgressReporter,
@@ -51,7 +54,9 @@ class GenDoUseCase(JupiterLoggedInMutationUseCase[GenDoArgs, None]):
         """Execute the command's action."""
         user = context.user
         workspace = context.workspace
-        today = args.today or self._time_provider.get_current_date()
+        today = args.today or context.user.local_date(
+            context.domain_context.action_timestamp
+        )
 
         gen_targets = (
             args.gen_targets
@@ -61,6 +66,7 @@ class GenDoUseCase(JupiterLoggedInMutationUseCase[GenDoArgs, None]):
 
         gen_service = GenService(
             domain_storage_engine=self._ports.domain_storage_engine,
+            concept_registry=self._concept_registry,
         )
 
         await gen_service.do_it(

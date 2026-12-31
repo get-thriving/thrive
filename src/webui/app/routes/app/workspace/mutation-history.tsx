@@ -1,4 +1,5 @@
 import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
+import type { InvocationHistoryEntry, User } from "@jupiter/webapi-client";
 import {
   Box,
   Chip,
@@ -9,32 +10,30 @@ import {
   ToggleButtonGroup,
   Typography,
 } from "@mui/material";
-import type { LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
-import { Link, Outlet, useSearchParams } from "@remix-run/react";
-import { AnimatePresence } from "framer-motion";
+import type {
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { DateTime } from "luxon";
 import { useCallback, useState } from "react";
 import { makeTrunkErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { NestingAwareBlock } from "@jupiter/core/infra/component/layout/nesting-aware-block";
-import { TrunkPanel } from "@jupiter/core/infra/component/layout/trunk-panel";
-import {
-  DisplayType,
-  useTrunkNeedsToShowLeaf,
-} from "@jupiter/core/infra/component/use-nested-entities";
-
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { NestedOutlet } from "@jupiter/core/infra/component/layout/nested-outlet";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
+import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import { strataTrunkLabel } from "@jupiter/core/infra/strata/strata-trunk-label";
 
 export const handle = {
   displayType: DisplayType.TRUNK,
+  label: strataTrunkLabel,
 };
 
-export async function loader({ request }: LoaderFunctionArgs) {
+export async function loader({ request, url }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
-  const url = new URL(request.url);
   const retrieveOffset = url.searchParams.get("offset");
   const retrieveLimit = url.searchParams.get("limit");
 
@@ -43,32 +42,16 @@ export async function loader({ request }: LoaderFunctionArgs) {
     retrieve_limit: retrieveLimit ? parseInt(retrieveLimit, 10) : undefined,
   });
 
-  return json({
+  return {
     entries: result.entries,
     users: result.users,
     totalCnt: result.total_cnt,
     pageSize: result.page_size,
-  });
+  };
 }
 
 export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
-
-interface InvocationEntry {
-  mutation_id: string;
-  mutation_name: string;
-  timestamp: string;
-  source: string;
-  user_ref_id: string;
-  result: string;
-  args_str: string;
-  error_str?: string | null;
-}
-
-interface InvocationUser {
-  ref_id: string;
-  name: string;
-}
 
 function stripUseCaseSuffix(name: string): string {
   return name.replace(/UseCase$/, "");
@@ -89,11 +72,8 @@ export default function MutationHistory() {
   const { entries, users, totalCnt, pageSize } =
     useLoaderDataSafeForAnimation<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const shouldShowALeafToo = useTrunkNeedsToShowLeaf();
 
-  const usersById = Object.fromEntries(
-    (users as InvocationUser[]).map((u) => [u.ref_id, u]),
-  );
+  const usersById = Object.fromEntries(users.map((u) => [u.ref_id, u]));
 
   const currentPage = Math.floor(
     parseInt(searchParams.get("offset") ?? "0", 10) / pageSize,
@@ -113,9 +93,13 @@ export default function MutationHistory() {
   );
 
   return (
-    <TrunkPanel key="mutation-history" returnLocation="/app/workspace">
-      <NestingAwareBlock shouldHide={shouldShowALeafToo}>
-        <Stack spacing={2}>
+    <EntityPanel
+      kind="trunk"
+      key="mutation-history"
+      returnLocation="/app/workspace"
+    >
+      <NestingAwareBlock>
+        <Stack spacing={1.25}>
           <PaginationControls
             currentPage={currentPage}
             totalCnt={totalCnt}
@@ -123,13 +107,18 @@ export default function MutationHistory() {
             onPageChange={handlePageChange}
           />
 
-          {(entries as InvocationEntry[]).length === 0 && (
-            <Typography variant="body2" color="text.secondary">
+          {entries.length === 0 && (
+            <Typography
+              variant="body2"
+              sx={{
+                color: "text.secondary",
+              }}
+            >
               No mutation invocations found.
             </Typography>
           )}
 
-          {(entries as InvocationEntry[]).map((entry, idx) => (
+          {entries.map((entry, idx) => (
             <InvocationRow
               key={idx}
               entry={entry}
@@ -137,7 +126,7 @@ export default function MutationHistory() {
             />
           ))}
 
-          {(entries as InvocationEntry[]).length > 0 && (
+          {entries.length > 0 && (
             <PaginationControls
               currentPage={currentPage}
               totalCnt={totalCnt}
@@ -150,10 +139,8 @@ export default function MutationHistory() {
         </Stack>
       </NestingAwareBlock>
 
-      <AnimatePresence mode="wait" initial={false}>
-        <Outlet />
-      </AnimatePresence>
-    </TrunkPanel>
+      <NestedOutlet />
+    </EntityPanel>
   );
 }
 
@@ -161,8 +148,8 @@ function InvocationRow({
   entry,
   user,
 }: {
-  entry: InvocationEntry;
-  user: InvocationUser | undefined;
+  entry: InvocationHistoryEntry;
+  user: User | undefined;
 }) {
   const [showArgs, setShowArgs] = useState(false);
   const [showError, setShowError] = useState(false);
@@ -210,10 +197,20 @@ function InvocationRow({
       </Box>
 
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.5 }}>
-        <Typography variant="caption" color="text.secondary">
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+          }}
+        >
           {formattedTimestamp} &middot; {entry.source}
         </Typography>
-        <IconButton size="small" onClick={() => setShowArgs((s) => !s)}>
+        <IconButton
+          size="small"
+          aria-label={showArgs ? "Hide the arguments" : "Show the arguments"}
+          aria-expanded={showArgs}
+          onClick={() => setShowArgs((s) => !s)}
+        >
           <ExpandMoreIcon
             fontSize="small"
             sx={{
@@ -251,7 +248,12 @@ function InvocationRow({
             <Typography variant="caption" color="error">
               Error
             </Typography>
-            <IconButton size="small" onClick={() => setShowError((s) => !s)}>
+            <IconButton
+              size="small"
+              aria-label={showError ? "Hide the error" : "Show the error"}
+              aria-expanded={showError}
+              onClick={() => setShowError((s) => !s)}
+            >
               <ExpandMoreIcon
                 fontSize="small"
                 sx={{

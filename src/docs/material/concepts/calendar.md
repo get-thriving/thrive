@@ -8,7 +8,7 @@ streams_.
 
 Here's how a calendar might look like:
 
-![Calendar View](../assets/showcase/showcase-desktop-calendar.png)
+![The calendar in its weekly view, with each event a block in its stream's colour](../assets/showcase/showcase-desktop-calendar.png "The calendar in its weekly view, with each event a block in its stream's colour")
 
 ## Calendar Events
 
@@ -21,9 +21,13 @@ Calendar events have a name, and some notion of duration. Full day events start
 on aparticular day, and last 1 or more full days. In day events start on a
 particular dayand time, and last some amount of time, no greater than 48 hours.
 
+In day events can also reserve a buffer before and a buffer after, each an
+optional number of minutes, for the logistics around the event. See
+[Events](./core-entities/events.md) for more.
+
 Editing a calendar looks like this:
 
-![Event](../assets/calendar-event-view.png)
+![An in-day event open next to the weekly calendar, with its stream, start, duration and buffers](../assets/calendar-event-view.png "An in-day event open next to the weekly calendar, with its stream, start, duration and buffers")
 
 ### Sources Of Calendar Events
 
@@ -36,8 +40,11 @@ identical to the inboxtask that generates them.
 Each birthday for a [person](./prm/persons.md) generates a full day event on the
 respectivebirthday in that year.
 
-Finally, each [vacation](./vacations.md) has a full day event for the full
+Each [vacation](./vacations.md) has a full day event for the full
 durationof the vacation.
+
+Finally, each milestone of a [big plan](./big-plans.md) has a full day event
+on the milestone's date.
 
 ## Calendar Streams
 
@@ -83,6 +90,9 @@ When a client calls this URL, Thrive returns an `.ics` calendar that contains:
 This endpoint is designed for read-only sharing. Anyone with the link can read
 the exported schedule.
 
+To share a schedule stream as a read-only **Thrive web page** (not an iCal
+feed), see [Publish](publish.md).
+
 ## The Calendar
 
 The calendar is a representation of your current events. You can view it as a
@@ -91,8 +101,61 @@ resolutionThrive has: day, week, month, quarter, and year.
 
 Here's a peek at some views:
 
-![Weekly Schedule](../assets/calendar-view-schedule-weekly.png)
+![The weekly view of the calendar](../assets/calendar-view-calendar-weekly.png "The weekly view of the calendar")
 
-![Monthly Calendar](../assets/calendar-view-calendar-monthly.png)
+![The monthly view of the calendar](../assets/calendar-view-calendar-monthly.png "The monthly view of the calendar")
 
-![Yearly Schedule](../assets/calendar-view-schedule-yearly.png)
+![The yearly view of the calendar](../assets/calendar-view-calendar-yearly.png "The yearly view of the calendar")
+
+### Other Timezones
+
+If you work across timezones, the calendar can show up to two more of them
+next to your own. Pick them under `Settings` on the calendar, and the daily
+and weekly calendar views - including the calendar view of a
+[time plan](time-plans.md) - grow one column of hours per timezone, to the left
+of the days, each one labelled with the city it belongs to. Your own timezone
+stays the leftmost column, and it is the one the events themselves are drawn
+against - the other columns only tell you what the same hour reads as
+elsewhere.
+
+### Moving Events Around
+
+In the daily and weekly calendar views you can reschedule an event without
+opening it. Press and hold it for a moment - with the mouse or with a finger -
+and it comes loose, after which it follows you around the calendar. Drop it and
+it lands on the nearest quarter of an hour, on whichever day you dropped it on.
+A little label tags along while you drag, showing the day and the times the
+event would end up at, and dragging against the top or the bottom edge scrolls
+the calendar so you can reach a part of the day that's off screen.
+
+The event keeps how long it lasts - only its start moves. Letting go somewhere
+it can't go, or pressing `Escape` mid-drag, leaves it where it was.
+
+To change how long it lasts, open the event first. A small grabber then appears
+at the bottom of it - drag that up or down. The grabber stays hidden otherwise,
+so it doesn't cover the events underneath it.
+
+Events coming from an external calendar can't be moved this way, since Thrive
+doesn't own them. Neither can the all-day events at the top of the calendar,
+nor the leftover piece of an event spilling past midnight - drag the piece it
+starts in instead.
+
+### Peeking At Overlapping Events
+
+In the daily and weekly calendar views on a big screen, events that happen at
+the same time are drawn one on top of the other, so their names get clipped and
+hard to read.
+
+Right click on such an event - or just hover over it for a moment - and a panel
+pops up with a schedule view of everything happening around it: every event
+overlapping it, plus everything within half an hour before it starts or half an
+hour after it ends. The event you're peeking from is highlighted, and each entry
+in the panel links to its own event.
+
+You can also press and hold an event in that panel to move it, the same way you
+would on the calendar itself. Once it comes loose the panel steps aside and the
+event slides on the calendar from the slot under the pointer, so you can drop it
+on the day and time you want.
+
+The panel goes away when you press `Escape`, when you click elsewhere, or - if
+you opened it by hovering - when you move the mouse away from it.

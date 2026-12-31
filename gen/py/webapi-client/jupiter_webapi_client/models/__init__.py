@@ -1,5 +1,21 @@
 """Contains all the data models used in inputs/outputs"""
 
+from .accept_access_to_entity_args import AcceptAccessToEntityArgs
+from .accept_access_to_entity_result import AcceptAccessToEntityResult
+from .access import Access
+from .access_domain import AccessDomain
+from .access_grant import AccessGrant
+from .access_invite import AccessInvite
+from .access_invite_load_args import AccessInviteLoadArgs
+from .access_invite_load_result import AccessInviteLoadResult
+from .access_level import AccessLevel
+from .access_request import AccessRequest
+from .access_request_load_args import AccessRequestLoadArgs
+from .access_request_load_result import AccessRequestLoadResult
+from .access_request_status import AccessRequestStatus
+from .access_state import AccessState
+from .access_status import AccessStatus
+from .access_status_reason import AccessStatusReason
 from .achieved_time_and_effort_summary import AchievedTimeAndEffortSummary
 from .achieved_time_and_effort_summary_activities_by_feasability_by_doneness import (
     AchievedTimeAndEffortSummaryActivitiesByFeasabilityByDoneness,
@@ -18,6 +34,31 @@ from .achieved_time_and_effort_summary_total_activities_by_doneness import (
     AchievedTimeAndEffortSummaryTotalActivitiesByDoneness,
 )
 from .achieved_time_and_effort_summary_total_score_by_doneness import AchievedTimeAndEffortSummaryTotalScoreByDoneness
+from .acknowledge_access_invite_args import AcknowledgeAccessInviteArgs
+from .acknowledge_access_invite_result import AcknowledgeAccessInviteResult
+from .add_local_auth_args import AddLocalAuthArgs
+from .add_local_auth_result import AddLocalAuthResult
+from .admin_create_invite_args import AdminCreateInviteArgs
+from .admin_create_invite_result import AdminCreateInviteResult
+from .admin_domain import AdminDomain
+from .admin_find_invites_args import AdminFindInvitesArgs
+from .admin_find_invites_result import AdminFindInvitesResult
+from .admin_find_users_args import AdminFindUsersArgs
+from .admin_find_users_result import AdminFindUsersResult
+from .admin_invite_summary import AdminInviteSummary
+from .admin_load_invite_args import AdminLoadInviteArgs
+from .admin_load_invite_result import AdminLoadInviteResult
+from .admin_load_license_args import AdminLoadLicenseArgs
+from .admin_load_license_info_args import AdminLoadLicenseInfoArgs
+from .admin_load_license_info_result import AdminLoadLicenseInfoResult
+from .admin_load_license_result import AdminLoadLicenseResult
+from .admin_load_user_args import AdminLoadUserArgs
+from .admin_load_user_result import AdminLoadUserResult
+from .admin_remove_user_args import AdminRemoveUserArgs
+from .admin_revoke_invite_args import AdminRevokeInviteArgs
+from .admin_user_details import AdminUserDetails
+from .admin_user_details_feature_flags import AdminUserDetailsFeatureFlags
+from .admin_user_summary import AdminUserSummary
 from .api_key_archive_args import APIKeyArchiveArgs
 from .api_key_create_args import APIKeyCreateArgs
 from .api_key_create_result import APIKeyCreateResult
@@ -30,12 +71,14 @@ from .api_key_load_result import APIKeyLoadResult
 from .api_key_summary import APIKeySummary
 from .api_key_update_args import APIKeyUpdateArgs
 from .api_key_update_args_name import APIKeyUpdateArgsName
-from .app_component import AppComponent
 from .app_core import AppCore
 from .app_distribution import AppDistribution
 from .app_distribution_state import AppDistributionState
 from .app_platform import AppPlatform
 from .app_shell import AppShell
+from .apple_id_token_claims import AppleIdTokenClaims
+from .apple_o_auth_token_response import AppleOAuthTokenResponse
+from .apple_oauth_redirect_state import AppleOauthRedirectState
 from .aspect import Aspect
 from .aspect_archive_args import AspectArchiveArgs
 from .aspect_create_args import AspectCreateArgs
@@ -51,6 +94,15 @@ from .aspect_summary import AspectSummary
 from .aspect_update_args import AspectUpdateArgs
 from .aspect_update_args_name import AspectUpdateArgsName
 from .aspect_update_args_parent_aspect_ref_id import AspectUpdateArgsParentAspectRefId
+from .aspect_update_result import AspectUpdateResult
+from .auth_apple_check_redirect_state_args import AuthAppleCheckRedirectStateArgs
+from .auth_apple_check_redirect_state_result import AuthAppleCheckRedirectStateResult
+from .auth_apple_get_authorisation_url_args import AuthAppleGetAuthorisationUrlArgs
+from .auth_apple_get_authorisation_url_result import AuthAppleGetAuthorisationUrlResult
+from .auth_google_check_redirect_state_args import AuthGoogleCheckRedirectStateArgs
+from .auth_google_check_redirect_state_result import AuthGoogleCheckRedirectStateResult
+from .auth_google_get_authorisation_url_args import AuthGoogleGetAuthorisationUrlArgs
+from .auth_google_get_authorisation_url_result import AuthGoogleGetAuthorisationUrlResult
 from .big_plan import BigPlan
 from .big_plan_archive_args import BigPlanArchiveArgs
 from .big_plan_archive_service_result import BigPlanArchiveServiceResult
@@ -64,17 +116,20 @@ from .big_plan_find_args import BigPlanFindArgs
 from .big_plan_find_result import BigPlanFindResult
 from .big_plan_find_result_entry import BigPlanFindResultEntry
 from .big_plan_load_args import BigPlanLoadArgs
+from .big_plan_load_public_args import BigPlanLoadPublicArgs
 from .big_plan_load_result import BigPlanLoadResult
 from .big_plan_milestone import BigPlanMilestone
 from .big_plan_milestone_archive_args import BigPlanMilestoneArchiveArgs
 from .big_plan_milestone_create_args import BigPlanMilestoneCreateArgs
 from .big_plan_milestone_create_result import BigPlanMilestoneCreateResult
+from .big_plan_milestone_entry import BigPlanMilestoneEntry
 from .big_plan_milestone_load_args import BigPlanMilestoneLoadArgs
 from .big_plan_milestone_load_result import BigPlanMilestoneLoadResult
 from .big_plan_milestone_remove_args import BigPlanMilestoneRemoveArgs
 from .big_plan_milestone_update_args import BigPlanMilestoneUpdateArgs
 from .big_plan_milestone_update_args_date import BigPlanMilestoneUpdateArgsDate
 from .big_plan_milestone_update_args_name import BigPlanMilestoneUpdateArgsName
+from .big_plan_milestone_update_result import BigPlanMilestoneUpdateResult
 from .big_plan_refresh_stats_args import BigPlanRefreshStatsArgs
 from .big_plan_remove_args import BigPlanRemoveArgs
 from .big_plan_stats import BigPlanStats
@@ -84,17 +139,22 @@ from .big_plan_update_args import BigPlanUpdateArgs
 from .big_plan_update_args_actionable_date import BigPlanUpdateArgsActionableDate
 from .big_plan_update_args_aspect_ref_id import BigPlanUpdateArgsAspectRefId
 from .big_plan_update_args_chapter_ref_id import BigPlanUpdateArgsChapterRefId
+from .big_plan_update_args_dependency_ref_ids import BigPlanUpdateArgsDependencyRefIds
 from .big_plan_update_args_difficulty import BigPlanUpdateArgsDifficulty
 from .big_plan_update_args_due_date import BigPlanUpdateArgsDueDate
 from .big_plan_update_args_eisen import BigPlanUpdateArgsEisen
 from .big_plan_update_args_goal_ref_id import BigPlanUpdateArgsGoalRefId
 from .big_plan_update_args_is_key import BigPlanUpdateArgsIsKey
 from .big_plan_update_args_name import BigPlanUpdateArgsName
+from .big_plan_update_args_schedulability import BigPlanUpdateArgsSchedulability
+from .big_plan_update_args_scheduling_event_count import BigPlanUpdateArgsSchedulingEventCount
+from .big_plan_update_args_scheduling_event_duration_mins import BigPlanUpdateArgsSchedulingEventDurationMins
 from .big_plan_update_args_status import BigPlanUpdateArgsStatus
 from .big_plan_update_result import BigPlanUpdateResult
 from .big_plan_work_summary import BigPlanWorkSummary
 from .big_screen_home_tab_widget_placement import BigScreenHomeTabWidgetPlacement
 from .big_screen_home_tab_widget_placement_kind import BigScreenHomeTabWidgetPlacementKind
+from .billing_interval import BillingInterval
 from .bulleted_list_block import BulletedListBlock
 from .bulleted_list_block_kind import BulletedListBlockKind
 from .calendar_events_entries import CalendarEventsEntries
@@ -102,6 +162,15 @@ from .calendar_events_stats import CalendarEventsStats
 from .calendar_events_stats_per_subperiod import CalendarEventsStatsPerSubperiod
 from .calendar_load_for_date_and_period_args import CalendarLoadForDateAndPeriodArgs
 from .calendar_load_for_date_and_period_result import CalendarLoadForDateAndPeriodResult
+from .calendar_load_public_for_schedule_stream_args import CalendarLoadPublicForScheduleStreamArgs
+from .calendar_load_settings_args import CalendarLoadSettingsArgs
+from .calendar_load_settings_result import CalendarLoadSettingsResult
+from .calendar_update_settings_args import CalendarUpdateSettingsArgs
+from .calendar_update_settings_args_additional_timezones import CalendarUpdateSettingsArgsAdditionalTimezones
+from .cancel_access_invite_args import CancelAccessInviteArgs
+from .cancel_access_invite_result import CancelAccessInviteResult
+from .cancel_access_to_entity_args import CancelAccessToEntityArgs
+from .cancel_access_to_entity_result import CancelAccessToEntityResult
 from .change_password_args import ChangePasswordArgs
 from .chapter import Chapter
 from .chapter_archive_args import ChapterArchiveArgs
@@ -119,9 +188,11 @@ from .chapter_update_args_aspect_ref_id import ChapterUpdateArgsAspectRefId
 from .chapter_update_args_end_date import ChapterUpdateArgsEndDate
 from .chapter_update_args_name import ChapterUpdateArgsName
 from .chapter_update_args_start_date import ChapterUpdateArgsStartDate
+from .chapter_update_result import ChapterUpdateResult
 from .checklist_block import ChecklistBlock
 from .checklist_block_kind import ChecklistBlockKind
 from .checklist_item import ChecklistItem
+from .checkout_destination import CheckoutDestination
 from .chore import Chore
 from .chore_archive_args import ChoreArchiveArgs
 from .chore_collection import ChoreCollection
@@ -131,12 +202,38 @@ from .chore_entry import ChoreEntry
 from .chore_find_args import ChoreFindArgs
 from .chore_find_result import ChoreFindResult
 from .chore_find_result_entry import ChoreFindResultEntry
+from .chore_find_suitable_for_time_plan_args import ChoreFindSuitableForTimePlanArgs
+from .chore_find_suitable_for_time_plan_result import ChoreFindSuitableForTimePlanResult
+from .chore_find_suitable_for_time_plan_result_entry import ChoreFindSuitableForTimePlanResultEntry
 from .chore_load_args import ChoreLoadArgs
+from .chore_load_public_args import ChoreLoadPublicArgs
 from .chore_load_result import ChoreLoadResult
 from .chore_regen_args import ChoreRegenArgs
 from .chore_remove_args import ChoreRemoveArgs
+from .chore_stack import ChoreStack
+from .chore_stack_archive_args import ChoreStackArchiveArgs
+from .chore_stack_create_args import ChoreStackCreateArgs
+from .chore_stack_create_result import ChoreStackCreateResult
+from .chore_stack_find_args import ChoreStackFindArgs
+from .chore_stack_find_result import ChoreStackFindResult
+from .chore_stack_find_result_entry import ChoreStackFindResultEntry
+from .chore_stack_find_suitable_for_time_plan_args import ChoreStackFindSuitableForTimePlanArgs
+from .chore_stack_find_suitable_for_time_plan_result import ChoreStackFindSuitableForTimePlanResult
+from .chore_stack_find_suitable_for_time_plan_result_entry import ChoreStackFindSuitableForTimePlanResultEntry
+from .chore_stack_load_args import ChoreStackLoadArgs
+from .chore_stack_load_public_args import ChoreStackLoadPublicArgs
+from .chore_stack_load_result import ChoreStackLoadResult
+from .chore_stack_remove_args import ChoreStackRemoveArgs
+from .chore_stack_update_args import ChoreStackUpdateArgs
+from .chore_stack_update_args_aspect_ref_id import ChoreStackUpdateArgsAspectRefId
+from .chore_stack_update_args_chapter_ref_id import ChoreStackUpdateArgsChapterRefId
+from .chore_stack_update_args_chore_ref_ids import ChoreStackUpdateArgsChoreRefIds
+from .chore_stack_update_args_goal_ref_id import ChoreStackUpdateArgsGoalRefId
+from .chore_stack_update_args_name import ChoreStackUpdateArgsName
+from .chore_stack_update_result import ChoreStackUpdateResult
 from .chore_summary import ChoreSummary
 from .chore_suspend_args import ChoreSuspendArgs
+from .chore_synced_state import ChoreSyncedState
 from .chore_unsuspend_args import ChoreUnsuspendArgs
 from .chore_update_args import ChoreUpdateArgs
 from .chore_update_args_actionable_from_day import ChoreUpdateArgsActionableFromDay
@@ -152,9 +249,14 @@ from .chore_update_args_goal_ref_id import ChoreUpdateArgsGoalRefId
 from .chore_update_args_is_key import ChoreUpdateArgsIsKey
 from .chore_update_args_must_do import ChoreUpdateArgsMustDo
 from .chore_update_args_name import ChoreUpdateArgsName
-from .chore_update_args_period import ChoreUpdateArgsPeriod
+from .chore_update_args_schedulability import ChoreUpdateArgsSchedulability
+from .chore_update_args_scheduling_event_count import ChoreUpdateArgsSchedulingEventCount
+from .chore_update_args_scheduling_event_duration_mins import ChoreUpdateArgsSchedulingEventDurationMins
 from .chore_update_args_skip_rule import ChoreUpdateArgsSkipRule
+from .chore_update_args_stack_ref_id import ChoreUpdateArgsStackRefId
 from .chore_update_args_start_at_date import ChoreUpdateArgsStartAtDate
+from .chore_update_args_suspended import ChoreUpdateArgsSuspended
+from .chore_update_result import ChoreUpdateResult
 from .circle import Circle
 from .circle_archive_args import CircleArchiveArgs
 from .circle_create_args import CircleCreateArgs
@@ -166,10 +268,17 @@ from .circle_load_result import CircleLoadResult
 from .circle_remove_args import CircleRemoveArgs
 from .circle_update_args import CircleUpdateArgs
 from .circle_update_args_name import CircleUpdateArgsName
+from .circle_update_result import CircleUpdateResult
+from .clear_abandoned_users_args import ClearAbandonedUsersArgs
 from .clear_all_args import ClearAllArgs
 from .close_account_args import CloseAccountArgs
 from .code_block import CodeBlock
 from .code_block_kind import CodeBlockKind
+from .collaboration_entry import CollaborationEntry
+from .collaboration_invite_entry import CollaborationInviteEntry
+from .collaboration_request_entry import CollaborationRequestEntry
+from .color_scheme import ColorScheme
+from .commerce_domain import CommerceDomain
 from .contact import Contact
 from .contact_archive_args import ContactArchiveArgs
 from .contact_create_args import ContactCreateArgs
@@ -185,6 +294,35 @@ from .contact_load_result import ContactLoadResult
 from .contact_remove_args import ContactRemoveArgs
 from .contact_update_args import ContactUpdateArgs
 from .contact_update_args_name import ContactUpdateArgsName
+from .contact_update_result import ContactUpdateResult
+from .create_checkout_session_args import CreateCheckoutSessionArgs
+from .create_checkout_session_result import CreateCheckoutSessionResult
+from .create_email_task_for_test_args import CreateEmailTaskForTestArgs
+from .create_email_task_for_test_result import CreateEmailTaskForTestResult
+from .create_email_verification_attempt_args import CreateEmailVerificationAttemptArgs
+from .create_invoice_page_args import CreateInvoicePageArgs
+from .create_invoice_page_result import CreateInvoicePageResult
+from .create_portal_session_args import CreatePortalSessionArgs
+from .create_portal_session_result import CreatePortalSessionResult
+from .create_slack_task_for_test_args import CreateSlackTaskForTestArgs
+from .create_slack_task_for_test_result import CreateSlackTaskForTestResult
+from .create_test_clock_customer_args import CreateTestClockCustomerArgs
+from .create_test_clock_customer_result import CreateTestClockCustomerResult
+from .crm_backfill_do_all_args import CrmBackfillDoAllArgs
+from .crm_domain import CRMDomain
+from .crm_entity_indexing_record import CRMEntityIndexingRecord
+from .crm_upsert_result import CrmUpsertResult
+from .customer_summary import CustomerSummary
+from .device import Device
+from .device_find_args import DeviceFindArgs
+from .device_find_result import DeviceFindResult
+from .device_load_args import DeviceLoadArgs
+from .device_load_result import DeviceLoadResult
+from .device_notification_settings import DeviceNotificationSettings
+from .device_notifications import DeviceNotifications
+from .device_register_args import DeviceRegisterArgs
+from .device_register_result import DeviceRegisterResult
+from .device_rename_args import DeviceRenameArgs
 from .difficulty import Difficulty
 from .dir_ import Dir
 from .dir_archive_args import DirArchiveArgs
@@ -194,6 +332,8 @@ from .dir_find_args import DirFindArgs
 from .dir_find_result import DirFindResult
 from .dir_find_result_entry import DirFindResultEntry
 from .dir_load_args import DirLoadArgs
+from .dir_load_public_args import DirLoadPublicArgs
+from .dir_load_public_from_dir_args import DirLoadPublicFromDirArgs
 from .dir_load_result import DirLoadResult
 from .dir_load_result_entry import DirLoadResultEntry
 from .dir_load_subdir_entry import DirLoadSubdirEntry
@@ -202,6 +342,7 @@ from .dir_summary import DirSummary
 from .dir_update_args import DirUpdateArgs
 from .dir_update_args_name import DirUpdateArgsName
 from .dir_update_args_parent_dir_ref_id import DirUpdateArgsParentDirRefId
+from .dir_update_result import DirUpdateResult
 from .divider_block import DividerBlock
 from .divider_block_kind import DividerBlockKind
 from .doc import Doc
@@ -213,13 +354,22 @@ from .doc_find_args import DocFindArgs
 from .doc_find_result import DocFindResult
 from .doc_find_result_entry import DocFindResultEntry
 from .doc_load_args import DocLoadArgs
+from .doc_load_public_args import DocLoadPublicArgs
+from .doc_load_public_from_dir_args import DocLoadPublicFromDirArgs
 from .doc_load_result import DocLoadResult
 from .doc_remove_args import DocRemoveArgs
 from .doc_update_args import DocUpdateArgs
 from .doc_update_args_name import DocUpdateArgsName
 from .doc_update_args_parent_dir_ref_id import DocUpdateArgsParentDirRefId
+from .doc_update_result import DocUpdateResult
+from .docs_find_shared_args import DocsFindSharedArgs
+from .docs_find_shared_dir_entry import DocsFindSharedDirEntry
+from .docs_find_shared_doc_entry import DocsFindSharedDocEntry
+from .docs_find_shared_result import DocsFindSharedResult
 from .docs_help_subject import DocsHelpSubject
 from .eisen import Eisen
+from .email_my_license_args import EmailMyLicenseArgs
+from .email_my_license_result import EmailMyLicenseResult
 from .email_task import EmailTask
 from .email_task_archive_args import EmailTaskArchiveArgs
 from .email_task_archive_service_result import EmailTaskArchiveServiceResult
@@ -242,8 +392,14 @@ from .email_task_update_args_generation_due_date import EmailTaskUpdateArgsGener
 from .email_task_update_args_generation_eisen import EmailTaskUpdateArgsGenerationEisen
 from .email_task_update_args_generation_name import EmailTaskUpdateArgsGenerationName
 from .email_task_update_args_generation_status import EmailTaskUpdateArgsGenerationStatus
+from .email_task_update_args_schedulability import EmailTaskUpdateArgsSchedulability
+from .email_task_update_args_scheduling_event_count import EmailTaskUpdateArgsSchedulingEventCount
+from .email_task_update_args_scheduling_event_duration_mins import EmailTaskUpdateArgsSchedulingEventDurationMins
 from .email_task_update_args_subject import EmailTaskUpdateArgsSubject
 from .email_task_update_args_to_address import EmailTaskUpdateArgsToAddress
+from .email_task_update_result import EmailTaskUpdateResult
+from .empty_home_widget_properties import EmptyHomeWidgetProperties
+from .empty_home_widget_properties_kind import EmptyHomeWidgetPropertiesKind
 from .entity_reference_block import EntityReferenceBlock
 from .entity_reference_block_kind import EntityReferenceBlockKind
 from .entity_summary import EntitySummary
@@ -252,6 +408,8 @@ from .error_detail_item import ErrorDetailItem
 from .error_response import ErrorResponse
 from .event_entry import EventEntry
 from .feature_control import FeatureControl
+from .find_collaborations_args import FindCollaborationsArgs
+from .find_collaborations_result import FindCollaborationsResult
 from .gc_do_all_args import GCDoAllArgs
 from .gc_do_args import GCDoArgs
 from .gc_load_runs_args import GCLoadRunsArgs
@@ -264,6 +422,9 @@ from .gen_load_runs_args import GenLoadRunsArgs
 from .gen_load_runs_result import GenLoadRunsResult
 from .gen_log import GenLog
 from .gen_log_entry import GenLogEntry
+from .get_access_for_entity_args import GetAccessForEntityArgs
+from .get_access_for_entity_entry import GetAccessForEntityEntry
+from .get_access_for_entity_result import GetAccessForEntityResult
 from .get_entity_mutation_history_args import GetEntityMutationHistoryArgs
 from .get_entity_mutation_history_result import GetEntityMutationHistoryResult
 from .get_mutation_entity_events_args import GetMutationEntityEventsArgs
@@ -287,6 +448,11 @@ from .goal_update_args import GoalUpdateArgs
 from .goal_update_args_aspect_ref_id import GoalUpdateArgsAspectRefId
 from .goal_update_args_name import GoalUpdateArgsName
 from .goal_update_args_parent_goal_ref_id import GoalUpdateArgsParentGoalRefId
+from .goal_update_result import GoalUpdateResult
+from .google_id_token_claims import GoogleIdTokenClaims
+from .google_o_auth_token_response import GoogleOAuthTokenResponse
+from .google_oauth_redirect_state import GoogleOauthRedirectState
+from .gps_coordinates import GpsCoordinates
 from .habit import Habit
 from .habit_archive_args import HabitArchiveArgs
 from .habit_collection import HabitCollection
@@ -296,15 +462,54 @@ from .habit_entry import HabitEntry
 from .habit_find_args import HabitFindArgs
 from .habit_find_result import HabitFindResult
 from .habit_find_result_entry import HabitFindResultEntry
+from .habit_find_streaks_args import HabitFindStreaksArgs
+from .habit_find_streaks_result import HabitFindStreaksResult
+from .habit_find_streaks_result_entry import HabitFindStreaksResultEntry
+from .habit_find_suitable_for_time_plan_args import HabitFindSuitableForTimePlanArgs
+from .habit_find_suitable_for_time_plan_result import HabitFindSuitableForTimePlanResult
+from .habit_find_suitable_for_time_plan_result_entry import HabitFindSuitableForTimePlanResultEntry
 from .habit_load_args import HabitLoadArgs
+from .habit_load_public_args import HabitLoadPublicArgs
 from .habit_load_result import HabitLoadResult
 from .habit_regen_args import HabitRegenArgs
 from .habit_remove_args import HabitRemoveArgs
 from .habit_repeats_strategy import HabitRepeatsStrategy
+from .habit_stack import HabitStack
+from .habit_stack_archive_args import HabitStackArchiveArgs
+from .habit_stack_create_args import HabitStackCreateArgs
+from .habit_stack_create_result import HabitStackCreateResult
+from .habit_stack_find_args import HabitStackFindArgs
+from .habit_stack_find_result import HabitStackFindResult
+from .habit_stack_find_result_entry import HabitStackFindResultEntry
+from .habit_stack_find_suitable_for_time_plan_args import HabitStackFindSuitableForTimePlanArgs
+from .habit_stack_find_suitable_for_time_plan_result import HabitStackFindSuitableForTimePlanResult
+from .habit_stack_find_suitable_for_time_plan_result_entry import HabitStackFindSuitableForTimePlanResultEntry
+from .habit_stack_load_args import HabitStackLoadArgs
+from .habit_stack_load_public_args import HabitStackLoadPublicArgs
+from .habit_stack_load_result import HabitStackLoadResult
+from .habit_stack_remove_args import HabitStackRemoveArgs
+from .habit_stack_update_args import HabitStackUpdateArgs
+from .habit_stack_update_args_aspect_ref_id import HabitStackUpdateArgsAspectRefId
+from .habit_stack_update_args_chapter_ref_id import HabitStackUpdateArgsChapterRefId
+from .habit_stack_update_args_goal_ref_id import HabitStackUpdateArgsGoalRefId
+from .habit_stack_update_args_habit_ref_ids import HabitStackUpdateArgsHabitRefIds
+from .habit_stack_update_args_name import HabitStackUpdateArgsName
+from .habit_stack_update_result import HabitStackUpdateResult
+from .habit_streak import HabitStreak
+from .habit_streak_inactive_period import HabitStreakInactivePeriod
+from .habit_streak_inactive_period_archive_args import HabitStreakInactivePeriodArchiveArgs
+from .habit_streak_inactive_period_create_args import HabitStreakInactivePeriodCreateArgs
+from .habit_streak_inactive_period_create_result import HabitStreakInactivePeriodCreateResult
+from .habit_streak_inactive_period_remove_args import HabitStreakInactivePeriodRemoveArgs
+from .habit_streak_inactive_period_reset_args import HabitStreakInactivePeriodResetArgs
+from .habit_streak_inactive_period_reset_result import HabitStreakInactivePeriodResetResult
+from .habit_streak_inactive_period_update_args import HabitStreakInactivePeriodUpdateArgs
+from .habit_streak_inactive_period_update_result import HabitStreakInactivePeriodUpdateResult
 from .habit_streak_mark import HabitStreakMark
 from .habit_streak_mark_statuses import HabitStreakMarkStatuses
 from .habit_summary import HabitSummary
 from .habit_suspend_args import HabitSuspendArgs
+from .habit_synced_state import HabitSyncedState
 from .habit_unsuspend_args import HabitUnsuspendArgs
 from .habit_update_args import HabitUpdateArgs
 from .habit_update_args_actionable_from_day import HabitUpdateArgsActionableFromDay
@@ -318,10 +523,15 @@ from .habit_update_args_eisen import HabitUpdateArgsEisen
 from .habit_update_args_goal_ref_id import HabitUpdateArgsGoalRefId
 from .habit_update_args_is_key import HabitUpdateArgsIsKey
 from .habit_update_args_name import HabitUpdateArgsName
-from .habit_update_args_period import HabitUpdateArgsPeriod
 from .habit_update_args_repeats_in_period_count import HabitUpdateArgsRepeatsInPeriodCount
 from .habit_update_args_repeats_strategy import HabitUpdateArgsRepeatsStrategy
+from .habit_update_args_schedulability import HabitUpdateArgsSchedulability
+from .habit_update_args_scheduling_event_count import HabitUpdateArgsSchedulingEventCount
+from .habit_update_args_scheduling_event_duration_mins import HabitUpdateArgsSchedulingEventDurationMins
 from .habit_update_args_skip_rule import HabitUpdateArgsSkipRule
+from .habit_update_args_stack_ref_id import HabitUpdateArgsStackRefId
+from .habit_update_args_suspended import HabitUpdateArgsSuspended
+from .habit_update_result import HabitUpdateResult
 from .heading_block import HeadingBlock
 from .heading_block_kind import HeadingBlockKind
 from .history_entry import HistoryEntry
@@ -341,6 +551,7 @@ from .home_tab_target import HomeTabTarget
 from .home_tab_update_args import HomeTabUpdateArgs
 from .home_tab_update_args_icon import HomeTabUpdateArgsIcon
 from .home_tab_update_args_name import HomeTabUpdateArgsName
+from .home_tab_update_result import HomeTabUpdateResult
 from .home_tab_widget_placement import HomeTabWidgetPlacement
 from .home_tab_widget_placement_section import HomeTabWidgetPlacementSection
 from .home_widget import HomeWidget
@@ -351,7 +562,16 @@ from .home_widget_load_args import HomeWidgetLoadArgs
 from .home_widget_load_result import HomeWidgetLoadResult
 from .home_widget_move_and_resize_args import HomeWidgetMoveAndResizeArgs
 from .home_widget_remove_args import HomeWidgetRemoveArgs
+from .home_widget_update_properties_args import HomeWidgetUpdatePropertiesArgs
 from .hosting import Hosting
+from .image_content_type import ImageContentType
+from .image_domain import ImageDomain
+from .image_gc_do_all_args import ImageGcDoAllArgs
+from .image_link import ImageLink
+from .image_load_args import ImageLoadArgs
+from .image_load_result import ImageLoadResult
+from .image_purpose import ImagePurpose
+from .image_source import ImageSource
 from .inbox_task import InboxTask
 from .inbox_task_archive_args import InboxTaskArchiveArgs
 from .inbox_task_collection import InboxTaskCollection
@@ -362,7 +582,6 @@ from .inbox_task_load_args import InboxTaskLoadArgs
 from .inbox_task_load_result import InboxTaskLoadResult
 from .inbox_task_remove_args import InboxTaskRemoveArgs
 from .inbox_task_status import InboxTaskStatus
-from .inbox_task_summary import InboxTaskSummary
 from .inbox_task_update_args import InboxTaskUpdateArgs
 from .inbox_task_update_args_actionable_date import InboxTaskUpdateArgsActionableDate
 from .inbox_task_update_args_difficulty import InboxTaskUpdateArgsDifficulty
@@ -373,9 +592,35 @@ from .inbox_task_update_args_name import InboxTaskUpdateArgsName
 from .inbox_task_update_args_status import InboxTaskUpdateArgsStatus
 from .inbox_task_update_result import InboxTaskUpdateResult
 from .inbox_tasks_summary import InboxTasksSummary
+from .indexed_location import IndexedLocation
 from .init_args import InitArgs
+from .init_create_first_user_args import InitCreateFirstUserArgs
+from .init_create_first_user_result import InitCreateFirstUserResult
+from .init_create_user_invite_args import InitCreateUserInviteArgs
+from .init_create_user_invite_result import InitCreateUserInviteResult
+from .init_create_user_local_args import InitCreateUserLocalArgs
+from .init_create_user_local_result import InitCreateUserLocalResult
+from .init_create_user_or_login_apple_args import InitCreateUserOrLoginAppleArgs
+from .init_create_user_or_login_apple_native_args import InitCreateUserOrLoginAppleNativeArgs
+from .init_create_user_or_login_apple_result import InitCreateUserOrLoginAppleResult
+from .init_create_user_or_login_google_args import InitCreateUserOrLoginGoogleArgs
+from .init_create_user_or_login_google_native_args import InitCreateUserOrLoginGoogleNativeArgs
+from .init_create_user_or_login_google_result import InitCreateUserOrLoginGoogleResult
+from .init_create_workspace_args import InitCreateWorkspaceArgs
+from .init_create_workspace_result import InitCreateWorkspaceResult
+from .init_load_user_invite_args import InitLoadUserInviteArgs
+from .init_load_user_invite_result import InitLoadUserInviteResult
 from .init_result import InitResult
+from .invite import Invite
+from .invite_status import InviteStatus
+from .invite_users_to_entity_args import InviteUsersToEntityArgs
+from .invite_users_to_entity_result import InviteUsersToEntityResult
 from .invocation_history_entry import InvocationHistoryEntry
+from .invoice_load_args import InvoiceLoadArgs
+from .invoice_load_result import InvoiceLoadResult
+from .invoice_summary import InvoiceSummary
+from .issue_manual_license_args import IssueManualLicenseArgs
+from .issue_manual_license_result import IssueManualLicenseResult
 from .journal import Journal
 from .journal_archive_args import JournalArchiveArgs
 from .journal_change_time_config_args import JournalChangeTimeConfigArgs
@@ -383,6 +628,7 @@ from .journal_change_time_config_args_period import JournalChangeTimeConfigArgsP
 from .journal_change_time_config_args_right_now import JournalChangeTimeConfigArgsRightNow
 from .journal_collection import JournalCollection
 from .journal_collection_generation_in_advance_days import JournalCollectionGenerationInAdvanceDays
+from .journal_collection_order_of_questions import JournalCollectionOrderOfQuestions
 from .journal_create_args import JournalCreateArgs
 from .journal_create_result import JournalCreateResult
 from .journal_find_args import JournalFindArgs
@@ -392,10 +638,25 @@ from .journal_generation_approach import JournalGenerationApproach
 from .journal_load_args import JournalLoadArgs
 from .journal_load_for_date_and_period_args import JournalLoadForDateAndPeriodArgs
 from .journal_load_for_date_and_period_result import JournalLoadForDateAndPeriodResult
+from .journal_load_public_args import JournalLoadPublicArgs
 from .journal_load_result import JournalLoadResult
 from .journal_load_settings_args import JournalLoadSettingsArgs
 from .journal_load_settings_result import JournalLoadSettingsResult
 from .journal_load_settings_result_generation_in_advance_days import JournalLoadSettingsResultGenerationInAdvanceDays
+from .journal_question import JournalQuestion
+from .journal_question_archive_args import JournalQuestionArchiveArgs
+from .journal_question_create_args import JournalQuestionCreateArgs
+from .journal_question_create_result import JournalQuestionCreateResult
+from .journal_question_find_args import JournalQuestionFindArgs
+from .journal_question_find_result import JournalQuestionFindResult
+from .journal_question_find_result_order_of_questions import JournalQuestionFindResultOrderOfQuestions
+from .journal_question_load_args import JournalQuestionLoadArgs
+from .journal_question_load_result import JournalQuestionLoadResult
+from .journal_question_remove_args import JournalQuestionRemoveArgs
+from .journal_question_reorder_args import JournalQuestionReorderArgs
+from .journal_question_update_args import JournalQuestionUpdateArgs
+from .journal_question_update_args_name import JournalQuestionUpdateArgsName
+from .journal_question_update_result import JournalQuestionUpdateResult
 from .journal_refresh_stats_args import JournalRefreshStatsArgs
 from .journal_regen_args import JournalRegenArgs
 from .journal_remove_args import JournalRemoveArgs
@@ -408,14 +669,52 @@ from .journal_update_settings_args_generation_in_advance_days import JournalUpda
 from .journal_update_settings_args_generation_in_advance_days_value import (
     JournalUpdateSettingsArgsGenerationInAdvanceDaysValue,
 )
+from .journal_update_settings_args_include_aspects_in_note import JournalUpdateSettingsArgsIncludeAspectsInNote
+from .journal_update_settings_args_include_goals_in_note import JournalUpdateSettingsArgsIncludeGoalsInNote
 from .journal_update_settings_args_periods import JournalUpdateSettingsArgsPeriods
+from .journal_update_settings_args_schedulability import JournalUpdateSettingsArgsSchedulability
+from .journal_update_settings_args_scheduling_event_count import JournalUpdateSettingsArgsSchedulingEventCount
+from .journal_update_settings_args_scheduling_event_duration_mins import (
+    JournalUpdateSettingsArgsSchedulingEventDurationMins,
+)
 from .journal_update_settings_args_writing_task_difficulty import JournalUpdateSettingsArgsWritingTaskDifficulty
 from .journal_update_settings_args_writing_task_eisen import JournalUpdateSettingsArgsWritingTaskEisen
 from .jupiter_archival_reason import JupiterArchivalReason
-from .jupiter_web_api_crm_backend import JupiterWebApiCrmBackend
+from .jupiter_archive_crown_entity_args import JupiterArchiveCrownEntityArgs
+from .jupiter_archive_leaf_support_entity_args import JupiterArchiveLeafSupportEntityArgs
+from .jupiter_auth_provider import JupiterAuthProvider
+from .jupiter_commerce_backend import JupiterCommerceBackend
+from .jupiter_create_crown_entity_args import JupiterCreateCrownEntityArgs
+from .jupiter_create_leaf_support_entity_args import JupiterCreateLeafSupportEntityArgs
+from .jupiter_crm_backend import JupiterCrmBackend
+from .jupiter_email_verification_strategy import JupiterEmailVerificationStrategy
+from .jupiter_find_crown_entity_args import JupiterFindCrownEntityArgs
+from .jupiter_load_crown_entity_args import JupiterLoadCrownEntityArgs
+from .jupiter_load_leaf_support_entity_args import JupiterLoadLeafSupportEntityArgs
+from .jupiter_location_resolver import JupiterLocationResolver
+from .jupiter_notifications_backend import JupiterNotificationsBackend
+from .jupiter_remove_crown_entity_args import JupiterRemoveCrownEntityArgs
+from .jupiter_remove_leaf_support_entity_args import JupiterRemoveLeafSupportEntityArgs
+from .jupiter_telemetry import JupiterTelemetry
+from .jupiter_update_crown_entity_args import JupiterUpdateCrownEntityArgs
+from .jupiter_update_leaf_support_entity_args import JupiterUpdateLeafSupportEntityArgs
+from .jupiter_upsert_leaf_support_entity_args import JupiterUpsertLeafSupportEntityArgs
+from .jupiter_web_api_email_sender import JupiterWebApiEmailSender
+from .jupiter_web_api_image_store import JupiterWebApiImageStore
 from .jupiter_web_api_search_backend import JupiterWebApiSearchBackend
 from .jupiter_web_api_storage_engine import JupiterWebApiStorageEngine
-from .jupiter_web_api_telemetry import JupiterWebApiTelemetry
+from .key_big_plans_progress_home_widget_properties import KeyBigPlansProgressHomeWidgetProperties
+from .key_big_plans_progress_home_widget_properties_kind import KeyBigPlansProgressHomeWidgetPropertiesKind
+from .key_habits_streaks_home_widget_properties import KeyHabitsStreaksHomeWidgetProperties
+from .key_habits_streaks_home_widget_properties_kind import KeyHabitsStreaksHomeWidgetPropertiesKind
+from .keyboard_action import KeyboardAction
+from .license_channel import LicenseChannel
+from .license_domain import LicenseDomain
+from .license_file import LicenseFile
+from .license_holder_kind import LicenseHolderKind
+from .license_source import LicenseSource
+from .license_status import LicenseStatus
+from .license_summary import LicenseSummary
 from .life_plan import LifePlan
 from .life_plan_eval_approach import LifePlanEvalApproach
 from .life_plan_eval_task_generation_in_advance_days import LifePlanEvalTaskGenerationInAdvanceDays
@@ -439,19 +738,69 @@ from .life_plan_update_eval_settings_args_eval_task_generation_in_advance_days i
 from .life_plan_update_eval_settings_args_eval_task_generation_in_advance_days_value import (
     LifePlanUpdateEvalSettingsArgsEvalTaskGenerationInAdvanceDaysValue,
 )
+from .life_plan_update_eval_settings_args_schedulability import LifePlanUpdateEvalSettingsArgsSchedulability
+from .life_plan_update_eval_settings_args_scheduling_event_count import (
+    LifePlanUpdateEvalSettingsArgsSchedulingEventCount,
+)
+from .life_plan_update_eval_settings_args_scheduling_event_duration_mins import (
+    LifePlanUpdateEvalSettingsArgsSchedulingEventDurationMins,
+)
+from .life_plan_update_result import LifePlanUpdateResult
+from .link_apple_args import LinkAppleArgs
+from .link_apple_native_args import LinkAppleNativeArgs
 from .link_block import LinkBlock
 from .link_block_kind import LinkBlockKind
+from .link_google_args import LinkGoogleArgs
+from .link_google_native_args import LinkGoogleNativeArgs
 from .list_item import ListItem
+from .load_access_grant_args import LoadAccessGrantArgs
+from .load_access_grant_result import LoadAccessGrantResult
+from .load_billing_args import LoadBillingArgs
+from .load_billing_result import LoadBillingResult
 from .load_progress_reporter_token_args import LoadProgressReporterTokenArgs
 from .load_progress_reporter_token_result import LoadProgressReporterTokenResult
+from .load_self_hosted_checkout_result_args import LoadSelfHostedCheckoutResultArgs
+from .load_self_hosted_checkout_result_result import LoadSelfHostedCheckoutResultResult
+from .load_self_hosted_portal_args import LoadSelfHostedPortalArgs
+from .load_self_hosted_portal_result import LoadSelfHostedPortalResult
+from .load_sent_emails_args import LoadSentEmailsArgs
+from .load_sent_emails_result import LoadSentEmailsResult
 from .load_top_level_info_args import LoadTopLevelInfoArgs
 from .load_top_level_info_result import LoadTopLevelInfoResult
 from .load_top_level_info_result_default_user_feature_flags import LoadTopLevelInfoResultDefaultUserFeatureFlags
 from .load_top_level_info_result_default_workspace_feature_flags import (
     LoadTopLevelInfoResultDefaultWorkspaceFeatureFlags,
 )
-from .login_args import LoginArgs
-from .login_result import LoginResult
+from .location import Location
+from .location_archive_args import LocationArchiveArgs
+from .location_create_args import LocationCreateArgs
+from .location_create_outcome import LocationCreateOutcome
+from .location_create_result import LocationCreateResult
+from .location_domain import LocationDomain
+from .location_find_args import LocationFindArgs
+from .location_find_result import LocationFindResult
+from .location_link import LocationLink
+from .location_link_upsert_args import LocationLinkUpsertArgs
+from .location_link_upsert_from_candidate_args import LocationLinkUpsertFromCandidateArgs
+from .location_link_upsert_from_candidate_result import LocationLinkUpsertFromCandidateResult
+from .location_link_upsert_result import LocationLinkUpsertResult
+from .location_load_args import LocationLoadArgs
+from .location_load_result import LocationLoadResult
+from .location_remove_args import LocationRemoveArgs
+from .location_resolver_candidate import LocationResolverCandidate
+from .location_resolver_matches_page import LocationResolverMatchesPage
+from .location_search_args import LocationSearchArgs
+from .location_search_result import LocationSearchResult
+from .location_update_args import LocationUpdateArgs
+from .location_update_args_address_line import LocationUpdateArgsAddressLine
+from .location_update_args_country import LocationUpdateArgsCountry
+from .location_update_args_gps import LocationUpdateArgsGps
+from .location_update_args_is_key import LocationUpdateArgsIsKey
+from .location_update_args_name import LocationUpdateArgsName
+from .location_update_result import LocationUpdateResult
+from .login_local_args import LoginLocalArgs
+from .login_local_result import LoginLocalResult
+from .machine_access_domain import MachineAccessDomain
 from .mcp_key_archive_args import MCPKeyArchiveArgs
 from .mcp_key_create_args import MCPKeyCreateArgs
 from .mcp_key_create_result import MCPKeyCreateResult
@@ -475,22 +824,28 @@ from .metric_entry_archive_args import MetricEntryArchiveArgs
 from .metric_entry_create_args import MetricEntryCreateArgs
 from .metric_entry_create_result import MetricEntryCreateResult
 from .metric_entry_load_args import MetricEntryLoadArgs
+from .metric_entry_load_public_args import MetricEntryLoadPublicArgs
+from .metric_entry_load_public_from_metric_args import MetricEntryLoadPublicFromMetricArgs
 from .metric_entry_load_result import MetricEntryLoadResult
 from .metric_entry_remove_args import MetricEntryRemoveArgs
 from .metric_entry_update_args import MetricEntryUpdateArgs
 from .metric_entry_update_args_collection_time import MetricEntryUpdateArgsCollectionTime
 from .metric_entry_update_args_value import MetricEntryUpdateArgsValue
+from .metric_entry_update_result import MetricEntryUpdateResult
 from .metric_find_args import MetricFindArgs
 from .metric_find_response_entry import MetricFindResponseEntry
 from .metric_find_result import MetricFindResult
 from .metric_load_args import MetricLoadArgs
 from .metric_load_metric_entry_tags import MetricLoadMetricEntryTags
+from .metric_load_public_args import MetricLoadPublicArgs
 from .metric_load_result import MetricLoadResult
+from .metric_load_result_metric_entry_contacts_type_0 import MetricLoadResultMetricEntryContactsType0
 from .metric_load_settings_args import MetricLoadSettingsArgs
 from .metric_load_settings_result import MetricLoadSettingsResult
 from .metric_regen_args import MetricRegenArgs
 from .metric_remove_args import MetricRemoveArgs
 from .metric_summary import MetricSummary
+from .metric_synced_state import MetricSyncedState
 from .metric_unit import MetricUnit
 from .metric_update_args import MetricUpdateArgs
 from .metric_update_args_collection_actionable_from_day import MetricUpdateArgsCollectionActionableFromDay
@@ -504,6 +859,10 @@ from .metric_update_args_icon import MetricUpdateArgsIcon
 from .metric_update_args_is_key import MetricUpdateArgsIsKey
 from .metric_update_args_metric_direction import MetricUpdateArgsMetricDirection
 from .metric_update_args_name import MetricUpdateArgsName
+from .metric_update_args_schedulability import MetricUpdateArgsSchedulability
+from .metric_update_args_scheduling_event_count import MetricUpdateArgsSchedulingEventCount
+from .metric_update_args_scheduling_event_duration_mins import MetricUpdateArgsSchedulingEventDurationMins
+from .metric_update_result import MetricUpdateResult
 from .milestone import Milestone
 from .milestone_archive_args import MilestoneArchiveArgs
 from .milestone_create_args import MilestoneCreateArgs
@@ -519,6 +878,7 @@ from .milestone_update_args import MilestoneUpdateArgs
 from .milestone_update_args_aspect_ref_id import MilestoneUpdateArgsAspectRefId
 from .milestone_update_args_date import MilestoneUpdateArgsDate
 from .milestone_update_args_name import MilestoneUpdateArgsName
+from .milestone_update_result import MilestoneUpdateResult
 from .motd import MOTD
 from .motd_get_for_today_args import MOTDGetForTodayArgs
 from .motd_get_for_today_result import MOTDGetForTodayResult
@@ -541,8 +901,43 @@ from .note_load_settings_result import NoteLoadSettingsResult
 from .note_remove_args import NoteRemoveArgs
 from .note_update_args import NoteUpdateArgs
 from .note_update_args_content import NoteUpdateArgsContent
+from .note_update_result import NoteUpdateResult
+from .notification_delivery import NotificationDelivery
+from .notification_delivery_status import NotificationDeliveryStatus
+from .notification_kind import NotificationKind
+from .notification_log_entry import NotificationLogEntry
+from .notification_outcome import NotificationOutcome
+from .notification_settings import NotificationSettings
+from .notification_settings_update_args import NotificationSettingsUpdateArgs
+from .notification_settings_update_args_habits_of_the_day_time import NotificationSettingsUpdateArgsHabitsOfTheDayTime
+from .notification_settings_update_args_streak_last_call_time import NotificationSettingsUpdateArgsStreakLastCallTime
+from .notification_settings_update_args_wants_habits_of_the_day import NotificationSettingsUpdateArgsWantsHabitsOfTheDay
+from .notification_settings_update_args_wants_streak_last_call import NotificationSettingsUpdateArgsWantsStreakLastCall
+from .notifications_disconnect_args import NotificationsDisconnectArgs
+from .notifications_do_all_args import NotificationsDoAllArgs
+from .notifications_load_args import NotificationsLoadArgs
+from .notifications_load_result import NotificationsLoadResult
+from .notifications_reconnect_args import NotificationsReconnectArgs
+from .notifications_send_test_args import NotificationsSendTestArgs
+from .notifications_send_test_result import NotificationsSendTestResult
+from .notifications_switch_device_args import NotificationsSwitchDeviceArgs
+from .notifications_turn_on_args import NotificationsTurnOnArgs
+from .nuke_all_args import NukeAllArgs
 from .numbered_list_block import NumberedListBlock
 from .numbered_list_block_kind import NumberedListBlockKind
+from .o_auth_grant_archive_args import OAuthGrantArchiveArgs
+from .o_auth_grant_create_args import OAuthGrantCreateArgs
+from .o_auth_grant_create_result import OAuthGrantCreateResult
+from .o_auth_grant_find_args import OAuthGrantFindArgs
+from .o_auth_grant_find_result import OAuthGrantFindResult
+from .o_auth_grant_load_args import OAuthGrantLoadArgs
+from .o_auth_grant_load_result import OAuthGrantLoadResult
+from .o_auth_grant_status import OAuthGrantStatus
+from .o_auth_grant_summary import OAuthGrantSummary
+from .o_auth_token_exchange_args import OAuthTokenExchangeArgs
+from .o_auth_token_exchange_result import OAuthTokenExchangeResult
+from .o_auth_token_refresh_args import OAuthTokenRefreshArgs
+from .o_auth_token_refresh_result import OAuthTokenRefreshResult
 from .occasion import Occasion
 from .occasion_archive_args import OccasionArchiveArgs
 from .occasion_create_args import OccasionCreateArgs
@@ -551,10 +946,15 @@ from .occasion_kind import OccasionKind
 from .occasion_load_args import OccasionLoadArgs
 from .occasion_load_result import OccasionLoadResult
 from .occasion_remove_args import OccasionRemoveArgs
+from .occasion_synced_state import OccasionSyncedState
 from .occasion_update_args import OccasionUpdateArgs
 from .occasion_update_args_date import OccasionUpdateArgsDate
 from .occasion_update_args_kind import OccasionUpdateArgsKind
 from .occasion_update_args_name import OccasionUpdateArgsName
+from .occasion_update_args_schedulability import OccasionUpdateArgsSchedulability
+from .occasion_update_args_scheduling_event_count import OccasionUpdateArgsSchedulingEventCount
+from .occasion_update_args_scheduling_event_duration_mins import OccasionUpdateArgsSchedulingEventDurationMins
+from .occasion_update_result import OccasionUpdateResult
 from .paragraph_block import ParagraphBlock
 from .paragraph_block_kind import ParagraphBlockKind
 from .partial_date_type import PartialDateType
@@ -573,6 +973,7 @@ from .person_find_args import PersonFindArgs
 from .person_find_result import PersonFindResult
 from .person_find_result_entry import PersonFindResultEntry
 from .person_load_args import PersonLoadArgs
+from .person_load_public_args import PersonLoadPublicArgs
 from .person_load_result import PersonLoadResult
 from .person_load_result_occasion_tags_by_ref_id import PersonLoadResultOccasionTagsByRefId
 from .person_load_settings_args import PersonLoadSettingsArgs
@@ -581,6 +982,7 @@ from .person_occasion_entry import PersonOccasionEntry
 from .person_regen_args import PersonRegenArgs
 from .person_remove_args import PersonRemoveArgs
 from .person_summary import PersonSummary
+from .person_synced_state import PersonSyncedState
 from .person_update_args import PersonUpdateArgs
 from .person_update_args_catch_up_actionable_from_day import PersonUpdateArgsCatchUpActionableFromDay
 from .person_update_args_catch_up_actionable_from_month import PersonUpdateArgsCatchUpActionableFromMonth
@@ -591,29 +993,64 @@ from .person_update_args_catch_up_eisen import PersonUpdateArgsCatchUpEisen
 from .person_update_args_catch_up_period import PersonUpdateArgsCatchUpPeriod
 from .person_update_args_circle_ref_ids import PersonUpdateArgsCircleRefIds
 from .person_update_args_name import PersonUpdateArgsName
+from .person_update_args_schedulability import PersonUpdateArgsSchedulability
+from .person_update_args_scheduling_event_count import PersonUpdateArgsSchedulingEventCount
+from .person_update_args_scheduling_event_duration_mins import PersonUpdateArgsSchedulingEventDurationMins
+from .person_update_result import PersonUpdateResult
+from .pkce_code_challenge_method import PkceCodeChallengeMethod
 from .planned_time_and_effort_summary import PlannedTimeAndEffortSummary
 from .planned_time_and_effort_summary_activities_by_feasability import (
     PlannedTimeAndEffortSummaryActivitiesByFeasability,
 )
 from .planned_time_and_effort_summary_hours_by_feasability import PlannedTimeAndEffortSummaryHoursByFeasability
 from .planned_time_and_effort_summary_score_by_feasability import PlannedTimeAndEffortSummaryScoreByFeasability
+from .price_lookup_key import PriceLookupKey
+from .principal_type import PrincipalType
 from .prm import PRM
+from .promote_to_admin_args import PromoteToAdminArgs
+from .publish_domain import PublishDomain
+from .publish_entity import PublishEntity
+from .publish_entity_activate_args import PublishEntityActivateArgs
+from .publish_entity_create_args import PublishEntityCreateArgs
+from .publish_entity_create_result import PublishEntityCreateResult
+from .publish_entity_find_args import PublishEntityFindArgs
+from .publish_entity_find_result import PublishEntityFindResult
+from .publish_entity_load_args import PublishEntityLoadArgs
+from .publish_entity_load_by_external_id_args import PublishEntityLoadByExternalIdArgs
+from .publish_entity_load_by_external_id_result import PublishEntityLoadByExternalIdResult
+from .publish_entity_load_result import PublishEntityLoadResult
+from .publish_entity_load_settings_args import PublishEntityLoadSettingsArgs
+from .publish_entity_load_settings_result import PublishEntityLoadSettingsResult
+from .publish_entity_status import PublishEntityStatus
+from .publish_entity_to_draft_args import PublishEntityToDraftArgs
+from .push_answer import PushAnswer
+from .push_channel import PushChannel
 from .push_generation_extra_info import PushGenerationExtraInfo
 from .push_integration_group import PushIntegrationGroup
 from .quote_block import QuoteBlock
 from .quote_block_kind import QuoteBlockKind
+from .receive_stripe_webhook_args import ReceiveStripeWebhookArgs
+from .receive_stripe_webhook_result import ReceiveStripeWebhookResult
 from .record_score_result import RecordScoreResult
+from .record_streak_result import RecordStreakResult
 from .recurring_task_gen_params import RecurringTaskGenParams
 from .recurring_task_period import RecurringTaskPeriod
 from .recurring_task_work_summary import RecurringTaskWorkSummary
+from .reject_access_to_entity_args import RejectAccessToEntityArgs
+from .reject_access_to_entity_result import RejectAccessToEntityResult
 from .remove_all_args import RemoveAllArgs
+from .remove_grant_for_entity_args import RemoveGrantForEntityArgs
+from .remove_grant_for_entity_result import RemoveGrantForEntityResult
 from .reorder_tabs_args import ReorderTabsArgs
 from .report_args import ReportArgs
 from .report_breakdown import ReportBreakdown
 from .report_period_result import ReportPeriodResult
 from .report_result import ReportResult
+from .request_access_to_entity_args import RequestAccessToEntityArgs
+from .request_access_to_entity_result import RequestAccessToEntityResult
 from .reset_password_args import ResetPasswordArgs
 from .reset_password_result import ResetPasswordResult
+from .schedulability import Schedulability
 from .schedule_domain import ScheduleDomain
 from .schedule_event_full_days import ScheduleEventFullDays
 from .schedule_event_full_days_archive_args import ScheduleEventFullDaysArchiveArgs
@@ -621,25 +1058,37 @@ from .schedule_event_full_days_change_schedule_stream_args import ScheduleEventF
 from .schedule_event_full_days_create_args import ScheduleEventFullDaysCreateArgs
 from .schedule_event_full_days_create_result import ScheduleEventFullDaysCreateResult
 from .schedule_event_full_days_load_args import ScheduleEventFullDaysLoadArgs
+from .schedule_event_full_days_load_public_args import ScheduleEventFullDaysLoadPublicArgs
+from .schedule_event_full_days_load_public_from_schedule_stream_args import (
+    ScheduleEventFullDaysLoadPublicFromScheduleStreamArgs,
+)
 from .schedule_event_full_days_load_result import ScheduleEventFullDaysLoadResult
 from .schedule_event_full_days_remove_args import ScheduleEventFullDaysRemoveArgs
 from .schedule_event_full_days_update_args import ScheduleEventFullDaysUpdateArgs
 from .schedule_event_full_days_update_args_duration_days import ScheduleEventFullDaysUpdateArgsDurationDays
 from .schedule_event_full_days_update_args_name import ScheduleEventFullDaysUpdateArgsName
 from .schedule_event_full_days_update_args_start_date import ScheduleEventFullDaysUpdateArgsStartDate
+from .schedule_event_full_days_update_result import ScheduleEventFullDaysUpdateResult
 from .schedule_event_in_day import ScheduleEventInDay
 from .schedule_event_in_day_archive_args import ScheduleEventInDayArchiveArgs
 from .schedule_event_in_day_change_schedule_stream_args import ScheduleEventInDayChangeScheduleStreamArgs
 from .schedule_event_in_day_create_args import ScheduleEventInDayCreateArgs
 from .schedule_event_in_day_create_result import ScheduleEventInDayCreateResult
 from .schedule_event_in_day_load_args import ScheduleEventInDayLoadArgs
+from .schedule_event_in_day_load_public_args import ScheduleEventInDayLoadPublicArgs
+from .schedule_event_in_day_load_public_from_schedule_stream_args import (
+    ScheduleEventInDayLoadPublicFromScheduleStreamArgs,
+)
 from .schedule_event_in_day_load_result import ScheduleEventInDayLoadResult
 from .schedule_event_in_day_remove_args import ScheduleEventInDayRemoveArgs
 from .schedule_event_in_day_update_args import ScheduleEventInDayUpdateArgs
+from .schedule_event_in_day_update_args_buffer_after_mins import ScheduleEventInDayUpdateArgsBufferAfterMins
+from .schedule_event_in_day_update_args_buffer_before_mins import ScheduleEventInDayUpdateArgsBufferBeforeMins
 from .schedule_event_in_day_update_args_duration_mins import ScheduleEventInDayUpdateArgsDurationMins
 from .schedule_event_in_day_update_args_name import ScheduleEventInDayUpdateArgsName
 from .schedule_event_in_day_update_args_start_date import ScheduleEventInDayUpdateArgsStartDate
 from .schedule_event_in_day_update_args_start_time_in_day import ScheduleEventInDayUpdateArgsStartTimeInDay
+from .schedule_event_in_day_update_result import ScheduleEventInDayUpdateResult
 from .schedule_export import ScheduleExport
 from .schedule_export_archive_args import ScheduleExportArchiveArgs
 from .schedule_export_create_args import ScheduleExportCreateArgs
@@ -656,6 +1105,7 @@ from .schedule_export_remove_args import ScheduleExportRemoveArgs
 from .schedule_export_update_args import ScheduleExportUpdateArgs
 from .schedule_export_update_args_name import ScheduleExportUpdateArgsName
 from .schedule_export_update_args_schedule_stream_ref_ids import ScheduleExportUpdateArgsScheduleStreamRefIds
+from .schedule_export_update_result import ScheduleExportUpdateResult
 from .schedule_external_sync_do_all_args import ScheduleExternalSyncDoAllArgs
 from .schedule_external_sync_do_args import ScheduleExternalSyncDoArgs
 from .schedule_external_sync_load_runs_args import ScheduleExternalSyncLoadRunsArgs
@@ -676,6 +1126,7 @@ from .schedule_stream_find_args import ScheduleStreamFindArgs
 from .schedule_stream_find_result import ScheduleStreamFindResult
 from .schedule_stream_find_result_entry import ScheduleStreamFindResultEntry
 from .schedule_stream_load_args import ScheduleStreamLoadArgs
+from .schedule_stream_load_public_args import ScheduleStreamLoadPublicArgs
 from .schedule_stream_load_result import ScheduleStreamLoadResult
 from .schedule_stream_remove_args import ScheduleStreamRemoveArgs
 from .schedule_stream_source import ScheduleStreamSource
@@ -683,22 +1134,30 @@ from .schedule_stream_summary import ScheduleStreamSummary
 from .schedule_stream_update_args import ScheduleStreamUpdateArgs
 from .schedule_stream_update_args_color import ScheduleStreamUpdateArgsColor
 from .schedule_stream_update_args_name import ScheduleStreamUpdateArgsName
+from .schedule_stream_update_result import ScheduleStreamUpdateResult
+from .scheduling_params import SchedulingParams
 from .score_log import ScoreLog
 from .score_log_entry import ScoreLogEntry
 from .score_period_best import ScorePeriodBest
 from .score_source import ScoreSource
 from .score_stats import ScoreStats
 from .search_args import SearchArgs
+from .search_domain import SearchDomain
 from .search_entity_indexing_record import SearchEntityIndexingRecord
+from .search_for_user_args import SearchForUserArgs
+from .search_for_user_result import SearchForUserResult
 from .search_index_backfill_do_all_args import SearchIndexBackfillDoAllArgs
 from .search_index_backfill_test_helper_args import SearchIndexBackfillTestHelperArgs
 from .search_match import SearchMatch
 from .search_matches_page import SearchMatchesPage
 from .search_mutation_log_drain_do_all_args import SearchMutationLogDrainDoAllArgs
-from .search_mutation_log_processing_requeue_do_all_args import SearchMutationLogProcessingRequeueDoAllArgs
 from .search_mutation_log_record import SearchMutationLogRecord
 from .search_mutation_log_status import SearchMutationLogStatus
+from .search_mutation_requeue_do_all_args import SearchMutationRequeueDoAllArgs
 from .search_result import SearchResult
+from .self_hosted_checkout_state import SelfHostedCheckoutState
+from .sent_message import SentMessage
+from .sent_message_attachment import SentMessageAttachment
 from .slack_task import SlackTask
 from .slack_task_archive_args import SlackTaskArchiveArgs
 from .slack_task_archive_service_result import SlackTaskArchiveServiceResult
@@ -720,7 +1179,11 @@ from .slack_task_update_args_generation_eisen import SlackTaskUpdateArgsGenerati
 from .slack_task_update_args_generation_name import SlackTaskUpdateArgsGenerationName
 from .slack_task_update_args_generation_status import SlackTaskUpdateArgsGenerationStatus
 from .slack_task_update_args_message import SlackTaskUpdateArgsMessage
+from .slack_task_update_args_schedulability import SlackTaskUpdateArgsSchedulability
+from .slack_task_update_args_scheduling_event_count import SlackTaskUpdateArgsSchedulingEventCount
+from .slack_task_update_args_scheduling_event_duration_mins import SlackTaskUpdateArgsSchedulingEventDurationMins
 from .slack_task_update_args_user import SlackTaskUpdateArgsUser
+from .slack_task_update_result import SlackTaskUpdateResult
 from .small_screen_home_tab_widget_placement import SmallScreenHomeTabWidgetPlacement
 from .small_screen_home_tab_widget_placement_kind import SmallScreenHomeTabWidgetPlacementKind
 from .smart_list import SmartList
@@ -739,27 +1202,47 @@ from .smart_list_item_archive_args import SmartListItemArchiveArgs
 from .smart_list_item_create_args import SmartListItemCreateArgs
 from .smart_list_item_create_result import SmartListItemCreateResult
 from .smart_list_item_load_args import SmartListItemLoadArgs
+from .smart_list_item_load_public_args import SmartListItemLoadPublicArgs
+from .smart_list_item_load_public_from_smart_list_args import SmartListItemLoadPublicFromSmartListArgs
 from .smart_list_item_load_result import SmartListItemLoadResult
 from .smart_list_item_remove_args import SmartListItemRemoveArgs
 from .smart_list_item_update_args import SmartListItemUpdateArgs
 from .smart_list_item_update_args_is_done import SmartListItemUpdateArgsIsDone
 from .smart_list_item_update_args_name import SmartListItemUpdateArgsName
 from .smart_list_item_update_args_url import SmartListItemUpdateArgsUrl
+from .smart_list_item_update_result import SmartListItemUpdateResult
 from .smart_list_load_args import SmartListLoadArgs
+from .smart_list_load_public_args import SmartListLoadPublicArgs
 from .smart_list_load_result import SmartListLoadResult
+from .smart_list_load_result_smart_list_item_contacts_type_0 import SmartListLoadResultSmartListItemContactsType0
 from .smart_list_load_result_smart_list_item_generic_tags_type_0 import SmartListLoadResultSmartListItemGenericTagsType0
 from .smart_list_remove_args import SmartListRemoveArgs
 from .smart_list_summary import SmartListSummary
 from .smart_list_update_args import SmartListUpdateArgs
 from .smart_list_update_args_icon import SmartListUpdateArgsIcon
 from .smart_list_update_args_name import SmartListUpdateArgsName
+from .smart_list_update_result import SmartListUpdateResult
+from .start_self_hosted_checkout_args import StartSelfHostedCheckoutArgs
+from .start_self_hosted_checkout_result import StartSelfHostedCheckoutResult
 from .stats_do_all_args import StatsDoAllArgs
 from .stats_do_args import StatsDoArgs
 from .stats_load_runs_args import StatsLoadRunsArgs
 from .stats_load_runs_result import StatsLoadRunsResult
 from .stats_log import StatsLog
 from .stats_log_entry import StatsLogEntry
-from .suggested_date import SuggestedDate
+from .streak_day import StreakDay
+from .streak_kind import StreakKind
+from .streak_run import StreakRun
+from .streak_stats import StreakStats
+from .stripe_event_type import StripeEventType
+from .stripe_webhook_outcome import StripeWebhookOutcome
+from .subscription_load_args import SubscriptionLoadArgs
+from .subscription_load_result import SubscriptionLoadResult
+from .subscription_status import SubscriptionStatus
+from .subscription_summary import SubscriptionSummary
+from .sync_apple_user_data_do_all_args import SyncAppleUserDataDoAllArgs
+from .sync_google_user_data_do_all_args import SyncGoogleUserDataDoAllArgs
+from .sync_subscriptions_args import SyncSubscriptionsArgs
 from .sync_target import SyncTarget
 from .table_block import TableBlock
 from .table_block_kind import TableBlockKind
@@ -778,6 +1261,7 @@ from .tag_load_result import TagLoadResult
 from .tag_remove_args import TagRemoveArgs
 from .tag_update_args import TagUpdateArgs
 from .tag_update_args_name import TagUpdateArgsName
+from .tag_update_result import TagUpdateResult
 from .time_and_effort_summary import TimeAndEffortSummary
 from .time_event_domain import TimeEventDomain
 from .time_event_full_days_block import TimeEventFullDaysBlock
@@ -787,12 +1271,17 @@ from .time_event_full_days_block_stats import TimeEventFullDaysBlockStats
 from .time_event_full_days_block_stats_per_group import TimeEventFullDaysBlockStatsPerGroup
 from .time_event_in_day_block import TimeEventInDayBlock
 from .time_event_in_day_block_archive_args import TimeEventInDayBlockArchiveArgs
+from .time_event_in_day_block_archive_result import TimeEventInDayBlockArchiveResult
 from .time_event_in_day_block_create_for_big_plan_args import TimeEventInDayBlockCreateForBigPlanArgs
 from .time_event_in_day_block_create_for_big_plan_result import TimeEventInDayBlockCreateForBigPlanResult
 from .time_event_in_day_block_create_for_chore_args import TimeEventInDayBlockCreateForChoreArgs
 from .time_event_in_day_block_create_for_chore_result import TimeEventInDayBlockCreateForChoreResult
+from .time_event_in_day_block_create_for_chore_stack_args import TimeEventInDayBlockCreateForChoreStackArgs
+from .time_event_in_day_block_create_for_chore_stack_result import TimeEventInDayBlockCreateForChoreStackResult
 from .time_event_in_day_block_create_for_habit_args import TimeEventInDayBlockCreateForHabitArgs
 from .time_event_in_day_block_create_for_habit_result import TimeEventInDayBlockCreateForHabitResult
+from .time_event_in_day_block_create_for_habit_stack_args import TimeEventInDayBlockCreateForHabitStackArgs
+from .time_event_in_day_block_create_for_habit_stack_result import TimeEventInDayBlockCreateForHabitStackResult
 from .time_event_in_day_block_create_for_time_plan_activity_args import TimeEventInDayBlockCreateForTimePlanActivityArgs
 from .time_event_in_day_block_create_for_time_plan_activity_result import (
     TimeEventInDayBlockCreateForTimePlanActivityResult,
@@ -805,12 +1294,16 @@ from .time_event_in_day_block_remove_args import TimeEventInDayBlockRemoveArgs
 from .time_event_in_day_block_stats import TimeEventInDayBlockStats
 from .time_event_in_day_block_stats_per_group import TimeEventInDayBlockStatsPerGroup
 from .time_event_in_day_block_update_args import TimeEventInDayBlockUpdateArgs
+from .time_event_in_day_block_update_args_buffer_after_mins import TimeEventInDayBlockUpdateArgsBufferAfterMins
+from .time_event_in_day_block_update_args_buffer_before_mins import TimeEventInDayBlockUpdateArgsBufferBeforeMins
 from .time_event_in_day_block_update_args_duration_mins import TimeEventInDayBlockUpdateArgsDurationMins
 from .time_event_in_day_block_update_args_start_date import TimeEventInDayBlockUpdateArgsStartDate
 from .time_event_in_day_block_update_args_start_time_in_day import TimeEventInDayBlockUpdateArgsStartTimeInDay
+from .time_event_in_day_block_update_result import TimeEventInDayBlockUpdateResult
 from .time_plan import TimePlan
 from .time_plan_activity import TimePlanActivity
 from .time_plan_activity_archive_args import TimePlanActivityArchiveArgs
+from .time_plan_activity_archive_result import TimePlanActivityArchiveResult
 from .time_plan_activity_doneness import TimePlanActivityDoneness
 from .time_plan_activity_entry import TimePlanActivityEntry
 from .time_plan_activity_feasability import TimePlanActivityFeasability
@@ -819,23 +1312,50 @@ from .time_plan_activity_find_for_target_result import TimePlanActivityFindForTa
 from .time_plan_activity_find_for_target_result_entry import TimePlanActivityFindForTargetResultEntry
 from .time_plan_activity_kind import TimePlanActivityKind
 from .time_plan_activity_load_args import TimePlanActivityLoadArgs
+from .time_plan_activity_load_for_panel_args import TimePlanActivityLoadForPanelArgs
+from .time_plan_activity_load_for_panel_result import TimePlanActivityLoadForPanelResult
 from .time_plan_activity_load_result import TimePlanActivityLoadResult
+from .time_plan_activity_load_target_args import TimePlanActivityLoadTargetArgs
+from .time_plan_activity_load_target_result import TimePlanActivityLoadTargetResult
 from .time_plan_activity_remove_args import TimePlanActivityRemoveArgs
+from .time_plan_activity_remove_result import TimePlanActivityRemoveResult
+from .time_plan_activity_target import TimePlanActivityTarget
 from .time_plan_activity_update_args import TimePlanActivityUpdateArgs
 from .time_plan_activity_update_args_feasability import TimePlanActivityUpdateArgsFeasability
 from .time_plan_activity_update_args_kind import TimePlanActivityUpdateArgsKind
+from .time_plan_activity_update_result import TimePlanActivityUpdateResult
 from .time_plan_archive_args import TimePlanArchiveArgs
 from .time_plan_aspect_link import TimePlanAspectLink
 from .time_plan_associate_big_plan_with_plan_args import TimePlanAssociateBigPlanWithPlanArgs
 from .time_plan_associate_big_plan_with_plan_result import TimePlanAssociateBigPlanWithPlanResult
+from .time_plan_associate_chore_stack_with_plan_args import TimePlanAssociateChoreStackWithPlanArgs
+from .time_plan_associate_chore_stack_with_plan_result import TimePlanAssociateChoreStackWithPlanResult
+from .time_plan_associate_chore_with_plan_args import TimePlanAssociateChoreWithPlanArgs
+from .time_plan_associate_chore_with_plan_result import TimePlanAssociateChoreWithPlanResult
+from .time_plan_associate_habit_stack_with_plan_args import TimePlanAssociateHabitStackWithPlanArgs
+from .time_plan_associate_habit_stack_with_plan_result import TimePlanAssociateHabitStackWithPlanResult
+from .time_plan_associate_habit_with_plan_args import TimePlanAssociateHabitWithPlanArgs
+from .time_plan_associate_habit_with_plan_result import TimePlanAssociateHabitWithPlanResult
 from .time_plan_associate_inbox_task_with_plan_args import TimePlanAssociateInboxTaskWithPlanArgs
 from .time_plan_associate_inbox_task_with_plan_result import TimePlanAssociateInboxTaskWithPlanResult
+from .time_plan_associate_todo_task_with_plan_args import TimePlanAssociateTodoTaskWithPlanArgs
+from .time_plan_associate_todo_task_with_plan_result import TimePlanAssociateTodoTaskWithPlanResult
 from .time_plan_associate_with_activities_args import TimePlanAssociateWithActivitiesArgs
 from .time_plan_associate_with_activities_result import TimePlanAssociateWithActivitiesResult
 from .time_plan_associate_with_big_plans_args import TimePlanAssociateWithBigPlansArgs
 from .time_plan_associate_with_big_plans_result import TimePlanAssociateWithBigPlansResult
+from .time_plan_associate_with_chore_stacks_args import TimePlanAssociateWithChoreStacksArgs
+from .time_plan_associate_with_chore_stacks_result import TimePlanAssociateWithChoreStacksResult
+from .time_plan_associate_with_chores_args import TimePlanAssociateWithChoresArgs
+from .time_plan_associate_with_chores_result import TimePlanAssociateWithChoresResult
+from .time_plan_associate_with_habit_stacks_args import TimePlanAssociateWithHabitStacksArgs
+from .time_plan_associate_with_habit_stacks_result import TimePlanAssociateWithHabitStacksResult
+from .time_plan_associate_with_habits_args import TimePlanAssociateWithHabitsArgs
+from .time_plan_associate_with_habits_result import TimePlanAssociateWithHabitsResult
 from .time_plan_associate_with_inbox_tasks_args import TimePlanAssociateWithInboxTasksArgs
 from .time_plan_associate_with_inbox_tasks_result import TimePlanAssociateWithInboxTasksResult
+from .time_plan_associate_with_todo_tasks_args import TimePlanAssociateWithTodoTasksArgs
+from .time_plan_associate_with_todo_tasks_result import TimePlanAssociateWithTodoTasksResult
 from .time_plan_change_time_config_args import TimePlanChangeTimeConfigArgs
 from .time_plan_change_time_config_args_aspect_ref_ids import TimePlanChangeTimeConfigArgsAspectRefIds
 from .time_plan_change_time_config_args_chapter_ref_ids import TimePlanChangeTimeConfigArgsChapterRefIds
@@ -847,6 +1367,7 @@ from .time_plan_create_args import TimePlanCreateArgs
 from .time_plan_create_result import TimePlanCreateResult
 from .time_plan_domain import TimePlanDomain
 from .time_plan_domain_generation_in_advance_days import TimePlanDomainGenerationInAdvanceDays
+from .time_plan_domain_order_of_questions import TimePlanDomainOrderOfQuestions
 from .time_plan_find_args import TimePlanFindArgs
 from .time_plan_find_result import TimePlanFindResult
 from .time_plan_find_result_entry import TimePlanFindResultEntry
@@ -856,11 +1377,26 @@ from .time_plan_goal_link import TimePlanGoalLink
 from .time_plan_load_args import TimePlanLoadArgs
 from .time_plan_load_for_date_and_period_args import TimePlanLoadForDateAndPeriodArgs
 from .time_plan_load_for_date_and_period_result import TimePlanLoadForDateAndPeriodResult
+from .time_plan_load_public_args import TimePlanLoadPublicArgs
 from .time_plan_load_result import TimePlanLoadResult
 from .time_plan_load_result_activity_doneness_type_0 import TimePlanLoadResultActivityDonenessType0
 from .time_plan_load_settings_args import TimePlanLoadSettingsArgs
 from .time_plan_load_settings_result import TimePlanLoadSettingsResult
 from .time_plan_load_settings_result_generation_in_advance_days import TimePlanLoadSettingsResultGenerationInAdvanceDays
+from .time_plan_question import TimePlanQuestion
+from .time_plan_question_archive_args import TimePlanQuestionArchiveArgs
+from .time_plan_question_create_args import TimePlanQuestionCreateArgs
+from .time_plan_question_create_result import TimePlanQuestionCreateResult
+from .time_plan_question_find_args import TimePlanQuestionFindArgs
+from .time_plan_question_find_result import TimePlanQuestionFindResult
+from .time_plan_question_find_result_order_of_questions import TimePlanQuestionFindResultOrderOfQuestions
+from .time_plan_question_load_args import TimePlanQuestionLoadArgs
+from .time_plan_question_load_result import TimePlanQuestionLoadResult
+from .time_plan_question_remove_args import TimePlanQuestionRemoveArgs
+from .time_plan_question_reorder_args import TimePlanQuestionReorderArgs
+from .time_plan_question_update_args import TimePlanQuestionUpdateArgs
+from .time_plan_question_update_args_name import TimePlanQuestionUpdateArgsName
+from .time_plan_question_update_result import TimePlanQuestionUpdateResult
 from .time_plan_regen_args import TimePlanRegenArgs
 from .time_plan_remove_args import TimePlanRemoveArgs
 from .time_plan_source import TimePlanSource
@@ -870,9 +1406,16 @@ from .time_plan_update_settings_args_generation_in_advance_days import TimePlanU
 from .time_plan_update_settings_args_generation_in_advance_days_value import (
     TimePlanUpdateSettingsArgsGenerationInAdvanceDaysValue,
 )
+from .time_plan_update_settings_args_include_aspects_in_note import TimePlanUpdateSettingsArgsIncludeAspectsInNote
+from .time_plan_update_settings_args_include_goals_in_note import TimePlanUpdateSettingsArgsIncludeGoalsInNote
 from .time_plan_update_settings_args_periods import TimePlanUpdateSettingsArgsPeriods
 from .time_plan_update_settings_args_planning_task_difficulty import TimePlanUpdateSettingsArgsPlanningTaskDifficulty
 from .time_plan_update_settings_args_planning_task_eisen import TimePlanUpdateSettingsArgsPlanningTaskEisen
+from .time_plan_update_settings_args_schedulability import TimePlanUpdateSettingsArgsSchedulability
+from .time_plan_update_settings_args_scheduling_event_count import TimePlanUpdateSettingsArgsSchedulingEventCount
+from .time_plan_update_settings_args_scheduling_event_duration_mins import (
+    TimePlanUpdateSettingsArgsSchedulingEventDurationMins,
+)
 from .todo_domain import TodoDomain
 from .todo_task import TodoTask
 from .todo_task_archive_args import TodoTaskArchiveArgs
@@ -883,6 +1426,7 @@ from .todo_task_find_args import TodoTaskFindArgs
 from .todo_task_find_result import TodoTaskFindResult
 from .todo_task_find_result_entry import TodoTaskFindResultEntry
 from .todo_task_load_args import TodoTaskLoadArgs
+from .todo_task_load_public_args import TodoTaskLoadPublicArgs
 from .todo_task_load_result import TodoTaskLoadResult
 from .todo_task_remove_args import TodoTaskRemoveArgs
 from .todo_task_summary import TodoTaskSummary
@@ -896,35 +1440,71 @@ from .todo_task_update_args_eisen import TodoTaskUpdateArgsEisen
 from .todo_task_update_args_goal_ref_id import TodoTaskUpdateArgsGoalRefId
 from .todo_task_update_args_is_key import TodoTaskUpdateArgsIsKey
 from .todo_task_update_args_name import TodoTaskUpdateArgsName
+from .todo_task_update_args_schedulability import TodoTaskUpdateArgsSchedulability
+from .todo_task_update_args_scheduling_event_count import TodoTaskUpdateArgsSchedulingEventCount
+from .todo_task_update_args_scheduling_event_duration_mins import TodoTaskUpdateArgsSchedulingEventDurationMins
 from .todo_task_update_args_status import TodoTaskUpdateArgsStatus
 from .todo_task_update_result import TodoTaskUpdateResult
+from .travel_wish import TravelWish
+from .travel_wish_archive_args import TravelWishArchiveArgs
+from .travel_wish_create_args import TravelWishCreateArgs
+from .travel_wish_create_result import TravelWishCreateResult
+from .travel_wish_find_args import TravelWishFindArgs
+from .travel_wish_find_result import TravelWishFindResult
+from .travel_wish_find_result_entry import TravelWishFindResultEntry
+from .travel_wish_load_args import TravelWishLoadArgs
+from .travel_wish_load_result import TravelWishLoadResult
+from .travel_wish_remove_args import TravelWishRemoveArgs
+from .travel_wish_update_args import TravelWishUpdateArgs
+from .travel_wish_update_args_name import TravelWishUpdateArgsName
+from .travel_wish_update_result import TravelWishUpdateResult
+from .unlink_auth_method_args import UnlinkAuthMethodArgs
+from .update_grant_for_entity_args import UpdateGrantForEntityArgs
+from .update_grant_for_entity_result import UpdateGrantForEntityResult
+from .upload_license_args import UploadLicenseArgs
+from .upload_license_result import UploadLicenseResult
 from .user import User
+from .user_auth_method import UserAuthMethod
+from .user_avatar_clear_args import UserAvatarClearArgs
+from .user_avatar_clear_result import UserAvatarClearResult
+from .user_avatar_upload_args import UserAvatarUploadArgs
+from .user_avatar_upload_result import UserAvatarUploadResult
 from .user_category import UserCategory
 from .user_change_feature_flags_args import UserChangeFeatureFlagsArgs
 from .user_feature import UserFeature
 from .user_feature_flags import UserFeatureFlags
 from .user_feature_flags_controls import UserFeatureFlagsControls
 from .user_feature_flags_controls_controls import UserFeatureFlagsControlsControls
+from .user_light import UserLight
 from .user_load_args import UserLoadArgs
 from .user_load_result import UserLoadResult
+from .user_role import UserRole
 from .user_score import UserScore
 from .user_score_at_date import UserScoreAtDate
 from .user_score_history import UserScoreHistory
 from .user_score_overview import UserScoreOverview
+from .user_streak import UserStreak
+from .user_streak_at_date import UserStreakAtDate
+from .user_streak_history import UserStreakHistory
+from .user_streak_overview import UserStreakOverview
 from .user_update_args import UserUpdateArgs
 from .user_update_args_name import UserUpdateArgsName
 from .user_update_args_timezone import UserUpdateArgsTimezone
+from .user_update_result import UserUpdateResult
 from .user_workspace_link import UserWorkspaceLink
 from .vacation import Vacation
 from .vacation_archive_args import VacationArchiveArgs
 from .vacation_collection import VacationCollection
 from .vacation_create_args import VacationCreateArgs
+from .vacation_create_from_travel_wish_args import VacationCreateFromTravelWishArgs
+from .vacation_create_from_travel_wish_result import VacationCreateFromTravelWishResult
 from .vacation_create_result import VacationCreateResult
 from .vacation_entry import VacationEntry
 from .vacation_find_args import VacationFindArgs
 from .vacation_find_result import VacationFindResult
 from .vacation_find_result_entry import VacationFindResultEntry
 from .vacation_load_args import VacationLoadArgs
+from .vacation_load_public_args import VacationLoadPublicArgs
 from .vacation_load_result import VacationLoadResult
 from .vacation_remove_args import VacationRemoveArgs
 from .vacation_summary import VacationSummary
@@ -932,6 +1512,9 @@ from .vacation_update_args import VacationUpdateArgs
 from .vacation_update_args_end_date import VacationUpdateArgsEndDate
 from .vacation_update_args_name import VacationUpdateArgsName
 from .vacation_update_args_start_date import VacationUpdateArgsStartDate
+from .vacation_update_result import VacationUpdateResult
+from .verify_email_verification_attempt_args import VerifyEmailVerificationAttemptArgs
+from .verify_email_verification_attempt_result import VerifyEmailVerificationAttemptResult
 from .vision import Vision
 from .vision_archive_args import VisionArchiveArgs
 from .vision_create_draft_args import VisionCreateDraftArgs
@@ -947,10 +1530,17 @@ from .vision_mark_draft_as_active_args import VisionMarkDraftAsActiveArgs
 from .vision_remove_args import VisionRemoveArgs
 from .vision_status import VisionStatus
 from .web_ui_settings import WebUiSettings
+from .web_ui_settings_key_bindings import WebUiSettingsKeyBindings
 from .web_ui_settings_load_args import WebUiSettingsLoadArgs
 from .web_ui_settings_load_result import WebUiSettingsLoadResult
+from .web_ui_settings_reset_key_bindings_args import WebUiSettingsResetKeyBindingsArgs
+from .web_ui_settings_reset_key_bindings_result import WebUiSettingsResetKeyBindingsResult
 from .web_ui_settings_update_args import WebUiSettingsUpdateArgs
-from .web_ui_settings_update_args_use_night_mode import WebUiSettingsUpdateArgsUseNightMode
+from .web_ui_settings_update_args_color_scheme import WebUiSettingsUpdateArgsColorScheme
+from .web_ui_settings_update_args_key_bindings import WebUiSettingsUpdateArgsKeyBindings
+from .web_ui_settings_update_args_key_bindings_value import WebUiSettingsUpdateArgsKeyBindingsValue
+from .web_ui_settings_update_args_use_expanded_rail import WebUiSettingsUpdateArgsUseExpandedRail
+from .web_ui_settings_update_result import WebUiSettingsUpdateResult
 from .widget_dimension import WidgetDimension
 from .widget_geometry import WidgetGeometry
 from .widget_type import WidgetType
@@ -967,6 +1557,11 @@ from .working_mem_load_settings_args import WorkingMemLoadSettingsArgs
 from .working_mem_load_settings_result import WorkingMemLoadSettingsResult
 from .working_mem_update_settings_args import WorkingMemUpdateSettingsArgs
 from .working_mem_update_settings_args_generation_period import WorkingMemUpdateSettingsArgsGenerationPeriod
+from .working_mem_update_settings_args_schedulability import WorkingMemUpdateSettingsArgsSchedulability
+from .working_mem_update_settings_args_scheduling_event_count import WorkingMemUpdateSettingsArgsSchedulingEventCount
+from .working_mem_update_settings_args_scheduling_event_duration_mins import (
+    WorkingMemUpdateSettingsArgsSchedulingEventDurationMins,
+)
 from .workspace import Workspace
 from .workspace_change_feature_flags_args import WorkspaceChangeFeatureFlagsArgs
 from .workspace_feature import WorkspaceFeature
@@ -978,8 +1573,25 @@ from .workspace_load_result import WorkspaceLoadResult
 from .workspace_set_feature_args import WorkspaceSetFeatureArgs
 from .workspace_update_args import WorkspaceUpdateArgs
 from .workspace_update_args_name import WorkspaceUpdateArgsName
+from .workspace_update_result import WorkspaceUpdateResult
 
 __all__ = (
+    "AcceptAccessToEntityArgs",
+    "AcceptAccessToEntityResult",
+    "Access",
+    "AccessDomain",
+    "AccessGrant",
+    "AccessInvite",
+    "AccessInviteLoadArgs",
+    "AccessInviteLoadResult",
+    "AccessLevel",
+    "AccessRequest",
+    "AccessRequestLoadArgs",
+    "AccessRequestLoadResult",
+    "AccessRequestStatus",
+    "AccessState",
+    "AccessStatus",
+    "AccessStatusReason",
     "AchievedTimeAndEffortSummary",
     "AchievedTimeAndEffortSummaryActivitiesByFeasabilityByDoneness",
     "AchievedTimeAndEffortSummaryActivitiesByFeasabilityByDonenessAdditionalProperty",
@@ -988,6 +1600,31 @@ __all__ = (
     "AchievedTimeAndEffortSummaryScoreByFeasabilityByDonenessAdditionalProperty",
     "AchievedTimeAndEffortSummaryTotalActivitiesByDoneness",
     "AchievedTimeAndEffortSummaryTotalScoreByDoneness",
+    "AcknowledgeAccessInviteArgs",
+    "AcknowledgeAccessInviteResult",
+    "AddLocalAuthArgs",
+    "AddLocalAuthResult",
+    "AdminCreateInviteArgs",
+    "AdminCreateInviteResult",
+    "AdminDomain",
+    "AdminFindInvitesArgs",
+    "AdminFindInvitesResult",
+    "AdminFindUsersArgs",
+    "AdminFindUsersResult",
+    "AdminInviteSummary",
+    "AdminLoadInviteArgs",
+    "AdminLoadInviteResult",
+    "AdminLoadLicenseArgs",
+    "AdminLoadLicenseInfoArgs",
+    "AdminLoadLicenseInfoResult",
+    "AdminLoadLicenseResult",
+    "AdminLoadUserArgs",
+    "AdminLoadUserResult",
+    "AdminRemoveUserArgs",
+    "AdminRevokeInviteArgs",
+    "AdminUserDetails",
+    "AdminUserDetailsFeatureFlags",
+    "AdminUserSummary",
     "APIKeyArchiveArgs",
     "APIKeyCreateArgs",
     "APIKeyCreateResult",
@@ -1000,10 +1637,12 @@ __all__ = (
     "APIKeySummary",
     "APIKeyUpdateArgs",
     "APIKeyUpdateArgsName",
-    "AppComponent",
     "AppCore",
     "AppDistribution",
     "AppDistributionState",
+    "AppleIdTokenClaims",
+    "AppleOauthRedirectState",
+    "AppleOAuthTokenResponse",
     "AppPlatform",
     "AppShell",
     "Aspect",
@@ -1021,6 +1660,15 @@ __all__ = (
     "AspectUpdateArgs",
     "AspectUpdateArgsName",
     "AspectUpdateArgsParentAspectRefId",
+    "AspectUpdateResult",
+    "AuthAppleCheckRedirectStateArgs",
+    "AuthAppleCheckRedirectStateResult",
+    "AuthAppleGetAuthorisationUrlArgs",
+    "AuthAppleGetAuthorisationUrlResult",
+    "AuthGoogleCheckRedirectStateArgs",
+    "AuthGoogleCheckRedirectStateResult",
+    "AuthGoogleGetAuthorisationUrlArgs",
+    "AuthGoogleGetAuthorisationUrlResult",
     "BigPlan",
     "BigPlanArchiveArgs",
     "BigPlanArchiveServiceResult",
@@ -1034,17 +1682,20 @@ __all__ = (
     "BigPlanFindResult",
     "BigPlanFindResultEntry",
     "BigPlanLoadArgs",
+    "BigPlanLoadPublicArgs",
     "BigPlanLoadResult",
     "BigPlanMilestone",
     "BigPlanMilestoneArchiveArgs",
     "BigPlanMilestoneCreateArgs",
     "BigPlanMilestoneCreateResult",
+    "BigPlanMilestoneEntry",
     "BigPlanMilestoneLoadArgs",
     "BigPlanMilestoneLoadResult",
     "BigPlanMilestoneRemoveArgs",
     "BigPlanMilestoneUpdateArgs",
     "BigPlanMilestoneUpdateArgsDate",
     "BigPlanMilestoneUpdateArgsName",
+    "BigPlanMilestoneUpdateResult",
     "BigPlanRefreshStatsArgs",
     "BigPlanRemoveArgs",
     "BigPlanStats",
@@ -1054,17 +1705,22 @@ __all__ = (
     "BigPlanUpdateArgsActionableDate",
     "BigPlanUpdateArgsAspectRefId",
     "BigPlanUpdateArgsChapterRefId",
+    "BigPlanUpdateArgsDependencyRefIds",
     "BigPlanUpdateArgsDifficulty",
     "BigPlanUpdateArgsDueDate",
     "BigPlanUpdateArgsEisen",
     "BigPlanUpdateArgsGoalRefId",
     "BigPlanUpdateArgsIsKey",
     "BigPlanUpdateArgsName",
+    "BigPlanUpdateArgsSchedulability",
+    "BigPlanUpdateArgsSchedulingEventCount",
+    "BigPlanUpdateArgsSchedulingEventDurationMins",
     "BigPlanUpdateArgsStatus",
     "BigPlanUpdateResult",
     "BigPlanWorkSummary",
     "BigScreenHomeTabWidgetPlacement",
     "BigScreenHomeTabWidgetPlacementKind",
+    "BillingInterval",
     "BulletedListBlock",
     "BulletedListBlockKind",
     "CalendarEventsEntries",
@@ -1072,6 +1728,15 @@ __all__ = (
     "CalendarEventsStatsPerSubperiod",
     "CalendarLoadForDateAndPeriodArgs",
     "CalendarLoadForDateAndPeriodResult",
+    "CalendarLoadPublicForScheduleStreamArgs",
+    "CalendarLoadSettingsArgs",
+    "CalendarLoadSettingsResult",
+    "CalendarUpdateSettingsArgs",
+    "CalendarUpdateSettingsArgsAdditionalTimezones",
+    "CancelAccessInviteArgs",
+    "CancelAccessInviteResult",
+    "CancelAccessToEntityArgs",
+    "CancelAccessToEntityResult",
     "ChangePasswordArgs",
     "Chapter",
     "ChapterArchiveArgs",
@@ -1089,9 +1754,11 @@ __all__ = (
     "ChapterUpdateArgsEndDate",
     "ChapterUpdateArgsName",
     "ChapterUpdateArgsStartDate",
+    "ChapterUpdateResult",
     "ChecklistBlock",
     "ChecklistBlockKind",
     "ChecklistItem",
+    "CheckoutDestination",
     "Chore",
     "ChoreArchiveArgs",
     "ChoreCollection",
@@ -1101,12 +1768,38 @@ __all__ = (
     "ChoreFindArgs",
     "ChoreFindResult",
     "ChoreFindResultEntry",
+    "ChoreFindSuitableForTimePlanArgs",
+    "ChoreFindSuitableForTimePlanResult",
+    "ChoreFindSuitableForTimePlanResultEntry",
     "ChoreLoadArgs",
+    "ChoreLoadPublicArgs",
     "ChoreLoadResult",
     "ChoreRegenArgs",
     "ChoreRemoveArgs",
+    "ChoreStack",
+    "ChoreStackArchiveArgs",
+    "ChoreStackCreateArgs",
+    "ChoreStackCreateResult",
+    "ChoreStackFindArgs",
+    "ChoreStackFindResult",
+    "ChoreStackFindResultEntry",
+    "ChoreStackFindSuitableForTimePlanArgs",
+    "ChoreStackFindSuitableForTimePlanResult",
+    "ChoreStackFindSuitableForTimePlanResultEntry",
+    "ChoreStackLoadArgs",
+    "ChoreStackLoadPublicArgs",
+    "ChoreStackLoadResult",
+    "ChoreStackRemoveArgs",
+    "ChoreStackUpdateArgs",
+    "ChoreStackUpdateArgsAspectRefId",
+    "ChoreStackUpdateArgsChapterRefId",
+    "ChoreStackUpdateArgsChoreRefIds",
+    "ChoreStackUpdateArgsGoalRefId",
+    "ChoreStackUpdateArgsName",
+    "ChoreStackUpdateResult",
     "ChoreSummary",
     "ChoreSuspendArgs",
+    "ChoreSyncedState",
     "ChoreUnsuspendArgs",
     "ChoreUpdateArgs",
     "ChoreUpdateArgsActionableFromDay",
@@ -1122,9 +1815,14 @@ __all__ = (
     "ChoreUpdateArgsIsKey",
     "ChoreUpdateArgsMustDo",
     "ChoreUpdateArgsName",
-    "ChoreUpdateArgsPeriod",
+    "ChoreUpdateArgsSchedulability",
+    "ChoreUpdateArgsSchedulingEventCount",
+    "ChoreUpdateArgsSchedulingEventDurationMins",
     "ChoreUpdateArgsSkipRule",
+    "ChoreUpdateArgsStackRefId",
     "ChoreUpdateArgsStartAtDate",
+    "ChoreUpdateArgsSuspended",
+    "ChoreUpdateResult",
     "Circle",
     "CircleArchiveArgs",
     "CircleCreateArgs",
@@ -1136,10 +1834,17 @@ __all__ = (
     "CircleRemoveArgs",
     "CircleUpdateArgs",
     "CircleUpdateArgsName",
+    "CircleUpdateResult",
+    "ClearAbandonedUsersArgs",
     "ClearAllArgs",
     "CloseAccountArgs",
     "CodeBlock",
     "CodeBlockKind",
+    "CollaborationEntry",
+    "CollaborationInviteEntry",
+    "CollaborationRequestEntry",
+    "ColorScheme",
+    "CommerceDomain",
     "Contact",
     "ContactArchiveArgs",
     "ContactCreateArgs",
@@ -1155,6 +1860,35 @@ __all__ = (
     "ContactRemoveArgs",
     "ContactUpdateArgs",
     "ContactUpdateArgsName",
+    "ContactUpdateResult",
+    "CreateCheckoutSessionArgs",
+    "CreateCheckoutSessionResult",
+    "CreateEmailTaskForTestArgs",
+    "CreateEmailTaskForTestResult",
+    "CreateEmailVerificationAttemptArgs",
+    "CreateInvoicePageArgs",
+    "CreateInvoicePageResult",
+    "CreatePortalSessionArgs",
+    "CreatePortalSessionResult",
+    "CreateSlackTaskForTestArgs",
+    "CreateSlackTaskForTestResult",
+    "CreateTestClockCustomerArgs",
+    "CreateTestClockCustomerResult",
+    "CrmBackfillDoAllArgs",
+    "CRMDomain",
+    "CRMEntityIndexingRecord",
+    "CrmUpsertResult",
+    "CustomerSummary",
+    "Device",
+    "DeviceFindArgs",
+    "DeviceFindResult",
+    "DeviceLoadArgs",
+    "DeviceLoadResult",
+    "DeviceNotifications",
+    "DeviceNotificationSettings",
+    "DeviceRegisterArgs",
+    "DeviceRegisterResult",
+    "DeviceRenameArgs",
     "Difficulty",
     "Dir",
     "DirArchiveArgs",
@@ -1164,6 +1898,8 @@ __all__ = (
     "DirFindResult",
     "DirFindResultEntry",
     "DirLoadArgs",
+    "DirLoadPublicArgs",
+    "DirLoadPublicFromDirArgs",
     "DirLoadResult",
     "DirLoadResultEntry",
     "DirLoadSubdirEntry",
@@ -1172,6 +1908,7 @@ __all__ = (
     "DirUpdateArgs",
     "DirUpdateArgsName",
     "DirUpdateArgsParentDirRefId",
+    "DirUpdateResult",
     "DividerBlock",
     "DividerBlockKind",
     "Doc",
@@ -1183,13 +1920,22 @@ __all__ = (
     "DocFindResult",
     "DocFindResultEntry",
     "DocLoadArgs",
+    "DocLoadPublicArgs",
+    "DocLoadPublicFromDirArgs",
     "DocLoadResult",
     "DocRemoveArgs",
+    "DocsFindSharedArgs",
+    "DocsFindSharedDirEntry",
+    "DocsFindSharedDocEntry",
+    "DocsFindSharedResult",
     "DocsHelpSubject",
     "DocUpdateArgs",
     "DocUpdateArgsName",
     "DocUpdateArgsParentDirRefId",
+    "DocUpdateResult",
     "Eisen",
+    "EmailMyLicenseArgs",
+    "EmailMyLicenseResult",
     "EmailTask",
     "EmailTaskArchiveArgs",
     "EmailTaskArchiveServiceResult",
@@ -1212,8 +1958,14 @@ __all__ = (
     "EmailTaskUpdateArgsGenerationEisen",
     "EmailTaskUpdateArgsGenerationName",
     "EmailTaskUpdateArgsGenerationStatus",
+    "EmailTaskUpdateArgsSchedulability",
+    "EmailTaskUpdateArgsSchedulingEventCount",
+    "EmailTaskUpdateArgsSchedulingEventDurationMins",
     "EmailTaskUpdateArgsSubject",
     "EmailTaskUpdateArgsToAddress",
+    "EmailTaskUpdateResult",
+    "EmptyHomeWidgetProperties",
+    "EmptyHomeWidgetPropertiesKind",
     "EntityReferenceBlock",
     "EntityReferenceBlockKind",
     "EntitySummary",
@@ -1222,6 +1974,8 @@ __all__ = (
     "ErrorResponse",
     "EventEntry",
     "FeatureControl",
+    "FindCollaborationsArgs",
+    "FindCollaborationsResult",
     "GCDoAllArgs",
     "GCDoArgs",
     "GCLoadRunsArgs",
@@ -1234,6 +1988,9 @@ __all__ = (
     "GenLoadRunsResult",
     "GenLog",
     "GenLogEntry",
+    "GetAccessForEntityArgs",
+    "GetAccessForEntityEntry",
+    "GetAccessForEntityResult",
     "GetEntityMutationHistoryArgs",
     "GetEntityMutationHistoryResult",
     "GetMutationEntityEventsArgs",
@@ -1257,6 +2014,11 @@ __all__ = (
     "GoalUpdateArgsAspectRefId",
     "GoalUpdateArgsName",
     "GoalUpdateArgsParentGoalRefId",
+    "GoalUpdateResult",
+    "GoogleIdTokenClaims",
+    "GoogleOauthRedirectState",
+    "GoogleOAuthTokenResponse",
+    "GpsCoordinates",
     "Habit",
     "HabitArchiveArgs",
     "HabitCollection",
@@ -1266,15 +2028,54 @@ __all__ = (
     "HabitFindArgs",
     "HabitFindResult",
     "HabitFindResultEntry",
+    "HabitFindStreaksArgs",
+    "HabitFindStreaksResult",
+    "HabitFindStreaksResultEntry",
+    "HabitFindSuitableForTimePlanArgs",
+    "HabitFindSuitableForTimePlanResult",
+    "HabitFindSuitableForTimePlanResultEntry",
     "HabitLoadArgs",
+    "HabitLoadPublicArgs",
     "HabitLoadResult",
     "HabitRegenArgs",
     "HabitRemoveArgs",
     "HabitRepeatsStrategy",
+    "HabitStack",
+    "HabitStackArchiveArgs",
+    "HabitStackCreateArgs",
+    "HabitStackCreateResult",
+    "HabitStackFindArgs",
+    "HabitStackFindResult",
+    "HabitStackFindResultEntry",
+    "HabitStackFindSuitableForTimePlanArgs",
+    "HabitStackFindSuitableForTimePlanResult",
+    "HabitStackFindSuitableForTimePlanResultEntry",
+    "HabitStackLoadArgs",
+    "HabitStackLoadPublicArgs",
+    "HabitStackLoadResult",
+    "HabitStackRemoveArgs",
+    "HabitStackUpdateArgs",
+    "HabitStackUpdateArgsAspectRefId",
+    "HabitStackUpdateArgsChapterRefId",
+    "HabitStackUpdateArgsGoalRefId",
+    "HabitStackUpdateArgsHabitRefIds",
+    "HabitStackUpdateArgsName",
+    "HabitStackUpdateResult",
+    "HabitStreak",
+    "HabitStreakInactivePeriod",
+    "HabitStreakInactivePeriodArchiveArgs",
+    "HabitStreakInactivePeriodCreateArgs",
+    "HabitStreakInactivePeriodCreateResult",
+    "HabitStreakInactivePeriodRemoveArgs",
+    "HabitStreakInactivePeriodResetArgs",
+    "HabitStreakInactivePeriodResetResult",
+    "HabitStreakInactivePeriodUpdateArgs",
+    "HabitStreakInactivePeriodUpdateResult",
     "HabitStreakMark",
     "HabitStreakMarkStatuses",
     "HabitSummary",
     "HabitSuspendArgs",
+    "HabitSyncedState",
     "HabitUnsuspendArgs",
     "HabitUpdateArgs",
     "HabitUpdateArgsActionableFromDay",
@@ -1288,10 +2089,15 @@ __all__ = (
     "HabitUpdateArgsGoalRefId",
     "HabitUpdateArgsIsKey",
     "HabitUpdateArgsName",
-    "HabitUpdateArgsPeriod",
     "HabitUpdateArgsRepeatsInPeriodCount",
     "HabitUpdateArgsRepeatsStrategy",
+    "HabitUpdateArgsSchedulability",
+    "HabitUpdateArgsSchedulingEventCount",
+    "HabitUpdateArgsSchedulingEventDurationMins",
     "HabitUpdateArgsSkipRule",
+    "HabitUpdateArgsStackRefId",
+    "HabitUpdateArgsSuspended",
+    "HabitUpdateResult",
     "HeadingBlock",
     "HeadingBlockKind",
     "HistoryEntry",
@@ -1311,6 +2117,7 @@ __all__ = (
     "HomeTabUpdateArgs",
     "HomeTabUpdateArgsIcon",
     "HomeTabUpdateArgsName",
+    "HomeTabUpdateResult",
     "HomeTabWidgetPlacement",
     "HomeTabWidgetPlacementSection",
     "HomeWidget",
@@ -1321,7 +2128,16 @@ __all__ = (
     "HomeWidgetLoadResult",
     "HomeWidgetMoveAndResizeArgs",
     "HomeWidgetRemoveArgs",
+    "HomeWidgetUpdatePropertiesArgs",
     "Hosting",
+    "ImageContentType",
+    "ImageDomain",
+    "ImageGcDoAllArgs",
+    "ImageLink",
+    "ImageLoadArgs",
+    "ImageLoadResult",
+    "ImagePurpose",
+    "ImageSource",
     "InboxTask",
     "InboxTaskArchiveArgs",
     "InboxTaskCollection",
@@ -1333,7 +2149,6 @@ __all__ = (
     "InboxTaskRemoveArgs",
     "InboxTasksSummary",
     "InboxTaskStatus",
-    "InboxTaskSummary",
     "InboxTaskUpdateArgs",
     "InboxTaskUpdateArgsActionableDate",
     "InboxTaskUpdateArgsDifficulty",
@@ -1343,9 +2158,35 @@ __all__ = (
     "InboxTaskUpdateArgsName",
     "InboxTaskUpdateArgsStatus",
     "InboxTaskUpdateResult",
+    "IndexedLocation",
     "InitArgs",
+    "InitCreateFirstUserArgs",
+    "InitCreateFirstUserResult",
+    "InitCreateUserInviteArgs",
+    "InitCreateUserInviteResult",
+    "InitCreateUserLocalArgs",
+    "InitCreateUserLocalResult",
+    "InitCreateUserOrLoginAppleArgs",
+    "InitCreateUserOrLoginAppleNativeArgs",
+    "InitCreateUserOrLoginAppleResult",
+    "InitCreateUserOrLoginGoogleArgs",
+    "InitCreateUserOrLoginGoogleNativeArgs",
+    "InitCreateUserOrLoginGoogleResult",
+    "InitCreateWorkspaceArgs",
+    "InitCreateWorkspaceResult",
+    "InitLoadUserInviteArgs",
+    "InitLoadUserInviteResult",
     "InitResult",
+    "Invite",
+    "InviteStatus",
+    "InviteUsersToEntityArgs",
+    "InviteUsersToEntityResult",
     "InvocationHistoryEntry",
+    "InvoiceLoadArgs",
+    "InvoiceLoadResult",
+    "InvoiceSummary",
+    "IssueManualLicenseArgs",
+    "IssueManualLicenseResult",
     "Journal",
     "JournalArchiveArgs",
     "JournalChangeTimeConfigArgs",
@@ -1353,6 +2194,7 @@ __all__ = (
     "JournalChangeTimeConfigArgsRightNow",
     "JournalCollection",
     "JournalCollectionGenerationInAdvanceDays",
+    "JournalCollectionOrderOfQuestions",
     "JournalCreateArgs",
     "JournalCreateResult",
     "JournalFindArgs",
@@ -1362,10 +2204,25 @@ __all__ = (
     "JournalLoadArgs",
     "JournalLoadForDateAndPeriodArgs",
     "JournalLoadForDateAndPeriodResult",
+    "JournalLoadPublicArgs",
     "JournalLoadResult",
     "JournalLoadSettingsArgs",
     "JournalLoadSettingsResult",
     "JournalLoadSettingsResultGenerationInAdvanceDays",
+    "JournalQuestion",
+    "JournalQuestionArchiveArgs",
+    "JournalQuestionCreateArgs",
+    "JournalQuestionCreateResult",
+    "JournalQuestionFindArgs",
+    "JournalQuestionFindResult",
+    "JournalQuestionFindResultOrderOfQuestions",
+    "JournalQuestionLoadArgs",
+    "JournalQuestionLoadResult",
+    "JournalQuestionRemoveArgs",
+    "JournalQuestionReorderArgs",
+    "JournalQuestionUpdateArgs",
+    "JournalQuestionUpdateArgsName",
+    "JournalQuestionUpdateResult",
     "JournalRefreshStatsArgs",
     "JournalRegenArgs",
     "JournalRemoveArgs",
@@ -1376,14 +2233,50 @@ __all__ = (
     "JournalUpdateSettingsArgsGenerationApproach",
     "JournalUpdateSettingsArgsGenerationInAdvanceDays",
     "JournalUpdateSettingsArgsGenerationInAdvanceDaysValue",
+    "JournalUpdateSettingsArgsIncludeAspectsInNote",
+    "JournalUpdateSettingsArgsIncludeGoalsInNote",
     "JournalUpdateSettingsArgsPeriods",
+    "JournalUpdateSettingsArgsSchedulability",
+    "JournalUpdateSettingsArgsSchedulingEventCount",
+    "JournalUpdateSettingsArgsSchedulingEventDurationMins",
     "JournalUpdateSettingsArgsWritingTaskDifficulty",
     "JournalUpdateSettingsArgsWritingTaskEisen",
     "JupiterArchivalReason",
-    "JupiterWebApiCrmBackend",
+    "JupiterArchiveCrownEntityArgs",
+    "JupiterArchiveLeafSupportEntityArgs",
+    "JupiterAuthProvider",
+    "JupiterCommerceBackend",
+    "JupiterCreateCrownEntityArgs",
+    "JupiterCreateLeafSupportEntityArgs",
+    "JupiterCrmBackend",
+    "JupiterEmailVerificationStrategy",
+    "JupiterFindCrownEntityArgs",
+    "JupiterLoadCrownEntityArgs",
+    "JupiterLoadLeafSupportEntityArgs",
+    "JupiterLocationResolver",
+    "JupiterNotificationsBackend",
+    "JupiterRemoveCrownEntityArgs",
+    "JupiterRemoveLeafSupportEntityArgs",
+    "JupiterTelemetry",
+    "JupiterUpdateCrownEntityArgs",
+    "JupiterUpdateLeafSupportEntityArgs",
+    "JupiterUpsertLeafSupportEntityArgs",
+    "JupiterWebApiEmailSender",
+    "JupiterWebApiImageStore",
     "JupiterWebApiSearchBackend",
     "JupiterWebApiStorageEngine",
-    "JupiterWebApiTelemetry",
+    "KeyBigPlansProgressHomeWidgetProperties",
+    "KeyBigPlansProgressHomeWidgetPropertiesKind",
+    "KeyboardAction",
+    "KeyHabitsStreaksHomeWidgetProperties",
+    "KeyHabitsStreaksHomeWidgetPropertiesKind",
+    "LicenseChannel",
+    "LicenseDomain",
+    "LicenseFile",
+    "LicenseHolderKind",
+    "LicenseSource",
+    "LicenseStatus",
+    "LicenseSummary",
     "LifePlan",
     "LifePlanEvalApproach",
     "LifePlanEvalTaskGenerationInAdvanceDays",
@@ -1401,17 +2294,63 @@ __all__ = (
     "LifePlanUpdateEvalSettingsArgsEvalTaskEisen",
     "LifePlanUpdateEvalSettingsArgsEvalTaskGenerationInAdvanceDays",
     "LifePlanUpdateEvalSettingsArgsEvalTaskGenerationInAdvanceDaysValue",
+    "LifePlanUpdateEvalSettingsArgsSchedulability",
+    "LifePlanUpdateEvalSettingsArgsSchedulingEventCount",
+    "LifePlanUpdateEvalSettingsArgsSchedulingEventDurationMins",
+    "LifePlanUpdateResult",
+    "LinkAppleArgs",
+    "LinkAppleNativeArgs",
     "LinkBlock",
     "LinkBlockKind",
+    "LinkGoogleArgs",
+    "LinkGoogleNativeArgs",
     "ListItem",
+    "LoadAccessGrantArgs",
+    "LoadAccessGrantResult",
+    "LoadBillingArgs",
+    "LoadBillingResult",
     "LoadProgressReporterTokenArgs",
     "LoadProgressReporterTokenResult",
+    "LoadSelfHostedCheckoutResultArgs",
+    "LoadSelfHostedCheckoutResultResult",
+    "LoadSelfHostedPortalArgs",
+    "LoadSelfHostedPortalResult",
+    "LoadSentEmailsArgs",
+    "LoadSentEmailsResult",
     "LoadTopLevelInfoArgs",
     "LoadTopLevelInfoResult",
     "LoadTopLevelInfoResultDefaultUserFeatureFlags",
     "LoadTopLevelInfoResultDefaultWorkspaceFeatureFlags",
-    "LoginArgs",
-    "LoginResult",
+    "Location",
+    "LocationArchiveArgs",
+    "LocationCreateArgs",
+    "LocationCreateOutcome",
+    "LocationCreateResult",
+    "LocationDomain",
+    "LocationFindArgs",
+    "LocationFindResult",
+    "LocationLink",
+    "LocationLinkUpsertArgs",
+    "LocationLinkUpsertFromCandidateArgs",
+    "LocationLinkUpsertFromCandidateResult",
+    "LocationLinkUpsertResult",
+    "LocationLoadArgs",
+    "LocationLoadResult",
+    "LocationRemoveArgs",
+    "LocationResolverCandidate",
+    "LocationResolverMatchesPage",
+    "LocationSearchArgs",
+    "LocationSearchResult",
+    "LocationUpdateArgs",
+    "LocationUpdateArgsAddressLine",
+    "LocationUpdateArgsCountry",
+    "LocationUpdateArgsGps",
+    "LocationUpdateArgsIsKey",
+    "LocationUpdateArgsName",
+    "LocationUpdateResult",
+    "LoginLocalArgs",
+    "LoginLocalResult",
+    "MachineAccessDomain",
     "MCPKeyArchiveArgs",
     "MCPKeyCreateArgs",
     "MCPKeyCreateResult",
@@ -1435,22 +2374,28 @@ __all__ = (
     "MetricEntryCreateArgs",
     "MetricEntryCreateResult",
     "MetricEntryLoadArgs",
+    "MetricEntryLoadPublicArgs",
+    "MetricEntryLoadPublicFromMetricArgs",
     "MetricEntryLoadResult",
     "MetricEntryRemoveArgs",
     "MetricEntryUpdateArgs",
     "MetricEntryUpdateArgsCollectionTime",
     "MetricEntryUpdateArgsValue",
+    "MetricEntryUpdateResult",
     "MetricFindArgs",
     "MetricFindResponseEntry",
     "MetricFindResult",
     "MetricLoadArgs",
     "MetricLoadMetricEntryTags",
+    "MetricLoadPublicArgs",
     "MetricLoadResult",
+    "MetricLoadResultMetricEntryContactsType0",
     "MetricLoadSettingsArgs",
     "MetricLoadSettingsResult",
     "MetricRegenArgs",
     "MetricRemoveArgs",
     "MetricSummary",
+    "MetricSyncedState",
     "MetricUnit",
     "MetricUpdateArgs",
     "MetricUpdateArgsCollectionActionableFromDay",
@@ -1464,6 +2409,10 @@ __all__ = (
     "MetricUpdateArgsIsKey",
     "MetricUpdateArgsMetricDirection",
     "MetricUpdateArgsName",
+    "MetricUpdateArgsSchedulability",
+    "MetricUpdateArgsSchedulingEventCount",
+    "MetricUpdateArgsSchedulingEventDurationMins",
+    "MetricUpdateResult",
     "Milestone",
     "MilestoneArchiveArgs",
     "MilestoneCreateArgs",
@@ -1479,6 +2428,7 @@ __all__ = (
     "MilestoneUpdateArgsAspectRefId",
     "MilestoneUpdateArgsDate",
     "MilestoneUpdateArgsName",
+    "MilestoneUpdateResult",
     "MOTD",
     "MOTDGetForTodayArgs",
     "MOTDGetForTodayResult",
@@ -1501,8 +2451,43 @@ __all__ = (
     "NoteRemoveArgs",
     "NoteUpdateArgs",
     "NoteUpdateArgsContent",
+    "NoteUpdateResult",
+    "NotificationDelivery",
+    "NotificationDeliveryStatus",
+    "NotificationKind",
+    "NotificationLogEntry",
+    "NotificationOutcome",
+    "NotificationsDisconnectArgs",
+    "NotificationsDoAllArgs",
+    "NotificationSettings",
+    "NotificationSettingsUpdateArgs",
+    "NotificationSettingsUpdateArgsHabitsOfTheDayTime",
+    "NotificationSettingsUpdateArgsStreakLastCallTime",
+    "NotificationSettingsUpdateArgsWantsHabitsOfTheDay",
+    "NotificationSettingsUpdateArgsWantsStreakLastCall",
+    "NotificationsLoadArgs",
+    "NotificationsLoadResult",
+    "NotificationsReconnectArgs",
+    "NotificationsSendTestArgs",
+    "NotificationsSendTestResult",
+    "NotificationsSwitchDeviceArgs",
+    "NotificationsTurnOnArgs",
+    "NukeAllArgs",
     "NumberedListBlock",
     "NumberedListBlockKind",
+    "OAuthGrantArchiveArgs",
+    "OAuthGrantCreateArgs",
+    "OAuthGrantCreateResult",
+    "OAuthGrantFindArgs",
+    "OAuthGrantFindResult",
+    "OAuthGrantLoadArgs",
+    "OAuthGrantLoadResult",
+    "OAuthGrantStatus",
+    "OAuthGrantSummary",
+    "OAuthTokenExchangeArgs",
+    "OAuthTokenExchangeResult",
+    "OAuthTokenRefreshArgs",
+    "OAuthTokenRefreshResult",
     "Occasion",
     "OccasionArchiveArgs",
     "OccasionCreateArgs",
@@ -1511,10 +2496,15 @@ __all__ = (
     "OccasionLoadArgs",
     "OccasionLoadResult",
     "OccasionRemoveArgs",
+    "OccasionSyncedState",
     "OccasionUpdateArgs",
     "OccasionUpdateArgsDate",
     "OccasionUpdateArgsKind",
     "OccasionUpdateArgsName",
+    "OccasionUpdateArgsSchedulability",
+    "OccasionUpdateArgsSchedulingEventCount",
+    "OccasionUpdateArgsSchedulingEventDurationMins",
+    "OccasionUpdateResult",
     "ParagraphBlock",
     "ParagraphBlockKind",
     "PartialDateType",
@@ -1533,6 +2523,7 @@ __all__ = (
     "PersonFindResult",
     "PersonFindResultEntry",
     "PersonLoadArgs",
+    "PersonLoadPublicArgs",
     "PersonLoadResult",
     "PersonLoadResultOccasionTagsByRefId",
     "PersonLoadSettingsArgs",
@@ -1541,6 +2532,7 @@ __all__ = (
     "PersonRegenArgs",
     "PersonRemoveArgs",
     "PersonSummary",
+    "PersonSyncedState",
     "PersonUpdateArgs",
     "PersonUpdateArgsCatchUpActionableFromDay",
     "PersonUpdateArgsCatchUpActionableFromMonth",
@@ -1551,27 +2543,62 @@ __all__ = (
     "PersonUpdateArgsCatchUpPeriod",
     "PersonUpdateArgsCircleRefIds",
     "PersonUpdateArgsName",
+    "PersonUpdateArgsSchedulability",
+    "PersonUpdateArgsSchedulingEventCount",
+    "PersonUpdateArgsSchedulingEventDurationMins",
+    "PersonUpdateResult",
+    "PkceCodeChallengeMethod",
     "PlannedTimeAndEffortSummary",
     "PlannedTimeAndEffortSummaryActivitiesByFeasability",
     "PlannedTimeAndEffortSummaryHoursByFeasability",
     "PlannedTimeAndEffortSummaryScoreByFeasability",
+    "PriceLookupKey",
+    "PrincipalType",
     "PRM",
+    "PromoteToAdminArgs",
+    "PublishDomain",
+    "PublishEntity",
+    "PublishEntityActivateArgs",
+    "PublishEntityCreateArgs",
+    "PublishEntityCreateResult",
+    "PublishEntityFindArgs",
+    "PublishEntityFindResult",
+    "PublishEntityLoadArgs",
+    "PublishEntityLoadByExternalIdArgs",
+    "PublishEntityLoadByExternalIdResult",
+    "PublishEntityLoadResult",
+    "PublishEntityLoadSettingsArgs",
+    "PublishEntityLoadSettingsResult",
+    "PublishEntityStatus",
+    "PublishEntityToDraftArgs",
+    "PushAnswer",
+    "PushChannel",
     "PushGenerationExtraInfo",
     "PushIntegrationGroup",
     "QuoteBlock",
     "QuoteBlockKind",
+    "ReceiveStripeWebhookArgs",
+    "ReceiveStripeWebhookResult",
     "RecordScoreResult",
+    "RecordStreakResult",
     "RecurringTaskGenParams",
     "RecurringTaskPeriod",
     "RecurringTaskWorkSummary",
+    "RejectAccessToEntityArgs",
+    "RejectAccessToEntityResult",
     "RemoveAllArgs",
+    "RemoveGrantForEntityArgs",
+    "RemoveGrantForEntityResult",
     "ReorderTabsArgs",
     "ReportArgs",
     "ReportBreakdown",
     "ReportPeriodResult",
     "ReportResult",
+    "RequestAccessToEntityArgs",
+    "RequestAccessToEntityResult",
     "ResetPasswordArgs",
     "ResetPasswordResult",
+    "Schedulability",
     "ScheduleDomain",
     "ScheduleEventFullDays",
     "ScheduleEventFullDaysArchiveArgs",
@@ -1579,25 +2606,33 @@ __all__ = (
     "ScheduleEventFullDaysCreateArgs",
     "ScheduleEventFullDaysCreateResult",
     "ScheduleEventFullDaysLoadArgs",
+    "ScheduleEventFullDaysLoadPublicArgs",
+    "ScheduleEventFullDaysLoadPublicFromScheduleStreamArgs",
     "ScheduleEventFullDaysLoadResult",
     "ScheduleEventFullDaysRemoveArgs",
     "ScheduleEventFullDaysUpdateArgs",
     "ScheduleEventFullDaysUpdateArgsDurationDays",
     "ScheduleEventFullDaysUpdateArgsName",
     "ScheduleEventFullDaysUpdateArgsStartDate",
+    "ScheduleEventFullDaysUpdateResult",
     "ScheduleEventInDay",
     "ScheduleEventInDayArchiveArgs",
     "ScheduleEventInDayChangeScheduleStreamArgs",
     "ScheduleEventInDayCreateArgs",
     "ScheduleEventInDayCreateResult",
     "ScheduleEventInDayLoadArgs",
+    "ScheduleEventInDayLoadPublicArgs",
+    "ScheduleEventInDayLoadPublicFromScheduleStreamArgs",
     "ScheduleEventInDayLoadResult",
     "ScheduleEventInDayRemoveArgs",
     "ScheduleEventInDayUpdateArgs",
+    "ScheduleEventInDayUpdateArgsBufferAfterMins",
+    "ScheduleEventInDayUpdateArgsBufferBeforeMins",
     "ScheduleEventInDayUpdateArgsDurationMins",
     "ScheduleEventInDayUpdateArgsName",
     "ScheduleEventInDayUpdateArgsStartDate",
     "ScheduleEventInDayUpdateArgsStartTimeInDay",
+    "ScheduleEventInDayUpdateResult",
     "ScheduleExport",
     "ScheduleExportArchiveArgs",
     "ScheduleExportCreateArgs",
@@ -1614,6 +2649,7 @@ __all__ = (
     "ScheduleExportUpdateArgs",
     "ScheduleExportUpdateArgsName",
     "ScheduleExportUpdateArgsScheduleStreamRefIds",
+    "ScheduleExportUpdateResult",
     "ScheduleExternalSyncDoAllArgs",
     "ScheduleExternalSyncDoArgs",
     "ScheduleExternalSyncLoadRunsArgs",
@@ -1634,6 +2670,7 @@ __all__ = (
     "ScheduleStreamFindResult",
     "ScheduleStreamFindResultEntry",
     "ScheduleStreamLoadArgs",
+    "ScheduleStreamLoadPublicArgs",
     "ScheduleStreamLoadResult",
     "ScheduleStreamRemoveArgs",
     "ScheduleStreamSource",
@@ -1641,22 +2678,30 @@ __all__ = (
     "ScheduleStreamUpdateArgs",
     "ScheduleStreamUpdateArgsColor",
     "ScheduleStreamUpdateArgsName",
+    "ScheduleStreamUpdateResult",
+    "SchedulingParams",
     "ScoreLog",
     "ScoreLogEntry",
     "ScorePeriodBest",
     "ScoreSource",
     "ScoreStats",
     "SearchArgs",
+    "SearchDomain",
     "SearchEntityIndexingRecord",
+    "SearchForUserArgs",
+    "SearchForUserResult",
     "SearchIndexBackfillDoAllArgs",
     "SearchIndexBackfillTestHelperArgs",
     "SearchMatch",
     "SearchMatchesPage",
     "SearchMutationLogDrainDoAllArgs",
-    "SearchMutationLogProcessingRequeueDoAllArgs",
     "SearchMutationLogRecord",
     "SearchMutationLogStatus",
+    "SearchMutationRequeueDoAllArgs",
     "SearchResult",
+    "SelfHostedCheckoutState",
+    "SentMessage",
+    "SentMessageAttachment",
     "SlackTask",
     "SlackTaskArchiveArgs",
     "SlackTaskArchiveServiceResult",
@@ -1678,7 +2723,11 @@ __all__ = (
     "SlackTaskUpdateArgsGenerationName",
     "SlackTaskUpdateArgsGenerationStatus",
     "SlackTaskUpdateArgsMessage",
+    "SlackTaskUpdateArgsSchedulability",
+    "SlackTaskUpdateArgsSchedulingEventCount",
+    "SlackTaskUpdateArgsSchedulingEventDurationMins",
     "SlackTaskUpdateArgsUser",
+    "SlackTaskUpdateResult",
     "SmallScreenHomeTabWidgetPlacement",
     "SmallScreenHomeTabWidgetPlacementKind",
     "SmartList",
@@ -1695,27 +2744,47 @@ __all__ = (
     "SmartListItemCreateArgs",
     "SmartListItemCreateResult",
     "SmartListItemLoadArgs",
+    "SmartListItemLoadPublicArgs",
+    "SmartListItemLoadPublicFromSmartListArgs",
     "SmartListItemLoadResult",
     "SmartListItemRemoveArgs",
     "SmartListItemUpdateArgs",
     "SmartListItemUpdateArgsIsDone",
     "SmartListItemUpdateArgsName",
     "SmartListItemUpdateArgsUrl",
+    "SmartListItemUpdateResult",
     "SmartListLoadArgs",
+    "SmartListLoadPublicArgs",
     "SmartListLoadResult",
+    "SmartListLoadResultSmartListItemContactsType0",
     "SmartListLoadResultSmartListItemGenericTagsType0",
     "SmartListRemoveArgs",
     "SmartListSummary",
     "SmartListUpdateArgs",
     "SmartListUpdateArgsIcon",
     "SmartListUpdateArgsName",
+    "SmartListUpdateResult",
+    "StartSelfHostedCheckoutArgs",
+    "StartSelfHostedCheckoutResult",
     "StatsDoAllArgs",
     "StatsDoArgs",
     "StatsLoadRunsArgs",
     "StatsLoadRunsResult",
     "StatsLog",
     "StatsLogEntry",
-    "SuggestedDate",
+    "StreakDay",
+    "StreakKind",
+    "StreakRun",
+    "StreakStats",
+    "StripeEventType",
+    "StripeWebhookOutcome",
+    "SubscriptionLoadArgs",
+    "SubscriptionLoadResult",
+    "SubscriptionStatus",
+    "SubscriptionSummary",
+    "SyncAppleUserDataDoAllArgs",
+    "SyncGoogleUserDataDoAllArgs",
+    "SyncSubscriptionsArgs",
     "SyncTarget",
     "TableBlock",
     "TableBlockKind",
@@ -1734,6 +2803,7 @@ __all__ = (
     "TagRemoveArgs",
     "TagUpdateArgs",
     "TagUpdateArgsName",
+    "TagUpdateResult",
     "TimeAndEffortSummary",
     "TimeEventDomain",
     "TimeEventFullDaysBlock",
@@ -1743,12 +2813,17 @@ __all__ = (
     "TimeEventFullDaysBlockStatsPerGroup",
     "TimeEventInDayBlock",
     "TimeEventInDayBlockArchiveArgs",
+    "TimeEventInDayBlockArchiveResult",
     "TimeEventInDayBlockCreateForBigPlanArgs",
     "TimeEventInDayBlockCreateForBigPlanResult",
     "TimeEventInDayBlockCreateForChoreArgs",
     "TimeEventInDayBlockCreateForChoreResult",
+    "TimeEventInDayBlockCreateForChoreStackArgs",
+    "TimeEventInDayBlockCreateForChoreStackResult",
     "TimeEventInDayBlockCreateForHabitArgs",
     "TimeEventInDayBlockCreateForHabitResult",
+    "TimeEventInDayBlockCreateForHabitStackArgs",
+    "TimeEventInDayBlockCreateForHabitStackResult",
     "TimeEventInDayBlockCreateForTimePlanActivityArgs",
     "TimeEventInDayBlockCreateForTimePlanActivityResult",
     "TimeEventInDayBlockCreateForTodoTaskArgs",
@@ -1759,12 +2834,16 @@ __all__ = (
     "TimeEventInDayBlockStats",
     "TimeEventInDayBlockStatsPerGroup",
     "TimeEventInDayBlockUpdateArgs",
+    "TimeEventInDayBlockUpdateArgsBufferAfterMins",
+    "TimeEventInDayBlockUpdateArgsBufferBeforeMins",
     "TimeEventInDayBlockUpdateArgsDurationMins",
     "TimeEventInDayBlockUpdateArgsStartDate",
     "TimeEventInDayBlockUpdateArgsStartTimeInDay",
+    "TimeEventInDayBlockUpdateResult",
     "TimePlan",
     "TimePlanActivity",
     "TimePlanActivityArchiveArgs",
+    "TimePlanActivityArchiveResult",
     "TimePlanActivityDoneness",
     "TimePlanActivityEntry",
     "TimePlanActivityFeasability",
@@ -1773,23 +2852,50 @@ __all__ = (
     "TimePlanActivityFindForTargetResultEntry",
     "TimePlanActivityKind",
     "TimePlanActivityLoadArgs",
+    "TimePlanActivityLoadForPanelArgs",
+    "TimePlanActivityLoadForPanelResult",
     "TimePlanActivityLoadResult",
+    "TimePlanActivityLoadTargetArgs",
+    "TimePlanActivityLoadTargetResult",
     "TimePlanActivityRemoveArgs",
+    "TimePlanActivityRemoveResult",
+    "TimePlanActivityTarget",
     "TimePlanActivityUpdateArgs",
     "TimePlanActivityUpdateArgsFeasability",
     "TimePlanActivityUpdateArgsKind",
+    "TimePlanActivityUpdateResult",
     "TimePlanArchiveArgs",
     "TimePlanAspectLink",
     "TimePlanAssociateBigPlanWithPlanArgs",
     "TimePlanAssociateBigPlanWithPlanResult",
+    "TimePlanAssociateChoreStackWithPlanArgs",
+    "TimePlanAssociateChoreStackWithPlanResult",
+    "TimePlanAssociateChoreWithPlanArgs",
+    "TimePlanAssociateChoreWithPlanResult",
+    "TimePlanAssociateHabitStackWithPlanArgs",
+    "TimePlanAssociateHabitStackWithPlanResult",
+    "TimePlanAssociateHabitWithPlanArgs",
+    "TimePlanAssociateHabitWithPlanResult",
     "TimePlanAssociateInboxTaskWithPlanArgs",
     "TimePlanAssociateInboxTaskWithPlanResult",
+    "TimePlanAssociateTodoTaskWithPlanArgs",
+    "TimePlanAssociateTodoTaskWithPlanResult",
     "TimePlanAssociateWithActivitiesArgs",
     "TimePlanAssociateWithActivitiesResult",
     "TimePlanAssociateWithBigPlansArgs",
     "TimePlanAssociateWithBigPlansResult",
+    "TimePlanAssociateWithChoresArgs",
+    "TimePlanAssociateWithChoresResult",
+    "TimePlanAssociateWithChoreStacksArgs",
+    "TimePlanAssociateWithChoreStacksResult",
+    "TimePlanAssociateWithHabitsArgs",
+    "TimePlanAssociateWithHabitsResult",
+    "TimePlanAssociateWithHabitStacksArgs",
+    "TimePlanAssociateWithHabitStacksResult",
     "TimePlanAssociateWithInboxTasksArgs",
     "TimePlanAssociateWithInboxTasksResult",
+    "TimePlanAssociateWithTodoTasksArgs",
+    "TimePlanAssociateWithTodoTasksResult",
     "TimePlanChangeTimeConfigArgs",
     "TimePlanChangeTimeConfigArgsAspectRefIds",
     "TimePlanChangeTimeConfigArgsChapterRefIds",
@@ -1801,6 +2907,7 @@ __all__ = (
     "TimePlanCreateResult",
     "TimePlanDomain",
     "TimePlanDomainGenerationInAdvanceDays",
+    "TimePlanDomainOrderOfQuestions",
     "TimePlanFindArgs",
     "TimePlanFindResult",
     "TimePlanFindResultEntry",
@@ -1810,11 +2917,26 @@ __all__ = (
     "TimePlanLoadArgs",
     "TimePlanLoadForDateAndPeriodArgs",
     "TimePlanLoadForDateAndPeriodResult",
+    "TimePlanLoadPublicArgs",
     "TimePlanLoadResult",
     "TimePlanLoadResultActivityDonenessType0",
     "TimePlanLoadSettingsArgs",
     "TimePlanLoadSettingsResult",
     "TimePlanLoadSettingsResultGenerationInAdvanceDays",
+    "TimePlanQuestion",
+    "TimePlanQuestionArchiveArgs",
+    "TimePlanQuestionCreateArgs",
+    "TimePlanQuestionCreateResult",
+    "TimePlanQuestionFindArgs",
+    "TimePlanQuestionFindResult",
+    "TimePlanQuestionFindResultOrderOfQuestions",
+    "TimePlanQuestionLoadArgs",
+    "TimePlanQuestionLoadResult",
+    "TimePlanQuestionRemoveArgs",
+    "TimePlanQuestionReorderArgs",
+    "TimePlanQuestionUpdateArgs",
+    "TimePlanQuestionUpdateArgsName",
+    "TimePlanQuestionUpdateResult",
     "TimePlanRegenArgs",
     "TimePlanRemoveArgs",
     "TimePlanSource",
@@ -1822,9 +2944,14 @@ __all__ = (
     "TimePlanUpdateSettingsArgsGenerationApproach",
     "TimePlanUpdateSettingsArgsGenerationInAdvanceDays",
     "TimePlanUpdateSettingsArgsGenerationInAdvanceDaysValue",
+    "TimePlanUpdateSettingsArgsIncludeAspectsInNote",
+    "TimePlanUpdateSettingsArgsIncludeGoalsInNote",
     "TimePlanUpdateSettingsArgsPeriods",
     "TimePlanUpdateSettingsArgsPlanningTaskDifficulty",
     "TimePlanUpdateSettingsArgsPlanningTaskEisen",
+    "TimePlanUpdateSettingsArgsSchedulability",
+    "TimePlanUpdateSettingsArgsSchedulingEventCount",
+    "TimePlanUpdateSettingsArgsSchedulingEventDurationMins",
     "TodoDomain",
     "TodoTask",
     "TodoTaskArchiveArgs",
@@ -1835,6 +2962,7 @@ __all__ = (
     "TodoTaskFindResult",
     "TodoTaskFindResultEntry",
     "TodoTaskLoadArgs",
+    "TodoTaskLoadPublicArgs",
     "TodoTaskLoadResult",
     "TodoTaskRemoveArgs",
     "TodoTaskSummary",
@@ -1848,35 +2976,71 @@ __all__ = (
     "TodoTaskUpdateArgsGoalRefId",
     "TodoTaskUpdateArgsIsKey",
     "TodoTaskUpdateArgsName",
+    "TodoTaskUpdateArgsSchedulability",
+    "TodoTaskUpdateArgsSchedulingEventCount",
+    "TodoTaskUpdateArgsSchedulingEventDurationMins",
     "TodoTaskUpdateArgsStatus",
     "TodoTaskUpdateResult",
+    "TravelWish",
+    "TravelWishArchiveArgs",
+    "TravelWishCreateArgs",
+    "TravelWishCreateResult",
+    "TravelWishFindArgs",
+    "TravelWishFindResult",
+    "TravelWishFindResultEntry",
+    "TravelWishLoadArgs",
+    "TravelWishLoadResult",
+    "TravelWishRemoveArgs",
+    "TravelWishUpdateArgs",
+    "TravelWishUpdateArgsName",
+    "TravelWishUpdateResult",
+    "UnlinkAuthMethodArgs",
+    "UpdateGrantForEntityArgs",
+    "UpdateGrantForEntityResult",
+    "UploadLicenseArgs",
+    "UploadLicenseResult",
     "User",
+    "UserAuthMethod",
+    "UserAvatarClearArgs",
+    "UserAvatarClearResult",
+    "UserAvatarUploadArgs",
+    "UserAvatarUploadResult",
     "UserCategory",
     "UserChangeFeatureFlagsArgs",
     "UserFeature",
     "UserFeatureFlags",
     "UserFeatureFlagsControls",
     "UserFeatureFlagsControlsControls",
+    "UserLight",
     "UserLoadArgs",
     "UserLoadResult",
+    "UserRole",
     "UserScore",
     "UserScoreAtDate",
     "UserScoreHistory",
     "UserScoreOverview",
+    "UserStreak",
+    "UserStreakAtDate",
+    "UserStreakHistory",
+    "UserStreakOverview",
     "UserUpdateArgs",
     "UserUpdateArgsName",
     "UserUpdateArgsTimezone",
+    "UserUpdateResult",
     "UserWorkspaceLink",
     "Vacation",
     "VacationArchiveArgs",
     "VacationCollection",
     "VacationCreateArgs",
+    "VacationCreateFromTravelWishArgs",
+    "VacationCreateFromTravelWishResult",
     "VacationCreateResult",
     "VacationEntry",
     "VacationFindArgs",
     "VacationFindResult",
     "VacationFindResultEntry",
     "VacationLoadArgs",
+    "VacationLoadPublicArgs",
     "VacationLoadResult",
     "VacationRemoveArgs",
     "VacationSummary",
@@ -1884,6 +3048,9 @@ __all__ = (
     "VacationUpdateArgsEndDate",
     "VacationUpdateArgsName",
     "VacationUpdateArgsStartDate",
+    "VacationUpdateResult",
+    "VerifyEmailVerificationAttemptArgs",
+    "VerifyEmailVerificationAttemptResult",
     "Vision",
     "VisionArchiveArgs",
     "VisionCreateDraftArgs",
@@ -1899,10 +3066,17 @@ __all__ = (
     "VisionRemoveArgs",
     "VisionStatus",
     "WebUiSettings",
+    "WebUiSettingsKeyBindings",
     "WebUiSettingsLoadArgs",
     "WebUiSettingsLoadResult",
+    "WebUiSettingsResetKeyBindingsArgs",
+    "WebUiSettingsResetKeyBindingsResult",
     "WebUiSettingsUpdateArgs",
-    "WebUiSettingsUpdateArgsUseNightMode",
+    "WebUiSettingsUpdateArgsColorScheme",
+    "WebUiSettingsUpdateArgsKeyBindings",
+    "WebUiSettingsUpdateArgsKeyBindingsValue",
+    "WebUiSettingsUpdateArgsUseExpandedRail",
+    "WebUiSettingsUpdateResult",
     "WidgetDimension",
     "WidgetGeometry",
     "WidgetType",
@@ -1919,6 +3093,9 @@ __all__ = (
     "WorkingMemLoadSettingsResult",
     "WorkingMemUpdateSettingsArgs",
     "WorkingMemUpdateSettingsArgsGenerationPeriod",
+    "WorkingMemUpdateSettingsArgsSchedulability",
+    "WorkingMemUpdateSettingsArgsSchedulingEventCount",
+    "WorkingMemUpdateSettingsArgsSchedulingEventDurationMins",
     "Workspace",
     "WorkspaceChangeFeatureFlagsArgs",
     "WorkspaceFeature",
@@ -1930,4 +3107,5 @@ __all__ = (
     "WorkspaceSetFeatureArgs",
     "WorkspaceUpdateArgs",
     "WorkspaceUpdateArgsName",
+    "WorkspaceUpdateResult",
 )

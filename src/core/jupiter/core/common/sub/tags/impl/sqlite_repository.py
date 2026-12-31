@@ -41,6 +41,7 @@ class SqliteTagRepository(SqliteLeafEntityRepository[Tag], TagRepository):
         stmt = (
             sqlite_insert(self._table)
             .values(
+                ref_id=await self._next_ref_id(),
                 version=tag.version,
                 archived=tag.archived,
                 archival_reason=tag.archival_reason,
@@ -55,7 +56,7 @@ class SqliteTagRepository(SqliteLeafEntityRepository[Tag], TagRepository):
             .on_conflict_do_update(
                 index_elements=["tag_domain_ref_id", "name"],
                 set_={
-                    "version": tag.version,
+                    "version": self._table.c.version + 1,
                     "archived": tag.archived,
                     "archival_reason": tag.archival_reason,
                     "last_modified_time": self._realm_codec_registry.db_encode(
@@ -66,13 +67,15 @@ class SqliteTagRepository(SqliteLeafEntityRepository[Tag], TagRepository):
                     ),
                 },
             )
-            .returning(self._table.c.ref_id)
+            .returning(self._table.c.ref_id, self._table.c.version)
         )
 
         result = await self._connection.execute(stmt)
-        new_id = result.scalar_one()
+        new_id, new_version = result.one()
 
-        tag = tag.assign_ref_id(EntityId(new_id))
+        tag = tag.assign_ref_id(EntityId(str(new_id))).assign_stored_version(
+            new_version
+        )
 
         await upsert_events(
             self._realm_codec_registry,
@@ -92,6 +95,7 @@ class SqliteTagLinkRepository(SqliteLeafEntityRepository[TagLink], TagLinkReposi
         stmt = (
             sqlite_insert(self._table)
             .values(
+                ref_id=await self._next_ref_id(),
                 version=tag_link.version,
                 archived=tag_link.archived,
                 archival_reason=tag_link.archival_reason,
@@ -112,7 +116,7 @@ class SqliteTagLinkRepository(SqliteLeafEntityRepository[TagLink], TagLinkReposi
             .on_conflict_do_update(
                 index_elements=["owner"],
                 set_={
-                    "version": tag_link.version,
+                    "version": self._table.c.version + 1,
                     "archived": tag_link.archived,
                     "archival_reason": tag_link.archival_reason,
                     "tag_domain_ref_id": tag_link.tag_domain.ref_id.as_int(),
@@ -125,13 +129,15 @@ class SqliteTagLinkRepository(SqliteLeafEntityRepository[TagLink], TagLinkReposi
                     "ref_ids": [rid.as_int() for rid in tag_link.ref_ids],
                 },
             )
-            .returning(self._table.c.ref_id)
+            .returning(self._table.c.ref_id, self._table.c.version)
         )
 
         result = await self._connection.execute(stmt)
-        new_id = result.scalar_one()
+        new_id, new_version = result.one()
 
-        tag_link = tag_link.assign_ref_id(EntityId(new_id))
+        tag_link = tag_link.assign_ref_id(EntityId(str(new_id))).assign_stored_version(
+            new_version
+        )
 
         await upsert_events(
             self._realm_codec_registry,

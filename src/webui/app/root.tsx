@@ -1,140 +1,166 @@
-import { CssBaseline, ThemeProvider, createTheme } from "@mui/material";
-import type { LoaderFunctionArgs, SerializeFrom } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
-import {
-  Links,
-  LiveReload,
-  Meta,
-  Outlet,
-  Scripts,
-  useLoaderData,
-} from "@remix-run/react";
+import { CssBaseline, ThemeProvider } from "@mui/material";
+import { ColorScheme } from "@jupiter/webapi-client";
+import type {
+  LoaderFunctionArgs,
+  MiddlewareFunction,
+  ShouldRevalidateFunction,
+} from "react-router";
+import { Links, Meta, Outlet, Scripts, useLoaderData } from "react-router";
 import { SnackbarProvider } from "notistack";
-import { StrictMode, useEffect, useMemo, useState } from "react";
+import { StrictMode, useEffect } from "react";
 import { EnvBanner } from "@jupiter/core/infra/component/env-banner";
 import { serverToClientGlobalProperties } from "@jupiter/core/config-client";
 import { GLOBAL_PROPERTIES } from "@jupiter/core/config-server";
+import { buildSentryClientConfig } from "@jupiter/core/infra/telemetry/sentry/sentry-shared";
+import { SentryConfigScript } from "@jupiter/core/infra/telemetry/sentry/sentry-config-script";
 import { getPublicName } from "#/core/utils";
+import {
+  buildStrataTheme,
+  STRATA_APP_BACKGROUND,
+} from "@jupiter/core/infra/component/strata-theme";
+import { ApplyColorSchemeScript } from "@jupiter/core/infra/component/apply-color-scheme-script";
+import { StrataColorVariables } from "@jupiter/core/infra/component/strata-color-variables";
+import { useColorScheme } from "@jupiter/core/infra/component/use-color-scheme";
+import { readOsColorScheme } from "@jupiter/core/infra/os-color-scheme";
+import { isWorkspacePath } from "@jupiter/core/infra/routes";
+import plexSans400Css from "@fontsource/ibm-plex-sans/400.css?url";
+import plexSans400ItalicCss from "@fontsource/ibm-plex-sans/400-italic.css?url";
+import plexSans500Css from "@fontsource/ibm-plex-sans/500.css?url";
+import plexSans600Css from "@fontsource/ibm-plex-sans/600.css?url";
+import plexMono400Css from "@fontsource/ibm-plex-mono/400.css?url";
+import plexMono500Css from "@fontsource/ibm-plex-mono/500.css?url";
+import plexSerif400Css from "@fontsource/ibm-plex-serif/400.css?url";
+import plexSerif500Css from "@fontsource/ibm-plex-serif/500.css?url";
+import type { LoaderDataOf } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { getGuestApiClient } from "@jupiter/core/infra/api-clients.server";
+import { refuseCrossSiteActions } from "@jupiter/core/infra/refuse-cross-site-actions";
+import { carrySectionFiltersThroughRedirects } from "@jupiter/core/infra/carry-section-filters-through-redirects";
 
-import { getGuestApiClient } from "~/api-clients.server";
+const THEMES = {
+  dark: buildStrataTheme("dark"),
+  light: buildStrataTheme("light"),
+};
 
-function buildTheme(useNightMode: boolean) {
-  return createTheme({
-    palette: {
-      mode: useNightMode ? "dark" : "light",
-      primary: {
-        main: "#3F51B5",
-        light: "#7986CB",
-        dark: "#303F9F",
-      },
-      secondary: {
-        main: "#FF4081",
-        light: "#FF79B0",
-        dark: "#C60055",
-      },
-      ...(!useNightMode && {
-        divider: "#E0E0E0",
-        text: {
-          primary: "#212121",
-          secondary: "#757575",
-          disabled: "#BDBDBD",
-        },
-      }),
-    },
-    typography: {
-      fontFamily: '"Helvetica", "Arial", sans-serif',
-    },
-    ...(useNightMode && {
-      components: {
-        MuiCard: {
-          styleOverrides: {
-            root: {
-              border: "1px solid rgba(255, 255, 255, 0.12)",
-            },
-          },
-        },
-      },
-    }),
-  });
-}
+export const middleware: MiddlewareFunction<Response>[] = [
+  refuseCrossSiteActions,
+  carrySectionFiltersThroughRedirects,
+];
 
-export async function loader({ request }: LoaderFunctionArgs) {
-  let useNightMode: boolean | null = null;
-  try {
-    const apiClient = await getGuestApiClient(request);
-    const result = await apiClient.users.webUiSettingsLoad({});
-    useNightMode = result.web_ui_settings.use_night_mode;
-  } catch {
-    // Not authenticated or settings not found - fall back to OS preference on the client
+export async function loader({ request, url }: LoaderFunctionArgs) {
+  let colorScheme: ColorScheme = ColorScheme.SYSTEM;
+  let useExpandedRail = false;
+  let keyBindings: Record<string, string> | undefined = undefined;
+
+  if (isWorkspacePath(url.pathname)) {
+    try {
+      const apiClient = await getGuestApiClient(request);
+      const result = await apiClient.users.webUiSettingsLoad({});
+      colorScheme = result.web_ui_settings.color_scheme;
+      useExpandedRail = result.web_ui_settings.use_expanded_rail;
+      keyBindings = result.web_ui_settings.key_bindings;
+    } catch {
+      // Not authenticated or settings missing: the default.
+    }
   }
 
-  return json({
+  return {
     globalProperties: serverToClientGlobalProperties(GLOBAL_PROPERTIES),
-    useNightMode,
-  });
+    sentry: buildSentryClientConfig(GLOBAL_PROPERTIES, "webui"),
+    colorScheme,
+    osColorScheme: readOsColorScheme(request.headers.get("Cookie")),
+    useExpandedRail,
+    keyBindings,
+  };
 }
 
-export function meta({ data }: { data: SerializeFrom<typeof loader> }) {
-  return [
-    { charset: "utf-8" },
-    { title: getPublicName(data.globalProperties) },
-  ];
+export function meta({
+  loaderData,
+}: {
+  loaderData: LoaderDataOf<typeof loader>;
+}) {
+  return [{ title: getPublicName(loaderData.globalProperties) }];
 }
 
 export function links() {
-  return [{ rel: "manifest", href: "/pwa-manifest" }];
+  return [
+    { rel: "stylesheet", href: plexSans400Css },
+    { rel: "stylesheet", href: plexSans400ItalicCss },
+    { rel: "stylesheet", href: plexSans500Css },
+    { rel: "stylesheet", href: plexSans600Css },
+    { rel: "stylesheet", href: plexMono400Css },
+    { rel: "stylesheet", href: plexMono500Css },
+    { rel: "stylesheet", href: plexSerif400Css },
+    { rel: "stylesheet", href: plexSerif500Css },
+    { rel: "manifest", href: "/pwa-manifest" },
+  ];
 }
 
-export const shouldRevalidate: ShouldRevalidateFunction = ({ nextUrl }) => {
-  return nextUrl.searchParams.has("invalidateTopLevel");
+export const shouldRevalidate: ShouldRevalidateFunction = ({
+  currentUrl,
+  nextUrl,
+}) => {
+  if (nextUrl.searchParams.has("invalidateTopLevel")) {
+    return true;
+  }
+  // Cross the workspace boundary (login ↔ workspace) so the user's settings load.
+  return (
+    isWorkspacePath(currentUrl.pathname) !== isWorkspacePath(nextUrl.pathname)
+  );
 };
 
 export default function Root() {
   const loaderData = useLoaderData<typeof loader>();
-
-  const osPrefersDark =
-    typeof window !== "undefined"
-      ? window.matchMedia("(prefers-color-scheme: dark)").matches
-      : false;
-  const [systemNightMode, setSystemNightMode] = useState(osPrefersDark);
-
-  useEffect(() => {
-    if (loaderData.useNightMode !== null) return;
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    setSystemNightMode(mq.matches);
-    const handler = (e: MediaQueryListEvent) => setSystemNightMode(e.matches);
-    mq.addEventListener("change", handler);
-    return () => mq.removeEventListener("change", handler);
-  }, [loaderData.useNightMode]);
-
-  const effectiveNightMode = loaderData.useNightMode ?? systemNightMode;
-  const theme = useMemo(
-    () => buildTheme(effectiveNightMode),
-    [effectiveNightMode],
+  const scheme = useColorScheme(
+    loaderData.colorScheme,
+    loaderData.osColorScheme,
   );
+
+  // Effects only run once hydration has committed, so this tells the itests
+  // when clicks and fills stop getting lost to it.
+  useEffect(() => {
+    document.documentElement.dataset.hydrated = "true";
+  }, []);
+
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      suppressHydrationWarning
+      data-color-scheme={scheme}
+      style={{ backgroundColor: STRATA_APP_BACKGROUND }}
+    >
       <head>
+        {/* In the document rather than in `meta`: a route's `meta` replaces
+            its parents' rather than adding to them, so the many routes that
+            set a title would drop this. First in <head> so it falls inside the
+            bytes a browser reads looking for an encoding. */}
+        <meta charSet="utf-8" />
+        <SentryConfigScript config={loaderData.sentry} />
+        {/* MUI's styled engine inserts this into <head> on load if it's
+            missing, which happens before hydration and makes it fail. Render it
+            ourselves so the server and client markup match. */}
+        <meta name="emotion-insertion-point" content="" />
         <meta
           name="viewport"
           content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+        />
+        <StrataColorVariables />
+        <ApplyColorSchemeScript
+          followDevice={loaderData.colorScheme === ColorScheme.SYSTEM}
         />
         <Meta />
         <Links />
       </head>
       <body>
         <StrictMode>
-          <ThemeProvider theme={theme}>
+          <ThemeProvider theme={THEMES[scheme]}>
             <SnackbarProvider>
-              <CssBaseline />
+              <CssBaseline enableColorScheme />
               <EnvBanner env={loaderData.globalProperties.env} />
               <Outlet />
             </SnackbarProvider>
           </ThemeProvider>
         </StrictMode>
         <Scripts />
-        <LiveReload />
       </body>
     </html>
   );

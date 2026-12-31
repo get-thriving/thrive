@@ -1,16 +1,11 @@
 """A Slack task which needs to be converted into an inbox task."""
 
+from jupiter.core.common.scheduling_params import SchedulingParams
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.push_integrations.extra_info import (
-    PushGenerationExtraInfo,
-)
-from jupiter.core.push_integrations.sub.slack.channel_name import (
-    SlackChannelName,
-)
-from jupiter.core.push_integrations.sub.slack.user_name import (
-    SlackUserName,
-)
+from jupiter.core.push_integrations.extra_info import PushGenerationExtraInfo
+from jupiter.core.push_integrations.sub.slack.channel_name import SlackChannelName
+from jupiter.core.push_integrations.sub.slack.user_name import SlackUserName
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_name import EntityName
 from jupiter.framework.context import DomainContext
@@ -37,6 +32,7 @@ class SlackTask(LeafEntity):
     generation_extra_info: PushGenerationExtraInfo
     has_generated_task: bool
     channel: SlackChannelName | None
+    scheduling_params: SchedulingParams
 
     generated_task = OwnsAtMostOne(
         InboxTask,
@@ -52,6 +48,7 @@ class SlackTask(LeafEntity):
         channel: SlackChannelName | None,
         message: str,
         generation_extra_info: PushGenerationExtraInfo,
+        scheduling_params: SchedulingParams,
     ) -> "SlackTask":
         """Create a Slack task."""
         return SlackTask._create(
@@ -62,6 +59,7 @@ class SlackTask(LeafEntity):
             channel=channel,
             message=message,
             generation_extra_info=generation_extra_info,
+            scheduling_params=scheduling_params,
             has_generated_task=False,
         )
 
@@ -73,6 +71,7 @@ class SlackTask(LeafEntity):
         channel: UpdateAction[SlackChannelName | None],
         message: UpdateAction[str],
         generation_extra_info: UpdateAction[PushGenerationExtraInfo],
+        scheduling_params: UpdateAction[SchedulingParams],
     ) -> "SlackTask":
         """Update slack task."""
         return self._new_version(
@@ -83,6 +82,7 @@ class SlackTask(LeafEntity):
             generation_extra_info=generation_extra_info.or_else(
                 self.generation_extra_info,
             ),
+            scheduling_params=scheduling_params.or_else(self.scheduling_params),
         )
 
     @update_entity_action
@@ -103,4 +103,6 @@ class SlackTask(LeafEntity):
     @staticmethod
     def build_name(user: SlackUserName, channel: SlackChannelName | None) -> EntityName:
         """Construct a name."""
+        if channel is None:
+            return EntityName(f"Respond to {user}'s DM")
         return EntityName(f"Respond to {user} on channel {channel}")

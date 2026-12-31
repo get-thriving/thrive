@@ -1,7 +1,5 @@
 """The command for loading workspaces if they exist."""
 
-from typing import cast
-
 from jupiter.core.app import (
     AppCore,
     AppDistribution,
@@ -9,8 +7,14 @@ from jupiter.core.app import (
     AppPlatform,
     AppShell,
 )
+from jupiter.core.apps.life_plan.sub.aspects.name import AspectName
+from jupiter.core.apps.schedule.sub.stream.name import ScheduleStreamName
+from jupiter.core.auth.auth_method import UserAuthMethod
+from jupiter.core.auth.service.load_linked_auth_methods import (
+    LoadLinkedAuthMethodsService,
+)
+from jupiter.core.common.sub.images.sub.image.image_url import ImageUrl
 from jupiter.core.config import (
-    JupiterGlobalProperties,
     JupiterGuestReadonlyContext,
     JupiterGuestReadonlyUseCase,
 )
@@ -28,16 +32,21 @@ from jupiter.core.features import (
 from jupiter.core.gamification.service.score_overview import (
     ScoreOverviewService,
 )
+from jupiter.core.gamification.service.streak_overview import StreakOverviewService
 from jupiter.core.gamification.user_score_overview import (
     UserScoreOverview,
 )
+from jupiter.core.gamification.user_streak_overview import UserStreakOverview
 from jupiter.core.hosting import Hosting
-from jupiter.core.life_plan.sub.aspects.name import AspectName
-from jupiter.core.schedule.sub.stream.name import ScheduleStreamName
+from jupiter.core.licensing.access import Access
+from jupiter.core.licensing.service.resolve_access import ResolveAccessService
 from jupiter.core.user_workspace_link.user_workspace_link import (
+    UserWorkspaceLinkNotFoundError,
     UserWorkspaceLinkRepository,
 )
 from jupiter.core.users.root import User, UserNotFoundError
+from jupiter.core.users.service.create_local_user import CreateLocalUserService
+from jupiter.core.users.service.load_user_avatar_url import LoadUserAvatarUrlService
 from jupiter.core.utils.feature_flag_controls import infer_feature_flag_controls
 from jupiter.core.workspaces.name import WorkspaceName
 from jupiter.core.workspaces.root import (
@@ -63,16 +72,24 @@ class LoadTopLevelInfoResult(UseCaseResultBase):
 
     env: Env
     hosting: Hosting
+    # Whether the instance has no user yet, and so is waiting for its first, who
+    # sets it up. Never so for hosted, which anyone can sign up on.
+    needs_first_user: bool
     user_feature_flag_controls: UserFeatureFlagsControls
     default_user_feature_flags: UserFeatureFlags
-    deafult_workspace_name: WorkspaceName
+    default_workspace_name: WorkspaceName
     default_first_schedule_stream_name: ScheduleStreamName
     default_root_aspect_name: AspectName
     workspace_feature_flag_controls: WorkspaceFeatureFlagsControls
     default_workspace_feature_flags: WorkspaceFeatureFlags
     workspace_feature_hack: WorkspaceFeature
     user: User | None
+    user_avatar_url: ImageUrl | None
+    user_linked_auth_methods: list[UserAuthMethod]
+    # Where the user stands with their license. None if there is no user.
+    access: Access | None
     user_score_overview: UserScoreOverview | None
+    user_streak_overview: UserStreakOverview | None
     workspace: Workspace | None
     user_feature_hack: UserFeature | None
     app_core_hack: AppCore | None
@@ -93,13 +110,20 @@ class LoadTopLevelInfoUseCase(
         args: LoadTopLevelInfoArgs,
     ) -> LoadTopLevelInfoResult:
         """Execute the command's action."""
-        gp = cast(JupiterGlobalProperties, self._global_properties)
         (
             user_feature_flags_controls,
             workspace_feature_flags_controls,
-        ) = infer_feature_flag_controls(gp)
+        ) = infer_feature_flag_controls(self._global_properties)
+
+        user_streak_overview: UserStreakOverview | None = None
 
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+            linked_auth_methods: list[UserAuthMethod] = []
+            user_avatar_url: ImageUrl | None = None
+            access: Access | None = None
+            needs_first_user = await CreateLocalUserService(
+                self._ports, self._global_properties, self._time_provider
+            ).needs_first_user(uow)
             if context.auth_token is None:
                 user = None
                 workspace = None
@@ -109,36 +133,65 @@ class LoadTopLevelInfoUseCase(
                     user = await uow.get_for(User).load_by_id(
                         context.auth_token.user_ref_id
                     )
-                    user_workspace_link = await uow.get(
-                        UserWorkspaceLinkRepository
-                    ).load_by_user(context.auth_token.user_ref_id)
-                    workspace = await uow.get_for(Workspace).load_by_id(
-                        user_workspace_link.workspace_ref_id
-                    )
-                    if user.is_feature_available(UserFeature.GAMIFICATION):
-                        user_score_overview = await ScoreOverviewService().do_it(
-                            uow, user, self._time_provider.get_current_time()
-                        )
-                    else:
-                        user_score_overview = None
-                except (UserNotFoundError, WorkspaceNotFoundError):
+                except UserNotFoundError:
                     user = None
                     workspace = None
                     user_score_overview = None
+                else:
+                    linked_auth_methods = await LoadLinkedAuthMethodsService().do_it(
+                        uow, user.ref_id
+                    )
+                    access = await ResolveAccessService(
+                        self._global_properties.hosting
+                    ).do_it(uow, user, self._time_provider.get_current_time())
+                    user_avatar_url = await LoadUserAvatarUrlService(
+                        self._ports.image_store
+                    ).do_it(uow, user)
+                    workspace = None
+                    user_score_overview = None
+                    try:
+                        user_workspace_link = await uow.get(
+                            UserWorkspaceLinkRepository
+                        ).load_by_user(context.auth_token.user_ref_id)
+                        workspace = await uow.get_for(Workspace).load_by_id(
+                            user_workspace_link.workspace_ref_id
+                        )
+                    except UserWorkspaceLinkNotFoundError:
+                        pass
+                    except WorkspaceNotFoundError:
+                        pass
+                    else:
+                        if user.is_feature_available(UserFeature.GAMIFICATION):
+                            user_score_overview = await ScoreOverviewService().do_it(
+                                uow,
+                                user,
+                                self._time_provider.get_current_time(),
+                            )
+                            user_streak_overview = await StreakOverviewService().do_it(
+                                uow,
+                                user,
+                                workspace,
+                                self._time_provider.get_current_time(),
+                            )
 
         return LoadTopLevelInfoResult(
-            env=gp.env,
-            hosting=gp.universe.hosting,
+            env=self._global_properties.env,
+            hosting=self._global_properties.hosting,
+            needs_first_user=needs_first_user,
             user_feature_flag_controls=user_feature_flags_controls,
             default_user_feature_flags=BASIC_USER_FEATURE_FLAGS,
-            deafult_workspace_name=WorkspaceName("Work"),
+            default_workspace_name=WorkspaceName("Work"),
             default_first_schedule_stream_name=ScheduleStreamName("Events"),
             default_root_aspect_name=AspectName("Life"),
             workspace_feature_flag_controls=workspace_feature_flags_controls,
             default_workspace_feature_flags=BASIC_WORKSPACE_FEATURE_FLAGS,
             workspace_feature_hack=WorkspaceFeature.TODO_TASK,
             user=user,
+            user_avatar_url=user_avatar_url,
+            user_linked_auth_methods=linked_auth_methods,
+            access=access,
             user_score_overview=user_score_overview,
+            user_streak_overview=user_streak_overview,
             workspace=workspace,
             user_feature_hack=UserFeature.GAMIFICATION,
             app_core_hack=AppCore.WEBUI,

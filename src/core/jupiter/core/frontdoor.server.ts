@@ -1,6 +1,5 @@
 import { AppDistribution, AppPlatform, AppShell } from "@jupiter/webapi-client";
-import { createCookie } from "@remix-run/node";
-import { UAParser } from "ua-parser-js";
+import { createCookie } from "react-router";
 
 import { FRONTDOOR_COOKIE_NAME } from "#/core/infra/names";
 import type { FrontDoorInfo } from "#/core/frontdoor";
@@ -61,32 +60,41 @@ export function inferPlatformAndDistribution(userAgent: string | null): {
     };
   }
 
-  const ua = UAParser(userAgent);
-
-  if (ua.device.type === "mobile" && ua.os.name === "iOS") {
+  // All that is asked of a user agent is whether it is a phone, a tablet or a
+  // computer, and of which make. An Android tablet is the Android that does not
+  // say "Mobile". An iPad says it is a Mac, unless the person asks for mobile
+  // sites, and we can't tell the two apart.
+  if (/iPhone|iPod/.test(userAgent)) {
     return {
       platform: AppPlatform.MOBILE_IOS,
       distribution: AppDistribution.APP_STORE,
     };
-  } else if (ua.device.type === "mobile" && ua.os.name === "Android") {
-    return {
-      platform: AppPlatform.MOBILE_ANDROID,
-      distribution: AppDistribution.GOOGLE_PLAY_STORE,
-    };
-  } else if (ua.device.type === "tablet" && ua.os.name === "iOS") {
+  } else if (/iPad/.test(userAgent)) {
     return {
       platform: AppPlatform.TABLET_IOS,
       distribution: AppDistribution.APP_STORE,
     };
-  } else if (ua.device.type === "tablet" && ua.os.name === "Android") {
+  } else if (/Android/.test(userAgent)) {
     return {
-      platform: AppPlatform.TABLET_ANDROID,
+      platform: /Mobile/.test(userAgent)
+        ? AppPlatform.MOBILE_ANDROID
+        : AppPlatform.TABLET_ANDROID,
       distribution: AppDistribution.GOOGLE_PLAY_STORE,
     };
   } else {
     return {
-      platform: AppPlatform.DESKTOP_MACOS,
+      platform: computerPlatform(userAgent),
       distribution: AppDistribution.WEB,
     };
+  }
+}
+
+function computerPlatform(userAgent: string): AppPlatform {
+  if (/Windows/.test(userAgent)) {
+    return AppPlatform.DESKTOP_WINDOWS;
+  } else if (/Linux|CrOS|X11/.test(userAgent)) {
+    return AppPlatform.DESKTOP_LINUX;
+  } else {
+    return AppPlatform.DESKTOP_MACOS;
   }
 }

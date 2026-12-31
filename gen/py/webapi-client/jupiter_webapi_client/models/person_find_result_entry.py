@@ -9,13 +9,16 @@ from attrs import field as _attrs_field
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.access_status import AccessStatus
     from ..models.contact import Contact
     from ..models.inbox_task import InboxTask
+    from ..models.location import Location
     from ..models.note import Note
     from ..models.occasion import Occasion
     from ..models.person import Person
     from ..models.tag import Tag
     from ..models.time_event_full_days_block import TimeEventFullDaysBlock
+    from ..models.user_light import UserLight
 
 
 T = TypeVar("T", bound="PersonFindResultEntry")
@@ -31,6 +34,9 @@ class PersonFindResultEntry:
         occasions (list[Occasion]):
         circle_ref_ids (list[str]):
         tags (list[Tag]):
+        owner (UserLight): A user's ref id, name, and email address.
+        access_status (AccessStatus): The effective access status of a principal over a resource.
+        location (Location | None | Unset):
         note (None | Note | Unset):
         occasion_time_event_blocks (list[TimeEventFullDaysBlock] | None | Unset):
         catch_up_inbox_tasks (list[InboxTask] | None | Unset):
@@ -42,6 +48,9 @@ class PersonFindResultEntry:
     occasions: list[Occasion]
     circle_ref_ids: list[str]
     tags: list[Tag]
+    owner: UserLight
+    access_status: AccessStatus
+    location: Location | None | Unset = UNSET
     note: None | Note | Unset = UNSET
     occasion_time_event_blocks: list[TimeEventFullDaysBlock] | None | Unset = UNSET
     catch_up_inbox_tasks: list[InboxTask] | None | Unset = UNSET
@@ -49,7 +58,8 @@ class PersonFindResultEntry:
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.note import Note
+        from ..models.location import Location  # noqa: PLC0415
+        from ..models.note import Note  # noqa: PLC0415
 
         person = self.person.to_dict()
 
@@ -66,6 +76,18 @@ class PersonFindResultEntry:
         for tags_item_data in self.tags:
             tags_item = tags_item_data.to_dict()
             tags.append(tags_item)
+
+        owner = self.owner.to_dict()
+
+        access_status = self.access_status.to_dict()
+
+        location: dict[str, Any] | None | Unset
+        if isinstance(self.location, Unset):
+            location = UNSET
+        elif isinstance(self.location, Location):
+            location = self.location.to_dict()
+        else:
+            location = self.location
 
         note: dict[str, Any] | None | Unset
         if isinstance(self.note, Unset):
@@ -120,8 +142,12 @@ class PersonFindResultEntry:
                 "occasions": occasions,
                 "circle_ref_ids": circle_ref_ids,
                 "tags": tags,
+                "owner": owner,
+                "access_status": access_status,
             }
         )
+        if location is not UNSET:
+            field_dict["location"] = location
         if note is not UNSET:
             field_dict["note"] = note
         if occasion_time_event_blocks is not UNSET:
@@ -135,13 +161,16 @@ class PersonFindResultEntry:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.contact import Contact
-        from ..models.inbox_task import InboxTask
-        from ..models.note import Note
-        from ..models.occasion import Occasion
-        from ..models.person import Person
-        from ..models.tag import Tag
-        from ..models.time_event_full_days_block import TimeEventFullDaysBlock
+        from ..models.access_status import AccessStatus  # noqa: PLC0415
+        from ..models.contact import Contact  # noqa: PLC0415
+        from ..models.inbox_task import InboxTask  # noqa: PLC0415
+        from ..models.location import Location  # noqa: PLC0415
+        from ..models.note import Note  # noqa: PLC0415
+        from ..models.occasion import Occasion  # noqa: PLC0415
+        from ..models.person import Person  # noqa: PLC0415
+        from ..models.tag import Tag  # noqa: PLC0415
+        from ..models.time_event_full_days_block import TimeEventFullDaysBlock  # noqa: PLC0415
+        from ..models.user_light import UserLight  # noqa: PLC0415
 
         d = dict(src_dict)
         person = Person.from_dict(d.pop("person"))
@@ -163,6 +192,27 @@ class PersonFindResultEntry:
             tags_item = Tag.from_dict(tags_item_data)
 
             tags.append(tags_item)
+
+        owner = UserLight.from_dict(d.pop("owner"))
+
+        access_status = AccessStatus.from_dict(d.pop("access_status"))
+
+        def _parse_location(data: object) -> Location | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                location_type_0 = Location.from_dict(data)
+
+                return location_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(Location | None | Unset, data)
+
+        location = _parse_location(d.pop("location", UNSET))
 
         def _parse_note(data: object) -> None | Note | Unset:
             if data is None:
@@ -255,6 +305,9 @@ class PersonFindResultEntry:
             occasions=occasions,
             circle_ref_ids=circle_ref_ids,
             tags=tags,
+            owner=owner,
+            access_status=access_status,
+            location=location,
             note=note,
             occasion_time_event_blocks=occasion_time_event_blocks,
             catch_up_inbox_tasks=catch_up_inbox_tasks,

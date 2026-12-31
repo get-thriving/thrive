@@ -1,12 +1,13 @@
 from http import HTTPStatus
-from typing import Any, cast
+from typing import Any
 
-import httpx
+import httpx2
 
 from ... import errors
 from ...client import AuthenticatedClient, Client
 from ...models.error_response import ErrorResponse
 from ...models.workspace_update_args import WorkspaceUpdateArgs
+from ...models.workspace_update_result import WorkspaceUpdateResult
 from ...types import UNSET, Response, Unset
 
 
@@ -30,9 +31,12 @@ def _get_kwargs(
     return _kwargs
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx.Response) -> Any | ErrorResponse | None:
+def _parse_response(
+    *, client: AuthenticatedClient | Client, response: httpx2.Response
+) -> ErrorResponse | WorkspaceUpdateResult | None:
     if response.status_code == 200:
-        response_200 = cast(Any, None)
+        response_200 = WorkspaceUpdateResult.from_dict(response.json())
+
         return response_200
 
     if response.status_code == 400:
@@ -44,6 +48,11 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx.Res
         response_401 = ErrorResponse.from_dict(response.json())
 
         return response_401
+
+    if response.status_code == 402:
+        response_402 = ErrorResponse.from_dict(response.json())
+
+        return response_402
 
     if response.status_code == 404:
         response_404 = ErrorResponse.from_dict(response.json())
@@ -75,13 +84,25 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx.Res
 
         return response_426
 
+    if response.status_code == 429:
+        response_429 = ErrorResponse.from_dict(response.json())
+
+        return response_429
+
+    if response.status_code == 502:
+        response_502 = ErrorResponse.from_dict(response.json())
+
+        return response_502
+
     if client.raise_on_unexpected_status:
         raise errors.UnexpectedStatus(response.status_code, response.content)
     else:
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx.Response) -> Response[Any | ErrorResponse]:
+def _build_response(
+    *, client: AuthenticatedClient | Client, response: httpx2.Response
+) -> Response[ErrorResponse | WorkspaceUpdateResult]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -94,7 +115,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient,
     body: WorkspaceUpdateArgs | Unset = UNSET,
-) -> Response[Any | ErrorResponse]:
+) -> Response[ErrorResponse | WorkspaceUpdateResult]:
     """UseCase for updating a workspace.
 
     Args:
@@ -102,10 +123,10 @@ def sync_detailed(
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
-        httpx.TimeoutException: If the request takes longer than Client.timeout.
+        httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | ErrorResponse]
+        Response[ErrorResponse | WorkspaceUpdateResult]
     """
 
     kwargs = _get_kwargs(
@@ -123,7 +144,7 @@ def sync(
     *,
     client: AuthenticatedClient,
     body: WorkspaceUpdateArgs | Unset = UNSET,
-) -> Any | ErrorResponse | None:
+) -> ErrorResponse | WorkspaceUpdateResult | None:
     """UseCase for updating a workspace.
 
     Args:
@@ -131,10 +152,10 @@ def sync(
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
-        httpx.TimeoutException: If the request takes longer than Client.timeout.
+        httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | ErrorResponse
+        ErrorResponse | WorkspaceUpdateResult
     """
 
     return sync_detailed(
@@ -147,7 +168,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient,
     body: WorkspaceUpdateArgs | Unset = UNSET,
-) -> Response[Any | ErrorResponse]:
+) -> Response[ErrorResponse | WorkspaceUpdateResult]:
     """UseCase for updating a workspace.
 
     Args:
@@ -155,10 +176,10 @@ async def asyncio_detailed(
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
-        httpx.TimeoutException: If the request takes longer than Client.timeout.
+        httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Any | ErrorResponse]
+        Response[ErrorResponse | WorkspaceUpdateResult]
     """
 
     kwargs = _get_kwargs(
@@ -174,7 +195,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient,
     body: WorkspaceUpdateArgs | Unset = UNSET,
-) -> Any | ErrorResponse | None:
+) -> ErrorResponse | WorkspaceUpdateResult | None:
     """UseCase for updating a workspace.
 
     Args:
@@ -182,10 +203,10 @@ async def asyncio(
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
-        httpx.TimeoutException: If the request takes longer than Client.timeout.
+        httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Any | ErrorResponse
+        ErrorResponse | WorkspaceUpdateResult
     """
 
     return (

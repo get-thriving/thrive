@@ -3,35 +3,65 @@
 import asyncio
 import sys
 
-import aiohttp
 import jupiter.core
-from jupiter.core.application.crm import CRM
-from jupiter.core.application.impl.crm.noop import NoOpCRM
-from jupiter.core.application.impl.crm.wix import WixCRM
+from google.cloud import storage
 from jupiter.core.application.use_case.clear_abandoned_users import (
     ClearAbandonedUsersUseCase,
 )
+from jupiter.core.apps.crm.crm import CRM, CrmDeploymentContext
+from jupiter.core.apps.crm.impl.noop import NoOpCRM
+from jupiter.core.apps.crm.impl.postgres.indexing_storage_engine import (
+    PostgresCRMIndexingStorageEngine,
+)
+from jupiter.core.apps.crm.impl.resend import ResendCRM
+from jupiter.core.apps.crm.impl.sqlite.indexing_storage_engine import (
+    SqliteCRMIndexingStorageEngine,
+)
+from jupiter.core.apps.crm.indexing_storage_engine import CRMIndexingStorageEngine
+from jupiter.core.auth.sub.email_verification.impl.noop import NoOpEmailSender
 from jupiter.core.backend_blend import (
+    JupiterCommerceBackend,
     JupiterCrmBackend,
     JupiterTelemetry,
+    JupiterWebApiImageStore,
     JupiterWebApiSearchBackend,
     JupiterWebApiStorageEngine,
 )
-from jupiter.core.config import JupiterPorts, build_global_properties
-from jupiter.core.search.impl.algolia.storage_engine import (
+from jupiter.core.commerce.impl.noop_stripe_client import NoopStripeClient
+from jupiter.core.commerce.impl.stripe_stripe_client import StripeStripeClient
+from jupiter.core.commerce.stripe_client import StripeClient
+from jupiter.core.commerce.stripe_origin import StripeOrigin
+from jupiter.core.common.sub.images.image_store import ImageStore
+from jupiter.core.common.sub.images.impl.gcs import GcsImageStore
+from jupiter.core.common.sub.images.impl.local import LocalImageStore
+from jupiter.core.common.sub.locations.resolver.impl.noop import NoOpLocationResolver
+from jupiter.core.common.sub.search.impl.algolia.storage_engine import (
     AlgoliaSearchStorageEngine,
     AlgoliaSearchStorageEngineConfig,
 )
-from jupiter.core.search.impl.postgres.indexing_storage_engine import (
+from jupiter.core.common.sub.search.impl.postgres.indexing_storage_engine import (
     PostgresSearchIndexingStorageEngine,
 )
-from jupiter.core.search.impl.postgres.storage_engine import PostgresSearchStorageEngine
-from jupiter.core.search.impl.sqlite.indexing_storage_engine import (
+from jupiter.core.common.sub.search.impl.postgres.storage_engine import (
+    PostgresSearchStorageEngine,
+)
+from jupiter.core.common.sub.search.impl.sqlite.indexing_storage_engine import (
     SqliteSearchIndexingStorageEngine,
 )
-from jupiter.core.search.impl.sqlite.storage_engine import SqliteSearchStorageEngine
-from jupiter.core.search.indexing_storage_engine import SearchIndexingStorageEngine
-from jupiter.core.search.storage_engine import SearchStorageEngine
+from jupiter.core.common.sub.search.impl.sqlite.storage_engine import (
+    SqliteSearchStorageEngine,
+)
+from jupiter.core.common.sub.search.indexing_storage_engine import (
+    SearchIndexingStorageEngine,
+)
+from jupiter.core.common.sub.search.storage_engine import SearchStorageEngine
+from jupiter.core.config import JupiterPorts, build_global_properties
+from jupiter.core.infra.telemetry.sentry.jupiter_sentry_telemetry import (
+    JupiterSentryTelemetry,
+)
+from jupiter.core.notifications.impl.noop_notification_sender import (
+    NoOpNotificationSender,
+)
 from jupiter.framework.concepts.standard import ModuleExplorerConceptRegistry
 from jupiter.framework.mutation_inovcation.recorders.impl.postgres import (
     PostgresMutationInvocationStorageEngine,
@@ -54,7 +84,6 @@ from jupiter.framework.storage.sqlite.storage_engine import (
     SqliteDomainStorageEngine,
 )
 from jupiter.framework.telemetry.local.local import LocalTelemetry
-from jupiter.framework.telemetry.sentry.sentry import SentryTelemetry
 from jupiter.framework.telemetry.telemetry import Telemetry
 from jupiter.framework.time_provider import CronRunTimeProvider
 from rich import print as rich_print
@@ -71,7 +100,20 @@ from jupiter_webapi_clear_abandoned_users_do_all.config import (
 async def main() -> None:
     """Application main function."""
     global_properties = build_global_properties()
-    service_properties = build_web_api_properties()
+    service_properties = build_web_api_properties(global_properties)
+
+    # Telemetry comes before anything else is built, so a failure in the rest of
+    # the startup is reported too (ADR 0026).
+    telemetry: Telemetry
+    if service_properties.telemetry == JupiterTelemetry.SENTRY:
+        telemetry = JupiterSentryTelemetry(
+            global_properties,
+            service_properties.sentry_dsn,
+            service="webapi-clear-abandoned-users-do-all",
+        )
+    else:
+        telemetry = LocalTelemetry()
+    telemetry.prepare()
 
     realm_codec_registry = ModuleExplorerRealmCodecRegistry.build_from_module_root(
         jupiter.core
@@ -80,8 +122,6 @@ async def main() -> None:
         jupiter.core
     )
     cron_run_time_provider = CronRunTimeProvider()
-
-    aio_session = aiohttp.ClientSession()
 
     sqlite_connection = SqliteConnection(
         SqliteConnection.Config(
@@ -98,14 +138,6 @@ async def main() -> None:
             service_properties.alembic_migrations_path,
         ),
     )
-
-    telemetry: Telemetry
-    if service_properties.telemetry == JupiterTelemetry.SENTRY:
-        telemetry = SentryTelemetry(service_properties.sentry_dsn)
-    else:
-        telemetry = LocalTelemetry()
-
-    telemetry.prepare()
 
     mutation_invocation_storage_engine: MutationInvocationStorageEngine
     if service_properties.storage_engine == JupiterWebApiStorageEngine.SQLITE:
@@ -162,22 +194,77 @@ async def main() -> None:
             realm_codec_registry, postgres_connection
         )
 
-    crm: CRM
-    if service_properties.crm_backend == JupiterCrmBackend.WIX:
-        crm = WixCRM(
-            api_key=service_properties.wix_api_key,
-            account_id=service_properties.wix_account_id,
-            site_id=service_properties.wix_site_id,
-            session=aio_session,
+    crm_indexing_storage_engine: CRMIndexingStorageEngine
+    if service_properties.storage_engine == JupiterWebApiStorageEngine.SQLITE:
+        crm_indexing_storage_engine = SqliteCRMIndexingStorageEngine(
+            realm_codec_registry, sqlite_connection
         )
     else:
-        crm = NoOpCRM()
+        crm_indexing_storage_engine = PostgresCRMIndexingStorageEngine(
+            realm_codec_registry, postgres_connection
+        )
+
+    deployment = CrmDeploymentContext(
+        universe=global_properties.universe,
+        env=global_properties.env,
+        instance=global_properties.instance,
+    )
+    crm: CRM
+    if global_properties.crm_backend == JupiterCrmBackend.RESEND:
+        crm = ResendCRM(
+            api_key=service_properties.resend_api_key,
+            deployment=deployment,
+        )
+    else:
+        crm = NoOpCRM(deployment=deployment)
+
+    email_sender = NoOpEmailSender(env=global_properties.env)
+
+    image_store: ImageStore
+    if service_properties.image_store.backend == JupiterWebApiImageStore.GCS:
+        image_store = GcsImageStore(
+            storage.Client.from_service_account_info(
+                service_properties.image_store.gcs_credentials
+            ),
+            service_properties.image_store.gcs_buckets,
+            global_properties.instance,
+        )
+    else:
+        image_store = LocalImageStore(
+            service_properties.image_store.local_root, global_properties.instance
+        )
+
+    location_resolver = NoOpLocationResolver()
+
+    # Closing an account cancels its subscription, and this retries it when that
+    # failed, so where commerce is on it needs Stripe. Nothing is pushed to it.
+    stripe_client: StripeClient
+    if global_properties.commerce_backend == JupiterCommerceBackend.STRIPE:
+        stripe_client = StripeStripeClient(
+            api_key=service_properties.stripe_api_key,
+            webhook_secret=None,
+            managed_payments=False,
+            portal_login_url=None,
+            origin=StripeOrigin(
+                instance=global_properties.instance,
+                env=global_properties.env,
+                universe=global_properties.universe,
+            ),
+        )
+    else:
+        stripe_client = NoopStripeClient()
 
     ports = JupiterPorts(
         domain_storage_engine=domain_storage_engine,
         search_storage_engine=search_storage_engine,
         search_indexing_storage_engine=search_indexing_storage_engine,
+        crm_indexing_storage_engine=crm_indexing_storage_engine,
         crm=crm,
+        email_sender=email_sender,
+        stripe_client=stripe_client,
+        image_store=image_store,
+        location_resolver=location_resolver,
+        notification_sender=NoOpNotificationSender(),
     )
 
     cron_app_form = JupiterWebApiCronForm.build_from_module_root(
@@ -194,18 +281,13 @@ async def main() -> None:
         jupiter_webapi_clear_abandoned_users_do_all.exceptions,
     )
 
-    if service_properties.storage_engine == JupiterWebApiStorageEngine.SQLITE:
-        await sqlite_connection.prepare()
-    else:
-        await postgres_connection.prepare()
-
     rich_print("=" * 80)
     rich_print("Starting Jupiter WebAPI cron (Clear abandoned users):")
     rich_print(f"  Version: {global_properties.version}")
     rich_print(f"  Universe: {global_properties.universe}")
     rich_print(f"  Environment: {global_properties.env}")
     rich_print(f"  Instance: {global_properties.instance}")
-    rich_print(f"  Hosting: {global_properties.universe.hosting}")
+    rich_print(f"  Hosting: {global_properties.hosting}")
     rich_print(f"  Execution mode: {service_properties.execution_mode.value}")
     rich_print("-" * 80)
     rich_print("Component Classes:")
@@ -217,7 +299,17 @@ async def main() -> None:
     rich_print(f"  Invocation Recorder: {invocation_recorder.__class__.__name__}")
     rich_print(f"  Domain Storage Engine: {domain_storage_engine.__class__.__name__}")
     rich_print(f"  Search Storage Engine: {search_storage_engine.__class__.__name__}")
+    rich_print(
+        f"  Search Indexing Storage Engine: {search_indexing_storage_engine.__class__.__name__}"
+    )
+    rich_print(
+        f"  CRM Indexing Storage Engine: {crm_indexing_storage_engine.__class__.__name__}"
+    )
     rich_print(f"  CRM: {crm.__class__.__name__}")
+    rich_print(f"  Email Sender: {email_sender.__class__.__name__}")
+    rich_print(f"  Image Store: {image_store.__class__.__name__}")
+    rich_print(f"  Location Resolver: {location_resolver.__class__.__name__}")
+    rich_print(f"  Stripe Client: {stripe_client.__class__.__name__}")
     rich_print("=" * 80)
 
     try:
@@ -228,20 +320,30 @@ async def main() -> None:
                 await sqlite_connection.dispose()
             finally:
                 pass
-        elif service_properties.storage_engine == JupiterWebApiStorageEngine.POSTGRES:
+        else:
             try:
                 await postgres_connection.dispose()
             finally:
                 pass
         try:
-            await aio_session.close()
+            await search_storage_engine.close()
+        finally:
+            pass
+        try:
+            await crm.close()
         finally:
             pass
 
 
 def sync_main() -> None:
     """Run the main function synchronously."""
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        # How watchfiles stops the service to reload it on a change, and how a
+        # person stops it. Uvicorn finishes shutting down and then raises the
+        # signal again, which is no error to print a traceback for.
+        pass
 
 
 if __name__ == "__main__":

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<resources>
+    <!-- The pink of our logo, behind the icon of a notification. -->
+    <color name="notification">#FF4081</color>
+</resources>

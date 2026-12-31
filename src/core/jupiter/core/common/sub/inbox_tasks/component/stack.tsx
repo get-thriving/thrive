@@ -1,6 +1,6 @@
 import type { InboxTask } from "@jupiter/webapi-client";
 import { Stack, ToggleButton, ToggleButtonGroup } from "@mui/material";
-import { Link, useLocation, useSearchParams } from "@remix-run/react";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { AnimatePresence, motion } from "framer-motion";
 
 import type {
@@ -29,6 +29,8 @@ interface InboxTaskStackProps {
   };
   withPages?: PagesProps;
   cardLinkResolver?: (it: InboxTask, parent?: InboxTaskParent) => string;
+  linksEnabled?: boolean;
+  inputsEnabled?: boolean;
   onCardMarkDone?: (it: InboxTask) => void;
   onCardMarkNotDone?: (it: InboxTask) => void;
 }
@@ -58,7 +60,7 @@ export function InboxTaskStack(props: InboxTaskStackProps) {
           exit={{ opacity: 0, height: "0px" }}
           transition={{ duration: 1 }}
         >
-          <Stack spacing={2}>
+          <Stack spacing={1.25}>
             {props.label && (
               <StandardDivider title={props.label} size="large" />
             )}
@@ -84,6 +86,8 @@ export function InboxTaskStack(props: InboxTaskStackProps) {
                   optimisticState={props.optimisticUpdates?.[it.ref_id]}
                   parent={props.moreInfoByRefId?.[it.ref_id]}
                   linkResolver={props.cardLinkResolver}
+                  linksEnabled={props.linksEnabled}
+                  inputsEnabled={props.inputsEnabled}
                   onMarkDone={handleMarkDone}
                   onMarkNotDone={handleMarkNotDone}
                 />

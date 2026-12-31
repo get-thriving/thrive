@@ -1,7 +1,8 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class JupiterArchivalReason(str, Enum):
+class JupiterArchivalReason(StrEnum):
+    ADMIN = "admin"
     GC = "gc"
     SYNC = "sync"
     USER = "user"

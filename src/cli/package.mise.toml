@@ -18,13 +18,13 @@ run = "uv run black src/cli"
 hide = true
 sources = ["src/cli/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/cli --fix"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/cli --fix"
 
 ["package:src:cli:fix:markdownlint"]
 hide = true
 sources = ["src/cli/README.md"]
 outputs = { auto = true }
-run = "npx markdownlint-cli2 --fix src/cli/README.md"
+run = "./tasks/_resources/check/lint/markdownlint-cli2.sh --fix src/cli/README.md"
 
 ["package:src:cli:fix"]
 description = "Fix src/cli module"
@@ -59,20 +59,20 @@ env.MYPYPATH = "../core"
 hide = true
 sources = ["src/cli/**/*.py"]
 outputs = { auto = true }
-run = "cd src/cli && uv run mypy --config=../../tasks/_resources/check/lint/mypy --package jupiter.cli --package tests --explicit-package-bases --show-absolute-path"
+run = "cd src/cli && uv run mypy --config=../../tasks/_resources/check/lint/mypy --package jupiter.cli --explicit-package-bases --show-absolute-path && ../../tasks/_resources/check/lint/mypy-tests.sh"
 
 ["package:src:cli:lint:ruff"]
 env.MYPYPATH = "../core"
 hide = true
 sources = ["src/cli/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/cli"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/cli"
 
 ["package:src:cli:lint:markdownlint-readme"]
 hide = true
 sources = ["src/cli/README.md"]
 outputs = { auto = true }
-run = "npx markdownlint-cli2 src/cli/README.md"
+run = "./tasks/_resources/check/lint/markdownlint-cli2.sh src/cli/README.md"
 
 ["package:src:cli:lint:pyflakes"]
 hide = true

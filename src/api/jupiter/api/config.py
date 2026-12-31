@@ -7,7 +7,6 @@ from typing import (
     Any,
     Generic,
     TypeVar,
-    Union,
     cast,
 )
 
@@ -33,6 +32,7 @@ from jupiter.framework.service.rest.method import RestMethod
 from jupiter.framework.service.rest.resource import RestResource
 from jupiter.framework.service.rest.service import RestService
 from jupiter.framework.service_properties import ServiceProperties
+from jupiter.framework.utils.find_up_the_dir_tree import find_up_the_dir_tree
 from jupiter_webapi_client import AuthenticatedClient
 from jupiter_webapi_client.api.api_key.a_pi_key_exchange import (
     asyncio_detailed as api_key_exchange,
@@ -65,32 +65,21 @@ class JupiterApiProperties(ServiceProperties):
     host: str
     port: int
     sentry_dsn: str
+    sentry_traces_sample_rate: float
     webapi_url: str
     mount_path: str
 
 
 def build_api_properties() -> JupiterApiProperties:
     """Build the API properties from the environment."""
-
-    def find_up_the_dir_tree(partial_path: Union[str, Path]) -> Path:
-        last_here = None
-        right_here = Path(os.path.relpath(__file__)).parent
-        while True:
-            if last_here == right_here:
-                raise Exception(f"Critical error - missing config file {partial_path}")
-            config_file = right_here / partial_path
-            if config_file.exists():
-                return config_file
-            last_here = right_here
-            right_here = right_here.parent
-
-    project_config_path = find_up_the_dir_tree("Config.project")
+    project_config_path = find_up_the_dir_tree(Path(__file__).parent, "Config.project")
 
     dotenv.load_dotenv(dotenv_path=project_config_path, verbose=True)
 
     host = cast(str, os.getenv("HOST"))
     port = int(cast(str, os.getenv("PORT")))
     sentry_dsn = cast(str, os.getenv("SENTRY_DSN"))
+    sentry_traces_sample_rate = float(cast(str, os.getenv("SENTRY_TRACES_SAMPLE_RATE")))
     webapi_server_host = cast(str, os.getenv("WEBAPI_SERVER_HOST"))
     webapi_server_port = int(cast(str, os.getenv("WEBAPI_SERVER_PORT")))
     webapi_url = f"http://{webapi_server_host}:{webapi_server_port}"
@@ -100,6 +89,7 @@ def build_api_properties() -> JupiterApiProperties:
         host=host,
         port=port,
         sentry_dsn=sentry_dsn,
+        sentry_traces_sample_rate=sentry_traces_sample_rate,
         webapi_url=webapi_url,
         mount_path=mount_path,
     )
@@ -140,7 +130,9 @@ class JupiterApiGatewayMethod(
 ):
     """The Jupiter API gateway method."""
 
-    def get_authenticated_client(self, trace_id: TraceId, token: str) -> AuthenticatedClient:  # type: ignore[explicit-any]
+    def get_authenticated_client(  # type: ignore[explicit-any]
+        self, trace_id: TraceId, token: str
+    ) -> AuthenticatedClient:
         """Get the authenticated client."""
         return AuthenticatedClient(
             base_url=self._ports.webapi_client.client._base_url,

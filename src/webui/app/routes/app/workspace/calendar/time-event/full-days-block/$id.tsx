@@ -1,4 +1,4 @@
-import { ApiError, NamedEntityTag } from "@jupiter/webapi-client";
+import { NamedEntityTag } from "@jupiter/webapi-client";
 import {
   Box,
   Button,
@@ -8,37 +8,33 @@ import {
   OutlinedInput,
   Stack,
 } from "@mui/material";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
 import {
+  redirect,
   useActionData,
   useNavigation,
   useSearchParams,
-} from "@remix-run/react";
-import { ReasonPhrases, StatusCodes } from "http-status-codes";
-import { useContext, useEffect, useState } from "react";
+} from "react-router";
 import { z } from "zod";
 import { parseParams } from "zodix";
 import { parseEntityLinkStd } from "@jupiter/core/common/entity-link";
 import { occasionTimeEventName } from "@jupiter/core/common/sub/time_events/time-event";
+import { calendarLeafReturnLocation } from "@jupiter/core/apps/calendar/component/calendar-navigation";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
-import { LeafPanel } from "@jupiter/core/infra/component/layout/leaf-panel";
-import {
-  ActionMultipleSpread,
-  ActionSingle,
-  SectionActions,
-} from "@jupiter/core/infra/component/section-actions";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
 import { TimeEventSourceLink } from "@jupiter/core/common/sub/time_events/component/source-link";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-
-import { basicShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { getSession } from "~/sessions";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { handleLoaderApiError } from "@jupiter/core/infra/errors.server";
+import { basicShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import { strataEntityLabel } from "@jupiter/core/infra/strata/strata-entity-label";
 
 const ParamsSchema = z.object({
   id: z.string(),
@@ -46,6 +42,7 @@ const ParamsSchema = z.object({
 
 export const handle = {
   displayType: DisplayType.LEAF,
+  label: strataEntityLabel("Time event"),
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -58,32 +55,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       allow_archived: true,
     });
 
-    return json({
+    return {
       fullDaysBlock: response.full_days_block,
       scheduleEvent: response.schedule_event,
       person: response.person,
       contact: response.contact,
       occasion: response.occasion,
       vacation: response.vacation,
-    });
+      bigPlanMilestone: response.big_plan_milestone,
+      bigPlan: response.big_plan,
+    };
   } catch (error) {
-    if (error instanceof ApiError && error.status === StatusCodes.NOT_FOUND) {
-      throw new Response(ReasonPhrases.NOT_FOUND, {
-        status: StatusCodes.NOT_FOUND,
-        statusText: ReasonPhrases.NOT_FOUND,
-      });
-    }
-
-    throw error;
+    handleLoaderApiError(error);
   }
 }
 
-export async function action({ request, params }: ActionFunctionArgs) {
-  await getSession(request.headers.get("Cookie"));
+// The block is the calendar's, changed where it comes from: nothing here posts.
+export async function action({ url, params }: ActionFunctionArgs) {
   parseParams(params, ParamsSchema);
-  const url = new URL(request.url);
 
-  return redirect(`/app/workspace/calendar?${url.searchParams}`);
+  return redirect(calendarLeafReturnLocation(url.searchParams));
 }
 
 export const shouldRevalidate: ShouldRevalidateFunction = basicShouldRevalidate;
@@ -91,20 +82,13 @@ export const shouldRevalidate: ShouldRevalidateFunction = basicShouldRevalidate;
 export default function TimeEventFullDaysBlockViewOne() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
   const actionData = useActionData<typeof action>();
-  const topLevelInfo = useContext(TopLevelInfoContext);
   const navigation = useNavigation();
   const [query] = useSearchParams();
 
   const inputsEnabled =
     navigation.state === "idle" && !loaderData.fullDaysBlock.archived;
-  const corePropertyEditable = false;
-
-  const [durationDays, setDurationDays] = useState(
-    loaderData.fullDaysBlock.duration_days,
-  );
-  useEffect(() => {
-    setDurationDays(loaderData.fullDaysBlock.duration_days);
-  }, [loaderData.fullDaysBlock.duration_days]);
+  // What the block is for says when it is: it is only shown here.
+  const durationDays = loaderData.fullDaysBlock.duration_days;
 
   let name = null;
   const { theType } = parseEntityLinkStd(loaderData.fullDaysBlock.owner);
@@ -125,48 +109,38 @@ export default function TimeEventFullDaysBlockViewOne() {
       name = loaderData.vacation!.name;
       break;
 
+    case NamedEntityTag.BIG_PLAN_MILESTONE:
+      name = loaderData.bigPlanMilestone!.name;
+      break;
+
     default:
       throw new Error(`Unknown full-days time event owner type: ${theType}`);
   }
 
   return (
-    <LeafPanel
+    <EntityPanel
+      kind="leaf"
       key={`time-event-full-days-block-${loaderData.fullDaysBlock.ref_id}`}
       fakeKey={`time-event-full-days-block-${loaderData.fullDaysBlock.ref_id}`}
       showArchiveAndRemoveButton
       inputsEnabled={inputsEnabled}
-      entityNotEditable={!corePropertyEditable}
+      entityNotEditable
       entityArchived={loaderData.fullDaysBlock.archived}
-      returnLocation={`/app/workspace/calendar?${query}`}
+      returnLocation={calendarLeafReturnLocation(query)}
     >
       <GlobalError actionResult={actionData} />
       <SectionCard
         id="time-event-full-days-block-properties"
         title="Properties"
-        actions={
-          <SectionActions
-            id="time-event-full-days-block-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionMultipleSpread({
-                actions: [
-                  ActionSingle({
-                    text: "Save",
-                    value: "update",
-                    highlight: true,
-                  }),
-                ],
-              }),
-            ]}
-          />
-        }
       >
         <Box sx={{ display: "flex", flexDirection: "row", gap: "0.25rem" }}>
           <FormControl fullWidth>
-            <InputLabel id="name">Name</InputLabel>
+            <InputLabel htmlFor="name-input" id="name">
+              Name
+            </InputLabel>
             <OutlinedInput
-              label="name"
+              id="name-input"
+              label="Name"
               name="name"
               readOnly={true}
               defaultValue={name}
@@ -176,75 +150,77 @@ export default function TimeEventFullDaysBlockViewOne() {
 
           <TimeEventSourceLink
             timeEvent={loaderData.fullDaysBlock}
-            extraInfo={{ person: loaderData.person ?? undefined }}
+            extraInfo={{
+              person: loaderData.person ?? undefined,
+              bigPlan: loaderData.bigPlan ?? undefined,
+            }}
           />
         </Box>
 
         <FormControl fullWidth>
-          <InputLabel id="startDate" shrink margin="dense">
+          <InputLabel
+            htmlFor="startDate-input"
+            id="startDate"
+            shrink
+            margin="dense"
+          >
             Start Date
           </InputLabel>
           <OutlinedInput
+            id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
-            readOnly={!inputsEnabled || !corePropertyEditable}
-            disabled={!inputsEnabled || !corePropertyEditable}
+            readOnly
+            disabled
             defaultValue={loaderData.fullDaysBlock.start_date}
           />
 
           <FieldError actionResult={actionData} fieldName="/start_date" />
         </FormControl>
 
-        <Stack spacing={2} direction="row">
-          <ButtonGroup variant="outlined" disabled={!corePropertyEditable}>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationDays === 1 ? "contained" : "outlined"}
-              onClick={() => setDurationDays(1)}
-            >
-              1D
-            </Button>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationDays === 3 ? "contained" : "outlined"}
-              onClick={() => setDurationDays(3)}
-            >
-              3d
-            </Button>
-            <Button
-              disabled={!inputsEnabled}
-              variant={durationDays === 7 ? "contained" : "outlined"}
-              onClick={() => setDurationDays(7)}
-            >
-              7d
-            </Button>
+        <Stack spacing={1.25} direction="row">
+          <ButtonGroup variant="outlined" disabled>
+            {[1, 3, 7].map((days) => (
+              <Button
+                key={days}
+                variant={durationDays === days ? "contained" : "outlined"}
+              >
+                {days}d
+              </Button>
+            ))}
           </ButtonGroup>
 
           <FormControl fullWidth>
-            <InputLabel id="durationDays" shrink margin="dense">
+            <InputLabel
+              htmlFor="durationDays-input"
+              id="durationDays"
+              shrink
+              margin="dense"
+            >
               Duration (Days)
             </InputLabel>
             <OutlinedInput
+              id="durationDays-input"
               type="number"
               label="Duration (Days)"
               name="durationDays"
-              readOnly={!inputsEnabled || !corePropertyEditable}
+              readOnly
+              disabled
               value={durationDays}
-              onChange={(e) => setDurationDays(parseInt(e.target.value, 10))}
             />
 
             <FieldError actionResult={actionData} fieldName="/duration_days" />
           </FormControl>
         </Stack>
       </SectionCard>
-    </LeafPanel>
+    </EntityPanel>
   );
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  (params) => `/app/workspace/calendar/time-event/full-days-block/${params.id}`,
+  (_params, searchParams) => calendarLeafReturnLocation(searchParams),
   ParamsSchema,
   {
     notFound: (params) =>

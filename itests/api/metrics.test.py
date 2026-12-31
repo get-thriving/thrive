@@ -4,6 +4,9 @@ from collections.abc import Iterator
 
 import pytest
 import requests
+from jupiter_webapi_client.api.application.invite_users_to_entity import (
+    sync_detailed as invite_users_to_entity_sync,
+)
 from jupiter_webapi_client.api.metrics.metric_create import (
     sync_detailed as metric_create_sync,
 )
@@ -14,6 +17,10 @@ from jupiter_webapi_client.api.test_helper.workspace_set_feature import (
     sync_detailed as workspace_set_feature_sync,
 )
 from jupiter_webapi_client.client import AuthenticatedClient
+from jupiter_webapi_client.models.access_level import AccessLevel
+from jupiter_webapi_client.models.invite_users_to_entity_args import (
+    InviteUsersToEntityArgs,
+)
 from jupiter_webapi_client.models.metric import Metric
 from jupiter_webapi_client.models.metric_create_args import MetricCreateArgs
 from jupiter_webapi_client.models.metric_create_result import MetricCreateResult
@@ -23,11 +30,13 @@ from jupiter_webapi_client.models.metric_entry_create_args import MetricEntryCre
 from jupiter_webapi_client.models.metric_entry_create_result import (
     MetricEntryCreateResult,
 )
+from jupiter_webapi_client.models.named_entity_tag import NamedEntityTag
 from jupiter_webapi_client.models.workspace_feature import WorkspaceFeature
 from jupiter_webapi_client.models.workspace_set_feature_args import (
     WorkspaceSetFeatureArgs,
 )
 
+from itests.api.conftest import AnotherUserAndWorkspace
 from itests.helpers import get_parsed_from_response
 
 
@@ -76,6 +85,295 @@ def create_metric_entry(logged_in_client: AuthenticatedClient):
 
 def _headers(api_key: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {api_key}"}
+
+
+@pytest.fixture()
+def another_user_with_metrics_enabled(
+    webapi_url: str,
+    another_user_and_workspace: AnotherUserAndWorkspace,
+) -> Iterator[AnotherUserAndWorkspace]:
+    def make_client() -> AuthenticatedClient:
+        return AuthenticatedClient(
+            base_url=webapi_url,
+            token=another_user_and_workspace.init_result.auth_token_ext,
+        )
+
+    try:
+        workspace_set_feature_sync(
+            client=make_client(),
+            body=WorkspaceSetFeatureArgs(feature=WorkspaceFeature.METRICS, value=True),
+        )
+        yield another_user_and_workspace
+    finally:
+        workspace_set_feature_sync(
+            client=make_client(),
+            body=WorkspaceSetFeatureArgs(feature=WorkspaceFeature.METRICS, value=False),
+        )
+
+
+_ACL_DENIED_REASON = "You are not allowed to access this entity"
+
+
+def _assert_acl_denied(response: requests.Response) -> None:
+    assert response.status_code == 502
+    body = response.json()
+    assert body["status"] == 401
+    assert body["response"]["reason"] == _ACL_DENIED_REASON
+
+
+def _metric_update_body(ref_id: str, *, name: str) -> dict[str, object]:
+    return {
+        "ref_id": ref_id,
+        "name": {"should_change": True, "value": name},
+        "is_key": {"should_change": False},
+        "icon": {"should_change": False},
+        "collection_period": {"should_change": False},
+        "collection_eisen": {"should_change": False},
+        "collection_difficulty": {"should_change": False},
+        "collection_actionable_from_day": {"should_change": False},
+        "collection_actionable_from_month": {"should_change": False},
+        "collection_due_at_day": {"should_change": False},
+        "collection_due_at_month": {"should_change": False},
+        "metric_direction": {"should_change": False},
+        "schedulability": {"should_change": False},
+        "scheduling_event_duration_mins": {"should_change": False},
+        "scheduling_event_count": {"should_change": False},
+    }
+
+
+@pytest.fixture()
+def grant_metric_access(
+    logged_in_client: AuthenticatedClient,
+    another_user_with_metrics_enabled: AnotherUserAndWorkspace,
+):
+    def _grant(metric: Metric, access_level: AccessLevel) -> str:
+        response = invite_users_to_entity_sync(
+            client=logged_in_client,
+            body=InviteUsersToEntityArgs(
+                entity_type=NamedEntityTag.METRIC,
+                entity_ref_id=metric.ref_id,
+                user_ref_ids=[
+                    another_user_with_metrics_enabled.init_result.new_user.ref_id
+                ],
+                access_level=access_level,
+            ),
+        )
+        assert response.status_code == 200
+        return another_user_with_metrics_enabled.api_key
+
+    return _grant
+
+
+def _assert_other_user_cannot_access_metric(
+    api_url: str,
+    *,
+    metric_ref_id: str,
+    owner_api_key: str,
+    other_api_key: str,
+) -> None:
+    assert other_api_key != owner_api_key
+
+    owner_load_response = requests.get(
+        f"{api_url}/v1/metrics/{metric_ref_id}?allow_archived=false",
+        headers=_headers(owner_api_key),
+        timeout=10,
+    )
+    assert owner_load_response.status_code == 200
+
+    load_response = requests.get(
+        f"{api_url}/v1/metrics/{metric_ref_id}?allow_archived=false",
+        headers=_headers(other_api_key),
+        timeout=10,
+    )
+    _assert_acl_denied(load_response)
+
+    update_response = requests.put(
+        f"{api_url}/v1/metrics/{metric_ref_id}",
+        headers=_headers(other_api_key),
+        json=_metric_update_body(metric_ref_id, name="Hacked Metric"),
+        timeout=10,
+    )
+    _assert_acl_denied(update_response)
+
+    archive_response = requests.delete(
+        f"{api_url}/v1/metrics/{metric_ref_id}",
+        headers=_headers(other_api_key),
+        timeout=10,
+    )
+    _assert_acl_denied(archive_response)
+
+
+def test_api_metric_acl_reader_can_read_but_not_update_or_archive(
+    api_url: str,
+    api_key: str,
+    create_metric,
+    grant_metric_access,
+    another_user_with_metrics_enabled: AnotherUserAndWorkspace,
+) -> None:
+    created = create_metric("Reader ACL Metric")
+    other_api_key = another_user_with_metrics_enabled.api_key
+
+    _assert_other_user_cannot_access_metric(
+        api_url,
+        metric_ref_id=created.ref_id,
+        owner_api_key=api_key,
+        other_api_key=other_api_key,
+    )
+
+    other_api_key = grant_metric_access(created, AccessLevel.READER)
+
+    load_response = requests.get(
+        f"{api_url}/v1/metrics/{created.ref_id}?allow_archived=false",
+        headers=_headers(other_api_key),
+        timeout=10,
+    )
+    assert load_response.status_code == 200
+    metric = load_response.json()["metric"]
+    assert metric["ref_id"] == created.ref_id
+    assert metric["name"] == "Reader ACL Metric"
+    assert load_response.json()["owner"]["ref_id"] is not None
+    assert load_response.json()["access_status"]["access_level"] == "reader"
+
+    update_response = requests.put(
+        f"{api_url}/v1/metrics/{created.ref_id}",
+        headers=_headers(other_api_key),
+        json=_metric_update_body(created.ref_id, name="Hacked Metric"),
+        timeout=10,
+    )
+    _assert_acl_denied(update_response)
+
+    archive_response = requests.delete(
+        f"{api_url}/v1/metrics/{created.ref_id}",
+        headers=_headers(other_api_key),
+        timeout=10,
+    )
+    _assert_acl_denied(archive_response)
+
+
+def test_api_metric_acl_writer_can_read_and_update(
+    api_url: str,
+    create_metric,
+    grant_metric_access,
+) -> None:
+    created = create_metric("Writer Update Metric")
+    other_api_key = grant_metric_access(created, AccessLevel.WRITER)
+
+    load_response = requests.get(
+        f"{api_url}/v1/metrics/{created.ref_id}?allow_archived=false",
+        headers=_headers(other_api_key),
+        timeout=10,
+    )
+    assert load_response.status_code == 200
+    assert load_response.json()["metric"]["name"] == "Writer Update Metric"
+    assert load_response.json()["access_status"]["access_level"] == "writer"
+
+    update_response = requests.put(
+        f"{api_url}/v1/metrics/{created.ref_id}",
+        headers=_headers(other_api_key),
+        json=_metric_update_body(created.ref_id, name="Updated By Writer"),
+        timeout=10,
+    )
+    assert update_response.status_code == 200
+
+    verify_response = requests.get(
+        f"{api_url}/v1/metrics/{created.ref_id}?allow_archived=false",
+        headers=_headers(other_api_key),
+        timeout=10,
+    )
+    assert verify_response.status_code == 200
+    assert verify_response.json()["metric"]["name"] == "Updated By Writer"
+
+
+def test_api_metric_acl_writer_can_read_and_archive(
+    api_url: str,
+    create_metric,
+    grant_metric_access,
+) -> None:
+    created = create_metric("Writer Archive Metric")
+    other_api_key = grant_metric_access(created, AccessLevel.WRITER)
+
+    load_response = requests.get(
+        f"{api_url}/v1/metrics/{created.ref_id}?allow_archived=false",
+        headers=_headers(other_api_key),
+        timeout=10,
+    )
+    assert load_response.status_code == 200
+    assert load_response.json()["metric"]["name"] == "Writer Archive Metric"
+
+    archive_response = requests.delete(
+        f"{api_url}/v1/metrics/{created.ref_id}",
+        headers=_headers(other_api_key),
+        timeout=10,
+    )
+    assert archive_response.status_code == 200
+
+    archived_response = requests.get(
+        f"{api_url}/v1/metrics/{created.ref_id}?allow_archived=true",
+        headers=_headers(other_api_key),
+        timeout=10,
+    )
+    assert archived_response.status_code == 200
+    assert archived_response.json()["metric"]["archived"] is True
+
+
+def test_api_metric_acl_z_denied_without_grant(
+    api_url: str,
+    api_key: str,
+    create_metric,
+    another_user_with_metrics_enabled: AnotherUserAndWorkspace,
+) -> None:
+    created = create_metric("ACL Metric")
+    _assert_other_user_cannot_access_metric(
+        api_url,
+        metric_ref_id=created.ref_id,
+        owner_api_key=api_key,
+        other_api_key=another_user_with_metrics_enabled.api_key,
+    )
+
+
+def test_api_metric_entry_acl(
+    api_url: str,
+    create_metric,
+    create_metric_entry,
+    another_user_with_metrics_enabled: AnotherUserAndWorkspace,
+) -> None:
+    metric = create_metric("ACL Metric")
+    entry = create_metric_entry(metric.ref_id, 42.0)
+    other_api_key = another_user_with_metrics_enabled.api_key
+    entry_url = f"{api_url}/v1/metrics/{metric.ref_id}/entries/{entry.ref_id}"
+
+    load_response = requests.get(
+        f"{entry_url}?allow_archived=false",
+        headers=_headers(other_api_key),
+        timeout=10,
+    )
+    _assert_acl_denied(load_response)
+
+    update_response = requests.put(
+        entry_url,
+        headers=_headers(other_api_key),
+        json={
+            "ref_id": entry.ref_id,
+            "value": {"should_change": True, "value": 99.0},
+            "collection_time": {"should_change": False},
+        },
+        timeout=10,
+    )
+    _assert_acl_denied(update_response)
+
+    archive_response = requests.delete(
+        entry_url,
+        headers=_headers(other_api_key),
+        timeout=10,
+    )
+    _assert_acl_denied(archive_response)
+
+    remove_response = requests.delete(
+        f"{entry_url}/remove",
+        headers=_headers(other_api_key),
+        timeout=10,
+    )
+    _assert_acl_denied(remove_response)
 
 
 def test_api_metric_create(api_url: str, api_key: str) -> None:
@@ -159,6 +457,9 @@ def test_api_metric_update(api_url: str, api_key: str, create_metric) -> None:
             "collection_due_at_day": {"should_change": False},
             "collection_due_at_month": {"should_change": False},
             "metric_direction": {"should_change": False},
+            "schedulability": {"should_change": False},
+            "scheduling_event_duration_mins": {"should_change": False},
+            "scheduling_event_count": {"should_change": False},
         },
         timeout=10,
     )

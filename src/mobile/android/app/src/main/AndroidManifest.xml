@@ -27,6 +27,19 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Firebase makes no address for the app until its owner turns notifications on. -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <!-- How a notification looks when the push doesn't say. The channel is the one the WebUI makes. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_thrive"
+        />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification"
+        />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="nudges" />
     </application>
 
     <!-- Permissions -->

@@ -3,13 +3,14 @@
 import abc
 import textwrap
 from collections.abc import Iterable
-from typing import ClassVar
+from typing import ClassVar, Final, assert_never
 
+from jupiter.core.apps.prm.sub.person.sub.occasion.kind import OccasionKind
 from jupiter.core.archival_reason import JupiterArchivalReason
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.email_address import EmailAddress
-from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
+from jupiter.core.common.sub.access.shareable import ALLOWED_SHARED_ACCESS_OWNER_TYPES
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
 from jupiter.core.common.sub.inbox_tasks.name import InboxTaskName
 from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
@@ -18,19 +19,10 @@ from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
 )
 from jupiter.core.common.sub.inbox_tasks.status import InboxTaskStatus
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.prm.sub.person.sub.occasion.kind import OccasionKind
-from jupiter.core.push_integrations.extra_info import (
-    PushGenerationExtraInfo,
-)
-from jupiter.core.push_integrations.sub.email.user_name import (
-    EmailUserName,
-)
-from jupiter.core.push_integrations.sub.slack.channel_name import (
-    SlackChannelName,
-)
-from jupiter.core.push_integrations.sub.slack.user_name import (
-    SlackUserName,
-)
+from jupiter.core.push_integrations.extra_info import PushGenerationExtraInfo
+from jupiter.core.push_integrations.sub.email.user_name import EmailUserName
+from jupiter.core.push_integrations.sub.slack.channel_name import SlackChannelName
+from jupiter.core.push_integrations.sub.slack.user_name import SlackUserName
 from jupiter.framework.base.adate import ADate
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
@@ -50,7 +42,7 @@ from jupiter.framework.storage.repository import LeafEntityRepository
 from jupiter.framework.update_action import UpdateAction
 
 
-class CannotModifyGeneratedTaskError(Exception):
+class CannotModifyGeneratedTaskError(InputValidationError):
     """Exception raised when you're trying to modify a generated task."""
 
     field: str
@@ -59,6 +51,39 @@ class CannotModifyGeneratedTaskError(Exception):
         """Constructor."""
         super().__init__(f"Cannot modify generated inbox task field {field}")
         self.field = field
+
+
+# The difficulty of the tasks generated for owners that don't carry one of
+# their own. Kept here next to the factories that stamp it, so anything that
+# needs to reason about those tasks ahead of time agrees with them.
+OCCASION_TASK_DIFFICULTY: Final[Difficulty] = Difficulty.EASY
+WORKING_MEM_CLEANUP_TASK_DIFFICULTY: Final[Difficulty] = Difficulty.EASY
+
+
+# Allowed ``EntityLink.the_type`` values for :class:`InboxTask` owners.
+ALLOWED_INBOX_TASK_OWNER_TYPES: Final[frozenset[str]] = frozenset(
+    {
+        NamedEntityTag.TODO_TASK.value,
+        "WorkingMemCollection",
+        NamedEntityTag.TIME_PLAN.value,
+        NamedEntityTag.HABIT.value,
+        NamedEntityTag.CHORE.value,
+        NamedEntityTag.BIG_PLAN.value,
+        NamedEntityTag.JOURNAL.value,
+        NamedEntityTag.METRIC.value,
+        NamedEntityTag.PERSON.value,
+        NamedEntityTag.OCCASION.value,
+        NamedEntityTag.SLACK_TASK.value,
+        NamedEntityTag.EMAIL_TASK.value,
+        "LifePlan",
+    }
+)
+
+# Inbox task owners that can be shared across workspaces; find loads inbox tasks
+# for these via access grants in addition to workspace-local ownership.
+SHAREABLE_INBOX_TASK_OWNER_TYPES: Final[frozenset[str]] = (
+    ALLOWED_INBOX_TASK_OWNER_TYPES & ALLOWED_SHARED_ACCESS_OWNER_TYPES
+)
 
 
 @entity("InboxTaskCollection")
@@ -179,7 +204,7 @@ class InboxTask(LeafSupportEntity):
             status=InboxTaskStatus.NOT_STARTED,
             is_key=False,
             eisen=Eisen.IMPORTANT,
-            difficulty=Difficulty.EASY,
+            difficulty=WORKING_MEM_CLEANUP_TASK_DIFFICULTY,
             actionable_date=None,
             due_date=due_date,
             notes=None,
@@ -425,7 +450,7 @@ class InboxTask(LeafSupportEntity):
             status=InboxTaskStatus.NOT_STARTED,
             is_key=False,
             eisen=Eisen.IMPORTANT,
-            difficulty=Difficulty.EASY,
+            difficulty=OCCASION_TASK_DIFFICULTY,
             actionable_date=due_date.subtract_days(preparation_days_cnt),
             due_date=due_date,
             notes=None,
@@ -540,27 +565,9 @@ class InboxTask(LeafSupportEntity):
 
         the_name = name.or_else(self.name)
 
-        the_status = self.status
-        the_working_time = self.working_time
-        the_completed_time = self.completed_time
-        if status.should_change:
-            if (
-                not self.status.is_working_or_more
-                and status.just_the_value.is_working_or_more
-            ):
-                the_working_time = ctx.action_timestamp
-            elif (
-                self.status.is_working_or_more
-                and not status.just_the_value.is_working_or_more
-            ):
-                the_working_time = None
-
-            if not self.status.is_completed and status.just_the_value.is_completed:
-                the_completed_time = ctx.action_timestamp
-            elif self.status.is_completed and not status.just_the_value.is_completed:
-                the_completed_time = None
-
-            the_status = status.just_the_value
+        the_status, the_working_time, the_completed_time = self._status_change(
+            ctx, status
+        )
 
         the_is_key = is_key.or_else(self.is_key)
 
@@ -609,28 +616,9 @@ class InboxTask(LeafSupportEntity):
 
         the_name = name.or_else(self.name)
 
-        the_status = self.status
-        the_working_time = self.working_time
-        the_completed_time = self.completed_time
-        if status.should_change:
-
-            if (
-                not self.status.is_working_or_more
-                and status.just_the_value.is_working_or_more
-            ):
-                the_working_time = ctx.action_timestamp
-            elif (
-                self.status.is_working_or_more
-                and not status.just_the_value.is_working_or_more
-            ):
-                the_working_time = None
-
-            if not self.status.is_completed and status.just_the_value.is_completed:
-                the_completed_time = ctx.action_timestamp
-            elif self.status.is_completed and not status.just_the_value.is_completed:
-                the_completed_time = None
-
-            the_status = status.just_the_value
+        the_status, the_working_time, the_completed_time = self._status_change(
+            ctx, status
+        )
 
         the_is_key = is_key.or_else(self.is_key)
 
@@ -995,27 +983,9 @@ class InboxTask(LeafSupportEntity):
         else:
             the_name = self.name
 
-        the_status = self.status
-        the_working_time = self.working_time
-        the_completed_time = self.completed_time
-        if status.should_change:
-            if (
-                not self.status.is_working_or_more
-                and status.just_the_value.is_working_or_more
-            ):
-                the_working_time = ctx.action_timestamp
-            elif (
-                self.status.is_working_or_more
-                and not status.just_the_value.is_working_or_more
-            ):
-                the_working_time = None
-
-            if not self.status.is_completed and status.just_the_value.is_completed:
-                the_completed_time = ctx.action_timestamp
-            elif self.status.is_completed and not status.just_the_value.is_completed:
-                the_completed_time = None
-
-            the_status = status.just_the_value
+        the_status, the_working_time, the_completed_time = self._status_change(
+            ctx, status
+        )
 
         if is_key.should_change:
             if not parent_link_namespace_allows_user_field_edits(
@@ -1114,20 +1084,31 @@ class InboxTask(LeafSupportEntity):
         """Whether this task is complete or not."""
         return self.status.is_completed
 
-    @staticmethod
-    def _build_name_for_working_mem_cleanup(
-        recurring_task_timeline: str,
-    ) -> InboxTaskName:
-        return InboxTaskName(f"Clean up working memory for [{recurring_task_timeline}]")
+    def _status_change(
+        self, ctx: DomainContext, status: UpdateAction[InboxTaskStatus]
+    ) -> tuple[InboxTaskStatus, Timestamp | None, Timestamp | None]:
+        """The status, and when work on the task started and ended, after a change.
 
-    @staticmethod
-    def _build_name_for_time_plan(
-        period: RecurringTaskPeriod,
-        recurring_task_timeline: str,
-    ) -> InboxTaskName:
-        return InboxTaskName(
-            f"Make {period.value} plan for [{recurring_task_timeline}]"
-        )
+        A task is stamped when it gets to working or to done, and unstamped when
+        it goes back from there.
+        """
+        if not status.should_change:
+            return self.status, self.working_time, self.completed_time
+        new_status = status.just_the_value
+
+        the_working_time = self.working_time
+        if new_status.is_working_or_more != self.status.is_working_or_more:
+            the_working_time = (
+                ctx.action_timestamp if new_status.is_working_or_more else None
+            )
+
+        the_completed_time = self.completed_time
+        if new_status.is_completed != self.status.is_completed:
+            the_completed_time = (
+                ctx.action_timestamp if new_status.is_completed else None
+            )
+
+        return new_status, the_working_time, the_completed_time
 
     @staticmethod
     def _build_name_for_habit(
@@ -1167,6 +1148,8 @@ class InboxTask(LeafSupportEntity):
                 )
             case OccasionKind.OTHER:
                 return InboxTaskName(f"Wish {occasion_person_name}'s on their {name}")
+            case _:
+                assert_never(occasion_kind)
 
     @staticmethod
     def _build_name_for_slack_task(
@@ -1247,7 +1230,6 @@ class InboxTaskRepository(LeafEntityRepository[InboxTask], abc.ABC):
     @abc.abstractmethod
     async def count_all_for_owner(
         self,
-        parent_ref_id: EntityId,
         owner: EntityLink | list[EntityLink],
         allow_archived: (
             bool | JupiterArchivalReason | list[JupiterArchivalReason]
@@ -1258,13 +1240,14 @@ class InboxTaskRepository(LeafEntityRepository[InboxTask], abc.ABC):
     @abc.abstractmethod
     async def find_all_for_owner_created_desc(
         self,
-        parent_ref_id: EntityId,
         owner: EntityLink | list[EntityLink],
         allow_archived: (
             bool | JupiterArchivalReason | list[JupiterArchivalReason]
         ) = False,
         retrieve_offset: int | None = None,
         retrieve_limit: int | None = None,
+        filter_status: Iterable[InboxTaskStatus] | NoFilter = NO_FILTER,
+        filter_completed_after: Timestamp | NoFilter = NO_FILTER,
     ) -> list[InboxTask]:
         """Find all inbox tasks for an owner link (or set of links)."""
 
@@ -1278,6 +1261,7 @@ class InboxTaskRepository(LeafEntityRepository[InboxTask], abc.ABC):
         ) = False,
         filter_ref_ids: Iterable[EntityId] | None = None,
         filter_status: Iterable[InboxTaskStatus] | NoFilter = NO_FILTER,
+        filter_completed_after: Timestamp | NoFilter = NO_FILTER,
     ) -> list[InboxTask]:
         """Find inbox tasks whose owner matches any of the given type:purpose prefixes."""
 
@@ -1306,3 +1290,10 @@ class InboxTaskRepository(LeafEntityRepository[InboxTask], abc.ABC):
         filter_exclude_ref_ids: Iterable[EntityId] | None = None,
     ) -> list[InboxTask]:
         """Find all completed inbox tasks in a time range."""
+
+    @abc.abstractmethod
+    async def find_owner_ref_ids_with_uncompleted_tasks(
+        self,
+        owner: EntityLink | list[EntityLink],
+    ) -> frozenset[EntityId]:
+        """Owner ref ids that have at least one unarchived, uncompleted inbox task."""

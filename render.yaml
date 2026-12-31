@@ -2,7 +2,8 @@ previews:
   generation: automatic
   expireAfterDays: 1
 
-# WebAPI shared env (see also per-service overrides, e.g. SQLITE on webapi-srv uses /data).
+# Shared env for WebAPI (and WebUI for blend flags + secrets).
+# Per-service overrides still apply (e.g. SQLITE on webapi-srv uses /data).
 envVarGroups:
   - name: jupiter-webapi-config
     envVars:
@@ -20,16 +21,58 @@ envVarGroups:
         value: /jupiter/src/core/migrations/alembic.postgres.ini
       - key: ALEMBIC_MIGRATIONS_PATH
         value: /jupiter/src/core/migrations/postgres
+      - key: AUTH_PROVIDER
+        value: local-google-apple
+      - key: EMAIL_VERIFICATION_STRATEGY
+        value: verify
+        previewValue: none
+      # Per-PR QA environments last a day and nobody watches Sentry for them,
+      # so they report to their own console instead of mixing into the
+      # production project's issues.
+      - key: TELEMETRY
+        value: sentry
+        previewValue: local
+      - key: CRM
+        value: resend
+        previewValue: noop
+      # Only production sells. Previews share production's secrets, so they must
+      # never get hold of the live Stripe key (ADR 0024).
+      - key: COMMERCE
+        value: stripe
+        previewValue: noop
+      # Only production nudges people. Previews share production's secrets, and what
+      # they'd send would come from the same Thrive (ADR 0032).
+      - key: NOTIFICATIONS
+        value: push
+        previewValue: noop
+      # Stripe as the merchant of record of what is sold. It has to be activated
+      # on the Stripe account first (Dashboard, Settings, Managed Payments).
+      - key: STRIPE_MANAGED_PAYMENTS
+        value: "true"
+        previewValue: "false"
+      # Where self-hosted buyers log in to Stripe's customer portal, which the
+      # emails with their license point to: `terraform output -raw
+      # portal_login_url`.
+      - key: STRIPE_PORTAL_LOGIN_URL
+        sync: false
+      - key: LOCATION_RESOLVER
+        value: google-maps
       - key: WEBAPI_STORAGE_ENGINE
         value: postgres
-      - key: WEBAPI_TELEMETRY
-        value: sentry
-        previewValue: sentry
       - key: WEBAPI_SEARCH
         value: algolia
-      - key: WEBAPI_CRM
-        value: wix
+      # Previews are the staging environment: they share its bucket, each under
+      # a prefix of its own instance (ADR 0018).
+      - key: WEBAPI_IMAGE_STORE
+        value: gcs
+      - key: IMAGE_STORE_GCS_AVATARS_BUCKET
+        value: jupiter-thrive-production-avatars
+        previewValue: jupiter-thrive-staging-avatars
+      - key: WEBAPI_EMAIL_SENDER
+        value: resend
         previewValue: noop
+      - key: RESEND_FROM_EMAIL
+        value: "Thrive <hello@updates.get-thriving.com>"
   - name: jupiter-webapi-secrets
     envVars:
       - key: ALGOLIA_APP_ID
@@ -38,18 +81,75 @@ envVarGroups:
         sync: false
       - key: AUTH_TOKEN_SECRET
         sync: false
-      - key: SENTRY_DSN
+      - key: RESEND_API_KEY
         sync: false
-      - key: WIX_ACCOUNT_ID
+      # No SENTRY_DSN here: each Python service sets its own, so that it reports to
+      # its own Sentry project. The value is the one of the same name in
+      # `terraform output sentry_dsns` (ADR 0026).
+      - key: GOOGLE_MAPS_API_KEY
         sync: false
-      - key: WIX_API_KEY
+      - key: IMAGE_STORE_GCS_CREDENTIALS
         sync: false
-      - key: WIX_SITE_ID
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REFRESH_TOKEN_ENCRYPTION_KEY
+        sync: false
+      - key: APPLE_TEAM_ID
+        sync: false
+      - key: APPLE_KEY_ID
+        sync: false
+      - key: APPLE_SERVICES_ID
+        sync: false
+      - key: GOOGLE_IOS_CLIENT_ID
+        sync: false
+      - key: APPLE_PRIVATE_KEY
+        sync: false
+      - key: APPLE_REFRESH_TOKEN_ENCRYPTION_KEY
+        sync: false
+      # Only read when COMMERCE=stripe, which previews are not (see COMMERCE).
+      # The webhook secret is `terraform output -raw stripe_webhook_secret`.
+      - key: STRIPE_API_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      # What signs the licenses commerce issues, and so the WebAPI and the
+      # commerce-sync cron when COMMERCE=stripe. The public half of the key is in
+      # code (licensing/public_keys.py), under the same id.
+      - key: LICENSE_SIGNING_KID
+        sync: false
+      - key: LICENSE_SIGNING_PRIVATE_KEY
+        sync: false
+      # What signs the web pushes, required with NOTIFICATIONS=push. Changing it means
+      # that everyone has to turn notifications on again. How to make one is in
+      # src/webapi/notifications-do-all/README.md.
+      - key: WEB_PUSH_PRIVATE_KEY
+        sync: false
+      # What sends notifications to iPhones and iPads (APPLE_TEAM_ID is above), and to
+      # Android. Each is optional: with none, the app doesn't offer notifications there.
+      # The last is `mise run infra:output firebase_service_account`.
+      - key: APPLE_PUSH_KEY_ID
+        sync: false
+      - key: APPLE_PUSH_PRIVATE_KEY
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT
         sync: false
 
+# Repo-root-relative globs for auto-deploy builds. See https://render.com/docs/monorepo-support
 services:
 - type: web
   name: jupiter-webui
+  buildFilter:
+    paths:
+      - src/webui/**
+      - src/core/jupiter/core/**
+      - gen/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - assets/**
+      - src/Config.global
   runtime: docker
   dockerfilePath: ./src/webui/Dockerfile
   dockerContext: .
@@ -65,14 +165,10 @@ services:
     generation: automatic
     plan: starter
   envVars:
-    - key: UNIVERSE
-      value: thrive
-    - key: ENV
-      value: production
-      previewValue: staging
-    - key: INSTANCE
-      value: Main
-      previewValue: TO-FILL
+    - fromGroup: jupiter-webapi-config
+    - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_SERVER_HOST
       fromService:
         name: jupiter-webapi-srv
@@ -89,7 +185,10 @@ services:
         type: web
         envVarKey: RENDER_EXTERNAL_URL
     - key: WEBUI_URL
-      value: https://app.get-thriving.com
+      fromService:
+        name: jupiter-webui
+        type: web
+        envVarKey: RENDER_EXTERNAL_URL
     - key: API_URL
       value: https://api.get-thriving.com
     - key: MCP_URL
@@ -98,13 +197,94 @@ services:
       value: https://docs.get-thriving.com
     - key: SESSION_COOKIE_SECURE
       value: true
+    - key: PUBLISHED_URL
+      fromService:
+        name: jupiter-published
+        type: web
+        envVarKey: RENDER_EXTERNAL_URL
+- type: web
+  name: jupiter-published
+  buildFilter:
+    paths:
+      - src/published/**
+      - src/core/jupiter/core/**
+      - gen/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - assets/**
+      - src/Config.global
+  runtime: docker
+  dockerfilePath: ./src/published/Dockerfile
+  dockerContext: .
+  region: frankfurt
+  plan: starter
+  autoDeploy: true
+  rootDir: .
+  numInstances: 1
+  healthCheckPath: /publish/healthz
+  domains:
+    - published.get-thriving.com
+  previews:
+    generation: automatic
+    plan: starter
+  envVars:
+    - key: UNIVERSE
+      value: thrive
+    - key: ENV
+      value: production
+      previewValue: staging
+    - key: INSTANCE
+      value: Main
+      previewValue: TO-FILL
+    # No shared group here, so the telemetry is set here. A pull request preview
+    # reports to its own console, as the group does for the others.
+    - key: TELEMETRY
+      value: sentry
+      previewValue: local
+    - key: SENTRY_DSN
+      sync: false
+    - key: WEBAPI_SERVER_HOST
+      fromService:
+        name: jupiter-webapi-srv
+        type: web
+        property: host
+    - key: WEBAPI_SERVER_PORT
+      fromService:
+        name: jupiter-webapi-srv
+        type: web
+        property: port
+    - key: PUBLISHED_URL
+      fromService:
+        name: jupiter-published
+        type: web
+        envVarKey: RENDER_EXTERNAL_URL
+    - key: DOCS_URL
+      value: https://docs.get-thriving.com
+    - key: AUTH_PROVIDER
+      value: local-google-apple
+    - key: EMAIL_VERIFICATION_STRATEGY
+      value: verify
+      previewValue: none
+    - key: LOCATION_RESOLVER
+      value: google-maps
+    - key: GOOGLE_MAPS_API_KEY
+      sync: false
 - type: web
   name: jupiter-webapi-srv
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
   runtime: docker
   dockerfilePath: ./src/webapi/srv/Dockerfile
   dockerContext: .
   region: frankfurt
-  plan: starter
+  plan: standard
   autoDeploy: true
   rootDir: .
   numInstances: 1
@@ -117,6 +297,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: SQLITE_DB_URL
       value: sqlite+aiosqlite:////data/jupiter.sqlite
     - key: POSTGRES_DB_URL
@@ -126,6 +308,14 @@ services:
 # Schedules match ``get_background_mutation_crontab()`` on each use case (see ``background_mutation_use_case``).
 - type: cron
   name: jupiter-webapi-gc-do-all
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
   runtime: docker
   dockerfilePath: ./src/webapi/gc-do-all/Dockerfile
   dockerContext: .
@@ -137,6 +327,182 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
+    - key: WEBAPI_CRON_EXECUTION_MODE
+      value: start-run-stop
+    - key: POSTGRES_DB_URL
+      fromDatabase:
+        name: jupiter-webapi-db
+        property: connectionString
+- type: cron
+  name: jupiter-webapi-clear-abandoned-users-do-all
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
+  runtime: docker
+  dockerfilePath: ./src/webapi/clear-abandoned-users-do-all/Dockerfile
+  dockerContext: .
+  region: frankfurt
+  plan: starter
+  schedule: "0 4 * * *"
+  autoDeploy: true
+  rootDir: .
+  envVars:
+    - fromGroup: jupiter-webapi-config
+    - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
+    - key: WEBAPI_CRON_EXECUTION_MODE
+      value: start-run-stop
+    - key: POSTGRES_DB_URL
+      fromDatabase:
+        name: jupiter-webapi-db
+        property: connectionString
+- type: cron
+  name: jupiter-webapi-commerce-sync-do-all
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
+  runtime: docker
+  dockerfilePath: ./src/webapi/commerce-sync-do-all/Dockerfile
+  dockerContext: .
+  region: frankfurt
+  plan: starter
+  schedule: "0 * * * *"
+  autoDeploy: true
+  rootDir: .
+  envVars:
+    - fromGroup: jupiter-webapi-config
+    - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
+    - key: WEBAPI_CRON_EXECUTION_MODE
+      value: start-run-stop
+    - key: POSTGRES_DB_URL
+      fromDatabase:
+        name: jupiter-webapi-db
+        property: connectionString
+- type: cron
+  name: jupiter-webapi-notifications-do-all
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
+  runtime: docker
+  dockerfilePath: ./src/webapi/notifications-do-all/Dockerfile
+  dockerContext: .
+  region: frankfurt
+  plan: starter
+  schedule: "*/10 * * * *"
+  autoDeploy: true
+  rootDir: .
+  envVars:
+    - fromGroup: jupiter-webapi-config
+    - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
+    - key: WEBAPI_CRON_EXECUTION_MODE
+      value: start-run-stop
+    - key: POSTGRES_DB_URL
+      fromDatabase:
+        name: jupiter-webapi-db
+        property: connectionString
+- type: cron
+  name: jupiter-webapi-image-gc-do-all
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
+  runtime: docker
+  dockerfilePath: ./src/webapi/image-gc-do-all/Dockerfile
+  dockerContext: .
+  region: frankfurt
+  plan: starter
+  schedule: "30 4 * * *"
+  autoDeploy: true
+  rootDir: .
+  envVars:
+    - fromGroup: jupiter-webapi-config
+    - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
+    - key: WEBAPI_CRON_EXECUTION_MODE
+      value: start-run-stop
+    - key: POSTGRES_DB_URL
+      fromDatabase:
+        name: jupiter-webapi-db
+        property: connectionString
+- type: cron
+  name: jupiter-webapi-sync-google-user-data-do-all
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
+  runtime: docker
+  dockerfilePath: ./src/webapi/sync-google-user-data-do-all/Dockerfile
+  dockerContext: .
+  region: frankfurt
+  plan: starter
+  schedule: "0 5 * * *"
+  autoDeploy: true
+  rootDir: .
+  envVars:
+    - fromGroup: jupiter-webapi-config
+    - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
+    - key: WEBAPI_CRON_EXECUTION_MODE
+      value: start-run-stop
+    - key: POSTGRES_DB_URL
+      fromDatabase:
+        name: jupiter-webapi-db
+        property: connectionString
+- type: cron
+  name: jupiter-webapi-sync-apple-user-data-do-all
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
+  runtime: docker
+  dockerfilePath: ./src/webapi/sync-apple-user-data-do-all/Dockerfile
+  dockerContext: .
+  region: frankfurt
+  plan: starter
+  schedule: "0 6 * * *"
+  autoDeploy: true
+  rootDir: .
+  envVars:
+    - fromGroup: jupiter-webapi-config
+    - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -145,6 +511,14 @@ services:
         property: connectionString
 - type: cron
   name: jupiter-webapi-gen-do-all
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
   runtime: docker
   dockerfilePath: ./src/webapi/gen-do-all/Dockerfile
   dockerContext: .
@@ -156,6 +530,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -164,6 +540,14 @@ services:
         property: connectionString
 - type: cron
   name: jupiter-webapi-schedule-external-sync-do-all
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
   runtime: docker
   dockerfilePath: ./src/webapi/schedule-external-sync-do-all/Dockerfile
   dockerContext: .
@@ -175,6 +559,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -183,6 +569,14 @@ services:
         property: connectionString
 - type: cron
   name: jupiter-webapi-search-index-backfill-do-all
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
   runtime: docker
   dockerfilePath: ./src/webapi/search-index-backfill-do-all/Dockerfile
   dockerContext: .
@@ -194,6 +588,37 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
+    - key: WEBAPI_CRON_EXECUTION_MODE
+      value: start-run-stop
+    - key: POSTGRES_DB_URL
+      fromDatabase:
+        name: jupiter-webapi-db
+        property: connectionString
+- type: cron
+  name: jupiter-webapi-crm-backfill-do-all
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
+  runtime: docker
+  dockerfilePath: ./src/webapi/crm-backfill-do-all/Dockerfile
+  dockerContext: .
+  region: frankfurt
+  plan: starter
+  schedule: "0 * * * *"
+  autoDeploy: true
+  rootDir: .
+  envVars:
+    - fromGroup: jupiter-webapi-config
+    - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -202,6 +627,14 @@ services:
         property: connectionString
 - type: cron
   name: jupiter-webapi-search-mutation-log-drain-do-all
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
   runtime: docker
   dockerfilePath: ./src/webapi/search-mutation-log-drain-do-all/Dockerfile
   dockerContext: .
@@ -214,6 +647,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -221,9 +656,17 @@ services:
         name: jupiter-webapi-db
         property: connectionString
 - type: cron
-  name: jupiter-webapi-search-mutation-log-processing-requeue-do-all
+  name: jupiter-webapi-search-mutation-requeue-do-all
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
   runtime: docker
-  dockerfilePath: ./src/webapi/search-mutation-log-processing-requeue-do-all/Dockerfile
+  dockerfilePath: ./src/webapi/search-mutation-requeue-do-all/Dockerfile
   dockerContext: .
   region: frankfurt
   plan: starter
@@ -233,6 +676,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -241,6 +686,14 @@ services:
         property: connectionString
 - type: cron
   name: jupiter-webapi-stats-do-all
+  buildFilter:
+    paths:
+      - src/webapi/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
   runtime: docker
   dockerfilePath: ./src/webapi/stats-do-all/Dockerfile
   dockerContext: .
@@ -252,6 +705,8 @@ services:
   envVars:
     - fromGroup: jupiter-webapi-config
     - fromGroup: jupiter-webapi-secrets
+    - key: SENTRY_DSN
+      sync: false
     - key: WEBAPI_CRON_EXECUTION_MODE
       value: start-run-stop
     - key: POSTGRES_DB_URL
@@ -260,6 +715,15 @@ services:
         property: connectionString
 - type: web
   name: jupiter-api
+  buildFilter:
+    paths:
+      - src/api/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - gen/py/webapi-client/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
   domains:
     - api.get-thriving.com
   runtime: docker
@@ -275,6 +739,14 @@ services:
     generation: automatic
     plan: starter
   envVars:
+    # These two read no shared group, so they set the telemetry themselves. Without
+    # it they fall back to `local` and never report to Sentry. A pull request
+    # preview reports to its own console, as the group does for the others.
+    - key: TELEMETRY
+      value: sentry
+      previewValue: local
+    - key: SENTRY_DSN
+      sync: false
     - key: UNIVERSE
       value: thrive
     - key: ENV
@@ -295,6 +767,15 @@ services:
         property: port
 - type: web
   name: jupiter-mcp
+  buildFilter:
+    paths:
+      - src/mcp/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - gen/py/webapi-client/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
   runtime: docker
   dockerfilePath: ./src/mcp/Dockerfile
   domains:
@@ -310,6 +791,72 @@ services:
     generation: automatic
     plan: starter
   envVars:
+    # These two read no shared group, so they set the telemetry themselves. Without
+    # it they fall back to `local` and never report to Sentry. A pull request
+    # preview reports to its own console, as the group does for the others.
+    - key: TELEMETRY
+      value: sentry
+      previewValue: local
+    - key: SENTRY_DSN
+      sync: false
+    - key: UNIVERSE
+      value: thrive
+    - key: ENV
+      value: production
+      previewValue: staging
+    - key: INSTANCE
+      value: Main
+      previewValue: TO-FILL
+    - key: WEBAPI_SERVER_HOST
+      fromService:
+        name: jupiter-webapi-srv
+        type: web
+        property: host
+    - key: WEBAPI_SERVER_PORT
+      fromService:
+        name: jupiter-webapi-srv
+        type: web
+        property: port
+    - key: PUBLIC_URL
+      fromService:
+        name: jupiter-mcp
+        type: web
+        envVarKey: RENDER_EXTERNAL_URL
+    - key: WEBUI_URL
+      fromService:
+        name: jupiter-webui
+        type: web
+        envVarKey: RENDER_EXTERNAL_URL
+- type: web
+  name: jupiter-webhooks
+  buildFilter:
+    paths:
+      - src/webhooks/**
+      - src/core/**
+      - src/alib/py/framework/**
+      - gen/py/webapi-client/**
+      - pyproject.toml
+      - uv.lock
+      - src/Config.global
+  runtime: docker
+  dockerfilePath: ./src/webhooks/Dockerfile
+  domains:
+    - webhooks.get-thriving.com
+  dockerContext: .
+  region: frankfurt
+  plan: starter
+  autoDeploy: true
+  rootDir: .
+  numInstances: 1
+  healthCheckPath: /healthz
+  envVars:
+    # Reads no shared group, so it sets the telemetry itself, as the API and the
+    # MCP do. A pull request preview reports to its own console.
+    - key: TELEMETRY
+      value: sentry
+      previewValue: local
+    - key: SENTRY_DSN
+      sync: false
     - key: UNIVERSE
       value: thrive
     - key: ENV
@@ -330,6 +877,12 @@ services:
         property: port
 - type: web
   name: jupiter-docs
+  buildFilter:
+    paths:
+      - src/docs/**
+      - tasks/build/docs.sh
+      - tasks/_sentry-build-canary.sh
+      - src/Config.global
   runtime: static
   buildCommand: ./tasks/build/docs.sh
   staticPublishPath: .build-cache/docs
@@ -338,6 +891,9 @@ services:
   previews:
     generation: automatic
   envVars:
+    # Where the build sends its canary (tasks/_sentry-build-canary.sh).
+    - key: SENTRY_DSN
+      sync: false
     - key: UNIVERSE
       value: thrive
     - key: ENV
@@ -349,12 +905,54 @@ services:
     - key: UV_VERSION
       value: 0.9.11
     - key: NODE_VERSION
-      value: 22.14.0
+      value: 22.23.3
     - key: PYTHON_VERSION
       value: 3.13.0
     - key: API_URL
       fromService:
         name: jupiter-api
+        type: web
+        envVarKey: RENDER_EXTERNAL_URL
+- type: web
+  name: jupiter-landing
+  buildFilter:
+    paths:
+      - src/landing/**
+      - src/core/jupiter/core/infra/component/strata-tokens.ts
+      - src/core/jupiter/core/infra/component/strata-color-variables.tsx
+      - assets/jupiter.ico
+      - tasks/build/landing.sh
+      - tasks/_sentry-build-canary.sh
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - src/Config.global
+  runtime: static
+  buildCommand: ./tasks/build/landing.sh
+  staticPublishPath: src/landing/build/client
+  domains:
+    - get-thriving.com
+    - www.get-thriving.com
+  previews:
+    generation: automatic
+  envVars:
+    # Where the build sends its canary (tasks/_sentry-build-canary.sh).
+    - key: SENTRY_DSN
+      sync: false
+    - key: NODE_VERSION
+      value: 22.23.3
+    # Production links to the hosted apps (the defaults in src/Config.global):
+    # RENDER_EXTERNAL_URL is the onrender.com address, not the custom domain.
+    # A preview links to its own WebUI and docs instead; tasks/build/landing.sh
+    # reads these only when IS_PULL_REQUEST is true.
+    - key: PREVIEW_WEBUI_URL
+      fromService:
+        name: jupiter-webui
+        type: web
+        envVarKey: RENDER_EXTERNAL_URL
+    - key: PREVIEW_DOCS_URL
+      fromService:
+        name: jupiter-docs
         type: web
         envVarKey: RENDER_EXTERNAL_URL
 

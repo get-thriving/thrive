@@ -1,5 +1,7 @@
 """The CLI entry-point for jupiter."""
 
+# Wiring (ADR 0027): builds the CLI from its config and runs the command asked for.
+
 import asyncio
 import logging
 import sys
@@ -7,15 +9,30 @@ import sys
 import jupiter.cli.command
 import jupiter.core
 from jupiter.cli.config import JupiterCliAppForm, build_cli_properties
-from jupiter.core.application.impl.crm.noop import NoOpCRM
+from jupiter.core.apps.crm.crm import CRM, CrmDeploymentContext
+from jupiter.core.apps.crm.impl.noop import NoOpCRM
+from jupiter.core.apps.crm.impl.resend import ResendCRM
+from jupiter.core.apps.crm.impl.sqlite.indexing_storage_engine import (
+    SqliteCRMIndexingStorageEngine,
+)
+from jupiter.core.auth.sub.email_verification.impl.noop import NoOpEmailSender
+from jupiter.core.backend_blend import JupiterCrmBackend
+from jupiter.core.commerce.impl.noop_stripe_client import NoopStripeClient
+from jupiter.core.common.sub.images.impl.noop import NoOpImageStore
+from jupiter.core.common.sub.locations.resolver.impl.noop import NoOpLocationResolver
+from jupiter.core.common.sub.search.impl.sqlite.indexing_storage_engine import (
+    SqliteSearchIndexingStorageEngine,
+)
+from jupiter.core.common.sub.search.impl.sqlite.storage_engine import (
+    SqliteSearchStorageEngine,
+)
 from jupiter.core.config import (
     JupiterPorts,
     build_global_properties,
 )
-from jupiter.core.search.impl.sqlite.indexing_storage_engine import (
-    SqliteSearchIndexingStorageEngine,
+from jupiter.core.notifications.impl.noop_notification_sender import (
+    NoOpNotificationSender,
 )
-from jupiter.core.search.impl.sqlite.storage_engine import SqliteSearchStorageEngine
 from jupiter.framework.appform.cli.session_storage import SessionStorage
 from jupiter.framework.auth.auth_token_stamper import AuthTokenStamper
 from jupiter.framework.concepts.standard import ModuleExplorerConceptRegistry
@@ -69,6 +86,9 @@ async def main() -> None:
     search_indexing_storage_engine = SqliteSearchIndexingStorageEngine(
         realm_codec_registry, sqlite_connection
     )
+    crm_indexing_storage_engine = SqliteCRMIndexingStorageEngine(
+        realm_codec_registry, sqlite_connection
+    )
     mutation_invocation_storage_engine = SqliteMutationInvocationStorageEngine(
         realm_codec_registry, sqlite_connection
     )
@@ -77,7 +97,19 @@ async def main() -> None:
         jupiter.core
     )
 
-    crm = NoOpCRM()
+    deployment = CrmDeploymentContext(
+        universe=global_properties.universe,
+        env=global_properties.env,
+        instance=global_properties.instance,
+    )
+    crm: CRM
+    if global_properties.crm_backend == JupiterCrmBackend.RESEND:
+        crm = ResendCRM(
+            api_key="",
+            deployment=deployment,
+        )
+    else:
+        crm = NoOpCRM(deployment=deployment)
 
     session_storage = SessionStorage(
         cli_properties.session_info_path, realm_codec_registry
@@ -88,11 +120,21 @@ async def main() -> None:
         time_provider=time_provider,
     )
 
+    email_sender = NoOpEmailSender(env=global_properties.env)
+
+    image_store = NoOpImageStore()
+
     ports = JupiterPorts(
         domain_storage_engine=domain_storage_engine,
         search_storage_engine=search_storage_engine,
         search_indexing_storage_engine=search_indexing_storage_engine,
+        crm_indexing_storage_engine=crm_indexing_storage_engine,
         crm=crm,
+        email_sender=email_sender,
+        stripe_client=NoopStripeClient(),
+        image_store=image_store,
+        location_resolver=NoOpLocationResolver(),
+        notification_sender=NoOpNotificationSender(),
     )
 
     console = Console()

@@ -4,8 +4,10 @@
 /* eslint-disable */
 import type { ADate } from './ADate';
 import type { ChoreName } from './ChoreName';
+import type { ChoreSyncedState } from './ChoreSyncedState';
 import type { EntityId } from './EntityId';
 import type { RecurringTaskGenParams } from './RecurringTaskGenParams';
+import type { SchedulingParams } from './SchedulingParams';
 import type { Timestamp } from './Timestamp';
 /**
  * A chore.
@@ -23,11 +25,15 @@ export type Chore = {
     aspect_ref_id: EntityId;
     chapter_ref_id?: (EntityId | null);
     goal_ref_id?: (EntityId | null);
+    stack_ref_id?: (EntityId | null);
     is_key: boolean;
     gen_params: RecurringTaskGenParams;
+    scheduling_params: SchedulingParams;
     suspended: boolean;
     must_do: boolean;
     start_at_date: ADate;
     end_at_date?: (ADate | null);
+    synced: ChoreSyncedState;
+    sync_pending_since?: (Timestamp | null);
 };
 

@@ -1,6 +1,7 @@
 """A period for a particular task."""
 
 from functools import total_ordering
+from typing import assert_never
 
 from jupiter.framework.value import EnumValue, enum_value
 
@@ -40,7 +41,8 @@ class RecurringTaskPeriod(EnumValue):
             ]
         elif self == RecurringTaskPeriod.YEARLY:
             return []
-        raise Exception(f"Invalid period {self!s}")
+        else:
+            assert_never(self)
 
     @property
     def all_smaller_periods(self) -> list["RecurringTaskPeriod"]:
@@ -64,13 +66,14 @@ class RecurringTaskPeriod(EnumValue):
                 RecurringTaskPeriod.MONTHLY,
                 RecurringTaskPeriod.QUARTERLY,
             ]
-        raise Exception(f"Invalid period {self!s}")
+        else:
+            assert_never(self)
 
     def __lt__(self, other: object) -> bool:
         """Compare this with another."""
         if not isinstance(other, RecurringTaskPeriod):
             raise Exception(
-                f"Cannot compare an entity id with {other.__class__.__name__}",
+                f"Cannot compare a period with {other.__class__.__name__}",
             )
 
         all_values = self.get_all_values()

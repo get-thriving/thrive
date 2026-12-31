@@ -1,5 +1,5 @@
 import { Button, CardContent, Typography, styled } from "@mui/material";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
+import type { ShouldRevalidateFunction } from "react-router";
 import { Duration } from "luxon";
 import { useCallback, useContext, useEffect, useState } from "react";
 import { isDevelopment } from "@jupiter/core/env";
@@ -15,8 +15,7 @@ import { GlobalPropertiesContext } from "@jupiter/core/config-client";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { getPublicName } from "#/core/utils";
-
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
 
 const DEFAULT_PROD_DURATION = Duration.fromMillis(1000 * 60 * 25);
 const DEFAULT_DEV_DURATION = Duration.fromMillis(1000 * 4);
@@ -24,10 +23,22 @@ const DEFAULT_STEP_MS = 1000;
 
 export const handle = {
   displayType: DisplayType.TOOL,
+  label: "Pomodoro timer",
 };
 
 export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
+
+// How long an interval is, in whole minutes, or in seconds when it is shorter,
+// as the one for development is.
+function intervalLength(duration: Duration): string {
+  const minutes = Math.floor(duration.as("minutes"));
+  if (minutes >= 1) {
+    return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+  }
+  const seconds = Math.round(duration.as("seconds"));
+  return `${seconds} second${seconds === 1 ? "" : "s"}`;
+}
 
 export default function Pomodoro() {
   const globalProperties = useContext(GlobalPropertiesContext);
@@ -73,9 +84,7 @@ export default function Pomodoro() {
 
     new Notification(`${getPublicName(globalProperties)} Pomodoro Timer`, {
       icon: "/favicon.ico",
-      body: `Your ${actualDuration.toFormat(
-        "m",
-      )} minutes Pomodor interval is finished!`,
+      body: `Your ${intervalLength(actualDuration)} Pomodoro interval is finished!`,
     });
   }, [actualDuration, globalProperties]);
 
@@ -84,15 +93,21 @@ export default function Pomodoro() {
     notificationAudio.play();
   }
 
+  // A timer still running when the page goes stops with it.
   useEffect(() => {
-    if (timerValue.toMillis() === 0) {
+    return () => clearInterval(intervalHandle);
+  }, [intervalHandle]);
+
+  // Once: clearing the interval runs this again, with the timer still at zero.
+  useEffect(() => {
+    if (timerValue.toMillis() === 0 && !timerFinished) {
       setTimerFinished(true);
       clearInterval(intervalHandle);
       setIntervalHandle(undefined);
       setTimeout(notifyToast, 0);
       setTimeout(notifyAudio, 0);
     }
-  }, [timerValue, intervalHandle, notifyToast]);
+  }, [timerValue, timerFinished, intervalHandle, notifyToast]);
 
   return (
     <ToolPanel>

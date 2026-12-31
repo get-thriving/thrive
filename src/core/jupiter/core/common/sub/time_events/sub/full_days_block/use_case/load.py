@@ -1,21 +1,29 @@
 """Load a full day block and associated data."""
 
+from jupiter.core.apps.big_plans.root import BigPlan
+from jupiter.core.apps.big_plans.sub.milestones.root import BigPlanMilestone
+from jupiter.core.apps.prm.sub.person.root import Person
+from jupiter.core.apps.prm.sub.person.sub.occasion.root import Occasion
+from jupiter.core.apps.schedule.sub.event_full_days.root import (
+    ScheduleEventFullDays,
+)
+from jupiter.core.apps.vacations.sub.vacation.root import Vacation
+from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.contacts.sub.contact.root import Contact
 from jupiter.core.common.sub.contacts.sub.link.root import ContactLinkRepository
+from jupiter.core.common.sub.time_events.domain import TimeEventDomain
 from jupiter.core.common.sub.time_events.sub.full_days_block.root import (
+    ALLOWED_TIME_EVENT_FULL_DAYS_OWNER_TYPES,
     TimeEventFullDaysBlock,
 )
 from jupiter.core.config import (
     JupiterLoggedInReadonlyContext,
-    JupiterTransactionalLoggedInReadOnlyUseCase,
+)
+from jupiter.core.leaf_support_entity_support import (
+    JupiterLoadLeafSupportEntityArgs,
+    JupiterLoadLeafSupportEntityUseCase,
 )
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.prm.sub.person.root import Person
-from jupiter.core.prm.sub.person.sub.occasion.root import Occasion
-from jupiter.core.schedule.sub.event_full_days.root import (
-    ScheduleEventFullDays,
-)
-from jupiter.core.vacations.root import Vacation
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.storage.repository import DomainUnitOfWork
@@ -23,7 +31,6 @@ from jupiter.framework.use_case import (
     readonly_use_case,
 )
 from jupiter.framework.use_case_io import (
-    UseCaseArgsBase,
     UseCaseResultBase,
     use_case_args,
     use_case_result,
@@ -31,7 +38,7 @@ from jupiter.framework.use_case_io import (
 
 
 @use_case_args
-class TimeEventFullDaysBlockLoadArgs(UseCaseArgsBase):
+class TimeEventFullDaysBlockLoadArgs(JupiterLoadLeafSupportEntityArgs):
     """FullDaysBlockLoadArgs."""
 
     ref_id: EntityId
@@ -48,11 +55,13 @@ class TimeEventFullDaysBlockLoadResult(UseCaseResultBase):
     contact: Contact | None
     occasion: Occasion | None
     vacation: Vacation | None
+    big_plan_milestone: BigPlanMilestone | None
+    big_plan: BigPlan | None
 
 
 @readonly_use_case()
 class TimeEventFullDaysBlockLoadUseCase(
-    JupiterTransactionalLoggedInReadOnlyUseCase[
+    JupiterLoadLeafSupportEntityUseCase[
         TimeEventFullDaysBlockLoadArgs, TimeEventFullDaysBlockLoadResult
     ]
 ):
@@ -66,8 +75,15 @@ class TimeEventFullDaysBlockLoadUseCase(
     ) -> TimeEventFullDaysBlockLoadResult:
         """Load a full day block and associated data."""
         allow_archived = args.allow_archived or False
-        full_days_block = await uow.get_for(TimeEventFullDaysBlock).load_by_id(
+        _, full_days_block = await self.load_for_owner(
+            uow,
+            TimeEventDomain,
+            TimeEventFullDaysBlock,
             args.ref_id,
+            context.user.ref_id,
+            context.workspace.ref_id,
+            ALLOWED_TIME_EVENT_FULL_DAYS_OWNER_TYPES,
+            AccessLevel.READER,
             allow_archived=allow_archived,
         )
 
@@ -93,18 +109,32 @@ class TimeEventFullDaysBlockLoadUseCase(
                 occasion.person.ref_id,
                 allow_archived=allow_archived,
             )
+            # A person has its one contact, made with it and kept with it.
             contact_link = await uow.get(ContactLinkRepository).load_optional_for_owner(
                 EntityLink.std(NamedEntityTag.PERSON.value, person.ref_id),
             )
-            if contact_link is not None and len(contact_link.contacts_ref_ids) > 0:
-                contact = await uow.get_for(Contact).load_by_id(
-                    contact_link.contacts_ref_ids[0]
-                )
+            assert contact_link is not None
+            [contact_ref_id] = contact_link.contacts_ref_ids
+            contact = await uow.get_for(Contact).load_by_id(
+                contact_ref_id, allow_archived=True
+            )
 
         vacation = None
         if full_days_block.owner.the_type == NamedEntityTag.VACATION.value:
             vacation = await uow.get_for(Vacation).load_by_id(
                 full_days_block.owner.ref_id,
+                allow_archived=allow_archived,
+            )
+
+        big_plan_milestone = None
+        big_plan = None
+        if full_days_block.owner.the_type == NamedEntityTag.BIG_PLAN_MILESTONE.value:
+            big_plan_milestone = await uow.get_for(BigPlanMilestone).load_by_id(
+                full_days_block.owner.ref_id,
+                allow_archived=allow_archived,
+            )
+            big_plan = await uow.get_for(BigPlan).load_by_id(
+                big_plan_milestone.big_plan.ref_id,
                 allow_archived=allow_archived,
             )
 
@@ -115,4 +145,6 @@ class TimeEventFullDaysBlockLoadUseCase(
             contact=contact,
             occasion=occasion,
             vacation=vacation,
+            big_plan_milestone=big_plan_milestone,
+            big_plan=big_plan,
         )

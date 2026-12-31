@@ -19,4 +19,9 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-src/webui/remix.config.js
+
+# React Router generated route types
+src/webui/.react-router
+src/published/.react-router
+src/landing/.react-router
+src/landing/build

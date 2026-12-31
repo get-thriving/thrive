@@ -6,7 +6,6 @@ from typing import (
     Generic,
     TypeVar,
     cast,
-    get_args,
 )
 
 from jupiter.framework.global_properties import GlobalProperties
@@ -17,10 +16,11 @@ from jupiter.framework.use_case import (
     EmptySession,
 )
 from jupiter.framework.use_case_io import UseCaseArgsBase, UseCaseResultBase
+from jupiter.framework.utils.type_args import first_type_args
 
 _BackgroundMutationUseCaseT = TypeVar(  # type: ignore[explicit-any]
     "_BackgroundMutationUseCaseT",
-    bound=BackgroundMutationUseCase[Any, Any, Any, Any, Any],  # type: ignore[explicit-any]
+    bound=BackgroundMutationUseCase[Any, Any, Any, Any, Any, Any],  # type: ignore[explicit-any]
 )
 _GlobalPropertiesT = TypeVar("_GlobalPropertiesT", bound=GlobalProperties)
 _ServicePropertiesT = TypeVar("_ServicePropertiesT", bound=ServiceProperties)
@@ -61,14 +61,10 @@ class CronMutationCommand(
     def _infer_args_class(
         use_case: _BackgroundMutationUseCaseT,  # type: ignore[explicit-any]
     ) -> type[UseCaseArgsBase]:
-        use_case_type = use_case.__class__
-        if not hasattr(use_case_type, "__orig_bases__"):
+        args = first_type_args(use_case.__class__)
+        if len(args) <= 0:
             raise Exception("No args class found")
-        for base in use_case_type.__orig_bases__:  # type: ignore
-            args = get_args(base)
-            if len(args) > 0:
-                return cast(type[UseCaseArgsBase], args[0])
-        raise Exception("No args class found")
+        return cast(type[UseCaseArgsBase], args[0])
 
     async def execute(self) -> None:
         """Execute the background mutation once."""

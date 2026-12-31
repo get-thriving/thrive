@@ -3,69 +3,69 @@ import { AppPlatform, RecurringTaskPeriod } from "@jupiter/webapi-client";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import TuneIcon from "@mui/icons-material/Tune";
-import type { LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
+import type {
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
 import {
-  Outlet,
+  redirect,
   useLocation,
+  useNavigate,
   useNavigation,
   useSearchParams,
-} from "@remix-run/react";
-import { AnimatePresence } from "framer-motion";
+} from "react-router";
 import { DateTime } from "luxon";
 import { useContext, useEffect, useState } from "react";
 import { z } from "zod";
+import { aDateSchema } from "@jupiter/core/common/adate-schema";
 import { parseQuery } from "zodix";
 import { periodName } from "@jupiter/core/common/recurring-task-period";
 import { statsSubperiodForPeriod } from "@jupiter/core/common/sub/time_events/time-event";
 import { makeTrunkErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { NestingAwareBlock } from "@jupiter/core/infra/component/layout/nesting-aware-block";
-import { TrunkPanel } from "@jupiter/core/infra/component/layout/trunk-panel";
+import { NestedOutlet } from "@jupiter/core/infra/component/layout/nested-outlet";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import {
+  FilterFewOptionsCompact,
   NavMultipleCompact,
   NavMultipleSpread,
   NavSingle,
   SectionActions,
 } from "@jupiter/core/infra/component/section-actions";
 import { inferPlatformAndDistribution } from "@jupiter/core/frontdoor.server";
-import {
-  DisplayType,
-  useTrunkNeedsToShowBranch,
-  useTrunkNeedsToShowLeaf,
-} from "@jupiter/core/infra/component/use-nested-entities";
+import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-import { View } from "@jupiter/core/calendar/component/shared";
-import { ViewAsCalendarDaily } from "@jupiter/core/calendar/component/view-as-calendar-daily";
-import { ViewAsCalendarWeekly } from "@jupiter/core/calendar/component/view-as-calendar-weekly";
-import { ViewAsCalendarMonthly } from "@jupiter/core/calendar/component/view-as-calendar-monthly";
-import { ViewAsCalendarQuarterly } from "@jupiter/core/calendar/component/view-as-calendar-quarterly";
-import { ViewAsCalendarYearly } from "@jupiter/core/calendar/component/view-as-calendar-yearly";
-import { ViewAsScheduleMonthlyQuarterlyAndYearly } from "@jupiter/core/calendar/component/view-as-schedule-monthly-quarterly-and-yearly";
-import { ViewAsScheduleDailyAndWeekly } from "@jupiter/core/calendar/component/view-as-schedule-daily-and-weekly";
-
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { newURLParams } from "~/logic/navigation";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { View } from "@jupiter/core/apps/calendar/component/shared";
+import { CalendarEventDragProvider } from "@jupiter/core/apps/calendar/component/event-drag";
+import { ViewAsCalendarDaily } from "@jupiter/core/apps/calendar/component/view-as-calendar-daily";
+import { ViewAsCalendarWeekly } from "@jupiter/core/apps/calendar/component/view-as-calendar-weekly";
+import { ViewAsCalendarMonthly } from "@jupiter/core/apps/calendar/component/view-as-calendar-monthly";
+import { ViewAsCalendarQuarterly } from "@jupiter/core/apps/calendar/component/view-as-calendar-quarterly";
+import { ViewAsCalendarYearly } from "@jupiter/core/apps/calendar/component/view-as-calendar-yearly";
+import { ViewAsScheduleMonthlyQuarterlyAndYearly } from "@jupiter/core/apps/calendar/component/view-as-schedule-monthly-quarterly-and-yearly";
+import { ViewAsScheduleDailyAndWeekly } from "@jupiter/core/apps/calendar/component/view-as-schedule-daily-and-weekly";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { newURLParams } from "@jupiter/core/infra/navigation";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import type { StrataHandle } from "#/core/infra/strata/strata-handle";
+import { strataTrunkLabel } from "@jupiter/core/infra/strata/strata-trunk-label";
 
 export const handle = {
   displayType: DisplayType.TRUNK,
+  strata: { size: "B", grow: true } satisfies StrataHandle,
+  label: strataTrunkLabel,
 };
 
 const QuerySchema = z.object({
-  date: z
-    .string()
-    .regex(/[0-9][0-9][0-9][0-9][-][0-9][0-9][-][0-9][0-9]/)
-    .optional(),
+  date: aDateSchema.optional(),
   period: z.nativeEnum(RecurringTaskPeriod).optional(),
   view: z.nativeEnum(View).optional(),
 });
 
-export async function loader({ request }: LoaderFunctionArgs) {
+export async function loader({ request, url }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const query = parseQuery(request, QuerySchema);
-  const url = new URL(request.url);
 
   const { platform } = inferPlatformAndDistribution(
     request.headers.get("User-Agent"),
@@ -77,8 +77,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
     query.view === undefined
   ) {
     // We do it like this so we keep the query params that are already there.
-    url.searchParams.set("date", query.date || DateTime.now().toISODate());
-    url.searchParams.set(
+    const next = new URL(url.href);
+    next.searchParams.set("date", query.date || DateTime.now().toISODate());
+    next.searchParams.set(
       "period",
       query.period ||
         (platform === AppPlatform.MOBILE_IOS ||
@@ -86,9 +87,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
           ? RecurringTaskPeriod.DAILY
           : RecurringTaskPeriod.WEEKLY),
     );
-    url.searchParams.set("view", query.view || View.CALENDAR);
+    next.searchParams.set("view", query.view || View.CALENDAR);
 
-    return redirect(url.pathname + url.search);
+    return redirect(next.pathname + next.search);
   }
 
   const response = await apiClient.calendar.calendarLoadForDateAndPeriod({
@@ -97,7 +98,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     stats_subperiod: statsSubperiodForPeriod(query.period),
   });
 
-  return json({
+  return {
     date: query.date as string,
     period: query.period as RecurringTaskPeriod,
     view: query.view as View,
@@ -107,7 +108,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     nextPeriodStartDate: response.next_period_start_date,
     entries: response.entries || undefined,
     stats: response.stats || undefined,
-  });
+    additionalTimezones: response.additional_timezones,
+  };
 }
 
 export const shouldRevalidate: ShouldRevalidateFunction =
@@ -115,10 +117,19 @@ export const shouldRevalidate: ShouldRevalidateFunction =
 
 const REFRESH_RIGHT_NOW_MS = 1000 * 60 * 5; // 5 minutes
 
+const PERIODS = [
+  RecurringTaskPeriod.DAILY,
+  RecurringTaskPeriod.WEEKLY,
+  RecurringTaskPeriod.MONTHLY,
+  RecurringTaskPeriod.QUARTERLY,
+  RecurringTaskPeriod.YEARLY,
+];
+
 export default function CalendarView() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
   const navigation = useNavigation();
   const location = useLocation();
+  const navigate = useNavigate();
   const [query] = useSearchParams();
 
   const calendarLocation = location.pathname.replace(
@@ -130,9 +141,6 @@ export default function CalendarView() {
   const topLevelInfo = useContext(TopLevelInfoContext);
 
   const inputsEnabled = navigation.state === "idle";
-
-  const shouldShowABranch = useTrunkNeedsToShowBranch();
-  const shouldShowALeafToo = useTrunkNeedsToShowLeaf();
 
   const [rightNow, setRightNow] = useState(
     DateTime.local({ zone: topLevelInfo.user.timezone }),
@@ -150,9 +158,9 @@ export default function CalendarView() {
   }, [topLevelInfo.user.timezone]);
 
   return (
-    <TrunkPanel
+    <EntityPanel
+      kind="trunk"
       key="calendar"
-      createLocation={`/app/workspace/calendar/schedule/event-in-day/new?${query}`}
       actions={
         <SectionActions
           id="calendar"
@@ -221,78 +229,38 @@ export default function CalendarView() {
                 }),
               ],
             }),
-            NavMultipleCompact({
-              navs: [
-                NavSingle({
-                  text: periodName(RecurringTaskPeriod.DAILY),
-                  highlight: loaderData.period === RecurringTaskPeriod.DAILY,
-                  link: `/app/workspace/calendar${calendarLocation}?${newURLParams(
+            FilterFewOptionsCompact(
+              "Period",
+              loaderData.period,
+              PERIODS.map((period) => ({
+                value: period,
+                text: periodName(period),
+              })),
+              (period) =>
+                navigate(
+                  `/app/workspace/calendar${calendarLocation}?${newURLParams(
                     query,
                     "period",
-                    RecurringTaskPeriod.DAILY,
+                    period,
                   )}`,
-                }),
-                NavSingle({
-                  text: periodName(RecurringTaskPeriod.WEEKLY),
-                  highlight: loaderData.period === RecurringTaskPeriod.WEEKLY,
-                  link: `/app/workspace/calendar${calendarLocation}?${newURLParams(
-                    query,
-                    "period",
-                    RecurringTaskPeriod.WEEKLY,
-                  )}`,
-                }),
-                NavSingle({
-                  text: periodName(RecurringTaskPeriod.MONTHLY),
-                  highlight: loaderData.period === RecurringTaskPeriod.MONTHLY,
-                  link: `/app/workspace/calendar${calendarLocation}?${newURLParams(
-                    query,
-                    "period",
-                    RecurringTaskPeriod.MONTHLY,
-                  )}`,
-                }),
-                NavSingle({
-                  text: periodName(RecurringTaskPeriod.QUARTERLY),
-                  highlight:
-                    loaderData.period === RecurringTaskPeriod.QUARTERLY,
-                  link: `/app/workspace/calendar${calendarLocation}?${newURLParams(
-                    query,
-                    "period",
-                    RecurringTaskPeriod.QUARTERLY,
-                  )}`,
-                }),
-                NavSingle({
-                  text: periodName(RecurringTaskPeriod.YEARLY),
-                  highlight: loaderData.period === RecurringTaskPeriod.YEARLY,
-                  link: `/app/workspace/calendar${calendarLocation}?${newURLParams(
-                    query,
-                    "period",
-                    RecurringTaskPeriod.YEARLY,
-                  )}`,
-                }),
+                ),
+            ),
+            FilterFewOptionsCompact(
+              "View",
+              loaderData.view,
+              [
+                { value: View.CALENDAR, text: "Calendar" },
+                { value: View.SCHEDULE, text: "Schedule" },
               ],
-            }),
-            NavMultipleCompact({
-              navs: [
-                NavSingle({
-                  text: "Calendar",
-                  link: `/app/workspace/calendar${calendarLocation}?${newURLParams(
+              (view) =>
+                navigate(
+                  `/app/workspace/calendar${calendarLocation}?${newURLParams(
                     query,
                     "view",
-                    View.CALENDAR,
+                    view,
                   )}`,
-                  highlight: loaderData.view === View.CALENDAR,
-                }),
-                NavSingle({
-                  text: "Schedule",
-                  link: `/app/workspace/calendar${calendarLocation}?${newURLParams(
-                    query,
-                    "view",
-                    View.SCHEDULE,
-                  )}`,
-                  highlight: loaderData.view === View.SCHEDULE,
-                }),
-              ],
-            }),
+                ),
+            ),
             NavSingle({
               text: "Settings",
               link: `/app/workspace/calendar/settings`,
@@ -303,130 +271,129 @@ export default function CalendarView() {
       }
       returnLocation="/app/workspace"
     >
-      <NestingAwareBlock
-        branchForceHide={shouldShowABranch}
-        shouldHide={shouldShowABranch || shouldShowALeafToo}
-      >
-        {loaderData.view === View.CALENDAR &&
-          loaderData.period === RecurringTaskPeriod.DAILY && (
-            <ViewAsCalendarDaily
-              rightNow={rightNow}
-              timezone={topLevelInfo.user.timezone}
-              today={theRealToday}
-              period={loaderData.period}
-              periodStartDate={loaderData.periodStartDate}
-              periodEndDate={loaderData.periodEndDate}
-              entries={loaderData.entries}
-              stats={loaderData.stats}
-              calendarLocation={calendarLocation}
-              isAdding={isAdding}
-            />
-          )}
+      <CalendarEventDragProvider timezone={topLevelInfo.user.timezone}>
+        <NestingAwareBlock>
+          {loaderData.view === View.CALENDAR &&
+            loaderData.period === RecurringTaskPeriod.DAILY && (
+              <ViewAsCalendarDaily
+                rightNow={rightNow}
+                timezone={topLevelInfo.user.timezone}
+                additionalTimezones={loaderData.additionalTimezones}
+                today={theRealToday}
+                period={loaderData.period}
+                periodStartDate={loaderData.periodStartDate}
+                periodEndDate={loaderData.periodEndDate}
+                entries={loaderData.entries}
+                stats={loaderData.stats}
+                calendarLocation={calendarLocation}
+                isAdding={isAdding}
+              />
+            )}
 
-        {loaderData.view === View.CALENDAR &&
-          loaderData.period === RecurringTaskPeriod.WEEKLY && (
-            <ViewAsCalendarWeekly
-              timezone={topLevelInfo.user.timezone}
-              rightNow={rightNow}
-              today={theRealToday}
-              period={loaderData.period}
-              periodStartDate={loaderData.periodStartDate}
-              periodEndDate={loaderData.periodEndDate}
-              entries={loaderData.entries}
-              stats={loaderData.stats}
-              calendarLocation={calendarLocation}
-              isAdding={isAdding}
-            />
-          )}
+          {loaderData.view === View.CALENDAR &&
+            loaderData.period === RecurringTaskPeriod.WEEKLY && (
+              <ViewAsCalendarWeekly
+                timezone={topLevelInfo.user.timezone}
+                rightNow={rightNow}
+                additionalTimezones={loaderData.additionalTimezones}
+                today={theRealToday}
+                period={loaderData.period}
+                periodStartDate={loaderData.periodStartDate}
+                periodEndDate={loaderData.periodEndDate}
+                entries={loaderData.entries}
+                stats={loaderData.stats}
+                calendarLocation={calendarLocation}
+                isAdding={isAdding}
+              />
+            )}
 
-        {loaderData.view === View.CALENDAR &&
-          loaderData.period === RecurringTaskPeriod.MONTHLY && (
-            <ViewAsCalendarMonthly
-              timezone={topLevelInfo.user.timezone}
-              rightNow={rightNow}
-              today={theRealToday}
-              period={loaderData.period}
-              periodStartDate={loaderData.periodStartDate}
-              periodEndDate={loaderData.periodEndDate}
-              entries={loaderData.entries}
-              stats={loaderData.stats}
-              calendarLocation={calendarLocation}
-              isAdding={isAdding}
-            />
-          )}
+          {loaderData.view === View.CALENDAR &&
+            loaderData.period === RecurringTaskPeriod.MONTHLY && (
+              <ViewAsCalendarMonthly
+                timezone={topLevelInfo.user.timezone}
+                rightNow={rightNow}
+                today={theRealToday}
+                period={loaderData.period}
+                periodStartDate={loaderData.periodStartDate}
+                periodEndDate={loaderData.periodEndDate}
+                entries={loaderData.entries}
+                stats={loaderData.stats}
+                calendarLocation={calendarLocation}
+                isAdding={isAdding}
+              />
+            )}
 
-        {loaderData.view === View.CALENDAR &&
-          loaderData.period === RecurringTaskPeriod.QUARTERLY && (
-            <ViewAsCalendarQuarterly
-              timezone={topLevelInfo.user.timezone}
-              rightNow={rightNow}
-              today={theRealToday}
-              period={loaderData.period}
-              periodStartDate={loaderData.periodStartDate}
-              periodEndDate={loaderData.periodEndDate}
-              entries={loaderData.entries}
-              stats={loaderData.stats}
-              calendarLocation={calendarLocation}
-              isAdding={isAdding}
-            />
-          )}
+          {loaderData.view === View.CALENDAR &&
+            loaderData.period === RecurringTaskPeriod.QUARTERLY && (
+              <ViewAsCalendarQuarterly
+                timezone={topLevelInfo.user.timezone}
+                rightNow={rightNow}
+                today={theRealToday}
+                period={loaderData.period}
+                periodStartDate={loaderData.periodStartDate}
+                periodEndDate={loaderData.periodEndDate}
+                entries={loaderData.entries}
+                stats={loaderData.stats}
+                calendarLocation={calendarLocation}
+                isAdding={isAdding}
+              />
+            )}
 
-        {loaderData.view === View.CALENDAR &&
-          loaderData.period === RecurringTaskPeriod.YEARLY && (
-            <ViewAsCalendarYearly
-              timezone={topLevelInfo.user.timezone}
-              rightNow={rightNow}
-              today={theRealToday}
-              period={loaderData.period}
-              periodStartDate={loaderData.periodStartDate}
-              periodEndDate={loaderData.periodEndDate}
-              entries={loaderData.entries}
-              stats={loaderData.stats}
-              calendarLocation={calendarLocation}
-              isAdding={isAdding}
-            />
-          )}
+          {loaderData.view === View.CALENDAR &&
+            loaderData.period === RecurringTaskPeriod.YEARLY && (
+              <ViewAsCalendarYearly
+                timezone={topLevelInfo.user.timezone}
+                rightNow={rightNow}
+                today={theRealToday}
+                period={loaderData.period}
+                periodStartDate={loaderData.periodStartDate}
+                periodEndDate={loaderData.periodEndDate}
+                entries={loaderData.entries}
+                stats={loaderData.stats}
+                calendarLocation={calendarLocation}
+                isAdding={isAdding}
+              />
+            )}
 
-        {loaderData.view === View.SCHEDULE &&
-          (loaderData.period === RecurringTaskPeriod.DAILY ||
-            loaderData.period === RecurringTaskPeriod.WEEKLY) && (
-            <ViewAsScheduleDailyAndWeekly
-              timezone={topLevelInfo.user.timezone}
-              rightNow={rightNow}
-              today={theRealToday}
-              period={loaderData.period}
-              periodStartDate={loaderData.periodStartDate}
-              periodEndDate={loaderData.periodEndDate}
-              entries={loaderData.entries}
-              stats={loaderData.stats}
-              calendarLocation={calendarLocation}
-              isAdding={isAdding}
-            />
-          )}
+          {loaderData.view === View.SCHEDULE &&
+            (loaderData.period === RecurringTaskPeriod.DAILY ||
+              loaderData.period === RecurringTaskPeriod.WEEKLY) && (
+              <ViewAsScheduleDailyAndWeekly
+                timezone={topLevelInfo.user.timezone}
+                rightNow={rightNow}
+                today={theRealToday}
+                period={loaderData.period}
+                periodStartDate={loaderData.periodStartDate}
+                periodEndDate={loaderData.periodEndDate}
+                entries={loaderData.entries}
+                stats={loaderData.stats}
+                calendarLocation={calendarLocation}
+                isAdding={isAdding}
+              />
+            )}
 
-        {loaderData.view === View.SCHEDULE &&
-          (loaderData.period === RecurringTaskPeriod.MONTHLY ||
-            loaderData.period === RecurringTaskPeriod.QUARTERLY ||
-            loaderData.period === RecurringTaskPeriod.YEARLY) && (
-            <ViewAsScheduleMonthlyQuarterlyAndYearly
-              timezone={topLevelInfo.user.timezone}
-              rightNow={rightNow}
-              today={theRealToday}
-              period={loaderData.period}
-              periodStartDate={loaderData.periodStartDate}
-              periodEndDate={loaderData.periodEndDate}
-              entries={loaderData.entries}
-              stats={loaderData.stats}
-              calendarLocation={calendarLocation}
-              isAdding={isAdding}
-            />
-          )}
-      </NestingAwareBlock>
+          {loaderData.view === View.SCHEDULE &&
+            (loaderData.period === RecurringTaskPeriod.MONTHLY ||
+              loaderData.period === RecurringTaskPeriod.QUARTERLY ||
+              loaderData.period === RecurringTaskPeriod.YEARLY) && (
+              <ViewAsScheduleMonthlyQuarterlyAndYearly
+                timezone={topLevelInfo.user.timezone}
+                rightNow={rightNow}
+                today={theRealToday}
+                period={loaderData.period}
+                periodStartDate={loaderData.periodStartDate}
+                periodEndDate={loaderData.periodEndDate}
+                entries={loaderData.entries}
+                stats={loaderData.stats}
+                calendarLocation={calendarLocation}
+                isAdding={isAdding}
+              />
+            )}
+        </NestingAwareBlock>
+      </CalendarEventDragProvider>
 
-      <AnimatePresence mode="wait" initial={false}>
-        <Outlet />
-      </AnimatePresence>
-    </TrunkPanel>
+      <NestedOutlet />
+    </EntityPanel>
   );
 }
 

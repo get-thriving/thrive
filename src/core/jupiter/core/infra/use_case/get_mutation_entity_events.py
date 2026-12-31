@@ -3,11 +3,14 @@
 from jupiter.core.config import (
     JupiterLoggedInReadonlyContext,
     JupiterLoggedInReadonlyUseCase,
+    is_real_user_ref_id,
+    user_ref_id_from_mutation_context_str,
 )
 from jupiter.core.users.root import User
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.mutation_id import MutationId
 from jupiter.framework.base.timestamp import Timestamp
+from jupiter.framework.storage.repository import EntityNotFoundError
 from jupiter.framework.use_case import readonly_use_case
 from jupiter.framework.use_case_io import (
     UseCaseArgsBase,
@@ -62,25 +65,35 @@ class GetMutationEntityEventsUseCase(
         args: GetMutationEntityEventsArgs,
     ) -> GetMutationEntityEventsResult:
         """Execute the command's action."""
-        events = await self._invocation_recorder.find_all_entity_events_for_mutation(
+        invocation_records = await self._invocation_reader.find_all_invocation_records(
+            [args.mutation_id],
+        )
+        # Only the user who ran a mutation sees what it did, as only they see it
+        # in their history of mutations.
+        if not invocation_records or (
+            user_ref_id_from_mutation_context_str(invocation_records[0].context_str)
+            != context.user.ref_id
+        ):
+            raise EntityNotFoundError(f"Mutation {args.mutation_id} not found")
+        mutation_name = invocation_records[0].name
+
+        events = await self._invocation_reader.find_all_entity_events_for_mutation(
             args.mutation_id,
         )
 
-        invocation_records = (
-            await self._invocation_recorder.find_all_invocation_records(
-                [args.mutation_id],
-            )
-        )
-        mutation_name = invocation_records[0].name if invocation_records else "Unknown"
-
         events.sort(key=lambda e: e.timestamp, reverse=True)
+
+        user_ref_ids = {
+            user_ref_id_from_mutation_context_str(e.context_str) for e in events
+        }
 
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
             all_users = await uow.get_for(User).find_all(
                 allow_archived=True,
                 filter_ref_ids=[
-                    JupiterLoggedInReadonlyContext.unwrap_str(e.context_str)[0]
-                    for e in events
+                    user_ref_id
+                    for user_ref_id in user_ref_ids
+                    if is_real_user_ref_id(user_ref_id)
                 ],
             )
 
@@ -93,9 +106,7 @@ class GetMutationEntityEventsUseCase(
                     event_name=e.name,
                     timestamp=e.timestamp,
                     source=e.source,
-                    user_ref_id=JupiterLoggedInReadonlyContext.unwrap_str(
-                        e.context_str
-                    )[0],
+                    user_ref_id=user_ref_id_from_mutation_context_str(e.context_str),
                     entity_version=e.entity_version,
                     data=e.data,
                 )

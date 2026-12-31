@@ -1,30 +1,59 @@
 """Exceptions handling for the webapi module."""
 
-from jupiter.core.api_key.root import InvalidAPIKeyError
-from jupiter.core.application.use_case.login import InvalidLoginCredentialsError
-from jupiter.core.big_plans.sub.milestones.root import (
+import logging
+
+from jupiter.core.application.use_case.login_local import (
+    InvalidLoginCredentialsError,
+    InvalidLoginMethodError,
+)
+from jupiter.core.apps.big_plans.sub.milestones.root import (
     BigPlanMilestoneAlreadyExistsForDateError,
+)
+from jupiter.core.apps.journals.root import JournalExistsForDatePeriodCombinationError
+from jupiter.core.apps.time_plans.root import (
+    TimePlanExistsForDatePeriodCombinationError,
+)
+from jupiter.core.auth.service.auth_link_errors import AuthLinkError
+from jupiter.core.auth.sub.email_verification.impl.resend import EmailSendError
+from jupiter.core.auth.sub.email_verification.root import (
+    EmailAttemptVerificationExpiredError,
+    InvalidEmailAttemptVerificationStateError,
+    NoActiveEmailVerificationAttemptError,
+    TooManyEmailVerificationAttemptsError,
+)
+from jupiter.core.common.sub.access.sub.status.root import (
+    UserNotAllowedAccessToEntityError,
 )
 from jupiter.core.common.sub.contacts.sub.contact.root import (
     ContactAlreadyExistsError,
     ContactInSignificantUseError,
 )
-from jupiter.core.common.sub.tags.sub.tag.root import TagAlreadyExistsError
-from jupiter.core.journals.root import (
-    JournalExistsForDatePeriodCombinationError,
+from jupiter.core.common.sub.publish.sub.entity.root import (
+    EntityIsAlreadyActiveError,
+    EntityIsAlreadyDraftError,
 )
-from jupiter.core.life_plan.sub.aspects.errors import AspectInSignificantUseError
-from jupiter.core.time_plans.root import (
-    TimePlanExistsForDatePeriodCombinationError,
+from jupiter.core.common.sub.tags.sub.tag.root import TagAlreadyExistsError
+from jupiter.core.licensing.license_required_error import LicenseRequiredError
+from jupiter.core.machine_access.sub.api_key.root import InvalidAPIKeyError
+from jupiter.core.machine_access.sub.oauth_grant.root import (
+    InvalidOAuthGrantError,
+    InvalidOAuthRequestError,
 )
 from jupiter.core.users.root import (
+    UserAlreadyExistsButIsArchivedError,
     UserAlreadyExistsError,
+    UserEmailAlreadyVerifiedError,
     UserNotFoundError,
 )
-from jupiter.core.workspaces.root import WorkspaceNotFoundError
+from jupiter.core.workspaces.root import (
+    WorkspaceAlreadyExistsError,
+    WorkspaceNotFoundError,
+)
 from jupiter.framework.appform.webapi.exception import WebApiError
 from jupiter.webapi.config import JupiterExceptionHandler
 from starlette import status
+
+LOGGER = logging.getLogger(__name__)
 
 
 class UserAlreadyExistsHandler(JupiterExceptionHandler[UserAlreadyExistsError]):
@@ -33,7 +62,7 @@ class UserAlreadyExistsHandler(JupiterExceptionHandler[UserAlreadyExistsError]):
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: UserAlreadyExistsError) -> WebApiError:
         """Get the detail for the exception."""
@@ -45,6 +74,46 @@ class UserAlreadyExistsHandler(JupiterExceptionHandler[UserAlreadyExistsError]):
         )
 
 
+class UserAlreadyExistsButIsArchivedHandler(
+    JupiterExceptionHandler[UserAlreadyExistsButIsArchivedError]
+):
+    """Handle user already exists but is archived errors."""
+
+    @staticmethod
+    def get_status_code() -> int:
+        """Get the status code for the exception."""
+        return status.HTTP_409_CONFLICT
+
+    def get_detail(self, exception: UserAlreadyExistsButIsArchivedError) -> WebApiError:
+        """Get the detail for the exception."""
+        return WebApiError.validation(
+            "This account was previously closed and cannot be used to sign in again.",
+            loc=["body"],
+            msg=str(exception),
+            error_type="value_error.useralreadyexistsbutisarchivederror",
+        )
+
+
+class WorkspaceAlreadyExistsHandler(
+    JupiterExceptionHandler[WorkspaceAlreadyExistsError]
+):
+    """Handle workspace already exists errors."""
+
+    @staticmethod
+    def get_status_code() -> int:
+        """Get the status code for the exception."""
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    def get_detail(self, exception: WorkspaceAlreadyExistsError) -> WebApiError:
+        """Get the detail for the exception."""
+        return WebApiError.validation(
+            "A workspace already exists for this user!",
+            loc=["body"],
+            msg=str(exception),
+            error_type="value_error.workspacealreadyexistserror",
+        )
+
+
 class InvalidLoginCredentialsHandler(
     JupiterExceptionHandler[InvalidLoginCredentialsError]
 ):
@@ -53,7 +122,7 @@ class InvalidLoginCredentialsHandler(
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: InvalidLoginCredentialsError) -> WebApiError:
         """Get the detail for the exception."""
@@ -65,13 +134,53 @@ class InvalidLoginCredentialsHandler(
         )
 
 
+class InvalidLoginMethodHandler(JupiterExceptionHandler[InvalidLoginMethodError]):
+    """Handle invalid login method errors."""
+
+    @staticmethod
+    def get_status_code() -> int:
+        """Get the status code for the exception."""
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    def get_detail(self, exception: InvalidLoginMethodError) -> WebApiError:
+        """Get the detail for the exception."""
+        return WebApiError.validation(
+            str(exception),
+            loc=["body"],
+            msg=str(exception),
+            error_type="value_error.invalidloginmethoderror",
+        )
+
+
+class AuthLinkErrorHandler(JupiterExceptionHandler[AuthLinkError]):
+    """Handle errors from linking and unlinking auth methods."""
+
+    @staticmethod
+    def get_status_code() -> int:
+        """Get the status code for the exception."""
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    def on_exception(self, exc: AuthLinkError) -> None:
+        """Log which link error it was."""
+        LOGGER.warning("Auth link error (%s): %s", type(exc).__name__, exc)
+
+    def get_detail(self, exception: AuthLinkError) -> WebApiError:
+        """Get the detail for the exception."""
+        return WebApiError.validation(
+            str(exception),
+            loc=["body"],
+            msg=str(exception),
+            error_type="value_error.authlinkerror",
+        )
+
+
 class InvalidAPIKeyErrorHandler(JupiterExceptionHandler[InvalidAPIKeyError]):
     """Handle invalid API key errors."""
 
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: InvalidAPIKeyError) -> WebApiError:
         """Get the detail for the exception."""
@@ -83,23 +192,23 @@ class InvalidAPIKeyErrorHandler(JupiterExceptionHandler[InvalidAPIKeyError]):
         )
 
 
-class AspectInSignificantUseHandler(
-    JupiterExceptionHandler[AspectInSignificantUseError]
+class UserEmailAlreadyVerifiedHandler(
+    JupiterExceptionHandler[UserEmailAlreadyVerifiedError]
 ):
-    """Handle aspect in significant use errors."""
+    """Handle user email already verified errors."""
 
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
-    def get_detail(self, exception: AspectInSignificantUseError) -> WebApiError:
-        """Handle aspect in significant use errors."""
+    def get_detail(self, exception: UserEmailAlreadyVerifiedError) -> WebApiError:
+        """Get the detail for the exception."""
         return WebApiError.validation(
-            "Cannot remove because aspect",
+            "The user's email is already verified",
             loc=["body"],
-            msg=f"Cannot remove because: {exception}",
-            error_type="value_error.aspectinsignificantuserror",
+            msg=str(exception),
+            error_type="value_error.useremailalreadyverifiederror",
         )
 
 
@@ -231,7 +340,7 @@ class ContactInSignificantUseHandler(
     @staticmethod
     def get_status_code() -> int:
         """Get the status code for the exception."""
-        return status.HTTP_422_UNPROCESSABLE_ENTITY
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
 
     def get_detail(self, exception: ContactInSignificantUseError) -> WebApiError:
         """Get the detail for the exception."""
@@ -259,3 +368,208 @@ class TagAlreadyExistsHandler(JupiterExceptionHandler[TagAlreadyExistsError]):
             msg="Tag already exists",
             error_type="value_error.tagalreadyexistserror",
         )
+
+
+class EntityIsAlreadyActiveHandler(JupiterExceptionHandler[EntityIsAlreadyActiveError]):
+    """Handle entity is already active errors."""
+
+    @staticmethod
+    def get_status_code() -> int:
+        """Get the status code for the exception."""
+        return status.HTTP_409_CONFLICT
+
+    def get_detail(self, exception: EntityIsAlreadyActiveError) -> WebApiError:
+        """Get the detail for the exception."""
+        return WebApiError.validation(
+            "Entity is already active",
+            loc=["body"],
+            msg=str(exception),
+            error_type="value_error.entityisalreadyactiveerror",
+        )
+
+
+class EntityIsAlreadyDraftHandler(JupiterExceptionHandler[EntityIsAlreadyDraftError]):
+    """Handle entity is already draft errors."""
+
+    @staticmethod
+    def get_status_code() -> int:
+        """Get the status code for the exception."""
+        return status.HTTP_409_CONFLICT
+
+    def get_detail(self, exception: EntityIsAlreadyDraftError) -> WebApiError:
+        """Get the detail for the exception."""
+        return WebApiError.validation(
+            "Entity is already a draft",
+            loc=["body"],
+            msg=str(exception),
+            error_type="value_error.entityisalreadydrafterror",
+        )
+
+
+class InvalidEmailAttemptVerificationStateHandler(
+    JupiterExceptionHandler[InvalidEmailAttemptVerificationStateError]
+):
+    """Handle invalid email verification attempt state errors."""
+
+    @staticmethod
+    def get_status_code() -> int:
+        """Get the status code for the exception."""
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    def get_detail(
+        self, exception: InvalidEmailAttemptVerificationStateError
+    ) -> WebApiError:
+        """Get the detail for the exception."""
+        return WebApiError.validation(
+            "Email verification attempt is in an invalid state",
+            loc=["body"],
+            msg=str(exception),
+            error_type="value_error.invalidemailattemptverificationstateerror",
+        )
+
+
+class EmailAttemptVerificationExpiredHandler(
+    JupiterExceptionHandler[EmailAttemptVerificationExpiredError]
+):
+    """Handle expired email verification attempt errors."""
+
+    @staticmethod
+    def get_status_code() -> int:
+        """Get the status code for the exception."""
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    def get_detail(
+        self, exception: EmailAttemptVerificationExpiredError
+    ) -> WebApiError:
+        """Get the detail for the exception."""
+        return WebApiError.validation(
+            "Email verification attempt has expired",
+            loc=["body"],
+            msg=str(exception),
+            error_type="value_error.emailattemptverificationexpirederror",
+        )
+
+
+class TooManyEmailVerificationAttemptsHandler(
+    JupiterExceptionHandler[TooManyEmailVerificationAttemptsError]
+):
+    """Handle too many email verification attempts errors."""
+
+    @staticmethod
+    def get_status_code() -> int:
+        """Get the status code for the exception."""
+        return status.HTTP_429_TOO_MANY_REQUESTS
+
+    def get_detail(
+        self, exception: TooManyEmailVerificationAttemptsError
+    ) -> WebApiError:
+        """Get the detail for the exception."""
+        return WebApiError.validation(
+            "Too many email verification attempts were created recently",
+            loc=["body"],
+            msg=str(exception),
+            error_type="value_error.toomanyemailverificationattemptserror",
+        )
+
+
+class NoActiveEmailVerificationAttemptHandler(
+    JupiterExceptionHandler[NoActiveEmailVerificationAttemptError]
+):
+    """Handle no active email verification attempt errors."""
+
+    @staticmethod
+    def get_status_code() -> int:
+        """Get the status code for the exception."""
+        return status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    def get_detail(
+        self, exception: NoActiveEmailVerificationAttemptError
+    ) -> WebApiError:
+        """Get the detail for the exception."""
+        return WebApiError.validation(
+            "No active email verification attempt exists",
+            loc=["body"],
+            msg=str(exception),
+            error_type="value_error.noactiveemailverificationattempt",
+        )
+
+
+class UserNotAllowedAccessToEntityHandler(
+    JupiterExceptionHandler[UserNotAllowedAccessToEntityError]
+):
+    """Handle user not allowed access to entity errors."""
+
+    @staticmethod
+    def get_status_code() -> int:
+        """Get the status code for the exception."""
+        return status.HTTP_401_UNAUTHORIZED
+
+    def get_detail(self, exception: UserNotAllowedAccessToEntityError) -> WebApiError:
+        """Get the detail for the exception."""
+        return WebApiError.simple(
+            "You are not allowed to access this entity", str(exception)
+        )
+
+
+class LicenseRequiredHandler(JupiterExceptionHandler[LicenseRequiredError]):
+    """Handle the refusal of something that needs a license in force."""
+
+    @staticmethod
+    def get_status_code() -> int:
+        """Get the status code for the exception."""
+        return status.HTTP_402_PAYMENT_REQUIRED
+
+    def get_detail(self, exception: LicenseRequiredError) -> WebApiError:
+        """Get the detail for the exception."""
+        return WebApiError.validation(
+            "A license is needed to do this",
+            loc=["body"],
+            msg=str(exception),
+            error_type="value_error.licenserequirederror",
+        )
+
+
+class EmailSendErrorHandler(JupiterExceptionHandler[EmailSendError]):
+    """Handle email send errors."""
+
+    @staticmethod
+    def get_status_code() -> int:
+        """Get the status code for the exception."""
+        return status.HTTP_502_BAD_GATEWAY
+
+    def get_detail(self, exception: EmailSendError) -> WebApiError:
+        """Get the detail for the exception."""
+        return WebApiError.validation(
+            "Failed to send verification email",
+            loc=["body"],
+            msg=str(exception),
+            error_type="value_error.emailsenderror",
+        )
+
+
+class InvalidOAuthRequestErrorHandler(
+    JupiterExceptionHandler[InvalidOAuthRequestError]
+):
+    """Handle malformed or disallowed OAuth requests."""
+
+    @staticmethod
+    def get_status_code() -> int:
+        """Get the status code for the exception."""
+        return status.HTTP_400_BAD_REQUEST
+
+    def get_detail(self, exception: InvalidOAuthRequestError) -> WebApiError:
+        """Get the detail for the exception."""
+        return WebApiError.simple("invalid_request", str(exception))
+
+
+class InvalidOAuthGrantErrorHandler(JupiterExceptionHandler[InvalidOAuthGrantError]):
+    """Handle codes and refresh tokens that don't match a live grant."""
+
+    @staticmethod
+    def get_status_code() -> int:
+        """Get the status code for the exception."""
+        return status.HTTP_400_BAD_REQUEST
+
+    def get_detail(self, exception: InvalidOAuthGrantError) -> WebApiError:
+        """Get the detail for the exception."""
+        return WebApiError.simple("invalid_grant", str(exception))

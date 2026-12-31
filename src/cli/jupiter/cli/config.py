@@ -35,6 +35,7 @@ from jupiter.framework.appform.cli.session_storage import SessionInfo
 from jupiter.framework.base.trace_id import TraceId
 from jupiter.framework.service_properties import ServiceProperties
 from jupiter.framework.use_case_io import UseCaseResultBase
+from jupiter.framework.utils.find_up_the_dir_tree import find_up_the_dir_tree
 
 _JupiterGuestMutationUseCaseT = TypeVar(  # type: ignore
     "_JupiterGuestMutationUseCaseT", bound=JupiterGuestMutationUseCase[Any, Any]
@@ -67,20 +68,7 @@ class JupiterCliProperties(ServiceProperties):
 
 def build_cli_properties() -> JupiterCliProperties:
     """Build the CLI properties from the environment."""
-
-    def find_up_the_dir_tree(partial_path: Union[str, Path]) -> Path:
-        last_here = None
-        right_here = Path(os.path.relpath(__file__)).parent
-        while True:
-            if last_here == right_here:
-                raise Exception(f"Critical error - missing config file {partial_path}")
-            config_file = right_here / partial_path
-            if config_file.exists():
-                return config_file
-            last_here = right_here
-            right_here = right_here.parent
-
-    service_config_path = find_up_the_dir_tree("Config.project")
+    service_config_path = find_up_the_dir_tree(Path(__file__).parent, "Config.project")
     dotenv.load_dotenv(dotenv_path=service_config_path, verbose=True)
 
     docs_url = cast(str, os.getenv("DOCS_URL"))

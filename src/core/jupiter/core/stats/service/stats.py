@@ -2,13 +2,22 @@
 
 from typing import Final
 
-from jupiter.core.big_plans.collection import BigPlanCollection
-from jupiter.core.big_plans.root import BigPlan, BigPlanRepository
-from jupiter.core.big_plans.stats import BigPlanStats, BigPlanStatsRepository
-from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.common.sub.inbox_tasks.collection import (
-    InboxTaskCollection,
+from jupiter.core.apps.big_plans.collection import BigPlanCollection
+from jupiter.core.apps.big_plans.root import BigPlan, BigPlanRepository
+from jupiter.core.apps.big_plans.stats import BigPlanStats, BigPlanStatsRepository
+from jupiter.core.apps.habits.collection import HabitCollection
+from jupiter.core.apps.habits.sub.habit.root import Habit
+from jupiter.core.apps.habits.sub.habit.service.streak_recorder import (
+    HabitStreakRecorderService,
 )
+from jupiter.core.apps.journals.collection import JournalCollection
+from jupiter.core.apps.journals.root import Journal, JournalRepository
+from jupiter.core.apps.journals.stats import (
+    JournalStats,
+    JournalStatsRepository,
+)
+from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
+from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
 from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
     all_parent_link_namespaces_for_workspace_sources,
 )
@@ -17,20 +26,8 @@ from jupiter.core.common.sub.inbox_tasks.root import (
     InboxTaskRepository,
 )
 from jupiter.core.features import UserFeature, WorkspaceFeature
-from jupiter.core.gamification.service.record_score import (
-    RecordScoreService,
-)
-from jupiter.core.habits.collection import HabitCollection
-from jupiter.core.habits.root import Habit
-from jupiter.core.habits.service.streak_recorder import (
-    HabitStreakRecorderService,
-)
-from jupiter.core.journals.collection import JournalCollection
-from jupiter.core.journals.root import Journal, JournalRepository
-from jupiter.core.journals.stats import (
-    JournalStats,
-    JournalStatsRepository,
-)
+from jupiter.core.gamification.service.record_score import RecordScoreService
+from jupiter.core.gamification.service.record_streak import RecordStreakService
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.report.service.report import ReportService
 from jupiter.core.stats.log import StatsLog
@@ -76,6 +73,9 @@ class StatsService:
                 stats_log_ref_id=stats_log.ref_id,
                 stats_targets=stats_targets,
                 today=today,
+                filter_big_plan_ref_ids=filter_big_plan_ref_ids,
+                filter_journal_ref_ids=filter_journal_ref_ids,
+                filter_habit_ref_ids=filter_habit_ref_ids,
             )
             stats_log_entry = await uow.get_for(StatsLogEntry).create(stats_log_entry)
 
@@ -258,10 +258,9 @@ class StatsService:
         # Group inbox tasks by habit ref id
         inbox_tasks_by_habit_ref_id: dict[EntityId, list[InboxTask]] = {}
         for inbox_task in all_inbox_tasks:
-            rid = inbox_task.owner.ref_id
-            if rid not in inbox_tasks_by_habit_ref_id:
-                inbox_tasks_by_habit_ref_id[rid] = []
-            inbox_tasks_by_habit_ref_id[rid].append(inbox_task)
+            inbox_tasks_by_habit_ref_id.setdefault(inbox_task.owner.ref_id, []).append(
+                inbox_task
+            )
 
         # Compute stats for each habit
         streak_recorder_service = HabitStreakRecorderService()
@@ -317,9 +316,24 @@ class StatsService:
             )
 
             async with self._domain_storage_engine.get_unit_of_work() as uow:
-                new_big_plan_stats = await uow.get(BigPlanStatsRepository).save(
-                    new_big_plan_stats
+                big_plan_stats_repository = uow.get(BigPlanStatsRepository)
+                # A big plan can be missing its stats record - it predates
+                # stats being tracked, or it was created by a run that failed
+                # before writing them. Recreate it here instead of failing the
+                # whole stats computation for the workspace.
+                existing_big_plan_stats = (
+                    await big_plan_stats_repository.load_by_key_optional(
+                        big_plan.ref_id
+                    )
                 )
+                if existing_big_plan_stats is None:
+                    new_big_plan_stats = await big_plan_stats_repository.create(
+                        new_big_plan_stats
+                    )
+                else:
+                    new_big_plan_stats = await big_plan_stats_repository.save(
+                        new_big_plan_stats
+                    )
             await progress_reporter.mark_updated(big_plan)
             stats_log_entry = stats_log_entry.add_entity_updated(ctx, big_plan)
 
@@ -334,14 +348,15 @@ class StatsService:
         all_journals: list[Journal],
         stats_log_entry: StatsLogEntry,
     ) -> StatsLogEntry:
-        report_service = ReportService(self._domain_storage_engine)
-
         for journal in all_journals:
-            report_period_result = await report_service.do_it(
+            report_period_result = await ReportService(
+                self._domain_storage_engine
+            ).do_it(
                 user=user,
                 workspace=workspace,
                 today=journal.right_now,
                 period=journal.period,
+                unrestricted_access=True,
             )
 
             new_journal_stats = JournalStats.new_stats_for_journal(
@@ -351,9 +366,22 @@ class StatsService:
             )
 
             async with self._domain_storage_engine.get_unit_of_work() as uow:
-                new_journal_stats = await uow.get(JournalStatsRepository).save(
-                    new_journal_stats
+                journal_stats_repository = uow.get(JournalStatsRepository)
+                # A journal can be missing its stats record - it predates stats
+                # being tracked, or it was created by a run that failed before
+                # writing them. Recreate it here instead of failing the whole
+                # stats computation for the workspace.
+                existing_journal_stats = (
+                    await journal_stats_repository.load_by_key_optional(journal.ref_id)
                 )
+                if existing_journal_stats is None:
+                    new_journal_stats = await journal_stats_repository.create(
+                        new_journal_stats
+                    )
+                else:
+                    new_journal_stats = await journal_stats_repository.save(
+                        new_journal_stats
+                    )
             await progress_reporter.mark_updated(journal)
             stats_log_entry = stats_log_entry.add_entity_updated(ctx, journal)
 
@@ -382,6 +410,11 @@ class StatsService:
                     stats_log_entry = stats_log_entry.add_entity_updated(
                         ctx, inbox_task
                     )
+
+        async with self._domain_storage_engine.get_unit_of_work() as uow:
+            await RecordStreakService().fill_in(
+                ctx, uow, user, workspace, all_inbox_tasks_last_year
+            )
 
         for big_plan in all_big_plans_last_year:
             async with self._domain_storage_engine.get_unit_of_work() as uow:

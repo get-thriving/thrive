@@ -2,7 +2,6 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from types import TracebackType
 from typing import Final
 
 from jupiter.framework.base.entity_id import EntityId
@@ -236,18 +235,6 @@ class PostgresMutationInvocationUnitOfWork(MutationInvocationUnitOfWork):
         self._mutation_invocation_record_repository = (
             mutation_invocation_record_repository
         )
-
-    def __enter__(self) -> "PostgresMutationInvocationUnitOfWork":
-        """Enter the context."""
-        return self
-
-    def __exit__(
-        self,
-        _exc_type: type[BaseException] | None,
-        _exc_val: BaseException | None,
-        _exc_tb: TracebackType | None,
-    ) -> None:
-        """Exit context."""
 
     @property
     def mutation_invocation_record_repository(

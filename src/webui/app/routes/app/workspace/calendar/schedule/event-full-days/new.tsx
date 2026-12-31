@@ -1,5 +1,4 @@
 import type { ScheduleStreamSummary } from "@jupiter/webapi-client";
-import { ApiError } from "@jupiter/webapi-client";
 import {
   Button,
   ButtonGroup,
@@ -8,21 +7,25 @@ import {
   OutlinedInput,
   Stack,
 } from "@mui/material";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
 import {
+  redirect,
   useActionData,
   useNavigation,
   useSearchParams,
-} from "@remix-run/react";
-import { StatusCodes } from "http-status-codes";
+} from "react-router";
 import { useContext, useState } from "react";
 import { z } from "zod";
+import { aDateSchema } from "@jupiter/core/common/adate-schema";
 import { parseForm, parseQuery } from "zodix";
+import { calendarLeafReturnLocation } from "@jupiter/core/apps/calendar/component/calendar-navigation";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
-import { LeafPanel } from "@jupiter/core/infra/component/layout/leaf-panel";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import {
   ActionSingle,
   SectionActions,
@@ -31,25 +34,27 @@ import {
   ActionsPosition,
   SectionCard,
 } from "@jupiter/core/infra/component/section-card";
-import { ScheduleStreamSelect } from "@jupiter/core/schedule/component/select";
-import { validationErrorToUIErrorInfo } from "@jupiter/core/infra/action-result";
+import { ScheduleStreamSelect } from "@jupiter/core/apps/schedule/component/select";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { handleActionApiError } from "@jupiter/core/infra/errors.server";
+import {
+  CREATE_AND_ANOTHER_INTENT,
+  createAnotherLocation,
+  isCreateAndAnother,
+} from "@jupiter/core/infra/create-and-another";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
 const ParamsSchema = z.object({});
 
 const QuerySchema = z.object({
-  date: z
-    .string()
-    .regex(/[0-9][0-9][0-9][0-9][-][0-9][0-9][-][0-9][0-9]/)
-    .optional(),
+  date: aDateSchema.optional(),
 });
 
 const CreateFormSchema = z.object({
+  intent: z.string().optional(),
   scheduleStreamRefId: z.string(),
   name: z.string(),
   startDate: z.string(),
@@ -58,6 +63,7 @@ const CreateFormSchema = z.object({
 
 export const handle = {
   displayType: DisplayType.LEAF,
+  label: "New full days event",
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -68,17 +74,16 @@ export async function loader({ request }: LoaderFunctionArgs) {
     include_schedule_streams: true,
   });
 
-  return json({
+  return {
     date: query.date,
     allScheduleStreams:
       summaryResponse.schedule_streams as Array<ScheduleStreamSummary>,
-  });
+  };
 }
 
-export async function action({ request }: ActionFunctionArgs) {
+export async function action({ request, url }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const form = await parseForm(request, CreateFormSchema);
-  const url = new URL(request.url);
 
   try {
     const response = await apiClient.schedule.scheduleEventFullDaysCreate({
@@ -88,18 +93,15 @@ export async function action({ request }: ActionFunctionArgs) {
       duration_days: form.durationDays,
     });
 
+    if (isCreateAndAnother(form.intent)) {
+      return redirect(createAnotherLocation(url));
+    }
+
     return redirect(
       `/app/workspace/calendar/schedule/event-full-days/${response.new_schedule_event_full_days.ref_id}?${url.searchParams}`,
     );
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
-    ) {
-      return json(validationErrorToUIErrorInfo(error.body));
-    }
-
-    throw error;
+    return handleActionApiError(error);
   }
 }
 
@@ -118,10 +120,11 @@ export default function ScheduleEventFullDaysNew() {
   const [durationDays, setDurationDays] = useState(1);
 
   return (
-    <LeafPanel
+    <EntityPanel
+      kind="leaf"
       key="schedule-event-full-days/new"
       fakeKey="schedule-event-full-days/new"
-      returnLocation={`/app/workspace/calendar?${query}`}
+      returnLocation={calendarLeafReturnLocation(query)}
       inputsEnabled={inputsEnabled}
     >
       <GlobalError actionResult={actionData} />
@@ -139,6 +142,10 @@ export default function ScheduleEventFullDaysNew() {
                 text: "Create",
                 value: "create",
                 highlight: true,
+              }),
+              ActionSingle({
+                text: "Create & Another",
+                value: CREATE_AND_ANOTHER_INTENT,
               }),
             ]}
           />
@@ -160,19 +167,33 @@ export default function ScheduleEventFullDaysNew() {
           />
         </FormControl>
         <FormControl fullWidth>
-          <InputLabel id="name">Name</InputLabel>
-          <OutlinedInput label="name" name="name" readOnly={!inputsEnabled} />
+          <InputLabel htmlFor="name-input" id="name">
+            Name
+          </InputLabel>
+          <OutlinedInput
+            id="name-input"
+            label="Name"
+            name="name"
+            readOnly={!inputsEnabled}
+            disabled={!inputsEnabled}
+          />
           <FieldError actionResult={actionData} fieldName="/name" />
         </FormControl>
 
         <FormControl fullWidth>
-          <InputLabel id="startDate" shrink margin="dense">
+          <InputLabel
+            htmlFor="startDate-input"
+            id="startDate"
+            shrink
+            margin="dense"
+          >
             Start Date
           </InputLabel>
           <OutlinedInput
+            id="startDate-input"
             type="date"
             notched
-            label="startDate"
+            label="Start Date"
             name="startDate"
             readOnly={!inputsEnabled}
             disabled={!inputsEnabled}
@@ -182,7 +203,7 @@ export default function ScheduleEventFullDaysNew() {
           <FieldError actionResult={actionData} fieldName="/start_date" />
         </FormControl>
 
-        <Stack spacing={2} direction="row">
+        <Stack spacing={1.25} direction="row">
           <ButtonGroup variant="outlined" disabled={!inputsEnabled}>
             <Button
               disabled={!inputsEnabled}
@@ -208,14 +229,21 @@ export default function ScheduleEventFullDaysNew() {
           </ButtonGroup>
 
           <FormControl fullWidth>
-            <InputLabel id="durationDays" shrink margin="dense">
+            <InputLabel
+              htmlFor="durationDays-input"
+              id="durationDays"
+              shrink
+              margin="dense"
+            >
               Duration (Days)
             </InputLabel>
             <OutlinedInput
+              id="durationDays-input"
               type="number"
               label="Duration (Days)"
               name="durationDays"
               readOnly={!inputsEnabled}
+              disabled={!inputsEnabled}
               value={durationDays}
               onChange={(e) => setDurationDays(parseInt(e.target.value, 10))}
             />
@@ -224,15 +252,14 @@ export default function ScheduleEventFullDaysNew() {
           </FormControl>
         </Stack>
       </SectionCard>
-    </LeafPanel>
+    </EntityPanel>
   );
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  "/app/workspace/calendar",
+  (_params, searchParams) => calendarLeafReturnLocation(searchParams),
   ParamsSchema,
   {
-    notFound: () => `Could not find the event full days!`,
     error: () =>
       `There was an error creating the event full days! Please try again!`,
   },

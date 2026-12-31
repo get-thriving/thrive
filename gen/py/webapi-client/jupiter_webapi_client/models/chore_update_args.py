@@ -20,9 +20,13 @@ if TYPE_CHECKING:
     from ..models.chore_update_args_is_key import ChoreUpdateArgsIsKey
     from ..models.chore_update_args_must_do import ChoreUpdateArgsMustDo
     from ..models.chore_update_args_name import ChoreUpdateArgsName
-    from ..models.chore_update_args_period import ChoreUpdateArgsPeriod
+    from ..models.chore_update_args_schedulability import ChoreUpdateArgsSchedulability
+    from ..models.chore_update_args_scheduling_event_count import ChoreUpdateArgsSchedulingEventCount
+    from ..models.chore_update_args_scheduling_event_duration_mins import ChoreUpdateArgsSchedulingEventDurationMins
     from ..models.chore_update_args_skip_rule import ChoreUpdateArgsSkipRule
+    from ..models.chore_update_args_stack_ref_id import ChoreUpdateArgsStackRefId
     from ..models.chore_update_args_start_at_date import ChoreUpdateArgsStartAtDate
+    from ..models.chore_update_args_suspended import ChoreUpdateArgsSuspended
 
 
 T = TypeVar("T", bound="ChoreUpdateArgs")
@@ -38,8 +42,8 @@ class ChoreUpdateArgs:
         aspect_ref_id (ChoreUpdateArgsAspectRefId):
         chapter_ref_id (ChoreUpdateArgsChapterRefId):
         goal_ref_id (ChoreUpdateArgsGoalRefId):
+        stack_ref_id (ChoreUpdateArgsStackRefId):
         is_key (ChoreUpdateArgsIsKey):
-        period (ChoreUpdateArgsPeriod):
         eisen (ChoreUpdateArgsEisen):
         difficulty (ChoreUpdateArgsDifficulty):
         actionable_from_day (ChoreUpdateArgsActionableFromDay):
@@ -50,6 +54,10 @@ class ChoreUpdateArgs:
         skip_rule (ChoreUpdateArgsSkipRule):
         start_at_date (ChoreUpdateArgsStartAtDate):
         end_at_date (ChoreUpdateArgsEndAtDate):
+        schedulability (ChoreUpdateArgsSchedulability):
+        scheduling_event_duration_mins (ChoreUpdateArgsSchedulingEventDurationMins):
+        scheduling_event_count (ChoreUpdateArgsSchedulingEventCount):
+        suspended (ChoreUpdateArgsSuspended):
     """
 
     ref_id: str
@@ -57,8 +65,8 @@ class ChoreUpdateArgs:
     aspect_ref_id: ChoreUpdateArgsAspectRefId
     chapter_ref_id: ChoreUpdateArgsChapterRefId
     goal_ref_id: ChoreUpdateArgsGoalRefId
+    stack_ref_id: ChoreUpdateArgsStackRefId
     is_key: ChoreUpdateArgsIsKey
-    period: ChoreUpdateArgsPeriod
     eisen: ChoreUpdateArgsEisen
     difficulty: ChoreUpdateArgsDifficulty
     actionable_from_day: ChoreUpdateArgsActionableFromDay
@@ -69,6 +77,10 @@ class ChoreUpdateArgs:
     skip_rule: ChoreUpdateArgsSkipRule
     start_at_date: ChoreUpdateArgsStartAtDate
     end_at_date: ChoreUpdateArgsEndAtDate
+    schedulability: ChoreUpdateArgsSchedulability
+    scheduling_event_duration_mins: ChoreUpdateArgsSchedulingEventDurationMins
+    scheduling_event_count: ChoreUpdateArgsSchedulingEventCount
+    suspended: ChoreUpdateArgsSuspended
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -82,9 +94,9 @@ class ChoreUpdateArgs:
 
         goal_ref_id = self.goal_ref_id.to_dict()
 
-        is_key = self.is_key.to_dict()
+        stack_ref_id = self.stack_ref_id.to_dict()
 
-        period = self.period.to_dict()
+        is_key = self.is_key.to_dict()
 
         eisen = self.eisen.to_dict()
 
@@ -106,6 +118,14 @@ class ChoreUpdateArgs:
 
         end_at_date = self.end_at_date.to_dict()
 
+        schedulability = self.schedulability.to_dict()
+
+        scheduling_event_duration_mins = self.scheduling_event_duration_mins.to_dict()
+
+        scheduling_event_count = self.scheduling_event_count.to_dict()
+
+        suspended = self.suspended.to_dict()
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -115,8 +135,8 @@ class ChoreUpdateArgs:
                 "aspect_ref_id": aspect_ref_id,
                 "chapter_ref_id": chapter_ref_id,
                 "goal_ref_id": goal_ref_id,
+                "stack_ref_id": stack_ref_id,
                 "is_key": is_key,
-                "period": period,
                 "eisen": eisen,
                 "difficulty": difficulty,
                 "actionable_from_day": actionable_from_day,
@@ -127,6 +147,10 @@ class ChoreUpdateArgs:
                 "skip_rule": skip_rule,
                 "start_at_date": start_at_date,
                 "end_at_date": end_at_date,
+                "schedulability": schedulability,
+                "scheduling_event_duration_mins": scheduling_event_duration_mins,
+                "scheduling_event_count": scheduling_event_count,
+                "suspended": suspended,
             }
         )
 
@@ -134,22 +158,26 @@ class ChoreUpdateArgs:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.chore_update_args_actionable_from_day import ChoreUpdateArgsActionableFromDay
-        from ..models.chore_update_args_actionable_from_month import ChoreUpdateArgsActionableFromMonth
-        from ..models.chore_update_args_aspect_ref_id import ChoreUpdateArgsAspectRefId
-        from ..models.chore_update_args_chapter_ref_id import ChoreUpdateArgsChapterRefId
-        from ..models.chore_update_args_difficulty import ChoreUpdateArgsDifficulty
-        from ..models.chore_update_args_due_at_day import ChoreUpdateArgsDueAtDay
-        from ..models.chore_update_args_due_at_month import ChoreUpdateArgsDueAtMonth
-        from ..models.chore_update_args_eisen import ChoreUpdateArgsEisen
-        from ..models.chore_update_args_end_at_date import ChoreUpdateArgsEndAtDate
-        from ..models.chore_update_args_goal_ref_id import ChoreUpdateArgsGoalRefId
-        from ..models.chore_update_args_is_key import ChoreUpdateArgsIsKey
-        from ..models.chore_update_args_must_do import ChoreUpdateArgsMustDo
-        from ..models.chore_update_args_name import ChoreUpdateArgsName
-        from ..models.chore_update_args_period import ChoreUpdateArgsPeriod
-        from ..models.chore_update_args_skip_rule import ChoreUpdateArgsSkipRule
-        from ..models.chore_update_args_start_at_date import ChoreUpdateArgsStartAtDate
+        from ..models.chore_update_args_actionable_from_day import ChoreUpdateArgsActionableFromDay  # noqa: PLC0415
+        from ..models.chore_update_args_actionable_from_month import ChoreUpdateArgsActionableFromMonth  # noqa: PLC0415
+        from ..models.chore_update_args_aspect_ref_id import ChoreUpdateArgsAspectRefId  # noqa: PLC0415
+        from ..models.chore_update_args_chapter_ref_id import ChoreUpdateArgsChapterRefId  # noqa: PLC0415
+        from ..models.chore_update_args_difficulty import ChoreUpdateArgsDifficulty  # noqa: PLC0415
+        from ..models.chore_update_args_due_at_day import ChoreUpdateArgsDueAtDay  # noqa: PLC0415
+        from ..models.chore_update_args_due_at_month import ChoreUpdateArgsDueAtMonth  # noqa: PLC0415
+        from ..models.chore_update_args_eisen import ChoreUpdateArgsEisen  # noqa: PLC0415
+        from ..models.chore_update_args_end_at_date import ChoreUpdateArgsEndAtDate  # noqa: PLC0415
+        from ..models.chore_update_args_goal_ref_id import ChoreUpdateArgsGoalRefId  # noqa: PLC0415
+        from ..models.chore_update_args_is_key import ChoreUpdateArgsIsKey  # noqa: PLC0415
+        from ..models.chore_update_args_must_do import ChoreUpdateArgsMustDo  # noqa: PLC0415
+        from ..models.chore_update_args_name import ChoreUpdateArgsName  # noqa: PLC0415
+        from ..models.chore_update_args_schedulability import ChoreUpdateArgsSchedulability  # noqa: PLC0415
+        from ..models.chore_update_args_scheduling_event_count import ChoreUpdateArgsSchedulingEventCount  # noqa: PLC0415
+        from ..models.chore_update_args_scheduling_event_duration_mins import ChoreUpdateArgsSchedulingEventDurationMins  # noqa: PLC0415
+        from ..models.chore_update_args_skip_rule import ChoreUpdateArgsSkipRule  # noqa: PLC0415
+        from ..models.chore_update_args_stack_ref_id import ChoreUpdateArgsStackRefId  # noqa: PLC0415
+        from ..models.chore_update_args_start_at_date import ChoreUpdateArgsStartAtDate  # noqa: PLC0415
+        from ..models.chore_update_args_suspended import ChoreUpdateArgsSuspended  # noqa: PLC0415
 
         d = dict(src_dict)
         ref_id = d.pop("ref_id")
@@ -162,9 +190,9 @@ class ChoreUpdateArgs:
 
         goal_ref_id = ChoreUpdateArgsGoalRefId.from_dict(d.pop("goal_ref_id"))
 
-        is_key = ChoreUpdateArgsIsKey.from_dict(d.pop("is_key"))
+        stack_ref_id = ChoreUpdateArgsStackRefId.from_dict(d.pop("stack_ref_id"))
 
-        period = ChoreUpdateArgsPeriod.from_dict(d.pop("period"))
+        is_key = ChoreUpdateArgsIsKey.from_dict(d.pop("is_key"))
 
         eisen = ChoreUpdateArgsEisen.from_dict(d.pop("eisen"))
 
@@ -186,14 +214,24 @@ class ChoreUpdateArgs:
 
         end_at_date = ChoreUpdateArgsEndAtDate.from_dict(d.pop("end_at_date"))
 
+        schedulability = ChoreUpdateArgsSchedulability.from_dict(d.pop("schedulability"))
+
+        scheduling_event_duration_mins = ChoreUpdateArgsSchedulingEventDurationMins.from_dict(
+            d.pop("scheduling_event_duration_mins")
+        )
+
+        scheduling_event_count = ChoreUpdateArgsSchedulingEventCount.from_dict(d.pop("scheduling_event_count"))
+
+        suspended = ChoreUpdateArgsSuspended.from_dict(d.pop("suspended"))
+
         chore_update_args = cls(
             ref_id=ref_id,
             name=name,
             aspect_ref_id=aspect_ref_id,
             chapter_ref_id=chapter_ref_id,
             goal_ref_id=goal_ref_id,
+            stack_ref_id=stack_ref_id,
             is_key=is_key,
-            period=period,
             eisen=eisen,
             difficulty=difficulty,
             actionable_from_day=actionable_from_day,
@@ -204,6 +242,10 @@ class ChoreUpdateArgs:
             skip_rule=skip_rule,
             start_at_date=start_at_date,
             end_at_date=end_at_date,
+            schedulability=schedulability,
+            scheduling_event_duration_mins=scheduling_event_duration_mins,
+            scheduling_event_count=scheduling_event_count,
+            suspended=suspended,
         )
 
         chore_update_args.additional_properties = d

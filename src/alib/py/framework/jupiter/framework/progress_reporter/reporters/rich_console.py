@@ -70,8 +70,10 @@ class RichConsoleProgressReporter(ProgressReporter):
             section_text.append(section_title)
         panel = Panel(section_text)
         self._console.print(panel)
-        yield None
-        self._sections.pop()
+        try:
+            yield None
+        finally:
+            self._sections.pop()
 
     async def mark_created(self, entity: CrownEntity) -> None:
         """Mark an entity as created."""

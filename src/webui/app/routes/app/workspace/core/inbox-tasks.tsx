@@ -1,3 +1,4 @@
+import { kanbanMoveOf } from "@jupiter/core/common/sub/inbox_tasks/kanban-move";
 import type { DragStart, DropResult } from "@hello-pangea/dnd";
 import { DragDropContext } from "@hello-pangea/dnd";
 import type {
@@ -24,17 +25,17 @@ import {
   TIME_PLAN,
   TODO_TASK,
   WORKING_MEM_CLEANUP,
-  parentLinkNamespaceFromEntityLinkWire,
 } from "@jupiter/core/common/sub/inbox_tasks/parent-link-namespace";
 import FlareIcon from "@mui/icons-material/Flare";
 import ViewKanbanIcon from "@mui/icons-material/ViewKanban";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import { Box, Stack, Tab, Tabs, Typography, styled } from "@mui/material";
-import Grid from "@mui/material/Grid2";
-import type { LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
-import { Link, Outlet, useFetcher } from "@remix-run/react";
+import Grid from "@mui/material/Grid";
+import type {
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
+import { Link, useFetcher } from "react-router";
 import { AnimatePresence } from "framer-motion";
 import { Fragment, useContext, useState } from "react";
 import { z } from "zod";
@@ -42,54 +43,56 @@ import { aDateToDate } from "@jupiter/core/common/adate";
 import { eisenIcon, eisenName } from "@jupiter/core/common/eisen";
 import { isWorkspaceFeatureAvailable } from "@jupiter/core/workspaces/root";
 import {
+  excludeInboxTasksAlreadyShown,
   filterInboxTasksForDisplay,
   inboxTaskFindEntryToParent,
-  isInboxTaskCoreFieldEditable,
   sortInboxTasksByEisenAndDifficulty,
+  sortInboxTasksByHabitStackThenEisenAndDifficulty,
   sortInboxTasksNaturally,
 } from "#/core/common/sub/inbox_tasks/root";
 import type {
   InboxTaskOptimisticState,
   InboxTaskParent,
 } from "#/core/common/sub/inbox_tasks/root";
-import { InboxTaskKanbanBoard as KanbanBoard } from "@jupiter/core/common/sub/inbox_tasks/components/kanban-board";
+import { InboxTaskKanbanBoard as KanbanBoard } from "@jupiter/core/common/sub/inbox_tasks/component/kanban-board";
 import {
   SmallScreenKanban as SharedSmallScreenKanban,
   SmallScreenKanbanByEisen as SharedSmallScreenKanbanByEisen,
-} from "@jupiter/core/common/sub/inbox_tasks/components/small-screen-kanban";
+} from "@jupiter/core/common/sub/inbox_tasks/component/small-screen-kanban";
 import { InboxTaskStack } from "@jupiter/core/common/sub/inbox_tasks/component/stack";
 import { InboxTasksNoNothingCard } from "@jupiter/core/common/sub/inbox_tasks/component/no-nothing-card";
 import { InboxTasksNoTasksCard } from "@jupiter/core/common/sub/inbox_tasks/component/no-tasks-card";
 import { makeTrunkErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
 import { NestingAwareBlock } from "@jupiter/core/infra/component/layout/nesting-aware-block";
-import { TrunkPanel } from "@jupiter/core/infra/component/layout/trunk-panel";
+import { NestedOutlet } from "@jupiter/core/infra/component/layout/nested-outlet";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import {
   FilterFewOptionsCompact,
   SectionActions,
 } from "@jupiter/core/infra/component/section-actions";
 import { StandardDivider } from "@jupiter/core/infra/component/standard-divider";
 import { TabPanel } from "@jupiter/core/infra/component/tab-panel";
-import { ServicePropertiesContext } from "@jupiter/core/config-client";
 import type { SomeErrorNoData } from "@jupiter/core/infra/action-result";
 import {
   ActionableTime,
   actionableTimeToDateTime,
 } from "@jupiter/core/infra/actionable-time";
 import { useBigScreen } from "@jupiter/core/infra/component/use-big-screen";
-import {
-  DisplayType,
-  useTrunkNeedsToShowLeaf,
-} from "@jupiter/core/infra/component/use-nested-entities";
+import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import type { TopLevelInfo } from "@jupiter/core/infra/top-level-context";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import { useSectionFilters } from "@jupiter/core/infra/component/use-section-filter";
+import type { StrataHandle } from "#/core/infra/strata/strata-handle";
+import { strataTrunkLabel } from "@jupiter/core/infra/strata/strata-trunk-label";
 
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { useServiceProperties } from "~/logic/config";
 
 enum View {
-  SWIFTVIEW = "siwiftview",
+  SWIFTVIEW = "swiftview",
   KANBAN_BY_EISEN = "kanban-by-eisen",
   KANBAN = "kanban",
   LIST = "list",
@@ -104,6 +107,8 @@ const EISENS = [
 
 export const handle = {
   displayType: DisplayType.TRUNK,
+  strata: { size: "B", grow: true } satisfies StrataHandle,
+  label: strataTrunkLabel,
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -111,22 +116,36 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const response = await apiClient.inboxTasks.inboxTaskFind({
     allow_archived: false,
   });
-  return json({
+  return {
     entries: response.entries,
-  });
+  };
 }
 
 export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
 
+const PANEL_ID = "inbox-tasks";
+
+// A link from before the view was spelled right still opens it.
+const MISSPELLED_SWIFTVIEW = "siwiftview";
+
+const FILTERS = z.object({
+  view: z
+    .union([
+      z.literal(MISSPELLED_SWIFTVIEW).transform(() => View.SWIFTVIEW),
+      z.nativeEnum(View),
+    ])
+    .default(View.SWIFTVIEW),
+  actionableTime: z.nativeEnum(ActionableTime).default(ActionableTime.NOW),
+});
+
 export default function InboxTasks() {
   const topLevelInfo = useContext(TopLevelInfoContext);
   const { entries } = useLoaderDataSafeForAnimation<typeof loader>();
 
-  const serviceProperties = useContext(ServicePropertiesContext);
+  const serviceProperties = useServiceProperties();
 
   const isBigScreen = useBigScreen();
-  const shouldShowALeaf = useTrunkNeedsToShowLeaf();
 
   const sortedInboxTasks = sortInboxTasksNaturally(
     entries.map((e) => e.inbox_task),
@@ -137,12 +156,19 @@ export default function InboxTasks() {
   }
   const entriesByRefId: { [key: string]: InboxTaskParent } = {};
   for (const entry of entries) {
-    entriesByRefId[entry.inbox_task.ref_id] = inboxTaskFindEntryToParent(entry);
+    entriesByRefId[entry.inbox_task.ref_id] = {
+      ...inboxTaskFindEntryToParent(entry),
+      // Core inbox list: shared writers may view but not mutate.
+      writeRequiresOwner: true,
+    };
   }
 
   const filteredSortedInboxTasks = sortedInboxTasks;
 
-  const [selectedView, setSelectedView] = useState(View.SWIFTVIEW);
+  const [
+    { view: selectedView, actionableTime: selectedActionableTime },
+    setFilters,
+  ] = useSectionFilters(PANEL_ID, FILTERS);
 
   const kanbanBoardMoveFetcher = useFetcher<SomeErrorNoData>();
   const [optimisticUpdates, setOptimisticUpdates] = useState<{
@@ -151,6 +177,17 @@ export default function InboxTasks() {
   const [draggedInboxTaskId, setDraggedInboxTaskId] = useState<
     string | undefined
   >(undefined);
+
+  // A task whose parent only its owner may change stays where it is for
+  // anyone else.
+  function canChange(refId: string): boolean {
+    const parent = entriesByRefId[refId];
+    return !(
+      parent?.writeRequiresOwner === true &&
+      parent.owner !== undefined &&
+      parent.owner.ref_id !== topLevelInfo.user.ref_id
+    );
+  }
 
   function onDragStart(start: DragStart) {
     setDraggedInboxTaskId(start.draggableId);
@@ -163,71 +200,41 @@ export default function InboxTasks() {
       return null;
     }
 
-    const destination = result.destination.droppableId.split(":");
+    if (!canChange(result.draggableId)) {
+      return null;
+    }
 
-    const eisenSchema = z
-      .nativeEnum(Eisen)
-      .or(z.literal("undefined").transform((_) => undefined));
-    const statusSchema = z.nativeEnum(InboxTaskStatus);
-
-    const eisen = eisenSchema.parse(destination[1]);
-    const status = statusSchema.parse(destination[2]);
-
-    const inboxTask = inboxTasksByRefId[result.draggableId];
-
-    if (
-      !isInboxTaskCoreFieldEditable(
-        parentLinkNamespaceFromEntityLinkWire(inboxTask.owner),
-      )
-    ) {
-      if (eisen && inboxTask.eisen !== eisen) {
-        return null;
-      }
+    const move = kanbanMoveOf(
+      inboxTasksByRefId[result.draggableId],
+      result.destination.droppableId,
+    );
+    if (move === null) {
+      return null;
     }
 
     setOptimisticUpdates((oldOptimisticUpdates) => {
       return {
         ...oldOptimisticUpdates,
-        [result.draggableId]: {
-          status: status,
-          eisen: eisen,
-        },
+        [result.draggableId]: { status: move.status, eisen: move.eisen },
       };
     });
 
-    if (
-      isInboxTaskCoreFieldEditable(
-        parentLinkNamespaceFromEntityLinkWire(inboxTask.owner),
-      )
-    ) {
-      kanbanBoardMoveFetcher.submit(
-        {
-          id: result.draggableId,
-          eisen: eisen?.toString() || "no-go",
-          status: status,
-        },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    } else {
-      kanbanBoardMoveFetcher.submit(
-        { id: result.draggableId, eisen: "no-go", status: status },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    }
+    kanbanBoardMoveFetcher.submit(move.form, {
+      method: "post",
+      action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
+    });
   }
 
-  function handleCardMarkDone(it: InboxTask) {
+  function handleCardMark(it: InboxTask, status: InboxTaskStatus) {
+    if (!canChange(it.ref_id)) {
+      return;
+    }
+
     setOptimisticUpdates((oldOptimisticUpdates) => {
       return {
         ...oldOptimisticUpdates,
         [it.ref_id]: {
-          status: InboxTaskStatus.DONE,
+          status: status,
           eisen: oldOptimisticUpdates[it.ref_id]?.eisen ?? it.eisen,
         },
       };
@@ -235,10 +242,7 @@ export default function InboxTasks() {
 
     setTimeout(() => {
       kanbanBoardMoveFetcher.submit(
-        {
-          id: it.ref_id,
-          status: InboxTaskStatus.DONE,
-        },
+        { id: it.ref_id, status: status },
         {
           method: "post",
           action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
@@ -247,34 +251,10 @@ export default function InboxTasks() {
     }, 0);
   }
 
-  function handleCardMarkNotDone(it: InboxTask) {
-    setOptimisticUpdates((oldOptimisticUpdates) => {
-      return {
-        ...oldOptimisticUpdates,
-        [it.ref_id]: {
-          status: InboxTaskStatus.NOT_DONE,
-          eisen: oldOptimisticUpdates[it.ref_id]?.eisen ?? it.eisen,
-        },
-      };
-    });
-
-    setTimeout(() => {
-      kanbanBoardMoveFetcher.submit(
-        {
-          id: it.ref_id,
-          status: InboxTaskStatus.NOT_DONE,
-        },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    }, 0);
-  }
-
-  const [selectedActionableTime, setSelectedActionableTime] = useState(
-    ActionableTime.NOW,
-  );
+  const handleCardMarkDone = (it: InboxTask) =>
+    handleCardMark(it, InboxTaskStatus.DONE);
+  const handleCardMarkNotDone = (it: InboxTask) =>
+    handleCardMark(it, InboxTaskStatus.NOT_DONE);
 
   const shouldDoAGc = figureOutIfGcIsRecommended(
     entries,
@@ -283,8 +263,10 @@ export default function InboxTasks() {
   );
 
   return (
-    <TrunkPanel
+    <EntityPanel
+      kind="trunk"
       key={"inbox-tasks"}
+      count={filteredSortedInboxTasks.length}
       returnLocation="/app/workspace"
       actions={
         <SectionActions
@@ -313,7 +295,7 @@ export default function InboxTasks() {
                 },
                 { value: View.LIST, text: "List", icon: <ViewListIcon /> },
               ],
-              (selected) => setSelectedView(selected),
+              (selected) => setFilters({ view: selected }),
             ),
             FilterFewOptionsCompact(
               "Actionable",
@@ -335,13 +317,13 @@ export default function InboxTasks() {
                   icon: <FlareIcon />,
                 },
               ],
-              (selected) => setSelectedActionableTime(selected),
+              (selected) => setFilters({ actionableTime: selected }),
             ),
           ]}
         />
       }
     >
-      <NestingAwareBlock shouldHide={shouldShowALeaf}>
+      <NestingAwareBlock>
         {shouldDoAGc && (
           <GCSection>
             There are quite a lot of finished inbox tasks. Consider doing a{" "}
@@ -449,10 +431,8 @@ export default function InboxTasks() {
         )}
       </NestingAwareBlock>
 
-      <AnimatePresence mode="wait" initial={false}>
-        <Outlet />
-      </AnimatePresence>
-    </TrunkPanel>
+      <NestedOutlet />
+    </EntityPanel>
   );
 }
 
@@ -507,18 +487,15 @@ function SwiftView(props: SwiftViewProps) {
     EMAIL_TASK,
   ];
 
-  const endOfTheWeek = aDateToDate(props.topLevelInfo.today)
-    .endOf("week")
-    .endOf("day");
-  const endOfTheMonth = aDateToDate(props.topLevelInfo.today)
-    .endOf("month")
-    .endOf("day");
-  const endOfTheQuarter = aDateToDate(props.topLevelInfo.today)
-    .endOf("quarter")
-    .endOf("day");
-  const endOfTheYear = aDateToDate(props.topLevelInfo.today)
-    .endOf("year")
-    .endOf("day");
+  const todayDate = aDateToDate(props.topLevelInfo.today);
+  const endOfTheWeek = todayDate.endOf("week").endOf("day");
+  const endOfTheMonth = todayDate.endOf("month").endOf("day");
+  const endOfTheQuarter = todayDate.endOf("quarter").endOf("day");
+  const endOfTheYear = todayDate.endOf("year").endOf("day");
+  const startOfTomorrow = todayDate.plus({ days: 1 }).startOf("day");
+  const startAfterWeek = endOfTheWeek.plus({ days: 1 }).startOf("day");
+  const startAfterMonth = endOfTheMonth.plus({ days: 1 }).startOf("day");
+  const startAfterQuarter = endOfTheQuarter.plus({ days: 1 }).startOf("day");
   const actionableTime = actionableTimeToDateTime(
     props.actionableTime,
     props.topLevelInfo.user.timezone,
@@ -526,96 +503,116 @@ function SwiftView(props: SwiftViewProps) {
 
   const sortedInboxTasks = sortInboxTasksByEisenAndDifficulty(props.inboxTasks);
 
-  const inboxTasksForHabitsDueToday = filterInboxTasksForDisplay(
-    sortedInboxTasks,
-    props.moreInfoByRefId,
-    props.optimisticUpdates,
-    {
-      allowSources: [HABIT],
-      allowStatuses: [
-        InboxTaskStatus.NOT_STARTED,
-        InboxTaskStatus.IN_PROGRESS,
-        InboxTaskStatus.BLOCKED,
-      ],
-      includeIfNoActionableDate: true,
-      actionableDateEnd: actionableTime,
-      dueDateEnd: aDateToDate(props.topLevelInfo.today),
-      allowPeriodsIfHabit: [RecurringTaskPeriod.DAILY],
-    },
-  );
+  const inboxTasksForHabitsDueToday =
+    sortInboxTasksByHabitStackThenEisenAndDifficulty(
+      filterInboxTasksForDisplay(
+        sortedInboxTasks,
+        props.moreInfoByRefId,
+        props.optimisticUpdates,
+        {
+          allowSources: [HABIT],
+          allowStatuses: [
+            InboxTaskStatus.NOT_STARTED,
+            InboxTaskStatus.IN_PROGRESS,
+            InboxTaskStatus.BLOCKED,
+          ],
+          includeIfNoActionableDate: true,
+          actionableDateEnd: actionableTime,
+          dueDateEnd: aDateToDate(props.topLevelInfo.today),
+          allowPeriodsIfHabit: [RecurringTaskPeriod.DAILY],
+        },
+      ),
+      props.moreInfoByRefId,
+    );
 
-  const inboxTasksForHabitsDueThisWeek = filterInboxTasksForDisplay(
-    sortedInboxTasks,
-    props.moreInfoByRefId,
-    props.optimisticUpdates,
-    {
-      allowSources: [HABIT],
-      allowStatuses: [
-        InboxTaskStatus.NOT_STARTED,
-        InboxTaskStatus.IN_PROGRESS,
-        InboxTaskStatus.BLOCKED,
-      ],
-      includeIfNoActionableDate: true,
-      actionableDateEnd: actionableTime,
-      dueDateEnd: endOfTheWeek,
-      allowPeriodsIfHabit: [RecurringTaskPeriod.WEEKLY],
-    },
-  );
+  const inboxTasksForHabitsDueThisWeek =
+    sortInboxTasksByHabitStackThenEisenAndDifficulty(
+      filterInboxTasksForDisplay(
+        sortedInboxTasks,
+        props.moreInfoByRefId,
+        props.optimisticUpdates,
+        {
+          allowSources: [HABIT],
+          allowStatuses: [
+            InboxTaskStatus.NOT_STARTED,
+            InboxTaskStatus.IN_PROGRESS,
+            InboxTaskStatus.BLOCKED,
+          ],
+          includeIfNoActionableDate: true,
+          actionableDateEnd: actionableTime,
+          dueDateEnd: endOfTheWeek,
+          allowPeriodsIfHabit: [RecurringTaskPeriod.WEEKLY],
+        },
+      ),
+      props.moreInfoByRefId,
+    );
 
-  const inboxTasksForHabitsDueThisMonth = filterInboxTasksForDisplay(
-    sortedInboxTasks,
-    props.moreInfoByRefId,
-    props.optimisticUpdates,
-    {
-      allowSources: [HABIT],
-      allowStatuses: [
-        InboxTaskStatus.NOT_STARTED,
-        InboxTaskStatus.IN_PROGRESS,
-        InboxTaskStatus.BLOCKED,
-      ],
-      includeIfNoActionableDate: true,
-      actionableDateEnd: actionableTime,
-      dueDateEnd: endOfTheMonth,
-      allowPeriodsIfHabit: [RecurringTaskPeriod.MONTHLY],
-    },
-  );
+  const inboxTasksForHabitsDueThisMonth =
+    sortInboxTasksByHabitStackThenEisenAndDifficulty(
+      filterInboxTasksForDisplay(
+        sortedInboxTasks,
+        props.moreInfoByRefId,
+        props.optimisticUpdates,
+        {
+          allowSources: [HABIT],
+          allowStatuses: [
+            InboxTaskStatus.NOT_STARTED,
+            InboxTaskStatus.IN_PROGRESS,
+            InboxTaskStatus.BLOCKED,
+          ],
+          includeIfNoActionableDate: true,
+          actionableDateEnd: actionableTime,
+          dueDateEnd: endOfTheMonth,
+          allowPeriodsIfHabit: [RecurringTaskPeriod.MONTHLY],
+        },
+      ),
+      props.moreInfoByRefId,
+    );
 
-  const inboxTasksForHabitsDueThisQuarter = filterInboxTasksForDisplay(
-    sortedInboxTasks,
-    props.moreInfoByRefId,
-    props.optimisticUpdates,
-    {
-      allowSources: [HABIT],
-      allowStatuses: [
-        InboxTaskStatus.NOT_STARTED,
-        InboxTaskStatus.IN_PROGRESS,
-        InboxTaskStatus.BLOCKED,
-      ],
-      includeIfNoActionableDate: true,
-      actionableDateEnd: actionableTime,
-      dueDateEnd: endOfTheQuarter,
-      allowPeriodsIfHabit: [RecurringTaskPeriod.QUARTERLY],
-    },
-  );
+  const inboxTasksForHabitsDueThisQuarter =
+    sortInboxTasksByHabitStackThenEisenAndDifficulty(
+      filterInboxTasksForDisplay(
+        sortedInboxTasks,
+        props.moreInfoByRefId,
+        props.optimisticUpdates,
+        {
+          allowSources: [HABIT],
+          allowStatuses: [
+            InboxTaskStatus.NOT_STARTED,
+            InboxTaskStatus.IN_PROGRESS,
+            InboxTaskStatus.BLOCKED,
+          ],
+          includeIfNoActionableDate: true,
+          actionableDateEnd: actionableTime,
+          dueDateEnd: endOfTheQuarter,
+          allowPeriodsIfHabit: [RecurringTaskPeriod.QUARTERLY],
+        },
+      ),
+      props.moreInfoByRefId,
+    );
 
-  const inboxTasksForHabitsDueThisYear = filterInboxTasksForDisplay(
-    sortedInboxTasks,
-    props.moreInfoByRefId,
-    props.optimisticUpdates,
-    {
-      allowSources: [HABIT],
-      allowStatuses: [
-        InboxTaskStatus.NOT_STARTED,
-        InboxTaskStatus.IN_PROGRESS,
-        InboxTaskStatus.BLOCKED,
-      ],
-      includeIfNoActionableDate: true,
-      actionableDateEnd: actionableTime,
-      includeIfNoDueDate: true,
-      dueDateEnd: endOfTheYear,
-      allowPeriodsIfHabit: [RecurringTaskPeriod.YEARLY],
-    },
-  );
+  const inboxTasksForHabitsDueThisYear =
+    sortInboxTasksByHabitStackThenEisenAndDifficulty(
+      filterInboxTasksForDisplay(
+        sortedInboxTasks,
+        props.moreInfoByRefId,
+        props.optimisticUpdates,
+        {
+          allowSources: [HABIT],
+          allowStatuses: [
+            InboxTaskStatus.NOT_STARTED,
+            InboxTaskStatus.IN_PROGRESS,
+            InboxTaskStatus.BLOCKED,
+          ],
+          includeIfNoActionableDate: true,
+          actionableDateEnd: actionableTime,
+          includeIfNoDueDate: true,
+          dueDateEnd: endOfTheYear,
+          allowPeriodsIfHabit: [RecurringTaskPeriod.YEARLY],
+        },
+      ),
+      props.moreInfoByRefId,
+    );
 
   const inboxTasksForChoresDueToday = filterInboxTasksForDisplay(
     sortedInboxTasks,
@@ -725,77 +722,98 @@ function SwiftView(props: SwiftViewProps) {
     },
   );
 
-  const inboxTasksForRestsDueThisWeek = filterInboxTasksForDisplay(
-    sortedInboxTasks,
-    props.moreInfoByRefId,
-    props.optimisticUpdates,
-    {
-      allowSources: swiftViewRestSources,
-      allowStatuses: [
-        InboxTaskStatus.NOT_STARTED,
-        InboxTaskStatus.IN_PROGRESS,
-        InboxTaskStatus.BLOCKED,
-      ],
-      includeIfNoActionableDate: true,
-      actionableDateEnd: actionableTime,
-      dueDateStart: aDateToDate(props.topLevelInfo.today),
-      dueDateEnd: endOfTheWeek,
-    },
+  const inboxTasksForRestsDueThisWeek = excludeInboxTasksAlreadyShown(
+    filterInboxTasksForDisplay(
+      sortedInboxTasks,
+      props.moreInfoByRefId,
+      props.optimisticUpdates,
+      {
+        allowSources: swiftViewRestSources,
+        allowStatuses: [
+          InboxTaskStatus.NOT_STARTED,
+          InboxTaskStatus.IN_PROGRESS,
+          InboxTaskStatus.BLOCKED,
+        ],
+        includeIfNoActionableDate: true,
+        actionableDateEnd: actionableTime,
+        dueDateStart: startOfTomorrow,
+        dueDateEnd: endOfTheWeek,
+      },
+    ),
+    inboxTasksForRestsDueToday,
   );
 
-  const inboxTasksForRestsDueThisMonth = filterInboxTasksForDisplay(
-    sortedInboxTasks,
-    props.moreInfoByRefId,
-    props.optimisticUpdates,
-    {
-      allowSources: swiftViewRestSources,
-      allowStatuses: [
-        InboxTaskStatus.NOT_STARTED,
-        InboxTaskStatus.IN_PROGRESS,
-        InboxTaskStatus.BLOCKED,
-      ],
-      includeIfNoActionableDate: true,
-      actionableDateEnd: actionableTime,
-      dueDateStart: endOfTheWeek,
-      dueDateEnd: endOfTheMonth,
-    },
+  const inboxTasksForRestsDueThisMonth = excludeInboxTasksAlreadyShown(
+    filterInboxTasksForDisplay(
+      sortedInboxTasks,
+      props.moreInfoByRefId,
+      props.optimisticUpdates,
+      {
+        allowSources: swiftViewRestSources,
+        allowStatuses: [
+          InboxTaskStatus.NOT_STARTED,
+          InboxTaskStatus.IN_PROGRESS,
+          InboxTaskStatus.BLOCKED,
+        ],
+        includeIfNoActionableDate: true,
+        actionableDateEnd: actionableTime,
+        dueDateStart: startAfterWeek,
+        dueDateEnd: endOfTheMonth,
+      },
+    ),
+    [...inboxTasksForRestsDueToday, ...inboxTasksForRestsDueThisWeek],
   );
 
-  const inboxTasksForRestsDueThisQuarter = filterInboxTasksForDisplay(
-    sortedInboxTasks,
-    props.moreInfoByRefId,
-    props.optimisticUpdates,
-    {
-      allowSources: swiftViewRestSources,
-      allowStatuses: [
-        InboxTaskStatus.NOT_STARTED,
-        InboxTaskStatus.IN_PROGRESS,
-        InboxTaskStatus.BLOCKED,
-      ],
-      includeIfNoActionableDate: true,
-      actionableDateEnd: actionableTime,
-      dueDateStart: endOfTheMonth,
-      dueDateEnd: endOfTheQuarter,
-    },
+  const inboxTasksForRestsDueThisQuarter = excludeInboxTasksAlreadyShown(
+    filterInboxTasksForDisplay(
+      sortedInboxTasks,
+      props.moreInfoByRefId,
+      props.optimisticUpdates,
+      {
+        allowSources: swiftViewRestSources,
+        allowStatuses: [
+          InboxTaskStatus.NOT_STARTED,
+          InboxTaskStatus.IN_PROGRESS,
+          InboxTaskStatus.BLOCKED,
+        ],
+        includeIfNoActionableDate: true,
+        actionableDateEnd: actionableTime,
+        dueDateStart: startAfterMonth,
+        dueDateEnd: endOfTheQuarter,
+      },
+    ),
+    [
+      ...inboxTasksForRestsDueToday,
+      ...inboxTasksForRestsDueThisWeek,
+      ...inboxTasksForRestsDueThisMonth,
+    ],
   );
 
-  const inboxTasksForRestsDueThisYear = filterInboxTasksForDisplay(
-    sortedInboxTasks,
-    props.moreInfoByRefId,
-    props.optimisticUpdates,
-    {
-      allowSources: swiftViewRestSources,
-      allowStatuses: [
-        InboxTaskStatus.NOT_STARTED,
-        InboxTaskStatus.IN_PROGRESS,
-        InboxTaskStatus.BLOCKED,
-      ],
-      includeIfNoActionableDate: true,
-      actionableDateEnd: actionableTime,
-      includeIfNoDueDate: true,
-      dueDateStart: endOfTheQuarter,
-      dueDateEnd: endOfTheYear,
-    },
+  const inboxTasksForRestsDueThisYear = excludeInboxTasksAlreadyShown(
+    filterInboxTasksForDisplay(
+      sortedInboxTasks,
+      props.moreInfoByRefId,
+      props.optimisticUpdates,
+      {
+        allowSources: swiftViewRestSources,
+        allowStatuses: [
+          InboxTaskStatus.NOT_STARTED,
+          InboxTaskStatus.IN_PROGRESS,
+          InboxTaskStatus.BLOCKED,
+        ],
+        includeIfNoActionableDate: true,
+        actionableDateEnd: actionableTime,
+        includeIfNoDueDate: true,
+        dueDateStart: startAfterQuarter,
+        dueDateEnd: endOfTheYear,
+      },
+    ),
+    [
+      ...inboxTasksForRestsDueToday,
+      ...inboxTasksForRestsDueThisWeek,
+      ...inboxTasksForRestsDueThisMonth,
+      ...inboxTasksForRestsDueThisQuarter,
+    ],
   );
 
   const habitsStack = (
@@ -1139,14 +1157,14 @@ function SwiftView(props: SwiftViewProps) {
     <InboxTasksNoTasksCard
       parent="habit"
       parentLabel="New Habit"
-      parentNewLocations="/app/workspace/habits/new"
+      parentNewLocations="/app/workspace/apps/habits/habits/new"
     />
   );
   const noChoresCard = (
     <InboxTasksNoTasksCard
       parent="chore"
       parentLabel="New Chore"
-      parentNewLocations="/app/workspace/chores/new"
+      parentNewLocations="/app/workspace/apps/chores/chores/new"
     />
   );
   const noRestsCard = <InboxTasksNoTasksCard parent="inbox task" />;
@@ -1375,27 +1393,14 @@ function figureOutIfGcIsRecommended(
   optimisticUpdates: { [key: string]: InboxTaskOptimisticState },
   inboxTasksToAskForGC: number,
 ): boolean {
-  let finishedTasksCnt = 0;
-
-  for (const entry of entries) {
-    if (entry.inbox_task.ref_id in optimisticUpdates) {
-      if (
-        optimisticUpdates[entry.inbox_task.ref_id].status ===
-        InboxTaskStatus.DONE
-      ) {
-        finishedTasksCnt++;
-      } else if (
-        optimisticUpdates[entry.inbox_task.ref_id].status ===
-        InboxTaskStatus.NOT_DONE
-      ) {
-        finishedTasksCnt++;
-      }
-    } else if (entry.inbox_task.status === InboxTaskStatus.DONE) {
-      finishedTasksCnt++;
-    } else if (entry.inbox_task.status === InboxTaskStatus.NOT_DONE) {
-      finishedTasksCnt++;
-    }
-  }
+  const finishedTasksCnt = entries.filter((entry) => {
+    const status =
+      optimisticUpdates[entry.inbox_task.ref_id]?.status ??
+      entry.inbox_task.status;
+    return (
+      status === InboxTaskStatus.DONE || status === InboxTaskStatus.NOT_DONE
+    );
+  }).length;
 
   return finishedTasksCnt > inboxTasksToAskForGC;
 }

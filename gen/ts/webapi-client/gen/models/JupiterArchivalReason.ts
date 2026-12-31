@@ -9,4 +9,5 @@ export enum JupiterArchivalReason {
     USER = 'user',
     GC = 'gc',
     SYNC = 'sync',
+    ADMIN = 'admin',
 }

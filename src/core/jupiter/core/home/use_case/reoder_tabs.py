@@ -1,5 +1,9 @@
 """The use case for reordering tabs in the home config."""
 
+from jupiter.core.common.sub.access.access_level import AccessLevel
+from jupiter.core.common.sub.access.sub.status.service.check_for_acl import (
+    CheckForAclService,
+)
 from jupiter.core.config import (
     JupiterLoggedInMutationContext,
     JupiterTransactionalLoggedInMutationUseCase,
@@ -11,9 +15,7 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.errors import InputValidationError
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    mutation_use_case,
-)
+from jupiter.framework.use_case import mutation_use_case
 from jupiter.framework.use_case_io import UseCaseArgsBase, use_case_args
 
 
@@ -30,6 +32,9 @@ class ReorderTabsUseCase(
     JupiterTransactionalLoggedInMutationUseCase[ReorderTabsArgs, None]
 ):
     """The use case for reordering tabs in the home config."""
+
+    # It makes or changes what the user keeps, which needs a license in force.
+    requires_license = True
 
     async def _perform_transactional_mutation(
         self,
@@ -49,10 +54,21 @@ class ReorderTabsUseCase(
         )
 
         tab_ref_ids = {tab.ref_id for tab in tabs}
-        if set(args.order_of_tabs) != tab_ref_ids:
+        if set(args.order_of_tabs) != tab_ref_ids or len(args.order_of_tabs) != len(
+            tab_ref_ids
+        ):
             raise InputValidationError(
                 "The new order of tabs does not match the actual tabs."
             )
+
+        await CheckForAclService().do_it_for_many(
+            uow,
+            HomeTab,
+            args.order_of_tabs,
+            context.user.ref_id,
+            AccessLevel.WRITER,
+            allow_archived=False,
+        )
 
         home_config = home_config.reoder_tabs(
             ctx=context.domain_context,

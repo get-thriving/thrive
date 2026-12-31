@@ -38,13 +38,13 @@ run = "uv run black src/core"
 hide = true
 sources = ["src/core/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/core --fix"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/core --fix"
 
 ["package:src:core:fix:markdownlint"]
 hide = true
 sources = ["src/core/README.md"]
 outputs = { auto = true }
-run = "npx markdownlint-cli2 --fix src/core/README.md"
+run = "./tasks/_resources/check/lint/markdownlint-cli2.sh --fix src/core/README.md"
 
 ["package:src:core:fix"]
 description = "Fix src/core module"
@@ -61,13 +61,13 @@ run = "npx eslint src/core/package.mise.toml"
 hide = true
 sources = ["src/core/**/*.py"]
 outputs = { auto = true }
-run = "cd src/core && uv run mypy --config=../../tasks/_resources/check/lint/mypy --package jupiter.core --explicit-package-bases --show-absolute-path"
+run = "cd src/core && uv run mypy --config=../../tasks/_resources/check/lint/mypy --package jupiter.core --explicit-package-bases --show-absolute-path && ../../tasks/_resources/check/lint/mypy-tests.sh"
 
 ["package:src:core:lint:ruff"]
 hide = true
 sources = ["src/core/**/*.py"]
 outputs = { auto = true }
-run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff.toml src/core"
+run = "uv run ruff check --cache-dir=.build-cache/ruff --config=./tasks/_resources/check/lint/ruff src/core"
 
 ["package:src:core:lint:tsc"]
 hide = true
@@ -103,7 +103,7 @@ run = "npx eslint src/core"
 hide = true
 sources = ["src/core/README.md"]
 outputs = { auto = true }
-run = "npx markdownlint-cli2 src/core/README.md"
+run = "./tasks/_resources/check/lint/markdownlint-cli2.sh src/core/README.md"
 
 ["package:src:core:lint:pyflakes"]
 hide = true
@@ -128,12 +128,23 @@ description = "Check src/core module"
 depends = ["package:src:core:lint:*"]
 run = "true"
 
+["package:src:core:test:pytest"]
+hide = true
+run = "pytest -c tasks/_resources/test/pytest.ini --rootdir . src/core $@"
+
+["package:src:core:test:vitest"]
+hide = true
+sources = [
+  "src/core/**/*.ts",
+  "src/core/**/*.tsx",
+  "src/core/**/*.json",
+]
+run = "cd src/core && npx vitest run"
+
 ["package:src:core:test"]
 description = "Run tests"
-run = '''
-mkdir -p .build-cache/test
-pytest src/core --html-report=.build-cache/test/test-report.html --title="Jupiter Tests" $@
-'''
+depends = ["package:src:core:test:*"]
+run = "true"
 
 ["package:src:core:audit:pnpm-audit"]
 hide = true
@@ -153,7 +164,7 @@ run = "true"
 
 ["package:src:core:libyear:pnpm-libyear"]
 hide = true
-run = "cd src/core && npx libyear"
+run = "cd src/core && npx libyear --package-manager pnpm"
 
 ["package:src:core:libyear:libyear-toml"]
 hide = true

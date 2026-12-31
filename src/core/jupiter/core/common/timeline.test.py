@@ -2,7 +2,7 @@
 
 import pytest
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
-from jupiter.core.common.timeline import infer_timeline
+from jupiter.core.common.timeline import infer_period_from_timeline, infer_timeline
 from jupiter.framework.base.timestamp import Timestamp
 
 
@@ -290,3 +290,26 @@ def test_infer_timeline_quarter_boundaries(
     """Test infer_timeline handles quarter boundaries correctly."""
     result = infer_timeline(RecurringTaskPeriod.QUARTERLY, datetime_input)
     assert result == expected_timeline
+
+
+@pytest.mark.parametrize(
+    ("timeline", "period"),
+    [
+        ("2026,Q2,Jun,W25,Mon", RecurringTaskPeriod.DAILY),
+        ("2026,Q2,Jun,W25", RecurringTaskPeriod.WEEKLY),
+        ("2026,Q2,Jun", RecurringTaskPeriod.MONTHLY),
+        ("2026,Q2", RecurringTaskPeriod.QUARTERLY),
+        ("2026", RecurringTaskPeriod.YEARLY),
+    ],
+)
+def test_the_period_is_told_by_the_parts_of_a_timeline(
+    timeline: str, period: RecurringTaskPeriod
+) -> None:
+    """One for each step down from the year."""
+    assert infer_period_from_timeline(timeline) == period
+
+
+def test_a_timeline_of_too_many_parts_is_refused() -> None:
+    """There is nothing smaller than a day."""
+    with pytest.raises(ValueError, match="Invalid timeline"):
+        infer_period_from_timeline("2026,Q2,Jun,W25,Mon,9am")

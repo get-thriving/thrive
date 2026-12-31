@@ -9,11 +9,16 @@ from attrs import field as _attrs_field
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.access_status import AccessStatus
     from ..models.contact import Contact
+    from ..models.location import Location
     from ..models.note import Note
+    from ..models.publish_entity import PublishEntity
     from ..models.schedule_event_in_day import ScheduleEventInDay
+    from ..models.schedule_stream_summary import ScheduleStreamSummary
     from ..models.tag import Tag
     from ..models.time_event_in_day_block import TimeEventInDayBlock
+    from ..models.user_light import UserLight
 
 
 T = TypeVar("T", bound="ScheduleEventInDayLoadResult")
@@ -21,25 +26,38 @@ T = TypeVar("T", bound="ScheduleEventInDayLoadResult")
 
 @_attrs_define
 class ScheduleEventInDayLoadResult:
-    """Result.
+    """ScheduleEventInDayLoadResult.
 
     Attributes:
         schedule_event_in_day (ScheduleEventInDay): An event in a schedule.
         time_event_in_day_block (TimeEventInDayBlock): Time event.
         tags (list[Tag]):
         contacts (list[Contact]):
+        schedule_stream (ScheduleStreamSummary): Summary information about a schedule stream.
+        owner (UserLight): A user's ref id, name, and email address.
         note (None | Note | Unset):
+        location (Location | None | Unset):
+        publish_entity (None | PublishEntity | Unset):
+        access_status (AccessStatus | None | Unset):
     """
 
     schedule_event_in_day: ScheduleEventInDay
     time_event_in_day_block: TimeEventInDayBlock
     tags: list[Tag]
     contacts: list[Contact]
+    schedule_stream: ScheduleStreamSummary
+    owner: UserLight
     note: None | Note | Unset = UNSET
+    location: Location | None | Unset = UNSET
+    publish_entity: None | PublishEntity | Unset = UNSET
+    access_status: AccessStatus | None | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.note import Note
+        from ..models.access_status import AccessStatus  # noqa: PLC0415
+        from ..models.location import Location  # noqa: PLC0415
+        from ..models.note import Note  # noqa: PLC0415
+        from ..models.publish_entity import PublishEntity  # noqa: PLC0415
 
         schedule_event_in_day = self.schedule_event_in_day.to_dict()
 
@@ -55,6 +73,10 @@ class ScheduleEventInDayLoadResult:
             contacts_item = contacts_item_data.to_dict()
             contacts.append(contacts_item)
 
+        schedule_stream = self.schedule_stream.to_dict()
+
+        owner = self.owner.to_dict()
+
         note: dict[str, Any] | None | Unset
         if isinstance(self.note, Unset):
             note = UNSET
@@ -62,6 +84,30 @@ class ScheduleEventInDayLoadResult:
             note = self.note.to_dict()
         else:
             note = self.note
+
+        location: dict[str, Any] | None | Unset
+        if isinstance(self.location, Unset):
+            location = UNSET
+        elif isinstance(self.location, Location):
+            location = self.location.to_dict()
+        else:
+            location = self.location
+
+        publish_entity: dict[str, Any] | None | Unset
+        if isinstance(self.publish_entity, Unset):
+            publish_entity = UNSET
+        elif isinstance(self.publish_entity, PublishEntity):
+            publish_entity = self.publish_entity.to_dict()
+        else:
+            publish_entity = self.publish_entity
+
+        access_status: dict[str, Any] | None | Unset
+        if isinstance(self.access_status, Unset):
+            access_status = UNSET
+        elif isinstance(self.access_status, AccessStatus):
+            access_status = self.access_status.to_dict()
+        else:
+            access_status = self.access_status
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -71,20 +117,33 @@ class ScheduleEventInDayLoadResult:
                 "time_event_in_day_block": time_event_in_day_block,
                 "tags": tags,
                 "contacts": contacts,
+                "schedule_stream": schedule_stream,
+                "owner": owner,
             }
         )
         if note is not UNSET:
             field_dict["note"] = note
+        if location is not UNSET:
+            field_dict["location"] = location
+        if publish_entity is not UNSET:
+            field_dict["publish_entity"] = publish_entity
+        if access_status is not UNSET:
+            field_dict["access_status"] = access_status
 
         return field_dict
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.contact import Contact
-        from ..models.note import Note
-        from ..models.schedule_event_in_day import ScheduleEventInDay
-        from ..models.tag import Tag
-        from ..models.time_event_in_day_block import TimeEventInDayBlock
+        from ..models.access_status import AccessStatus  # noqa: PLC0415
+        from ..models.contact import Contact  # noqa: PLC0415
+        from ..models.location import Location  # noqa: PLC0415
+        from ..models.note import Note  # noqa: PLC0415
+        from ..models.publish_entity import PublishEntity  # noqa: PLC0415
+        from ..models.schedule_event_in_day import ScheduleEventInDay  # noqa: PLC0415
+        from ..models.schedule_stream_summary import ScheduleStreamSummary  # noqa: PLC0415
+        from ..models.tag import Tag  # noqa: PLC0415
+        from ..models.time_event_in_day_block import TimeEventInDayBlock  # noqa: PLC0415
+        from ..models.user_light import UserLight  # noqa: PLC0415
 
         d = dict(src_dict)
         schedule_event_in_day = ScheduleEventInDay.from_dict(d.pop("schedule_event_in_day"))
@@ -105,6 +164,10 @@ class ScheduleEventInDayLoadResult:
 
             contacts.append(contacts_item)
 
+        schedule_stream = ScheduleStreamSummary.from_dict(d.pop("schedule_stream"))
+
+        owner = UserLight.from_dict(d.pop("owner"))
+
         def _parse_note(data: object) -> None | Note | Unset:
             if data is None:
                 return data
@@ -122,12 +185,68 @@ class ScheduleEventInDayLoadResult:
 
         note = _parse_note(d.pop("note", UNSET))
 
+        def _parse_location(data: object) -> Location | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                location_type_0 = Location.from_dict(data)
+
+                return location_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(Location | None | Unset, data)
+
+        location = _parse_location(d.pop("location", UNSET))
+
+        def _parse_publish_entity(data: object) -> None | PublishEntity | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                publish_entity_type_0 = PublishEntity.from_dict(data)
+
+                return publish_entity_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | PublishEntity | Unset, data)
+
+        publish_entity = _parse_publish_entity(d.pop("publish_entity", UNSET))
+
+        def _parse_access_status(data: object) -> AccessStatus | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                access_status_type_0 = AccessStatus.from_dict(data)
+
+                return access_status_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(AccessStatus | None | Unset, data)
+
+        access_status = _parse_access_status(d.pop("access_status", UNSET))
+
         schedule_event_in_day_load_result = cls(
             schedule_event_in_day=schedule_event_in_day,
             time_event_in_day_block=time_event_in_day_block,
             tags=tags,
             contacts=contacts,
+            schedule_stream=schedule_stream,
+            owner=owner,
             note=note,
+            location=location,
+            publish_entity=publish_entity,
+            access_status=access_status,
         )
 
         schedule_event_in_day_load_result.additional_properties = d

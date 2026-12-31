@@ -9,10 +9,13 @@ from attrs import field as _attrs_field
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.access_status import AccessStatus
     from ..models.big_plan import BigPlan
     from ..models.chore import Chore
+    from ..models.chore_stack import ChoreStack
     from ..models.email_task import EmailTask
     from ..models.habit import Habit
+    from ..models.habit_stack import HabitStack
     from ..models.inbox_task import InboxTask
     from ..models.journal import Journal
     from ..models.metric import Metric
@@ -21,6 +24,7 @@ if TYPE_CHECKING:
     from ..models.slack_task import SlackTask
     from ..models.time_plan import TimePlan
     from ..models.todo_task import TodoTask
+    from ..models.user_light import UserLight
     from ..models.working_mem_collection import WorkingMemCollection
 
 
@@ -33,10 +37,13 @@ class InboxTaskLoadResult:
 
     Attributes:
         inbox_task (InboxTask): An inbox task.
+        owner (UserLight): A user's ref id, name, and email address.
         working_mem_collection (None | Unset | WorkingMemCollection):
         time_plan (None | TimePlan | Unset):
         habit (Habit | None | Unset):
+        habit_stack (HabitStack | None | Unset):
         chore (Chore | None | Unset):
+        chore_stack (ChoreStack | None | Unset):
         big_plan (BigPlan | None | Unset):
         journal (Journal | None | Unset):
         metric (Metric | None | Unset):
@@ -45,13 +52,17 @@ class InboxTaskLoadResult:
         slack_task (None | SlackTask | Unset):
         email_task (EmailTask | None | Unset):
         todo_task (None | TodoTask | Unset):
+        access_status (AccessStatus | None | Unset):
     """
 
     inbox_task: InboxTask
+    owner: UserLight
     working_mem_collection: None | Unset | WorkingMemCollection = UNSET
     time_plan: None | TimePlan | Unset = UNSET
     habit: Habit | None | Unset = UNSET
+    habit_stack: HabitStack | None | Unset = UNSET
     chore: Chore | None | Unset = UNSET
+    chore_stack: ChoreStack | None | Unset = UNSET
     big_plan: BigPlan | None | Unset = UNSET
     journal: Journal | None | Unset = UNSET
     metric: Metric | None | Unset = UNSET
@@ -60,23 +71,29 @@ class InboxTaskLoadResult:
     slack_task: None | SlackTask | Unset = UNSET
     email_task: EmailTask | None | Unset = UNSET
     todo_task: None | TodoTask | Unset = UNSET
+    access_status: AccessStatus | None | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.big_plan import BigPlan
-        from ..models.chore import Chore
-        from ..models.email_task import EmailTask
-        from ..models.habit import Habit
-        from ..models.journal import Journal
-        from ..models.metric import Metric
-        from ..models.occasion import Occasion
-        from ..models.person import Person
-        from ..models.slack_task import SlackTask
-        from ..models.time_plan import TimePlan
-        from ..models.todo_task import TodoTask
-        from ..models.working_mem_collection import WorkingMemCollection
+        from ..models.access_status import AccessStatus  # noqa: PLC0415
+        from ..models.big_plan import BigPlan  # noqa: PLC0415
+        from ..models.chore import Chore  # noqa: PLC0415
+        from ..models.chore_stack import ChoreStack  # noqa: PLC0415
+        from ..models.email_task import EmailTask  # noqa: PLC0415
+        from ..models.habit import Habit  # noqa: PLC0415
+        from ..models.habit_stack import HabitStack  # noqa: PLC0415
+        from ..models.journal import Journal  # noqa: PLC0415
+        from ..models.metric import Metric  # noqa: PLC0415
+        from ..models.occasion import Occasion  # noqa: PLC0415
+        from ..models.person import Person  # noqa: PLC0415
+        from ..models.slack_task import SlackTask  # noqa: PLC0415
+        from ..models.time_plan import TimePlan  # noqa: PLC0415
+        from ..models.todo_task import TodoTask  # noqa: PLC0415
+        from ..models.working_mem_collection import WorkingMemCollection  # noqa: PLC0415
 
         inbox_task = self.inbox_task.to_dict()
+
+        owner = self.owner.to_dict()
 
         working_mem_collection: dict[str, Any] | None | Unset
         if isinstance(self.working_mem_collection, Unset):
@@ -102,6 +119,14 @@ class InboxTaskLoadResult:
         else:
             habit = self.habit
 
+        habit_stack: dict[str, Any] | None | Unset
+        if isinstance(self.habit_stack, Unset):
+            habit_stack = UNSET
+        elif isinstance(self.habit_stack, HabitStack):
+            habit_stack = self.habit_stack.to_dict()
+        else:
+            habit_stack = self.habit_stack
+
         chore: dict[str, Any] | None | Unset
         if isinstance(self.chore, Unset):
             chore = UNSET
@@ -109,6 +134,14 @@ class InboxTaskLoadResult:
             chore = self.chore.to_dict()
         else:
             chore = self.chore
+
+        chore_stack: dict[str, Any] | None | Unset
+        if isinstance(self.chore_stack, Unset):
+            chore_stack = UNSET
+        elif isinstance(self.chore_stack, ChoreStack):
+            chore_stack = self.chore_stack.to_dict()
+        else:
+            chore_stack = self.chore_stack
 
         big_plan: dict[str, Any] | None | Unset
         if isinstance(self.big_plan, Unset):
@@ -174,11 +207,20 @@ class InboxTaskLoadResult:
         else:
             todo_task = self.todo_task
 
+        access_status: dict[str, Any] | None | Unset
+        if isinstance(self.access_status, Unset):
+            access_status = UNSET
+        elif isinstance(self.access_status, AccessStatus):
+            access_status = self.access_status.to_dict()
+        else:
+            access_status = self.access_status
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
             {
                 "inbox_task": inbox_task,
+                "owner": owner,
             }
         )
         if working_mem_collection is not UNSET:
@@ -187,8 +229,12 @@ class InboxTaskLoadResult:
             field_dict["time_plan"] = time_plan
         if habit is not UNSET:
             field_dict["habit"] = habit
+        if habit_stack is not UNSET:
+            field_dict["habit_stack"] = habit_stack
         if chore is not UNSET:
             field_dict["chore"] = chore
+        if chore_stack is not UNSET:
+            field_dict["chore_stack"] = chore_stack
         if big_plan is not UNSET:
             field_dict["big_plan"] = big_plan
         if journal is not UNSET:
@@ -205,27 +251,35 @@ class InboxTaskLoadResult:
             field_dict["email_task"] = email_task
         if todo_task is not UNSET:
             field_dict["todo_task"] = todo_task
+        if access_status is not UNSET:
+            field_dict["access_status"] = access_status
 
         return field_dict
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.big_plan import BigPlan
-        from ..models.chore import Chore
-        from ..models.email_task import EmailTask
-        from ..models.habit import Habit
-        from ..models.inbox_task import InboxTask
-        from ..models.journal import Journal
-        from ..models.metric import Metric
-        from ..models.occasion import Occasion
-        from ..models.person import Person
-        from ..models.slack_task import SlackTask
-        from ..models.time_plan import TimePlan
-        from ..models.todo_task import TodoTask
-        from ..models.working_mem_collection import WorkingMemCollection
+        from ..models.access_status import AccessStatus  # noqa: PLC0415
+        from ..models.big_plan import BigPlan  # noqa: PLC0415
+        from ..models.chore import Chore  # noqa: PLC0415
+        from ..models.chore_stack import ChoreStack  # noqa: PLC0415
+        from ..models.email_task import EmailTask  # noqa: PLC0415
+        from ..models.habit import Habit  # noqa: PLC0415
+        from ..models.habit_stack import HabitStack  # noqa: PLC0415
+        from ..models.inbox_task import InboxTask  # noqa: PLC0415
+        from ..models.journal import Journal  # noqa: PLC0415
+        from ..models.metric import Metric  # noqa: PLC0415
+        from ..models.occasion import Occasion  # noqa: PLC0415
+        from ..models.person import Person  # noqa: PLC0415
+        from ..models.slack_task import SlackTask  # noqa: PLC0415
+        from ..models.time_plan import TimePlan  # noqa: PLC0415
+        from ..models.todo_task import TodoTask  # noqa: PLC0415
+        from ..models.user_light import UserLight  # noqa: PLC0415
+        from ..models.working_mem_collection import WorkingMemCollection  # noqa: PLC0415
 
         d = dict(src_dict)
         inbox_task = InboxTask.from_dict(d.pop("inbox_task"))
+
+        owner = UserLight.from_dict(d.pop("owner"))
 
         def _parse_working_mem_collection(data: object) -> None | Unset | WorkingMemCollection:
             if data is None:
@@ -278,6 +332,23 @@ class InboxTaskLoadResult:
 
         habit = _parse_habit(d.pop("habit", UNSET))
 
+        def _parse_habit_stack(data: object) -> HabitStack | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                habit_stack_type_0 = HabitStack.from_dict(data)
+
+                return habit_stack_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(HabitStack | None | Unset, data)
+
+        habit_stack = _parse_habit_stack(d.pop("habit_stack", UNSET))
+
         def _parse_chore(data: object) -> Chore | None | Unset:
             if data is None:
                 return data
@@ -294,6 +365,23 @@ class InboxTaskLoadResult:
             return cast(Chore | None | Unset, data)
 
         chore = _parse_chore(d.pop("chore", UNSET))
+
+        def _parse_chore_stack(data: object) -> ChoreStack | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                chore_stack_type_0 = ChoreStack.from_dict(data)
+
+                return chore_stack_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(ChoreStack | None | Unset, data)
+
+        chore_stack = _parse_chore_stack(d.pop("chore_stack", UNSET))
 
         def _parse_big_plan(data: object) -> BigPlan | None | Unset:
             if data is None:
@@ -431,12 +519,32 @@ class InboxTaskLoadResult:
 
         todo_task = _parse_todo_task(d.pop("todo_task", UNSET))
 
+        def _parse_access_status(data: object) -> AccessStatus | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                access_status_type_0 = AccessStatus.from_dict(data)
+
+                return access_status_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(AccessStatus | None | Unset, data)
+
+        access_status = _parse_access_status(d.pop("access_status", UNSET))
+
         inbox_task_load_result = cls(
             inbox_task=inbox_task,
+            owner=owner,
             working_mem_collection=working_mem_collection,
             time_plan=time_plan,
             habit=habit,
+            habit_stack=habit_stack,
             chore=chore,
+            chore_stack=chore_stack,
             big_plan=big_plan,
             journal=journal,
             metric=metric,
@@ -445,6 +553,7 @@ class InboxTaskLoadResult:
             slack_task=slack_task,
             email_task=email_task,
             todo_task=todo_task,
+            access_status=access_status,
         )
 
         inbox_task_load_result.additional_properties = d

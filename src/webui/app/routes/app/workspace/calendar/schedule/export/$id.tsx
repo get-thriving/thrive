@@ -1,5 +1,6 @@
-import { ApiError, NamedEntityTag, Tag } from "@jupiter/webapi-client";
+import { NamedEntityTag, Tag } from "@jupiter/webapi-client";
 import {
+  Box,
   Button,
   FormControl,
   InputAdornment,
@@ -7,55 +8,73 @@ import {
   OutlinedInput,
   Stack,
 } from "@mui/material";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
 import {
+  redirect,
   useActionData,
   useNavigation,
   useSearchParams,
-} from "@remix-run/react";
-import { ReasonPhrases, StatusCodes } from "http-status-codes";
+} from "react-router";
 import { useContext, useState } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
 import { EntityNoteEditor } from "@jupiter/core/infra/component/entity-note-editor";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
-import { LeafPanel } from "@jupiter/core/infra/component/layout/leaf-panel";
+import { GlobalError } from "@jupiter/core/infra/component/errors";
+import { InlineRowField } from "@jupiter/core/infra/component/inline-row";
+import {
+  InlineTextRow,
+  needsText,
+} from "@jupiter/core/infra/component/inline-text-row";
+import { useInlineRow } from "@jupiter/core/infra/component/use-inline-row";
+import { PUBLIC_SCHEDULE_EXPORT_PATH } from "@jupiter/core/infra/routes";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import {
   ActionSingle,
   SectionActions,
 } from "@jupiter/core/infra/component/section-actions";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
-import { ScheduleStreamMultiSelect } from "@jupiter/core/schedule/component/multi-select";
-import { validationErrorToUIErrorInfo } from "@jupiter/core/infra/action-result";
+import { ScheduleStreamMultiSelect } from "@jupiter/core/apps/schedule/component/multi-select";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import { useBigScreen } from "@jupiter/core/infra/component/use-big-screen";
 import { entityLinkStd } from "@jupiter/core/common/entity-link";
 import { TagsEditor } from "@jupiter/core/common/sub/tags/component/tags-editor";
-import { ServicePropertiesContext } from "@jupiter/core/config-client";
 import { noteStdOwner } from "#/core/common/sub/notes/note-std-owner";
 import {
   selectZod,
   fixSelectOutputEntityId,
 } from "@jupiter/core/common/select-form";
+import {
+  handleActionApiError,
+  handleLoaderApiError,
+} from "@jupiter/core/infra/errors.server";
+import { basicShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import { strataEntityLabel } from "@jupiter/core/infra/strata/strata-entity-label";
 
-import { basicShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { useServiceProperties } from "~/logic/config";
 
 const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// Each row of the inline editor (ADR 0029).
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("name"), name: z.string() }),
   z.object({
-    intent: z.literal("update"),
-    name: z.string(),
+    row: z.literal("streams"),
     scheduleStreamRefIds: selectZod(z.string()),
   }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("archive"),
   }),
@@ -69,6 +88,7 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
 
 export const handle = {
   displayType: DisplayType.LEAF,
+  label: strataEntityLabel("Export"),
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -76,65 +96,66 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { id } = parseParams(params, ParamsSchema);
 
   try {
-    const response = await apiClient.schedule.scheduleExportLoad({
-      ref_id: id,
-      allow_archived: true,
-    });
-    const allTags = await apiClient.tags.tagFind({
-      allow_archived: false,
-    });
+    const [response, allTags, streamsResponse] = await Promise.all([
+      apiClient.schedule.scheduleExportLoad({
+        ref_id: id,
+        allow_archived: true,
+      }),
+      apiClient.tags.tagFind({
+        allow_archived: false,
+      }),
+      apiClient.schedule.scheduleStreamFind({
+        allow_archived: false,
+        include_notes: false,
+        include_tags: false,
+      }),
+    ]);
 
-    const streamsResponse = await apiClient.schedule.scheduleStreamFind({
-      allow_archived: false,
-      include_notes: false,
-      include_tags: false,
-    });
-
-    return json({
+    return {
       scheduleExport: response.schedule_export,
       note: response.note,
       tags: response.tags as Array<Tag>,
       allTags: allTags.tags as Array<Tag>,
       allScheduleStreams: streamsResponse.entries.map((e) => e.schedule_stream),
-    });
+    };
   } catch (error) {
-    if (error instanceof ApiError && error.status === StatusCodes.NOT_FOUND) {
-      throw new Response(ReasonPhrases.NOT_FOUND, {
-        status: StatusCodes.NOT_FOUND,
-        statusText: ReasonPhrases.NOT_FOUND,
-      });
-    }
-
-    throw error;
+    handleLoaderApiError(error);
   }
 }
 
-export async function action({ request, params }: ActionFunctionArgs) {
+export async function action({ request, url, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as the list does.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.schedule.scheduleExportUpdate({
+        ref_id: id,
+        name:
+          row.row === "name"
+            ? { should_change: true, value: row.name }
+            : { should_change: false },
+        schedule_stream_ref_ids:
+          row.row === "streams"
+            ? {
+                should_change: true,
+                value: fixSelectOutputEntityId(row.scheduleStreamRefIds) ?? [],
+              }
+            : { should_change: false },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
-  const url = new URL(request.url);
 
   try {
     switch (form.intent) {
-      case "update": {
-        await apiClient.schedule.scheduleExportUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          schedule_stream_ref_ids: {
-            should_change: true,
-            value: fixSelectOutputEntityId(form.scheduleStreamRefIds) ?? [],
-          },
-        });
-
-        return redirect(
-          `/app/workspace/calendar/schedule/export?${url.searchParams}`,
-        );
-      }
-
       case "archive": {
         await apiClient.schedule.scheduleExportArchive({
           ref_id: id,
@@ -165,19 +186,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
           `/app/workspace/calendar/schedule/export?${url.searchParams}`,
         );
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
-    ) {
-      return json(validationErrorToUIErrorInfo(error.body));
-    }
-
-    throw error;
+    return handleActionApiError(error);
   }
 }
 
@@ -191,13 +202,20 @@ export default function ScheduleExportViewOne() {
   const [query] = useSearchParams();
   const isBigScreen = useBigScreen();
   const [hasCopiedExternalUrl, setHasCopiedExternalUrl] = useState(false);
-  const serviceProperties = useContext(ServicePropertiesContext);
+  const serviceProperties = useServiceProperties();
 
   const inputsEnabled =
     navigation.state === "idle" && !loaderData.scheduleExport.archived;
-  const externalId =
-    (loaderData.scheduleExport as { external_id?: string }).external_id ?? "";
-  const externalCalendarUrl = `${serviceProperties.webUiUrl}/app/public/schedule/export/${externalId}`;
+  const rowAction = `/app/workspace/calendar/schedule/export/${loaderData.scheduleExport.ref_id}`;
+  const streams = useInlineRow({
+    action: rowAction,
+    row: "streams",
+    saved: loaderData.scheduleExport.schedule_stream_ref_ids as Array<string>,
+    toFields: (value: Array<string>) => ({
+      scheduleStreamRefIds: value.join(","),
+    }),
+  });
+  const externalCalendarUrl = `${serviceProperties.webUiUrl}${PUBLIC_SCHEDULE_EXPORT_PATH}/${loaderData.scheduleExport.external_id}`;
 
   async function copyExternalCalendarUrl() {
     await navigator.clipboard.writeText(externalCalendarUrl);
@@ -205,7 +223,8 @@ export default function ScheduleExportViewOne() {
   }
 
   return (
-    <LeafPanel
+    <EntityPanel
+      kind="leaf"
       key={`schedule-export-${loaderData.scheduleExport.ref_id}`}
       entityType={NamedEntityTag.SCHEDULE_EXPORT}
       entityRefId={loaderData.scheduleExport.ref_id}
@@ -216,41 +235,25 @@ export default function ScheduleExportViewOne() {
       returnLocation={`/app/workspace/calendar/schedule/export?${query}`}
     >
       <GlobalError actionResult={actionData} />
-      <SectionCard
-        id="schedule-export-properties"
-        title="Properties"
-        actions={
-          <SectionActions
-            id="schedule-export-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                text: "Save",
-                value: "update",
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
+      <SectionCard id="schedule-export-properties" title="Properties">
         <Stack
           direction={isBigScreen ? "row" : "column"}
-          spacing={2}
+          spacing={1.25}
           useFlexGap
         >
-          <FormControl fullWidth={!isBigScreen} sx={{ flexGrow: 1 }}>
-            <InputLabel id="name">Name</InputLabel>
-            <OutlinedInput
-              label="name"
-              name="name"
-              readOnly={!inputsEnabled}
-              defaultValue={loaderData.scheduleExport.name}
+          <Box sx={{ flexGrow: 1 }}>
+            <InlineTextRow
+              action={rowAction}
+              row="name"
+              field="name"
+              label="Name"
+              saved={loaderData.scheduleExport.name}
+              inputsEnabled={inputsEnabled}
+              validate={needsText("An export needs a name")}
             />
-            <FieldError actionResult={actionData} fieldName="/name" />
-          </FormControl>
+          </Box>
 
-          <FormControl fullWidth={!isBigScreen}>
+          <FormControl fullWidth={!isBigScreen} sx={{ minWidth: 0 }}>
             <TagsEditor
               name="tags_names"
               allTags={loaderData.allTags}
@@ -264,27 +267,28 @@ export default function ScheduleExportViewOne() {
           </FormControl>
         </Stack>
 
-        <FormControl fullWidth>
-          <InputLabel id="scheduleStreamRefIds">Calendar Streams</InputLabel>
-          <ScheduleStreamMultiSelect
-            labelId="scheduleStreamRefIds"
-            label="Calendar Streams"
-            name="scheduleStreamRefIds"
-            readOnly={!inputsEnabled}
-            allScheduleStreams={loaderData.allScheduleStreams}
-            defaultValue={loaderData.scheduleExport.schedule_stream_ref_ids}
-          />
-          <FieldError
-            actionResult={actionData}
-            fieldName="/schedule_stream_ref_ids"
-          />
-        </FormControl>
+        <InlineRowField id="streams" label="Calendar Streams" row={streams}>
+          <FormControl fullWidth>
+            <ScheduleStreamMultiSelect
+              labelId="inline-row-streams-label"
+              name="scheduleStreamRefIds"
+              readOnly={!inputsEnabled}
+              allScheduleStreams={loaderData.allScheduleStreams}
+              defaultValue={streams.value}
+              onChange={(refIds) => streams.commit(refIds)}
+            />
+          </FormControl>
+        </InlineRowField>
 
         <FormControl fullWidth>
-          <InputLabel id="externalCalendarUrl">
+          <InputLabel
+            htmlFor="externalCalendarUrl-input"
+            id="externalCalendarUrl"
+          >
             External Calendar URL
           </InputLabel>
           <OutlinedInput
+            id="externalCalendarUrl-input"
             label="External Calendar URL"
             name="externalCalendarUrl"
             readOnly
@@ -329,12 +333,13 @@ export default function ScheduleExportViewOne() {
           />
         )}
       </SectionCard>
-    </LeafPanel>
+    </EntityPanel>
   );
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  (params) => `/app/workspace/calendar/schedule/export/${params.id}`,
+  (_params, searchParams) =>
+    `/app/workspace/calendar/schedule/export?${searchParams}`,
   ParamsSchema,
   {
     notFound: (params) => `Could not find export #${params.id}!`,

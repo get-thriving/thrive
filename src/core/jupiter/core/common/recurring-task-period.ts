@@ -14,7 +14,7 @@ export function periodName(
     case RecurringTaskPeriod.QUARTERLY:
       return isBigScreen ? "Quarterly" : "Qrt";
     case RecurringTaskPeriod.YEARLY:
-      return isBigScreen ? "Year" : "Yr";
+      return isBigScreen ? "Yearly" : "Yr";
   }
 }
 

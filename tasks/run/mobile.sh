@@ -23,11 +23,20 @@ set -e -o pipefail
 
 source tasks/_common.sh
 
+# CocoaPods (run by cap sync for iOS) fails without a UTF-8 locale.
+export LANG="${LANG:-en_US.UTF-8}"
+export LC_ALL="${LC_ALL:-en_US.UTF-8}"
+
 webui_url=$(get_webui_url_for_universe "$usage_universe" "$usage_environment" "$usage_instance")
 export HOSTED_GLOBAL_WEBUI_URL="$webui_url"
 export BUILD_TARGET="$usage_platform"
 
 log info "Running mobile app on $usage_platform with universe $usage_universe, environment $usage_environment, instance $usage_instance"
+
+# With no file, the Android app runs without push notifications (ADR 0032).
+if [ -f secrets/google-services.json ]; then
+    cp secrets/google-services.json src/mobile/android/app/google-services.json
+fi
 
 cd src/mobile
 npx vite build

@@ -1,0 +1,73 @@
+---
+name: Set up
+description: >-
+  What a job of the Develop workflow runs with: the system libraries, the tools
+  of mise.toml it names, from mise, and the packages of the languages it asks
+  for, each kept in a cache of the job's own.
+
+inputs:
+  name:
+    description: The name of the job's caches, so that one job's do not stand for another's.
+    required: true
+  tools:
+    description: The tools of mise.toml to install, by name; all of them when empty.
+    default: ""
+  python:
+    description: Whether to install the Python packages.
+    default: "false"
+  typescript:
+    description: Whether to install the TypeScript packages and compile the API client.
+    default: "false"
+  pnpm-filters:
+    description: The filters of pnpm install, to install only some packages; all of them when empty.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Install the system libraries
+      # What mise builds Postgres with, from source (the build is cached with
+      # the tools), and the ALSA headers the CLI's simpleaudio builds with.
+      if: >-
+        inputs.tools == '' || contains(inputs.tools, 'postgres')
+        || inputs.python == 'true'
+      shell: bash
+      run: >-
+        sudo apt-get install -y --no-install-recommends
+        build-essential libssl-dev libreadline-dev zlib1g-dev uuid-dev
+        libasound2-dev
+
+    - uses: jdx/mise-action@v2
+      with:
+        version: 2025.9.19
+        install: true
+        install_args: ${{ inputs.tools }}
+        cache: true
+        cache_key_prefix: mise-v1-${{ inputs.name }}
+        experimental: true
+
+    - name: Keep the packages uv and pnpm download
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/uv
+          ~/.local/share/pnpm/store
+        key: >-
+          packages-${{ inputs.name }}-${{ runner.os }}-${{
+          hashFiles('uv.lock', 'pnpm-lock.yaml') }}
+        restore-keys: packages-${{ inputs.name }}-${{ runner.os }}-
+
+    - name: Install the Python packages
+      if: inputs.python == 'true'
+      shell: bash
+      # With the secrets file the tasks read and the key that signs development
+      # licenses.
+      run: mise run --jobs=1 root:install:license-dev-key
+
+    - name: Install the TypeScript packages
+      if: inputs.typescript == 'true'
+      shell: bash
+      run: |
+        mise run --jobs=1 root:install:prepare-secrets
+        pnpm install --frozen-lockfile ${{ inputs.pnpm-filters }}
+        pnpm --dir gen/ts/webapi-client exec tsc

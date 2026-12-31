@@ -25,6 +25,12 @@ export function extractBirthday(birthday: Birthday): {
   return { day, month };
 }
 
+/** The most days a month has, in any year: 29 for February. */
+export function daysInBirthdayMonth(month: number): number {
+  // A leap year, so that 29 February is a birthday one can have.
+  return new Date(Date.UTC(2000, month, 0)).getUTCDate();
+}
+
 export function birthdayFromParts(day: number, month: number): Birthday {
   return `${day} ${MONTH_NAME_INDEX[month - 1]}` as Birthday;
 }

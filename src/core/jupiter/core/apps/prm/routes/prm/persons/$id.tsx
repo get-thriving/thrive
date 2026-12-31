@@ -1,0 +1,518 @@
+import {
+  InboxTask,
+  InboxTaskStatus,
+  NamedEntityTag,
+  WorkspaceFeature,
+  Tag,
+} from "@jupiter/webapi-client";
+import {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  redirect,
+  useActionData,
+  useNavigation,
+} from "react-router";
+import type { ShouldRevalidateFunction } from "react-router";
+import { useContext } from "react";
+import { z } from "zod";
+import { parseForm, parseParams, parseQuery } from "zodix";
+
+import { parseEntityLinkStd } from "#/core/common/entity-link";
+import { useMarkInboxTask } from "#/core/common/sub/inbox_tasks/use-mark-inbox-task";
+import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
+import { sortBirthdayTimeEventsNaturally as sortOccasionTimeEventsNaturally } from "#/core/common/sub/time_events/time-event";
+import { sortInboxTasksNaturally } from "#/core/common/sub/inbox_tasks/root";
+import { EntityNoteEditor } from "#/core/infra/component/entity-note-editor";
+import { InboxTaskStack } from "#/core/common/sub/inbox_tasks/component/stack";
+import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
+import { GlobalError } from "#/core/infra/component/errors";
+import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
+import { NestedOutlet } from "#/core/infra/component/layout/nested-outlet";
+import { TimeEventFullDaysBlockStack } from "#/core/common/sub/time_events/sub/full_days_block/component/stack";
+import { DisplayType } from "#/core/infra/component/use-nested-entities";
+import { TopLevelInfoContext } from "#/core/infra/top-level-context";
+import {
+  SectionActions,
+  ActionSingle,
+  NavSingle,
+} from "#/core/infra/component/section-actions";
+import { EntityLocationMapSection } from "#/core/common/sub/locations/component/entity-location-map-section";
+import { StrataSection } from "#/core/infra/component/strata-section";
+import { PersonInlineEditor } from "#/core/apps/prm/sub/person/component/inline-editor";
+import type { PersonRow } from "#/core/apps/prm/sub/person/inline-rows";
+import {
+  PersonRowFormSchema,
+  SYNCED_PERSON_ROWS,
+  personRowUpdateArgs,
+} from "#/core/apps/prm/sub/person/inline-rows";
+import {
+  personPutBackUpdateArgs,
+  personSyncChanges,
+} from "#/core/apps/prm/sub/person/sync-changes";
+import { SyncSection } from "#/core/common/component/sync-section";
+import { noErrorNoData, noErrorSomeData } from "#/core/infra/action-result";
+import { OccasionStack } from "#/core/apps/prm/sub/person/sub/occasion/components/stack";
+import { NestingAwareBlock } from "#/core/infra/component/layout/nesting-aware-block";
+import { noteStdOwner } from "#/core/common/sub/notes/note-std-owner";
+import {
+  handleActionApiError,
+  handleLoaderApiError,
+} from "#/core/infra/errors.server";
+import { accessStatusAllowsWriterOrAbove } from "#/core/common/sub/access/access-level";
+import { useLoaderDataSafeForAnimation } from "#/core/infra/component/use-loader-data-for-animation";
+import {
+  isRowSavedOn,
+  standardShouldRevalidate,
+} from "#/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
+import type { StrataHandle } from "#/core/infra/strata/strata-handle";
+import { strataEntityLabel } from "#/core/infra/strata/strata-entity-label";
+
+const ParamsSchema = z.object({
+  id: z.string(),
+});
+
+const QuerySchema = z.object({
+  catchUpTasksRetrieveOffset: z
+    .string()
+    .transform((s) => parseInt(s, 10))
+    .optional(),
+  occasionTasksRetrieveOffset: z
+    .string()
+    .transform((s) => parseInt(s, 10))
+    .optional(),
+});
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
+  z.object({
+    intent: z.literal("gen"),
+  }),
+  z.object({
+    intent: z.literal("put-back"),
+  }),
+  z.object({
+    intent: z.literal("create-note"),
+  }),
+  z.object({
+    intent: z.literal("archive"),
+  }),
+  z.object({
+    intent: z.literal("remove"),
+  }),
+  z.object({
+    intent: z.literal("create-publish"),
+    publishOwner: z.string(),
+  }),
+  z.object({
+    intent: z.literal("activate-publish"),
+    publishEntityRefId: z.string(),
+  }),
+  z.object({
+    intent: z.literal("to-draft-publish"),
+    publishEntityRefId: z.string(),
+  }),
+]);
+
+export const handle = {
+  displayType: DisplayType.LEAF,
+  strata: { size: "M" } satisfies StrataHandle,
+  label: strataEntityLabel("Person"),
+};
+
+export async function loader({ request, params }: LoaderFunctionArgs) {
+  const apiClient = await getLoggedInApiClient(request);
+  const { id } = parseParams(params, ParamsSchema);
+  const query = parseQuery(request, QuerySchema);
+
+  try {
+    const [allTags, result, circlesResult, settings] = await Promise.all([
+      apiClient.tags.tagFind({
+        allow_archived: false,
+      }),
+      apiClient.prm.personLoad({
+        ref_id: id,
+        allow_archived: true,
+        catch_up_task_retrieve_offset: query.catchUpTasksRetrieveOffset,
+        occasion_task_retrieve_offset: query.occasionTasksRetrieveOffset,
+      }),
+      apiClient.prm.circleFind({
+        allow_archived: false,
+      }),
+      apiClient.prm.personLoadSettings({}),
+    ]);
+
+    return {
+      allCircles: circlesResult.circles,
+      personCircles: result.circles,
+      person: result.person,
+      contact: result.contact,
+      occasions: result.occasions,
+      occasionTagsByRefId: result.occasion_tags_by_ref_id,
+      circleRefIds: result.circle_ref_ids,
+      maxCirclesPerPerson: settings.max_circles_per_person,
+      catchUpTasks: result.catch_up_tasks,
+      catchUpTasksTotalCnt: result.catch_up_tasks_total_cnt,
+      catchUpTasksPageSize: result.catch_up_tasks_page_size,
+      occasionTasks: result.occasion_tasks,
+      occasionTasksTotalCnt: result.occasion_tasks_total_cnt,
+      occasionTasksPageSize: result.occasion_tasks_page_size,
+      tags: result.tags,
+      location: result.location ?? null,
+      note: result.note,
+      publishEntity: result.publish_entity,
+      occasionTimeEventBlocks: result.occasion_time_event_blocks,
+      allTags: allTags.tags as Array<Tag>,
+      owner: result.owner,
+      accessStatus: result.access_status ?? null,
+    };
+  } catch (error) {
+    handleLoaderApiError(error);
+  }
+}
+
+export async function action({ request, params }: ActionFunctionArgs) {
+  const apiClient = await getLoggedInApiClient(request);
+  const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // One row of the inline editor (ADR 0029): only its fields change, the
+  // person's tasks are left for a sync, and the page stays where it is.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, PersonRowFormSchema);
+      const result = await apiClient.prm.personUpdate(
+        personRowUpdateArgs(id, row),
+      );
+      return noErrorSomeData({ updated_person: result.updated_person });
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
+  const form = await parseForm(request, UpdateFormSchema);
+
+  try {
+    switch (form.intent) {
+      case "gen": {
+        await apiClient.prm.personRegen({
+          ref_id: id,
+        });
+
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
+      }
+
+      case "put-back": {
+        // What the person's tasks were made from: it is in sync once more.
+        const { person } = await apiClient.prm.personLoad({
+          ref_id: id,
+          allow_archived: false,
+        });
+        await apiClient.prm.personUpdate(personPutBackUpdateArgs(person));
+
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
+      }
+
+      case "create-note": {
+        await apiClient.notes.noteCreate({
+          owner: noteStdOwner(NamedEntityTag.PERSON, id),
+          content: [],
+        });
+
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
+      }
+
+      case "archive": {
+        await apiClient.prm.personArchive({
+          ref_id: id,
+        });
+
+        return redirect(`/app/workspace/apps/prm/persons`);
+      }
+
+      case "remove": {
+        await apiClient.prm.personRemove({
+          ref_id: id,
+        });
+
+        return redirect(`/app/workspace/apps/prm/persons`);
+      }
+
+      case "create-publish": {
+        await apiClient.publish.publishEntityCreate({
+          owner: form.publishOwner,
+        });
+
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
+      }
+
+      case "activate-publish": {
+        await apiClient.publish.publishEntityActivate({
+          ref_id: form.publishEntityRefId,
+        });
+
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
+      }
+
+      case "to-draft-publish": {
+        await apiClient.publish.publishEntityToDraft({
+          ref_id: form.publishEntityRefId,
+        });
+
+        // Stays on the page: the layout in its URL is left as it is.
+        return noErrorNoData();
+      }
+    }
+  } catch (error) {
+    return handleActionApiError(error);
+  }
+}
+
+// A row of the inline editor already shows what it saved, so it is not
+// loaded again after (ADR 0029); one its tasks copy is, so the Sync section
+// follows.
+export const shouldRevalidate: ShouldRevalidateFunction = (args) => {
+  // A row of an occasion under the person changes what the page lists.
+  if (
+    isRowSavedOn(
+      args,
+      `/app/workspace/apps/prm/persons/${args.currentParams.id}`,
+    )
+  ) {
+    const row = args.formData!.get("row") as PersonRow | null;
+    if (row === null || !SYNCED_PERSON_ROWS.has(row)) {
+      return false;
+    }
+  }
+  return standardShouldRevalidate(args);
+};
+
+export default function Person() {
+  const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
+  const actionData = useActionData<typeof action>();
+  const navigation = useNavigation();
+  const topLevelInfo = useContext(TopLevelInfoContext);
+
+  const person = loaderData.person;
+  const allOccasionsByRefId = new Map(
+    loaderData.occasions.map((o) => [o.ref_id, o]),
+  );
+
+  const sortedOccasionTasks = sortInboxTasksNaturally(
+    loaderData.occasionTasks,
+    { dueDateAscending: false },
+  );
+  const sortedCatchUpTasks = sortInboxTasksNaturally(loaderData.catchUpTasks, {
+    dueDateAscending: false,
+  });
+
+  const occasionTimeEventEntries = loaderData.occasionTimeEventBlocks
+    .filter((f) => !f.archived)
+    .map((block) => ({
+      time_event: block,
+      entry: {
+        person: person,
+        contact: loaderData.contact,
+        occasion: allOccasionsByRefId.get(
+          parseEntityLinkStd(block.owner).refId,
+        )!,
+        occasion_time_event: block,
+      },
+    }));
+  const sortedOccasionTimeEventEntries = sortOccasionTimeEventsNaturally(
+    occasionTimeEventEntries,
+  );
+
+  const inputsEnabled =
+    navigation.state === "idle" &&
+    !person.archived &&
+    accessStatusAllowsWriterOrAbove(loaderData.accessStatus);
+
+  const markCard = useMarkInboxTask();
+
+  // What the birthday and the catch up tasks share: their buttons to mark
+  // them done or not, which only someone who may change the person has.
+  const taskStackProps = {
+    topLevelInfo,
+    showOptions: {
+      showStatus: true,
+      showDueDate: true,
+      showHandleMarkDone: inputsEnabled,
+      showHandleMarkNotDone: inputsEnabled,
+    },
+    onCardMarkDone: (it: InboxTask) => markCard(it, InboxTaskStatus.DONE),
+    onCardMarkNotDone: (it: InboxTask) =>
+      markCard(it, InboxTaskStatus.NOT_DONE),
+  };
+
+  return (
+    <EntityPanel
+      kind="leaf"
+      sectionsPanelId="person"
+      key={`person-${person.ref_id}`}
+      entityType={NamedEntityTag.PERSON}
+      entityRefId={person.ref_id}
+      fakeKey={`person-${person.ref_id}`}
+      showArchiveAndRemoveButton
+      inputsEnabled={inputsEnabled}
+      entityArchived={person.archived}
+      returnLocation="/app/workspace/apps/prm/persons"
+      publishable
+      publishEntity={loaderData.publishEntity ?? undefined}
+      accessable
+      accessOwner={loaderData.owner}
+      accessStatus={loaderData.accessStatus}
+    >
+      <NestingAwareBlock>
+        <GlobalError actionResult={actionData} />
+        <PersonInlineEditor
+          action={`/app/workspace/apps/prm/persons/${person.ref_id}`}
+          topLevelInfo={topLevelInfo}
+          person={person}
+          contact={loaderData.contact}
+          tags={loaderData.tags}
+          allTags={loaderData.allTags}
+          location={loaderData.location}
+          allCircles={loaderData.allCircles}
+          personCircles={loaderData.personCircles}
+          circleRefIds={loaderData.circleRefIds}
+          maxCirclesPerPerson={loaderData.maxCirclesPerPerson}
+          inputsEnabled={inputsEnabled}
+          entityOwner={loaderData.owner}
+        />
+
+        <SyncSection
+          kind="person"
+          noun="person"
+          topLevelInfo={topLevelInfo}
+          inputsEnabled={inputsEnabled}
+          pendingSince={person.sync_pending_since ?? null}
+          changes={personSyncChanges(person, loaderData.contact)}
+        />
+
+        <EntityLocationMapSection location={loaderData.location} />
+
+        <StrataSection
+          id="person-occasions-section"
+          items={loaderData.occasions.length}
+          split={{ size: 1 }}
+          title="Occasions"
+          actions={
+            <SectionActions
+              id="person-occasions"
+              topLevelInfo={topLevelInfo}
+              inputsEnabled={inputsEnabled}
+              actions={[
+                NavSingle({
+                  text: "New",
+                  link: `/app/workspace/apps/prm/persons/${person.ref_id}/occasions/new`,
+                }),
+              ]}
+            />
+          }
+        >
+          <OccasionStack
+            occasions={loaderData.occasions}
+            occasionTagsByRefId={loaderData.occasionTagsByRefId}
+          />
+        </StrataSection>
+
+        <StrataSection
+          id="person-note-section"
+          items={loaderData.note ? 1 : 0}
+          title="Note"
+          actions={
+            loaderData.note !== null ? undefined : (
+              <SectionActions
+                id="person-note"
+                topLevelInfo={topLevelInfo}
+                inputsEnabled={inputsEnabled}
+                actions={[
+                  ActionSingle({
+                    text: "Create Note",
+                    value: "create-note",
+                    highlight: false,
+                  }),
+                ]}
+              />
+            )
+          }
+        >
+          {loaderData.note && (
+            <EntityNoteEditor
+              initialNote={loaderData.note}
+              inputsEnabled={inputsEnabled}
+            />
+          )}
+        </StrataSection>
+
+        <StrataSection
+          id="person-birthday-tasks"
+          items={sortedOccasionTasks.length}
+          split={{ size: 2 }}
+          title="Birthday Tasks"
+        >
+          {sortedOccasionTasks.length > 0 && (
+            <InboxTaskStack
+              {...taskStackProps}
+              inboxTasks={sortedOccasionTasks}
+              withPages={{
+                retrieveOffsetParamName: "birthdayTasksRetrieveOffset",
+                totalCnt: loaderData.occasionTasksTotalCnt,
+                pageSize: loaderData.occasionTasksPageSize,
+              }}
+            />
+          )}
+        </StrataSection>
+
+        <StrataSection
+          id="person-catch-up-tasks"
+          items={sortedCatchUpTasks.length}
+          split={{ size: 2 }}
+          title="Catch Up Tasks"
+        >
+          {sortedCatchUpTasks.length > 0 && (
+            <InboxTaskStack
+              {...taskStackProps}
+              inboxTasks={sortedCatchUpTasks}
+              withPages={{
+                retrieveOffsetParamName: "catchUpTasksRetrieveOffset",
+                totalCnt: loaderData.catchUpTasksTotalCnt,
+                pageSize: loaderData.catchUpTasksPageSize,
+              }}
+            />
+          )}
+        </StrataSection>
+
+        {isWorkspaceFeatureAvailable(
+          topLevelInfo.workspace,
+          WorkspaceFeature.SCHEDULE,
+        ) &&
+          sortedOccasionTimeEventEntries.length > 0 && (
+            <TimeEventFullDaysBlockStack
+              topLevelInfo={topLevelInfo}
+              inputsEnabled={inputsEnabled}
+              title="Occasion Time Events"
+              entries={sortedOccasionTimeEventEntries}
+            />
+          )}
+      </NestingAwareBlock>
+
+      <NestedOutlet />
+    </EntityPanel>
+  );
+}
+
+export const ErrorBoundary = makeLeafErrorBoundary(
+  "/app/workspace/apps/prm/persons",
+  ParamsSchema,
+  {
+    notFound: (params) => `Could not find person with ID ${params.id}!`,
+    error: (params) =>
+      `There was an error loading person with ID ${params.id}! Please try again!`,
+  },
+);

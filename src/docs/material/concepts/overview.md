@@ -18,11 +18,15 @@ As a quick reference, here is the list of the more important concepts:
   Jeff on the speech", or "Buy new socks".
 * _Habit_: a regular activity, usually one that is centered on _you_. Think
   "Walk 10K steps" or "Meditate for 5 minutes". A habit will generate a task
-  periodically   which needs to be acted upon.
+  periodically   which needs to be acted upon. A _habit stack_ groups habits you
+  do together.
 * _Chore_: a regular activity, usually one that is imposed by the outside world.
   Think
   "Pay mortgage" or "Take car in for checks". A chore will generate a task
   periodically  which needs to be acted upon.
+* _Vacation_: a dated period when chores that are not _must do_ are not
+  generated. A _travel wish_ is a place you want to visit, before it becomes a
+  vacation.
 * _Scheduled Event_: an event scheduled in time, that appears in the calendar.
 * _Big plan_: a larger unit of work, consisting of multiple tasks. This is
   normally
@@ -51,6 +55,10 @@ As a quick reference, here is the list of the more important concepts:
   Slack, GMail,
   Outlook, generic email, etc. Done in a one-way fashion via these tools pushing
   work into Thrive.
+* _Collaboration_: share selected entities with other Thrive users as readers,
+  commenters, or writers, with invites and access requests.
+* _Publish_: optional read-only web links for sharing selected entities with
+  people who do not use Thrive.
 
 The rest of the document will cover each of these in greater detail.
 
@@ -58,6 +66,8 @@ The rest of the document will cover each of these in greater detail.
 
 Thrive is _the tool_ that allows you to run your life by using the concepts
 above in certain ways.
+
+![The home page: tabs of widgets that bring together the things you want to see first](../assets/home-page.png "The home page: tabs of widgets that bring together the things you want to see first")
 
 You can interact with it via one of the [clients](clients.md) and in a variety
 of [hosted modes](hosting-options.md)

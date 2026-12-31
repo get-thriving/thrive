@@ -37,6 +37,7 @@ from jupiter.framework.global_properties import (
 from jupiter.framework.mutation_inovcation.invocation_record import (
     MutationInvocationRecord,
 )
+from jupiter.framework.mutation_inovcation.reader import MutationInvocationReader
 from jupiter.framework.mutation_inovcation.recorder import (
     MutationInvocationRecorder,
 )
@@ -53,6 +54,7 @@ from jupiter.framework.realm.realm import (
 from jupiter.framework.storage.repository import (
     DomainUnitOfWork,
 )
+from jupiter.framework.telemetry.log_context import LogIdentity, bind_log_context
 from jupiter.framework.time_provider import TimeProvider
 from jupiter.framework.use_case_io import UseCaseArgsBase, UseCaseResultBase
 from jupiter.framework.value import EnumValue
@@ -106,6 +108,14 @@ class ContextBase(abc.ABC):
     ) -> EnumValue | None:
         """Whether this particular context allows for a given filter."""
 
+    def log_identity(self) -> LogIdentity | None:
+        """Who logs and error reports say this invocation runs for (ADR 0026).
+
+        Nobody, unless a context says otherwise: the system, a guest and a job have
+        no user, and saying ``system`` would make it the most affected user there is.
+        """
+        return None
+
 
 class UseCase(
     abc.ABC,
@@ -136,10 +146,6 @@ class UseCase(
     @property
     def is_allowed_globally(self) -> bool:
         """Wether this use case's invocation is permitted globally."""
-        return True
-
-    def is_allowed_for_component(self, session: _SessionT) -> bool:
-        """Whether this use case's invocation is permitted under in the component."""
         return True
 
     @abc.abstractmethod
@@ -245,12 +251,28 @@ class MutationUseCase(
         args: _UseCaseArgsT,
     ) -> tuple[_MutationContextT, _UseCaseResultT]:
         """Execute the command's action."""
-        LOGGER.info(
-            "Invoking mutation command %s with args %s",
-            self.__class__.__name__,
-            args,
-        )
         context = await self._build_context(session)
+        # What is logged from here on, by this use case and by everything it
+        # calls, says which trace and mutation it is part of (ADR 0026).
+        with bind_log_context(
+            trace_id=context.trace_id.the_trace_id,
+            mutation_id=context.mutation_id.the_mutation_id,
+            use_case=self.__class__.__name__,
+            identity=context.log_identity(),
+        ):
+            return await self._execute_in_context(context, args)
+
+    async def _execute_in_context(
+        self,
+        context: _MutationContextT,
+        args: _UseCaseArgsT,
+    ) -> tuple[_MutationContextT, _UseCaseResultT]:
+        """Execute the command's action, with its context built and bound for logs."""
+        LOGGER.info(
+            "Invoking mutation command %s with args of type %s",
+            self.__class__.__name__,
+            args.__class__.__name__,
+        )
         progress_reporter = self._progress_reporter_factory.new_reporter(
             context.as_str()
         )
@@ -331,7 +353,7 @@ class ReadonlyUseCase(
 
     _realm_codec_registry: Final[RealmCodecRegistry]
     _concept_registry: Final[ConceptRegistry]
-    _invocation_recorder: Final[MutationInvocationRecorder]
+    _invocation_reader: Final[MutationInvocationReader]
 
     def __init__(
         self,
@@ -339,13 +361,13 @@ class ReadonlyUseCase(
         global_properties: _GlobalPropertiesT,
         realm_codec_registry: RealmCodecRegistry,
         concept_registry: ConceptRegistry,
-        invocation_recorder: MutationInvocationRecorder,
+        invocation_reader: MutationInvocationReader,
     ) -> None:
         """Constructor."""
         super().__init__(ports, global_properties)
         self._realm_codec_registry = realm_codec_registry
         self._concept_registry = concept_registry
-        self._invocation_recorder = invocation_recorder
+        self._invocation_reader = invocation_reader
 
     async def execute(
         self,
@@ -353,14 +375,18 @@ class ReadonlyUseCase(
         args: _UseCaseArgsT,
     ) -> tuple[_ContextT, _UseCaseResultT]:
         """Execute the command's action."""
-        LOGGER.info(
-            "Invoking readonly command %s with args %s",
-            self.__class__.__name__,
-            args,
-        )
-        context = await self._build_context(session)
-        result = await self._execute(context, args)
-        return context, result
+        with bind_log_context(use_case=self.__class__.__name__):
+            LOGGER.info(
+                "Invoking readonly command %s with args of type %s",
+                self.__class__.__name__,
+                args.__class__.__name__,
+            )
+            context = await self._build_context(session)
+            # Known only now that the session is, so what was logged above says
+            # which use case it was, and what comes after says for whom.
+            with bind_log_context(identity=context.log_identity()):
+                result = await self._execute(context, args)
+            return context, result
 
     @abc.abstractmethod
     async def _execute(
@@ -423,6 +449,23 @@ class GuestMutationUseCase(
 
     _auth_token_stamper: Final[AuthTokenStamper]
 
+    @staticmethod
+    def get_only_for_globally() -> list[EnumValue] | None:
+        """The global properties the use case is available in."""
+        return None
+
+    @staticmethod
+    def get_excluded_globally() -> list[EnumValue] | None:
+        """The global properties the use case is excluded from."""
+        return None
+
+    @property
+    def is_allowed_globally(self) -> bool:
+        """Whether this use case is allowed with the current global properties."""
+        return self._global_properties.allows(
+            self.get_only_for_globally(), self.get_excluded_globally()
+        )
+
     def __init__(
         self,
         ports: _PortsT,
@@ -448,6 +491,11 @@ class GuestMutationUseCase(
 
     async def _build_context(self, session: _GuestSessionT) -> _GuestMutationContextT:
         """Construct the context for the use case."""
+        if not self.is_allowed_globally:
+            raise UnavailableGloballyError(
+                "This action is not available in this environment"
+            )
+
         try:
             auth_token = (
                 self._auth_token_stamper.verify_auth_token_general(
@@ -510,6 +558,23 @@ class GuestReadonlyUseCase(
     _time_provider: Final[TimeProvider]
     _auth_token_stamper: Final[AuthTokenStamper]
 
+    @staticmethod
+    def get_only_for_globally() -> list[EnumValue] | None:
+        """The global properties the use case is available in."""
+        return None
+
+    @staticmethod
+    def get_excluded_globally() -> list[EnumValue] | None:
+        """The global properties the use case is excluded from."""
+        return None
+
+    @property
+    def is_allowed_globally(self) -> bool:
+        """Whether this use case is allowed with the current global properties."""
+        return self._global_properties.allows(
+            self.get_only_for_globally(), self.get_excluded_globally()
+        )
+
     def __init__(
         self,
         ports: _PortsT,
@@ -517,7 +582,7 @@ class GuestReadonlyUseCase(
         time_provider: TimeProvider,
         realm_codec_registry: RealmCodecRegistry,
         concept_registry: ConceptRegistry,
-        invocation_recorder: MutationInvocationRecorder,
+        invocation_reader: MutationInvocationReader,
         auth_token_stamper: AuthTokenStamper,
     ) -> None:
         """Constructor."""
@@ -526,13 +591,18 @@ class GuestReadonlyUseCase(
             global_properties,
             realm_codec_registry,
             concept_registry,
-            invocation_recorder,
+            invocation_reader,
         )
         self._time_provider = time_provider
         self._auth_token_stamper = auth_token_stamper
 
     async def _build_context(self, session: _GuestSessionT) -> _GuestReadonlyContextT:
         """Construct the context for the use case."""
+        if not self.is_allowed_globally:
+            raise UnavailableGloballyError(
+                "This action is not available in this environment"
+            )
+
         try:
             auth_token = (
                 self._auth_token_stamper.verify_auth_token_general(
@@ -882,7 +952,7 @@ class LoggedInReadonlyUseCase(
         time_provider: TimeProvider,
         realm_codec_registry: RealmCodecRegistry,
         concept_registry: ConceptRegistry,
-        invocation_recorder: MutationInvocationRecorder,
+        invocation_reader: MutationInvocationReader,
         auth_token_stamper: AuthTokenStamper,
     ) -> None:
         """Constructor."""
@@ -891,7 +961,7 @@ class LoggedInReadonlyUseCase(
             global_properties,
             realm_codec_registry,
             concept_registry,
-            invocation_recorder,
+            invocation_reader,
         )
         self._time_provider = time_provider
         self._auth_token_stamper = auth_token_stamper
@@ -969,13 +1039,23 @@ class TransactionalLoggedInReadOnlyUseCase(
         """Execute the command's action."""
 
 
+@dataclass(frozen=True)
+class BackgroundMutationContext(MutationContext):
+    """The application use case context for background mutations."""
+
+
+_BackgroundMutationContextT = TypeVar(
+    "_BackgroundMutationContextT", bound=BackgroundMutationContext
+)
+
+
 class BackgroundMutationUseCase(
     UseCase[
         _PortsT,
         _GlobalPropertiesT,
         _ComponentPropertiesT,
         EmptySession,
-        EmptyContext,
+        _BackgroundMutationContextT,
         _UseCaseArgsT,
         _UseCaseResultT,
     ],
@@ -984,6 +1064,7 @@ class BackgroundMutationUseCase(
         _PortsT,
         _GlobalPropertiesT,
         _ComponentPropertiesT,
+        _BackgroundMutationContextT,
         _UseCaseArgsT,
         _UseCaseResultT,
     ],
@@ -1014,30 +1095,95 @@ class BackgroundMutationUseCase(
         self._invocation_recorder = invocation_recorder
         self._progress_reporter_factory = progress_reporter_factory
 
-    async def _build_context(self, session: EmptySession) -> EmptyContext:
+    async def _build_context(
+        self, session: EmptySession
+    ) -> _BackgroundMutationContextT:
         """Construct the context for the use case."""
-        return EmptyContext()
+        domain_context = await self._build_domain_context(session)
+        return await self._construct_context(domain_context)
+
+    @abc.abstractmethod
+    async def _build_domain_context(self, session: EmptySession) -> DomainContext:
+        """Build the domain context shared by this background mutation."""
+
+    @abc.abstractmethod
+    async def _construct_context(
+        self, domain_context: DomainContext
+    ) -> _BackgroundMutationContextT:
+        """Build a context here."""
 
     async def execute(
         self,
         session: EmptySession,
         args: _UseCaseArgsT,
-    ) -> tuple[EmptyContext, _UseCaseResultT]:
+    ) -> tuple[_BackgroundMutationContextT, _UseCaseResultT]:
         """Execute the command's action."""
-        # A hacky hack!
-        LOGGER.info(
-            "Invoking background mutation command %s with args %s",
-            self.__class__.__name__,
-            args,
-        )
         context = await self._build_context(session)
-        result = await self._execute(context, args)
+        # See the mutation use case: this is what ties its logs together.
+        with bind_log_context(
+            trace_id=context.trace_id.the_trace_id,
+            mutation_id=context.mutation_id.the_mutation_id,
+            use_case=self.__class__.__name__,
+        ):
+            return await self._execute_in_context(context, args)
+
+    async def _execute_in_context(
+        self,
+        context: _BackgroundMutationContextT,
+        args: _UseCaseArgsT,
+    ) -> tuple[_BackgroundMutationContextT, _UseCaseResultT]:
+        """Execute the command's action, with its context built and bound for logs."""
+        LOGGER.info(
+            "Invoking background mutation command %s with args of type %s",
+            self.__class__.__name__,
+            args.__class__.__name__,
+        )
+
+        try:
+            result = await self._execute(context, args)
+        except InputValidationError:
+            raise
+        except Exception as err:
+            raw_args = cast(
+                Mapping[str, RealmThing],
+                self._realm_codec_registry.db_encode(args, EventStoreRealm),
+            )
+            invocation_record = MutationInvocationRecord.build_failure(
+                trace_id=context.domain_context.trace_id,
+                mutation_id=context.domain_context.mutation_id,
+                context_str=context.as_str(),
+                source=context.domain_context.event_source,
+                timestamp=self._time_provider.get_current_time(),
+                name=self.__class__.__name__,
+                args=raw_args,
+                error=err,
+            )
+            try:
+                await self._invocation_recorder.record(invocation_record)
+            except Exception as record_err:  # noqa: BLE001
+                LOGGER.critical("Error writing invocation record", exc_info=record_err)
+            raise
+
+        raw_args = cast(
+            Mapping[str, RealmThing],
+            self._realm_codec_registry.db_encode(args, EventStoreRealm),
+        )
+        invocation_record = MutationInvocationRecord.build_success(
+            trace_id=context.trace_id,
+            mutation_id=context.mutation_id,
+            context_str=context.as_str(),
+            source=context.domain_context.event_source,
+            timestamp=self._time_provider.get_current_time(),
+            name=self.__class__.__name__,
+            args=raw_args,
+        )
+        await self._invocation_recorder.record(invocation_record)
         return context, result
 
     @abc.abstractmethod
     async def _execute(
         self,
-        context: EmptyContext,
+        context: _BackgroundMutationContextT,
         args: _UseCaseArgsT,
     ) -> _UseCaseResultT:
         """Execute the command's action."""
@@ -1061,7 +1207,7 @@ def mutation_use_case(  # type: ignore
     """A decorator for use cases that scopes them to a feature."""
 
     def decorator(cls: type[_MutationUseCaseT]) -> type[_MutationUseCaseT]:  # type: ignore
-        cls.get_only_for_use_case_context = lambda *args: only_for_use_case_context  # type: ignore
+        cls.get_only_for_use_case_context = lambda *args: list(only_for_use_case_context)  # type: ignore
         cls.get_only_for_component = lambda *args: only_for_component  # type: ignore
         cls.get_excluded_component = lambda *args: exclude_component  # type: ignore
         cls.get_only_for_globally = lambda *args: only_for_globally  # type: ignore
@@ -1084,7 +1230,7 @@ def readonly_use_case(  # type: ignore
     """A decorator for use cases that scopes them to a feature."""
 
     def decorator(cls: type[_ReadonlyUseCaseT]) -> type[_ReadonlyUseCaseT]:  # type: ignore
-        cls.get_only_for_use_case_context = lambda *args: only_for_use_case_context  # type: ignore
+        cls.get_only_for_use_case_context = lambda *args: list(only_for_use_case_context)  # type: ignore
         cls.get_only_for_component = lambda *args: only_for_component  # type: ignore
         cls.get_excluded_component = lambda *args: exclude_component  # type: ignore
         cls.get_only_for_globally = lambda *args: only_for_globally  # type: ignore
@@ -1094,7 +1240,41 @@ def readonly_use_case(  # type: ignore
     return decorator
 
 
-_BackgroundMutationUseCaseT = TypeVar("_BackgroundMutationUseCaseT", bound=BackgroundMutationUseCase[Any, Any, Any, Any, Any])  # type: ignore
+_GuestMutationUseCaseT = TypeVar("_GuestMutationUseCaseT", bound=GuestMutationUseCase[Any, Any, Any, Any, Any, Any, Any])  # type: ignore
+
+
+def guest_mutation_use_case(  # type: ignore
+    only_for_globally: list[EnumValue] | None = None,
+    exclude_globally: list[EnumValue] | None = None,
+) -> Callable[[type[_GuestMutationUseCaseT]], type[_GuestMutationUseCaseT]]:
+    """A decorator for guest use cases that scopes them to some global properties."""
+
+    def decorator(cls: type[_GuestMutationUseCaseT]) -> type[_GuestMutationUseCaseT]:  # type: ignore
+        cls.get_only_for_globally = lambda *args: only_for_globally  # type: ignore
+        cls.get_excluded_globally = lambda *args: exclude_globally  # type: ignore
+        return cls
+
+    return decorator
+
+
+_GuestReadonlyUseCaseT = TypeVar("_GuestReadonlyUseCaseT", bound=GuestReadonlyUseCase[Any, Any, Any, Any, Any, Any, Any])  # type: ignore
+
+
+def guest_readonly_use_case(  # type: ignore
+    only_for_globally: list[EnumValue] | None = None,
+    exclude_globally: list[EnumValue] | None = None,
+) -> Callable[[type[_GuestReadonlyUseCaseT]], type[_GuestReadonlyUseCaseT]]:
+    """A decorator for guest queries that scopes them to some global properties."""
+
+    def decorator(cls: type[_GuestReadonlyUseCaseT]) -> type[_GuestReadonlyUseCaseT]:  # type: ignore
+        cls.get_only_for_globally = lambda *args: only_for_globally  # type: ignore
+        cls.get_excluded_globally = lambda *args: exclude_globally  # type: ignore
+        return cls
+
+    return decorator
+
+
+_BackgroundMutationUseCaseT = TypeVar("_BackgroundMutationUseCaseT", bound=BackgroundMutationUseCase[Any, Any, Any, Any, Any, Any])  # type: ignore
 
 
 def background_mutation_use_case(  # type: ignore

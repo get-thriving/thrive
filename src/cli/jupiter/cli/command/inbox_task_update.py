@@ -1,5 +1,6 @@
 """UseCase for updating inbox tasks."""
 
+from jupiter.cli.command.rendering import new_streak_days_to_rich_text
 from jupiter.cli.config import JupiterLoggedInMutationCommand
 from jupiter.core.common.sub.inbox_tasks.use_case.update import (
     InboxTaskUpdateResult,
@@ -21,6 +22,8 @@ class InboxTaskUpdate(
         context: JupiterLoggedInMutationContext,
         result: InboxTaskUpdateResult,
     ) -> None:
+        texts: list[Text] = []
+
         if result.record_score_result is not None:
             if result.record_score_result.latest_task_score > 0:
                 color = "green"
@@ -44,8 +47,18 @@ class InboxTaskUpdate(
                     "You got a 🐶lucky puppy🐶 bonus! ",
                     style="bold green",
                 )
+            score_overview = result.record_score_result.score_overview
             rich_text.append(
-                f"Which brings your total for today to {result.record_score_result.score_overview.daily_score} and for this week to {result.record_score_result.score_overview.weekly_score}."
+                f"Which brings your total for today to {score_overview.daily_score.total_score}"
+                f" and for this week to {score_overview.weekly_score.total_score}."
             )
 
-            self.mark_postscript(rich_text)
+            texts.append(rich_text)
+
+        if result.record_streak_result is not None:
+            streak_text = new_streak_days_to_rich_text(result.record_streak_result)
+            if streak_text is not None:
+                texts.append(streak_text)
+
+        if texts:
+            self.mark_postscript(Text(" ").join(texts))

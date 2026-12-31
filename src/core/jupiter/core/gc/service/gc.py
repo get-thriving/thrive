@@ -3,44 +3,35 @@
 from collections.abc import Iterable
 from typing import Final
 
+from jupiter.core.apps.big_plans.collection import BigPlanCollection
+from jupiter.core.apps.big_plans.root import BigPlan
+from jupiter.core.apps.big_plans.service.archive import BigPlanArchiveService
+from jupiter.core.apps.todo.root import TodoTask
+from jupiter.core.apps.todo.service.archive import TodoTaskArchiveService
 from jupiter.core.archival_reason import JupiterArchivalReason
-from jupiter.core.big_plans.collection import BigPlanCollection
-from jupiter.core.big_plans.root import BigPlan
-from jupiter.core.big_plans.service.archive import (
-    BigPlanArchiveService,
-)
-from jupiter.core.common.sub.inbox_tasks.collection import (
-    InboxTaskCollection,
-)
+from jupiter.core.common.sub.inbox_tasks.collection import InboxTaskCollection
 from jupiter.core.common.sub.inbox_tasks.root import InboxTask
-from jupiter.core.common.sub.inbox_tasks.service.archive import (
-    InboxTaskArchiveService,
-)
+from jupiter.core.common.sub.inbox_tasks.service.archive import InboxTaskArchiveService
+from jupiter.core.crown_entity_reader import AclCrownEntityReader
 from jupiter.core.features import WorkspaceFeature
 from jupiter.core.gc.log import GCLog
 from jupiter.core.gc.log_entry import GCLogEntry
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.push_integrations.group import (
-    PushIntegrationGroup,
-)
+from jupiter.core.push_integrations.group import PushIntegrationGroup
 from jupiter.core.push_integrations.sub.email.service.archive import (
     EmailTaskArchiveService,
 )
 from jupiter.core.push_integrations.sub.email.task import EmailTask
-from jupiter.core.push_integrations.sub.email.task_collection import (
-    EmailTaskCollection,
-)
+from jupiter.core.push_integrations.sub.email.task_collection import EmailTaskCollection
 from jupiter.core.push_integrations.sub.slack.service.archive import (
     SlackTaskArchiveService,
 )
 from jupiter.core.push_integrations.sub.slack.task import SlackTask
-from jupiter.core.push_integrations.sub.slack.task_collection import (
-    SlackTaskCollection,
-)
+from jupiter.core.push_integrations.sub.slack.task_collection import SlackTaskCollection
 from jupiter.core.sync_target import SyncTarget
-from jupiter.core.todo.root import TodoTask
-from jupiter.core.todo.service.archive import TodoTaskArchiveService
+from jupiter.core.users.root import User
 from jupiter.core.workspaces.root import Workspace
+from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
 from jupiter.framework.context import DomainContext
 from jupiter.framework.progress_reporter.reporter import ProgressReporter
@@ -70,6 +61,7 @@ class GCService:
         self,
         ctx: DomainContext,
         progress_reporter: ProgressReporter,
+        user: User,
         workspace: Workspace,
         gc_targets: list[SyncTarget],
     ) -> None:
@@ -123,6 +115,7 @@ class GCService:
                     gc_log_entry = await self._archive_done_inbox_tasks(
                         ctx,
                         progress_reporter,
+                        user,
                         inbox_tasks,
                         gc_log_entry,
                     )
@@ -136,7 +129,9 @@ class GCService:
                     "Archiving all done big plans",
                 ):
                     async with self._domain_storage_engine.get_unit_of_work() as uow:
-                        big_plans = await uow.get_for(BigPlan).find_all(
+                        reader = AclCrownEntityReader(uow, user.ref_id)
+                        big_plans = await reader.find_all_entities(
+                            BigPlan,
                             parent_ref_id=big_plan_collection.ref_id,
                             allow_archived=False,
                         )
@@ -154,7 +149,9 @@ class GCService:
         ):
             async with progress_reporter.section("Slack Tasks"):
                 async with self._domain_storage_engine.get_unit_of_work() as uow:
-                    slack_tasks = await uow.get_for(SlackTask).find_all(
+                    reader = AclCrownEntityReader(uow, user.ref_id)
+                    slack_tasks = await reader.find_all_entities(
+                        SlackTask,
                         parent_ref_id=slack_task_collection.ref_id,
                         allow_archived=False,
                     )
@@ -180,7 +177,9 @@ class GCService:
         ):
             async with progress_reporter.section("Email Tasks"):
                 async with self._domain_storage_engine.get_unit_of_work() as uow:
-                    email_tasks = await uow.get_for(EmailTask).find_all(
+                    reader = AclCrownEntityReader(uow, user.ref_id)
+                    email_tasks = await reader.find_all_entities(
+                        EmailTask,
                         parent_ref_id=email_task_collection.ref_id,
                         allow_archived=False,
                     )
@@ -208,43 +207,32 @@ class GCService:
         self,
         ctx: DomainContext,
         progress_reporter: ProgressReporter,
+        user: User,
         inbox_tasks: Iterable[InboxTask],
         gc_log_entry: GCLogEntry,
     ) -> GCLogEntry:
         inbox_task_archive_service = InboxTaskArchiveService()
         todo_task_archive_service = TodoTaskArchiveService()
-        archived_todo_task_ref_ids: set[str] = set()
 
         for inbox_task in inbox_tasks:
             if not inbox_task.status.is_completed:
                 continue
             async with self._domain_storage_engine.get_unit_of_work() as uow:
                 if inbox_task.owner.the_type == NamedEntityTag.TODO_TASK.value:
-                    todo_ref_id = inbox_task.owner.ref_id
-                    todo_ref_id_as_str = str(todo_ref_id)
-                    todo_task = await uow.get_for(TodoTask).load_by_id(
-                        todo_ref_id,
-                        allow_archived=True,
+                    # A todo has its one task, archived only with it: the todo
+                    # is live, and goes first.
+                    reader = AclCrownEntityReader(uow, user.ref_id)
+                    todo_task = await reader.load_entity(
+                        TodoTask, inbox_task.owner.ref_id
                     )
-
-                    # Always make sure the parent todo is archived first.
-                    if (
-                        not todo_task.archived
-                        and todo_ref_id_as_str not in archived_todo_task_ref_ids
-                    ):
-                        todo_task = await todo_task_archive_service.do_it(
-                            ctx,
-                            uow,
-                            progress_reporter,
-                            todo_task,
-                            JupiterArchivalReason.GC,
-                        )
-                        gc_log_entry = gc_log_entry.add_entity(
-                            ctx,
-                            todo_task,
-                        )
-
-                    archived_todo_task_ref_ids.add(todo_ref_id_as_str)
+                    todo_task = await todo_task_archive_service.do_it(
+                        ctx,
+                        uow,
+                        progress_reporter,
+                        todo_task,
+                        JupiterArchivalReason.GC,
+                    )
+                    gc_log_entry = gc_log_entry.add_entity(ctx, todo_task)
                 else:
                     await inbox_task_archive_service.do_it(
                         ctx,
@@ -303,16 +291,21 @@ class GCService:
         slack_tasks_by_ref_id = {st.ref_id: st for st in slack_tasks}
         slack_task_arhive_service = SlackTaskArchiveService()
 
+        # A task can have several inbox tasks: it is archived once, for the first.
+        archived_slack_task_ref_ids: set[EntityId] = set()
         for inbox_task in inbox_tasks:
             if not (inbox_task.status.is_completed or inbox_task.archived):
                 continue
+            if inbox_task.owner.ref_id in archived_slack_task_ref_ids:
+                continue
+            archived_slack_task_ref_ids.add(inbox_task.owner.ref_id)
             slack_task = slack_tasks_by_ref_id[inbox_task.owner.ref_id]
             async with self._domain_storage_engine.get_unit_of_work() as uow:
                 result = await slack_task_arhive_service.do_it(
                     ctx,
                     uow,
                     progress_reporter,
-                    slack_tasks_by_ref_id[inbox_task.owner.ref_id],
+                    slack_task,
                     JupiterArchivalReason.GC,
                 )
 
@@ -339,9 +332,14 @@ class GCService:
         email_tasks_by_ref_id = {st.ref_id: st for st in email_tasks}
         email_task_arhive_service = EmailTaskArchiveService()
 
+        # A task can have several inbox tasks: it is archived once, for the first.
+        archived_email_task_ref_ids: set[EntityId] = set()
         for inbox_task in inbox_tasks:
             if not (inbox_task.status.is_completed or inbox_task.archived):
                 continue
+            if inbox_task.owner.ref_id in archived_email_task_ref_ids:
+                continue
+            archived_email_task_ref_ids.add(inbox_task.owner.ref_id)
             email_task = email_tasks_by_ref_id[inbox_task.owner.ref_id]
             async with self._domain_storage_engine.get_unit_of_work() as uow:
                 result = await email_task_arhive_service.do_it(

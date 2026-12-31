@@ -1,10 +1,17 @@
-import type { ScheduleInDayEventEntry, Timezone } from "@jupiter/webapi-client";
+import type {
+  Location,
+  ScheduleInDayEventEntry,
+  TimePlanActivityEntry,
+  Timezone,
+} from "@jupiter/webapi-client";
 import { NamedEntityTag } from "@jupiter/webapi-client";
+import { Typography } from "@mui/material";
 
 import {
   type CombinedTimeEventInDayEntry,
   timeEventInDayBlockOwnerTheType,
 } from "#/core/common/sub/time_events/time-event";
+import { timePlanActivityNameForEvent } from "#/core/apps/time_plans/sub/activity/root";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 import { EntityNameComponent } from "#/core/common/component/entity-name";
 import { EntityCard, EntityLink } from "#/core/infra/component/entity-card";
@@ -18,10 +25,12 @@ export function TimeEventInDayBlockCard(props: TimeEventInDayBlockCardProps) {
   const isBigScreen = useBigScreen();
 
   let name = null;
+  let location: Location | undefined;
   switch (timeEventInDayBlockOwnerTheType(props.entry.time_event_in_tz)) {
     case NamedEntityTag.SCHEDULE_EVENT_IN_DAY: {
       const entry = props.entry.entry as ScheduleInDayEventEntry;
       name = entry.event.name;
+      location = entry.location ?? undefined;
       break;
     }
 
@@ -46,7 +55,8 @@ export function TimeEventInDayBlockCard(props: TimeEventInDayBlockCardProps) {
     }
 
     case NamedEntityTag.TIME_PLAN_ACTIVITY: {
-      name = `On ${props.entry.time_event_in_tz.start_date} at ${props.entry.time_event_in_tz.start_time_in_day}`;
+      const entry = props.entry.entry as TimePlanActivityEntry;
+      name = timePlanActivityNameForEvent(entry);
       break;
     }
 
@@ -67,6 +77,16 @@ export function TimeEventInDayBlockCard(props: TimeEventInDayBlockCardProps) {
         }`}
       >
         <EntityNameComponent name={name} />
+        {location && (
+          <Typography
+            sx={{
+              fontSize: "inherit",
+              display: "block",
+            }}
+          >
+            @{location.name}
+          </Typography>
+        )}
       </EntityLink>
     </EntityCard>
   );

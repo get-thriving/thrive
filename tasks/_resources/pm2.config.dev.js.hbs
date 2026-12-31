@@ -12,17 +12,25 @@ module.exports = {
         SQLITE_DB_URL: "{{webapiSqliteDbUrl}}",
         PORT: "{{webapiPort}}",
         WEBAPI_STORAGE_ENGINE: "{{webapiStorageEngine}}",
-        WEBAPI_TELEMETRY: "{{webapiTelemetry}}",
+        AUTH_PROVIDER: "{{jupiterAuthProvider}}",
+        HOSTING: "{{jupiterHosting}}",
+        EMAIL_VERIFICATION_STRATEGY: "{{jupiterEmailVerificationStrategy}}",
+        TELEMETRY: "{{jupiterTelemetry}}",
         WEBAPI_SEARCH: "{{webapiSearch}}",
-        WEBAPI_CRM: "{{webapiCrm}}",
+        WEBAPI_IMAGE_STORE: "{{webapiImageStore}}",
+        IMAGE_STORE_LOCAL_ROOT: "{{webapiImageStoreLocalRoot}}",
+        LOCATION_RESOLVER: "{{jupiterLocationResolver}}",
+        CRM: "{{jupiterCrm}}",
+        NOTIFICATIONS: "{{jupiterNotifications}}",
+        WEBAPI_EMAIL_SENDER: "{{jupiterEmailSender}}",
         POSTGRES_DB_URL: "{{webapiPostgresDbUrl}}",
         ALEMBIC_INI_PATH: "{{webapiAlembicIniPath}}",
         ALEMBIC_MIGRATIONS_PATH: "{{webapiAlembicMigrationsPath}}"
       }
     },
-{{#unless webapiSqliteOnly}}
+{{#if webapiStartLocalPostgresSidecar}}
     {
-        name: "{{instance}}:webapi:srv:postgres",
+        name: "{{instance}}:webapi:postgres",
         cwd: "src/webapi/srv",
         interpreter: "none",
         script: "docker",
@@ -36,23 +44,34 @@ module.exports = {
             POSTGRES_PASSWORD: "{{webapiPostgresPassword}}",
         }
     },
-{{/unless}}
+{{/if}}
 {{#each webapiCronApps}}
     {
-      name   : "{{../instance}}:webapi:cron:{{folder}}",
+      name   : "{{../instance}}:webapi:{{folder}}",
       cwd: "src/webapi/{{folder}}",
       interpreter: "none",
-      script: "python",
-      args: "-m watchfiles {{module}}.sync_main . ../../core ../../alib/py/framework",
+      // Only the WebAPI migrates the database, and it serves once it has: a
+      // cron waits for it, or its first run finds a fresh database with no
+      // tables (as the self-hosted compose file does with depends_on).
+      script: "bash",
+      args: ["-c", "until curl -sf http://localhost:{{../webapiPort}}/healthz > /dev/null; do sleep 1; done; exec python -m watchfiles {{module}}.sync_main . ../../core ../../alib/py/framework"],
       log_file: "{{logFile}}",
       env: {
         INSTANCE: "{{../instance}}",
         PY_COLORS: "1",
         SQLITE_DB_URL: "{{../webapiSqliteDbUrl}}",
         WEBAPI_STORAGE_ENGINE: "{{../webapiStorageEngine}}",
-        WEBAPI_TELEMETRY: "{{../webapiTelemetry}}",
+        AUTH_PROVIDER: "{{../jupiterAuthProvider}}",
+        HOSTING: "{{../jupiterHosting}}",
+        EMAIL_VERIFICATION_STRATEGY: "{{../jupiterEmailVerificationStrategy}}",
+        TELEMETRY: "{{../jupiterTelemetry}}",
         WEBAPI_SEARCH: "{{../webapiSearch}}",
-        WEBAPI_CRM: "{{../webapiCrm}}",
+        WEBAPI_IMAGE_STORE: "{{../webapiImageStore}}",
+        IMAGE_STORE_LOCAL_ROOT: "{{../webapiImageStoreLocalRoot}}",
+        LOCATION_RESOLVER: "{{../jupiterLocationResolver}}",
+        CRM: "{{../jupiterCrm}}",
+        NOTIFICATIONS: "{{../jupiterNotifications}}",
+        WEBAPI_EMAIL_SENDER: "{{../jupiterEmailSender}}",
         POSTGRES_DB_URL: "{{../webapiPostgresDbUrl}}",
         ALEMBIC_INI_PATH: "{{../webapiAlembicIniPath}}",
         ALEMBIC_MIGRATIONS_PATH: "{{../webapiAlembicMigrationsPath}}",
@@ -72,6 +91,13 @@ module.exports = {
             PORT: "{{apiPort}}",
             WEBAPI_SERVER_HOST: "0.0.0.0",
             WEBAPI_SERVER_PORT: "{{webapiPort}}",
+            AUTH_PROVIDER: "{{jupiterAuthProvider}}",
+            HOSTING: "{{jupiterHosting}}",
+            EMAIL_VERIFICATION_STRATEGY: "{{jupiterEmailVerificationStrategy}}",
+            TELEMETRY: "{{jupiterTelemetry}}",
+            CRM: "{{jupiterCrm}}",
+            NOTIFICATIONS: "{{jupiterNotifications}}",
+            LOCATION_RESOLVER: "{{jupiterLocationResolver}}",
         }
     },
     {
@@ -86,17 +112,67 @@ module.exports = {
             PORT: "{{mcpPort}}",
             WEBAPI_SERVER_HOST: "0.0.0.0",
             WEBAPI_SERVER_PORT: "{{webapiPort}}",
+            PUBLIC_URL: "{{mcpServerUrl}}",
+            WEBUI_URL: "{{webuiServerUrl}}",
+            AUTH_PROVIDER: "{{jupiterAuthProvider}}",
+            HOSTING: "{{jupiterHosting}}",
+            EMAIL_VERIFICATION_STRATEGY: "{{jupiterEmailVerificationStrategy}}",
+            TELEMETRY: "{{jupiterTelemetry}}",
+            CRM: "{{jupiterCrm}}",
+            NOTIFICATIONS: "{{jupiterNotifications}}",
+            LOCATION_RESOLVER: "{{jupiterLocationResolver}}",
         }
     },
+{{#if webhooksPort}}
+    {
+        name: "{{instance}}:webhooks",
+        cwd: "src/webhooks",
+        interpreter: "none",
+        script: "python",
+        args: "-m watchfiles jupiter.webhooks.jupiter.sync_main . ../alib/py/framework",
+        log_file: "{{webhooksLogFile}}",
+        env: {
+            INSTANCE: "{{instance}}",
+            PORT: "{{webhooksPort}}",
+            WEBAPI_SERVER_HOST: "0.0.0.0",
+            WEBAPI_SERVER_PORT: "{{webapiPort}}",
+            AUTH_PROVIDER: "{{jupiterAuthProvider}}",
+            HOSTING: "{{jupiterHosting}}",
+            EMAIL_VERIFICATION_STRATEGY: "{{jupiterEmailVerificationStrategy}}",
+            TELEMETRY: "{{jupiterTelemetry}}",
+            CRM: "{{jupiterCrm}}",
+            NOTIFICATIONS: "{{jupiterNotifications}}",
+            LOCATION_RESOLVER: "{{jupiterLocationResolver}}",
+        }
+    },
+{{/if}}
+{{#if stripeListen}}
+    {
+        // Stripe's events for the sandbox, forwarded to the webhooks service. The key it listens
+        // with is STRIPE_API_KEY, which run:srv exports from the sandbox's file.
+        name: "{{instance}}:stripe-listen",
+        interpreter: "none",
+        script: "stripe",
+        args: "listen --all-snapshot --forward-to {{webhooksServerUrl}}/commerce/stripe-webhook",
+        log_file: "{{stripeListenLogFile}}",
+    },
+{{/if}}
     {
         name: "{{instance}}:webui",
         cwd: "src/webui",
         interpreter: "none",
-        script: "node_modules/.bin/remix",
+        script: "node_modules/.bin/react-router",
         args: "dev",
         log_file: "{{webuiLogFile}}",
         env: {
             INSTANCE: "{{instance}}",
+            AUTH_PROVIDER: "{{jupiterAuthProvider}}",
+            HOSTING: "{{jupiterHosting}}",
+            EMAIL_VERIFICATION_STRATEGY: "{{jupiterEmailVerificationStrategy}}",
+            TELEMETRY: "{{jupiterTelemetry}}",
+            CRM: "{{jupiterCrm}}",
+            NOTIFICATIONS: "{{jupiterNotifications}}",
+            LOCATION_RESOLVER: "{{jupiterLocationResolver}}",
             WEBAPI_SERVER_HOST: "0.0.0.0",
             WEBAPI_SERVER_PORT: "{{webapiPort}}",
             WEBAPI_PROGRESS_REPORTER_URL: "ws://0.0.0.0:{{webapiPort}}/progress-reporter",
@@ -104,8 +180,33 @@ module.exports = {
             API_URL: "{{apiServerUrl}}",
             MCP_URL: "{{mcpServerUrl}}",
             WEBUI_URL: "{{webuiServerUrl}}",
+            PUBLISHED_URL: "{{publishedServerUrl}}",
             DOCS_URL: "{{docsServerUrl}}",
             PORT: "{{webuiPort}}",
+            NODE_OPTIONS: "--trace-warnings"
+        }
+    },
+    {
+        name: "{{instance}}:published",
+        cwd: "src/published",
+        interpreter: "none",
+        script: "node_modules/.bin/react-router",
+        args: "dev",
+        log_file: "{{publishedLogFile}}",
+        env: {
+            INSTANCE: "{{instance}}",
+            AUTH_PROVIDER: "{{jupiterAuthProvider}}",
+            HOSTING: "{{jupiterHosting}}",
+            EMAIL_VERIFICATION_STRATEGY: "{{jupiterEmailVerificationStrategy}}",
+            TELEMETRY: "{{jupiterTelemetry}}",
+            CRM: "{{jupiterCrm}}",
+            NOTIFICATIONS: "{{jupiterNotifications}}",
+            LOCATION_RESOLVER: "{{jupiterLocationResolver}}",
+            WEBAPI_SERVER_HOST: "0.0.0.0",
+            WEBAPI_SERVER_PORT: "{{webapiPort}}",
+            PUBLISHED_URL: "{{publishedServerUrl}}",
+            DOCS_URL: "{{docsServerUrl}}",
+            PORT: "{{publishedPort}}",
             NODE_OPTIONS: "--trace-warnings"
         }
     },
@@ -113,8 +214,8 @@ module.exports = {
         name: "{{instance}}:docs",
         cwd: "src/docs",
         interpreter: "none",
-        script: "mkdocs",
-        args: "serve",
+        script: "python",
+        args: "-m mkdocs serve",
         log_file: "{{docsLogFile}}",
         env: {
           INSTANCE: "{{instance}}",
@@ -123,7 +224,24 @@ module.exports = {
           PUBLIC_NAME: "{{docsPublicName}}",
           SITE_URL: "{{docsServerUrl}}",
           AUTHOR: "{{docsAuthor}}",
-          COPYRIGHT: "{{docsCopyright}}"
+          COPYRIGHT: "{{docsCopyright}}",
+          // Material's notice about MkDocs 2.0, which this site isn't on (it is
+          // pinned below 2 in pyproject.toml).
+          NO_MKDOCS_2_WARNING: "true"
         }
-    }]
+    }{{#if landingPort}},
+    {
+        name: "{{instance}}:landing",
+        cwd: "src/landing",
+        interpreter: "none",
+        script: "node_modules/.bin/react-router",
+        args: "dev",
+        log_file: "{{landingLogFile}}",
+        env: {
+            INSTANCE: "{{instance}}",
+            WEBUI_URL: "{{webuiServerUrl}}",
+            DOCS_URL: "{{docsServerUrl}}",
+            PORT: "{{landingPort}}"
+        }
+    }{{/if}}]
   }

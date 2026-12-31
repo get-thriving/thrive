@@ -13,5 +13,5 @@
     "@remix-run/node": "^1.17.0"
   },
   "author": "Mike Bestcat <mike@get-thriving.com>",
-  "license": "MIT"
+  "license": "Elastic-2.0"
 }

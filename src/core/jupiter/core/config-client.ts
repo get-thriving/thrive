@@ -1,80 +1,57 @@
 import {
-  AppCore,
-  AppDistribution,
-  AppPlatform,
-  AppShell,
   Env,
+  Hosting,
   Instance,
+  JupiterAuthProvider,
+  JupiterCommerceBackend,
+  JupiterCrmBackend,
+  JupiterLocationResolver,
+  JupiterNotificationsBackend,
+  JupiterTelemetry,
   Universe,
 } from "@jupiter/webapi-client";
 import { createContext } from "react";
 
-import type {
-  GlobalPropertiesServer,
-  ServicePropertiesServer,
-} from "#/core/config-server";
-import type { FrontDoorInfo } from "#/core/frontdoor";
+import type { GlobalPropertiesServer } from "#/core/config-server";
 
 export interface GlobalPropertiesClient {
   publicName: string;
   description: string;
   universe: Universe;
+  hosting: Hosting;
   env: Env;
   instance: Instance;
   version: string;
+  authProvider: JupiterAuthProvider;
+  telemetry: JupiterTelemetry;
+  crmBackend: JupiterCrmBackend;
+  commerceBackend: JupiterCommerceBackend;
+  notificationsBackend: JupiterNotificationsBackend;
+  locationResolver: JupiterLocationResolver;
   hostedGlobalDomain: string;
   communityUrl: string;
   termsOfServiceUrl: string;
   privacyPolicyUrl: string;
 }
 
-export interface ServicePropertiesClient {
-  appCore: AppCore;
-  frontDoorInfo: FrontDoorInfo;
-  webApiProgressReporterUrl: string;
-  webApiUrl: string;
-  apiUrl: string;
-  mcpUrl: string;
-  webUiUrl: string;
-  docsUrl: string;
-  inboxTasksToAskForGC: number;
-  overdueInfoDays: number;
-  overdueWarningDays: number;
-  overdueDangerDays: number;
-}
-
 export const GlobalPropertiesContext = createContext<GlobalPropertiesClient>({
   publicName: "FAKE-FAKE",
   description: "FAKE-FAKE",
   universe: "dev",
+  hosting: Hosting.LOCAL,
   env: Env.LOCAL,
   instance: "Main",
   version: "FAKE-FAKE",
+  authProvider: JupiterAuthProvider.LOCAL,
+  telemetry: JupiterTelemetry.LOCAL,
+  crmBackend: JupiterCrmBackend.NOOP,
+  commerceBackend: JupiterCommerceBackend.NOOP,
+  notificationsBackend: JupiterNotificationsBackend.NOOP,
+  locationResolver: JupiterLocationResolver.NOOP,
   hostedGlobalDomain: "FAKE-FAKE",
   communityUrl: "FAKE-FAKE",
   termsOfServiceUrl: "FAKE-FAKE",
   privacyPolicyUrl: "FAKE-FAKE",
-});
-
-export const ServicePropertiesContext = createContext<ServicePropertiesClient>({
-  appCore: AppCore.WEBUI,
-  frontDoorInfo: {
-    clientVersion: "FAKE-FAKE",
-    appShell: AppShell.BROWSER,
-    appPlatform: AppPlatform.DESKTOP_MACOS,
-    appDistribution: AppDistribution.WEB,
-    initialWindowWidth: undefined,
-  },
-  webApiProgressReporterUrl: "FAKE-FAKE",
-  webApiUrl: "FAKE-FAKE",
-  apiUrl: "FAKE-FAKE",
-  mcpUrl: "FAKE-FAKE",
-  webUiUrl: "FAKE-FAKE",
-  docsUrl: "FAKE-FAKE",
-  inboxTasksToAskForGC: 20,
-  overdueInfoDays: 1,
-  overdueWarningDays: 2,
-  overdueDangerDays: 3,
 });
 
 export function serverToClientGlobalProperties(
@@ -84,33 +61,19 @@ export function serverToClientGlobalProperties(
     publicName: globalPropertiesServer.publicName,
     description: globalPropertiesServer.description,
     universe: globalPropertiesServer.universe,
+    hosting: globalPropertiesServer.hosting,
     env: globalPropertiesServer.env,
     instance: globalPropertiesServer.instance,
     version: globalPropertiesServer.version,
+    authProvider: globalPropertiesServer.authProvider,
+    telemetry: globalPropertiesServer.telemetry,
+    crmBackend: globalPropertiesServer.crmBackend,
+    commerceBackend: globalPropertiesServer.commerceBackend,
+    notificationsBackend: globalPropertiesServer.notificationsBackend,
+    locationResolver: globalPropertiesServer.locationResolver,
     hostedGlobalDomain: globalPropertiesServer.hostedGlobalWebUiUrl,
     communityUrl: globalPropertiesServer.communityUrl,
     termsOfServiceUrl: globalPropertiesServer.termsOfServiceUrl,
     privacyPolicyUrl: globalPropertiesServer.privacyPolicyUrl,
-  };
-}
-
-export function serverToClientServiceProperties(
-  servicePropertiesServer: ServicePropertiesServer,
-  frontDoorInfo: FrontDoorInfo,
-): ServicePropertiesClient {
-  return {
-    appCore: AppCore.WEBUI,
-    frontDoorInfo: frontDoorInfo,
-    webApiProgressReporterUrl:
-      servicePropertiesServer.webApiProgressReporterUrl,
-    webApiUrl: servicePropertiesServer.webApiUrl,
-    apiUrl: servicePropertiesServer.apiUrl,
-    mcpUrl: servicePropertiesServer.mcpUrl,
-    webUiUrl: servicePropertiesServer.webUiUrl,
-    docsUrl: servicePropertiesServer.docsUrl,
-    inboxTasksToAskForGC: servicePropertiesServer.inboxTasksToAskForGC,
-    overdueInfoDays: servicePropertiesServer.overdueInfoDays,
-    overdueWarningDays: servicePropertiesServer.overdueWarningDays,
-    overdueDangerDays: servicePropertiesServer.overdueDangerDays,
   };
 }

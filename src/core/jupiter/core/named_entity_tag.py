@@ -10,8 +10,6 @@ class NamedEntityTag(EnumValue):
 
     OTHER = "Other"
 
-    SCORE_LOG_ENTRY = "ScoreLogEntry"  # ScoreLogEntry.__name__
-
     HOME_TAB = "HomeTab"  # HomeTab.__name__
     HOME_WIDGET = "HomeWidget"  # HomeWidget.__name__
     TODO_TASK = "TodoTask"  # TodoTask.__name__
@@ -24,11 +22,10 @@ class NamedEntityTag(EnumValue):
     SCHEDULE_EVENT_FULL_DAYS_BLOCK = (
         "ScheduleEventFullDays"  # ScheduleEventFullDays.__name__
     )
-    SCHEDULE_EXTERNAL_SYNC_LOG = (
-        "ScheduleExternalSyncLog"  # ScheduleExternalSyncLog.__name__
-    )
     HABIT = "Habit"  # Habit.__name__
+    HABIT_STACK = "HabitStack"  # HabitStack.__name__
     CHORE = "Chore"  # Chore.__name__
+    CHORE_STACK = "ChoreStack"  # ChoreStack.__name__
     BIG_PLAN = "BigPlan"  # BigPlan.__name__
     BIG_PLAN_MILESTONE = "BigPlanMilestone"  # BigPlanMilestone.__name__
     DOC = "Doc"  # Doc.__name__
@@ -39,6 +36,7 @@ class NamedEntityTag(EnumValue):
     MILESTONE = "Milestone"  # Milestone.__name__
     VISION = "Vision"  # Vision.__name__
     VACATION = "Vacation"  # Vacation.__name__
+    TRAVEL_WISH = "TravelWish"  # TravelWish.__name__
     ASPECT = "Aspect"  # Aspect.__name__
     SMART_LIST = "SmartList"  # SmartList.__name__
     SMART_LIST_ITEM = "SmartListItem"  # SmartListItem.__name__

@@ -1,13 +1,22 @@
 """Cron-style application form: a single background mutation use case."""
 
 import asyncio
+import logging
+import re
+import signal
+import time
 import types
 from collections.abc import Iterator
 from json import JSONDecodeError
-from typing import Any, Final, Generic, TypeVar, get_args, get_origin
+from typing import Any, Final, Generic, TypeVar, assert_never
 
+import sentry_sdk.crons
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from jupiter.framework.appform.appform import AppForm
+from jupiter.framework.appform.appform import (
+    AppForm,
+    handled_exception_type,
+    handler_for,
+)
 from jupiter.framework.appform.cron.commands import CronMutationCommand
 from jupiter.framework.appform.cron.exception import CronExceptionHandler
 from jupiter.framework.appform.cron.exceptions import (
@@ -55,7 +64,10 @@ from jupiter.framework.use_case import (
     BackgroundMutationUseCase,
     UnavailableForContextError,
 )
+from jupiter.framework.utils.classes_defined_in import classes_defined_in
 from jupiter.framework.utils.utils import find_all_modules
+
+LOGGER = logging.getLogger(__name__)
 
 _PortsT = TypeVar("_PortsT", bound=Ports)
 _GlobalPropertiesT = TypeVar("_GlobalPropertiesT", bound=GlobalProperties)
@@ -79,7 +91,7 @@ class Cron(
     _realm_codec_registry: Final[RealmCodecRegistry]
     _concept_registry: Final[ConceptRegistry]
     _invocation_recorder: Final[MutationInvocationRecorder]
-    _use_case_type: type[BackgroundMutationUseCase[Any, Any, Any, Any, Any]]
+    _use_case_type: type[BackgroundMutationUseCase[Any, Any, Any, Any, Any, Any]]
     _command: Final[CronMutationCommand[Any, Any, Any, Any]]
     _execution_mode: Final[CronExecutionMode]
     _exception_handlers: dict[
@@ -96,7 +108,7 @@ class Cron(
         realm_codec_registry: RealmCodecRegistry,
         concept_registry: ConceptRegistry,
         invocation_recorder: MutationInvocationRecorder,
-        use_case_type: type[BackgroundMutationUseCase[Any, Any, Any, Any, Any]],
+        use_case_type: type[BackgroundMutationUseCase[Any, Any, Any, Any, Any, Any]],
         execution_mode: CronExecutionMode,
     ) -> None:
         """Constructor."""
@@ -145,7 +157,7 @@ class Cron(
         realm_codec_registry: RealmCodecRegistry,
         concept_registry: ConceptRegistry,
         invocation_recorder: MutationInvocationRecorder,
-        use_case_type: type[BackgroundMutationUseCase[Any, Any, Any, Any, Any]],  # type: ignore[explicit-any]
+        use_case_type: type[BackgroundMutationUseCase[Any, Any, Any, Any, Any, Any]],  # type: ignore[explicit-any]
         exception_handler_base: type[_CronExceptionHandlerT],
         execution_mode: CronExecutionMode,
         *module_root: types.ModuleType,
@@ -162,28 +174,8 @@ class Cron(
                 ],
             ]
         ]:
-            for _name, obj in the_module.__dict__.items():
-                origin_obj = get_origin(obj)
-                if not (
-                    isinstance(obj, type)
-                    and issubclass(origin_obj or obj, exception_handler_base)
-                    and obj is not exception_handler_base
-                ):
-                    continue
-
-                if obj.__module__ != the_module.__name__:
-                    continue
-
-                if not hasattr(obj, "__parameters__") or not hasattr(
-                    obj.__parameters__, "__len__"
-                ):
-                    continue
-
-                if len(obj.__parameters__) > 0:  # type: ignore[attr-defined]
-                    continue
-
-                exception_type = get_args(obj.__orig_bases__[0])[0]  # type: ignore
-                yield exception_type, obj
+            for obj in classes_defined_in(the_module, exception_handler_base):
+                yield handled_exception_type(obj), obj
 
         cron_app = cls(
             ports,
@@ -251,15 +243,52 @@ class Cron(
         )
         self._add_exception_handler(RealmDecodingError, RealmDecodingHandler)
 
+    @property
+    def _monitor_slug(self) -> str:
+        """The Sentry monitor of this job, such as ``image-gc-do-all``."""
+        name = self._use_case_type.__name__.removesuffix("UseCase")
+        return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", name).lower()
+
     async def _execute_command(self) -> None:
-        """Run the background mutation, dispatching known exceptions to handlers."""
+        """Run the background mutation, dispatching known exceptions to handlers.
+
+        Each run checks in to Sentry, so a job that fails, or never runs, is
+        reported even when it logs nothing (ADR 0026). A failure the job's
+        handlers answer still counts as a failed run.
+        """
+        monitor_slug = self._monitor_slug
+        check_in_id = sentry_sdk.crons.capture_checkin(
+            monitor_slug=monitor_slug,
+            status=sentry_sdk.crons.MonitorStatus.IN_PROGRESS,
+            monitor_config={
+                "schedule": {
+                    "type": "crontab",
+                    "value": self._use_case_type.get_background_mutation_crontab(),  # type: ignore[attr-defined]
+                },
+                "timezone": "UTC",
+                # Render starts a cron close to its time, not on it, and a job
+                # can take a while: a late start or a long run is not a failure.
+                "checkin_margin": 15,
+                "max_runtime": 120,
+            },
+        )
+        started = time.monotonic()
+        status = sentry_sdk.crons.MonitorStatus.OK
         try:
             await self._command.execute()
         except Exception as exception:
-            handler = self._exception_handlers.get(type(exception))
+            status = sentry_sdk.crons.MonitorStatus.ERROR
+            handler = handler_for(self._exception_handlers, exception)
             if handler is None:
                 raise
             handler.handle(exception)
+        finally:
+            sentry_sdk.crons.capture_checkin(
+                monitor_slug=monitor_slug,
+                check_in_id=check_in_id,
+                status=status,
+                duration=time.monotonic() - started,
+            )
 
     async def run(self, argv: list[str]) -> None:
         """Run the configured background mutation once or on a schedule."""
@@ -269,15 +298,32 @@ class Cron(
                 await self._execute_command()
             case CronExecutionMode.RUN_FOREVER:
                 scheduler = AsyncIOScheduler()
+                job_id = self._use_case_type.__name__
                 crontab = self._use_case_type.get_background_mutation_crontab()  # type: ignore[attr-defined]
                 scheduler.add_job(
                     self._execute_command,
-                    id=self._use_case_type.__name__,
-                    name=self._use_case_type.__name__,
+                    id=job_id,
+                    name=job_id,
                     trigger=cron_trigger_from_crontab(crontab),
                 )
                 scheduler.start()
+                loop = asyncio.get_running_loop()
+                background_tasks: set[asyncio.Task[None]] = set()
+
+                def _run_job_on_sigusr1() -> None:
+                    LOGGER.info(
+                        "Received SIGUSR1; running scheduled job %s immediately",
+                        job_id,
+                    )
+                    task = loop.create_task(self._execute_command())
+                    background_tasks.add(task)
+                    task.add_done_callback(background_tasks.discard)
+
+                loop.add_signal_handler(signal.SIGUSR1, _run_job_on_sigusr1)
                 try:
                     await asyncio.Event().wait()
                 finally:
+                    loop.remove_signal_handler(signal.SIGUSR1)
                     scheduler.shutdown(wait=False)
+            case _:
+                assert_never(self._execution_mode)

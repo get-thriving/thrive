@@ -18,10 +18,14 @@ if TYPE_CHECKING:
     from ..models.habit_update_args_goal_ref_id import HabitUpdateArgsGoalRefId
     from ..models.habit_update_args_is_key import HabitUpdateArgsIsKey
     from ..models.habit_update_args_name import HabitUpdateArgsName
-    from ..models.habit_update_args_period import HabitUpdateArgsPeriod
     from ..models.habit_update_args_repeats_in_period_count import HabitUpdateArgsRepeatsInPeriodCount
     from ..models.habit_update_args_repeats_strategy import HabitUpdateArgsRepeatsStrategy
+    from ..models.habit_update_args_schedulability import HabitUpdateArgsSchedulability
+    from ..models.habit_update_args_scheduling_event_count import HabitUpdateArgsSchedulingEventCount
+    from ..models.habit_update_args_scheduling_event_duration_mins import HabitUpdateArgsSchedulingEventDurationMins
     from ..models.habit_update_args_skip_rule import HabitUpdateArgsSkipRule
+    from ..models.habit_update_args_stack_ref_id import HabitUpdateArgsStackRefId
+    from ..models.habit_update_args_suspended import HabitUpdateArgsSuspended
 
 
 T = TypeVar("T", bound="HabitUpdateArgs")
@@ -37,8 +41,8 @@ class HabitUpdateArgs:
         aspect_ref_id (HabitUpdateArgsAspectRefId):
         chapter_ref_id (HabitUpdateArgsChapterRefId):
         goal_ref_id (HabitUpdateArgsGoalRefId):
+        stack_ref_id (HabitUpdateArgsStackRefId):
         is_key (HabitUpdateArgsIsKey):
-        period (HabitUpdateArgsPeriod):
         eisen (HabitUpdateArgsEisen):
         difficulty (HabitUpdateArgsDifficulty):
         actionable_from_day (HabitUpdateArgsActionableFromDay):
@@ -48,6 +52,10 @@ class HabitUpdateArgs:
         skip_rule (HabitUpdateArgsSkipRule):
         repeats_strategy (HabitUpdateArgsRepeatsStrategy):
         repeats_in_period_count (HabitUpdateArgsRepeatsInPeriodCount):
+        schedulability (HabitUpdateArgsSchedulability):
+        scheduling_event_duration_mins (HabitUpdateArgsSchedulingEventDurationMins):
+        scheduling_event_count (HabitUpdateArgsSchedulingEventCount):
+        suspended (HabitUpdateArgsSuspended):
     """
 
     ref_id: str
@@ -55,8 +63,8 @@ class HabitUpdateArgs:
     aspect_ref_id: HabitUpdateArgsAspectRefId
     chapter_ref_id: HabitUpdateArgsChapterRefId
     goal_ref_id: HabitUpdateArgsGoalRefId
+    stack_ref_id: HabitUpdateArgsStackRefId
     is_key: HabitUpdateArgsIsKey
-    period: HabitUpdateArgsPeriod
     eisen: HabitUpdateArgsEisen
     difficulty: HabitUpdateArgsDifficulty
     actionable_from_day: HabitUpdateArgsActionableFromDay
@@ -66,6 +74,10 @@ class HabitUpdateArgs:
     skip_rule: HabitUpdateArgsSkipRule
     repeats_strategy: HabitUpdateArgsRepeatsStrategy
     repeats_in_period_count: HabitUpdateArgsRepeatsInPeriodCount
+    schedulability: HabitUpdateArgsSchedulability
+    scheduling_event_duration_mins: HabitUpdateArgsSchedulingEventDurationMins
+    scheduling_event_count: HabitUpdateArgsSchedulingEventCount
+    suspended: HabitUpdateArgsSuspended
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -79,9 +91,9 @@ class HabitUpdateArgs:
 
         goal_ref_id = self.goal_ref_id.to_dict()
 
-        is_key = self.is_key.to_dict()
+        stack_ref_id = self.stack_ref_id.to_dict()
 
-        period = self.period.to_dict()
+        is_key = self.is_key.to_dict()
 
         eisen = self.eisen.to_dict()
 
@@ -101,6 +113,14 @@ class HabitUpdateArgs:
 
         repeats_in_period_count = self.repeats_in_period_count.to_dict()
 
+        schedulability = self.schedulability.to_dict()
+
+        scheduling_event_duration_mins = self.scheduling_event_duration_mins.to_dict()
+
+        scheduling_event_count = self.scheduling_event_count.to_dict()
+
+        suspended = self.suspended.to_dict()
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -110,8 +130,8 @@ class HabitUpdateArgs:
                 "aspect_ref_id": aspect_ref_id,
                 "chapter_ref_id": chapter_ref_id,
                 "goal_ref_id": goal_ref_id,
+                "stack_ref_id": stack_ref_id,
                 "is_key": is_key,
-                "period": period,
                 "eisen": eisen,
                 "difficulty": difficulty,
                 "actionable_from_day": actionable_from_day,
@@ -121,6 +141,10 @@ class HabitUpdateArgs:
                 "skip_rule": skip_rule,
                 "repeats_strategy": repeats_strategy,
                 "repeats_in_period_count": repeats_in_period_count,
+                "schedulability": schedulability,
+                "scheduling_event_duration_mins": scheduling_event_duration_mins,
+                "scheduling_event_count": scheduling_event_count,
+                "suspended": suspended,
             }
         )
 
@@ -128,21 +152,25 @@ class HabitUpdateArgs:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
-        from ..models.habit_update_args_actionable_from_day import HabitUpdateArgsActionableFromDay
-        from ..models.habit_update_args_actionable_from_month import HabitUpdateArgsActionableFromMonth
-        from ..models.habit_update_args_aspect_ref_id import HabitUpdateArgsAspectRefId
-        from ..models.habit_update_args_chapter_ref_id import HabitUpdateArgsChapterRefId
-        from ..models.habit_update_args_difficulty import HabitUpdateArgsDifficulty
-        from ..models.habit_update_args_due_at_day import HabitUpdateArgsDueAtDay
-        from ..models.habit_update_args_due_at_month import HabitUpdateArgsDueAtMonth
-        from ..models.habit_update_args_eisen import HabitUpdateArgsEisen
-        from ..models.habit_update_args_goal_ref_id import HabitUpdateArgsGoalRefId
-        from ..models.habit_update_args_is_key import HabitUpdateArgsIsKey
-        from ..models.habit_update_args_name import HabitUpdateArgsName
-        from ..models.habit_update_args_period import HabitUpdateArgsPeriod
-        from ..models.habit_update_args_repeats_in_period_count import HabitUpdateArgsRepeatsInPeriodCount
-        from ..models.habit_update_args_repeats_strategy import HabitUpdateArgsRepeatsStrategy
-        from ..models.habit_update_args_skip_rule import HabitUpdateArgsSkipRule
+        from ..models.habit_update_args_actionable_from_day import HabitUpdateArgsActionableFromDay  # noqa: PLC0415
+        from ..models.habit_update_args_actionable_from_month import HabitUpdateArgsActionableFromMonth  # noqa: PLC0415
+        from ..models.habit_update_args_aspect_ref_id import HabitUpdateArgsAspectRefId  # noqa: PLC0415
+        from ..models.habit_update_args_chapter_ref_id import HabitUpdateArgsChapterRefId  # noqa: PLC0415
+        from ..models.habit_update_args_difficulty import HabitUpdateArgsDifficulty  # noqa: PLC0415
+        from ..models.habit_update_args_due_at_day import HabitUpdateArgsDueAtDay  # noqa: PLC0415
+        from ..models.habit_update_args_due_at_month import HabitUpdateArgsDueAtMonth  # noqa: PLC0415
+        from ..models.habit_update_args_eisen import HabitUpdateArgsEisen  # noqa: PLC0415
+        from ..models.habit_update_args_goal_ref_id import HabitUpdateArgsGoalRefId  # noqa: PLC0415
+        from ..models.habit_update_args_is_key import HabitUpdateArgsIsKey  # noqa: PLC0415
+        from ..models.habit_update_args_name import HabitUpdateArgsName  # noqa: PLC0415
+        from ..models.habit_update_args_repeats_in_period_count import HabitUpdateArgsRepeatsInPeriodCount  # noqa: PLC0415
+        from ..models.habit_update_args_repeats_strategy import HabitUpdateArgsRepeatsStrategy  # noqa: PLC0415
+        from ..models.habit_update_args_schedulability import HabitUpdateArgsSchedulability  # noqa: PLC0415
+        from ..models.habit_update_args_scheduling_event_count import HabitUpdateArgsSchedulingEventCount  # noqa: PLC0415
+        from ..models.habit_update_args_scheduling_event_duration_mins import HabitUpdateArgsSchedulingEventDurationMins  # noqa: PLC0415
+        from ..models.habit_update_args_skip_rule import HabitUpdateArgsSkipRule  # noqa: PLC0415
+        from ..models.habit_update_args_stack_ref_id import HabitUpdateArgsStackRefId  # noqa: PLC0415
+        from ..models.habit_update_args_suspended import HabitUpdateArgsSuspended  # noqa: PLC0415
 
         d = dict(src_dict)
         ref_id = d.pop("ref_id")
@@ -155,9 +183,9 @@ class HabitUpdateArgs:
 
         goal_ref_id = HabitUpdateArgsGoalRefId.from_dict(d.pop("goal_ref_id"))
 
-        is_key = HabitUpdateArgsIsKey.from_dict(d.pop("is_key"))
+        stack_ref_id = HabitUpdateArgsStackRefId.from_dict(d.pop("stack_ref_id"))
 
-        period = HabitUpdateArgsPeriod.from_dict(d.pop("period"))
+        is_key = HabitUpdateArgsIsKey.from_dict(d.pop("is_key"))
 
         eisen = HabitUpdateArgsEisen.from_dict(d.pop("eisen"))
 
@@ -177,14 +205,24 @@ class HabitUpdateArgs:
 
         repeats_in_period_count = HabitUpdateArgsRepeatsInPeriodCount.from_dict(d.pop("repeats_in_period_count"))
 
+        schedulability = HabitUpdateArgsSchedulability.from_dict(d.pop("schedulability"))
+
+        scheduling_event_duration_mins = HabitUpdateArgsSchedulingEventDurationMins.from_dict(
+            d.pop("scheduling_event_duration_mins")
+        )
+
+        scheduling_event_count = HabitUpdateArgsSchedulingEventCount.from_dict(d.pop("scheduling_event_count"))
+
+        suspended = HabitUpdateArgsSuspended.from_dict(d.pop("suspended"))
+
         habit_update_args = cls(
             ref_id=ref_id,
             name=name,
             aspect_ref_id=aspect_ref_id,
             chapter_ref_id=chapter_ref_id,
             goal_ref_id=goal_ref_id,
+            stack_ref_id=stack_ref_id,
             is_key=is_key,
-            period=period,
             eisen=eisen,
             difficulty=difficulty,
             actionable_from_day=actionable_from_day,
@@ -194,6 +232,10 @@ class HabitUpdateArgs:
             skip_rule=skip_rule,
             repeats_strategy=repeats_strategy,
             repeats_in_period_count=repeats_in_period_count,
+            schedulability=schedulability,
+            scheduling_event_duration_mins=scheduling_event_duration_mins,
+            scheduling_event_count=scheduling_event_count,
+            suspended=suspended,
         )
 
         habit_update_args.additional_properties = d

@@ -2,14 +2,21 @@
 
 from jupiter.core.config import (
     JupiterLoggedInMutationContext,
-    JupiterTransactionalLoggedInMutationUseCase,
+)
+from jupiter.core.crown_entity_support import (
+    JupiterCreateCrownEntityArgs,
+    JupiterCreateCrownEntityUseCase,
 )
 from jupiter.core.features import (
     UserFeature,
     WorkspaceFeature,
 )
 from jupiter.core.home.sub.tab.root import HomeTab
+from jupiter.core.home.sub.widget.properties.one_of import OneOfHomeWidgetProperties
 from jupiter.core.home.sub.widget.root import HomeWidget
+from jupiter.core.home.sub.widget.service.check_properties_references import (
+    CheckHomeWidgetPropertiesReferencesService,
+)
 from jupiter.core.home.widget import (
     WIDGET_CONSTRAINTS,
     WidgetDimension,
@@ -24,7 +31,6 @@ from jupiter.framework.use_case import (
     mutation_use_case,
 )
 from jupiter.framework.use_case_io import (
-    UseCaseArgsBase,
     UseCaseResultBase,
     use_case_args,
     use_case_result,
@@ -32,7 +38,7 @@ from jupiter.framework.use_case_io import (
 
 
 @use_case_args
-class HomeWidgetCreateArgs(UseCaseArgsBase):
+class HomeWidgetCreateArgs(JupiterCreateCrownEntityArgs):
     """The arguments for the create home widget use case."""
 
     home_tab_ref_id: EntityId
@@ -40,6 +46,7 @@ class HomeWidgetCreateArgs(UseCaseArgsBase):
     row: int
     col: int
     dimension: WidgetDimension
+    properties: OneOfHomeWidgetProperties | None
 
 
 @use_case_result
@@ -51,9 +58,7 @@ class HomeWidgetCreateResult(UseCaseResultBase):
 
 @mutation_use_case()
 class HomeWidgetCreateUseCase(
-    JupiterTransactionalLoggedInMutationUseCase[
-        HomeWidgetCreateArgs, HomeWidgetCreateResult
-    ]
+    JupiterCreateCrownEntityUseCase[HomeWidgetCreateArgs, HomeWidgetCreateResult]
 ):
     """The use case for creating a home small screen widget."""
 
@@ -70,23 +75,22 @@ class HomeWidgetCreateUseCase(
 
         constraints = WIDGET_CONSTRAINTS[args.the_type]
         if not constraints.is_allowed_for(user.feature_flags, workspace.feature_flags):
-            # make the the_feature be the first one in the constraints
-            the_feature: WorkspaceFeature | UserFeature | str = ""
-            if (
-                constraints.only_for_user_features is not None
-                and len(constraints.only_for_user_features) > 0
-            ):
-                the_feature = constraints.only_for_user_features[0]
-            elif (
-                constraints.only_for_workspace_features is not None
-                and len(constraints.only_for_workspace_features) > 0
-            ):
-                the_feature = constraints.only_for_workspace_features[0]
-            raise UnavailableForContextError(the_feature)
+            # Refused, so it asks for some feature: the first is named.
+            the_features: list[UserFeature] | list[WorkspaceFeature] | None = (
+                constraints.only_for_user_features
+                or constraints.only_for_workspace_features
+            )
+            assert the_features
+            raise UnavailableForContextError(the_features[0])
 
-        home_tab = await uow.get_for(HomeTab).load_by_id(
-            args.home_tab_ref_id,
+        home_tab = await self.load_entity(
+            uow, context.user.ref_id, HomeTab, args.home_tab_ref_id
         )
+
+        if args.properties is not None:
+            await CheckHomeWidgetPropertiesReferencesService().do_it(
+                uow, context.user.ref_id, args.properties
+            )
 
         home_widget = HomeWidget.new_home_widget(
             context.domain_context,
@@ -96,9 +100,15 @@ class HomeWidgetCreateUseCase(
             geometry=WidgetGeometry(
                 row=args.row, col=args.col, dimension=args.dimension
             ),
+            properties=args.properties,
         )
-        home_widget = await uow.get_for(HomeWidget).create(home_widget)
-        await progress_reporter.mark_created(home_widget)
+        home_widget = await self.create_entity(
+            context.domain_context,
+            uow,
+            progress_reporter,
+            context.user.ref_id,
+            home_widget,
+        )
 
         home_tab = home_tab.add_widget(
             context.domain_context,

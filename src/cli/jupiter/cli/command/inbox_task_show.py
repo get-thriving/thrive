@@ -16,7 +16,6 @@ from jupiter.core.common.sub.inbox_tasks.use_case.find import (
     InboxTaskFindUseCase,
 )
 from jupiter.core.config import JupiterLoggedInReadonlyContext
-from jupiter.core.features import WorkspaceFeature
 from jupiter.framework.base.adate import ADate
 from rich.console import Console
 from rich.text import Text
@@ -73,56 +72,37 @@ class InboxTaskShow(
             inbox_task_info_text.append(" ")
             inbox_task_info_text.append(eisen_to_rich_text(inbox_task.eisen))
 
-            if inbox_task.difficulty:
-                inbox_task_info_text.append(" ")
-                inbox_task_info_text.append(
-                    difficulty_to_rich_text(inbox_task.difficulty),
-                )
+            inbox_task_info_text.append(" ")
+            inbox_task_info_text.append(difficulty_to_rich_text(inbox_task.difficulty))
 
-            if habit is not None and context.workspace.is_feature_available(
-                WorkspaceFeature.HABITS
-            ):
-                inbox_task_info_text.append(" ")
-                inbox_task_info_text.append(parent_entity_name_to_rich_text(habit.name))
-            elif chore is not None and context.workspace.is_feature_available(
-                WorkspaceFeature.CHORES
-            ):
-                inbox_task_info_text.append(" ")
-                inbox_task_info_text.append(parent_entity_name_to_rich_text(chore.name))
-            elif big_plan is not None and context.workspace.is_feature_available(
-                WorkspaceFeature.BIG_PLANS
-            ):
-                inbox_task_info_text.append(" ")
-                inbox_task_info_text.append(
-                    parent_entity_name_to_rich_text(big_plan.name),
-                )
-            elif metric is not None and context.workspace.is_feature_available(
-                WorkspaceFeature.METRICS
-            ):
-                inbox_task_info_text.append(" ")
-                inbox_task_info_text.append(
-                    parent_entity_name_to_rich_text(metric.name),
-                )
-            elif person is not None and context.workspace.is_feature_available(
-                WorkspaceFeature.PRM
-            ):
+            # A person is named by its contact; its own name is a placeholder.
+            person_name = (
+                inbox_task_entry.contact.name
+                if inbox_task_entry.contact is not None
+                else person.name if person is not None else None
+            )
+            # Find leaves out the tasks of features that are off, so a task's
+            # parent is one the workspace uses.
+            parent_name = next(
+                (
+                    name
+                    for name in (
+                        habit.name if habit else None,
+                        chore.name if chore else None,
+                        big_plan.name if big_plan else None,
+                        metric.name if metric else None,
+                        person_name,
+                        slack_task.name if slack_task else None,
+                        email_task.name if email_task else None,
+                    )
+                    if name is not None
+                ),
+                None,
+            )
+            if parent_name is not None:
                 inbox_task_info_text.append(" ")
                 inbox_task_info_text.append(
-                    parent_entity_name_to_rich_text(person.name),
-                )
-            elif slack_task is not None and context.workspace.is_feature_available(
-                WorkspaceFeature.SLACK_TASKS
-            ):
-                inbox_task_info_text.append(" ")
-                inbox_task_info_text.append(
-                    parent_entity_name_to_rich_text(slack_task.name),
-                )
-            elif email_task is not None and context.workspace.is_feature_available(
-                WorkspaceFeature.EMAIL_TASKS
-            ):
-                inbox_task_info_text.append(" ")
-                inbox_task_info_text.append(
-                    parent_entity_name_to_rich_text(email_task.name),
+                    parent_entity_name_to_rich_text(parent_name)
                 )
 
             if inbox_task.actionable_date:

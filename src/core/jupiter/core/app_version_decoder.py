@@ -30,4 +30,4 @@ class AppVersionDatabaseDecoder(PrimitiveAtomicValueDatabaseDecoder[AppVersion])
         major, minor, patch = version_parts
         if not major.isdigit() or not minor.isdigit() or not patch.isdigit():
             raise InputValidationError(f"Expected a version, but got {version}")
-        return AppVersion(value)
+        return AppVersion(version)

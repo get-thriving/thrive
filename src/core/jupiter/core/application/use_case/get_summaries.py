@@ -1,5 +1,7 @@
 """A use case for retrieving summaries about entities."""
 
+from typing import Final
+
 from jupiter.core.application.fast_info_repository import (
     AspectSummary,
     BigPlanSummary,
@@ -18,45 +20,55 @@ from jupiter.core.application.fast_info_repository import (
     TodoTaskSummary,
     VacationSummary,
 )
-from jupiter.core.big_plans.collection import BigPlanCollection
-from jupiter.core.chores.collection import ChoreCollection
-from jupiter.core.config import (
-    JupiterLoggedInReadonlyContext,
-    JupiterTransactionalLoggedInReadOnlyUseCase,
+from jupiter.core.apps.big_plans.collection import BigPlanCollection
+from jupiter.core.apps.chores.collection import ChoreCollection
+from jupiter.core.apps.docs.root import DocCollection
+from jupiter.core.apps.docs.sub.dir.root import DirRepository
+from jupiter.core.apps.habits.collection import HabitCollection
+from jupiter.core.apps.journals.collection import JournalCollection
+from jupiter.core.apps.life_plan.root import LifePlan
+from jupiter.core.apps.life_plan.sub.aspects.root import Aspect, AspectRepository
+from jupiter.core.apps.life_plan.sub.visions.root import Vision
+from jupiter.core.apps.life_plan.sub.visions.status import VisionStatus
+from jupiter.core.apps.metrics.collection import MetricCollection
+from jupiter.core.apps.prm.root import PRM
+from jupiter.core.apps.schedule.domain import ScheduleDomain
+from jupiter.core.apps.smart_lists.collection import SmartListCollection
+from jupiter.core.apps.todo.domain import TodoDomain
+from jupiter.core.apps.vacations.collection import VacationCollection
+from jupiter.core.common.sub.access.shareable import ALLOWED_SHARED_ACCESS_OWNER_TYPES
+from jupiter.core.common.sub.access.sub.invite.root import AccessInvite
+from jupiter.core.common.sub.access.sub.request.root import AccessRequest
+from jupiter.core.config import JupiterLoggedInReadonlyContext
+from jupiter.core.crown_entity_support import (
+    JupiterFindCrownEntityArgs,
+    JupiterFindCrownEntityUseCase,
 )
-from jupiter.core.docs.root import DocCollection
-from jupiter.core.docs.sub.dir.root import DirRepository
 from jupiter.core.features import WorkspaceFeature
-from jupiter.core.habits.collection import HabitCollection
-from jupiter.core.journals.collection import JournalCollection
-from jupiter.core.life_plan.root import LifePlan
-from jupiter.core.life_plan.sub.aspects.root import AspectRepository
-from jupiter.core.life_plan.sub.visions.root import Vision
-from jupiter.core.life_plan.sub.visions.status import VisionStatus
-from jupiter.core.metrics.collection import MetricCollection
-from jupiter.core.prm.root import PRM
-from jupiter.core.schedule.domain import ScheduleDomain
-from jupiter.core.smart_lists.collection import (
-    SmartListCollection,
-)
-from jupiter.core.todo.domain import TodoDomain
+from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.users.root import User
-from jupiter.core.vacations.collection import VacationCollection
 from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.storage.repository import DomainUnitOfWork
-from jupiter.framework.use_case import (
-    readonly_use_case,
-)
+from jupiter.framework.use_case import readonly_use_case
 from jupiter.framework.use_case_io import (
-    UseCaseArgsBase,
     UseCaseResultBase,
     use_case_args,
     use_case_result,
 )
 
+# Cascade-only types are not useful collaboration entry points.
+_COLLABORATION_ENTITY_TYPES: Final[frozenset[str]] = frozenset(
+    ALLOWED_SHARED_ACCESS_OWNER_TYPES
+    - {
+        NamedEntityTag.TIME_PLAN_ACTIVITY.value,
+        NamedEntityTag.SMART_LIST_ITEM.value,
+        NamedEntityTag.METRIC_ENTRY.value,
+    }
+)
+
 
 @use_case_args
-class GetSummariesArgs(UseCaseArgsBase):
+class GetSummariesArgs(JupiterFindCrownEntityArgs):
     """Get summaries args."""
 
     allow_archived: bool | None
@@ -104,11 +116,14 @@ class GetSummariesResult(UseCaseResultBase):
     smart_lists: list[SmartListSummary] | None
     metrics: list[MetricSummary] | None
     persons: list[PersonSummary] | None
+    # Unacknowledged invites and open requests addressed to the current user.
+    access_invites: list[AccessInvite]
+    access_requests: list[AccessRequest]
 
 
 @readonly_use_case()
 class GetSummariesUseCase(
-    JupiterTransactionalLoggedInReadOnlyUseCase[GetSummariesArgs, GetSummariesResult]
+    JupiterFindCrownEntityUseCase[GetSummariesArgs, GetSummariesResult]
 ):
     """The use case for retrieving summaries about entities."""
 
@@ -122,6 +137,8 @@ class GetSummariesUseCase(
         user = context.user
         workspace = context.workspace
         allow_archived = args.allow_archived is True
+        user_ref_id = context.user.ref_id
+        fast_info = uow.get(FastInfoRepository)
 
         vacation_collection = await uow.get_for(VacationCollection).load_by_parent(
             workspace.ref_id,
@@ -174,8 +191,9 @@ class GetSummariesUseCase(
             workspace.is_feature_available(WorkspaceFeature.VACATIONS)
             and args.include_vacations
         ):
-            vacations = await uow.get(FastInfoRepository).find_all_vacation_summaries(
-                parent_ref_id=vacation_collection.workspace.ref_id,
+            vacations = await fast_info.find_all_vacation_summaries(
+                parent_ref_id=vacation_collection.ref_id,
+                user_ref_id=user_ref_id,
                 allow_archived=allow_archived,
             )
 
@@ -197,19 +215,19 @@ class GetSummariesUseCase(
             workspace.is_feature_available(WorkspaceFeature.SCHEDULE)
             and args.include_schedule_streams
         ):
-            schedule_streams = await uow.get(
-                FastInfoRepository
-            ).find_all_schedule_stream_summaries(
-                parent_ref_id=schedule_domain.workspace.ref_id,
+            schedule_streams = await fast_info.find_all_schedule_stream_summaries(
+                parent_ref_id=schedule_domain.ref_id,
+                user_ref_id=user_ref_id,
                 allow_archived=allow_archived,
             )
 
         root_aspect_real = await uow.get(AspectRepository).load_root_aspect(
             life_plan.ref_id
         )
+        await self.check_entity(uow, user_ref_id, Aspect, root_aspect_real.ref_id)
         root_aspect = AspectSummary(
             ref_id=root_aspect_real.ref_id,
-            parent_aspect_ref_id=root_aspect_real.parent_ref_id,
+            parent_aspect_ref_id=root_aspect_real.parent_aspect_ref_id,
             name=root_aspect_real.name,
             order_of_child_aspects=root_aspect_real.order_of_child_aspects,
         )
@@ -218,8 +236,9 @@ class GetSummariesUseCase(
             workspace.is_feature_available(WorkspaceFeature.LIFE_PLAN)
             and args.include_aspects
         ):
-            aspects = await uow.get(FastInfoRepository).find_all_aspect_summaries(
-                parent_ref_id=life_plan.workspace.ref_id,
+            aspects = await fast_info.find_all_aspect_summaries(
+                parent_ref_id=life_plan.ref_id,
+                user_ref_id=user_ref_id,
                 allow_archived=allow_archived,
             )
         todo_tasks = None
@@ -227,8 +246,9 @@ class GetSummariesUseCase(
             workspace.is_feature_available(WorkspaceFeature.TODO_TASK)
             and args.include_todo_tasks
         ):
-            todo_tasks = await uow.get(FastInfoRepository).find_all_todo_task_summaries(
+            todo_tasks = await fast_info.find_all_todo_task_summaries(
                 parent_ref_id=todo_domain.ref_id,
+                user_ref_id=user_ref_id,
                 allow_archived=allow_archived,
             )
 
@@ -237,8 +257,9 @@ class GetSummariesUseCase(
             workspace.is_feature_available(WorkspaceFeature.LIFE_PLAN)
             and args.include_chapters
         ):
-            chapters = await uow.get(FastInfoRepository).find_all_chapter_summaries(
-                parent_ref_id=life_plan.workspace.ref_id,
+            chapters = await fast_info.find_all_chapter_summaries(
+                parent_ref_id=life_plan.ref_id,
+                user_ref_id=user_ref_id,
                 allow_archived=allow_archived,
             )
 
@@ -247,8 +268,9 @@ class GetSummariesUseCase(
             workspace.is_feature_available(WorkspaceFeature.LIFE_PLAN)
             and args.include_milestones
         ):
-            milestones = await uow.get(FastInfoRepository).find_all_milestone_summaries(
-                parent_ref_id=life_plan.workspace.ref_id,
+            milestones = await fast_info.find_all_milestone_summaries(
+                parent_ref_id=life_plan.ref_id,
+                user_ref_id=user_ref_id,
                 allow_archived=allow_archived,
             )
 
@@ -257,8 +279,9 @@ class GetSummariesUseCase(
             workspace.is_feature_available(WorkspaceFeature.LIFE_PLAN)
             and args.include_goals
         ):
-            goals = await uow.get(FastInfoRepository).find_all_goal_summaries(
-                parent_ref_id=life_plan.workspace.ref_id,
+            goals = await fast_info.find_all_goal_summaries(
+                parent_ref_id=life_plan.ref_id,
+                user_ref_id=user_ref_id,
                 allow_archived=allow_archived,
             )
 
@@ -267,10 +290,9 @@ class GetSummariesUseCase(
             workspace.is_feature_available(WorkspaceFeature.JOURNALS)
             and args.include_journals_last_year
         ):
-            journals_last_year = await uow.get(
-                FastInfoRepository
-            ).find_all_journal_summaries(
-                parent_ref_id=journal_collection.workspace.ref_id,
+            journals_last_year = await fast_info.find_all_journal_summaries(
+                parent_ref_id=journal_collection.ref_id,
+                user_ref_id=user_ref_id,
                 allow_archived=allow_archived,
                 filter_start_date=self._time_provider.get_current_date().subtract_days(
                     400
@@ -283,8 +305,9 @@ class GetSummariesUseCase(
             workspace.is_feature_available(WorkspaceFeature.HABITS)
             and args.include_habits
         ):
-            habits = await uow.get(FastInfoRepository).find_all_habit_summaries(
-                parent_ref_id=habit_collection.workspace.ref_id,
+            habits = await fast_info.find_all_habit_summaries(
+                parent_ref_id=habit_collection.ref_id,
+                user_ref_id=user_ref_id,
                 allow_archived=allow_archived,
             )
         chores = None
@@ -292,8 +315,9 @@ class GetSummariesUseCase(
             workspace.is_feature_available(WorkspaceFeature.CHORES)
             and args.include_chores
         ):
-            chores = await uow.get(FastInfoRepository).find_all_chore_summaries(
-                parent_ref_id=chore_collection.workspace.ref_id,
+            chores = await fast_info.find_all_chore_summaries(
+                parent_ref_id=chore_collection.ref_id,
+                user_ref_id=user_ref_id,
                 allow_archived=allow_archived,
             )
         big_plans = None
@@ -301,8 +325,9 @@ class GetSummariesUseCase(
             workspace.is_feature_available(WorkspaceFeature.BIG_PLANS)
             and args.include_big_plans
         ):
-            big_plans = await uow.get(FastInfoRepository).find_all_big_plan_summaries(
-                parent_ref_id=big_plan_collection.workspace.ref_id,
+            big_plans = await fast_info.find_all_big_plan_summaries(
+                parent_ref_id=big_plan_collection.ref_id,
+                user_ref_id=user_ref_id,
                 allow_archived=allow_archived,
             )
         smart_lists = None
@@ -310,10 +335,9 @@ class GetSummariesUseCase(
             workspace.is_feature_available(WorkspaceFeature.SMART_LISTS)
             and args.include_smart_lists
         ):
-            smart_lists = await uow.get(
-                FastInfoRepository
-            ).find_all_smart_list_summaries(
-                parent_ref_id=smart_list_collection.workspace.ref_id,
+            smart_lists = await fast_info.find_all_smart_list_summaries(
+                parent_ref_id=smart_list_collection.ref_id,
+                user_ref_id=user_ref_id,
                 allow_archived=allow_archived,
             )
         metrics = None
@@ -321,8 +345,9 @@ class GetSummariesUseCase(
             workspace.is_feature_available(WorkspaceFeature.METRICS)
             and args.include_metrics
         ):
-            metrics = await uow.get(FastInfoRepository).find_all_metric_summaries(
-                parent_ref_id=metric_collection.workspace.ref_id,
+            metrics = await fast_info.find_all_metric_summaries(
+                parent_ref_id=metric_collection.ref_id,
+                user_ref_id=user_ref_id,
                 allow_archived=allow_archived,
             )
         persons = None
@@ -330,10 +355,20 @@ class GetSummariesUseCase(
             workspace.is_feature_available(WorkspaceFeature.PRM)
             and args.include_persons
         ):
-            persons = await uow.get(FastInfoRepository).find_all_person_summaries(
-                parent_ref_id=prm.workspace.ref_id,
+            persons = await fast_info.find_all_person_summaries(
+                parent_ref_id=prm.ref_id,
+                user_ref_id=user_ref_id,
                 allow_archived=allow_archived,
             )
+
+        access_invites = await fast_info.find_all_access_invites_for_user(
+            user_ref_id=user_ref_id,
+            filter_entity_types=_COLLABORATION_ENTITY_TYPES,
+        )
+        access_requests = await fast_info.find_all_incoming_access_requests(
+            user_ref_id=user_ref_id,
+            filter_entity_types=_COLLABORATION_ENTITY_TYPES,
+        )
 
         return GetSummariesResult(
             user=user if args.include_user else None,
@@ -356,4 +391,6 @@ class GetSummariesUseCase(
             smart_lists=smart_lists,
             metrics=metrics,
             persons=persons,
+            access_invites=access_invites,
+            access_requests=access_requests,
         )

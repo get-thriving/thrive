@@ -2,17 +2,22 @@
 
 from typing import cast
 
+from jupiter.core.apps.working_mem.collection import WorkingMemCollection
+from jupiter.core.apps.working_mem.root import WorkingMem
 from jupiter.core.config import (
     JupiterLoggedInReadonlyContext,
     JupiterLoggedInReadonlyUseCase,
+    is_real_user_ref_id,
+    user_ref_id_from_mutation_context_str,
 )
+from jupiter.core.crown_entity_reader import AclCrownEntityReader
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.core.users.root import User
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.mutation_id import MutationId
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.concepts.registry import ConceptNotFoundError
-from jupiter.framework.entity import CrownEntity
+from jupiter.framework.entity import CrownEntity, LeafSupportEntity
 from jupiter.framework.mutation_inovcation.invocation_record import (
     MutationInvocationRecord,
 )
@@ -82,40 +87,69 @@ class GetEntityMutationHistoryUseCase(
         args: GetEntityMutationHistoryArgs,
     ) -> GetEntityMutationHistoryResult:
         """Execute the command's action."""
-        all_events = (
-            await self._invocation_recorder.find_all_entity_events_by_timestamp_desc(
-                args.entity_type.value,
-                args.entity_ref_id,
-            )
-        )
-
         linked_support_entities: list[tuple[str, EntityId]] = []
-        crown_cls: type[CrownEntity] | None = None
         try:
             entity_cls = self._concept_registry.get_entity_by_name(
                 args.entity_type.value,
             )
         except ConceptNotFoundError:
-            pass
-        else:
-            if issubclass(entity_cls, CrownEntity):
-                crown_cls = cast(type[CrownEntity], entity_cls)
+            return GetEntityMutationHistoryResult(entries=[], users=[])
 
-        if crown_cls is not None:
-            async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+        # Only the history of what the user can see: a crown entity through its
+        # access, the working memory of their workspace, and nothing else.
+        async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
+            if issubclass(entity_cls, CrownEntity):
+                crown_entity_reader = AclCrownEntityReader(uow, context.user.ref_id)
                 try:
-                    root_entity = await uow.get_for(crown_cls).load_by_id(
-                        args.entity_ref_id, allow_archived=True
-                    )
-                    linked_support_entities = await generic_support_entity_explorer(
-                        uow, root_entity
-                    )
+                    if issubclass(entity_cls, LeafSupportEntity):
+                        # A support entity has no access of its own: it is
+                        # read through the entity it supports.
+                        root_entity = await uow.get_for(
+                            cast(type[CrownEntity], entity_cls)
+                        ).load_by_id(args.entity_ref_id, allow_archived=True)
+                        await crown_entity_reader.load_entity(
+                            cast(
+                                type[CrownEntity],
+                                self._concept_registry.get_entity_by_name(
+                                    entity_cls.parent_type_name()
+                                ),
+                            ),
+                            root_entity.parent_ref_id,
+                            allow_archived=True,
+                        )
+                    else:
+                        root_entity = await crown_entity_reader.load_entity(
+                            cast(type[CrownEntity], entity_cls),
+                            args.entity_ref_id,
+                            allow_archived=True,
+                        )
                 except EntityNotFoundError:
-                    pass
+                    return GetEntityMutationHistoryResult(entries=[], users=[])
+                linked_support_entities = await generic_support_entity_explorer(
+                    uow, root_entity
+                )
+            else:
+                # Every other kind that is named is the working memory.
+                assert entity_cls is WorkingMem
+                working_mem_collection = await uow.get_for(
+                    WorkingMemCollection
+                ).load_by_parent(context.workspace.ref_id)
+                working_mem = await uow.get_for(WorkingMem).load_by_parent(
+                    working_mem_collection.ref_id
+                )
+                if working_mem.ref_id != args.entity_ref_id:
+                    return GetEntityMutationHistoryResult(entries=[], users=[])
+
+        all_events = (
+            await self._invocation_reader.find_all_entity_events_by_timestamp_desc(
+                args.entity_type.value,
+                args.entity_ref_id,
+            )
+        )
 
         for linked_type_name, linked_ref_id in linked_support_entities:
             all_events.extend(
-                await self._invocation_recorder.find_all_entity_events_by_timestamp_desc(
+                await self._invocation_reader.find_all_entity_events_by_timestamp_desc(
                     linked_type_name,
                     linked_ref_id,
                 )
@@ -124,18 +158,23 @@ class GetEntityMutationHistoryUseCase(
         all_events.sort(key=lambda e: e.timestamp, reverse=True)
 
         all_mutations: list[MutationInvocationRecord] = (
-            await self._invocation_recorder.find_all_invocation_records(
+            await self._invocation_reader.find_all_invocation_records(
                 list({m.mutation_id for m in all_events})
             )
         )
         all_mutations_by_ref_id = {m.mutation_id: m for m in all_mutations}
 
+        user_ref_ids = {
+            user_ref_id_from_mutation_context_str(e.context_str) for e in all_events
+        }
+
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
             all_users = await uow.get_for(User).find_all(
                 allow_archived=True,
                 filter_ref_ids=[
-                    JupiterLoggedInReadonlyContext.unwrap_str(e.context_str)[0]
-                    for e in all_events
+                    user_ref_id
+                    for user_ref_id in user_ref_ids
+                    if is_real_user_ref_id(user_ref_id)
                 ],
             )
 
@@ -144,14 +183,16 @@ class GetEntityMutationHistoryUseCase(
                 HistoryEntry(
                     mutation_id=e.mutation_id,
                     entity_name=e.entity_type,
-                    mutation_name=all_mutations_by_ref_id[e.mutation_id].name,
+                    mutation_name=(
+                        all_mutations_by_ref_id[e.mutation_id].name
+                        if e.mutation_id in all_mutations_by_ref_id
+                        else "Unknown"
+                    ),
                     event_kind=e.kind.value,
                     event_name=e.name,
                     timestamp=e.timestamp,
                     source=e.source,
-                    user_ref_id=JupiterLoggedInReadonlyContext.unwrap_str(
-                        e.context_str
-                    )[0],
+                    user_ref_id=user_ref_id_from_mutation_context_str(e.context_str),
                     entity_version=e.entity_version,
                     data=e.data,
                 )

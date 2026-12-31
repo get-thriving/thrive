@@ -7,12 +7,12 @@ from jupiter.cli.command.rendering import (
     entity_name_to_rich_text,
 )
 from jupiter.cli.config import JupiterLoggedInReadonlyCommand
-from jupiter.core.config import JupiterLoggedInReadonlyContext
-from jupiter.core.life_plan.sub.aspects.use_case.find import (
+from jupiter.core.apps.life_plan.sub.aspects.use_case.find import (
     AspectFindResult,
     AspectFindResultEntry,
     AspectFindUseCase,
 )
+from jupiter.core.config import JupiterLoggedInReadonlyContext
 from jupiter.framework.base.entity_id import EntityId
 from rich.console import Console
 from rich.text import Text
@@ -36,10 +36,9 @@ class AspectShow(JupiterLoggedInReadonlyCommand[AspectFindUseCase, AspectFindRes
 
         root_rich_tree = Tree("💡 Aspects", guide_style="bold bright_blue")
 
-        root = aspect_tree[None]
-        if len(root) != 1:
-            raise Exception("Root aspect not found.")
-        self._render_aspect_tree(root[0], aspect_tree, root_rich_tree)
+        # A workspace has exactly one root aspect, which find always returns.
+        (root,) = aspect_tree[None]
+        self._render_aspect_tree(root, aspect_tree, root_rich_tree)
 
         console.print(root_rich_tree)
 

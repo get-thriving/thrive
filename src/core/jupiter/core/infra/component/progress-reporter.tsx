@@ -18,7 +18,7 @@ import useWebSocket, { ReadyState } from "react-use-websocket";
 import { z } from "zod";
 
 import { ClientOnly } from "#/core/infra/component/client-only";
-import { ServicePropertiesContext } from "#/core/config-client";
+import { ServiceLinksContext } from "#/core/infra/service-links-context";
 import { useBigScreen } from "#/core/infra/component/use-big-screen";
 
 enum LogMessageType {
@@ -71,7 +71,7 @@ export default function ProgressReporter(props: ProgressReporterProps) {
   return (
     <ClientOnly
       fallback={
-        <IconButton size="large" color="inherit">
+        <IconButton size="large" color="inherit" aria-label="Progress reporter">
           <Badge badgeContent={0} color="error">
             <CallToActionIcon />
           </Badge>
@@ -84,20 +84,27 @@ export default function ProgressReporter(props: ProgressReporterProps) {
 }
 
 function ProgressReporterClientOnly(props: ProgressReporterProps) {
-  const serviceProperties = useContext(ServicePropertiesContext);
+  const serviceLinks = useContext(ServiceLinksContext);
   const isBigScreen = useBigScreen();
   const [showContainer, setShowContainer] = useState<boolean>(false);
   const [progressLog, setProgressLog] = useState<LogMessage[]>([]);
   const [unseenMessages, setUnseenMessages] = useState<number>(0);
 
   const webApiProgressReporterUrl = new URL(
-    serviceProperties.webApiProgressReporterUrl,
+    serviceLinks.webApiProgressReporterUrl,
   );
   webApiProgressReporterUrl.searchParams.append("token", props.token);
 
   const { lastJsonMessage, readyState } = useWebSocket(
     webApiProgressReporterUrl.toString(),
   );
+
+  // Read when a message comes, which is the only time it is handled: opening
+  // the log does not handle the last message again.
+  const showContainerRef = useRef(showContainer);
+  useEffect(() => {
+    showContainerRef.current = showContainer;
+  }, [showContainer]);
 
   useEffect(() => {
     if (lastJsonMessage === null) {
@@ -121,7 +128,7 @@ function ProgressReporterClientOnly(props: ProgressReporterProps) {
         }
 
         case "entity-line": {
-          if (!showContainer) {
+          if (!showContainerRef.current) {
             setUnseenMessages((unseenMessages) => unseenMessages + 1);
           }
           setProgressLog((progressLog) => [
@@ -136,7 +143,7 @@ function ProgressReporterClientOnly(props: ProgressReporterProps) {
         }
       }
     })();
-  }, [lastJsonMessage, showContainer]);
+  }, [lastJsonMessage]);
 
   function renderLogMessage(logMessage: LogMessage, idx: number) {
     switch (logMessage.type) {
@@ -187,7 +194,12 @@ function ProgressReporterClientOnly(props: ProgressReporterProps) {
 
   return (
     <>
-      <IconButton size="large" color="inherit" onClick={handleShowContainer}>
+      <IconButton
+        size="large"
+        color="inherit"
+        aria-label="Progress reporter"
+        onClick={handleShowContainer}
+      >
         <Badge badgeContent={unseenMessages} color="error">
           <CallToActionIcon />
         </Badge>
@@ -201,10 +213,18 @@ function ProgressReporterClientOnly(props: ProgressReporterProps) {
                 <ButtonGroup
                   orientation={isBigScreen ? "horizontal" : "vertical"}
                 >
-                  <IconButton size="small" onClick={handleClear}>
+                  <IconButton
+                    size="small"
+                    aria-label="Clear"
+                    onClick={handleClear}
+                  >
                     <DeleteIcon />
                   </IconButton>
-                  <IconButton size="small" onClick={handleClose}>
+                  <IconButton
+                    size="small"
+                    aria-label="Close"
+                    onClick={handleClose}
+                  >
                     <CloseIcon />
                   </IconButton>
                 </ButtonGroup>

@@ -31,7 +31,7 @@ Big plans have a _status_, which can be one of:
 In the big plan page, you can see big plans in a sort of timeline board,
 organised by aspect.
 
-![Big plans image](../assets/index-big-plans-timeline.png)
+![Big plans on a timeline by aspect, with their state, importance, difficulty and range](../assets/index-big-plans-timeline.png "Big plans on a timeline by aspect, with their state, importance, difficulty and range")
 
 The state evolution diagram is:
 
@@ -55,6 +55,8 @@ Between them, the actionable and due dates allow you to schedule the big plans
 in time ina more organized manner. There is a special view which allows for
 this.
 
+![A big plan open for editing: dates, Eisenhower status, difficulty, scheduling and the note with the plan](../assets/big-plans-update.png "A big plan open for editing: dates, Eisenhower status, difficulty, scheduling and the note with the plan")
+
 ## Milestones
 
 Big plans have milestones attached to them. These have a name and a date when
@@ -63,6 +65,29 @@ theyare recorded (either need to happen, or finish, etc.).
 The milestone must occur before the start date and end date of the big plan
 ifthese exist. Once milestones are added, the start and end date can only be
 addedbefore the earliest milestone, or after the latest one, respectively.
+
+Each milestone has a full day [calendar event](./calendar.md) on its date, so
+it shows up alongside everything else you have planned. The event is created
+with the milestone, moves when you change the milestone's date, and goes away
+when the milestone is archived or removed.
+
+## Dependencies
+
+A big plan can declare the other big plans it depends on. This is just a
+record of which pieces of work need to happen before this one can move
+forward - like "Sell the old house" before "Buy a new house".
+
+Dependencies can be set when a big plan is created, and changed afterwards
+from its properties, via a multi select box listing the other big plans in
+the workspace.
+
+A big plan can't depend on itself, and the same big plan can't be listed
+twice. Dependencies also can't go in circles - if "Buy a new house" depends
+on "Sell the old house", then "Sell the old house" can't be made to depend
+on "Buy a new house", however long the chain between them is.
+
+Archiving or removing a big plan drops it from the dependencies of every
+big plan that pointed at it.
 
 ## Stats
 

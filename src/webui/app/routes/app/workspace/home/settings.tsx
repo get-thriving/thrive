@@ -1,6 +1,6 @@
 import {
-  ApiError,
   EntityId,
+  HomeConfig,
   HomeTab,
   HomeTabTarget,
   DocsHelpSubject,
@@ -8,20 +8,14 @@ import {
 import { z } from "zod";
 import {
   ActionFunctionArgs,
-  json,
   LoaderFunctionArgs,
   redirect,
-} from "@remix-run/node";
-import { parseForm } from "zodix";
-import { StatusCodes } from "http-status-codes";
-import {
   Form,
-  Outlet,
   ShouldRevalidateFunction,
   useActionData,
-} from "@remix-run/react";
+} from "react-router";
+import { parseForm } from "zodix";
 import { IconButton, Stack } from "@mui/material";
-import { AnimatePresence } from "framer-motion";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import {
@@ -29,12 +23,7 @@ import {
   shiftTabUpInListOfTabs,
   sortTabsByOrder,
 } from "@jupiter/core/home/sub/tab/root";
-import {
-  DisplayType,
-  useTrunkNeedsToShowBranch,
-  useTrunkNeedsToShowLeaf,
-} from "@jupiter/core/infra/component/use-nested-entities";
-import { validationErrorToUIErrorInfo } from "@jupiter/core/infra/action-result";
+import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { GlobalError } from "@jupiter/core/infra/component/errors";
 import { makeBranchErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { EntityNoNothingCard } from "@jupiter/core/infra/component/entity-no-nothing-card";
@@ -44,14 +33,18 @@ import {
   EntityLink,
 } from "@jupiter/core/infra/component/entity-card";
 import { NestingAwareBlock } from "@jupiter/core/infra/component/layout/nesting-aware-block";
-import { TrunkPanel } from "@jupiter/core/infra/component/layout/trunk-panel";
+import { NestedOutlet } from "@jupiter/core/infra/component/layout/nested-outlet";
+import { useOpenDefaultBranch } from "@jupiter/core/infra/component/layout/use-open-default-branch";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
+import { PanelNewAction } from "@jupiter/core/infra/component/layout/panel-new-action";
 import { EntityNameComponent } from "@jupiter/core/common/component/entity-name";
 import EntityIconComponent from "@jupiter/core/infra/component/entity-icon";
-
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { getLoggedInApiClient } from "~/api-clients.server";
-import { getIntent, makeIntent } from "~/logic/intent";
+import { handleActionApiError } from "@jupiter/core/infra/errors.server";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import { openDefaultBranch } from "@jupiter/core/infra/open-default-branch.server";
+import { getIntent, makeIntent } from "@jupiter/core/infra/intent";
 
 const ParamsSchema = z.object({});
 
@@ -61,6 +54,7 @@ const UpdateFormSchema = z.object({
 
 export const handle = {
   displayType: DisplayType.TRUNK,
+  label: "Home settings",
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -68,10 +62,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   const homeConfigResponse = await apiClient.home.homeConfigLoad({});
 
-  return json({
+  await openDefaultBranch(request, apiClient, TRUNK_PATH, () =>
+    firstTabPath(homeConfigResponse.home_config, homeConfigResponse.tabs),
+  );
+
+  return {
     homeConfig: homeConfigResponse.home_config,
     tabs: homeConfigResponse.tabs,
-  });
+  };
 }
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -87,7 +85,7 @@ export async function action({ request }: ActionFunctionArgs) {
     switch (intent) {
       case "reorder-big-screen-tab": {
         if (!args?.refId || !args?.newOrderOfTabs) {
-          throw new Error("Missing required arguments!");
+          throw new Response("Missing required arguments", { status: 400 });
         }
 
         await apiClient.home.reorderTabs({
@@ -99,7 +97,7 @@ export async function action({ request }: ActionFunctionArgs) {
       }
       case "reorder-small-screen-tab": {
         if (!args?.refId || !args?.newOrderOfTabs) {
-          throw new Error("Missing required arguments!");
+          throw new Response("Missing required arguments", { status: 400 });
         }
 
         await apiClient.home.reorderTabs({
@@ -111,29 +109,38 @@ export async function action({ request }: ActionFunctionArgs) {
       }
 
       default:
-        throw new Response("Bad Intent", { status: 500 });
+        throw new Response("Bad Intent", { status: 400 });
     }
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
-    ) {
-      return json(validationErrorToUIErrorInfo(error.body));
-    }
-
-    throw error;
+    return handleActionApiError(error);
   }
 }
 
 export const shouldRevalidate: ShouldRevalidateFunction =
   standardShouldRevalidate;
 
+const TRUNK_PATH = "/app/workspace/home/settings";
+
+/** Where the first tab of the list is, those for a big screen going first. */
+function firstTabPath(
+  homeConfig: HomeConfig,
+  tabs: Array<HomeTab>,
+): string | undefined {
+  const [first] = [
+    HomeTabTarget.BIG_SCREEN,
+    HomeTabTarget.SMALL_SCREEN,
+  ].flatMap((target) =>
+    sortTabsByOrder(
+      tabs.filter((tab) => tab.target === target),
+      homeConfig.order_of_tabs[target],
+    ),
+  );
+  return first === undefined ? undefined : `${TRUNK_PATH}/tabs/${first.ref_id}`;
+}
+
 export default function HomeSettings() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
   const actionData = useActionData<typeof action>();
-
-  const shouldShowABranch = useTrunkNeedsToShowBranch();
-  const shouldShowALeafToo = useTrunkNeedsToShowLeaf();
 
   const bigScreenTabs = sortTabsByOrder(
     loaderData.tabs.filter((tab) => tab.target === HomeTabTarget.BIG_SCREEN),
@@ -144,16 +151,21 @@ export default function HomeSettings() {
     loaderData.homeConfig.order_of_tabs[HomeTabTarget.SMALL_SCREEN],
   );
 
+  useOpenDefaultBranch(firstTabPath(loaderData.homeConfig, loaderData.tabs));
+
   return (
-    <TrunkPanel
+    <EntityPanel
+      kind="trunk"
       key={"home/settings"}
       returnLocation="/app/workspace"
-      createLocation="/app/workspace/home/settings/tabs/new"
+      actions={
+        <PanelNewAction
+          kind="trunk"
+          link="/app/workspace/home/settings/tabs/new"
+        />
+      }
     >
-      <NestingAwareBlock
-        branchForceHide={shouldShowABranch}
-        shouldHide={shouldShowABranch || shouldShowALeafToo}
-      >
+      <NestingAwareBlock>
         <GlobalError actionResult={actionData} />
         <Form method="post">
           <Stack spacing={2} useFlexGap>
@@ -191,15 +203,13 @@ export default function HomeSettings() {
         </Form>
       </NestingAwareBlock>
 
-      <AnimatePresence mode="wait" initial={false}>
-        <Outlet />
-      </AnimatePresence>
-    </TrunkPanel>
+      <NestedOutlet />
+    </EntityPanel>
   );
 }
 
 export const ErrorBoundary = makeBranchErrorBoundary(
-  "/app/workspace/home",
+  "/app/workspace",
   ParamsSchema,
   {
     notFound: () => `Could not find the home settings!`,
@@ -236,6 +246,7 @@ function TabList(props: TabListProps) {
                 size="medium"
                 type="submit"
                 name="intent"
+                aria-label={`Move ${tab.name} up`}
                 value={makeIntent(props.reorderIntent, {
                   refId: props.homeConfigRefId,
                   newOrderOfTabs: shiftTabUpInListOfTabs(
@@ -251,6 +262,7 @@ function TabList(props: TabListProps) {
                 size="medium"
                 type="submit"
                 name="intent"
+                aria-label={`Move ${tab.name} down`}
                 value={makeIntent(props.reorderIntent, {
                   refId: props.homeConfigRefId,
                   newOrderOfTabs: shiftTabDownInListOfTabs(

@@ -43,10 +43,7 @@ class ADate(AtomicValue[Date]):
     @staticmethod
     def from_date(date: Date | date) -> "ADate":
         """Construct an ADate from a date."""
-        try:
-            return ADate(Date(date.year, date.month, date.day))
-        except ValueError as err:
-            raise InputValidationError(f"Invalid date because: {err}") from None
+        return ADate(Date(date.year, date.month, date.day))
 
     @staticmethod
     def from_str(date_raw: str) -> "ADate":

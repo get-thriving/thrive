@@ -2,6 +2,7 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
+import type { Access } from './Access';
 import type { AppCore } from './AppCore';
 import type { AppDistribution } from './AppDistribution';
 import type { AppDistributionState } from './AppDistributionState';
@@ -10,11 +11,14 @@ import type { AppShell } from './AppShell';
 import type { AspectName } from './AspectName';
 import type { Env } from './Env';
 import type { Hosting } from './Hosting';
+import type { ImageUrl } from './ImageUrl';
 import type { ScheduleStreamName } from './ScheduleStreamName';
 import type { User } from './User';
+import type { UserAuthMethod } from './UserAuthMethod';
 import type { UserFeature } from './UserFeature';
 import type { UserFeatureFlagsControls } from './UserFeatureFlagsControls';
 import type { UserScoreOverview } from './UserScoreOverview';
+import type { UserStreakOverview } from './UserStreakOverview';
 import type { Workspace } from './Workspace';
 import type { WorkspaceFeature } from './WorkspaceFeature';
 import type { WorkspaceFeatureFlagsControls } from './WorkspaceFeatureFlagsControls';
@@ -25,16 +29,21 @@ import type { WorkspaceName } from './WorkspaceName';
 export type LoadTopLevelInfoResult = {
     env: Env;
     hosting: Hosting;
+    needs_first_user: boolean;
     user_feature_flag_controls: UserFeatureFlagsControls;
     default_user_feature_flags: Record<string, boolean>;
-    deafult_workspace_name: WorkspaceName;
+    default_workspace_name: WorkspaceName;
     default_first_schedule_stream_name: ScheduleStreamName;
     default_root_aspect_name: AspectName;
     workspace_feature_flag_controls: WorkspaceFeatureFlagsControls;
     default_workspace_feature_flags: Record<string, boolean>;
     workspace_feature_hack: WorkspaceFeature;
     user?: (User | null);
+    user_avatar_url?: (ImageUrl | null);
+    user_linked_auth_methods: Array<UserAuthMethod>;
+    access?: (Access | null);
     user_score_overview?: (UserScoreOverview | null);
+    user_streak_overview?: (UserStreakOverview | null);
     workspace?: (Workspace | null);
     user_feature_hack?: (UserFeature | null);
     app_core_hack?: (AppCore | null);

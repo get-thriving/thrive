@@ -1,5 +1,7 @@
 """The webapi client, as managed by the Jupiter MCP service."""
 
+# Wiring (ADR 0027): the generated WebAPI client, with the headers the MCP server sends.
+
 from jupiter.core.config import JupiterGlobalProperties
 from jupiter.framework.ports import DomainPorts
 from jupiter.mcp.headers import (

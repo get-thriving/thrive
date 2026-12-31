@@ -9,7 +9,7 @@ or"Meditate for 5 minutes".
 
 In the habits view, the task templates might look like this:
 
-![Habits Overview](../assets/habits-overview.png)
+![Habits by period, with the tasks due today and this week on the right](../assets/habits-overview.png "Habits by period, with the tasks due today and this week on the right")
 
 ## Properties
 
@@ -45,7 +45,7 @@ instantiation of a task of thatperiod.
 
 While in the inbox, the instantiated tasks might look like this:}
 
-![Inbox Task from Habit](../assets/habits-inbox-task.png)
+![An inbox task generated from a habit, opened next to the list of all inbox tasks](../assets/habits-inbox-task.png "An inbox task generated from a habit, opened next to the list of all inbox tasks")
 
 The instantiated task in the inbox is constructed from the habit template, butit
 also changes in the following way:
@@ -154,6 +154,24 @@ A habit can be suspended, via the `Suspended` property. Being marked as such
 meansthat the task won't be generated at all. For example, going to the gym
 might be suspended whileyou're recovering from an illness.
 
+The streak calendar can also mark a stretch of days as inactive, for example
+when the habit was recorded badly or you were travelling. The name of the
+stretch is what shows on those days. Those days turn dark
+grey and drop out of the weekly summary. The underlying task history stays put,
+so archiving the inactive stretch brings the original colours back. An archived
+stretch can then be removed. Reset streak covers everything up to yesterday and
+leaves today open. A stretch cannot end after today. Published habit pages show
+the same grey days.
+
+Above the calendar are the current streak of the habit and its best one. For
+habits with a longer period, all the days the finished tasks were for are
+counted.
+
+The calendar places a task on the day it was _for_, while the streaks from
+[gamification](gamification.md#streaks) go by the day you marked it as done. So if
+you mark yesterday's task as done today, it fills yesterday on the calendar and
+counts for today there.
+
 A habit can also have a difficulty, just like a regular task. This will be
 copiedto all the instantiated tasks that are created.
 
@@ -161,3 +179,24 @@ Similarly, a habit can have the Eisenhower properties. These will be copied
 toall the instantiated tasks that are created.
 
 Habit inbox tasks are created via [task generation](tasks-generation.md).
+
+A habit also carries [scheduling constraints](scheduling-constraints.md). A
+habit like "no sweets today" isn't something you sit down and do, so it can be
+marked as not schedulable, and it then takes up none of a time plan's hours.
+
+![A habit open for editing: period, Eisenhower status, difficulty, repeats, scheduling and its streak](../assets/habits-update.png "A habit open for editing: period, Eisenhower status, difficulty, repeats, scheduling and its streak")
+
+## Stacks
+
+A _habit stack_ is a group of habits you do together, at the same cadence. Each
+stack has a name and a period (daily, weekly, and so on). A habit belongs to at
+most one stack, and only if that habit's period matches the stack.
+
+Create stacks from the Stacks view (linked from Habits), then add existing
+habits to them. Changing a
+habit's period removes it from its stack. Archiving or removing a stack leaves
+the member habits in place and simply detaches them.
+
+Stacks can be associated with a life-plan aspect, chapter, and goal. They can
+also be [shared with other Thrive users](collaboration.md) and
+[published](publish.md) as a public page.

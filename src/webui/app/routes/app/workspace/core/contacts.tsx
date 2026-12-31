@@ -1,10 +1,9 @@
 import type { Contact } from "@jupiter/webapi-client";
 import { DocsHelpSubject } from "@jupiter/webapi-client";
-import type { LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
-import { Outlet } from "@remix-run/react";
-import { AnimatePresence } from "framer-motion";
+import type {
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
 import { EntityNameComponent } from "@jupiter/core/common/component/entity-name";
 import {
   EntityCard,
@@ -14,18 +13,18 @@ import { EntityNoNothingCard } from "@jupiter/core/infra/component/entity-no-not
 import { EntityStack } from "@jupiter/core/infra/component/entity-stack";
 import { makeTrunkErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { NestingAwareBlock } from "@jupiter/core/infra/component/layout/nesting-aware-block";
-import { TrunkPanel } from "@jupiter/core/infra/component/layout/trunk-panel";
-import {
-  DisplayType,
-  useTrunkNeedsToShowLeaf,
-} from "@jupiter/core/infra/component/use-nested-entities";
-
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { NestedOutlet } from "@jupiter/core/infra/component/layout/nested-outlet";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
+import { PanelNewAction } from "@jupiter/core/infra/component/layout/panel-new-action";
+import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import { strataTrunkLabel } from "@jupiter/core/infra/strata/strata-trunk-label";
 
 export const handle = {
   displayType: DisplayType.TRUNK,
+  label: strataTrunkLabel,
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -35,9 +34,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
     allow_archived: false,
   });
 
-  return json({
+  return {
     contacts: result.contacts as Array<Contact>,
-  });
+  };
 }
 
 export const shouldRevalidate: ShouldRevalidateFunction =
@@ -45,19 +44,21 @@ export const shouldRevalidate: ShouldRevalidateFunction =
 
 export default function Contacts() {
   const { contacts } = useLoaderDataSafeForAnimation<typeof loader>();
-  const shouldShowALeafToo = useTrunkNeedsToShowLeaf();
 
   const sortedContacts = [...contacts].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
 
   return (
-    <TrunkPanel
+    <EntityPanel
+      kind="trunk"
       key={"core/contacts"}
-      createLocation="/app/workspace/core/contacts/new"
       returnLocation="/app/workspace"
+      actions={
+        <PanelNewAction kind="trunk" link="/app/workspace/core/contacts/new" />
+      }
     >
-      <NestingAwareBlock shouldHide={shouldShowALeafToo}>
+      <NestingAwareBlock>
         {sortedContacts.length === 0 && (
           <EntityNoNothingCard
             title="No Contacts"
@@ -81,10 +82,8 @@ export default function Contacts() {
         </EntityStack>
       </NestingAwareBlock>
 
-      <AnimatePresence mode="wait" initial={false}>
-        <Outlet />
-      </AnimatePresence>
-    </TrunkPanel>
+      <NestedOutlet />
+    </EntityPanel>
   );
 }
 

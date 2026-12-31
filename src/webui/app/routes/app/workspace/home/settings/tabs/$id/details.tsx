@@ -1,40 +1,44 @@
-import { ApiError, NamedEntityTag } from "@jupiter/webapi-client";
-import { FormControl, InputLabel, TextField } from "@mui/material";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
-import { useActionData, useNavigation } from "@remix-run/react";
-import { StatusCodes } from "http-status-codes";
+import { NamedEntityTag } from "@jupiter/webapi-client";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
+import { redirect, useActionData, useNavigation } from "react-router";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
-import { useContext } from "react";
 import { makeBranchErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
-import { LeafPanel } from "@jupiter/core/infra/component/layout/leaf-panel";
+import { GlobalError } from "@jupiter/core/infra/component/errors";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
+import { InlineRowField } from "@jupiter/core/infra/component/inline-row";
 import {
-  SectionActions,
-  ActionSingle,
-} from "@jupiter/core/infra/component/section-actions";
+  InlineTextRow,
+  needsText,
+} from "@jupiter/core/infra/component/inline-text-row";
+import { useInlineRow } from "@jupiter/core/infra/component/use-inline-row";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
-import { validationErrorToUIErrorInfo } from "@jupiter/core/infra/action-result";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
-import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import { IconSelector } from "@jupiter/core/infra/component/icon-selector";
-
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import {
+  handleActionApiError,
+  handleLoaderApiError,
+} from "@jupiter/core/infra/errors.server";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
 const ParamsSchema = z.object({
   id: z.string(),
 });
 
+// Each row of the inline editor (ADR 0029). An icon cleared is "".
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("name"), name: z.string() }),
+  z.object({ row: z.literal("icon"), icon: z.string() }),
+]);
+
 const UpdateFormSchema = z.discriminatedUnion("intent", [
-  z.object({
-    intent: z.literal("update"),
-    name: z.string(),
-    icon: z.string(),
-  }),
   z.object({
     intent: z.literal("archive"),
   }),
@@ -45,42 +49,55 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
 
 export const handle = {
   displayType: DisplayType.LEAF,
+  label: "Details",
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
 
-  const result = await apiClient.home.homeTabLoad({
-    ref_id: id,
-    allow_archived: true,
-  });
+  try {
+    const result = await apiClient.home.homeTabLoad({
+      ref_id: id,
+      allow_archived: true,
+    });
 
-  return json(result);
+    return result;
+  } catch (error) {
+    handleLoaderApiError(error);
+  }
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as the tab list shows it.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      await apiClient.home.homeTabUpdate({
+        ref_id: id,
+        name:
+          row.row === "name"
+            ? { should_change: true, value: row.name }
+            : { should_change: false },
+        icon:
+          row.row === "icon"
+            ? { should_change: true, value: row.icon === "" ? null : row.icon }
+            : { should_change: false },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
 
   try {
     switch (form.intent) {
-      case "update":
-        await apiClient.home.homeTabUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          icon: {
-            should_change: true,
-            value: form.icon,
-          },
-        });
-
-        return redirect(`/app/workspace/home/settings/tabs/${id}`);
-
       case "archive":
         await apiClient.home.homeTabArchive({
           ref_id: id,
@@ -94,19 +111,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
         });
 
         return redirect(`/app/workspace/home/settings`);
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
-    ) {
-      return json(validationErrorToUIErrorInfo(error.body));
-    }
-
-    throw error;
+    return handleActionApiError(error);
   }
 }
 
@@ -117,11 +124,19 @@ export default function HomeTabDetails() {
   const navigation = useNavigation();
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
   const actionData = useActionData<typeof action>();
-  const topLevelInfo = useContext(TopLevelInfoContext);
   const inputsEnabled = navigation.state === "idle";
+  const rowAction = `/app/workspace/home/settings/tabs/${loaderData.tab.ref_id}/details`;
+
+  const icon = useInlineRow({
+    action: rowAction,
+    row: "icon",
+    saved: loaderData.tab.icon ?? "",
+    toFields: (value: string) => ({ icon: value }),
+  });
 
   return (
-    <LeafPanel
+    <EntityPanel
+      kind="leaf"
       key={`home-tab-details-${loaderData.tab.ref_id}`}
       entityType={NamedEntityTag.HOME_TAB}
       entityRefId={loaderData.tab.ref_id}
@@ -132,51 +147,31 @@ export default function HomeTabDetails() {
       returnLocation={`/app/workspace/home/settings/tabs/${loaderData.tab.ref_id}`}
     >
       <GlobalError actionResult={actionData} />
-      <SectionCard
-        id="home-tab-details"
-        title="Tab Details"
-        actions={
-          <SectionActions
-            id="home-tab-details"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionSingle({
-                id: "home-tab-details-update",
-                text: "Update",
-                value: "update",
-                disabled: !inputsEnabled,
-                highlight: true,
-              }),
-            ]}
-          />
-        }
-      >
-        <FormControl fullWidth>
-          <TextField
-            name="name"
-            label="Name"
-            defaultValue={loaderData.tab.name}
-            disabled={!inputsEnabled}
-          />
-          <FieldError actionResult={actionData} fieldName="/name" />
-        </FormControl>
+      <SectionCard id="home-tab-details" title="Tab Details">
+        <InlineTextRow
+          action={rowAction}
+          row="name"
+          field="name"
+          label="Name"
+          saved={loaderData.tab.name}
+          inputsEnabled={inputsEnabled}
+          validate={needsText("A tab needs a name")}
+        />
 
-        <FormControl fullWidth>
-          <InputLabel id="icon">Icon</InputLabel>
+        <InlineRowField id="icon" label="Icon" row={icon}>
           <IconSelector
             readOnly={!inputsEnabled}
             defaultIcon={loaderData.tab.icon}
+            onChange={(value) => icon.commit(value)}
           />
-          <FieldError actionResult={actionData} fieldName="/icon" />
-        </FormControl>
+        </InlineRowField>
       </SectionCard>
-    </LeafPanel>
+    </EntityPanel>
   );
 }
 
 export const ErrorBoundary = makeBranchErrorBoundary(
-  "/app/workspace/home/settings/tabs",
+  "/app/workspace/home/settings",
   ParamsSchema,
   {
     notFound: (params) => `Could not find tab #${params.id}!`,

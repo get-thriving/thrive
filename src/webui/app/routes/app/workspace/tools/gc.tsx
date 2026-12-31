@@ -1,4 +1,4 @@
-import { ApiError, SyncTarget } from "@jupiter/webapi-client";
+import { SyncTarget } from "@jupiter/webapi-client";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
   Accordion,
@@ -9,11 +9,12 @@ import {
   InputLabel,
   styled,
 } from "@mui/material";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
-import { useActionData, useNavigation } from "@remix-run/react";
-import { StatusCodes } from "http-status-codes";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
+import { useActionData, useNavigation } from "react-router";
 import { useContext } from "react";
 import { z } from "zod";
 import { parseForm } from "zodix";
@@ -27,10 +28,7 @@ import { StandardDivider } from "@jupiter/core/infra/component/standard-divider"
 import { SyncTargetSelect } from "@jupiter/core/common/component/sync-target-select";
 import { SyncTargetTag } from "@jupiter/core/common/component/sync-target-tag";
 import { TimeDiffTag } from "@jupiter/core/common/component/time-diff-tag";
-import {
-  noErrorNoData,
-  validationErrorToUIErrorInfo,
-} from "@jupiter/core/infra/action-result";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
 import {
@@ -42,10 +40,10 @@ import {
   fixSelectOutputToEnum,
   selectZod,
 } from "@jupiter/core/common/select-form";
-
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { handleActionApiError } from "@jupiter/core/infra/errors.server";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 
 const GCFormSchema = z.object({
   gcTargets: selectZod(z.nativeEnum(SyncTarget)),
@@ -53,12 +51,13 @@ const GCFormSchema = z.object({
 
 export const handle = {
   displayType: DisplayType.TOOL,
+  label: "Garbage collection",
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const response = await apiClient.gc.gCLoadRuns({});
-  return json(response.entries);
+  return response.entries;
 }
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -70,16 +69,9 @@ export async function action({ request }: ActionFunctionArgs) {
       gc_targets: fixSelectOutputToEnum<SyncTarget>(form.gcTargets),
     });
 
-    return json(noErrorNoData());
+    return noErrorNoData();
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
-    ) {
-      return json(validationErrorToUIErrorInfo(error.body));
-    }
-
-    throw error;
+    return handleActionApiError(error);
   }
 }
 

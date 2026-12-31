@@ -1,12 +1,12 @@
 """Configuration for the WebAPI app."""
 
 import abc
+import logging
 import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Generic, TypeVar, Union, cast
 
-import dotenv
 from fastapi import HTTPException, Request, Response
 from jupiter.core.app import (
     AppCore,
@@ -16,15 +16,25 @@ from jupiter.core.app import (
     AppVersion,
 )
 from jupiter.core.app_version_decoder import AppVersionDatabaseDecoder
-from jupiter.core.application.use_case.login import LoginArgs, LoginUseCase
-from jupiter.core.auth.password_plain import PasswordPlainWebDecoder
+from jupiter.core.application.use_case.login_local import (
+    LoginLocalArgs,
+    LoginLocalUseCase,
+)
+from jupiter.core.auth.sub.local.password_plain import PasswordPlainWebDecoder
 from jupiter.core.backend_blend import (
-    JupiterWebApiCrmBackend,
+    JupiterCommerceBackend,
+    JupiterCrmBackend,
+    JupiterLocationResolver,
+    JupiterTelemetry,
+    JupiterWebApiEmailSender,
     JupiterWebApiSearchBackend,
     JupiterWebApiStorageEngine,
-    JupiterWebApiTelemetry,
 )
-from jupiter.core.common.email_address import EmailAddressDatabaseDecoder
+from jupiter.core.common.email_address import EmailAddress, EmailAddressDatabaseDecoder
+from jupiter.core.common.sub.images.sub.image.image_store_properties import (
+    ImageStoreProperties,
+)
+from jupiter.core.common.url import URL, URLDatabaseDecoder
 from jupiter.core.config import (
     JupiterComponentProperties,
     JupiterGlobalProperties,
@@ -39,6 +49,10 @@ from jupiter.core.config import (
     JupiterLoggedInReadonlyUseCase,
     JupiterLoggedInSession,
     JupiterPorts,
+    load_config_project_env,
+)
+from jupiter.core.notifications.notification_sender_properties import (
+    NotificationSenderProperties,
 )
 from jupiter.framework.appform.webapi.appform import WebApiAppForm
 from jupiter.framework.appform.webapi.commands import (
@@ -52,13 +66,18 @@ from jupiter.framework.auth.auth_token_ext import (
     AuthTokenExt,
     AuthTokenExtDatabaseDecoder,
 )
-from jupiter.framework.base.trace_id import TraceId, TraceIdDatabaseDecoder
+from jupiter.framework.base.trace_id import (
+    TRACE_ID_HEADER,
+    TraceId,
+    TraceIdDatabaseDecoder,
+)
 from jupiter.framework.realm.standard import (
     _StandardEnumValueDatabaseDecoder,
 )
 from jupiter.framework.service_properties import ServiceProperties
 from jupiter.framework.sqlalchemy_async_url import normalized_async_sqlalchemy_db_url
 from jupiter.framework.use_case_io import UseCaseResultBase
+from jupiter.framework.utils.find_up_the_dir_tree import find_up_the_dir_tree
 from starlette.status import HTTP_401_UNAUTHORIZED
 
 UNIVERSE_HEADER: Final[str] = "X-Jupiter-Universe"
@@ -67,7 +86,6 @@ INSTANCE_HEADER: Final[str] = "X-Jupiter-Instance"
 HOSTING_HEADER: Final[str] = "X-Jupiter-Hosting"
 VERSION_HEADER: Final[str] = "X-Jupiter-Version"
 FRONTDOOR_HEADER: Final[str] = "X-Jupiter-FrontDoor"
-TRACE_ID_HEADER: Final[str] = "X-Jupiter-Trace-Id"
 
 _AUTH_TOKEN_EXT_DECODER = AuthTokenExtDatabaseDecoder()
 _APP_VERSION_DECODER = AppVersionDatabaseDecoder()
@@ -85,6 +103,9 @@ _UseCaseResultT = TypeVar("_UseCaseResultT", bound=Union[None, UseCaseResultBase
 _ExceptionT = TypeVar("_ExceptionT", bound=Exception)
 
 
+LOGGER = logging.getLogger(__name__)
+
+
 @dataclass(frozen=True)
 class JupiterWebApiProperties(ServiceProperties):
     """Properties of the Jupiter Web API."""
@@ -93,20 +114,45 @@ class JupiterWebApiProperties(ServiceProperties):
     port: int
     docs_init_workspace_url: str
     storage_engine: JupiterWebApiStorageEngine
-    telemetry: JupiterWebApiTelemetry
+    telemetry: JupiterTelemetry
     search_backend: JupiterWebApiSearchBackend
-    crm_backend: JupiterWebApiCrmBackend
+    image_store: ImageStoreProperties
+    notification_sender: NotificationSenderProperties
+    crm_backend: JupiterCrmBackend
+    email_sender_backend: JupiterWebApiEmailSender
     sqlite_db_url: str
     postgres_db_url: str
     alembic_ini_path: Path
     alembic_migrations_path: Path
     auth_token_secret: str
     sentry_dsn: str
-    wix_api_key: str
-    wix_account_id: str
-    wix_site_id: str
+    sentry_traces_sample_rate: float
     algolia_app_id: str
     algolia_write_api_key: str
+    google_client_id: str
+    google_client_secret: str
+    google_refresh_token_encryption_key: str
+    apple_team_id: str
+    apple_key_id: str
+    apple_services_id: str
+    apple_native_client_id: str
+    apple_private_key: str
+    apple_refresh_token_encryption_key: str
+    resend_api_key: str
+    resend_from_email: EmailAddress
+    google_maps_api_key: str
+    # Stripe's secret key, and the signing secret of the webhook endpoint. Both
+    # are only used when `COMMERCE=stripe`.
+    stripe_api_key: str
+    stripe_webhook_secret: str
+    # The login page of Stripe's customer portal, where a self-hosted buyer, who
+    # has no account here, goes to manage their subscription. Left out of the
+    # license emails when it isn't set.
+    stripe_portal_login_url: URL | None
+    # Whether Stripe is the merchant of record of what is sold (Managed Payments).
+    # It is activated per Stripe account, so a sandbox that hasn't got it works
+    # with this off.
+    stripe_managed_payments: bool
 
     @property
     def sync_sqlite_db_url(self) -> str:
@@ -115,23 +161,17 @@ class JupiterWebApiProperties(ServiceProperties):
         return self.sqlite_db_url.replace("sqlite+aiosqlite", "sqlite+pysqlite")
 
 
-def build_web_api_properties() -> JupiterWebApiProperties:
-    """Build the web api properties from the environment."""
+def build_web_api_properties(
+    global_properties: JupiterGlobalProperties,
+) -> JupiterWebApiProperties:
+    """Build the web api properties from the environment.
 
-    def find_up_the_dir_tree(partial_path: Union[str, Path]) -> Path:
-        last_here = None
-        right_here = Path(os.path.relpath(__file__)).parent
-        while True:
-            if last_here == right_here:
-                raise Exception(f"Critical error - missing config file {partial_path}")
-            config_file = right_here / partial_path
-            if config_file.exists():
-                return config_file
-            last_here = right_here
-            right_here = right_here.parent
-
-    service_config_path = find_up_the_dir_tree("Config.project")
-    dotenv.load_dotenv(dotenv_path=service_config_path, verbose=True)
+    The global properties are what decide which of the settings are needed, so
+    a setting that is needed and missing stops the process here, and what comes
+    out is something the ports can be built from without checking it again.
+    """
+    service_config_path = find_up_the_dir_tree(Path(__file__).parent, "Config.project")
+    load_config_project_env(service_config_path)
 
     host = cast(str, os.getenv("HOST"))
     port = int(cast(str, os.getenv("PORT")))
@@ -154,22 +194,68 @@ def build_web_api_properties() -> JupiterWebApiProperties:
     alembic_migrations_path = Path(cast(str, os.getenv("ALEMBIC_MIGRATIONS_PATH")))
     auth_token_secret = cast(str, os.getenv("AUTH_TOKEN_SECRET"))
     sentry_dsn = cast(str, os.getenv("SENTRY_DSN"))
-    wix_api_key = cast(str, os.getenv("WIX_API_KEY"))
-    wix_account_id = cast(str, os.getenv("WIX_ACCOUNT_ID"))
-    wix_site_id = cast(str, os.getenv("WIX_SITE_ID"))
+    sentry_traces_sample_rate = float(cast(str, os.getenv("SENTRY_TRACES_SAMPLE_RATE")))
     algolia_app_id = cast(str, os.getenv("ALGOLIA_APP_ID"))
     algolia_write_api_key = cast(str, os.getenv("ALGOLIA_WRITE_API_KEY"))
     storage_engine = JupiterWebApiStorageEngine(
         cast(str, os.getenv("WEBAPI_STORAGE_ENGINE"))
     )
-    telemetry = JupiterWebApiTelemetry(cast(str, os.getenv("WEBAPI_TELEMETRY")))
+    telemetry = JupiterTelemetry(cast(str, os.getenv("TELEMETRY")))
     search_backend = JupiterWebApiSearchBackend(cast(str, os.getenv("WEBAPI_SEARCH")))
-    crm_backend = JupiterWebApiCrmBackend(cast(str, os.getenv("WEBAPI_CRM")))
+    crm_backend = JupiterCrmBackend(cast(str, os.getenv("CRM")))
+    email_sender_backend = JupiterWebApiEmailSender(
+        cast(str, os.getenv("WEBAPI_EMAIL_SENDER", "noop"))
+    )
+    google_client_id = cast(str, os.getenv("GOOGLE_CLIENT_ID"))
+    google_client_secret = cast(str, os.getenv("GOOGLE_CLIENT_SECRET"))
+    google_refresh_token_encryption_key = cast(
+        str, os.getenv("GOOGLE_REFRESH_TOKEN_ENCRYPTION_KEY")
+    )
+    apple_team_id = cast(str, os.getenv("APPLE_TEAM_ID"))
+    apple_key_id = cast(str, os.getenv("APPLE_KEY_ID"))
+    apple_services_id = cast(str, os.getenv("APPLE_SERVICES_ID"))
+    # Sign in with Apple in the app uses the bundle id as its client id.
+    apple_native_client_id = cast(str, os.getenv("BUNDLE_ID"))
+    apple_private_key = cast(str, os.getenv("APPLE_PRIVATE_KEY"))
+    apple_refresh_token_encryption_key = cast(
+        str, os.getenv("APPLE_REFRESH_TOKEN_ENCRYPTION_KEY")
+    )
+    resend_api_key = cast(str, os.getenv("RESEND_API_KEY", ""))
+    resend_from_email = EmailAddress(cast(str, os.getenv("RESEND_FROM_EMAIL", "")))
+    google_maps_api_key = cast(str, os.getenv("GOOGLE_MAPS_API_KEY", ""))
+    stripe_api_key = cast(str, os.getenv("STRIPE_API_KEY"))
+    stripe_webhook_secret = cast(str, os.getenv("STRIPE_WEBHOOK_SECRET"))
+    raw_portal_login_url = os.getenv("STRIPE_PORTAL_LOGIN_URL", "").strip()
+    stripe_portal_login_url = (
+        URLDatabaseDecoder().from_raw_str(raw_portal_login_url)
+        if raw_portal_login_url
+        else None
+    )
+    raw_managed_payments = os.getenv("STRIPE_MANAGED_PAYMENTS", "false")
+    if raw_managed_payments not in ("true", "false"):
+        raise Exception(
+            f"Invalid STRIPE_MANAGED_PAYMENTS '{raw_managed_payments}', "
+            "expected true or false"
+        )
+    stripe_managed_payments = raw_managed_payments == "true"
+
+    if global_properties.commerce_backend == JupiterCommerceBackend.STRIPE:
+        if not stripe_api_key:
+            raise Exception("STRIPE_API_KEY is required when COMMERCE=stripe")
+        if not stripe_webhook_secret:
+            raise Exception("STRIPE_WEBHOOK_SECRET is required when COMMERCE=stripe")
+    if global_properties.location_resolver == JupiterLocationResolver.GOOGLE_MAPS:
+        if not google_maps_api_key:
+            raise Exception(
+                "GOOGLE_MAPS_API_KEY is required when LOCATION_RESOLVER=google-maps"
+            )
 
     if not alembic_ini_path.is_absolute():
-        alembic_ini_path = find_up_the_dir_tree(alembic_ini_path)
+        alembic_ini_path = find_up_the_dir_tree(Path(__file__).parent, alembic_ini_path)
     if not alembic_migrations_path.is_absolute():
-        alembic_migrations_path = find_up_the_dir_tree(alembic_migrations_path)
+        alembic_migrations_path = find_up_the_dir_tree(
+            Path(__file__).parent, alembic_migrations_path
+        )
 
     return JupiterWebApiProperties(
         host=host,
@@ -178,18 +264,37 @@ def build_web_api_properties() -> JupiterWebApiProperties:
         storage_engine=storage_engine,
         telemetry=telemetry,
         search_backend=search_backend,
+        image_store=ImageStoreProperties.from_env(),
+        notification_sender=NotificationSenderProperties.from_env(
+            global_properties.notifications_backend, global_properties.env
+        ),
         crm_backend=crm_backend,
+        email_sender_backend=email_sender_backend,
         sentry_dsn=sentry_dsn,
+        sentry_traces_sample_rate=sentry_traces_sample_rate,
         sqlite_db_url=sqlite_db_url,
         postgres_db_url=postgres_db_url,
         alembic_ini_path=alembic_ini_path,
         alembic_migrations_path=alembic_migrations_path,
         auth_token_secret=auth_token_secret,
-        wix_api_key=wix_api_key,
-        wix_account_id=wix_account_id,
-        wix_site_id=wix_site_id,
         algolia_app_id=algolia_app_id,
         algolia_write_api_key=algolia_write_api_key,
+        google_client_id=google_client_id,
+        google_client_secret=google_client_secret,
+        google_refresh_token_encryption_key=google_refresh_token_encryption_key,
+        apple_team_id=apple_team_id,
+        apple_key_id=apple_key_id,
+        apple_services_id=apple_services_id,
+        apple_native_client_id=apple_native_client_id,
+        apple_private_key=apple_private_key,
+        apple_refresh_token_encryption_key=apple_refresh_token_encryption_key,
+        resend_api_key=resend_api_key,
+        resend_from_email=resend_from_email,
+        google_maps_api_key=google_maps_api_key,
+        stripe_api_key=stripe_api_key,
+        stripe_webhook_secret=stripe_webhook_secret,
+        stripe_portal_login_url=stripe_portal_login_url,
+        stripe_managed_payments=stripe_managed_payments,
     )
 
 
@@ -208,16 +313,7 @@ class JupiterGuestMutationCommand(
 
     def _build_session(self, request: Request) -> JupiterGuestSession:
         """Build the session."""
-        # extract auth token from the "Authorization" header,
-        auth_token_ext_str = _extract_auth_token_ext(request)
-        trace_id = _extract_trace_id(request)
-        app_component = _extract_component_from_frontdoor(request)
-
-        return JupiterGuestSession(
-            app_component,
-            trace_id,
-            auth_token_ext_str,
-        )
+        return _guest_session(request)
 
 
 class JupiterGuestReadonlyCommand(
@@ -235,16 +331,7 @@ class JupiterGuestReadonlyCommand(
 
     def _build_session(self, request: Request) -> JupiterGuestSession:
         """Build the session."""
-        # extract auth token from the "Authorization" header,
-        auth_token_ext_str = _extract_auth_token_ext(request)
-        trace_id = _extract_trace_id(request)
-        app_component = _extract_component_from_frontdoor(request)
-
-        return JupiterGuestSession(
-            app_component,
-            trace_id,
-            auth_token_ext_str,
-        )
+        return _guest_session(request)
 
 
 class JupiterLoggedInMutationCommand(
@@ -262,22 +349,7 @@ class JupiterLoggedInMutationCommand(
 
     def _build_session(self, request: Request) -> JupiterLoggedInSession:
         """Build the session."""
-        # extract auth token from the "Authorization" header,
-        auth_token_ext_str = _extract_auth_token_ext(request)
-        trace_id = _extract_trace_id(request)
-        if auth_token_ext_str is None:
-            raise HTTPException(
-                status_code=HTTP_401_UNAUTHORIZED,
-                detail="Not authenticated",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-        app_component = _extract_component_from_frontdoor(request)
-
-        return JupiterLoggedInSession(
-            app_component,
-            trace_id,
-            auth_token_ext_str,
-        )
+        return _logged_in_session(request)
 
 
 class JupiterLoggedInReadonlyCommand(
@@ -295,22 +367,7 @@ class JupiterLoggedInReadonlyCommand(
 
     def _build_session(self, request: Request) -> JupiterLoggedInSession:
         """Build the session."""
-        # extract auth token from the "Authorization" header,
-        auth_token_ext_str = _extract_auth_token_ext(request)
-        trace_id = _extract_trace_id(request)
-        if auth_token_ext_str is None:
-            raise HTTPException(
-                status_code=HTTP_401_UNAUTHORIZED,
-                detail="Not authenticated",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-        app_component = _extract_component_from_frontdoor(request)
-
-        return JupiterLoggedInSession(
-            app_component,
-            trace_id,
-            auth_token_ext_str,
-        )
+        return _logged_in_session(request)
 
 
 class JupiterExceptionHandler(
@@ -321,6 +378,16 @@ class JupiterExceptionHandler(
     Generic[_ExceptionT],
 ):
     """A Jupiter exception handler."""
+
+    def on_exception(self, exc: _ExceptionT) -> None:
+        """Log handled exceptions in non-production environments."""
+        if self._global_properties.env.is_development:
+            LOGGER.error(
+                "WebAPI exception %s: %s",
+                self._exception_type.__name__,
+                exc,
+                exc_info=exc,
+            )
 
 
 class JupiterWebApiAppForm(
@@ -388,9 +455,7 @@ class JupiterWebApiAppForm(
         response.headers[UNIVERSE_HEADER] = str(self._global_properties.universe)
         response.headers[ENV_HEADER] = self._global_properties.env.value
         response.headers[INSTANCE_HEADER] = str(self._global_properties.instance)
-        response.headers[HOSTING_HEADER] = (
-            self._global_properties.universe.hosting.value
-        )
+        response.headers[HOSTING_HEADER] = self._global_properties.hosting.value
         response.headers[VERSION_HEADER] = self.api_version
 
     async def simple_login(
@@ -400,13 +465,13 @@ class JupiterWebApiAppForm(
         email_address = EmailAddressDatabaseDecoder().decode(email_address_raw)
         password = PasswordPlainWebDecoder().decode(password_raw)
 
-        login_use_case = LoginUseCase(
+        login_use_case = LoginLocalUseCase(
             global_properties=self._global_properties,
             time_provider=self._request_time_provider,
             realm_codec_registry=self._realm_codec_registry,
             concept_registry=self._concept_registry,
             auth_token_stamper=self._auth_token_stamper,
-            invocation_recorder=self._invocation_recorder,
+            invocation_reader=self._invocation_recorder,
             ports=self._ports,
         )
 
@@ -422,13 +487,38 @@ class JupiterWebApiAppForm(
                 trace_id=TraceId.new(),
                 auth_token_ext=None,
             ),
-            LoginArgs(email_address=email_address, password=password),
+            LoginLocalArgs(email_address=email_address, password=password),
         )
 
         return {
             "access_token": result[1].auth_token_ext.auth_token_str,
-            "token_type": "bearer",
+            "token_type": "bearer",  # nosec B105
         }
+
+
+def _guest_session(request: Request) -> JupiterGuestSession:
+    """The session of a request anyone may make, with the caller's token if it has one."""
+    return JupiterGuestSession(
+        _extract_component_from_frontdoor(request),
+        _extract_trace_id(request),
+        _extract_auth_token_ext(request),
+    )
+
+
+def _logged_in_session(request: Request) -> JupiterLoggedInSession:
+    """The session of a request only a signed in caller may make."""
+    auth_token_ext = _extract_auth_token_ext(request)
+    if auth_token_ext is None:
+        raise HTTPException(
+            status_code=HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return JupiterLoggedInSession(
+        _extract_component_from_frontdoor(request),
+        _extract_trace_id(request),
+        auth_token_ext,
+    )
 
 
 def _extract_auth_token_ext(request: Request) -> AuthTokenExt | None:

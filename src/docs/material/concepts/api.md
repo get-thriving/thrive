@@ -5,6 +5,9 @@ typical REST API, it requires an API key to access, and it offers
 Python, Node, and (in the future) more clients for more ergonomic
 access from your favorite programming language.
 
+If you want an AI assistant such as Claude or ChatGPT to use Thrive, rather
+than your own code, see [MCP](mcp.md).
+
 All API access is scoped to a [workspace](workspaces.md). And while
 you can do many things, you cannot do all things - creating users,
 or workspaces, or any sort of operations on these are not supported.
@@ -33,6 +36,8 @@ All API endpoints start with `/v1/` to account for this.
 In order to access any API method, you need an API key. This can be
 generated from the accounts page in the application.
 
+![The Access page: connected apps, MCP keys and API keys, with the address of the API and a link to its documentation](../assets/access-keys.png "The Access page: connected apps, MCP keys and API keys, with the address of the API and a link to its documentation")
+
 You can have as many keys as you want, and you can retire/archive
 keys as well.
 
@@ -50,10 +55,17 @@ An example would be `ak_local_2.abcdef0123456789abcdef`.
 As a prerequsite, you should install the excellent [HTTPie](https://httpie.io/).
 Curl, wget, or other CLI tools can work just as well, though!
 
+Vacations live under `/v1/vacations/vacations`. The same app also exposes
+travel wishes at `/v1/vacations/travel-wishes`. You can turn a wish into a
+dated vacation with `POST /v1/vacations/vacations/from-travel-wish`.
+
+Habits live under `/v1/habits`. Habit stacks — groups of habits done together —
+are at `/v1/habits/stacks`.
+
 To retrieve all vacations you have defined, you can invoke the following:
 
 ```bash
-http get "https://api.get-thriving.com/v1/vacations" -A bearer -a "$YOUR_KEY_HERE"
+http get "https://api.get-thriving.com/v1/vacations/vacations" -A bearer -a "$YOUR_KEY_HERE"
 ```
 
 An example output would be:
@@ -96,7 +108,7 @@ x-jupiter-version: 1.3.2
 To supply some query parameters you can use:
 
 ```bash
-http get "http://api.get-thriving.com/v1/vacations" \
+http get "http://api.get-thriving.com/v1/vacations/vacations" \
     allow_archived==false include_notes==true \
     -A bearer -a "$YOUR_KEY_HERE"
 ```

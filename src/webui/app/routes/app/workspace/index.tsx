@@ -1,16 +1,16 @@
-import { json, LoaderFunctionArgs } from "@remix-run/node";
+import { LoaderFunctionArgs } from "react-router";
 import {
   Link,
-  Outlet,
   useFetcher,
   useNavigation,
   useSearchParams,
   type ShouldRevalidateFunction,
-} from "@remix-run/react";
+} from "react-router";
 import {
   BigScreenHomeTabWidgetPlacement,
   ChapterSummary,
-  HabitLoadResult,
+  HabitFindStreaksResult,
+  InboxTaskFindResultEntry,
   HomeTab,
   HomeTabTarget,
   HomeWidget,
@@ -23,19 +23,16 @@ import {
   SmallScreenHomeTabWidgetPlacement,
   Vision,
   WidgetType,
-  BigPlanLoadResult,
-  InboxTaskFindResult,
+  BigPlanFindResult,
   WorkspaceFeature,
-  CalendarLoadForDateAndPeriodResult,
   WidgetTypeConstraints,
   User,
   Workspace,
   DocsHelpSubject,
   AspectSummary,
 } from "@jupiter/webapi-client";
-import { Fragment, useContext, useEffect, useState } from "react";
+import { Fragment, useContext, useState } from "react";
 import { DateTime } from "luxon";
-import { AnimatePresence } from "framer-motion";
 import TuneIcon from "@mui/icons-material/Tune";
 import { z } from "zod";
 import { parseQuery } from "zodix";
@@ -44,6 +41,8 @@ import {
   widgetDimensionRows,
   widgetDimensionCols,
   isAllowedForWidgetConstraints,
+  keyBigPlansProgressBigPlanRefIds,
+  keyHabitsStreaksHabitRefIds,
 } from "@jupiter/core/home/sub/widget/root";
 import {
   inboxTaskFindEntryToParent,
@@ -54,14 +53,12 @@ import {
 import { isWorkspaceFeatureAvailable } from "@jupiter/core/workspaces/root";
 import { isUserFeatureAvailable } from "@jupiter/core/users/root";
 import { sortAndFilterTabsByTheirOrder } from "@jupiter/core/home/sub/tab/root";
-import {
-  useTrunkNeedsToShowLeaf,
-  DisplayType,
-} from "@jupiter/core/infra/component/use-nested-entities";
-import { TrunkPanel } from "@jupiter/core/infra/component/layout/trunk-panel";
+import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
+import { NestedOutlet } from "@jupiter/core/infra/component/layout/nested-outlet";
 import { makeRootErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { NestingAwareBlock } from "@jupiter/core/infra/component/layout/nesting-aware-block";
-import { MOTDWidget } from "@jupiter/core/motd/component/widget";
+import { MOTDWidget } from "@jupiter/core/apps/motd/component/widget";
 import {
   TopLevelInfo,
   TopLevelInfoContext,
@@ -70,10 +67,10 @@ import {
   NavSingle,
   SectionActions,
 } from "@jupiter/core/infra/component/section-actions";
-import { HabitInboxTasksWidget } from "@jupiter/core/habits/component/inbox-tasks-widget";
-import { TimePlanViewWidget } from "@jupiter/core/time_plans/component/widget";
-import { CalendarDailyWidget } from "@jupiter/core/calendar/component/calendar-daily-widget";
-import { HabitKeyHabitStreakWidget } from "@jupiter/core/habits/component/key-habit-streak-widget";
+import { HabitInboxTasksWidget } from "@jupiter/core/apps/habits/component/inbox-tasks-widget";
+import { TimePlanViewWidget } from "@jupiter/core/apps/time_plans/component/widget";
+import { CalendarDailyWidget } from "@jupiter/core/apps/calendar/component/calendar-daily-widget";
+import { HabitKeyHabitStreakWidget } from "@jupiter/core/apps/habits/component/key-habit-streak-widget";
 import { useBigScreen } from "@jupiter/core/infra/component/use-big-screen";
 import {
   WidgetFeatureNotAvailableBanner,
@@ -81,35 +78,41 @@ import {
   WidgetPropsNoGeometry,
 } from "@jupiter/core/home/component/common";
 import { EntityNoNothingCard } from "@jupiter/core/infra/component/entity-no-nothing-card";
-import { ScheduleDailyWidget } from "@jupiter/core/calendar/component/schedule-daily-widget";
-import { HabitRandomWidget } from "@jupiter/core/habits/component/random-widget";
-import { ChoreInboxTasksWidget } from "@jupiter/core/chores/component/inbox-tasks-widget";
-import { ChoreRandomWidget } from "@jupiter/core/chores/component/random-widget";
-import { UpcomingBirthdaysWidget } from "@jupiter/core/prm/sub/person/component/upcoming-birthdays-widget";
+import { ScheduleDailyWidget } from "@jupiter/core/apps/calendar/component/schedule-daily-widget";
+import { HabitRandomWidget } from "@jupiter/core/apps/habits/component/random-widget";
+import { ChoreInboxTasksWidget } from "@jupiter/core/apps/chores/component/inbox-tasks-widget";
+import { TodoInboxTasksWidget } from "@jupiter/core/apps/todo/components/inbox-tasks-widget";
+import { ChoreRandomWidget } from "@jupiter/core/apps/chores/component/random-widget";
+import { UpcomingBirthdaysWidget } from "@jupiter/core/apps/prm/sub/person/component/upcoming-birthdays-widget";
+import { GamificationStreakWidget } from "@jupiter/core/gamification/component/streak-widget";
 import { GamificationOverviewWidget } from "@jupiter/core/gamification/component/overview-widget";
 import { GamificationHistoryWeeklyWidget } from "@jupiter/core/gamification/component/history-weekly-widget";
 import { GamificationHistoryMonthlyWidget } from "@jupiter/core/gamification/component/history-monthly-widget";
-import { KeyBigPlansProgressWidget } from "@jupiter/core/big_plans/component/key-big-plans-progress-widget";
-import { LifeWeeksWidget } from "@jupiter/core/life_plan/component/life-weeks-widget";
-import { LifeVisionWidget } from "@jupiter/core/life_plan/component/life-vision-widget";
-import { LifeChaptersWidget } from "@jupiter/core/life_plan/component/life-chapters-widget";
-import { midDate } from "@jupiter/core/life_plan/partial-date";
-import { lifePlanBirthdayDate } from "@jupiter/core/life_plan/root";
+import { KeyBigPlansProgressWidget } from "@jupiter/core/apps/big_plans/component/key-big-plans-progress-widget";
+import { LifeWeeksWidget } from "@jupiter/core/apps/life_plan/component/life-weeks-widget";
+import { LifeVisionWidget } from "@jupiter/core/apps/life_plan/component/life-vision-widget";
+import { LifeChaptersWidget } from "@jupiter/core/apps/life_plan/component/life-chapters-widget";
+import { CollaborationWidget } from "@jupiter/core/common/sub/access/components/collaboration-widget";
+import { midDate } from "@jupiter/core/apps/life_plan/partial-date";
+import { lifePlanBirthdayDate } from "@jupiter/core/apps/life_plan/root";
 import { aDateToDate } from "@jupiter/core/common/adate";
 import {
   CHORE,
   HABIT,
   PERSON_CATCH_UP,
   PERSON_OCCASION,
+  TODO_TASK,
 } from "@jupiter/core/common/sub/inbox_tasks/parent-link-namespace";
-
-import { newURLParams } from "~/logic/navigation";
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { newURLParams } from "@jupiter/core/infra/navigation";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import type { StrataHandle } from "#/core/infra/strata/strata-handle";
 
 export const handle = {
   displayType: DisplayType.TRUNK,
+  strata: { size: "B", grow: true } satisfies StrataHandle,
+  label: "Home",
 };
 
 const QuerySchema = z.object({
@@ -121,174 +124,236 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   const apiClient = await getLoggedInApiClient(request);
 
-  const summaryResponse = await apiClient.application.getSummaries({
-    include_user: true,
-    include_workspace: true,
-    include_habits: true,
-    include_chores: true,
-    include_big_plans: true,
-    include_persons: true,
-    include_life_plan: true,
-    include_chapters: true,
-    include_milestones: true,
-    include_aspects: true,
-  });
-
-  const workspace = summaryResponse.workspace!;
-
   const homeConfigResponse = await apiClient.home.homeConfigLoad({});
+  const widgetTypes = new Set(
+    homeConfigResponse.widgets.map((widget) => widget.the_type),
+  );
 
-  const motdResponse = await apiClient.motd.mOtdGetForToday({});
+  const needsMotd = widgetTypes.has(WidgetType.MOTD);
+  const needsKeyHabitStreaks = widgetTypes.has(WidgetType.KEY_HABITS_STREAKS);
+  const needsHabitInbox =
+    widgetTypes.has(WidgetType.HABIT_INBOX_TASKS) ||
+    widgetTypes.has(WidgetType.RANDOM_HABIT);
+  const needsChoreInbox =
+    widgetTypes.has(WidgetType.CHORE_INBOX_TASKS) ||
+    widgetTypes.has(WidgetType.RANDOM_CHORE);
+  const needsTodoInbox = widgetTypes.has(WidgetType.TODO_INBOX_TASKS);
+  const needsKeyBigPlans = widgetTypes.has(WidgetType.KEY_BIG_PLANS_PROGRESS);
+  const needsPersonInbox = widgetTypes.has(WidgetType.UPCOMING_BIRTHDAYS);
+  const needsCalendar =
+    widgetTypes.has(WidgetType.CALENDAR_DAY) ||
+    widgetTypes.has(WidgetType.SCHEDULE_DAY);
+  const needsTimePlan = widgetTypes.has(WidgetType.TIME_PLAN_VIEW);
+  const needsGamification =
+    widgetTypes.has(WidgetType.GAMIFICATION_STREAK) ||
+    widgetTypes.has(WidgetType.GAMIFICATION_OVERVIEW) ||
+    widgetTypes.has(WidgetType.GAMIFICATION_HISTORY_WEEKLY) ||
+    widgetTypes.has(WidgetType.GAMIFICATION_HISTORY_MONTHLY);
+  const needsLifeWeeksOrChapters =
+    widgetTypes.has(WidgetType.LIFE_WEEKS) ||
+    widgetTypes.has(WidgetType.LIFE_CHAPTERS);
+  const needsLifeVision = widgetTypes.has(WidgetType.LIFE_VISION);
+  const needsCollaboration = widgetTypes.has(WidgetType.COLLABORATION);
 
-  let keyHabitResults: HabitLoadResult[] | undefined = undefined;
-  let habitInboxTasksResponse: InboxTaskFindResult | undefined = undefined;
+  // Each key habits or key big plans widget shows what it was set up with. Load
+  // all of it once, however many widgets there are, and each widget picks out
+  // its own.
+  const keyHabitRefIds = [
+    ...new Set(
+      homeConfigResponse.widgets
+        .filter((widget) => widget.the_type === WidgetType.KEY_HABITS_STREAKS)
+        .flatMap((widget) => keyHabitsStreaksHabitRefIds(widget.properties)),
+    ),
+  ];
+  const keyBigPlanRefIds = [
+    ...new Set(
+      homeConfigResponse.widgets
+        .filter(
+          (widget) => widget.the_type === WidgetType.KEY_BIG_PLANS_PROGRESS,
+        )
+        .flatMap((widget) =>
+          keyBigPlansProgressBigPlanRefIds(widget.properties),
+        ),
+    ),
+  ];
 
-  if (isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.HABITS)) {
-    const keyHabits = summaryResponse.habits?.filter((h) => h.is_key) || [];
+  async function loadTimePlanForPeriod(period: RecurringTaskPeriod) {
+    const timePlanForPeriodResponse =
+      await apiClient.timePlans.timePlanLoadForTimeDateAndPeriod({
+        right_now: rightNow,
+        period,
+        allow_archived: false,
+      });
+    if (!timePlanForPeriodResponse.time_plan) {
+      return null;
+    }
+    return apiClient.timePlans.timePlanLoad({
+      ref_id: timePlanForPeriodResponse.time_plan.ref_id,
+      allow_archived: false,
+      include_targets: true,
+      include_completed_nontarget: false,
+      include_other_time_plans: false,
+    });
+  }
 
-    const earliestDate = DateTime.now().minus({ days: 365 }).toISODate();
-    const latestDate = DateTime.now().toISODate();
+  const [
+    summariesAndKeys,
+    motdResponse,
+    habitInboxTasksResponse,
+    choreInboxTasksResponse,
+    todoInboxTasksResponse,
+    personInboxTasksResponse,
+    calendarForTodayResponse,
+    fullTimePlanForToday,
+    fullTimePlanForWeek,
+    userResponse,
+    activeVisionResponse,
+    collaborationsResponse,
+  ] = await Promise.all([
+    (async () => {
+      const summaryResponse = await apiClient.application.getSummaries({
+        include_workspace: true,
+        include_life_plan: needsLifeWeeksOrChapters || needsLifeVision,
+        include_chapters: needsLifeWeeksOrChapters,
+        include_milestones: needsLifeWeeksOrChapters,
+        include_aspects: needsLifeWeeksOrChapters,
+      });
+      const workspace = summaryResponse.workspace!;
 
-    keyHabitResults = [];
-    if (keyHabits.length > 0) {
-      keyHabitResults = await Promise.all(
-        keyHabits.map((habit) =>
-          apiClient.habits.habitLoad({
-            ref_id: habit.ref_id,
-            allow_archived: false,
+      const earliestDate = DateTime.now().minus({ days: 365 }).toISODate();
+
+      const [keyHabitResults, keyBigPlansResults] = await Promise.all([
+        (async (): Promise<HabitFindStreaksResult | undefined> => {
+          if (
+            !needsKeyHabitStreaks ||
+            !isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.HABITS)
+          ) {
+            return undefined;
+          }
+          if (keyHabitRefIds.length === 0) {
+            return {
+              streak_mark_earliest_date: earliestDate,
+              streak_mark_latest_date: rightNow,
+              entries: [],
+            };
+          }
+          return apiClient.habits.habitFindStreaks({
+            filter_ref_ids: keyHabitRefIds,
+            // The last day is left to the API, which knows the day it is for
+            // the user. This server knows only its own.
             include_streak_marks_earliest_date: earliestDate,
-            include_streak_marks_latest_date: latestDate,
-          }),
-        ),
-      );
-    }
-
-    habitInboxTasksResponse = await apiClient.inboxTasks.inboxTaskFind({
-      allow_archived: false,
-      filter_namespace: [HABIT],
-    });
-  }
-
-  let choreInboxTasksResponse: InboxTaskFindResult | undefined = undefined;
-
-  if (isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.CHORES)) {
-    choreInboxTasksResponse = await apiClient.inboxTasks.inboxTaskFind({
-      allow_archived: false,
-      filter_namespace: [CHORE],
-    });
-  }
-
-  let keyBigPlansResults: BigPlanLoadResult[] | undefined = undefined;
-
-  if (isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.BIG_PLANS)) {
-    const keyBigPlans =
-      summaryResponse.big_plans?.filter((bp) => bp.is_key) || [];
-    keyBigPlansResults = [];
-    if (keyBigPlans.length > 0) {
-      keyBigPlansResults = await Promise.all(
-        keyBigPlans.map((bp) =>
-          apiClient.bigPlans.bigPlanLoad({
-            ref_id: bp.ref_id,
+          });
+        })(),
+        (async (): Promise<BigPlanFindResult | undefined> => {
+          if (
+            !needsKeyBigPlans ||
+            !isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.BIG_PLANS)
+          ) {
+            return undefined;
+          }
+          if (keyBigPlanRefIds.length === 0) {
+            return { entries: [] };
+          }
+          // One find rather than a load per big plan: it leaves out the ones
+          // that were archived or are no longer shared, where a load would fail
+          // the whole page.
+          return apiClient.bigPlans.bigPlanFind({
             allow_archived: false,
-          }),
-        ),
-      );
-    }
-  }
+            include_milestones: true,
+            include_stats: true,
+            filter_ref_ids: keyBigPlanRefIds,
+          });
+        })(),
+      ]);
 
-  let personInboxTasksResponse: InboxTaskFindResult | undefined = undefined;
+      return { summaryResponse, keyHabitResults, keyBigPlansResults };
+    })(),
+    needsMotd ? apiClient.motd.mOtdGetForToday({}) : Promise.resolve(undefined),
+    needsHabitInbox
+      ? apiClient.inboxTasks.inboxTaskFind({
+          allow_archived: false,
+          filter_just_workable: true,
+          filter_namespace: [HABIT],
+        })
+      : Promise.resolve(undefined),
+    needsChoreInbox
+      ? apiClient.inboxTasks.inboxTaskFind({
+          allow_archived: false,
+          filter_namespace: [CHORE],
+        })
+      : Promise.resolve(undefined),
+    needsTodoInbox
+      ? apiClient.inboxTasks.inboxTaskFind({
+          allow_archived: false,
+          filter_namespace: [TODO_TASK],
+        })
+      : Promise.resolve(undefined),
+    needsPersonInbox
+      ? apiClient.inboxTasks.inboxTaskFind({
+          allow_archived: false,
+          filter_namespace: [PERSON_OCCASION, PERSON_CATCH_UP],
+        })
+      : Promise.resolve(undefined),
+    needsCalendar
+      ? apiClient.calendar.calendarLoadForDateAndPeriod({
+          right_now: rightNow,
+          period: RecurringTaskPeriod.DAILY,
+          stats_subperiod: null,
+        })
+      : Promise.resolve(undefined),
+    needsTimePlan
+      ? loadTimePlanForPeriod(RecurringTaskPeriod.DAILY)
+      : Promise.resolve(null),
+    needsTimePlan
+      ? loadTimePlanForPeriod(RecurringTaskPeriod.WEEKLY)
+      : Promise.resolve(null),
+    needsGamification
+      ? apiClient.users.userLoad({})
+      : Promise.resolve(undefined),
+    needsLifeVision
+      ? apiClient.lifePlan.visionLoadActive({})
+      : Promise.resolve(null),
+    needsCollaboration
+      ? apiClient.application.findCollaborations({
+          allow_archived: false,
+        })
+      : Promise.resolve(undefined),
+  ]);
 
-  if (isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.PRM)) {
-    personInboxTasksResponse = await apiClient.inboxTasks.inboxTaskFind({
-      allow_archived: false,
-      filter_namespace: [PERSON_OCCASION, PERSON_CATCH_UP],
-    });
-  }
+  const { summaryResponse, keyHabitResults, keyBigPlansResults } =
+    summariesAndKeys;
 
-  let calendarForTodayResponse: CalendarLoadForDateAndPeriodResult | undefined =
-    undefined;
-
-  if (isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.SCHEDULE)) {
-    calendarForTodayResponse =
-      await apiClient.calendar.calendarLoadForDateAndPeriod({
-        right_now: rightNow,
-        period: RecurringTaskPeriod.DAILY,
-        stats_subperiod: null,
-      });
-  }
-
-  let fullTimePlanForToday = null;
-
-  if (isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.TIME_PLANS)) {
-    const timePlanForTodayResponse =
-      await apiClient.timePlans.timePlanLoadForTimeDateAndPeriod({
-        right_now: rightNow,
-        period: RecurringTaskPeriod.DAILY,
-        allow_archived: false,
-      });
-
-    if (timePlanForTodayResponse.time_plan) {
-      fullTimePlanForToday = await apiClient.timePlans.timePlanLoad({
-        ref_id: timePlanForTodayResponse.time_plan.ref_id,
-        allow_archived: false,
-        include_targets: true,
-        include_completed_nontarget: false,
-        include_other_time_plans: false,
-      });
-    }
-  }
-
-  let fullTimePlanForWeek = null;
-
-  if (isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.TIME_PLANS)) {
-    const timePlanForWeekResponse =
-      await apiClient.timePlans.timePlanLoadForTimeDateAndPeriod({
-        right_now: rightNow,
-        period: RecurringTaskPeriod.WEEKLY,
-        allow_archived: false,
-      });
-
-    if (timePlanForWeekResponse.time_plan) {
-      fullTimePlanForWeek = await apiClient.timePlans.timePlanLoad({
-        ref_id: timePlanForWeekResponse.time_plan.ref_id,
-        allow_archived: false,
-        include_targets: true,
-        include_completed_nontarget: false,
-        include_other_time_plans: false,
-      });
-    }
-  }
-
-  const userResponse = await apiClient.users.userLoad({});
-
-  let activeVisionResponse = null;
-
-  if (isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.LIFE_PLAN)) {
-    activeVisionResponse = await apiClient.lifePlan.visionLoadActive({});
-  }
-
-  return json({
+  return {
     homeConfig: {
       config: homeConfigResponse.home_config,
       tabs: homeConfigResponse.tabs,
       widgets: homeConfigResponse.widgets,
       widgetConstraints: homeConfigResponse.widget_constraints,
     },
-    motd: motdResponse.motd,
+    motd: motdResponse?.motd,
     habitInboxTasks: habitInboxTasksResponse?.entries,
     choreInboxTasks: choreInboxTasksResponse?.entries,
+    todoInboxTasks: todoInboxTasksResponse?.entries,
     personInboxTasks: personInboxTasksResponse?.entries,
-    keyHabitResults: keyHabitResults?.map((h) => ({
+    keyHabitResults: keyHabitResults?.entries.map((h) => ({
       habit: h.habit,
-      streakMarkEarliestDate: h.streak_mark_earliest_date,
-      streakMarkLatestDate: h.streak_mark_latest_date,
+      streakMarkEarliestDate: keyHabitResults.streak_mark_earliest_date,
+      streakMarkLatestDate: keyHabitResults.streak_mark_latest_date,
       streakMarks: h.streak_marks,
+      streakInactivePeriods: h.streak_inactive_periods,
     })),
-    keyBigPlansResults: keyBigPlansResults?.map((bp) => ({
-      bigPlan: bp.big_plan,
-      stats: bp.stats,
-      milestones: bp.milestones,
-    })),
+    keyBigPlansResults: keyBigPlansResults?.entries.flatMap((bp) =>
+      // The stats were asked for, so every entry has them.
+      bp.stats
+        ? [
+            {
+              bigPlan: bp.big_plan,
+              stats: bp.stats,
+              milestones: bp.milestones ?? [],
+            },
+          ]
+        : [],
+    ),
     calendarEntriesForToday: calendarForTodayResponse?.entries,
     timePlanForToday: fullTimePlanForToday
       ? {
@@ -296,6 +361,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
           activities: fullTimePlanForToday.activities,
           targetInboxTasks: fullTimePlanForToday.target_inbox_tasks ?? [],
           targetBigPlans: fullTimePlanForToday.target_big_plans ?? [],
+          targetTodoTasks: fullTimePlanForToday.target_todo_tasks ?? [],
+          targetHabits: fullTimePlanForToday.target_habits ?? [],
+          targetHabitStacks: fullTimePlanForToday.target_habit_stacks ?? [],
+          targetChoreStacks: fullTimePlanForToday.target_chore_stacks ?? [],
+          targetChores: fullTimePlanForToday.target_chores ?? [],
           activityDoneness: fullTimePlanForToday.activity_doneness ?? {},
         }
       : undefined,
@@ -305,11 +375,18 @@ export async function loader({ request }: LoaderFunctionArgs) {
           activities: fullTimePlanForWeek.activities,
           targetInboxTasks: fullTimePlanForWeek.target_inbox_tasks ?? [],
           targetBigPlans: fullTimePlanForWeek.target_big_plans ?? [],
+          targetTodoTasks: fullTimePlanForWeek.target_todo_tasks ?? [],
+          targetHabits: fullTimePlanForWeek.target_habits ?? [],
+          targetHabitStacks: fullTimePlanForWeek.target_habit_stacks ?? [],
+          targetChoreStacks: fullTimePlanForWeek.target_chore_stacks ?? [],
+          targetChores: fullTimePlanForWeek.target_chores ?? [],
           activityDoneness: fullTimePlanForWeek.activity_doneness ?? {},
         }
       : undefined,
-    gamificationOverview: userResponse.user_score_overview,
-    gamificationHistory: userResponse.user_score_history,
+    gamificationOverview: userResponse?.user_score_overview,
+    gamificationHistory: userResponse?.user_score_history,
+    streakOverview: userResponse?.user_streak_overview,
+    streakHistory: userResponse?.user_streak_history,
     lifePlan: summaryResponse.life_plan as LifePlan | undefined,
     allChapters: summaryResponse.chapters as ChapterSummary[] | undefined,
     allMilestones: summaryResponse.milestones as MilestoneSummary[] | undefined,
@@ -321,7 +398,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
             note: activeVisionResponse.note as Note,
           }
         : undefined,
-  });
+    collaborationInvites: collaborationsResponse?.invites ?? [],
+    collaborationIncomingRequests:
+      collaborationsResponse?.incoming_requests ?? [],
+    collaborationOutgoingRequests:
+      collaborationsResponse?.outgoing_requests ?? [],
+  };
 }
 
 export const shouldRevalidate: ShouldRevalidateFunction = ({
@@ -351,72 +433,22 @@ export default function WorkspaceHome() {
   const topLevelInfo = useContext(TopLevelInfoContext);
   const navigation = useNavigation();
   const inputsEnabled = navigation.state === "loading" ? false : true;
-  const shouldShowALeaf = useTrunkNeedsToShowLeaf();
   const isBigScreen = useBigScreen();
 
-  const sortedHabitInboxTasks = loaderData.habitInboxTasks
-    ? sortInboxTasksNaturally(
-        loaderData.habitInboxTasks.map((e) => e.inbox_task),
-      )
-    : undefined;
-  const habitInboxTasksByRefId: { [key: string]: InboxTask } = {};
-  if (loaderData.habitInboxTasks) {
-    for (const entry of loaderData.habitInboxTasks) {
-      habitInboxTasksByRefId[entry.inbox_task.ref_id] = entry.inbox_task;
-    }
-  }
-  const habitEntriesByRefId: { [key: string]: InboxTaskParent } = {};
-  if (loaderData.habitInboxTasks) {
-    for (const entry of loaderData.habitInboxTasks) {
-      habitEntriesByRefId[entry.inbox_task.ref_id] =
-        inboxTaskFindEntryToParent(entry);
-    }
-  }
-
-  const sortedChoreInboxTasks = loaderData.choreInboxTasks
-    ? sortInboxTasksNaturally(
-        loaderData.choreInboxTasks.map((e) => e.inbox_task),
-      )
-    : undefined;
-  const choreInboxTasksByRefId: { [key: string]: InboxTask } = {};
-  if (loaderData.choreInboxTasks) {
-    for (const entry of loaderData.choreInboxTasks) {
-      choreInboxTasksByRefId[entry.inbox_task.ref_id] = entry.inbox_task;
-    }
-  }
-  const choreEntriesByRefId: { [key: string]: InboxTaskParent } = {};
-  if (loaderData.choreInboxTasks) {
-    for (const entry of loaderData.choreInboxTasks) {
-      choreEntriesByRefId[entry.inbox_task.ref_id] =
-        inboxTaskFindEntryToParent(entry);
-    }
-  }
-
-  const sortedPersonInboxTasks = loaderData.personInboxTasks
-    ? sortInboxTasksNaturally(
-        loaderData.personInboxTasks.map((e) => e.inbox_task),
-      )
-    : undefined;
-  const personInboxTasksByRefId: { [key: string]: InboxTask } = {};
-  if (loaderData.personInboxTasks) {
-    for (const entry of loaderData.personInboxTasks) {
-      personInboxTasksByRefId[entry.inbox_task.ref_id] = entry.inbox_task;
-    }
-  }
-
-  const personEntriesByRefId: { [key: string]: InboxTaskParent } = {};
-  if (loaderData.personInboxTasks) {
-    for (const entry of loaderData.personInboxTasks) {
-      personEntriesByRefId[entry.inbox_task.ref_id] =
-        inboxTaskFindEntryToParent(entry);
-    }
-  }
+  const habitTasks = tasksOf(loaderData.habitInboxTasks);
+  const choreTasks = tasksOf(loaderData.choreInboxTasks);
+  const todoTasks = tasksOf(loaderData.todoInboxTasks);
+  const personTasks = tasksOf(loaderData.personInboxTasks);
 
   const [optimisticUpdates, setOptimisticUpdates] = useState<{
     [key: string]: InboxTaskOptimisticState;
   }>({});
+  const [dismissedCollaborationIds, setDismissedCollaborationIds] = useState<
+    Set<string>
+  >(new Set());
 
   const kanbanBoardMoveFetcher = useFetcher();
+  const collaborationActionFetcher = useFetcher();
 
   const rightNow = DateTime.local({ zone: topLevelInfo.user.timezone });
   const today = rightNow.toISODate();
@@ -436,12 +468,12 @@ export default function WorkspaceHome() {
     loaderData.homeConfig.widgets.map((w) => [w.ref_id, w]),
   );
 
-  function handleCardMarkDone(it: InboxTask) {
+  function markCard(it: InboxTask, status: InboxTaskStatus) {
     setOptimisticUpdates((oldOptimisticUpdates) => {
       return {
         ...oldOptimisticUpdates,
         [it.ref_id]: {
-          status: InboxTaskStatus.DONE,
+          status,
           eisen: oldOptimisticUpdates[it.ref_id]?.eisen ?? it.eisen,
         },
       };
@@ -449,10 +481,7 @@ export default function WorkspaceHome() {
 
     setTimeout(() => {
       kanbanBoardMoveFetcher.submit(
-        {
-          id: it.ref_id,
-          status: InboxTaskStatus.DONE,
-        },
+        { id: it.ref_id, status },
         {
           method: "post",
           action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
@@ -461,29 +490,63 @@ export default function WorkspaceHome() {
     }, 0);
   }
 
-  function handleCardMarkNotDone(it: InboxTask) {
-    setOptimisticUpdates((oldOptimisticUpdates) => {
-      return {
-        ...oldOptimisticUpdates,
-        [it.ref_id]: {
-          status: InboxTaskStatus.NOT_DONE,
-          eisen: oldOptimisticUpdates[it.ref_id]?.eisen ?? it.eisen,
-        },
-      };
-    });
+  const cardMarks = {
+    optimisticUpdates,
+    onCardMarkDone: (it: InboxTask) => markCard(it, InboxTaskStatus.DONE),
+    onCardMarkNotDone: (it: InboxTask) =>
+      markCard(it, InboxTaskStatus.NOT_DONE),
+  };
 
-    setTimeout(() => {
-      kanbanBoardMoveFetcher.submit(
-        {
-          id: it.ref_id,
-          status: InboxTaskStatus.NOT_DONE,
-        },
-        {
-          method: "post",
-          action: "/app/workspace/core/inbox-tasks/update-status-and-eisen",
-        },
-      );
-    }, 0);
+  function dismissCollaborationId(refId: string) {
+    setDismissedCollaborationIds((old) => {
+      const next = new Set(old);
+      next.add(refId);
+      return next;
+    });
+  }
+
+  function handleAcknowledgeInvite(accessInviteRefId: string) {
+    dismissCollaborationId(accessInviteRefId);
+    collaborationActionFetcher.submit(
+      { accessInviteRefId },
+      {
+        method: "post",
+        action: "/app/workspace/core/access/acknowledge-invite",
+      },
+    );
+  }
+
+  function handleCancelInvite(accessInviteRefId: string) {
+    dismissCollaborationId(accessInviteRefId);
+    collaborationActionFetcher.submit(
+      { accessInviteRefId },
+      {
+        method: "post",
+        action: "/app/workspace/core/access/cancel-invite",
+      },
+    );
+  }
+
+  function handleAcceptRequest(accessRequestRefId: string) {
+    dismissCollaborationId(accessRequestRefId);
+    collaborationActionFetcher.submit(
+      { accessRequestRefId },
+      {
+        method: "post",
+        action: "/app/workspace/core/access/accept-access",
+      },
+    );
+  }
+
+  function handleRejectRequest(accessRequestRefId: string) {
+    dismissCollaborationId(accessRequestRefId);
+    collaborationActionFetcher.submit(
+      { accessRequestRefId },
+      {
+        method: "post",
+        action: "/app/workspace/core/access/reject-access",
+      },
+    );
   }
 
   const activeChapters: ChapterSummary[] | undefined = (() => {
@@ -515,32 +578,33 @@ export default function WorkspaceHome() {
     timezone: topLevelInfo.user.timezone,
     topLevelInfo,
     motd: loaderData.motd,
-    habitTasks: loaderData.keyHabitResults
+    habitTasks: habitTasks
       ? {
-          habits: loaderData.keyHabitResults.map((h) => h.habit),
-          habitInboxTasks: sortedHabitInboxTasks!,
-          habitEntriesByRefId: habitEntriesByRefId!,
-          optimisticUpdates,
-          onCardMarkDone: handleCardMarkDone,
-          onCardMarkNotDone: handleCardMarkNotDone,
+          habits: loaderData.keyHabitResults?.map((h) => h.habit) ?? [],
+          habitInboxTasks: habitTasks.sorted,
+          habitEntriesByRefId: habitTasks.entriesByRefId,
+          ...cardMarks,
         }
       : undefined,
-    choreTasks: loaderData.choreInboxTasks
+    choreTasks: choreTasks
       ? {
-          choreInboxTasks: sortedChoreInboxTasks!,
-          choreEntriesByRefId: choreEntriesByRefId!,
-          optimisticUpdates,
-          onCardMarkDone: handleCardMarkDone,
-          onCardMarkNotDone: handleCardMarkNotDone,
+          choreInboxTasks: choreTasks.sorted,
+          choreEntriesByRefId: choreTasks.entriesByRefId,
+          ...cardMarks,
         }
       : undefined,
-    personTasks: loaderData.personInboxTasks
+    todoTasks: todoTasks
       ? {
-          personInboxTasks: sortedPersonInboxTasks!,
-          personEntriesByRefId: personEntriesByRefId!,
-          optimisticUpdates,
-          onCardMarkDone: handleCardMarkDone,
-          onCardMarkNotDone: handleCardMarkNotDone,
+          todoInboxTasks: todoTasks.sorted,
+          todoEntriesByRefId: todoTasks.entriesByRefId,
+          ...cardMarks,
+        }
+      : undefined,
+    personTasks: personTasks
+      ? {
+          personInboxTasks: personTasks.sorted,
+          personEntriesByRefId: personTasks.entriesByRefId,
+          ...cardMarks,
         }
       : undefined,
     habitStreak: loaderData.keyHabitResults
@@ -579,16 +643,35 @@ export default function WorkspaceHome() {
     },
     gamificationOverview: loaderData.gamificationOverview ?? undefined,
     gamificationHistory: loaderData.gamificationHistory ?? undefined,
+    streakOverview: loaderData.streakOverview ?? undefined,
+    streakHistory: loaderData.streakHistory ?? undefined,
     lifePlan: loaderData.lifePlan ?? undefined,
     activeVision: loaderData.activeVision ?? undefined,
     activeChapters: activeChapters,
     aspectsByRefId: loaderData.allAspects
       ? Object.fromEntries(loaderData.allAspects.map((p) => [p.ref_id, p]))
       : undefined,
+    collaboration: {
+      invites: loaderData.collaborationInvites.filter(
+        (entry) => !dismissedCollaborationIds.has(entry.access_invite.ref_id),
+      ),
+      incomingRequests: loaderData.collaborationIncomingRequests.filter(
+        (entry) => !dismissedCollaborationIds.has(entry.access_request.ref_id),
+      ),
+      outgoingRequests: loaderData.collaborationOutgoingRequests.filter(
+        (entry) => !dismissedCollaborationIds.has(entry.access_request.ref_id),
+      ),
+      inputsEnabled: collaborationActionFetcher.state === "idle",
+      onAcknowledgeInvite: handleAcknowledgeInvite,
+      onCancelInvite: handleCancelInvite,
+      onAcceptRequest: handleAcceptRequest,
+      onRejectRequest: handleRejectRequest,
+    },
   };
 
   return (
-    <TrunkPanel
+    <EntityPanel
+      kind="trunk"
       key={"workspace"}
       returnLocation="/app/workspace"
       actions={
@@ -606,7 +689,7 @@ export default function WorkspaceHome() {
         />
       }
     >
-      <NestingAwareBlock shouldHide={shouldShowALeaf}>
+      <NestingAwareBlock>
         {isBigScreen && (
           <>
             {bigScreenTabs.length === 0 && (
@@ -654,10 +737,8 @@ export default function WorkspaceHome() {
         )}
       </NestingAwareBlock>
 
-      <AnimatePresence mode="wait" initial={false}>
-        <Outlet />
-      </AnimatePresence>
-    </TrunkPanel>
+      <NestedOutlet />
+    </EntityPanel>
   );
 }
 
@@ -676,13 +757,7 @@ interface BigScreenTabsProps {
 function BigScreenTabs(props: BigScreenTabsProps) {
   const [query] = useSearchParams();
   const { tabRefId } = parseQuery(query, QuerySchema);
-  const [bigScreenTab, setBigScreenTab] = useState<string>(
-    inferCurrentTabs(props.bigScreenTabs, tabRefId),
-  );
-
-  useEffect(() => {
-    setBigScreenTab(inferCurrentTabs(props.bigScreenTabs, tabRefId));
-  }, [tabRefId, props.bigScreenTabs]);
+  const bigScreenTab = inferCurrentTabs(props.bigScreenTabs, tabRefId);
 
   return (
     <>
@@ -731,7 +806,7 @@ function BigScreenTabs(props: BigScreenTabsProps) {
             key={t.ref_id}
             sx={{
               display: "grid",
-              gridTemplateColumns: `repeat(${maxCols}, 1fr)`,
+              gridTemplateColumns: `repeat(${maxCols}, minmax(0, 1fr))`,
               gridGap: "0.25rem",
               alignItems: "flex-start",
               marginLeft: "auto",
@@ -785,6 +860,7 @@ function BigScreenTabs(props: BigScreenTabsProps) {
                         key={`${rowIndex}-${colIndex}`}
                         sx={{
                           display: "flex",
+                          minWidth: 0,
                           height: shouldBeFullWidget ? "100%" : undefined,
                           gridRowStart: rowIndex + 1,
                           gridRowEnd:
@@ -829,13 +905,7 @@ interface SmallScreenTabsProps {
 function SmallScreenTabs(props: SmallScreenTabsProps) {
   const [query] = useSearchParams();
   const { tabRefId } = parseQuery(query, QuerySchema);
-  const [mobileTab, setMobileTab] = useState<string>(
-    inferCurrentTabs(props.smallScreenTabs, tabRefId),
-  );
-
-  useEffect(() => {
-    setMobileTab(inferCurrentTabs(props.smallScreenTabs, tabRefId));
-  }, [tabRefId, props.smallScreenTabs]);
+  const mobileTab = inferCurrentTabs(props.smallScreenTabs, tabRefId);
 
   return (
     <>
@@ -969,6 +1039,8 @@ function ActualWidgetItself({ widget, widgetProps }: ActualWidgetItselfProps) {
   const widgetPropsWithGeometry = {
     ...widgetProps,
     geometry: widget.geometry,
+    properties: widget.properties,
+    settingsLocation: `/app/workspace/home/settings/tabs/${widget.home_tab_ref_id}/widgets/${widget.ref_id}`,
   };
 
   switch (widget.the_type) {
@@ -982,6 +1054,8 @@ function ActualWidgetItself({ widget, widgetProps }: ActualWidgetItselfProps) {
       return <HabitRandomWidget {...widgetPropsWithGeometry} />;
     case WidgetType.CHORE_INBOX_TASKS:
       return <ChoreInboxTasksWidget {...widgetPropsWithGeometry} />;
+    case WidgetType.TODO_INBOX_TASKS:
+      return <TodoInboxTasksWidget {...widgetPropsWithGeometry} />;
     case WidgetType.RANDOM_CHORE:
       return <ChoreRandomWidget {...widgetPropsWithGeometry} />;
     case WidgetType.KEY_BIG_PLANS_PROGRESS:
@@ -994,6 +1068,8 @@ function ActualWidgetItself({ widget, widgetProps }: ActualWidgetItselfProps) {
       return <ScheduleDailyWidget {...widgetPropsWithGeometry} />;
     case WidgetType.TIME_PLAN_VIEW:
       return <TimePlanViewWidget {...widgetPropsWithGeometry} />;
+    case WidgetType.GAMIFICATION_STREAK:
+      return <GamificationStreakWidget {...widgetPropsWithGeometry} />;
     case WidgetType.GAMIFICATION_OVERVIEW:
       return <GamificationOverviewWidget {...widgetPropsWithGeometry} />;
     case WidgetType.GAMIFICATION_HISTORY_WEEKLY:
@@ -1006,7 +1082,22 @@ function ActualWidgetItself({ widget, widgetProps }: ActualWidgetItselfProps) {
       return <LifeVisionWidget {...widgetPropsWithGeometry} />;
     case WidgetType.LIFE_CHAPTERS:
       return <LifeChaptersWidget {...widgetPropsWithGeometry} />;
+    case WidgetType.COLLABORATION:
+      return <CollaborationWidget {...widgetPropsWithGeometry} />;
   }
+}
+
+// The tasks a widget shows, in their natural order, and what each one is for.
+function tasksOf(entries: InboxTaskFindResultEntry[] | null | undefined) {
+  if (!entries) {
+    return undefined;
+  }
+  return {
+    sorted: sortInboxTasksNaturally(entries.map((e) => e.inbox_task)),
+    entriesByRefId: Object.fromEntries(
+      entries.map((e) => [e.inbox_task.ref_id, inboxTaskFindEntryToParent(e)]),
+    ) as { [key: string]: InboxTaskParent },
+  };
 }
 
 function inferCurrentTabs(tabs: HomeTab[], tabRefId?: string): string {

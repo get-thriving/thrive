@@ -1,68 +1,78 @@
 import type { ScheduleStreamSummary } from "@jupiter/webapi-client";
-import { NamedEntityTag, ApiError, Contact, Tag } from "@jupiter/webapi-client";
+import { NamedEntityTag, Contact, Tag } from "@jupiter/webapi-client";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
 import {
-  Button,
-  ButtonGroup,
-  FormControl,
-  InputLabel,
-  OutlinedInput,
-  Stack,
-} from "@mui/material";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
-import {
+  redirect,
   useActionData,
   useNavigation,
   useSearchParams,
-} from "@remix-run/react";
-import { ReasonPhrases, StatusCodes } from "http-status-codes";
-import { useContext, useEffect, useState } from "react";
+} from "react-router";
+import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
+import { noErrorNoData } from "@jupiter/core/infra/action-result";
 import {
+  parseTimeEventBufferMins,
   timeEventInDayBlockParamsToTimezone,
   timeEventInDayBlockParamsToUtc,
 } from "@jupiter/core/common/sub/time_events/time-event";
-import { isCorePropertyEditable } from "@jupiter/core/schedule/sub/event_in_day/root";
+import { isCorePropertyEditable } from "@jupiter/core/apps/schedule/sub/event_in_day/root";
 import { EntityNoteEditor } from "@jupiter/core/infra/component/entity-note-editor";
+import { calendarLeafReturnLocation } from "@jupiter/core/apps/calendar/component/calendar-navigation";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { FieldError, GlobalError } from "@jupiter/core/infra/component/errors";
-import { LeafPanel } from "@jupiter/core/infra/component/layout/leaf-panel";
+import { GlobalError } from "@jupiter/core/infra/component/errors";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import {
-  ActionMultipleSpread,
   ActionSingle,
   SectionActions,
 } from "@jupiter/core/infra/component/section-actions";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
-import { ScheduleStreamSelect } from "@jupiter/core/schedule/component/select";
+import { ScheduleEventInDayEditor } from "@jupiter/core/apps/schedule/sub/event_in_day/component/editor";
 import { TimeEventParamsSource } from "@jupiter/core/common/sub/time_events/component/params-source";
-import { validationErrorToUIErrorInfo } from "@jupiter/core/infra/action-result";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-import { useBigScreen } from "@jupiter/core/infra/component/use-big-screen";
-import { TagsEditor } from "@jupiter/core/common/sub/tags/component/tags-editor";
-import { ContactsEditor } from "@jupiter/core/common/sub/contacts/component/contacts-editor";
-import { entityLinkStd } from "@jupiter/core/common/entity-link";
 import { noteStdOwner } from "#/core/common/sub/notes/note-std-owner";
-
-import { basicShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import { accessStatusAllowsWriterOrAbove } from "#/core/common/sub/access/access-level";
+import {
+  handleActionApiError,
+  handleLoaderApiError,
+} from "@jupiter/core/infra/errors.server";
+import { basicShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import type { StrataHandle } from "#/core/infra/strata/strata-handle";
+import { strataEntityLabel } from "@jupiter/core/infra/strata/strata-entity-label";
 
 const ParamsSchema = z.object({
   id: z.string(),
 });
 
-const UpdateFormSchema = z.discriminatedUnion("intent", [
+// Each row of the inline editor (ADR 0029). The start is one row, as its
+// date and time are one time in the user's time zone.
+const RowFormSchema = z.discriminatedUnion("row", [
+  z.object({ row: z.literal("name"), name: z.string() }),
   z.object({
-    intent: z.literal("update"),
+    row: z.literal("start"),
     userTimezone: z.string(),
-    name: z.string(),
     startDate: z.string(),
-    startTimeInDay: z.string().optional(),
+    startTimeInDay: z.string(),
+  }),
+  z.object({
+    row: z.literal("duration"),
     durationMins: z.string().transform((v) => parseInt(v, 10)),
   }),
+  z.object({
+    row: z.literal("buffers"),
+    bufferBeforeMins: z.string().optional(),
+    bufferAfterMins: z.string().optional(),
+  }),
+]);
+
+const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("change-schedule-stream"),
     scheduleStreamRefId: z.string(),
@@ -76,36 +86,59 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("remove"),
   }),
+  z.object({
+    intent: z.literal("create-publish"),
+    publishOwner: z.string(),
+  }),
+  z.object({
+    intent: z.literal("activate-publish"),
+    publishEntityRefId: z.string(),
+  }),
+  z.object({
+    intent: z.literal("to-draft-publish"),
+    publishEntityRefId: z.string(),
+  }),
 ]);
 
 export const handle = {
   displayType: DisplayType.LEAF,
+  strata: { size: "M" } satisfies StrataHandle,
+  label: strataEntityLabel("Event"),
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
 
-  const summaryResponse = await apiClient.application.getSummaries({
-    include_schedule_streams: true,
-  });
-
   try {
-    const response = await apiClient.schedule.scheduleEventInDayLoad({
-      ref_id: id,
-      allow_archived: true,
-    });
+    const [summaryResponse, response, allTags, allContacts] = await Promise.all(
+      [
+        apiClient.application.getSummaries({
+          include_schedule_streams: true,
+        }),
+        apiClient.schedule.scheduleEventInDayLoad({
+          ref_id: id,
+          allow_archived: true,
+        }),
+        apiClient.tags.tagFind({
+          allow_archived: false,
+        }),
+        apiClient.contacts.contactFind({
+          allow_archived: false,
+        }),
+      ],
+    );
 
-    const allTags = await apiClient.tags.tagFind({
-      allow_archived: false,
-    });
-    const allContacts = await apiClient.contacts.contactFind({
-      allow_archived: false,
-    });
+    const summaryStreams =
+      (summaryResponse.schedule_streams as Array<ScheduleStreamSummary>) ?? [];
+    const allScheduleStreams = summaryStreams.some(
+      (stream) => stream.ref_id === response.schedule_stream.ref_id,
+    )
+      ? summaryStreams
+      : [...summaryStreams, response.schedule_stream];
 
-    return json({
-      allScheduleStreams:
-        summaryResponse.schedule_streams as Array<ScheduleStreamSummary>,
+    return {
+      allScheduleStreams,
       scheduleEventInDay: response.schedule_event_in_day,
       timeEventInDayBlock: response.time_event_in_day_block,
       note: response.note,
@@ -116,56 +149,74 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             contacts?: Array<Contact>;
           }
         ).contacts ?? [],
+      location: response.location ?? null,
       allTags: allTags.tags as Array<Tag>,
       allContacts: allContacts.contacts as Array<Contact>,
-    });
+      publishEntity: response.publish_entity ?? null,
+      owner: response.owner,
+      accessStatus: response.access_status ?? null,
+    };
   } catch (error) {
-    if (error instanceof ApiError && error.status === StatusCodes.NOT_FOUND) {
-      throw new Response(ReasonPhrases.NOT_FOUND, {
-        status: StatusCodes.NOT_FOUND,
-        statusText: ReasonPhrases.NOT_FOUND,
-      });
-    }
-
-    throw error;
+    handleLoaderApiError(error);
   }
 }
 
-export async function action({ request, params }: ActionFunctionArgs) {
+export async function action({ request, url, params }: ActionFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id } = parseParams(params, ParamsSchema);
+  const intent = (await request.clone().formData()).get("intent");
+
+  // A row stays on the page, which loads again, as the calendar does.
+  if (intent === "row") {
+    try {
+      const row = await parseForm(request, RowFormSchema);
+      const start =
+        row.row === "start"
+          ? timeEventInDayBlockParamsToUtc(row, row.userTimezone)
+          : null;
+      await apiClient.schedule.scheduleEventInDayUpdate({
+        ref_id: id,
+        name:
+          row.row === "name"
+            ? { should_change: true, value: row.name }
+            : { should_change: false },
+        start_date:
+          start !== null
+            ? { should_change: true, value: start.startDate }
+            : { should_change: false },
+        start_time_in_day:
+          start !== null
+            ? { should_change: true, value: start.startTimeInDay ?? "" }
+            : { should_change: false },
+        duration_mins:
+          row.row === "duration"
+            ? { should_change: true, value: row.durationMins }
+            : { should_change: false },
+        buffer_before_mins:
+          row.row === "buffers"
+            ? {
+                should_change: true,
+                value: parseTimeEventBufferMins(row.bufferBeforeMins),
+              }
+            : { should_change: false },
+        buffer_after_mins:
+          row.row === "buffers"
+            ? {
+                should_change: true,
+                value: parseTimeEventBufferMins(row.bufferAfterMins),
+              }
+            : { should_change: false },
+      });
+      return noErrorNoData();
+    } catch (error) {
+      return handleActionApiError(error);
+    }
+  }
+
   const form = await parseForm(request, UpdateFormSchema);
-  const url = new URL(request.url);
 
   try {
     switch (form.intent) {
-      case "update": {
-        const { startDate, startTimeInDay } = timeEventInDayBlockParamsToUtc(
-          form,
-          form.userTimezone,
-        );
-        await apiClient.schedule.scheduleEventInDayUpdate({
-          ref_id: id,
-          name: {
-            should_change: true,
-            value: form.name,
-          },
-          start_date: {
-            should_change: true,
-            value: startDate,
-          },
-          start_time_in_day: {
-            should_change: true,
-            value: startTimeInDay ?? "",
-          },
-          duration_mins: {
-            should_change: true,
-            value: form.durationMins,
-          },
-        });
-        return redirect(`/app/workspace/calendar?${url.searchParams}`);
-      }
-
       case "change-schedule-stream": {
         await apiClient.schedule.scheduleEventInDayChangeScheduleStream({
           ref_id: id,
@@ -190,28 +241,48 @@ export async function action({ request, params }: ActionFunctionArgs) {
         await apiClient.schedule.scheduleEventInDayArchive({
           ref_id: id,
         });
-        return redirect(`/app/workspace/calendar?${url.searchParams}`);
+        return redirect(calendarLeafReturnLocation(url.searchParams));
       }
 
       case "remove": {
         await apiClient.schedule.scheduleEventInDayRemove({
           ref_id: id,
         });
-        return redirect(`/app/workspace/calendar?${url.searchParams}`);
+        return redirect(calendarLeafReturnLocation(url.searchParams));
       }
 
-      default:
-        throw new Response("Bad Intent", { status: 500 });
+      case "create-publish": {
+        await apiClient.publish.publishEntityCreate({
+          owner: form.publishOwner,
+        });
+
+        return redirect(
+          `/app/workspace/calendar/schedule/event-in-day/${id}?${url.searchParams}`,
+        );
+      }
+
+      case "activate-publish": {
+        await apiClient.publish.publishEntityActivate({
+          ref_id: form.publishEntityRefId,
+        });
+
+        return redirect(
+          `/app/workspace/calendar/schedule/event-in-day/${id}?${url.searchParams}`,
+        );
+      }
+
+      case "to-draft-publish": {
+        await apiClient.publish.publishEntityToDraft({
+          ref_id: form.publishEntityRefId,
+        });
+
+        return redirect(
+          `/app/workspace/calendar/schedule/event-in-day/${id}?${url.searchParams}`,
+        );
+      }
     }
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
-    ) {
-      return json(validationErrorToUIErrorInfo(error.body));
-    }
-
-    throw error;
+    return handleActionApiError(error);
   }
 }
 
@@ -223,14 +294,15 @@ export default function ScheduleEventInDayViewOne() {
   const topLevelInfo = useContext(TopLevelInfoContext);
   const navigation = useNavigation();
   const [query] = useSearchParams();
-  const isBigScreen = useBigScreen();
-
   const inputsEnabled =
-    navigation.state === "idle" && !loaderData.scheduleEventInDay.archived;
+    navigation.state === "idle" &&
+    !loaderData.scheduleEventInDay.archived &&
+    accessStatusAllowsWriterOrAbove(loaderData.accessStatus);
   const corePropertyEditable = isCorePropertyEditable(
     loaderData.scheduleEventInDay,
   );
 
+  // The start as saved, in the user's time zone.
   const blockParamsInTz = timeEventInDayBlockParamsToTimezone(
     {
       startDate: loaderData.timeEventInDayBlock.start_date,
@@ -238,48 +310,18 @@ export default function ScheduleEventInDayViewOne() {
     },
     topLevelInfo.user.timezone,
   );
-  const [startDate, setStartDate] = useState(blockParamsInTz.startDate);
-  const [startTimeInDay, setStartTimeInDay] = useState(
-    blockParamsInTz.startTimeInDay!,
-  );
-  const [durationMins, setDurationMins] = useState(
-    loaderData.timeEventInDayBlock.duration_mins,
-  );
 
-  useEffect(() => {
-    const blockParamsInTz = timeEventInDayBlockParamsToTimezone(
-      {
-        startDate: loaderData.timeEventInDayBlock.start_date,
-        startTimeInDay: loaderData.timeEventInDayBlock.start_time_in_day,
-      },
-      topLevelInfo.user.timezone,
-    );
-    setStartDate(blockParamsInTz.startDate);
-    setStartTimeInDay(blockParamsInTz.startTimeInDay!);
-    setDurationMins(loaderData.timeEventInDayBlock.duration_mins);
-  }, [loaderData.timeEventInDayBlock, topLevelInfo.user.timezone]);
-
-  const [debounceForeign, setDeoubceForeign] = useState(false);
-  setTimeout(() => setDeoubceForeign(true), 100);
-  useEffect(() => {
-    if (!debounceForeign) {
-      return;
-    }
-    if (query.get("sourceStartDate") && query.get("sourceStartTimeInDay")) {
-      setStartDate(query.get("sourceStartDate")!);
-      setStartTimeInDay(query.get("sourceStartTimeInDay")!);
-    }
-    if (query.get("sourceDurationMins")) {
-      setDurationMins(parseInt(query.get("sourceDurationMins")!, 10));
-    }
-  }, [query, debounceForeign]);
-
-  const allScheduleStreamsByRefId = new Map(
-    loaderData.allScheduleStreams.map((st) => [st.ref_id, st]),
-  );
+  // A slot double clicked on the calendar, which the start row takes.
+  const slotStartDate = query.get("sourceStartDate");
+  const slotStartTimeInDay = query.get("sourceStartTimeInDay");
+  const calendarStart =
+    slotStartDate && slotStartTimeInDay
+      ? { startDate: slotStartDate, startTimeInDay: slotStartTimeInDay }
+      : null;
 
   return (
-    <LeafPanel
+    <EntityPanel
+      kind="leaf"
       key={`schedule-event-in-day-${loaderData.scheduleEventInDay.ref_id}`}
       entityType={NamedEntityTag.SCHEDULE_EVENT_IN_DAY}
       entityRefId={loaderData.scheduleEventInDay.ref_id}
@@ -288,202 +330,45 @@ export default function ScheduleEventInDayViewOne() {
       inputsEnabled={inputsEnabled}
       entityNotEditable={!corePropertyEditable}
       entityArchived={loaderData.scheduleEventInDay.archived}
-      returnLocation={`/app/workspace/calendar?${query}`}
+      returnLocation={calendarLeafReturnLocation(query)}
+      publishable
+      publishEntity={loaderData.publishEntity ?? undefined}
+      accessable
+      accessOwner={loaderData.owner}
+      accessStatus={loaderData.accessStatus}
     >
       <TimeEventParamsSource
-        startDate={startDate}
-        startTimeInDay={startTimeInDay}
-        durationMins={durationMins}
+        startDate={blockParamsInTz.startDate}
+        startTimeInDay={blockParamsInTz.startTimeInDay!}
+        durationMins={loaderData.timeEventInDayBlock.duration_mins}
       />
       <GlobalError actionResult={actionData} />
-      <SectionCard
-        id="schedule-event-in-day-properties"
-        title="Properties"
-        actions={
-          <SectionActions
-            id="schedule-event-in-day-properties"
-            topLevelInfo={topLevelInfo}
-            inputsEnabled={inputsEnabled}
-            actions={[
-              ActionMultipleSpread({
-                actions: [
-                  ActionSingle({
-                    text: "Save",
-                    value: "update",
-                    highlight: true,
-                    disabled: !corePropertyEditable,
-                  }),
-                  ActionSingle({
-                    text: "Change Stream",
-                    value: "change-schedule-stream",
-                    disabled: !corePropertyEditable,
-                  }),
-                ],
-              }),
-            ]}
-          />
+      <ScheduleEventInDayEditor
+        action={`/app/workspace/calendar/schedule/event-in-day/${loaderData.scheduleEventInDay.ref_id}`}
+        scheduleEventInDay={loaderData.scheduleEventInDay}
+        timeEventInDayBlock={loaderData.timeEventInDayBlock}
+        allScheduleStreams={loaderData.allScheduleStreams}
+        tags={loaderData.tags}
+        contacts={loaderData.contacts}
+        location={loaderData.location}
+        allTags={loaderData.allTags}
+        allContacts={loaderData.allContacts}
+        inputsEnabled={inputsEnabled}
+        corePropertyEditable={corePropertyEditable}
+        topLevelInfo={topLevelInfo}
+        actionResult={actionData}
+        entityOwnerRefId={loaderData.owner?.ref_id}
+        startDate={blockParamsInTz.startDate}
+        startTimeInDay={blockParamsInTz.startTimeInDay!}
+        durationMins={loaderData.timeEventInDayBlock.duration_mins}
+        bufferBeforeMins={
+          loaderData.timeEventInDayBlock.buffer_before_mins ?? null
         }
-      >
-        <input
-          type="hidden"
-          name="userTimezone"
-          value={topLevelInfo.user.timezone}
-        />
-        <FormControl fullWidth>
-          <InputLabel id="scheduleStreamRefId">Schedule Stream</InputLabel>
-          <ScheduleStreamSelect
-            labelId="scheduleStreamRefId"
-            label="Schedule Stream"
-            name="scheduleStreamRefId"
-            readOnly={!inputsEnabled || !corePropertyEditable}
-            allScheduleStreams={loaderData.allScheduleStreams}
-            defaultValue={
-              allScheduleStreamsByRefId.get(
-                loaderData.scheduleEventInDay.schedule_stream_ref_id,
-              )!
-            }
-          />
-          <FieldError
-            actionResult={actionData}
-            fieldName="/schedule_stream_ref_id"
-          />
-        </FormControl>
-
-        <FormControl fullWidth={!isBigScreen} sx={{ flexGrow: 1 }}>
-          <InputLabel id="name">Name</InputLabel>
-          <OutlinedInput
-            label="name"
-            name="name"
-            readOnly={!inputsEnabled || !corePropertyEditable}
-            defaultValue={loaderData.scheduleEventInDay.name}
-          />
-          <FieldError actionResult={actionData} fieldName="/name" />
-        </FormControl>
-
-        <Stack direction={isBigScreen ? "row" : "column"} useFlexGap gap={2}>
-          <FormControl fullWidth sx={{ flexGrow: 1 }}>
-            <TagsEditor
-              name="tags_names"
-              allTags={loaderData.allTags}
-              defaultValue={loaderData.tags.map((t) => t.ref_id)}
-              inputsEnabled={inputsEnabled}
-              owner={entityLinkStd(
-                NamedEntityTag.SCHEDULE_EVENT_IN_DAY,
-                loaderData.scheduleEventInDay.ref_id,
-              )}
-              aloneOnLine={!isBigScreen}
-            />
-          </FormControl>
-
-          <FormControl fullWidth sx={{ flexGrow: 1 }}>
-            <ContactsEditor
-              name="contacts_names"
-              allContacts={loaderData.allContacts}
-              defaultValue={loaderData.contacts.map(
-                (contact) => contact.ref_id,
-              )}
-              inputsEnabled={inputsEnabled}
-              owner={entityLinkStd(
-                NamedEntityTag.SCHEDULE_EVENT_IN_DAY,
-                loaderData.scheduleEventInDay.ref_id,
-              )}
-              aloneOnLine={!isBigScreen}
-            />
-          </FormControl>
-        </Stack>
-
-        <Stack direction="row" useFlexGap gap={2}>
-          <FormControl fullWidth>
-            <InputLabel id="startDate" shrink margin="dense">
-              Start Date
-            </InputLabel>
-            <OutlinedInput
-              type="date"
-              notched
-              label="startDate"
-              name="startDate"
-              readOnly={!inputsEnabled || !corePropertyEditable}
-              disabled={!inputsEnabled || !corePropertyEditable}
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-            />
-
-            <FieldError actionResult={actionData} fieldName="/start_date" />
-          </FormControl>
-
-          <FormControl fullWidth>
-            <InputLabel id="startTimeInDay" shrink margin="dense">
-              Start Time
-            </InputLabel>
-            <OutlinedInput
-              type="time"
-              label="startTimeInDay"
-              name="startTimeInDay"
-              readOnly={!inputsEnabled || !corePropertyEditable}
-              value={startTimeInDay}
-              onChange={(e) => setStartTimeInDay(e.target.value)}
-            />
-
-            <FieldError
-              actionResult={actionData}
-              fieldName="/start_time_in_day"
-            />
-          </FormControl>
-        </Stack>
-
-        <Stack spacing={2} direction="row">
-          <ButtonGroup
-            variant="outlined"
-            disabled={!inputsEnabled || !corePropertyEditable}
-          >
-            <Button
-              disabled={!inputsEnabled || !corePropertyEditable}
-              variant={durationMins === 15 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(15)}
-            >
-              15m
-            </Button>
-            <Button
-              disabled={!inputsEnabled || !corePropertyEditable}
-              variant={durationMins === 30 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(30)}
-            >
-              30m
-            </Button>
-            <Button
-              disabled={!inputsEnabled || !corePropertyEditable}
-              variant={durationMins === 60 ? "contained" : "outlined"}
-              onClick={() => setDurationMins(60)}
-            >
-              60m
-            </Button>
-          </ButtonGroup>
-
-          <FormControl fullWidth>
-            <InputLabel id="durationMins" shrink margin="dense">
-              Duration (Mins)
-            </InputLabel>
-            <OutlinedInput
-              type="number"
-              label="Duration (Mins)"
-              name="durationMins"
-              readOnly={!inputsEnabled || !corePropertyEditable}
-              value={durationMins}
-              onChange={(e) => {
-                if (Number.isNaN(parseInt(e.target.value, 10))) {
-                  setDurationMins(0);
-                  e.preventDefault();
-                  return;
-                }
-
-                return setDurationMins(parseInt(e.target.value, 10));
-              }}
-            />
-
-            <FieldError actionResult={actionData} fieldName="/duration_mins" />
-          </FormControl>
-        </Stack>
-      </SectionCard>
+        bufferAfterMins={
+          loaderData.timeEventInDayBlock.buffer_after_mins ?? null
+        }
+        calendarStart={calendarStart}
+      />
 
       <SectionCard
         title="Note"
@@ -512,12 +397,12 @@ export default function ScheduleEventInDayViewOne() {
           </>
         )}
       </SectionCard>
-    </LeafPanel>
+    </EntityPanel>
   );
 }
 
 export const ErrorBoundary = makeLeafErrorBoundary(
-  (params) => `/app/workspace/calendar/schedule/event-in-day/${params.id}`,
+  (_params, searchParams) => calendarLeafReturnLocation(searchParams),
   ParamsSchema,
   {
     notFound: (params) => `Could not find event in day #${params.id}!`,

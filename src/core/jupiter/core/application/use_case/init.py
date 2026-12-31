@@ -1,35 +1,85 @@
 """UseCase for initialising the workspace."""
 
-from typing import cast
-
-from jupiter.core.auth.password_new_plain import PasswordNewPlain
-from jupiter.core.auth.recovery_token_plain import RecoveryTokenPlain
-from jupiter.core.auth.root import Auth
-from jupiter.core.big_plans.collection import BigPlanCollection
-from jupiter.core.chores.collection import ChoreCollection
+from jupiter.core.admin.domain import AdminDomain
+from jupiter.core.apps.big_plans.collection import BigPlanCollection
+from jupiter.core.apps.chores.collection import ChoreCollection
+from jupiter.core.apps.docs.root import DocCollection
+from jupiter.core.apps.docs.sub.dir.name import DirName
+from jupiter.core.apps.docs.sub.dir.root import Dir
+from jupiter.core.apps.habits.collection import HabitCollection
+from jupiter.core.apps.journals.collection import JournalCollection
+from jupiter.core.apps.journals.generation_approach import (
+    JournalGenerationApproach,
+)
+from jupiter.core.apps.life_plan.root import LifePlan
+from jupiter.core.apps.life_plan.sub.aspects.name import AspectName
+from jupiter.core.apps.life_plan.sub.aspects.root import Aspect
+from jupiter.core.apps.life_plan.sub.milestones.name import MilestoneName
+from jupiter.core.apps.life_plan.sub.milestones.root import Milestone
+from jupiter.core.apps.metrics.collection import MetricCollection
+from jupiter.core.apps.prm.root import PRM
+from jupiter.core.apps.prm.sub.circle.name import CircleName
+from jupiter.core.apps.prm.sub.circle.root import Circle
+from jupiter.core.apps.schedule.domain import ScheduleDomain
+from jupiter.core.apps.schedule.sub.external_sync_log.root import (
+    ScheduleExternalSyncLog,
+)
+from jupiter.core.apps.schedule.sub.stream.color import (
+    ScheduleStreamColor,
+)
+from jupiter.core.apps.schedule.sub.stream.name import ScheduleStreamName
+from jupiter.core.apps.schedule.sub.stream.root import ScheduleStream
+from jupiter.core.apps.smart_lists.collection import (
+    SmartListCollection,
+)
+from jupiter.core.apps.time_plans.domain import TimePlanDomain
+from jupiter.core.apps.time_plans.generation_approach import (
+    TimePlanGenerationApproach,
+)
+from jupiter.core.apps.todo.domain import TodoDomain
+from jupiter.core.apps.vacations.collection import VacationCollection
+from jupiter.core.apps.working_mem.collection import (
+    WorkingMemCollection,
+)
+from jupiter.core.apps.working_mem.root import WorkingMem
+from jupiter.core.auth.sub.local.password_new_plain import PasswordNewPlain
+from jupiter.core.auth.sub.local.root import AuthLocal
+from jupiter.core.auth.sub.local.sub.recovery_token.plain import RecoveryTokenPlain
+from jupiter.core.auth.sub.local.sub.recovery_token.root import RecoveryToken
+from jupiter.core.backend_blend import JupiterEmailVerificationStrategy
 from jupiter.core.common.birth_year import BirthYear
 from jupiter.core.common.birthday import Birthday
 from jupiter.core.common.difficulty import Difficulty
 from jupiter.core.common.eisen import Eisen
 from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.common.recurring_task_period import RecurringTaskPeriod
+from jupiter.core.common.scheduling_params import (
+    SchedulingParams,
+)
+from jupiter.core.common.sub.access.access_level import AccessLevel
+from jupiter.core.common.sub.access.sub.grant.service.grant_rights_to_user import (
+    GrantRightsToUserService,
+)
 from jupiter.core.common.sub.contacts.root import ContactDomain
 from jupiter.core.common.sub.inbox_tasks.collection import (
     InboxTaskCollection,
 )
+from jupiter.core.common.sub.inbox_tasks.root import (
+    WORKING_MEM_CLEANUP_TASK_DIFFICULTY,
+)
+from jupiter.core.common.sub.locations.root import LocationDomain
 from jupiter.core.common.sub.notes.collection import NoteCollection
 from jupiter.core.common.sub.notes.root import Note
+from jupiter.core.common.sub.publish.root import PublishDomain
+from jupiter.core.common.sub.search.domain import SearchDomain
+from jupiter.core.common.sub.search.mutation_log_record import SearchMutationLogRecord
 from jupiter.core.common.sub.tags.root import TagDomain
 from jupiter.core.common.sub.time_events.domain import TimeEventDomain
 from jupiter.core.common.timezone import Timezone
 from jupiter.core.config import (
-    JupiterGlobalProperties,
     JupiterGuestMutationContext,
     JupiterGuestMutationUseCase,
 )
-from jupiter.core.docs.root import DocCollection
-from jupiter.core.docs.sub.dir.name import DirName
-from jupiter.core.docs.sub.dir.root import Dir
 from jupiter.core.features import (
     UserFeature,
     WorkspaceFeature,
@@ -37,22 +87,14 @@ from jupiter.core.features import (
 from jupiter.core.gamification.score_log import ScoreLog
 from jupiter.core.gc.log import GCLog
 from jupiter.core.gen.log import GenLog
-from jupiter.core.habits.collection import HabitCollection
 from jupiter.core.home.config import HomeConfig
-from jupiter.core.journals.collection import JournalCollection
-from jupiter.core.journals.generation_approach import (
-    JournalGenerationApproach,
+from jupiter.core.hosting import Hosting
+from jupiter.core.licensing.service.set_up_user_licensing import (
+    SetUpUserLicensingService,
 )
-from jupiter.core.life_plan.root import LifePlan
-from jupiter.core.life_plan.sub.aspects.name import AspectName
-from jupiter.core.life_plan.sub.aspects.root import Aspect
-from jupiter.core.life_plan.sub.milestones.name import MilestoneName
-from jupiter.core.life_plan.sub.milestones.root import Milestone
-from jupiter.core.metrics.collection import MetricCollection
+from jupiter.core.machine_access.domain import MachineAccessDomain
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.prm.root import PRM
-from jupiter.core.prm.sub.circle.name import CircleName
-from jupiter.core.prm.sub.circle.root import Circle
+from jupiter.core.notifications.notification_settings import NotificationSettings
 from jupiter.core.push_integrations.group import (
     PushIntegrationGroup,
 )
@@ -62,37 +104,17 @@ from jupiter.core.push_integrations.sub.email.task_collection import (
 from jupiter.core.push_integrations.sub.slack.task_collection import (
     SlackTaskCollection,
 )
-from jupiter.core.schedule.domain import ScheduleDomain
-from jupiter.core.schedule.sub.external_sync_log.root import (
-    ScheduleExternalSyncLog,
-)
-from jupiter.core.schedule.sub.stream.color import (
-    ScheduleStreamColor,
-)
-from jupiter.core.schedule.sub.stream.name import ScheduleStreamName
-from jupiter.core.schedule.sub.stream.root import ScheduleStream
-from jupiter.core.search.service.entity_index import SearchEntityIndexService
-from jupiter.core.smart_lists.collection import (
-    SmartListCollection,
-)
 from jupiter.core.stats.log import StatsLog
-from jupiter.core.time_plans.domain import TimePlanDomain
-from jupiter.core.time_plans.generation_approach import (
-    TimePlanGenerationApproach,
-)
-from jupiter.core.todo.domain import TodoDomain
 from jupiter.core.user_workspace_link.user_workspace_link import (
     UserWorkspaceLink,
 )
 from jupiter.core.users.name import UserName
 from jupiter.core.users.root import User
+from jupiter.core.users.service.decide_new_user_role import (
+    DecideNewUserRoleService,
+)
 from jupiter.core.users.sub.web_ui_settings.root import WebUiSettings
 from jupiter.core.utils.feature_flag_controls import infer_feature_flag_controls
-from jupiter.core.vacations.collection import VacationCollection
-from jupiter.core.working_mem.collection import (
-    WorkingMemCollection,
-)
-from jupiter.core.working_mem.root import WorkingMem
 from jupiter.core.workspaces.name import WorkspaceName
 from jupiter.core.workspaces.root import Workspace
 from jupiter.framework.auth.auth_token_ext import AuthTokenExt
@@ -101,6 +123,8 @@ from jupiter.framework.progress_reporter.reporter import (
     ProgressReporter,
 )
 from jupiter.framework.secure import secure_class
+from jupiter.framework.update_action import UpdateAction
+from jupiter.framework.use_case import guest_mutation_use_case
 from jupiter.framework.use_case_io import (
     UseCaseArgsBase,
     UseCaseResultBase,
@@ -137,6 +161,7 @@ class InitResult(UseCaseResultBase):
     recovery_token: RecoveryTokenPlain
 
 
+@guest_mutation_use_case(exclude_globally=[Hosting.SELF_HOSTED])
 @secure_class
 class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
     """UseCase for initialising the workspace."""
@@ -152,9 +177,7 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
         (
             user_feature_flags_controls,
             workspace_feature_flags_controls,
-        ) = infer_feature_flag_controls(
-            cast(JupiterGlobalProperties, self._global_properties)
-        )
+        ) = infer_feature_flag_controls(self._global_properties)
 
         user_feature_flags = {}
         for user_feature in UserFeature:
@@ -174,34 +197,44 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
                 )
             )
 
-        for_app_review = False  # args.for_app_review
+        verified_at_creation = (
+            self._global_properties.email_verification_strategy
+            == JupiterEmailVerificationStrategy.NONE
+        )
 
         async with self._ports.domain_storage_engine.get_unit_of_work() as uow:
-            if for_app_review:
-                new_user = User.new_app_store_review_user(
-                    ctx=context.domain_context,
-                    email_address=args.user_email_address,
-                    name=args.user_name,
-                    feature_flag_controls=user_feature_flags_controls,
-                )
-            else:
-                new_user = User.new_standard_user(
-                    ctx=context.domain_context,
-                    email_address=args.user_email_address,
-                    name=args.user_name,
-                    timezone=args.user_timezone,
-                    feature_flag_controls=user_feature_flags_controls,
-                    feature_flags=user_feature_flags,
-                )
+            new_user = User.new_standard_user_local(
+                ctx=context.domain_context,
+                role=await DecideNewUserRoleService().do_it(uow),
+                email_address=args.user_email_address,
+                name=args.user_name,
+                feature_flag_controls=user_feature_flags_controls,
+                feature_flags=user_feature_flags,
+                verified=verified_at_creation,
+            )
             new_user = await uow.get_for(User).create(new_user)
+            new_user = new_user.update(
+                context.domain_context,
+                name=UpdateAction.do_nothing(),
+                timezone=UpdateAction.change_to(args.user_timezone),
+            )
+            new_user = await uow.get_for(User).save(new_user)
 
-            new_auth, new_recovery_token = Auth.new_auth(
+            new_auth = AuthLocal.new_auth(
                 context.domain_context,
                 user_ref_id=new_user.ref_id,
                 password=args.auth_password,
                 password_repeat=args.auth_password_repeat,
             )
-            new_auth = await uow.get_for(Auth).create(new_auth)
+            new_auth = await uow.get_for(AuthLocal).create(new_auth)
+
+            new_recovery_token_entity, new_recovery_token = (
+                RecoveryToken.new_recovery_token(
+                    context.domain_context,
+                    auth_ref_id=new_auth.ref_id,
+                )
+            )
+            await uow.get_for(RecoveryToken).create(new_recovery_token_entity)
 
             new_score_log = ScoreLog.new_score_log(
                 ctx=context.domain_context,
@@ -209,11 +242,33 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
             )
             new_score_log = await uow.get_for(ScoreLog).create(new_score_log)
 
+            new_admin_domain = AdminDomain.new_admin_domain(
+                ctx=context.domain_context,
+                user_ref_id=new_user.ref_id,
+            )
+            await uow.get_for(AdminDomain).create(new_admin_domain)
+
+            await SetUpUserLicensingService().do_it(
+                context.domain_context, uow, new_user.ref_id
+            )
+
+            new_machine_access_domain = MachineAccessDomain.new_machine_access_domain(
+                ctx=context.domain_context,
+                user_ref_id=new_user.ref_id,
+            )
+            await uow.get_for(MachineAccessDomain).create(new_machine_access_domain)
+
             new_web_ui_settings = WebUiSettings.new_web_ui_settings(
                 ctx=context.domain_context,
                 user_ref_id=new_user.ref_id,
             )
             await uow.get_for(WebUiSettings).create(new_web_ui_settings)
+
+            await uow.get_for(NotificationSettings).create(
+                NotificationSettings.new_notification_settings(
+                    ctx=context.domain_context, user_ref_id=new_user.ref_id
+                )
+            )
 
             new_workspace = Workspace.new_workspace(
                 ctx=context.domain_context,
@@ -255,6 +310,13 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
             new_root_aspect = await uow.get_for(Aspect).create(
                 new_root_aspect,
             )
+            await GrantRightsToUserService(self._concept_registry).do_it(
+                context.domain_context,
+                uow,
+                EntityLink.std(Aspect.__name__, new_root_aspect.ref_id),
+                new_user.ref_id,
+                AccessLevel.OWNER,
+            )
 
             new_birth_milestone = Milestone.new_milestone(
                 ctx=context.domain_context,
@@ -263,7 +325,16 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
                 aspect_ref_id=new_root_aspect.ref_id,
                 date=new_life_plan.birthday_date,
             )
-            await uow.get_for(Milestone).create(new_birth_milestone)
+            new_birth_milestone = await uow.get_for(Milestone).create(
+                new_birth_milestone
+            )
+            await GrantRightsToUserService(self._concept_registry).do_it(
+                context.domain_context,
+                uow,
+                EntityLink.std(Milestone.__name__, new_birth_milestone.ref_id),
+                new_user.ref_id,
+                AccessLevel.OWNER,
+            )
 
             new_inbox_task_collection = InboxTaskCollection.new_inbox_task_collection(
                 ctx=context.domain_context,
@@ -286,6 +357,9 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
                     ctx=context.domain_context,
                     workspace_ref_id=new_workspace.ref_id,
                     generation_period=RecurringTaskPeriod.DAILY,
+                    cleanup_task_scheduling_params=SchedulingParams.default_for(
+                        WORKING_MEM_CLEANUP_TASK_DIFFICULTY
+                    ),
                 )
             )
             new_working_mem_collection = await uow.get_for(WorkingMemCollection).create(
@@ -320,6 +394,11 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
                 },
                 planning_task_eisen=Eisen.IMPORTANT,
                 planning_task_difficulty=Difficulty.MEDIUM,
+                planning_task_scheduling_params=SchedulingParams.default_for(
+                    Difficulty.MEDIUM
+                ),
+                include_aspects_in_note=False,
+                include_goals_in_note=False,
             )
             new_time_plan_domain = await uow.get_for(TimePlanDomain).create(
                 new_time_plan_domain
@@ -358,6 +437,15 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
             new_first_schedule_stream = await uow.get_for(ScheduleStream).create(
                 new_first_schedule_stream,
             )
+            await GrantRightsToUserService(self._concept_registry).do_it(
+                context.domain_context,
+                uow,
+                EntityLink.std(
+                    ScheduleStream.__name__, new_first_schedule_stream.ref_id
+                ),
+                new_user.ref_id,
+                AccessLevel.OWNER,
+            )
 
             new_habit_collection = HabitCollection.new_habit_collection(
                 ctx=context.domain_context,
@@ -393,6 +481,11 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
                 },
                 writing_task_eisen=Eisen.IMPORTANT,
                 writing_task_difficulty=Difficulty.MEDIUM,
+                writing_task_scheduling_params=SchedulingParams.default_for(
+                    Difficulty.MEDIUM
+                ),
+                include_aspects_in_note=False,
+                include_goals_in_note=False,
             )
             journal_collection = await uow.get_for(JournalCollection).create(
                 journal_collection,
@@ -411,7 +504,14 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
                 doc_collection_ref_id=new_doc_collection.ref_id,
                 name=DirName("Root"),
             )
-            await uow.get_for(Dir).create(new_root_doc_dir)
+            new_root_doc_dir = await uow.get_for(Dir).create(new_root_doc_dir)
+            await GrantRightsToUserService(self._concept_registry).do_it(
+                context.domain_context,
+                uow,
+                EntityLink.std(Dir.__name__, new_root_doc_dir.ref_id),
+                new_user.ref_id,
+                AccessLevel.OWNER,
+            )
 
             new_smart_list_collection = SmartListCollection.new_smart_list_collection(
                 ctx=context.domain_context,
@@ -453,7 +553,14 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
                     prm_ref_id=new_prm.ref_id,
                     name=CircleName(circle_name),
                 )
-                await uow.get_for(Circle).create(new_circle)
+                new_circle = await uow.get_for(Circle).create(new_circle)
+                await GrantRightsToUserService(self._concept_registry).do_it(
+                    context.domain_context,
+                    uow,
+                    EntityLink.std(Circle.__name__, new_circle.ref_id),
+                    new_user.ref_id,
+                    AccessLevel.OWNER,
+                )
 
             new_push_integration_group = (
                 PushIntegrationGroup.new_push_integration_group(
@@ -503,6 +610,14 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
                 new_contact_domain
             )
 
+            new_location_domain = LocationDomain.new_location_domain(
+                ctx=context.domain_context,
+                workspace_ref_id=new_workspace.ref_id,
+            )
+            new_location_domain = await uow.get_for(LocationDomain).create(
+                new_location_domain
+            )
+
             new_gc_log = GCLog.new_gc_log(
                 ctx=context.domain_context,
                 workspace_ref_id=new_workspace.ref_id,
@@ -521,6 +636,22 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
             )
             new_stats_log = await uow.get_for(StatsLog).create(new_stats_log)
 
+            new_search_domain = SearchDomain.new_search_domain(
+                ctx=context.domain_context,
+                workspace_ref_id=new_workspace.ref_id,
+            )
+            new_search_domain = await uow.get_for(SearchDomain).create(
+                new_search_domain
+            )
+
+            new_publish_domain = PublishDomain.new_publish_domain(
+                ctx=context.domain_context,
+                workspace_ref_id=new_workspace.ref_id,
+            )
+            new_publish_domain = await uow.get_for(PublishDomain).create(
+                new_publish_domain
+            )
+
             new_user_workspace_link = UserWorkspaceLink.new_user_workspace_link(
                 ctx=context.domain_context,
                 user_ref_id=new_user.ref_id,
@@ -530,19 +661,21 @@ class InitUseCase(JupiterGuestMutationUseCase[InitArgs, InitResult]):
                 new_user_workspace_link
             )
 
-        index_service = SearchEntityIndexService(
-            self._ports, self._concept_registry, self._time_provider
-        )
-        await index_service.index(
-            workspace_ref_id=new_workspace.ref_id,
-            entity_type=Aspect.__name__,
-            entity_ref_id=new_root_aspect.ref_id,
-        )
+        # What was made is indexed after the answer, by the drain of the search
+        # mutation log, as for every other mutation: the transaction is over, so
+        # what it finds is there.
+        async with (
+            self._ports.search_indexing_storage_engine.get_unit_of_work() as iuow
+        ):
+            await iuow.search_mutation_log_record_repository.append_unindexed(
+                SearchMutationLogRecord.new_unindexed(
+                    ctx=context.domain_context,
+                    search_domain_ref_id=new_search_domain.ref_id,
+                    mutation_id=context.mutation_id,
+                ),
+            )
 
         auth_token = self._auth_token_stamper.stamp_for_general_long(new_user.ref_id)
-
-        if new_user.should_go_through_onboarding_flow:
-            await self._ports.crm.upsert_as_user(new_user)
 
         return InitResult(
             new_user=new_user,

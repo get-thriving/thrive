@@ -7,33 +7,16 @@ from jupiter.core.common.sub.notes.root import (
 )
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.entity_link import EntityLink
+from jupiter.framework.storage.archived_filter import archived_filter
 from jupiter.framework.storage.postgres.repository import (
     PostgresLeafEntityRepository,
 )
 from jupiter.framework.storage.repository import EntityNotFoundError
-from jupiter.framework.value import EnumValue
 from sqlalchemy import or_, select
 
 
 class PostgresNoteRepository(PostgresLeafEntityRepository[Note], NoteRepository):
     """A repository of notes."""
-
-    def _archived_clause(self, allow_archived: bool | EnumValue | list[JupiterArchivalReason]):  # type: ignore
-        """Return a WHERE fragment for archived handling (reused by queries)."""
-        if isinstance(allow_archived, bool):
-            if not allow_archived:
-                return self._table.c.archived.is_(False)
-            return None
-        if isinstance(allow_archived, EnumValue):
-            return (self._table.c.archived.is_(False)) | (
-                self._table.c.archival_reason == str(allow_archived.value)
-            )
-        if isinstance(allow_archived, list):
-            return (self._table.c.archived.is_(False)) | (
-                self._table.c.archival_reason.in_(
-                    [str(reason.value) for reason in allow_archived]
-                )
-            )
 
     async def load_for_owner(
         self,
@@ -45,9 +28,7 @@ class PostgresNoteRepository(PostgresLeafEntityRepository[Note], NoteRepository)
         """Retrieve a note via its owner link."""
         encoded = self._realm_codec_registry.db_encode(owner)
         query_stmt = select(self._table).where(self._table.c.owner == encoded)
-        clause = self._archived_clause(allow_archived)
-        if clause is not None:
-            query_stmt = query_stmt.where(clause)
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
         result = (await self._connection.execute(query_stmt)).first()
         if result is None:
             raise EntityNotFoundError(
@@ -65,9 +46,7 @@ class PostgresNoteRepository(PostgresLeafEntityRepository[Note], NoteRepository)
         """Retrieve a note via its owner link."""
         encoded = self._realm_codec_registry.db_encode(owner)
         query_stmt = select(self._table).where(self._table.c.owner == encoded)
-        clause = self._archived_clause(allow_archived)
-        if clause is not None:
-            query_stmt = query_stmt.where(clause)
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
         result = (await self._connection.execute(query_stmt)).first()
         if result is None:
             return None
@@ -88,9 +67,7 @@ class PostgresNoteRepository(PostgresLeafEntityRepository[Note], NoteRepository)
         query_stmt = select(self._table).where(
             self._table.c.note_collection_ref_id == note_collection_ref_id.as_int(),
         )
-        clause = self._archived_clause(allow_archived)
-        if clause is not None:
-            query_stmt = query_stmt.where(clause)
+        query_stmt = query_stmt.where(archived_filter(self._table, allow_archived))
         if filter_ref_ids:
             query_stmt = query_stmt.where(
                 self._table.c.ref_id.in_([r.as_int() for r in filter_ref_ids]),

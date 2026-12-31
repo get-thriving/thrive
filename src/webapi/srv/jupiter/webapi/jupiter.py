@@ -1,36 +1,86 @@
 """The jupiter Web RPC API."""
 
+# Wiring (ADR 0027): builds the WebAPI from its config and serves it.
+
 import asyncio
 import sys
 
-import aiohttp
 import jupiter.core
 import jupiter.webapi.config
 import jupiter.webapi.exceptions
-from jupiter.core.application.crm import CRM
-from jupiter.core.application.impl.crm.noop import NoOpCRM
-from jupiter.core.application.impl.crm.wix import WixCRM
+from google.cloud import storage
+from jupiter.core.apps.crm.crm import CRM, CrmDeploymentContext
+from jupiter.core.apps.crm.impl.noop import NoOpCRM
+from jupiter.core.apps.crm.impl.postgres.indexing_storage_engine import (
+    PostgresCRMIndexingStorageEngine,
+)
+from jupiter.core.apps.crm.impl.resend import ResendCRM
+from jupiter.core.apps.crm.impl.sqlite.indexing_storage_engine import (
+    SqliteCRMIndexingStorageEngine,
+)
+from jupiter.core.apps.crm.indexing_storage_engine import CRMIndexingStorageEngine
+from jupiter.core.auth.sub.apple.oauth_client import AppleOauthClient
+from jupiter.core.auth.sub.email_verification.email_sender import EmailSender
+from jupiter.core.auth.sub.email_verification.impl.noop import NoOpEmailSender
+from jupiter.core.auth.sub.email_verification.impl.resend import ResendEmailSender
+from jupiter.core.auth.sub.google.oauth_client import GoogleOauthClient
 from jupiter.core.backend_blend import (
-    JupiterWebApiCrmBackend,
+    JupiterCommerceBackend,
+    JupiterCrmBackend,
+    JupiterLocationResolver,
+    JupiterNotificationsBackend,
+    JupiterTelemetry,
+    JupiterWebApiEmailSender,
+    JupiterWebApiImageStore,
     JupiterWebApiSearchBackend,
     JupiterWebApiStorageEngine,
-    JupiterWebApiTelemetry,
 )
-from jupiter.core.config import JupiterPorts, build_global_properties
-from jupiter.core.search.impl.algolia.storage_engine import (
+from jupiter.core.commerce.impl.noop_stripe_client import NoopStripeClient
+from jupiter.core.commerce.impl.stripe_stripe_client import StripeStripeClient
+from jupiter.core.commerce.stripe_client import StripeClient
+from jupiter.core.commerce.stripe_origin import StripeOrigin
+from jupiter.core.common.sub.images.image_store import ImageStore
+from jupiter.core.common.sub.images.impl.gcs import GcsImageStore
+from jupiter.core.common.sub.images.impl.local import LocalImageStore
+from jupiter.core.common.sub.locations.resolver.impl.google_maps import (
+    GoogleMapsLocationResolver,
+)
+from jupiter.core.common.sub.locations.resolver.impl.noop import NoOpLocationResolver
+from jupiter.core.common.sub.locations.resolver.resolver import LocationResolver
+from jupiter.core.common.sub.search.impl.algolia.storage_engine import (
     AlgoliaSearchStorageEngine,
     AlgoliaSearchStorageEngineConfig,
 )
-from jupiter.core.search.impl.postgres.indexing_storage_engine import (
+from jupiter.core.common.sub.search.impl.postgres.indexing_storage_engine import (
     PostgresSearchIndexingStorageEngine,
 )
-from jupiter.core.search.impl.postgres.storage_engine import PostgresSearchStorageEngine
-from jupiter.core.search.impl.sqlite.indexing_storage_engine import (
+from jupiter.core.common.sub.search.impl.postgres.storage_engine import (
+    PostgresSearchStorageEngine,
+)
+from jupiter.core.common.sub.search.impl.sqlite.indexing_storage_engine import (
     SqliteSearchIndexingStorageEngine,
 )
-from jupiter.core.search.impl.sqlite.storage_engine import SqliteSearchStorageEngine
-from jupiter.core.search.indexing_storage_engine import SearchIndexingStorageEngine
-from jupiter.core.search.storage_engine import SearchStorageEngine
+from jupiter.core.common.sub.search.impl.sqlite.storage_engine import (
+    SqliteSearchStorageEngine,
+)
+from jupiter.core.common.sub.search.indexing_storage_engine import (
+    SearchIndexingStorageEngine,
+)
+from jupiter.core.common.sub.search.storage_engine import SearchStorageEngine
+from jupiter.core.config import JupiterPorts, build_global_properties
+from jupiter.core.infra.telemetry.sentry.jupiter_sentry_telemetry import (
+    JupiterSentryTelemetry,
+)
+from jupiter.core.notifications.impl.apple_push import ApplePush
+from jupiter.core.notifications.impl.firebase_push import FirebasePush
+from jupiter.core.notifications.impl.noop_notification_sender import (
+    NoOpNotificationSender,
+)
+from jupiter.core.notifications.impl.push_notification_sender import (
+    PushNotificationSender,
+)
+from jupiter.core.notifications.impl.web_push import WebPush
+from jupiter.core.notifications.notification_sender import NotificationSender
 from jupiter.framework.auth.auth_token_stamper import AuthTokenStamper
 from jupiter.framework.concepts.standard import ModuleExplorerConceptRegistry
 from jupiter.framework.mutation_inovcation.recorders.impl.postgres import (
@@ -57,7 +107,6 @@ from jupiter.framework.storage.sqlite.storage_engine import (
     SqliteDomainStorageEngine,
 )
 from jupiter.framework.telemetry.local.local import LocalTelemetry
-from jupiter.framework.telemetry.sentry.sentry import SentryTelemetry
 from jupiter.framework.telemetry.telemetry import Telemetry
 from jupiter.framework.time_provider import PerRequestTimeProvider
 from jupiter.webapi.config import JupiterWebApiAppForm, build_web_api_properties
@@ -68,7 +117,22 @@ async def main() -> None:
     """Application main function."""
     # Load configuration
     global_properties = build_global_properties()
-    service_properties = build_web_api_properties()
+    service_properties = build_web_api_properties(global_properties)
+
+    # Telemetry comes before anything else is built, so a failure in the rest of
+    # the startup is reported too (ADR 0026).
+    telemetry: Telemetry
+    if service_properties.telemetry == JupiterTelemetry.SENTRY:
+        telemetry = JupiterSentryTelemetry(
+            global_properties,
+            service_properties.sentry_dsn,
+            service="webapi-srv",
+            long_running=True,
+            traces_sample_rate=service_properties.sentry_traces_sample_rate,
+        )
+    else:
+        telemetry = LocalTelemetry()
+    telemetry.prepare()
 
     # Basic infrastructure
     realm_codec_registry = ModuleExplorerRealmCodecRegistry.build_from_module_root(
@@ -83,8 +147,6 @@ async def main() -> None:
         auth_token_secret=service_properties.auth_token_secret,
         time_provider=request_time_provider,
     )
-
-    aio_session = aiohttp.ClientSession()
 
     if service_properties.storage_engine == JupiterWebApiStorageEngine.SQLITE:
         sqlite_connection = SqliteConnection(
@@ -102,16 +164,6 @@ async def main() -> None:
                 service_properties.alembic_migrations_path,
             ),
         )
-
-    # Operational infrastructure
-    telemetry: Telemetry
-
-    if service_properties.telemetry == JupiterWebApiTelemetry.SENTRY:
-        telemetry = SentryTelemetry(service_properties.sentry_dsn)
-    else:
-        telemetry = LocalTelemetry()
-
-    telemetry.prepare()
 
     mutation_invocation_storage_engine: MutationInvocationStorageEngine
     if service_properties.storage_engine == JupiterWebApiStorageEngine.SQLITE:
@@ -171,22 +223,141 @@ async def main() -> None:
             realm_codec_registry, postgres_connection
         )
 
-    crm: CRM
-    if service_properties.crm_backend == JupiterWebApiCrmBackend.WIX:
-        crm = WixCRM(
-            api_key=service_properties.wix_api_key,
-            account_id=service_properties.wix_account_id,
-            site_id=service_properties.wix_site_id,
-            session=aio_session,
+    crm_indexing_storage_engine: CRMIndexingStorageEngine
+    if service_properties.storage_engine == JupiterWebApiStorageEngine.SQLITE:
+        crm_indexing_storage_engine = SqliteCRMIndexingStorageEngine(
+            realm_codec_registry, sqlite_connection
         )
     else:
-        crm = NoOpCRM()
+        crm_indexing_storage_engine = PostgresCRMIndexingStorageEngine(
+            realm_codec_registry, postgres_connection
+        )
+
+    deployment = CrmDeploymentContext(
+        universe=global_properties.universe,
+        env=global_properties.env,
+        instance=global_properties.instance,
+    )
+    crm: CRM
+    if global_properties.crm_backend == JupiterCrmBackend.RESEND:
+        crm = ResendCRM(
+            api_key=service_properties.resend_api_key,
+            deployment=deployment,
+        )
+    else:
+        crm = NoOpCRM(deployment=deployment)
+
+    google_oauth_client = GoogleOauthClient(
+        client_id=service_properties.google_client_id,
+        client_secret=service_properties.google_client_secret,
+        refresh_token_encryption_key=service_properties.google_refresh_token_encryption_key,
+        realm_codec_registry=realm_codec_registry,
+    )
+    apple_oauth_client = AppleOauthClient(
+        team_id=service_properties.apple_team_id,
+        key_id=service_properties.apple_key_id,
+        services_id=service_properties.apple_services_id,
+        native_client_id=service_properties.apple_native_client_id or None,
+        private_key_pem=service_properties.apple_private_key,
+        refresh_token_encryption_key=service_properties.apple_refresh_token_encryption_key,
+        realm_codec_registry=realm_codec_registry,
+    )
+
+    email_sender: EmailSender
+    if service_properties.email_sender_backend == JupiterWebApiEmailSender.RESEND:
+        email_sender = ResendEmailSender(
+            api_key=service_properties.resend_api_key,
+            from_email=service_properties.resend_from_email,
+        )
+    else:
+        email_sender = NoOpEmailSender(env=global_properties.env)
+
+    stripe_client: StripeClient
+    if global_properties.commerce_backend == JupiterCommerceBackend.STRIPE:
+        stripe_client = StripeStripeClient(
+            api_key=service_properties.stripe_api_key,
+            webhook_secret=service_properties.stripe_webhook_secret,
+            managed_payments=service_properties.stripe_managed_payments,
+            portal_login_url=service_properties.stripe_portal_login_url,
+            origin=StripeOrigin(
+                instance=global_properties.instance,
+                env=global_properties.env,
+                universe=global_properties.universe,
+            ),
+        )
+    else:
+        stripe_client = NoopStripeClient()
+
+    location_resolver: LocationResolver
+    if global_properties.location_resolver == JupiterLocationResolver.GOOGLE_MAPS:
+        location_resolver = GoogleMapsLocationResolver(
+            service_properties.google_maps_api_key
+        )
+    else:
+        location_resolver = NoOpLocationResolver()
+
+    image_store: ImageStore
+    if service_properties.image_store.backend == JupiterWebApiImageStore.GCS:
+        image_store = GcsImageStore(
+            storage.Client.from_service_account_info(
+                service_properties.image_store.gcs_credentials
+            ),
+            service_properties.image_store.gcs_buckets,
+            global_properties.instance,
+        )
+    else:
+        image_store = LocalImageStore(
+            service_properties.image_store.local_root, global_properties.instance
+        )
+
+    notification_sender: NotificationSender
+    if global_properties.notifications_backend == JupiterNotificationsBackend.PUSH:
+        assert (
+            service_properties.notification_sender.web_push_key is not None
+        ), "The config refuses to start without it"
+        apple_push = (
+            ApplePush(
+                service_properties.notification_sender.apple_push_key,
+                service_properties.notification_sender.apple_bundle_id,
+                request_time_provider,
+                is_sandbox=service_properties.notification_sender.apple_is_sandbox,
+            )
+            if service_properties.notification_sender.apple_push_key is not None
+            else None
+        )
+        firebase_push = (
+            FirebasePush(
+                service_properties.notification_sender.firebase_account,
+                request_time_provider,
+            )
+            if service_properties.notification_sender.firebase_account is not None
+            else None
+        )
+        notification_sender = PushNotificationSender(
+            WebPush(
+                service_properties.notification_sender.web_push_key,
+                service_properties.notification_sender.web_push_contact,
+                request_time_provider,
+            ),
+            apple_push,
+            firebase_push,
+        )
+    else:
+        notification_sender = NoOpNotificationSender()
 
     ports = JupiterPorts(
         domain_storage_engine=domain_storage_engine,
         search_storage_engine=search_storage_engine,
         search_indexing_storage_engine=search_indexing_storage_engine,
+        crm_indexing_storage_engine=crm_indexing_storage_engine,
         crm=crm,
+        email_sender=email_sender,
+        stripe_client=stripe_client,
+        image_store=image_store,
+        location_resolver=location_resolver,
+        notification_sender=notification_sender,
+        google_oauth_client=google_oauth_client,
+        apple_oauth_client=apple_oauth_client,
     )
 
     # Build the app form
@@ -217,9 +388,14 @@ async def main() -> None:
     rich_print(f"  Universe: {global_properties.universe}")
     rich_print(f"  Environment: {global_properties.env}")
     rich_print(f"  Instance: {global_properties.instance}")
-    rich_print(f"  Hosting: {global_properties.universe.hosting}")
+    rich_print(f"  Hosting: {global_properties.hosting}")
     rich_print("-" * 80)
     rich_print("Component Classes:")
+    rich_print(f"  Auth Provider: {global_properties.auth_provider}")
+    rich_print(
+        "  Email Verification Strategy: "
+        f"{global_properties.email_verification_strategy}"
+    )
     rich_print(f"  Telemetry: {telemetry.__class__.__name__}")
     rich_print(
         "  Mutation Invocation Storage Engine: "
@@ -232,7 +408,20 @@ async def main() -> None:
     )
     rich_print(f"  Domain Storage Engine: {domain_storage_engine.__class__.__name__}")
     rich_print(f"  Search Storage Engine: {search_storage_engine.__class__.__name__}")
+    rich_print(
+        f"  Search Indexing Storage Engine: {search_indexing_storage_engine.__class__.__name__}"
+    )
+    rich_print(
+        f"  CRM Indexing Storage Engine: {crm_indexing_storage_engine.__class__.__name__}"
+    )
     rich_print(f"  CRM: {crm.__class__.__name__}")
+    rich_print(f"  Email Sender: {email_sender.__class__.__name__}")
+    rich_print(f"  Stripe Client: {stripe_client.__class__.__name__}")
+    rich_print(f"  Image Store: {image_store.__class__.__name__}")
+    rich_print(f"  Location Resolver: {location_resolver.__class__.__name__}")
+    rich_print(f"  Notification Sender: {notification_sender.__class__.__name__}")
+    rich_print(f"  Google OAuth Client: {google_oauth_client.__class__.__name__}")
+    rich_print(f"  Apple OAuth Client: {apple_oauth_client.__class__.__name__}")
     rich_print("=" * 80)
 
     # Run the app form
@@ -245,13 +434,25 @@ async def main() -> None:
                 await sqlite_connection.dispose()
             finally:
                 pass
-        elif service_properties.storage_engine == JupiterWebApiStorageEngine.POSTGRES:
+        else:
             try:
                 await postgres_connection.dispose()
             finally:
                 pass
         try:
-            await aio_session.close()
+            await google_oauth_client.close()
+        finally:
+            pass
+        try:
+            await apple_oauth_client.close()
+        finally:
+            pass
+        try:
+            await search_storage_engine.close()
+        finally:
+            pass
+        try:
+            await crm.close()
         finally:
             pass
         try:
@@ -262,7 +463,13 @@ async def main() -> None:
 
 def sync_main() -> None:
     """Run the main function synchronously."""
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        # How watchfiles stops the service to reload it on a change, and how a
+        # person stops it. Uvicorn finishes shutting down and then raises the
+        # signal again, which is no error to print a traceback for.
+        pass
 
 
 if __name__ == "__main__":

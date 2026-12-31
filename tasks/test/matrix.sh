@@ -80,11 +80,12 @@ run_dev_matrix_cell() {
     local storage_engine=$2
     local instance="${matrix_base}-${run_mode}-${storage_engine}"
 
-    local webapi_port webapi_postgres_port api_port webui_port docs_port mcp_port
+    local webapi_port webapi_postgres_port api_port webui_port published_port docs_port mcp_port
     webapi_port=$(get_free_port)
     webapi_postgres_port=$(get_free_port)
     api_port=$(get_free_port)
     webui_port=$(get_free_port)
+    published_port=$(get_free_port)
     docs_port=$(get_free_port)
     mcp_port=$(get_free_port)
 
@@ -97,6 +98,8 @@ run_dev_matrix_cell() {
         webapi_telemetry=local
         webapi_search=sql
         webapi_crm=noop
+        webapi_auth_provider=local
+        webapi_email_sender=noop
         run_jupiter_webapp \
             dev \
             "$instance" \
@@ -104,6 +107,7 @@ run_dev_matrix_cell() {
             "$webapi_postgres_port" \
             "$api_port" \
             "$webui_port" \
+            "$published_port" \
             "$docs_port" \
             "$mcp_port" \
             wait:all \
@@ -116,7 +120,9 @@ run_dev_matrix_cell() {
             "$storage_engine" \
             "$webapi_telemetry" \
             "$webapi_search" \
-            "$webapi_crm"
+            "$webapi_crm" \
+            "$webapi_auth_provider" \
+            "$webapi_email_sender"
         run_int dev local "$instance"
     )
 }
@@ -125,11 +131,12 @@ run_thrive_sh_test_matrix_cell() {
     local storage_engine=$1
     local instance="${matrix_base}-thsh-${storage_engine}"
 
-    local webapi_port webapi_postgres_port api_port webui_port docs_port mcp_port
+    local webapi_port webapi_postgres_port api_port webui_port published_port docs_port mcp_port
     webapi_port=$(get_free_port)
     webapi_postgres_port=$(get_free_port)
     api_port=$(get_free_port)
     webui_port=$(get_free_port)
+    published_port=$(get_free_port)
     docs_port=$(get_free_port)
     mcp_port=$(get_free_port)
 
@@ -142,6 +149,8 @@ run_thrive_sh_test_matrix_cell() {
         webapi_telemetry=local
         webapi_search=sql
         webapi_crm=noop
+        webapi_auth_provider=local
+        webapi_email_sender=noop
         run_jupiter_webapp \
             thrive-sh-test \
             "$instance" \
@@ -149,6 +158,7 @@ run_thrive_sh_test_matrix_cell() {
             "$webapi_postgres_port" \
             "$api_port" \
             "$webui_port" \
+            "$published_port" \
             "$docs_port" \
             "$mcp_port" \
             wait:all \
@@ -161,7 +171,9 @@ run_thrive_sh_test_matrix_cell() {
             "$storage_engine" \
             "$webapi_telemetry" \
             "$webapi_search" \
-            "$webapi_crm"
+            "$webapi_crm" \
+            "$webapi_auth_provider" \
+            "$webapi_email_sender"
         run_int thrive-sh-test staging "$instance"
     )
 }

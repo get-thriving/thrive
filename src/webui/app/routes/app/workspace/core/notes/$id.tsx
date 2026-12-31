@@ -1,17 +1,16 @@
 import type { EntitySummary, Note } from "@jupiter/webapi-client";
-import { ApiError } from "@jupiter/webapi-client";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
-import { useActionData, useNavigation } from "@remix-run/react";
-import { ReasonPhrases, StatusCodes } from "http-status-codes";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
+import { redirect, useActionData, useNavigation } from "react-router";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 import { makeLeafErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
 import { GlobalError } from "@jupiter/core/infra/component/errors";
-import { LeafPanel } from "@jupiter/core/infra/component/layout/leaf-panel";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
 import { SectionCard } from "@jupiter/core/infra/component/section-card";
-import { validationErrorToUIErrorInfo } from "@jupiter/core/infra/action-result";
 import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { EntityNoteEditor } from "@jupiter/core/infra/component/entity-note-editor";
 import { EntitySummaryLink } from "#/core/common/component/entity-summary-link";
@@ -19,10 +18,15 @@ import { TopLevelInfoContext } from "#/core/infra/top-level-context";
 import { useContext } from "react";
 import { noteOwnerLinkToEntityTag } from "#/core/common/sub/notes/note-owner-to-entity-tag";
 import { parseNoteOwner } from "#/core/common/sub/notes/parse-note-owner";
-
-import { getLoggedInApiClient } from "~/api-clients.server";
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
+import {
+  handleActionApiError,
+  handleLoaderApiError,
+} from "@jupiter/core/infra/errors.server";
+import { entityOwnedByCurrentUser } from "#/core/common/sub/access/access-level";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import { strataEntityLabel } from "@jupiter/core/infra/strata/strata-entity-label";
 
 const ParamsSchema = z.object({
   id: z.string(),
@@ -39,6 +43,7 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
 
 export const handle = {
   displayType: DisplayType.LEAF,
+  label: strataEntityLabel("Note"),
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -51,18 +56,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       allow_archived: true,
     });
 
-    return json({
+    return {
       note: result.note as Note,
-    });
+      owner: result.owner,
+    };
   } catch (error) {
-    if (error instanceof ApiError && error.status === StatusCodes.NOT_FOUND) {
-      throw new Response(ReasonPhrases.NOT_FOUND, {
-        status: StatusCodes.NOT_FOUND,
-        statusText: ReasonPhrases.NOT_FOUND,
-      });
-    }
-
-    throw error;
+    handleLoaderApiError(error);
   }
 }
 
@@ -88,19 +87,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/core/notes`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
-    ) {
-      return json(validationErrorToUIErrorInfo(error.body));
-    }
-
-    throw error;
+    return handleActionApiError(error);
   }
 }
 
@@ -113,16 +102,23 @@ export default function NoteDetail() {
   const navigation = useNavigation();
   const topLevelInfo = useContext(TopLevelInfoContext);
 
+  const ownedByCurrentUser = entityOwnedByCurrentUser(
+    loaderData.owner?.ref_id,
+    topLevelInfo.user.ref_id,
+  );
   const inputsEnabled =
-    navigation.state === "idle" && !loaderData.note.archived;
+    navigation.state === "idle" &&
+    !loaderData.note.archived &&
+    ownedByCurrentUser;
 
   return (
-    <LeafPanel
+    <EntityPanel
+      kind="leaf"
       key={`core/notes/${loaderData.note.ref_id}`}
       fakeKey={`core/notes/${loaderData.note.ref_id}`}
       returnLocation="/app/workspace/core/notes"
       inputsEnabled={inputsEnabled}
-      showArchiveAndRemoveButton
+      showArchiveAndRemoveButton={ownedByCurrentUser}
       entityArchived={loaderData.note.archived}
     >
       <GlobalError actionResult={actionData} />
@@ -151,7 +147,7 @@ export default function NoteDetail() {
           inputsEnabled={inputsEnabled}
         />
       </SectionCard>
-    </LeafPanel>
+    </EntityPanel>
   );
 }
 

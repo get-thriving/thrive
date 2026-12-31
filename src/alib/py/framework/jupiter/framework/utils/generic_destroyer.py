@@ -1,12 +1,14 @@
 """A generic archiver service."""
 
-from typing import cast
+from typing import TypeAlias, cast
 
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
+    ContainsAtMostOne,
     ContainsLink,
     CrownEntity,
+    OwnsAtMostOne,
     OwnsLink,
     RefsMany,
     RootEntity,
@@ -20,7 +22,12 @@ from jupiter.framework.storage.repository import (
     EntityNotFoundError,
     RecordNotFoundError,
 )
-from jupiter.framework.utils.nested_dir_removal import remove_nested_dirs_first
+from jupiter.framework.utils.nested_removal import remove_nested_first
+
+EntityContainsLinkField: TypeAlias = (
+    ContainsLink[TrunkEntity] | ContainsLink[StubEntity] | ContainsLink[CrownEntity]
+)
+RecordContainsLinkField: TypeAlias = ContainsRecordLink[Record]
 
 
 async def generic_destroyer(
@@ -34,11 +41,11 @@ async def generic_destroyer(
     async def _remover(
         entity: RootEntity | TrunkEntity | StubEntity | CrownEntity,
     ) -> None:
-        async def _recurse_into_child_dir(child: CrownEntity) -> None:
+        async def _recurse_into_nested(child: CrownEntity) -> None:
             await _remover(child)
 
         if isinstance(entity, CrownEntity):
-            await remove_nested_dirs_first(uow, entity, _recurse_into_child_dir)
+            await remove_nested_first(uow, entity, _recurse_into_nested)
 
         for field in entity.__class__.__dict__.values():
             if isinstance(field, RefsMany | OwnsLink):
@@ -50,6 +57,20 @@ async def generic_destroyer(
                 if isinstance(field, RefsMany) and any(
                     isinstance(v, list) for v in filters.values()
                 ):
+                    continue
+                if issubclass(field.the_type, StubEntity) or issubclass(
+                    field.the_type, TrunkEntity
+                ):
+                    try:
+                        linked_stub_entity = await uow.get_for(
+                            field.the_type
+                        ).load_by_parent(entity.ref_id)
+                    except EntityNotFoundError:
+                        if isinstance(field, ContainsAtMostOne | OwnsAtMostOne):
+                            continue
+                        raise
+
+                    await _remover(linked_stub_entity)
                     continue
                 if not issubclass(field.the_type, CrownEntity):
                     raise Exception(
@@ -68,18 +89,24 @@ async def generic_destroyer(
                     await _remover(linked_entity)
                 continue
 
-            if not isinstance(field, ContainsLink) and not isinstance(
-                field, ContainsRecordLink
-            ):
-                continue
+        link_fields = [
+            field
+            for field in entity.__class__.__dict__.values()
+            if isinstance(field, ContainsLink) or isinstance(field, ContainsRecordLink)
+        ]
 
+        async def _process_entity_link_field(
+            field: EntityContainsLinkField,
+        ) -> None:
             if issubclass(field.the_type, TrunkEntity):
                 try:
                     linked_trunk_entity = await uow.get_for(
                         field.the_type
                     ).load_by_parent(entity.ref_id)
                 except EntityNotFoundError:
-                    continue
+                    if isinstance(field, ContainsAtMostOne | OwnsAtMostOne):
+                        return
+                    raise
 
                 await _remover(linked_trunk_entity)
             elif issubclass(field.the_type, StubEntity):
@@ -88,30 +115,49 @@ async def generic_destroyer(
                         field.the_type
                     ).load_by_parent(entity.ref_id)
                 except EntityNotFoundError:
-                    continue
+                    if isinstance(field, ContainsAtMostOne | OwnsAtMostOne):
+                        return
+                    raise
 
                 await _remover(linked_stub_entity)
-            elif issubclass(field.the_type, CrownEntity):
-                linked_entities = await uow.get_for(field.the_type).find_all(
-                    parent_ref_id=entity.ref_id, allow_archived=True
-                )
+            else:
+                # Only links to trunks, stubs and crowns are handed in.
+                linked_entities = await uow.get_for(
+                    cast(type[CrownEntity], field.the_type)
+                ).find_all(parent_ref_id=entity.ref_id, allow_archived=True)
 
                 for linked_entity in linked_entities:
                     await _remover(linked_entity)
-            elif issubclass(field.the_type, Record):
-                linked_records = await uow.get_for_record(field.the_type).find_all(
-                    entity.ref_id,
-                )
 
-                for linked_record in linked_records:
-                    try:
-                        await uow.get_for_record(field.the_type).remove(
-                            linked_record.raw_key
-                        )
-                    except RecordNotFoundError:
-                        continue
-            else:
-                raise Exception(f"Unsupported field type {field.the_type}")
+        async def _process_record_link_field(
+            field: RecordContainsLinkField,
+        ) -> None:
+            linked_records = await uow.get_for_record(field.the_type).find_all(
+                entity.ref_id,
+            )
+
+            for linked_record in linked_records:
+                try:
+                    await uow.get_for_record(field.the_type).remove(
+                        linked_record.raw_key
+                    )
+                except RecordNotFoundError:
+                    continue
+
+        for field in link_fields:
+            if isinstance(field, ContainsLink) and (
+                issubclass(field.the_type, TrunkEntity)
+                or issubclass(field.the_type, StubEntity)
+            ):
+                await _process_entity_link_field(cast(EntityContainsLinkField, field))
+        for field in link_fields:
+            if isinstance(field, ContainsRecordLink):
+                await _process_record_link_field(cast(RecordContainsLinkField, field))
+        for field in link_fields:
+            if isinstance(field, ContainsLink) and issubclass(
+                field.the_type, CrownEntity
+            ):
+                await _process_entity_link_field(cast(EntityContainsLinkField, field))
 
         try:
             await uow.get_for(entity.__class__).remove(ctx, entity.ref_id)
@@ -119,7 +165,7 @@ async def generic_destroyer(
             return
 
     try:
-        entity = await uow.get_for(entity_type).load_by_id(ref_id)
+        entity = await uow.get_for(entity_type).load_by_id(ref_id, allow_archived=True)
     except EntityNotFoundError:
         return
 

@@ -3,8 +3,24 @@
 import abc
 from collections.abc import Iterable
 
-from jupiter.core.big_plans.collection import BigPlanCollection
-from jupiter.core.chores.collection import ChoreCollection
+from jupiter.core.apps.big_plans.collection import BigPlanCollection
+from jupiter.core.apps.chores.collection import ChoreCollection
+from jupiter.core.apps.docs.root import DocCollection
+from jupiter.core.apps.habits.collection import HabitCollection
+from jupiter.core.apps.journals.collection import JournalCollection
+from jupiter.core.apps.life_plan.root import LifePlan
+from jupiter.core.apps.metrics.collection import MetricCollection
+from jupiter.core.apps.prm.root import PRM
+from jupiter.core.apps.schedule.domain import ScheduleDomain
+from jupiter.core.apps.smart_lists.collection import (
+    SmartListCollection,
+)
+from jupiter.core.apps.time_plans.domain import TimePlanDomain
+from jupiter.core.apps.todo.domain import TodoDomain
+from jupiter.core.apps.vacations.collection import VacationCollection
+from jupiter.core.apps.working_mem.collection import (
+    WorkingMemCollection,
+)
 from jupiter.core.common.sub.contacts.root import ContactDomain
 from jupiter.core.common.sub.inbox_tasks.collection import (
     InboxTaskCollection,
@@ -25,10 +41,12 @@ from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
     TODO_TASK,
     WORKING_MEM_CLEANUP,
 )
+from jupiter.core.common.sub.locations.root import LocationDomain
 from jupiter.core.common.sub.notes.collection import NoteCollection
+from jupiter.core.common.sub.publish.root import PublishDomain
+from jupiter.core.common.sub.search.domain import SearchDomain
 from jupiter.core.common.sub.tags.root import TagDomain
 from jupiter.core.common.sub.time_events.domain import TimeEventDomain
-from jupiter.core.docs.root import DocCollection
 from jupiter.core.features import (
     WorkspaceFeature,
     WorkspaceFeatureFlags,
@@ -36,27 +54,12 @@ from jupiter.core.features import (
 )
 from jupiter.core.gc.log import GCLog
 from jupiter.core.gen.log import GenLog
-from jupiter.core.habits.collection import HabitCollection
 from jupiter.core.home.config import HomeConfig
-from jupiter.core.journals.collection import JournalCollection
-from jupiter.core.life_plan.root import LifePlan
-from jupiter.core.metrics.collection import MetricCollection
 from jupiter.core.named_entity_tag import NamedEntityTag
-from jupiter.core.prm.root import PRM
 from jupiter.core.push_integrations.group import (
     PushIntegrationGroup,
 )
-from jupiter.core.schedule.domain import ScheduleDomain
-from jupiter.core.smart_lists.collection import (
-    SmartListCollection,
-)
 from jupiter.core.stats.log import StatsLog
-from jupiter.core.time_plans.domain import TimePlanDomain
-from jupiter.core.todo.domain import TodoDomain
-from jupiter.core.vacations.collection import VacationCollection
-from jupiter.core.working_mem.collection import (
-    WorkingMemCollection,
-)
 from jupiter.core.workspaces.name import WorkspaceName
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
@@ -68,6 +71,7 @@ from jupiter.framework.entity import (
     update_entity_action,
 )
 from jupiter.framework.storage.repository import (
+    EntityAlreadyExistsError,
     EntityNotFoundError,
     RootEntityRepository,
 )
@@ -107,10 +111,13 @@ class Workspace(RootEntity):
     time_event_domain = ContainsOne(TimeEventDomain, workspace_ref_id=IsRefId())
     tag_domain = ContainsOne(TagDomain, workspace_ref_id=IsRefId())
     contact_domain = ContainsOne(ContactDomain, workspace_ref_id=IsRefId())
+    location_domain = ContainsOne(LocationDomain, workspace_ref_id=IsRefId())
 
     gc_log = ContainsOne(GCLog, workspace_ref_id=IsRefId())
     gen_log = ContainsOne(GenLog, workspace_ref_id=IsRefId())
     stats_log = ContainsOne(StatsLog, workspace_ref_id=IsRefId())
+    search_domain = ContainsOne(SearchDomain, workspace_ref_id=IsRefId())
+    publish_domain = ContainsOne(PublishDomain, workspace_ref_id=IsRefId())
 
     @staticmethod
     @create_entity_action
@@ -210,12 +217,25 @@ class Workspace(RootEntity):
                 WorkspaceFeature.HABITS
             ):
                 inferred_entity_tags.append(entity_tag)
+            elif entity_tag is NamedEntityTag.HABIT_STACK and self.is_feature_available(
+                WorkspaceFeature.HABITS
+            ):
+                inferred_entity_tags.append(entity_tag)
             elif entity_tag is NamedEntityTag.CHORE and self.is_feature_available(
+                WorkspaceFeature.CHORES
+            ):
+                inferred_entity_tags.append(entity_tag)
+            elif entity_tag is NamedEntityTag.CHORE_STACK and self.is_feature_available(
                 WorkspaceFeature.CHORES
             ):
                 inferred_entity_tags.append(entity_tag)
             elif entity_tag is NamedEntityTag.BIG_PLAN and self.is_feature_available(
                 WorkspaceFeature.BIG_PLANS
+            ):
+                inferred_entity_tags.append(entity_tag)
+            elif (
+                entity_tag is NamedEntityTag.BIG_PLAN_MILESTONE
+                and self.is_feature_available(WorkspaceFeature.BIG_PLANS)
             ):
                 inferred_entity_tags.append(entity_tag)
             elif entity_tag is NamedEntityTag.JOURNAL and self.is_feature_available(
@@ -227,6 +247,10 @@ class Workspace(RootEntity):
             ):
                 inferred_entity_tags.append(entity_tag)
             elif entity_tag is NamedEntityTag.VACATION and self.is_feature_available(
+                WorkspaceFeature.VACATIONS
+            ):
+                inferred_entity_tags.append(entity_tag)
+            elif entity_tag is NamedEntityTag.TRAVEL_WISH and self.is_feature_available(
                 WorkspaceFeature.VACATIONS
             ):
                 inferred_entity_tags.append(entity_tag)
@@ -345,6 +369,10 @@ class Workspace(RootEntity):
 
 class WorkspaceNotFoundError(EntityNotFoundError):
     """Error raised when a workspace is not found."""
+
+
+class WorkspaceAlreadyExistsError(EntityAlreadyExistsError):
+    """Error raised when a workspace already exists for a user."""
 
 
 class WorkspaceRepository(RootEntityRepository[Workspace], abc.ABC):

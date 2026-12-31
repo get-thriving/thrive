@@ -4,28 +4,24 @@ import type {
   HomeWidget,
   SmallScreenHomeTabWidgetPlacement,
 } from "@jupiter/webapi-client";
-import {
-  ApiError,
-  HomeTabTarget,
-  NamedEntityTag,
-} from "@jupiter/webapi-client";
+import { HomeTabTarget, NamedEntityTag } from "@jupiter/webapi-client";
 import { Box, Button, Stack, useTheme } from "@mui/material";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { json, redirect } from "@remix-run/node";
-import type { ShouldRevalidateFunction } from "@remix-run/react";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  ShouldRevalidateFunction,
+} from "react-router";
 import {
+  redirect,
   useParams,
   Link,
-  Outlet,
   useLocation,
   useNavigation,
   useSearchParams,
-} from "@remix-run/react";
-import { AnimatePresence } from "framer-motion";
+} from "react-router";
 import { z } from "zod";
 import { parseForm, parseParams, parseQuery, parseQuerySafe } from "zodix";
 import TuneIcon from "@mui/icons-material/Tune";
-import { StatusCodes } from "http-status-codes";
 import { Fragment, useContext } from "react";
 import {
   isWidgetDimensionKSized,
@@ -34,13 +30,10 @@ import {
   widgetTypeName,
 } from "@jupiter/core/home/sub/widget/root";
 import { makeBranchErrorBoundary } from "@jupiter/core/infra/component/error-boundary";
-import { BranchPanel } from "@jupiter/core/infra/component/layout/branch-panel";
+import { EntityPanel } from "@jupiter/core/infra/component/layout/entity-panel";
+import { NestedOutlet } from "@jupiter/core/infra/component/layout/nested-outlet";
 import { NestingAwareBlock } from "@jupiter/core/infra/component/layout/nesting-aware-block";
-import {
-  DisplayType,
-  useBranchNeedsToShowLeaf,
-} from "@jupiter/core/infra/component/use-nested-entities";
-import { validationErrorToUIErrorInfo } from "@jupiter/core/infra/action-result";
+import { DisplayType } from "@jupiter/core/infra/component/use-nested-entities";
 import { useBigScreen } from "@jupiter/core/infra/component/use-big-screen";
 import { EntityLink } from "@jupiter/core/infra/component/entity-card";
 import {
@@ -48,11 +41,16 @@ import {
   NavSingle,
 } from "@jupiter/core/infra/component/section-actions";
 import { TopLevelInfoContext } from "@jupiter/core/infra/top-level-context";
-
-import { newURLParams } from "~/logic/navigation";
-import { useLoaderDataSafeForAnimation } from "~/rendering/use-loader-data-for-animation";
-import { standardShouldRevalidate } from "~/rendering/standard-should-revalidate";
-import { getLoggedInApiClient } from "~/api-clients.server";
+import {
+  handleActionApiError,
+  handleLoaderApiError,
+} from "@jupiter/core/infra/errors.server";
+import { newURLParams } from "@jupiter/core/infra/navigation";
+import { useLoaderDataSafeForAnimation } from "@jupiter/core/infra/component/use-loader-data-for-animation";
+import { standardShouldRevalidate } from "@jupiter/core/infra/should-revalidate";
+import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
+import type { StrataHandle } from "#/core/infra/strata/strata-handle";
+import { strataEntityLabel } from "@jupiter/core/infra/strata/strata-entity-label";
 
 enum Action {
   ADD_WIDGET = "add",
@@ -81,29 +79,35 @@ const UpdateFormSchema = z.discriminatedUnion("intent", [
 
 export const handle = {
   displayType: DisplayType.BRANCH,
+  strata: { size: "M" } satisfies StrataHandle,
+  label: strataEntityLabel("Tab"),
 };
 
-export async function loader({ request, params }: LoaderFunctionArgs) {
+export async function loader({ request, url, params }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const { id, widgetId } = parseParams(params, ParamsSchema);
-  const url = new URL(request.url);
   const query = parseQuerySafe(request, QuerySchema);
 
   if (query.error) {
+    const next = new URL(url.href);
     if (widgetId) {
-      url.searchParams.set("action", Action.MOVE_WIDGET);
+      next.searchParams.set("action", Action.MOVE_WIDGET);
     } else {
-      url.searchParams.set("action", Action.ADD_WIDGET);
+      next.searchParams.set("action", Action.ADD_WIDGET);
     }
-    return redirect(url.pathname + url.search);
+    return redirect(next.pathname + next.search);
   }
 
-  const result = await apiClient.home.homeTabLoad({
-    ref_id: id,
-    allow_archived: true,
-  });
+  try {
+    const result = await apiClient.home.homeTabLoad({
+      ref_id: id,
+      allow_archived: true,
+    });
 
-  return json(result);
+    return result;
+  } catch (error) {
+    handleLoaderApiError(error);
+  }
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -128,19 +132,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
         return redirect(`/app/workspace/home/settings`);
       }
-
-      default:
-        throw new Response("Bad Intent", { status: 500 });
     }
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === StatusCodes.UNPROCESSABLE_ENTITY
-    ) {
-      return json(validationErrorToUIErrorInfo(error.body));
-    }
-
-    throw error;
+    return handleActionApiError(error);
   }
 }
 
@@ -149,7 +143,6 @@ export const shouldRevalidate: ShouldRevalidateFunction =
 
 export default function HomeTab() {
   const loaderData = useLoaderDataSafeForAnimation<typeof loader>();
-  const shouldShowALeaf = useBranchNeedsToShowLeaf();
   const navigation = useNavigation();
   const inputsEnabled = navigation.state === "idle";
   const [queryRaw] = useSearchParams();
@@ -157,14 +150,14 @@ export default function HomeTab() {
   const topLevelInfo = useContext(TopLevelInfoContext);
 
   return (
-    <BranchPanel
+    <EntityPanel
+      kind="branch"
       key={`home-tab-${loaderData.tab.ref_id}`}
       entityType={NamedEntityTag.HOME_TAB}
       entityRefId={loaderData.tab.ref_id}
       showArchiveAndRemoveButton
       inputsEnabled={inputsEnabled}
       entityArchived={loaderData.tab.archived}
-      createLocation={`/app/workspace/home/settings/tabs/${loaderData.tab.ref_id}/widgets/new`}
       returnLocation="/app/workspace/home/settings"
       actions={
         <SectionActions
@@ -172,6 +165,12 @@ export default function HomeTab() {
           topLevelInfo={topLevelInfo}
           inputsEnabled={inputsEnabled}
           actions={[
+            NavSingle({
+              id: "branch-new-leaf-entity",
+              text: "New",
+              link: `/app/workspace/home/settings/tabs/${loaderData.tab.ref_id}/widgets/new`,
+              disabled: loaderData.tab.archived,
+            }),
             NavSingle({
               text: "Details",
               link: `/app/workspace/home/settings/tabs/${loaderData.tab.ref_id}/details`,
@@ -181,7 +180,7 @@ export default function HomeTab() {
         />
       }
     >
-      <NestingAwareBlock shouldHide={shouldShowALeaf}>
+      <NestingAwareBlock>
         <Stack sx={{ alignItems: "center" }}>
           {loaderData.tab.target === HomeTabTarget.BIG_SCREEN && (
             <BigScreenWidgetPlacement
@@ -201,10 +200,8 @@ export default function HomeTab() {
         </Stack>
       </NestingAwareBlock>
 
-      <AnimatePresence mode="wait" initial={false}>
-        <Outlet />
-      </AnimatePresence>
-    </BranchPanel>
+      <NestedOutlet />
+    </EntityPanel>
   );
 }
 

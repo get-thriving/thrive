@@ -19,7 +19,7 @@ class Eisen(EnumValue):
         """Compare this with another."""
         if not isinstance(other, Eisen):
             raise Exception(
-                f"Cannot compare an entity id with {other.__class__.__name__}",
+                f"Cannot compare an Eisenhower status with {other.__class__.__name__}",
             )
 
         all_values = self.get_all_values()

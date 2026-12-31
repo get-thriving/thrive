@@ -1,7 +1,7 @@
 import { Autocomplete, TextField } from "@mui/material";
 import { useEffect, useState } from "react";
 
-import { autocompleteSingleLineSx } from "#/core/common/component/autocomplete-sx";
+import { autocompleteSingleLineSx } from "#/core/common/component/autocomplete";
 
 interface TimezoneSelectProps {
   id: string;
@@ -17,9 +17,14 @@ export function TimezoneSelect(props: TimezoneSelectProps) {
   const [realValue, setRealValue] = useState(
     props.initialValue || "Europe/London",
   );
+  // The browser's time zone is a guess for someone who has none yet: a time
+  // zone already chosen stays, or saving the form would move it to wherever
+  // the browser happens to be.
   useEffect(() => {
-    setRealValue(Intl.DateTimeFormat().resolvedOptions().timeZone);
-  }, []);
+    if (!props.initialValue) {
+      setRealValue(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    }
+  }, [props.initialValue]);
 
   return (
     <Autocomplete

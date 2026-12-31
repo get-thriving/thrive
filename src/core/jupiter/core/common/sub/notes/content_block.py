@@ -1,7 +1,7 @@
 """A particular block of content in a note."""
 
 import abc
-from typing import Literal
+from typing import Literal, assert_never
 
 from jupiter.core.common.url import URL
 from jupiter.core.named_entity_tag import NamedEntityTag
@@ -229,6 +229,8 @@ def _flatten_one_block(block: OneOfNoteContentBlock) -> str:
             return str(block.url)
         case EntityReferenceBlock():
             return f"{block.entity_tag.value} {block.ref_id}"
+        case _:
+            assert_never(block)
 
 
 def flatten_note_contents(blocks: list[OneOfNoteContentBlock]) -> str:
