@@ -65,6 +65,7 @@ import { LicenseBanner } from "@jupiter/core/licensing/components/license-banner
 import { UserAvatar } from "@jupiter/core/users/components/user-avatar";
 import { PushAddressKeeper } from "@jupiter/core/notifications/components/push-address-keeper";
 import { NotificationsOffer } from "@jupiter/core/notifications/components/notifications-offer";
+import { DeviceSeenKeeper } from "@jupiter/core/users/sub/device/components/device-seen-keeper";
 import { loadDeviceCookie } from "@jupiter/core/users/sub/device/device-cookie.server";
 import { registerDevice } from "@jupiter/core/users/sub/device/register-device.server";
 import { NavigationProgress } from "@jupiter/core/infra/component/navigation-progress";
@@ -573,6 +574,7 @@ export default function Workspace() {
           <ScoreSnackbarManager scoreAction={scoreAction} />
           <StreakCelebration scoreAction={scoreAction} />
           <NotificationsOffer scoreAction={scoreAction} />
+          <DeviceSeenKeeper timezone={loaderData.user.timezone} />
           <PushAddressKeeper
             userRefId={userRefId}
             lastMark={loaderData.pushAddressMark}

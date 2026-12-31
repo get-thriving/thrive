@@ -78,14 +78,22 @@ async def test_every_device_gets_it_once(world: World) -> None:
     assert await _statuses(world) == [_SENT, _SENT]
 
 
-async def test_nothing_to_say_is_decided_once_too(world: World) -> None:
-    """A habit made right after is for tomorrow's nudge."""
+async def test_nothing_to_say_is_decided_once_too(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A habit made right after is for tomorrow's nudge. The log says why, each time."""
     await turn_on(world)
 
-    assert await _nudge(world) == 0
-    await _a_habit_to_do(world)
-    assert await _nudge(world) == 0
+    with caplog.at_level(logging.INFO, logger="jupiter"):
+        assert await _nudge(world) == 0
+        await _a_habit_to_do(world)
+        assert await _nudge(world) == 0
 
+    who = f"Not nudging user ref_id={world.user_ref_id} about habits-of-the-day"
+    assert [m for m in caplog.messages if m.startswith("Not nudging")] == [
+        f"{who}: nothing to say",
+        f"{who}: already decided today",
+    ]
     (entry,) = await log_of(world)
     assert entry.outcome == NotificationOutcome.NOTHING_TO_SAY
     assert world.notification_sender.sent == []
