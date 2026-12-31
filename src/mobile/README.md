@@ -28,3 +28,15 @@ Firebase on Android (ADR 0032). It tells the WebUI that it can with the
   notifications, as the app would crash when it asks for them.
 
 The keys the WebAPI sends with are in `src/webapi/srv/Config.project`.
+
+To try it on an Android emulator, take one with Google Play, which Firebase needs. Put
+`FIREBASE_SERVICE_ACCOUNT` (`mise run infra:output firebase_service_account`, on one
+line) next to the `WEB_PUSH_PRIVATE_KEY` that
+`src/webapi/notifications-do-all/README.md` describes, and then:
+
+```bash
+mise run run:srv --instance <instance-name> --notifications push --run-all-crons
+mise run run:mobile --instance <instance-name> --platform android
+```
+
+In the account, open the device, turn its notifications on, and send a test.

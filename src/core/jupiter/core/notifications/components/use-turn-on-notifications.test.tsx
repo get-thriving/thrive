@@ -99,7 +99,7 @@ describe("useTurnOnNotifications", () => {
       {
         intent: "turn-on",
         pushAddress: PUSH_ADDRESS,
-        mark: await pushAddressMark(aUser().ref_id, PUSH_ADDRESS),
+        mark: pushAddressMark(aUser().ref_id, PUSH_ADDRESS),
       },
     ]);
   });

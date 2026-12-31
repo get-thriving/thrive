@@ -83,7 +83,7 @@ export function useTurnOnNotifications(
           {
             intent: "turn-on",
             pushAddress: subscribed.pushAddress,
-            mark: await pushAddressMark(user.ref_id, subscribed.pushAddress),
+            mark: pushAddressMark(user.ref_id, subscribed.pushAddress),
           },
           {
             method: "post",

@@ -34,7 +34,7 @@ export function PushAddressKeeper(props: PushAddressKeeperProps) {
       if (pushAddress === undefined) {
         return;
       }
-      const mark = await pushAddressMark(userRefId, pushAddress);
+      const mark = pushAddressMark(userRefId, pushAddress);
       if (!cancelled && mark !== lastMark) {
         await submit(
           { intent: "reconnect", pushAddress, mark },
