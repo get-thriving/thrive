@@ -117,7 +117,7 @@ async def test_a_browser_is_posted_to(caplog: pytest.LogCaptureFixture) -> None:
     assert json.loads(_read(request.content)) == {
         "title": "1 habit left today",
         "text": "Read a book",
-        "path": "/app/workspace/core/inbox-tasks",
+        "path": "/app/workspace",
     }
 
     scheme, _, rest = request.headers["authorization"].partition(" ")

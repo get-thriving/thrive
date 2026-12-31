@@ -53,7 +53,7 @@ async def test_an_iphone_is_posted_to() -> None:
             "alert": {"title": "1 habit left today", "body": "Read a book"},
             "sound": "default",
         },
-        "path": "/app/workspace/core/inbox-tasks",
+        "path": "/app/workspace",
     }
     assert request.headers["apns-topic"] == "io.test.app"
     assert request.headers["apns-push-type"] == "alert"

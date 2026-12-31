@@ -66,7 +66,7 @@ async def test_an_android_phone_is_posted_to() -> None:
         "message": {
             "token": _TOKEN,
             "notification": {"title": "1 habit left today", "body": "Read a book"},
-            "data": {"path": "/app/workspace/core/inbox-tasks"},
+            "data": {"path": "/app/workspace"},
             "android": {
                 "ttl": "3600s",
                 "priority": "HIGH",

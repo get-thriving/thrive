@@ -48,8 +48,8 @@ it gets through.
 When you log out on a device it gets no more notifications. Log in on it again
 and they are back.
 
-If Thrive is open already, clicking a notification goes to it. Otherwise it opens
-Thrive.
+Clicking a notification takes you to Home. If Thrive is open already, it goes there
+in the same tab. Otherwise it opens Thrive.
 
 The names of your habits can show on the screen of a locked phone or computer. If
 you mind, your system's settings can hide what notifications say.

@@ -84,7 +84,7 @@ class NotificationsSendTestUseCase(
             Notification(
                 title="It works",
                 text="This is how Thrive will nudge you on this device.",
-                path=UrlPath(f"/app/workspace/account/devices/{device.ref_id}"),
+                path=UrlPath("/app/workspace"),
                 expires_at=ctx.action_timestamp.add_minutes(_EXPIRES_AFTER_MINS),
             ),
         )

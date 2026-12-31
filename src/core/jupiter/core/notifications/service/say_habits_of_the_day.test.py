@@ -47,7 +47,7 @@ async def test_the_habits_left_are_named(world: World) -> None:
     assert said is not None
     assert said.title == "2 habits left today"
     assert said.text == "Read, Stretch"
-    assert str(said.path) == "/app/workspace/core/inbox-tasks"
+    assert str(said.path) == "/app/workspace"
     # Midnight in London, where they live.
     assert said.expires_at == Timestamp.from_components(2026, 6, 15, 23, 0)
 
