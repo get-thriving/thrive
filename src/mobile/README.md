@@ -40,3 +40,8 @@ mise run run:mobile --instance <instance-name> --platform android
 ```
 
 In the account, open the device, turn its notifications on, and send a test.
+
+To try it on an iPhone simulator, make a key for the Apple Push Notifications service at
+developer.apple.com, team scoped and for both sandbox and production. Put it next to the
+others as `APPLE_PUSH_KEY_ID` and `APPLE_PUSH_PRIVATE_KEY` (what the `.p8` file says, in
+single quotes), with our real `APPLE_TEAM_ID`. Then run the same with `--platform ios`.

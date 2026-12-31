@@ -5,9 +5,10 @@ from jupiter.core.notifications.apple_device_token import AppleDeviceToken
 from jupiter.framework.errors import InputValidationError
 
 
-def test_a_token_is_always_written_the_same_way() -> None:
+@pytest.mark.parametrize("length", [32, 80], ids=["an iPhone", "a simulator"])
+def test_a_token_is_always_written_the_same_way(length: int) -> None:
     """The app gives it in capitals."""
-    assert AppleDeviceToken.from_raw("0A1B" * 16).the_token == "0a1b" * 16
+    assert AppleDeviceToken.from_raw("0A" * length).the_token == "0a" * length
 
 
 @pytest.mark.parametrize(
