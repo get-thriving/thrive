@@ -18,7 +18,7 @@ from jupiter.framework.storage.repository import DomainUnitOfWork
 # A shorter one is not much to lose.
 _MIN_DAYS: Final[int] = 3
 
-_PATH: Final[UrlPath] = UrlPath("/app/workspace/core/inbox-tasks")
+_PATH: Final[UrlPath] = UrlPath("/app/workspace")
 
 
 class SayStreakLastCallService:

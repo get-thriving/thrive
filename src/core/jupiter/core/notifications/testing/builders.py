@@ -80,7 +80,7 @@ def a_notification(**overrides: str) -> Notification:
     return Notification(
         title=overrides.get("title", "1 habit left today"),
         text=overrides.get("text", "Read a book"),
-        path=UrlPath("/app/workspace/core/inbox-tasks"),
+        path=UrlPath("/app/workspace"),
         expires_at=Timestamp.from_components(2026, 6, 15, 10, 0),
     )
 

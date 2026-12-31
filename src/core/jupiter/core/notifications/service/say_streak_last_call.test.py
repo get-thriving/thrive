@@ -34,7 +34,7 @@ async def test_any_task_keeps_a_streak_of_tasks(world: World) -> None:
     assert said is not None
     assert said.title == "Your 3-day streak ends at midnight"
     assert said.text == "Any task keeps it."
-    assert str(said.path) == "/app/workspace/core/inbox-tasks"
+    assert str(said.path) == "/app/workspace"
     assert said.expires_at == Timestamp.from_components(2026, 6, 18, 23, 0)
 
 
