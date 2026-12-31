@@ -13,7 +13,9 @@ module.exports = {
     osxSign: process.env.QUICK
       ? undefined
       : {
-          provisioningProfile: "../../secrets/Thrive_MacOS.provisionprofile",
+          // No provisioning profile: ours is for the Mac App Store. With one, the app
+          // is signed as asking for what the profile grants, and macOS does not
+          // open an app from outside the store that asks with a store's profile.
           identity: "Developer ID Application: Mike Bestcat",
           type: "distribution",
           verbose: true,
