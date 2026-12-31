@@ -38,7 +38,10 @@ async def test_each_address_is_sent_to_through_its_channel() -> None:
 
     def answer(request: httpx.Request) -> httpx.Response:
         asked.append(request.url.host + request.url.path.split("/", 2)[1])
-        return httpx.Response(200, json={"access_token": "a", "expires_in": 3600})
+        return httpx.Response(
+            200,
+            json={"access_token": "a", "expires_in": 3600},  # nosec B105
+        )
 
     time = FixedTimeProvider()
     transport = httpx.MockTransport(answer)
