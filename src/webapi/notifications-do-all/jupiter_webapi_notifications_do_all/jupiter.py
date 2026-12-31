@@ -58,7 +58,6 @@ from jupiter.core.notifications.impl.push_notification_sender import (
     PushNotificationSender,
 )
 from jupiter.core.notifications.impl.web_push import WebPush
-from jupiter.core.notifications.impl.web_push_key import WebPushKey
 from jupiter.core.notifications.use_case.do_all import (
     NotificationsDoAllUseCase,
 )
@@ -236,7 +235,9 @@ async def main() -> None:
 
     location_resolver = NoOpLocationResolver()
 
-    # The config refuses to start without push, so there is always something to send with.
+    assert (
+        service_properties.notification_sender.web_push_key is not None
+    ), "The config refuses to start without push, nor push without a key"
     apple_push = (
         ApplePush(
             service_properties.notification_sender.apple_push_key,
@@ -257,9 +258,7 @@ async def main() -> None:
     )
     notification_sender = PushNotificationSender(
         WebPush(
-            WebPushKey.from_base64url(
-                service_properties.notification_sender.web_push_private_key
-            ),
+            service_properties.notification_sender.web_push_key,
             service_properties.notification_sender.web_push_contact,
             cron_run_time_provider,
         ),

@@ -1,10 +1,12 @@
 """Tests for what it takes to send nudges."""
 
 import json
+from typing import Final
 
 import pytest
 from jupiter.core.backend_blend import JupiterNotificationsBackend
 from jupiter.core.env import Env
+from jupiter.core.notifications.impl.web_push_key import WebPushKey
 from jupiter.core.notifications.notification_sender_properties import (
     NotificationSenderProperties,
 )
@@ -16,6 +18,7 @@ from jupiter.core.notifications.testing.keys import (
 
 _PUSH = JupiterNotificationsBackend.PUSH
 _NOOP = JupiterNotificationsBackend.NOOP
+_KEY: Final[str] = WebPushKey.generate().private_key_base64url
 
 
 @pytest.fixture(autouse=True)
@@ -27,7 +30,7 @@ def _only_browsers(monkeypatch: pytest.MonkeyPatch) -> None:
         "FIREBASE_SERVICE_ACCOUNT",
     ):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("WEB_PUSH_PRIVATE_KEY", " a-secret ")
+    monkeypatch.setenv("WEB_PUSH_PRIVATE_KEY", f" {_KEY} ")
     monkeypatch.setenv("HOSTED_GLOBAL_LANDING_URL", "https://test.io")
     monkeypatch.setenv("BUNDLE_ID", "io.test.app")
 
@@ -36,11 +39,12 @@ def test_with_push_there_is_a_key() -> None:
     """And where to find us. The phones can come later. The key stays out of logs."""
     properties = NotificationSenderProperties.from_env(_PUSH, Env.PRODUCTION)
 
-    assert properties.web_push_private_key == "a-secret"
+    assert properties.web_push_key is not None
+    assert properties.web_push_key.private_key_base64url == _KEY
     assert properties.web_push_contact == "https://test.io"
     assert properties.apple_push_key is None
     assert properties.firebase_account is None
-    assert "a-secret" not in repr(properties)
+    assert 'web_push_key=WebPushKey("****************")' in repr(properties)
 
 
 def test_the_phones_are_there_once_their_keys_are(
@@ -81,7 +85,7 @@ def test_without_push_there_is_no_key() -> None:
     """Even with one there."""
     properties = NotificationSenderProperties.from_env(_NOOP, Env.PRODUCTION)
 
-    assert properties.web_push_private_key == ""
+    assert properties.web_push_key is None
 
 
 def test_push_without_a_key_does_not_start(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -90,3 +94,13 @@ def test_push_without_a_key_does_not_start(monkeypatch: pytest.MonkeyPatch) -> N
 
     with pytest.raises(Exception, match="WEB_PUSH_PRIVATE_KEY is required"):
         NotificationSenderProperties.from_env(_PUSH, Env.PRODUCTION)
+
+
+def test_push_with_a_broken_key_does_not_start(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nor does it say what the key was, as that ends up in a log."""
+    monkeypatch.setenv("WEB_PUSH_PRIVATE_KEY", "a-broken-key")
+
+    with pytest.raises(Exception, match="must be the 32 bytes") as caught:
+        NotificationSenderProperties.from_env(_PUSH, Env.PRODUCTION)
+
+    assert "a-broken-key" not in str(caught.value)
