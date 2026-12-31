@@ -207,6 +207,7 @@ export default [
         "core/access/update-grant",
         "routes/app/workspace/core/access/update-grant.tsx",
       ),
+      route("core/devices/seen", "routes/app/workspace/core/devices/seen.tsx"),
       route(
         "core/notifications/this-device",
         "routes/app/workspace/core/notifications/this-device.tsx",

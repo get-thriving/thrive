@@ -94,9 +94,20 @@ class NudgeUserService:
             if entry is not None:
                 devices = [d for d in devices if d.key in entry.to_try_again]
                 if len(devices) == 0:
+                    LOGGER.info(
+                        "Not nudging user ref_id=%s about %s: already decided today",
+                        user.ref_id,
+                        kind,
+                    )
                     return None, []
 
             notification = await self._decide.do_it(uow, user, kind, right_now)
+            if notification is None:
+                LOGGER.info(
+                    "Not nudging user ref_id=%s about %s: nothing to say",
+                    user.ref_id,
+                    kind,
+                )
             device_ref_ids = [d.key for d in devices]
             if entry is None and notification is None:
                 await repository.create(
