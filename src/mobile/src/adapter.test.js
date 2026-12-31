@@ -117,8 +117,35 @@ describe("the mobile adapter", () => {
           appShell: "mobile-capacitor",
           appPlatform,
           appDistribution,
-          shellFeatures: "local-picker,external-browser,native-sign-in",
+          shellFeatures:
+            "local-picker,external-browser,native-sign-in,push-notifications",
         });
+      },
+    );
+
+    it.each([
+      ["android", true, true],
+      // It crashes if it asks for pushes with no Firebase to get them from.
+      ["android", false, false],
+      ["ios", false, true],
+    ])(
+      "says %s gets pushes, with Firebase in the build %s: %s",
+      async (platform, hasFirebase, says) => {
+        mocks.platform = platform;
+        vi.stubGlobal("__SHELL_CONFIG__", { ...__SHELL_CONFIG__, hasFirebase });
+        vi.resetModules();
+        const ofBuild = await import("./adapter.js");
+
+        const params = frontDoorParams(
+          await ofBuild.getWebUiUrl({ hostedGlobal: false }),
+        );
+
+        expect(params.shellFeatures.split(",")).toEqual([
+          "local-picker",
+          "external-browser",
+          "native-sign-in",
+          ...(says ? ["push-notifications"] : []),
+        ]);
       },
     );
 

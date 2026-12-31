@@ -266,7 +266,7 @@ def build_web_api_properties(
         search_backend=search_backend,
         image_store=ImageStoreProperties.from_env(),
         notification_sender=NotificationSenderProperties.from_env(
-            global_properties.notifications_backend
+            global_properties.notifications_backend, global_properties.env
         ),
         crm_backend=crm_backend,
         email_sender_backend=email_sender_backend,

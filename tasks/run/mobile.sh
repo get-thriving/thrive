@@ -33,6 +33,11 @@ export BUILD_TARGET="$usage_platform"
 
 log info "Running mobile app on $usage_platform with universe $usage_universe, environment $usage_environment, instance $usage_instance"
 
+# With no file, the Android app runs without push notifications (ADR 0032).
+if [ -f secrets/google-services.json ]; then
+    cp secrets/google-services.json src/mobile/android/app/google-services.json
+fi
+
 cd src/mobile
 npx vite build
 npx cap sync "$usage_platform"

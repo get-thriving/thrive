@@ -6,7 +6,7 @@
 
 **What it does:** Nudges the users whose time has come, on the devices they turned notifications on for: about the habits of the day, and about a streak that ends tonight (ADR 0032). Whether there is something to say is decided right then, on the user's own clock. Each decision is written down before anything is sent, so a nudge goes out once at most.
 
-**Operational notes:** Hosted only: it needs `NOTIFICATIONS=push` and `WEB_PUSH_PRIVATE_KEY`, and it is not in the self-hosted compose file. A nudge that a push service could not take is tried again on the next run, for an hour after its time. One user failing is logged and does not stop the others. Implementation lives in core; this folder documents the WebAPI-scheduled cron only.
+**Operational notes:** Hosted only: it needs `NOTIFICATIONS=push` and `WEB_PUSH_PRIVATE_KEY`, with the keys of Apple and Firebase for the mobile app (`Config.project`), and it is not in the self-hosted compose file. A nudge that a push service could not take is tried again on the next run, for an hour after its time. One user failing is logged and does not stop the others. Implementation lives in core; this folder documents the WebAPI-scheduled cron only.
 
 ## The web push key
 

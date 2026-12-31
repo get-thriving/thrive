@@ -23,6 +23,10 @@ const config: CapacitorConfig = {
     allowsLinkPreview: false,
   },
   plugins: {
+    PushNotifications: {
+      // Show them while the app is open too, as when it is not.
+      presentationOptions: ["banner", "list", "sound"],
+    },
     SplashScreen: {
       launchAutoHide: false,
     },

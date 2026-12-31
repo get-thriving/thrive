@@ -25,6 +25,14 @@ export VERSION
 export BUNDLE_ID
 export PUBLIC_NAME
 
+# What Android gets push notifications with (ADR 0032). The app is built without them
+# if it is not there, which is never what a release wants.
+if [ ! -f secrets/google-services.json ]; then
+    echo "secrets/google-services.json file does not exist (src/mobile/README.md says how to get it)"
+    exit 1
+fi
+cp secrets/google-services.json src/mobile/android/app/google-services.json
+
 mkdir -p .build-cache/mobile
 
 cd src/mobile
@@ -37,7 +45,8 @@ ENV=production BUILD_TARGET=android npx vite build --mode production --config vi
 # The shell's source maps go to Sentry and are deleted, so they are not packaged
 # with the app (ADR 0026). With no SENTRY_AUTH_TOKEN there are none to send.
 (cd ../.. && ./tasks/release/versioned/upload-app-sourcemaps.sh mobile src/mobile/dist)
-ENV=production BUILD_TARGET=android npx cap copy
+# Not just a copy, which leaves out the list of the plugins the app loads.
+ENV=production BUILD_TARGET=android npx cap sync android
 
 cd android
 

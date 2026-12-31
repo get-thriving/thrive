@@ -6,6 +6,7 @@ import { aGlobalError, noErrorNoData } from "@jupiter/core/infra/action-result";
 import { getLoggedInApiClient } from "@jupiter/core/infra/api-clients.server";
 import { handleActionApiError } from "@jupiter/core/infra/errors.server";
 import { loadNotifications } from "@jupiter/core/notifications/load-notifications.server";
+import { pushOffering } from "@jupiter/core/notifications/push-offering";
 import {
   loadDeviceCookie,
   saveDeviceCookie,
@@ -41,7 +42,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     const settings = notifications?.notification_settings;
 
     return {
-      publicKey: notifications?.web_push_public_key ?? null,
+      offering: notifications && pushOffering(notifications),
       canBeOffered:
         device !== undefined &&
         // Someone who wants none on any device wants none here.
@@ -54,7 +55,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     };
   } catch (error) {
     console.error("Could not tell whether to offer notifications", error);
-    return { publicKey: null, canBeOffered: false };
+    return { offering: null, canBeOffered: false };
   }
 }
 

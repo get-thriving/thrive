@@ -2,7 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
   <dict>
-    <!-- The id of the device, for the user's own list of devices (ADR 0031). -->
+    <!-- The id of the device, for the user's own list of devices (ADR 0031), and
+         where to push to it (ADR 0032). -->
     <key>NSPrivacyCollectedDataTypes</key>
     <array>
       <dict>

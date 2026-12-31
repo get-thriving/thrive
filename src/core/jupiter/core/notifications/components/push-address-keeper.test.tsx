@@ -66,7 +66,7 @@ describe("PushAddressKeeper", () => {
         {
           intent: "reconnect",
           pushAddress: PUSH_ADDRESS,
-          mark: await pushAddressMark("7", PUSH_ADDRESS),
+          mark: pushAddressMark("7", PUSH_ADDRESS),
         },
       ]);
   });
@@ -76,7 +76,7 @@ describe("PushAddressKeeper", () => {
       permission: "granted",
       subscribed: true,
     });
-    const { posts } = open(await pushAddressMark("7", PUSH_ADDRESS));
+    const { posts } = open(pushAddressMark("7", PUSH_ADDRESS));
 
     await waitFor(() =>
       expect(serviceWorker.getRegistration).toHaveBeenCalled(),

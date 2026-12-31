@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { telemetryBuildConfig } from "@jupiter/shell/telemetry";
@@ -33,5 +34,9 @@ export default shellViteConfig({
   config: {
     hostedGlobalWebUiUrl,
     frontDoorPattern: process.env.FRONTDOOR_PATTERN,
+    // What Android gets pushes with. An app without it crashes when it asks to.
+    hasFirebase: existsSync(
+      resolve(import.meta.dirname, "android/app/google-services.json"),
+    ),
   },
 });

@@ -7,10 +7,9 @@ import { GlobalPropertiesContext } from "#/core/config-client";
 import type { ScoreAction } from "#/core/gamification/scores";
 import { aStreak, aStreakOverview } from "#/core/gamification/testing/streak";
 import { NotificationsOffer } from "#/core/notifications/components/notifications-offer";
-import {
-  PUBLIC_KEY,
-  stubBrowserPush,
-} from "#/core/notifications/testing/browser-push";
+import type { PushOffering } from "#/core/notifications/push-offering";
+import { stubBrowserPush } from "#/core/notifications/testing/browser-push";
+import { anOffering } from "#/core/notifications/testing/phone-push";
 import { renderWithProviders } from "#/core/testing/render";
 import { recordPosts } from "#/core/testing/route-page";
 
@@ -55,13 +54,13 @@ function show(
   scoreAction: ScoreAction | undefined,
   options: {
     canBeOffered?: boolean;
-    publicKey?: string | null;
+    offering?: PushOffering | null;
     backend?: JupiterNotificationsBackend;
   } = {},
 ) {
   const posts = recordPosts();
-  const { canBeOffered = true, publicKey = PUBLIC_KEY } = options;
-  const loader = vi.fn(() => ({ canBeOffered, publicKey }));
+  const { canBeOffered = true, offering = anOffering() } = options;
+  const loader = vi.fn(() => ({ canBeOffered, offering }));
   const rendered = renderWithProviders(
     <WithBackend backend={options.backend ?? JupiterNotificationsBackend.PUSH}>
       <NotificationsOffer scoreAction={scoreAction} />
@@ -112,8 +111,23 @@ describe("NotificationsOffer", () => {
     stubBrowserPush({ permission: "denied" });
     const { loader } = show(A_HABIT);
 
+    await waitFor(() => expect(loader).toHaveBeenCalled());
     await settle();
-    expect(loader).not.toHaveBeenCalled();
+    expect(offer()).toBeNull();
+  });
+
+  it("does not come when the browser can't say", async () => {
+    stubBrowserPush();
+    vi.stubGlobal("Notification", {
+      get permission() {
+        throw new Error("No");
+      },
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    show(A_HABIT);
+
+    await waitFor(() => expect(logged).toHaveBeenCalled());
+    expect(offer()).toBeNull();
   });
 
   it("does not come on an instance that sends none", async () => {
@@ -128,7 +142,7 @@ describe("NotificationsOffer", () => {
 
   it.each([
     ["the device had them before", { canBeOffered: false }],
-    ["there is no web push", { publicKey: null }],
+    ["there is no way to push", { offering: null }],
   ])("does not come when %s", async (_what, options) => {
     stubBrowserPush();
     const { loader } = show(A_HABIT, options);

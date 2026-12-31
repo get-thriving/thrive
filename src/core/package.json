@@ -19,6 +19,8 @@
   },
   "type": "module",
   "dependencies": {
+    "@capacitor/core": "^8.5.2",
+    "@capacitor/push-notifications": "^8.1.4",
     "@googlemaps/js-api-loader": "^2.1.3",
     "@sentry/cli": "3.8.4",
     "@sentry/react-router": "^11.25.0",

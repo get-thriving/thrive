@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from jupiter.core.notifications.impl.post_push import post_push
 from jupiter.core.notifications.impl.web_push_key import WebPushKey
 from jupiter.core.notifications.notification import Notification
 from jupiter.core.notifications.push_answer import PushAnswer
@@ -20,8 +21,6 @@ from jupiter.framework.errors import InputValidationError
 from jupiter.framework.time_provider import TimeProvider
 
 LOGGER = logging.getLogger(__name__)
-
-_TIMEOUT: Final[httpx.Timeout] = httpx.Timeout(10.0)
 
 # How long what we sign is good for. A push service takes a day at most.
 _SIGNED_FOR_SECONDS: Final[int] = 12 * 3600
@@ -85,27 +84,20 @@ class WebPush:
         # What can go wrong is logged without the address, which is in most errors.
         host = urlsplit(subscription.endpoint).hostname
         try:
-            # Straight on the transport: a client logs every address it calls, and
-            # Sentry takes note of it too, and here the address is a secret.
-            async with self._transport or httpx.AsyncHTTPTransport() as transport:
-                response = await transport.handle_async_request(
-                    httpx.Request(
-                        "POST",
-                        subscription.endpoint,
-                        content=self._encrypt(content, subscription),
-                        headers={
-                            "Authorization": self._authorization(subscription, now),
-                            "Content-Encoding": "aes128gcm",
-                            "Content-Type": "application/octet-stream",
-                            # Past this the push service drops it.
-                            "TTL": str(max(seconds_left, 0)),
-                            # It is about tonight, so a phone that sleeps is woken up.
-                            "Urgency": "high",
-                        },
-                        extensions={"timeout": _TIMEOUT.as_dict()},
-                    )
-                )
-                await response.aclose()
+            response = await post_push(
+                self._transport or httpx.AsyncHTTPTransport(),
+                subscription.endpoint,
+                headers={
+                    "Authorization": self._authorization(subscription, now),
+                    "Content-Encoding": "aes128gcm",
+                    "Content-Type": "application/octet-stream",
+                    # Past this the push service drops it.
+                    "TTL": str(max(seconds_left, 0)),
+                    # It is about tonight, so a phone that sleeps is woken up.
+                    "Urgency": "high",
+                },
+                content=self._encrypt(content, subscription),
+            )
         except httpx.HTTPError as err:
             LOGGER.warning("Could not reach %s: %s", host, type(err).__name__)
             return PushAnswer.TRY_AGAIN

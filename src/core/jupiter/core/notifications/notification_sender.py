@@ -5,10 +5,16 @@ from abc import ABC, abstractmethod
 from jupiter.core.notifications.notification import Notification
 from jupiter.core.notifications.push_address import PushAddress
 from jupiter.core.notifications.push_answer import PushAnswer
+from jupiter.core.notifications.push_channel import PushChannel
 
 
 class NotificationSender(ABC):
     """Sends nudges to devices, through the channel of their address."""
+
+    @property
+    @abstractmethod
+    def channels(self) -> list[PushChannel]:
+        """The channels that are set up, and so can be offered."""
 
     @property
     @abstractmethod

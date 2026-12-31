@@ -1,7 +1,9 @@
 import {
+  AppPlatform,
   AppShell,
   type DeviceNotifications as DeviceNotificationsData,
   PushAnswer,
+  PushChannel,
 } from "@jupiter/webapi-client";
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +14,7 @@ import {
   stubBrowserPush,
 } from "#/core/notifications/testing/browser-push";
 import { aNotifiedDevice } from "#/core/notifications/testing/notifications";
+import { anOffering } from "#/core/notifications/testing/phone-push";
 import { renderWithProviders } from "#/core/testing/render";
 import { recordPosts } from "#/core/testing/route-page";
 
@@ -30,6 +33,8 @@ function show(
     notifications?: DeviceNotificationsData;
     isCurrent?: boolean;
     appShell?: AppShell;
+    appPlatform?: AppPlatform;
+    channels?: PushChannel[];
     answer?: unknown;
   } = {},
 ) {
@@ -37,11 +42,16 @@ function show(
   const thisDevice = recordPosts();
   const rendered = renderWithProviders(
     <DeviceNotifications
-      device={{ app_shell: options.appShell ?? AppShell.BROWSER }}
+      device={{
+        app_shell: options.appShell ?? AppShell.BROWSER,
+        app_platform: options.appPlatform ?? AppPlatform.DESKTOP_LINUX,
+      }}
       action={PATH}
       notifications={options.notifications}
       isCurrent={options.isCurrent ?? false}
-      publicKey="-_-_"
+      offering={anOffering({
+        channels: options.channels ?? Object.values(PushChannel),
+      })}
       inputsEnabled
     />,
     {
@@ -131,12 +141,25 @@ describe("a device's notifications", () => {
   it.each([
     [AppShell.BROWSER, /open this page there/u],
     [AppShell.PWA, /open this page there/u],
-    [AppShell.MOBILE_CAPACITOR, /The app can't show notifications yet/u],
+    [AppShell.DESKTOP_ELECTRON, /The app can't show notifications yet/u],
   ])("can't be turned on from elsewhere first, for %s", (appShell, why) => {
     show({ appShell });
 
     expect(screen.getByText(why)).toBeTruthy();
     expect(isOn()).toBeDisabled();
+  });
+
+  it.each([
+    [[PushChannel.FIREBASE], /open this page there/u],
+    [[PushChannel.APPLE], /The app can't show notifications yet/u],
+  ])("can be had by an Android phone where there are %s", (channels, says) => {
+    show({
+      appShell: AppShell.MOBILE_CAPACITOR,
+      appPlatform: AppPlatform.MOBILE_ANDROID,
+      channels,
+    });
+
+    expect(screen.getByText(says)).toBeTruthy();
   });
 
   it("say where to choose which ones", () => {
@@ -193,7 +216,11 @@ describe("a device's notifications", () => {
       },
       wrapper: () => (
         <DeviceNotifications
-          device={{ app_shell: AppShell.BROWSER }}
+          device={{
+            app_shell: AppShell.BROWSER,
+            app_platform: AppPlatform.DESKTOP_LINUX,
+          }}
+          offering={anOffering()}
           action={PATH}
           notifications={aNotifiedDevice({ is_connected: isConnected })}
           isCurrent={false}

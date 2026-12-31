@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TurnOnNotifications } from "#/core/notifications/components/turn-on-notifications";
 import {
-  PUBLIC_KEY,
   stubBrowserPush,
   stubNoBrowserPush,
 } from "#/core/notifications/testing/browser-push";
+import { anOffering } from "#/core/notifications/testing/phone-push";
 import { renderWithProviders } from "#/core/testing/render";
 import { recordPosts } from "#/core/testing/route-page";
 
@@ -14,11 +14,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const OFFERING = anOffering();
+
 function show() {
   const posts = recordPosts();
   const onTurnedOn = vi.fn();
   const rendered = renderWithProviders(
-    <TurnOnNotifications publicKey={PUBLIC_KEY} onTurnedOn={onTurnedOn} />,
+    <TurnOnNotifications offering={OFFERING} onTurnedOn={onTurnedOn} />,
     {
       routes: [
         {

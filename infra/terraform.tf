@@ -5,6 +5,14 @@ terraform {
       version = "6.8.0"
     }
 
+    # The same provider with what Google calls beta, which all of Firebase is. It is newer
+    # than the one above, as 6.8.0 can't read the config of the Android app with a login
+    # of gcloud: it fails with "context canceled".
+    google-beta = {
+      source  = "hashicorp/google-beta"
+      version = "6.50.0"
+    }
+
     sentry = {
       source  = "jianyuan/sentry"
       version = "0.15.8"
@@ -65,6 +73,16 @@ provider "google" {
 # have to be enabled in the project too.
 provider "google" {
   alias = "org_policy"
+
+  project               = "get-thriving-main"
+  credentials           = file(var.GCP_LOGIN_FILE)
+  user_project_override = true
+  billing_project       = "get-thriving-main"
+}
+
+# Firebase's API refuses such credentials too.
+provider "google-beta" {
+  alias = "firebase"
 
   project               = "get-thriving-main"
   credentials           = file(var.GCP_LOGIN_FILE)
@@ -184,6 +202,19 @@ resource "google_project_service" "dns_googleapis_com" {
   disable_on_destroy = true
 }
 
+# For the push notifications of the Android app (ADR 0032).
+resource "google_project_service" "fcm_googleapis_com" {
+  project            = google_project.get_thriving_main.project_id
+  service            = "fcm.googleapis.com"
+  disable_on_destroy = true
+}
+
+resource "google_project_service" "firebase_googleapis_com" {
+  project            = google_project.get_thriving_main.project_id
+  service            = "firebase.googleapis.com"
+  disable_on_destroy = true
+}
+
 resource "google_project_service" "logging_googleapis_com" {
   project            = google_project.get_thriving_main.project_id
   service            = "logging.googleapis.com"
@@ -276,7 +307,7 @@ resource "google_project_service" "storage_googleapis_com" {
 # organization, for whoever GCP_LOGIN_FILE belongs to.
 
 # The image store's key is how Render, which has no way to federate with Google,
-# reaches the buckets.
+# reaches the buckets. The key of the push notifications is there for the same reason.
 resource "google_org_policy_policy" "allow_service_account_key_creation" {
   provider = google.org_policy
 
@@ -417,6 +448,76 @@ resource "google_service_account_key" "image_store" {
 output "image_store_gcs_credentials" {
   description = "The key of the image store service account, as JSON"
   value       = base64decode(google_service_account_key.image_store.private_key)
+  sensitive   = true
+}
+
+## Push notifications
+
+# Firebase is only here for the notifications of the Android app, which no one but
+# Google can deliver (ADR 0032). An iPhone gets them from Apple, and a browser from
+# its own push service, so neither is an app of this project. Apple has no API for the
+# key it takes: it is made by hand at developer.apple.com.
+
+resource "google_firebase_project" "main" {
+  provider = google-beta.firebase
+
+  project = google_project.get_thriving_main.project_id
+
+  depends_on = [
+    google_project_service.fcm_googleapis_com,
+    google_project_service.firebase_googleapis_com,
+  ]
+}
+
+resource "google_firebase_android_app" "thrive" {
+  provider = google-beta.firebase
+
+  project      = google_firebase_project.main.project
+  display_name = "Thrive"
+  # The id of the app in the Play Store, which can never change.
+  package_name    = "io.jupiter.app"
+  deletion_policy = "DELETE"
+}
+
+data "google_firebase_android_app_config" "thrive" {
+  provider = google-beta.firebase
+
+  project = google_firebase_project.main.project
+  app_id  = google_firebase_android_app.thrive.app_id
+}
+
+# What the Android app is built with. It names the project and is in every copy of the
+# app, so it is no secret, but it is only kept here. Put it in
+# secrets/google-services.json: `mise run infra:output firebase_android_config`.
+output "firebase_android_config" {
+  description = "The google-services.json of the Android app"
+  value       = base64decode(data.google_firebase_android_app_config.thrive.config_file_contents)
+}
+
+resource "google_service_account" "push_notifications" {
+  project      = google_project.get_thriving_main.project_id
+  account_id   = "push-notifications"
+  description  = "Account the WebAPI uses to send push notifications to the Android app"
+  display_name = "Push Notifications"
+}
+
+resource "google_project_iam_member" "push_notifications_fcm" {
+  project = google_project.get_thriving_main.project_id
+  role    = "roles/firebasecloudmessaging.admin"
+  member  = "serviceAccount:${google_service_account.push_notifications.email}"
+}
+
+resource "google_service_account_key" "push_notifications" {
+  service_account_id = google_service_account.push_notifications.name
+
+  depends_on = [google_org_policy_policy.allow_service_account_key_creation]
+}
+
+# Set it as FIREBASE_SERVICE_ACCOUNT in the jupiter-webapi-secrets group on Render:
+# `mise run infra:output firebase_service_account`.
+output "firebase_service_account" {
+  description = "The key of the push notifications service account, as JSON"
+  value       = base64decode(google_service_account_key.push_notifications.private_key)
   sensitive   = true
 }
 

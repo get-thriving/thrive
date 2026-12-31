@@ -14,6 +14,8 @@ export enum ShellFeature {
   // The shell has the native Google/Apple sign-in SDKs (@capgo/capacitor-social-login),
   // since the redirect flow can't hand the session back from the system browser.
   NATIVE_SIGN_IN = "native-sign-in",
+  // The shell can get pushes from Apple or Google (@capacitor/push-notifications).
+  PUSH_NOTIFICATIONS = "push-notifications",
 }
 
 export interface FrontDoorInfo {

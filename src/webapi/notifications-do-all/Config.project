@@ -13,3 +13,9 @@ RESEND_API_KEY=FAKEFAKE
 RESEND_FROM_EMAIL=Thrive <onboarding@resend.dev>
 # What signs the web pushes (ADR 0032). Only read when NOTIFICATIONS=push.
 WEB_PUSH_PRIVATE_KEY=
+# What sends notifications to iPhones and iPads, with APPLE_TEAM_ID and BUNDLE_ID. Left empty, they are not offered there.
+APPLE_PUSH_KEY_ID=
+APPLE_PUSH_PRIVATE_KEY=
+# The same for Android: the JSON of a Google service account that may send through Firebase.
+FIREBASE_SERVICE_ACCOUNT=
+APPLE_TEAM_ID=FAKEFAKE

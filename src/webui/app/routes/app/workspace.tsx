@@ -64,6 +64,7 @@ import { SearchWidget } from "@jupiter/core/common/sub/search/components/search-
 import { LicenseBanner } from "@jupiter/core/licensing/components/license-banner";
 import { UserAvatar } from "@jupiter/core/users/components/user-avatar";
 import { PushAddressKeeper } from "@jupiter/core/notifications/components/push-address-keeper";
+import { PushTapOpener } from "@jupiter/core/notifications/components/push-tap-opener";
 import { NotificationsOffer } from "@jupiter/core/notifications/components/notifications-offer";
 import { DeviceSeenKeeper } from "@jupiter/core/users/sub/device/components/device-seen-keeper";
 import { loadDeviceCookie } from "@jupiter/core/users/sub/device/device-cookie.server";
@@ -579,6 +580,7 @@ export default function Workspace() {
             userRefId={userRefId}
             lastMark={loaderData.pushAddressMark}
           />
+          <PushTapOpener />
           <LicenseBanner />
           <ReleaseUpdateWidget />
         </StrataColumnsShell>

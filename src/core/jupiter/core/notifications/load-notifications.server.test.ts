@@ -2,6 +2,7 @@
 import {
   type ApiClient,
   JupiterNotificationsBackend,
+  PushChannel,
 } from "@jupiter/webapi-client";
 import { describe, expect, it, vi } from "vitest";
 
@@ -24,6 +25,7 @@ describe("loadNotifications", () => {
     const loaded = {
       notification_settings: aNotificationSettings(),
       devices: [],
+      channels: [PushChannel.WEB_PUSH],
       web_push_public_key: "key",
     };
     apiClient.application.notificationsLoad.mockResolvedValue(loaded);

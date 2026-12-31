@@ -1,6 +1,5 @@
 """An OAuth2 client for Sign in with Apple."""
 
-import re
 import time
 from typing import Final, cast
 
@@ -24,6 +23,7 @@ from jupiter.core.auth.sub.apple.refresh_token_encrypted import (
 )
 from jupiter.core.auth.sub.apple.refresh_token_plain import AppleRefreshTokenPlain
 from jupiter.core.auth.sub.apple.user_info import AppleUserInfo
+from jupiter.core.common.private_key_pem import normalized_private_key_pem
 from jupiter.core.common.system_url import SystemUrl
 from jupiter.core.common.url import URL
 from jupiter.framework.errors import InputValidationError
@@ -43,27 +43,6 @@ _APPLE_REVOKE_URL = "https://appleid.apple.com/auth/revoke"
 _APPLE_ID_TOKEN_ALGORITHMS = ["RS256"]
 _CLIENT_SECRET_LIFETIME_SECONDS = 60 * 60
 _CLIENT_SECRET_RENEW_BEFORE_SECONDS = 60
-
-
-_PEM_BODY_RE = re.compile(
-    r"-----BEGIN [A-Z ]*PRIVATE KEY-----(.*?)-----END [A-Z ]*PRIVATE KEY-----", re.S
-)
-
-
-def _normalize_pem(raw: str) -> str:
-    r"""Rebuild a well-formed PKCS8 PEM from whatever an env var mangled it into.
-
-    Handles surrounding quotes, literal ``\n`` sequences, CRLFs, newlines
-    collapsed into spaces, and a missing BEGIN/END header.
-    """
-    pem = raw.strip().strip("'\"").replace("\\n", "\n").replace("\r", "")
-    match = _PEM_BODY_RE.search(pem)
-    body = match.group(1) if match else pem
-    body = re.sub(r"\s+", "", body)
-    lines = [body[i : i + 64] for i in range(0, len(body), 64)]
-    return "\n".join(
-        ["-----BEGIN PRIVATE KEY-----", *lines, "-----END PRIVATE KEY-----", ""]
-    )
 
 
 class AppleRefreshTokenRevokedError(Exception):
@@ -172,7 +151,7 @@ class AppleOauthClient:
     def _redirect_state_secret(self) -> str:
         # Every deployment that sends sign ins through the hosted ready route
         # shares this Apple client, so they share its secret too.
-        return _normalize_pem(self._private_key_pem)
+        return normalized_private_key_pem(self._private_key_pem)
 
     async def get_user_info(
         self,
@@ -324,7 +303,7 @@ class AppleOauthClient:
 
     def _private_key(self) -> EllipticCurvePrivateKey:
         """Parse the .p8 PEM, turning escaped newlines from env vars into real ones."""
-        pem = _normalize_pem(self._private_key_pem)
+        pem = normalized_private_key_pem(self._private_key_pem)
         try:
             key = load_pem_private_key(pem.encode(), password=None)
         except ValueError as err:

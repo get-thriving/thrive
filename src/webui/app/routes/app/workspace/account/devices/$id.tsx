@@ -33,6 +33,7 @@ import { StrataSection } from "@jupiter/core/infra/component/strata-section";
 import { strataEntityLabel } from "@jupiter/core/infra/strata/strata-entity-label";
 import { DeviceNotifications } from "@jupiter/core/notifications/components/device-notifications";
 import { loadNotifications } from "@jupiter/core/notifications/load-notifications.server";
+import { pushOffering } from "@jupiter/core/notifications/push-offering";
 import { deviceKind } from "@jupiter/core/users/sub/device/device-name";
 import { currentDeviceId } from "@jupiter/core/users/sub/device/register-device.server";
 
@@ -75,7 +76,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       isCurrent: result.device.device_id === deviceId,
       // Null on an instance that sends none.
       notifications: notifications && {
-        publicKey: notifications.web_push_public_key,
+        offering: pushOffering(notifications),
         ofDevice: notifications.devices.find((it) => it.device_ref_id === id),
       },
     };
@@ -171,7 +172,7 @@ export default function DeviceEdit() {
             action={deviceAction}
             notifications={notifications.ofDevice}
             isCurrent={loaderData.isCurrent}
-            publicKey={notifications.publicKey}
+            offering={notifications.offering}
             inputsEnabled={inputsEnabled}
           />
         </StrataSection>

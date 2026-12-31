@@ -126,6 +126,15 @@ envVarGroups:
       # src/webapi/notifications-do-all/README.md.
       - key: WEB_PUSH_PRIVATE_KEY
         sync: false
+      # What sends notifications to iPhones and iPads (APPLE_TEAM_ID is above), and to
+      # Android. Each is optional: with none, the app doesn't offer notifications there.
+      # The last is `mise run infra:output firebase_service_account`.
+      - key: APPLE_PUSH_KEY_ID
+        sync: false
+      - key: APPLE_PUSH_PRIVATE_KEY
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
 
 # Repo-root-relative globs for auto-deploy builds. See https://render.com/docs/monorepo-support
 services:

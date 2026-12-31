@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PushChannel } from "@jupiter/webapi-client";
 import { loadNotifications } from "@jupiter/core/notifications/load-notifications.server";
 import {
   aNotificationSettings,
@@ -52,6 +53,7 @@ describe("whether to offer notifications", () => {
     vi.mocked(loadNotifications).mockResolvedValue({
       notification_settings: settings,
       devices,
+      channels: [PushChannel.WEB_PUSH],
       web_push_public_key: "key",
     });
     apiClient.users.deviceFind.mockResolvedValue({ devices: [aDevice()] });
@@ -61,7 +63,7 @@ describe("whether to offer notifications", () => {
     theyAreSent();
 
     expect(await page.loader(loaderArgs(PATH))).toEqual({
-      publicKey: "key",
+      offering: { channels: [PushChannel.WEB_PUSH], publicKey: "key" },
       canBeOffered: true,
     });
   });
@@ -107,7 +109,7 @@ describe("whether to offer notifications", () => {
     apiClient.users.deviceFind.mockResolvedValue({ devices: [aDevice()] });
 
     expect(await page.loader(loaderArgs(PATH))).toEqual({
-      publicKey: null,
+      offering: null,
       canBeOffered: false,
     });
   });

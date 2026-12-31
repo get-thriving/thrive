@@ -15,7 +15,9 @@ import { streakDays } from "#/core/gamification/streaks";
 import { FloatingBox } from "#/core/infra/component/floating-box";
 import { FrontDoorInfoContext } from "#/core/infra/frontdoor-info-context";
 import { TurnOnNotifications } from "#/core/notifications/components/turn-on-notifications";
-import { WebPushSupport, webPushSupport } from "#/core/notifications/web-push";
+import { pushSupport } from "#/core/notifications/push";
+import type { PushOffering } from "#/core/notifications/push-offering";
+import { PushSupport } from "#/core/notifications/push-support";
 
 // That they said no, on this device. They can still turn them on themselves.
 const DECLINED_KEY = "notifications-offer-declined";
@@ -36,9 +38,10 @@ export function NotificationsOffer({ scoreAction }: NotificationsOfferProps) {
   const { notificationsBackend } = useContext(GlobalPropertiesContext);
   const frontDoor = useContext(FrontDoorInfoContext);
   const { load, data } = useFetcher<{
-    publicKey: string | null;
+    offering: PushOffering | null;
     canBeOffered: boolean;
   }>();
+  const [isReady, setIsReady] = useState(false);
   const [closed, setClosed] = useState(false);
   const isMoment = scoreAction !== undefined && isMomentToOffer(scoreAction);
 
@@ -46,16 +49,26 @@ export function NotificationsOffer({ scoreAction }: NotificationsOfferProps) {
     if (
       isMoment &&
       notificationsBackend === JupiterNotificationsBackend.PUSH &&
-      webPushSupport(frontDoor) === WebPushSupport.READY &&
       !hasDeclined()
     ) {
       void load("/app/workspace/core/notifications/this-device");
     }
-  }, [frontDoor, isMoment, load, notificationsBackend]);
+  }, [isMoment, load, notificationsBackend]);
+
+  const offering = data?.canBeOffered ? data.offering : null;
+  useEffect(() => {
+    if (offering) {
+      pushSupport(frontDoor, offering)
+        .then((support) => setIsReady(support === PushSupport.READY))
+        .catch((error: unknown) =>
+          console.error("Could not tell if pushes are supported", error),
+        );
+    }
+  }, [frontDoor, offering]);
 
   const close = useCallback(() => setClosed(true), []);
 
-  if (closed || !data?.canBeOffered || !data.publicKey) {
+  if (closed || !isReady || !offering) {
     return null;
   }
 
@@ -69,7 +82,7 @@ export function NotificationsOffer({ scoreAction }: NotificationsOfferProps) {
           </Typography>
         </CardContent>
         <CardActions sx={{ flexWrap: "wrap", gap: 1 }}>
-          <TurnOnNotifications publicKey={data.publicKey} onTurnedOn={close} />
+          <TurnOnNotifications offering={offering} onTurnedOn={close} />
           <Button
             variant="outlined"
             color="secondary"
