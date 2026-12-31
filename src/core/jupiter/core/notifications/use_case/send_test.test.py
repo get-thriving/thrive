@@ -21,7 +21,7 @@ from jupiter.framework.storage.repository import EntityNotFoundError
 async def test_the_device_gets_one_and_the_user_hears_how_it_went(
     world: World,
 ) -> None:
-    """A click on it opens the page of the device."""
+    """A click on it opens Home, as with a real one."""
     device = await turn_on(world)
 
     result = await world.execute(
@@ -31,7 +31,7 @@ async def test_the_device_gets_one_and_the_user_hears_how_it_went(
     assert result.answer == PushAnswer.SENT
     ((address, notification),) = world.notification_sender.sent
     assert address == an_address()
-    assert str(notification.path) == f"/app/workspace/account/devices/{device.ref_id}"
+    assert str(notification.path) == "/app/workspace"
 
 
 async def test_a_device_that_is_gone_is_disconnected(world: World) -> None:

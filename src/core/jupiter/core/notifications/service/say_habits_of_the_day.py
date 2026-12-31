@@ -27,7 +27,7 @@ _SEEN_WITHIN_DAYS: Final[int] = 7
 _NAMES_SHOWN: Final[int] = 4
 _NAME_LENGTH: Final[int] = 40
 
-_PATH: Final[UrlPath] = UrlPath("/app/workspace/core/inbox-tasks")
+_PATH: Final[UrlPath] = UrlPath("/app/workspace")
 
 
 class SayHabitsOfTheDayService:
