@@ -24,6 +24,8 @@ PODS:
     - Capacitor
   - CapacitorPreferences (8.0.1):
     - Capacitor
+  - CapacitorPushNotifications (8.1.4):
+    - Capacitor
   - CapacitorSplashScreen (8.0.2):
     - Capacitor
   - CapgoCapacitorSocialLogin (8.5.15):
@@ -61,6 +63,12 @@ PODS:
   - PromisesSwift (2.4.1):
     - PromisesObjC (= 2.4.1)
   - RecaptchaInterop (101.0.0)
+  - Sentry (9.16.1):
+    - Sentry/Core (= 9.16.1)
+  - Sentry/Core (9.16.1)
+  - SentryCapacitor (4.3.0):
+    - Capacitor
+    - Sentry (= 9.16.1)
 
 DEPENDENCIES:
   - "Capacitor (from `../../../../node_modules/@capacitor/ios`)"
@@ -70,8 +78,10 @@ DEPENDENCIES:
   - "CapacitorDevice (from `../../../../node_modules/@capacitor/device`)"
   - "CapacitorKeyboard (from `../../../../node_modules/@capacitor/keyboard`)"
   - "CapacitorPreferences (from `../../../../node_modules/@capacitor/preferences`)"
+  - "CapacitorPushNotifications (from `../../../../node_modules/@capacitor/push-notifications`)"
   - "CapacitorSplashScreen (from `../../../../node_modules/@capacitor/splash-screen`)"
   - "CapgoCapacitorSocialLogin (from `../../../../node_modules/@capgo/capacitor-social-login`)"
+  - "SentryCapacitor (from `../../../../node_modules/@sentry/capacitor`)"
 
 SPEC REPOS:
   trunk:
@@ -88,6 +98,7 @@ SPEC REPOS:
     - PromisesObjC
     - PromisesSwift
     - RecaptchaInterop
+    - Sentry
 
 EXTERNAL SOURCES:
   Capacitor:
@@ -104,10 +115,14 @@ EXTERNAL SOURCES:
     :path: "../../../../node_modules/@capacitor/keyboard"
   CapacitorPreferences:
     :path: "../../../../node_modules/@capacitor/preferences"
+  CapacitorPushNotifications:
+    :path: "../../../../node_modules/@capacitor/push-notifications"
   CapacitorSplashScreen:
     :path: "../../../../node_modules/@capacitor/splash-screen"
   CapgoCapacitorSocialLogin:
     :path: "../../../../node_modules/@capgo/capacitor-social-login"
+  SentryCapacitor:
+    :path: "../../../../node_modules/@sentry/capacitor"
 
 SPEC CHECKSUMS:
   AppAuth: ef4da5a3fc2e10b90c09a0a94a9baeaedc0341d5
@@ -119,6 +134,7 @@ SPEC CHECKSUMS:
   CapacitorDevice: 708e742b60a61572cd593e44c809592e8f31da14
   CapacitorKeyboard: f9e85e685082e9f63404de15db4a4291448b0912
   CapacitorPreferences: cca2021f386efb75947c850334447d9ff22b14f1
+  CapacitorPushNotifications: ca46cab259f9e92e1f7caa863929b64e3c333641
   CapacitorSplashScreen: 7bf61c2001557ff9e195e601c6b87344480d3c65
   CapgoCapacitorSocialLogin: 2ccbdb91a1dfa3f7fd9c3bf7234853e28c4dae77
   FBAEMKit: fbb0a50e13109400d0615e7630a0db26ec6b8206
@@ -132,7 +148,9 @@ SPEC CHECKSUMS:
   PromisesObjC: 752c3227f599e3467650e47ea36f433eeb10c273
   PromisesSwift: 217dea0fd5d2ad65222a109c48698add13cc1c5b
   RecaptchaInterop: 11e0b637842dfb48308d242afc3f448062325aba
+  Sentry: e5d82a3c1f2d951f75c04c57215a0abb1facbd51
+  SentryCapacitor: 0561def7ada7e47d0437324e7aa3db60d52bfe40
 
-PODFILE CHECKSUM: 8b3a3e435c7f698bdd995ff1da438f89d1154fc2
+PODFILE CHECKSUM: 13de4d8b9288f63b1baf70c43e7065fb5b27324b
 
 COCOAPODS: 1.16.2
