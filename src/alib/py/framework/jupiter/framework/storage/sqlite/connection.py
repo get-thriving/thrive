@@ -90,26 +90,62 @@ class SqliteConnection(Connection):
 
 
 def _begin_transactions_ourselves(engine: AsyncEngine) -> None:
-    """Have SQLAlchemy, and not the driver, start each transaction.
+    """Start each transaction here, and not in the driver, at its first write.
 
     The sqlite3 driver starts a transaction only before a write, and not before
     a SAVEPOINT. The first `begin_nested` of a unit of work then opened a
     savepoint outside any transaction, which SQLite treats as a transaction of
     its own, and releasing it committed the writes in it: a unit of work that
-    failed afterwards kept them. Taking transactions out of the driver's hands
-    and starting them with BEGIN is SQLAlchemy's documented fix.
+    failed afterwards kept them.
+
+    Starting it before the first read instead, with a plain BEGIN, has a fault of
+    its own. SQLite does not let a transaction that has read go on to write while
+    another process is writing: it fails at once with "database is locked",
+    without waiting. So the reads ahead of the first write stay outside, and the
+    transaction asks for the right to write as it starts (IMMEDIATE), which waits
+    for the others to be done.
     """
 
     @event.listens_for(engine.sync_engine, "connect")
     def _no_driver_transactions(dbapi_connection: object, _record: object) -> None:
-        cast(_HasIsolationLevel, dbapi_connection).isolation_level = None
+        cast(_DbapiConnection, dbapi_connection).isolation_level = None
 
-    @event.listens_for(engine.sync_engine, "begin")
-    def _begin(connection: SyncConnection) -> None:
-        connection.exec_driver_sql("BEGIN")
+    @event.listens_for(engine.sync_engine, "before_cursor_execute")
+    def _begin_before_a_write(
+        connection: SyncConnection,
+        cursor: object,
+        statement: str,
+        *_rest: object,
+    ) -> None:
+        if statement.lstrip().upper().startswith(_READS):
+            return
+        dbapi_connection = cast(
+            _DbapiConnection, connection.connection.dbapi_connection
+        )
+        if not dbapi_connection.driver_connection.in_transaction:
+            cast(_Cursor, cursor).execute("BEGIN IMMEDIATE")
 
 
-class _HasIsolationLevel(Protocol):
-    """The part of a sqlite3 connection the fix above changes."""
+# How the statements start that do not need a transaction. What is not known to be
+# a read counts as a write.
+_READS: Final[tuple[str, ...]] = ("SELECT", "PRAGMA")
+
+
+class _DriverConnection(Protocol):
+    """The part of an aiosqlite connection that is used above."""
+
+    in_transaction: bool
+
+
+class _DbapiConnection(Protocol):
+    """The part of SQLAlchemy's wrapper of it that is used above."""
 
     isolation_level: str | None
+    driver_connection: _DriverConnection
+
+
+class _Cursor(Protocol):
+    """The part of a cursor that is used above."""
+
+    def execute(self, operation: str) -> object:
+        """Run a statement."""
