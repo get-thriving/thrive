@@ -240,6 +240,39 @@ from jupiter_webapi_client.api.inbox_tasks.inbox_task_update import (
 )
 
 # --- Journals API ---
+from jupiter_webapi_client.api.initiatives.initiative_archive import (
+    asyncio_detailed as initiative_archive,
+)
+from jupiter_webapi_client.api.initiatives.initiative_create import (
+    asyncio_detailed as initiative_create,
+)
+from jupiter_webapi_client.api.initiatives.initiative_find import (
+    asyncio_detailed as initiative_find,
+)
+from jupiter_webapi_client.api.initiatives.initiative_load import (
+    asyncio_detailed as initiative_load,
+)
+from jupiter_webapi_client.api.initiatives.initiative_measure_archive import (
+    asyncio_detailed as initiative_measure_archive,
+)
+from jupiter_webapi_client.api.initiatives.initiative_measure_create import (
+    asyncio_detailed as initiative_measure_create,
+)
+from jupiter_webapi_client.api.initiatives.initiative_measure_find_for_subject import (
+    asyncio_detailed as initiative_measure_find_for_subject,
+)
+from jupiter_webapi_client.api.initiatives.initiative_measure_remove import (
+    asyncio_detailed as initiative_measure_remove,
+)
+from jupiter_webapi_client.api.initiatives.initiative_measure_update import (
+    asyncio_detailed as initiative_measure_update,
+)
+from jupiter_webapi_client.api.initiatives.initiative_remove import (
+    asyncio_detailed as initiative_remove,
+)
+from jupiter_webapi_client.api.initiatives.initiative_update import (
+    asyncio_detailed as initiative_update,
+)
 from jupiter_webapi_client.api.journals.journal_archive import (
     asyncio_detailed as journal_archive,
 )
@@ -1321,6 +1354,75 @@ async def main() -> None:
             "remove-big-plan-milestone",
             "Remove a big plan milestone",
             big_plan_milestone_remove,
+        ),
+        # --- Initiatives ---
+        JupiterMcpResource.resource("jupiter://initiatives", initiative_find),
+        JupiterMcpTool.tool(
+            "find-initiatives",
+            "Find initiatives, which are efforts of a few months to a few years. "
+            "With include_measures, also their outcomes and efforts, and how each is "
+            "going. The statuses are not-started, in-progress and finished",
+            initiative_find,
+        ),
+        JupiterMcpTool.tool(
+            "create-initiative",
+            "Create an initiative. It starts and ends in a month such as 2027-07, or a "
+            "quarter such as 2027-Q3",
+            initiative_create,
+        ),
+        JupiterMcpTool.tool(
+            "load-initiative",
+            "Load an initiative, with its outcomes and efforts and how each is going",
+            initiative_load,
+        ),
+        JupiterMcpTool.tool(
+            "update-initiative",
+            "Update an initiative. The statuses are not-started, in-progress and "
+            "finished, and only the user decides when one changes",
+            initiative_update,
+        ),
+        JupiterMcpTool.tool(
+            "archive-initiative", "Archive an initiative", initiative_archive
+        ),
+        JupiterMcpTool.tool(
+            "remove-initiative", "Remove an initiative", initiative_remove
+        ),
+        # --- Initiative Measures ---
+        JupiterMcpTool.tool(
+            "create-initiative-measure",
+            "Add a metric, habit, chore, big plan or smart list to an initiative, as an "
+            "outcome or an effort, with a target to reach. The subject is its kind and "
+            "ref id, such as Metric:std:3, Habit:std:3, Chore:std:3, BigPlan:std:3 or "
+            "SmartList:std:3. The kind of the target is metric for a metric, share (the "
+            "percent of its tasks that are done) or times (how many of them are) for a "
+            "habit or a chore, big-plan for a big plan, and smart-list for a smart list. "
+            "The checkpoints go from the earliest to the latest, within the initiative. "
+            "The role is outcome or effort, and without one it is what suits the kind",
+            initiative_measure_create,
+        ),
+        JupiterMcpTool.tool(
+            "update-initiative-measure",
+            "Change the role or the target of an outcome or an effort of an initiative. "
+            "The target replaces the whole of the old one",
+            initiative_measure_update,
+        ),
+        JupiterMcpTool.tool(
+            "archive-initiative-measure",
+            "Archive an outcome or an effort of an initiative. What it is of is left as "
+            "it is",
+            initiative_measure_archive,
+        ),
+        JupiterMcpTool.tool(
+            "remove-initiative-measure",
+            "Remove an outcome or an effort of an initiative. What it is of is left as "
+            "it is",
+            initiative_measure_remove,
+        ),
+        JupiterMcpTool.tool(
+            "find-initiatives-for-subject",
+            "Find the initiatives that a metric, habit, chore, big plan or smart list is "
+            "in, such as Habit:std:3, and how it is going in each",
+            initiative_measure_find_for_subject,
         ),
         # --- Docs ---
         JupiterMcpResource.resource("jupiter://docs", doc_find),

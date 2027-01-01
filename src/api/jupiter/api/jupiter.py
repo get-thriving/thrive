@@ -244,6 +244,39 @@ from jupiter_webapi_client.api.inbox_tasks.inbox_task_update import (
 )
 
 # --- Journals API ---
+from jupiter_webapi_client.api.initiatives.initiative_archive import (
+    asyncio_detailed as initiative_archive,
+)
+from jupiter_webapi_client.api.initiatives.initiative_create import (
+    asyncio_detailed as initiative_create,
+)
+from jupiter_webapi_client.api.initiatives.initiative_find import (
+    asyncio_detailed as initiative_find,
+)
+from jupiter_webapi_client.api.initiatives.initiative_load import (
+    asyncio_detailed as initiative_load,
+)
+from jupiter_webapi_client.api.initiatives.initiative_measure_archive import (
+    asyncio_detailed as initiative_measure_archive,
+)
+from jupiter_webapi_client.api.initiatives.initiative_measure_create import (
+    asyncio_detailed as initiative_measure_create,
+)
+from jupiter_webapi_client.api.initiatives.initiative_measure_find_for_subject import (
+    asyncio_detailed as initiative_measure_find_for_subject,
+)
+from jupiter_webapi_client.api.initiatives.initiative_measure_remove import (
+    asyncio_detailed as initiative_measure_remove,
+)
+from jupiter_webapi_client.api.initiatives.initiative_measure_update import (
+    asyncio_detailed as initiative_measure_update,
+)
+from jupiter_webapi_client.api.initiatives.initiative_remove import (
+    asyncio_detailed as initiative_remove,
+)
+from jupiter_webapi_client.api.initiatives.initiative_update import (
+    asyncio_detailed as initiative_update,
+)
 from jupiter_webapi_client.api.journals.journal_archive import (
     asyncio_detailed as journal_archive,
 )
@@ -1336,6 +1369,39 @@ async def main() -> None:
                             JupiterApiGatewayMethod.delete(
                                 big_plan_milestone_remove,
                             ),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+        # Initiatives (their outcomes and efforts under measures)
+        JupiterApiResource.build(
+            "initiatives",
+            JupiterApiGatewayMethod.get(initiative_find),
+            JupiterApiGatewayMethod.post(initiative_create),
+            JupiterApiResource.build(
+                "for-subject",
+                JupiterApiGatewayMethod.get(initiative_measure_find_for_subject),
+            ),
+            JupiterApiResource.build(
+                ":ref_id",
+                JupiterApiGatewayMethod.get(initiative_load),
+                JupiterApiGatewayMethod.put(initiative_update),
+                JupiterApiGatewayMethod.delete(initiative_archive),
+                JupiterApiResource.build(
+                    "remove",
+                    JupiterApiGatewayMethod.delete(initiative_remove),
+                ),
+                JupiterApiResource.build(
+                    "measures",
+                    JupiterApiGatewayMethod.post(initiative_measure_create),
+                    JupiterApiResource.build(
+                        ":measures:ref_id",
+                        JupiterApiGatewayMethod.put(initiative_measure_update),
+                        JupiterApiGatewayMethod.delete(initiative_measure_archive),
+                        JupiterApiResource.build(
+                            "remove",
+                            JupiterApiGatewayMethod.delete(initiative_measure_remove),
                         ),
                     ),
                 ),
