@@ -6,6 +6,7 @@ their tests share these checks, each on a `World` of its own backend.
 
 import pytest
 from jupiter.core.archival_reason import JupiterArchivalReason
+from jupiter.core.common.sub.inbox_tasks.outcome import InboxTaskOutcome
 from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
     CHORE,
     TODO_TASK,
@@ -14,6 +15,7 @@ from jupiter.core.common.sub.inbox_tasks.root import InboxTask, InboxTaskReposit
 from jupiter.core.common.sub.inbox_tasks.status import InboxTaskStatus
 from jupiter.core.common.sub.inbox_tasks.testing.builders import (
     inbox_task_collection_ref_id,
+    put_task_in_status,
     store_chore_task,
     store_todo_task,
 )
@@ -303,3 +305,35 @@ async def the_owners_with_tasks_left_to_do_are_found(world: World) -> None:
         assert await find(owners) == frozenset({_CHORE_1, _TODO_2})
         assert await find(_chore(_CHORE_1)) == frozenset({_CHORE_1})
         assert await find([]) == frozenset()
+
+
+async def how_tasks_turned_out_is_found(world: World) -> None:
+    """By owner, in a range of due days, both included, archived ones too."""
+    await store_chore_task(world, _CHORE_1, at=_at(1), due="2026-06-09")
+    await store_chore_task(world, _CHORE_1, at=_at(1), due="2026-06-10")
+    await store_chore_task(
+        world, _CHORE_1, at=_at(1), due="2026-06-20", completed_at=_at(12)
+    )
+    await store_chore_task(world, _CHORE_1, at=_at(1), due="2026-06-21")
+    await store_chore_task(world, _CHORE_2, at=_at(1), due="2026-06-15")
+    given_up = await put_task_in_status(
+        world,
+        await store_chore_task(world, _TODO_1, at=_at(1), due="2026-06-15"),
+        InboxTaskStatus.NOT_DONE,
+    )
+    async with world.uow() as uow:
+        await uow.get_for(InboxTask).save(
+            given_up.mark_archived(world.domain_context(), JupiterArchivalReason.GC)
+        )
+
+    async with world.uow() as uow:
+        find = uow.get(InboxTaskRepository).find_outcomes_for_owners
+        start, end = ADate.from_str("2026-06-10"), ADate.from_str("2026-06-20")
+        outcomes = await find([_chore(_CHORE_1), _chore(_TODO_1)], start, end)
+        assert await find([], start, end) == []
+
+    assert sorted(outcomes, key=lambda o: o.due_date) == [
+        InboxTaskOutcome(_chore(_CHORE_1), start, None),
+        InboxTaskOutcome(_chore(_TODO_1), ADate.from_str("2026-06-15"), None),
+        InboxTaskOutcome(_chore(_CHORE_1), end, _at(12)),
+    ]

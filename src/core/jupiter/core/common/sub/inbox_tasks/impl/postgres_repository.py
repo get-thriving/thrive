@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from typing import cast
 
 from jupiter.core.archival_reason import JupiterArchivalReason
+from jupiter.core.common.sub.inbox_tasks.outcome import InboxTaskOutcome
 from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
     parent_link_as_owner_prefix,
 )
@@ -243,3 +244,46 @@ class PostgresInboxTaskRepository(
             self._realm_codec_registry.db_decode(EntityLink, row.owner).ref_id
             for row in results
         )
+
+    async def find_outcomes_for_owners(
+        self,
+        owners: list[EntityLink],
+        filter_start_due_date: ADate,
+        filter_end_due_date: ADate,
+    ) -> list[InboxTaskOutcome]:
+        """How the tasks of owners due in a range of days turned out."""
+        if not owners:
+            return []
+        owners_by_encoded = {
+            str(self._realm_codec_registry.db_encode(o)): o for o in owners
+        }
+        query_stmt = (
+            select(
+                self._table.c.owner,
+                self._table.c.status,
+                self._table.c.due_date,
+                self._table.c.completed_time,
+            )
+            .where(self._table.c.owner.in_(list(owners_by_encoded)))
+            .where(
+                self._table.c.due_date
+                >= self._realm_codec_registry.db_encode(filter_start_due_date)
+            )
+            .where(
+                self._table.c.due_date
+                <= self._realm_codec_registry.db_encode(filter_end_due_date)
+            )
+        )
+        results = await self._connection.execute(query_stmt)
+        return [
+            InboxTaskOutcome(
+                owner=owners_by_encoded[row.owner],
+                due_date=self._realm_codec_registry.db_decode(ADate, row.due_date),
+                done_time=(
+                    self._realm_codec_registry.db_decode(Timestamp, row.completed_time)
+                    if row.status == InboxTaskStatus.DONE.value
+                    else None
+                ),
+            )
+            for row in results
+        ]

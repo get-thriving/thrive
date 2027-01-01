@@ -4,6 +4,10 @@ from jupiter.core.apps.initiatives.initiative_date import InitiativeDate
 from jupiter.core.apps.initiatives.name import InitiativeName
 from jupiter.core.apps.initiatives.root import Initiative
 from jupiter.core.apps.initiatives.status import InitiativeStatus
+from jupiter.core.apps.initiatives.sub.measure.root import InitiativeMeasure
+from jupiter.core.apps.initiatives.sub.measure.service.load_subjects import (
+    LoadInitiativeSubjectsService,
+)
 from jupiter.core.apps.life_plan.sub.aspects.root import Aspect
 from jupiter.core.apps.life_plan.sub.chapters.root import Chapter
 from jupiter.core.apps.life_plan.sub.goals.root import Goal
@@ -111,19 +115,53 @@ class InitiativeUpdateUseCase(
                         f"Goal does not belong to aspect '{aspect.name}'"
                     )
 
-        initiative = await uow.get_for(Initiative).save(
-            initiative.update(
-                context.domain_context,
-                name=args.name,
-                status=args.status,
-                aspect_ref_id=args.aspect_ref_id,
-                chapter_ref_id=args.chapter_ref_id,
-                goal_ref_id=args.goal_ref_id,
-                is_key=args.is_key,
-                start_date=args.start_date,
-                end_date=args.end_date,
-            )
+        initiative = initiative.update(
+            context.domain_context,
+            name=args.name,
+            status=args.status,
+            aspect_ref_id=args.aspect_ref_id,
+            chapter_ref_id=args.chapter_ref_id,
+            goal_ref_id=args.goal_ref_id,
+            is_key=args.is_key,
+            start_date=args.start_date,
+            end_date=args.end_date,
         )
+        if args.start_date.should_change or args.end_date.should_change:
+            await self._check_targets_still_fit(uow, context.user.ref_id, initiative)
+        initiative = await uow.get_for(Initiative).save(initiative)
         await progress_reporter.mark_updated(initiative)
 
         return InitiativeUpdateResult(updated_initiative=initiative)
+
+    async def _check_targets_still_fit(
+        self, uow: DomainUnitOfWork, user_ref_id: EntityId, initiative: Initiative
+    ) -> None:
+        """Refuse to leave the date of a target outside of the initiative."""
+        in_the_way: list[InitiativeMeasure] = []
+        for measure in await uow.get_for(InitiativeMeasure).find_all_generic(
+            parent_ref_id=initiative.ref_id
+        ):
+            try:
+                measure.target.check_within(
+                    initiative.start_date.first_day, initiative.end_date.last_day
+                )
+            except InputValidationError:
+                in_the_way.append(measure)
+        if not in_the_way:
+            return
+
+        subjects = await LoadInitiativeSubjectsService().do_it(
+            uow, user_ref_id, in_the_way
+        )
+        names = [
+            (
+                str(subjects[measure.subject].name)
+                if measure.subject in subjects
+                else "something you can no longer see"
+            )
+            for measure in in_the_way
+        ]
+        raise InputValidationError(
+            "The dates of these targets would be outside of the initiative, "
+            f"so change them first: {', '.join(names)}"
+        )

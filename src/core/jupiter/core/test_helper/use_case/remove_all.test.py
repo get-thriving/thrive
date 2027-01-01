@@ -1,6 +1,7 @@
 """Tests for a test removing its user and their workspace."""
 
 import pytest
+from jupiter.core.apps.initiatives.testing.measures import one_measure_of_each_kind
 from jupiter.core.apps.todo.testing.builders import a_todo
 from jupiter.core.common.sub.access.testing.builders import another_user, workspace_of
 from jupiter.core.env import Env
@@ -17,6 +18,7 @@ from jupiter.framework.storage.repository import EntityNotFoundError
 async def test_the_user_and_their_workspace_are_gone(world: World) -> None:
     """With what was in it."""
     await a_todo(world)
+    await one_measure_of_each_kind(world)
 
     await world.execute(RemoveAllUseCase, RemoveAllArgs())
 

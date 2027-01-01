@@ -93,6 +93,7 @@ async def store_chore_task(
     *,
     at: Timestamp,
     completed_at: Timestamp | None = None,
+    due: str = "2026-07-10",
 ) -> InboxTask:
     """An inbox task of a chore, stored as made at a time, done at another if given."""
     task = InboxTask.new_inbox_task_for_chore(
@@ -103,7 +104,7 @@ async def store_chore_task(
         eisen=Eisen.REGULAR,
         difficulty=Difficulty.EASY,
         actionable_date=None,
-        due_date=ADate.from_str("2026-07-10"),
+        due_date=ADate.from_str(due),
         chore_ref_id=chore_ref_id,
         recurring_task_timeline="2026",
         recurring_task_gen_right_now=at,
@@ -132,6 +133,7 @@ async def store_habit_task(
     *,
     at: Timestamp,
     completed_at: Timestamp | None = None,
+    due: str = "2026-07-10",
 ) -> InboxTask:
     """An inbox task of a habit, stored as made at a time, done at another if given."""
     task = InboxTask.new_inbox_task_for_habit(
@@ -142,7 +144,7 @@ async def store_habit_task(
         eisen=Eisen.REGULAR,
         difficulty=Difficulty.EASY,
         actionable_date=None,
-        due_date=ADate.from_str("2026-07-10"),
+        due_date=ADate.from_str(due),
         habit_ref_id=habit_ref_id,
         recurring_task_timeline="2026",
         recurring_task_repeat_index=0,

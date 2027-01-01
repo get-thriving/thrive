@@ -3,12 +3,17 @@
 from typing import Any
 
 import pytest
+from jupiter.core.apps.big_plans.testing.builders import a_big_plan, big_plan_link
 from jupiter.core.apps.initiatives.status import InitiativeStatus
+from jupiter.core.apps.initiatives.sub.measure.target.big_plan import (
+    InitiativeBigPlanTarget,
+)
 from jupiter.core.apps.initiatives.testing.builders import (
     an_initiative,
     change_initiative,
     initiative_link,
 )
+from jupiter.core.apps.initiatives.testing.measures import a_measure
 from jupiter.core.apps.initiatives.use_case.archive import (
     InitiativeArchiveArgs,
     InitiativeArchiveUseCase,
@@ -29,6 +34,8 @@ from jupiter.core.testing.hanging_off import dress_up
 from jupiter.core.testing.world import World
 from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.use_case import UnavailableForContextError
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
 
 
 async def _find(
@@ -39,6 +46,7 @@ async def _find(
         "include_tags": None,
         "include_life_plan": None,
         "include_notes": None,
+        "include_measures": None,
         "filter_ref_ids": None,
         "filter_statuses": None,
         "filter_aspect_ref_ids": None,
@@ -198,3 +206,58 @@ async def test_without_a_life_plan_there_is_none_to_filter_by(
     no_values: dict[str, Any] = {filter_name: []}
     with pytest.raises(UnavailableForContextError):
         await _find(world, **no_values)
+
+
+async def test_measures_come_only_when_asked(world: World) -> None:
+    """Each with its own initiative, and none for one that has none."""
+    health, home = await an_initiative(world), await an_initiative(world, "A home")
+    big_plan = await a_big_plan(world)
+    measure = await a_measure(
+        world, home, big_plan_link(big_plan), InitiativeBigPlanTarget.new(None)
+    )
+
+    plain = await _find(world)
+    full = await _find(world, include_measures=True)
+
+    assert [entry.measures for entry in plain.entries] == [None, None]
+    measures = {entry.initiative.ref_id: entry.measures for entry in full.entries}
+    assert measures[health.ref_id] == []
+    (entry,) = measures[home.ref_id] or []
+    assert (entry.measure, entry.big_plan) == (measure, big_plan)
+    assert entry.progress is not None
+    assert (await _find(world, include_measures=True, filter_ref_ids=[])).entries == []
+
+
+async def test_more_measures_are_not_more_queries(world: World) -> None:
+    """A page of many initiatives is as quick to find."""
+    queries: list[str] = []
+
+    async def count() -> int:
+        queries.clear()
+        await _find(world, include_measures=True)
+        return len(queries)
+
+    async def one_more(name: str) -> None:
+        initiative, big_plan = (
+            await an_initiative(world, name),
+            await a_big_plan(world, name),
+        )
+        await a_measure(
+            world,
+            initiative,
+            big_plan_link(big_plan),
+            InitiativeBigPlanTarget.new(None),
+        )
+
+    @event.listens_for(Engine, "before_cursor_execute")
+    def _listen(*args: Any) -> None:
+        queries.append(args[2])
+
+    try:
+        await one_more("One")
+        with_one = await count()
+        for name in ("Two", "Three", "Four"):
+            await one_more(name)
+        assert await count() == with_one > 0
+    finally:
+        event.remove(Engine, "before_cursor_execute", _listen)

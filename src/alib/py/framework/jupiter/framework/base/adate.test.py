@@ -101,6 +101,14 @@ def test_add_years_from_a_leap_day_lands_on_the_28th() -> None:
     assert leap_day.add_years(1) == ADate.from_components(2029, 2, 28)
 
 
+def test_add_months_lands_on_the_last_day_of_a_shorter_month() -> None:
+    """There is no 31 February."""
+    the_date = ADate.from_components(2026, 11, 30)
+
+    assert the_date.add_months(1) == ADate.from_components(2026, 12, 30)
+    assert the_date.add_months(3) == ADate.from_components(2027, 2, 28)
+
+
 @given(the_date=_dates, days=st.integers(min_value=0, max_value=10_000))
 def test_days_since_counts_the_days_between(the_date: datetime.date, days: int) -> None:
     """The count is the same whichever way round."""

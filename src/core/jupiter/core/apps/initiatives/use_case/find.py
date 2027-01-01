@@ -2,6 +2,13 @@
 
 from jupiter.core.apps.initiatives.root import Initiative
 from jupiter.core.apps.initiatives.status import InitiativeStatus
+from jupiter.core.apps.initiatives.sub.measure.measure_entry import (
+    InitiativeMeasureEntry,
+)
+from jupiter.core.apps.initiatives.sub.measure.root import InitiativeMeasure
+from jupiter.core.apps.initiatives.sub.measure.service.progress import (
+    InitiativeProgressService,
+)
 from jupiter.core.apps.life_plan.sub.aspects.root import Aspect
 from jupiter.core.apps.life_plan.sub.chapters.root import Chapter
 from jupiter.core.apps.life_plan.sub.goals.root import Goal
@@ -48,6 +55,7 @@ class InitiativeFindArgs(JupiterFindCrownEntityArgs):
     include_tags: bool | None
     include_life_plan: bool | None
     include_notes: bool | None
+    include_measures: bool | None
     filter_ref_ids: list[EntityId] | None
     filter_statuses: list[InitiativeStatus] | None
     filter_aspect_ref_ids: list[EntityId] | None
@@ -61,6 +69,7 @@ class InitiativeFindResultEntry(UseCaseResultBase):
     """A single initiative, with what was asked for about it."""
 
     initiative: Initiative
+    measures: list[InitiativeMeasureEntry] | None
     note: Note | None
     aspect: Aspect | None
     chapter: Chapter | None
@@ -188,6 +197,19 @@ class InitiativeFindUseCase(
                 )
             }
 
+        measures_by_ref_id: dict[EntityId, list[InitiativeMeasureEntry]] = {}
+        if args.include_measures:
+            measures_by_ref_id = await InitiativeProgressService().do_it(
+                uow,
+                context.user,
+                self._time_provider.get_current_time(),
+                initiatives,
+                await uow.get_for(InitiativeMeasure).find_all_generic(
+                    allow_archived=allow_archived,
+                    initiative_ref_id=[it.ref_id for it in initiatives],
+                ),
+            )
+
         contact_ref_ids_by_ref_id = {
             it.owner.ref_id: it.contacts_ref_ids
             for it in await uow.get_for(ContactLink).find_all_generic(
@@ -245,6 +267,7 @@ class InitiativeFindUseCase(
             entries=[
                 InitiativeFindResultEntry(
                     initiative=it,
+                    measures=measures_by_ref_id.get(it.ref_id),
                     note=notes_by_ref_id.get(it.ref_id),
                     aspect=aspects_by_ref_id.get(it.aspect_ref_id),
                     chapter=chapters_by_ref_id.get(it.chapter_ref_id),

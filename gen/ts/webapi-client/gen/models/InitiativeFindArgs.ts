@@ -12,6 +12,7 @@ export type InitiativeFindArgs = {
     include_tags?: (boolean | null);
     include_life_plan?: (boolean | null);
     include_notes?: (boolean | null);
+    include_measures?: (boolean | null);
     filter_ref_ids?: (Array<EntityId> | null);
     filter_statuses?: (Array<InitiativeStatus> | null);
     filter_aspect_ref_ids?: (Array<EntityId> | null);

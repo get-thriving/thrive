@@ -8,6 +8,7 @@ import type { Chapter } from './Chapter';
 import type { Contact } from './Contact';
 import type { Goal } from './Goal';
 import type { Initiative } from './Initiative';
+import type { InitiativeMeasureEntry } from './InitiativeMeasureEntry';
 import type { Location } from './Location';
 import type { Note } from './Note';
 import type { Tag } from './Tag';
@@ -17,6 +18,7 @@ import type { UserLight } from './UserLight';
  */
 export type InitiativeLoadResult = {
     initiative: Initiative;
+    measures: Array<InitiativeMeasureEntry>;
     aspect: Aspect;
     chapter?: (Chapter | null);
     goal?: (Goal | null);

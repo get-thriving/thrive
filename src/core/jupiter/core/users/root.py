@@ -1,8 +1,10 @@
 """A user of jupiter."""
 
 import abc
+import functools
 from collections.abc import Iterable
 
+import pendulum
 from jupiter.core.admin.domain import AdminDomain
 from jupiter.core.auth.auth_method import UserAuthMethod
 from jupiter.core.auth.sub.apple.root import AuthApple
@@ -50,6 +52,12 @@ from jupiter.framework.storage.repository import (
     RootEntityRepository,
 )
 from jupiter.framework.update_action import UpdateAction
+
+
+@functools.cache
+def _zone(name: str) -> pendulum.Timezone:
+    """A time zone, which is otherwise read from its file each time it is used."""
+    return pendulum.timezone(name)
 
 
 @entity
@@ -256,16 +264,16 @@ class User(RootEntity):
 
     def local_date(self, when: Timestamp) -> ADate:
         """The day it is for the user at a moment."""
-        return ADate.from_date(when.value.in_timezone(str(self.timezone)).date())
+        return ADate.from_date(when.value.in_timezone(_zone(str(self.timezone))).date())
 
     def local_time(self, when: Timestamp) -> TimeInDay:
         """What the clock says for the user at a moment."""
-        there = when.value.in_timezone(str(self.timezone))
+        there = when.value.in_timezone(_zone(str(self.timezone)))
         return TimeInDay(there.hour, there.minute)
 
     def end_of_local_day(self, when: Timestamp) -> Timestamp:
         """The midnight that ends the day it is for the user at a moment."""
-        there = when.value.in_timezone(str(self.timezone))
+        there = when.value.in_timezone(_zone(str(self.timezone)))
         return Timestamp.from_date_and_time(there.add(days=1).start_of("day"))
 
     def is_feature_available(self, feature: UserFeature) -> bool:

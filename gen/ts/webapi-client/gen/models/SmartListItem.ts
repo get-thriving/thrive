@@ -21,5 +21,6 @@ export type SmartListItem = {
     smart_list_ref_id: string;
     is_done: boolean;
     url?: (URL | null);
+    completed_time?: (Timestamp | null);
 };
 

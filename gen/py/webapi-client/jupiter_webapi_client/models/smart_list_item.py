@@ -27,6 +27,7 @@ class SmartListItem:
         archival_reason (None | str | Unset):
         archived_time (None | str | Unset):
         url (None | str | Unset):
+        completed_time (None | str | Unset):
     """
 
     ref_id: str
@@ -40,6 +41,7 @@ class SmartListItem:
     archival_reason: None | str | Unset = UNSET
     archived_time: None | str | Unset = UNSET
     url: None | str | Unset = UNSET
+    completed_time: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -77,6 +79,12 @@ class SmartListItem:
         else:
             url = self.url
 
+        completed_time: None | str | Unset
+        if isinstance(self.completed_time, Unset):
+            completed_time = UNSET
+        else:
+            completed_time = self.completed_time
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -97,6 +105,8 @@ class SmartListItem:
             field_dict["archived_time"] = archived_time
         if url is not UNSET:
             field_dict["url"] = url
+        if completed_time is not UNSET:
+            field_dict["completed_time"] = completed_time
 
         return field_dict
 
@@ -146,6 +156,15 @@ class SmartListItem:
 
         url = _parse_url(d.pop("url", UNSET))
 
+        def _parse_completed_time(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        completed_time = _parse_completed_time(d.pop("completed_time", UNSET))
+
         smart_list_item = cls(
             ref_id=ref_id,
             version=version,
@@ -158,6 +177,7 @@ class SmartListItem:
             archival_reason=archival_reason,
             archived_time=archived_time,
             url=url,
+            completed_time=completed_time,
         )
 
         smart_list_item.additional_properties = d

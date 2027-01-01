@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from ..models.contact import Contact
     from ..models.goal import Goal
     from ..models.initiative import Initiative
+    from ..models.initiative_measure_entry import InitiativeMeasureEntry
     from ..models.location import Location
     from ..models.note import Note
     from ..models.tag import Tag
@@ -30,6 +31,7 @@ class InitiativeLoadResult:
 
     Attributes:
         initiative (Initiative): A plan bigger than a big plan, and more concrete than a goal of the life plan.
+        measures (list[InitiativeMeasureEntry]):
         aspect (Aspect): The aspect.
         tags (list[Tag]):
         contacts (list[Contact]):
@@ -42,6 +44,7 @@ class InitiativeLoadResult:
     """
 
     initiative: Initiative
+    measures: list[InitiativeMeasureEntry]
     aspect: Aspect
     tags: list[Tag]
     contacts: list[Contact]
@@ -61,6 +64,11 @@ class InitiativeLoadResult:
         from ..models.note import Note  # noqa: PLC0415
 
         initiative = self.initiative.to_dict()
+
+        measures = []
+        for measures_item_data in self.measures:
+            measures_item = measures_item_data.to_dict()
+            measures.append(measures_item)
 
         aspect = self.aspect.to_dict()
 
@@ -121,6 +129,7 @@ class InitiativeLoadResult:
         field_dict.update(
             {
                 "initiative": initiative,
+                "measures": measures,
                 "aspect": aspect,
                 "tags": tags,
                 "contacts": contacts,
@@ -148,6 +157,7 @@ class InitiativeLoadResult:
         from ..models.contact import Contact  # noqa: PLC0415
         from ..models.goal import Goal  # noqa: PLC0415
         from ..models.initiative import Initiative  # noqa: PLC0415
+        from ..models.initiative_measure_entry import InitiativeMeasureEntry  # noqa: PLC0415
         from ..models.location import Location  # noqa: PLC0415
         from ..models.note import Note  # noqa: PLC0415
         from ..models.tag import Tag  # noqa: PLC0415
@@ -155,6 +165,13 @@ class InitiativeLoadResult:
 
         d = dict(src_dict)
         initiative = Initiative.from_dict(d.pop("initiative"))
+
+        measures = []
+        _measures = d.pop("measures")
+        for measures_item_data in _measures:
+            measures_item = InitiativeMeasureEntry.from_dict(measures_item_data)
+
+            measures.append(measures_item)
 
         aspect = Aspect.from_dict(d.pop("aspect"))
 
@@ -261,6 +278,7 @@ class InitiativeLoadResult:
 
         initiative_load_result = cls(
             initiative=initiative,
+            measures=measures,
             aspect=aspect,
             tags=tags,
             contacts=contacts,

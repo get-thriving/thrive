@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from ..models.contact import Contact
     from ..models.goal import Goal
     from ..models.initiative import Initiative
+    from ..models.initiative_measure_entry import InitiativeMeasureEntry
     from ..models.location import Location
     from ..models.note import Note
     from ..models.tag import Tag
@@ -34,6 +35,7 @@ class InitiativeFindResultEntry:
         contacts (list[Contact]):
         owner (UserLight): A user's ref id, name, and email address.
         access_status (AccessStatus): The effective access status of a principal over a resource.
+        measures (list[InitiativeMeasureEntry] | None | Unset):
         note (None | Note | Unset):
         aspect (Aspect | None | Unset):
         chapter (Chapter | None | Unset):
@@ -46,6 +48,7 @@ class InitiativeFindResultEntry:
     contacts: list[Contact]
     owner: UserLight
     access_status: AccessStatus
+    measures: list[InitiativeMeasureEntry] | None | Unset = UNSET
     note: None | Note | Unset = UNSET
     aspect: Aspect | None | Unset = UNSET
     chapter: Chapter | None | Unset = UNSET
@@ -75,6 +78,18 @@ class InitiativeFindResultEntry:
         owner = self.owner.to_dict()
 
         access_status = self.access_status.to_dict()
+
+        measures: list[dict[str, Any]] | None | Unset
+        if isinstance(self.measures, Unset):
+            measures = UNSET
+        elif isinstance(self.measures, list):
+            measures = []
+            for measures_type_0_item_data in self.measures:
+                measures_type_0_item = measures_type_0_item_data.to_dict()
+                measures.append(measures_type_0_item)
+
+        else:
+            measures = self.measures
 
         note: dict[str, Any] | None | Unset
         if isinstance(self.note, Unset):
@@ -127,6 +142,8 @@ class InitiativeFindResultEntry:
                 "access_status": access_status,
             }
         )
+        if measures is not UNSET:
+            field_dict["measures"] = measures
         if note is not UNSET:
             field_dict["note"] = note
         if aspect is not UNSET:
@@ -148,6 +165,7 @@ class InitiativeFindResultEntry:
         from ..models.contact import Contact  # noqa: PLC0415
         from ..models.goal import Goal  # noqa: PLC0415
         from ..models.initiative import Initiative  # noqa: PLC0415
+        from ..models.initiative_measure_entry import InitiativeMeasureEntry  # noqa: PLC0415
         from ..models.location import Location  # noqa: PLC0415
         from ..models.note import Note  # noqa: PLC0415
         from ..models.tag import Tag  # noqa: PLC0415
@@ -173,6 +191,28 @@ class InitiativeFindResultEntry:
         owner = UserLight.from_dict(d.pop("owner"))
 
         access_status = AccessStatus.from_dict(d.pop("access_status"))
+
+        def _parse_measures(data: object) -> list[InitiativeMeasureEntry] | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, list):
+                    raise TypeError()
+                measures_type_0 = []
+                _measures_type_0 = data
+                for measures_type_0_item_data in _measures_type_0:
+                    measures_type_0_item = InitiativeMeasureEntry.from_dict(measures_type_0_item_data)
+
+                    measures_type_0.append(measures_type_0_item)
+
+                return measures_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(list[InitiativeMeasureEntry] | None | Unset, data)
+
+        measures = _parse_measures(d.pop("measures", UNSET))
 
         def _parse_note(data: object) -> None | Note | Unset:
             if data is None:
@@ -265,6 +305,7 @@ class InitiativeFindResultEntry:
             contacts=contacts,
             owner=owner,
             access_status=access_status,
+            measures=measures,
             note=note,
             aspect=aspect,
             chapter=chapter,

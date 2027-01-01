@@ -1,10 +1,19 @@
 """Tests for loading an initiative."""
 
 import pytest
+from jupiter.core.apps.initiatives.sub.measure.target.metric import (
+    InitiativeMetricTarget,
+)
+from jupiter.core.apps.initiatives.sub.measure.target.side import InitiativeTargetSide
+from jupiter.core.apps.initiatives.sub.measure.use_case.archive import (
+    InitiativeMeasureArchiveArgs,
+    InitiativeMeasureArchiveUseCase,
+)
 from jupiter.core.apps.initiatives.testing.builders import (
     an_initiative,
     initiative_link,
 )
+from jupiter.core.apps.initiatives.testing.measures import a_measure, checkpoints
 from jupiter.core.apps.initiatives.use_case.archive import (
     InitiativeArchiveArgs,
     InitiativeArchiveUseCase,
@@ -19,6 +28,7 @@ from jupiter.core.apps.life_plan.testing.builders import (
     an_aspect,
     the_root_aspect,
 )
+from jupiter.core.apps.metrics.testing.builders import a_metric, an_entry, metric_link
 from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,
 )
@@ -38,6 +48,7 @@ async def test_a_bare_initiative_is_loaded(world: World) -> None:
     )
 
     assert result.initiative == initiative
+    assert result.measures == []
     assert result.aspect == await the_root_aspect(world)
     assert (result.chapter, result.goal) == (None, None)
     assert (result.tags, result.contacts) == ([], [])
@@ -105,3 +116,38 @@ async def test_a_stranger_cannot_load_it(world: World) -> None:
             InitiativeLoadArgs(ref_id=initiative.ref_id, allow_archived=None),
             as_user=bob,
         )
+
+
+async def test_an_initiative_is_loaded_with_how_it_is_going(world: World) -> None:
+    """Its measures, what each is of and the progress, without the archived ones."""
+    initiative, metric = await an_initiative(world), await a_metric(world)
+    await an_entry(world, metric.ref_id, 94)
+    target = InitiativeMetricTarget.new(
+        InitiativeTargetSide.AT_MOST, checkpoints((90, "2027-03-01"), (85, None))
+    )
+    measure = await a_measure(world, initiative, metric_link(metric), target)
+    archived = await a_measure(
+        world, initiative, metric_link(await a_metric(world, "Steps")), target
+    )
+    await world.execute(
+        InitiativeMeasureArchiveUseCase,
+        InitiativeMeasureArchiveArgs(ref_id=archived.ref_id),
+    )
+
+    result = await world.execute(
+        InitiativeLoadUseCase,
+        InitiativeLoadArgs(ref_id=initiative.ref_id, allow_archived=None),
+    )
+    with_archived = await world.execute(
+        InitiativeLoadUseCase,
+        InitiativeLoadArgs(ref_id=initiative.ref_id, allow_archived=True),
+    )
+
+    (entry,) = result.measures
+    assert (entry.measure, entry.metric) == (measure, metric)
+    assert entry.progress is not None
+    assert (entry.progress.state.value, entry.progress.current) == ("not-started", 94)
+    assert [it.measure.ref_id for it in with_archived.measures] == [
+        measure.ref_id,
+        archived.ref_id,
+    ]

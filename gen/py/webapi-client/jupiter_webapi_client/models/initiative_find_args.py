@@ -21,6 +21,7 @@ class InitiativeFindArgs:
         include_tags (bool | None | Unset):
         include_life_plan (bool | None | Unset):
         include_notes (bool | None | Unset):
+        include_measures (bool | None | Unset):
         filter_ref_ids (list[str] | None | Unset):
         filter_statuses (list[InitiativeStatus] | None | Unset):
         filter_aspect_ref_ids (list[str] | None | Unset):
@@ -33,6 +34,7 @@ class InitiativeFindArgs:
     include_tags: bool | None | Unset = UNSET
     include_life_plan: bool | None | Unset = UNSET
     include_notes: bool | None | Unset = UNSET
+    include_measures: bool | None | Unset = UNSET
     filter_ref_ids: list[str] | None | Unset = UNSET
     filter_statuses: list[InitiativeStatus] | None | Unset = UNSET
     filter_aspect_ref_ids: list[str] | None | Unset = UNSET
@@ -65,6 +67,12 @@ class InitiativeFindArgs:
             include_notes = UNSET
         else:
             include_notes = self.include_notes
+
+        include_measures: bool | None | Unset
+        if isinstance(self.include_measures, Unset):
+            include_measures = UNSET
+        else:
+            include_measures = self.include_measures
 
         filter_ref_ids: list[str] | None | Unset
         if isinstance(self.filter_ref_ids, Unset):
@@ -134,6 +142,8 @@ class InitiativeFindArgs:
             field_dict["include_life_plan"] = include_life_plan
         if include_notes is not UNSET:
             field_dict["include_notes"] = include_notes
+        if include_measures is not UNSET:
+            field_dict["include_measures"] = include_measures
         if filter_ref_ids is not UNSET:
             field_dict["filter_ref_ids"] = filter_ref_ids
         if filter_statuses is not UNSET:
@@ -188,6 +198,15 @@ class InitiativeFindArgs:
             return cast(bool | None | Unset, data)
 
         include_notes = _parse_include_notes(d.pop("include_notes", UNSET))
+
+        def _parse_include_measures(data: object) -> bool | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(bool | None | Unset, data)
+
+        include_measures = _parse_include_measures(d.pop("include_measures", UNSET))
 
         def _parse_filter_ref_ids(data: object) -> list[str] | None | Unset:
             if data is None:
@@ -301,6 +320,7 @@ class InitiativeFindArgs:
             include_tags=include_tags,
             include_life_plan=include_life_plan,
             include_notes=include_notes,
+            include_measures=include_measures,
             filter_ref_ids=filter_ref_ids,
             filter_statuses=filter_statuses,
             filter_aspect_ref_ids=filter_aspect_ref_ids,

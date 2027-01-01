@@ -1,6 +1,13 @@
 """The use case for loading an initiative."""
 
 from jupiter.core.apps.initiatives.root import Initiative
+from jupiter.core.apps.initiatives.sub.measure.measure_entry import (
+    InitiativeMeasureEntry,
+)
+from jupiter.core.apps.initiatives.sub.measure.root import InitiativeMeasure
+from jupiter.core.apps.initiatives.sub.measure.service.progress import (
+    InitiativeProgressService,
+)
 from jupiter.core.apps.life_plan.sub.aspects.root import Aspect
 from jupiter.core.apps.life_plan.sub.chapters.root import Chapter
 from jupiter.core.apps.life_plan.sub.goals.root import Goal
@@ -53,6 +60,7 @@ class InitiativeLoadResult(UseCaseResultBase):
     """Initiative load result."""
 
     initiative: Initiative
+    measures: list[InitiativeMeasureEntry]
     aspect: Aspect
     chapter: Chapter | None
     goal: Goal | None
@@ -82,6 +90,16 @@ class InitiativeLoadUseCase(
             uow, context.user.ref_id, Initiative, args.ref_id, allow_archived
         )
         owner_link = EntityLink.std(NamedEntityTag.INITIATIVE.value, initiative.ref_id)
+
+        measures = await InitiativeProgressService().do_it(
+            uow,
+            context.user,
+            self._time_provider.get_current_time(),
+            [initiative],
+            await uow.get_for(InitiativeMeasure).find_all_generic(
+                parent_ref_id=initiative.ref_id, allow_archived=allow_archived
+            ),
+        )
 
         # Who can read the initiative can read where it is in the life plan.
         aspect = await uow.get_for(Aspect).load_by_id(initiative.aspect_ref_id)
@@ -126,6 +144,7 @@ class InitiativeLoadUseCase(
 
         return InitiativeLoadResult(
             initiative=initiative,
+            measures=measures[initiative.ref_id],
             aspect=aspect,
             chapter=chapter,
             goal=goal,

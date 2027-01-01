@@ -9,6 +9,7 @@ from jupiter.core.common.sub.tags.sub.link.root import TagLink
 from jupiter.core.common.url import URL
 from jupiter.core.named_entity_tag import NamedEntityTag
 from jupiter.framework.base.entity_id import EntityId
+from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
     IsEntityLinkStd,
@@ -30,6 +31,7 @@ class SmartListItem(LeafEntity):
     name: SmartListItemName
     is_done: bool
     url: URL | None
+    completed_time: Timestamp | None
 
     tag_link = OwnsAtMostOne(
         TagLink,
@@ -66,6 +68,7 @@ class SmartListItem(LeafEntity):
             name=name,
             is_done=is_done,
             url=url,
+            completed_time=ctx.action_timestamp if is_done else None,
         )
 
     @update_entity_action
@@ -77,9 +80,13 @@ class SmartListItem(LeafEntity):
         url: UpdateAction[URL | None],
     ) -> "SmartListItem":
         """Update the smart list item."""
+        new_is_done = is_done.or_else(self.is_done)
         return self._new_version(
             ctx,
             name=name.or_else(self.name),
-            is_done=is_done.or_else(self.is_done),
+            is_done=new_is_done,
             url=url.or_else(self.url),
+            completed_time=(
+                (self.completed_time or ctx.action_timestamp) if new_is_done else None
+            ),
         )

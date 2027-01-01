@@ -21,6 +21,7 @@ export function aSmartListItem(
     name: "Read Middlemarch" as SmartListItemName,
     smart_list_ref_id: "1",
     is_done: false,
+    completed_time: null,
     url: "https://books.example/middlemarch" as URL,
     ...overrides,
   };

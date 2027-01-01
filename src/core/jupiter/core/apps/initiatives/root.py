@@ -3,6 +3,7 @@
 from jupiter.core.apps.initiatives.initiative_date import InitiativeDate
 from jupiter.core.apps.initiatives.name import InitiativeName
 from jupiter.core.apps.initiatives.status import InitiativeStatus
+from jupiter.core.apps.initiatives.sub.measure.root import InitiativeMeasure
 from jupiter.core.common.sub.contacts.sub.link.root import ContactLink
 from jupiter.core.common.sub.locations.sub.link.root import LocationLink
 from jupiter.core.common.sub.notes.root import Note
@@ -12,7 +13,9 @@ from jupiter.framework.base.entity_id import EntityId
 from jupiter.framework.base.timestamp import Timestamp
 from jupiter.framework.context import DomainContext
 from jupiter.framework.entity import (
+    ContainsMany,
     IsEntityLinkStd,
+    IsRefId,
     LeafEntity,
     OwnsAtMostOne,
     ParentLink,
@@ -40,6 +43,7 @@ class Initiative(LeafEntity):
     working_time: Timestamp | None
     completed_time: Timestamp | None
 
+    measures = ContainsMany(InitiativeMeasure, initiative_ref_id=IsRefId())
     tag_link = OwnsAtMostOne(
         TagLink, owner=IsEntityLinkStd(NamedEntityTag.INITIATIVE.value)
     )

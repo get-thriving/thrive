@@ -9,7 +9,9 @@ from jupiter.core.application.use_case.login_local import (
 )
 from jupiter.core.apps.initiatives.collection import InitiativeCollection
 from jupiter.core.apps.initiatives.root import Initiative
+from jupiter.core.apps.initiatives.sub.measure.root import InitiativeMeasure
 from jupiter.core.apps.initiatives.testing.builders import an_initiative
+from jupiter.core.apps.initiatives.testing.measures import one_measure_of_each_kind
 from jupiter.core.apps.life_plan.sub.aspects.name import AspectName
 from jupiter.core.apps.life_plan.testing.builders import (
     a_chapter,
@@ -108,6 +110,19 @@ async def test_an_initiative_goes_with_the_life_plan_it_is_in(world: World) -> N
             world.workspace_ref_id
         )
         assert await uow.get_for(Initiative).find_all(collection.ref_id) == []
+
+
+async def test_what_is_in_an_initiative_goes_with_it(world: World) -> None:
+    """Whichever of the two goes first."""
+    await one_measure_of_each_kind(world)
+
+    await world.execute(ClearAllUseCase, _args())
+
+    async with world.uow() as uow:
+        assert (
+            await uow.get_for(InitiativeMeasure).find_all_generic(allow_archived=True)
+            == []
+        )
 
 
 async def test_the_workspace_works_as_new_afterwards(world: World) -> None:

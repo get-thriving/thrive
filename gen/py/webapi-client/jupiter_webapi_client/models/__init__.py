@@ -613,6 +613,11 @@ from .init_load_user_invite_result import InitLoadUserInviteResult
 from .init_result import InitResult
 from .initiative import Initiative
 from .initiative_archive_args import InitiativeArchiveArgs
+from .initiative_big_plan_target import InitiativeBigPlanTarget
+from .initiative_big_plan_target_kind import InitiativeBigPlanTargetKind
+from .initiative_checkpoint import InitiativeCheckpoint
+from .initiative_checkpoint_progress import InitiativeCheckpointProgress
+from .initiative_checkpoint_state import InitiativeCheckpointState
 from .initiative_collection import InitiativeCollection
 from .initiative_create_args import InitiativeCreateArgs
 from .initiative_create_result import InitiativeCreateResult
@@ -621,9 +626,31 @@ from .initiative_find_result import InitiativeFindResult
 from .initiative_find_result_entry import InitiativeFindResultEntry
 from .initiative_load_args import InitiativeLoadArgs
 from .initiative_load_result import InitiativeLoadResult
+from .initiative_measure import InitiativeMeasure
+from .initiative_measure_archive_args import InitiativeMeasureArchiveArgs
+from .initiative_measure_create_args import InitiativeMeasureCreateArgs
+from .initiative_measure_create_result import InitiativeMeasureCreateResult
+from .initiative_measure_entry import InitiativeMeasureEntry
+from .initiative_measure_progress import InitiativeMeasureProgress
+from .initiative_measure_remove_args import InitiativeMeasureRemoveArgs
+from .initiative_measure_role import InitiativeMeasureRole
+from .initiative_measure_update_args import InitiativeMeasureUpdateArgs
+from .initiative_measure_update_args_role import InitiativeMeasureUpdateArgsRole
+from .initiative_measure_update_args_target import InitiativeMeasureUpdateArgsTarget
+from .initiative_measure_update_result import InitiativeMeasureUpdateResult
+from .initiative_metric_target import InitiativeMetricTarget
+from .initiative_metric_target_kind import InitiativeMetricTargetKind
+from .initiative_progress_state import InitiativeProgressState
 from .initiative_remove_args import InitiativeRemoveArgs
+from .initiative_share_target import InitiativeShareTarget
+from .initiative_share_target_kind import InitiativeShareTargetKind
+from .initiative_smart_list_target import InitiativeSmartListTarget
+from .initiative_smart_list_target_kind import InitiativeSmartListTargetKind
 from .initiative_status import InitiativeStatus
 from .initiative_summary import InitiativeSummary
+from .initiative_target_side import InitiativeTargetSide
+from .initiative_times_target import InitiativeTimesTarget
+from .initiative_times_target_kind import InitiativeTimesTargetKind
 from .initiative_update_args import InitiativeUpdateArgs
 from .initiative_update_args_aspect_ref_id import InitiativeUpdateArgsAspectRefId
 from .initiative_update_args_chapter_ref_id import InitiativeUpdateArgsChapterRefId
@@ -2199,6 +2226,11 @@ __all__ = (
     "InitCreateWorkspaceResult",
     "Initiative",
     "InitiativeArchiveArgs",
+    "InitiativeBigPlanTarget",
+    "InitiativeBigPlanTargetKind",
+    "InitiativeCheckpoint",
+    "InitiativeCheckpointProgress",
+    "InitiativeCheckpointState",
     "InitiativeCollection",
     "InitiativeCreateArgs",
     "InitiativeCreateResult",
@@ -2207,9 +2239,31 @@ __all__ = (
     "InitiativeFindResultEntry",
     "InitiativeLoadArgs",
     "InitiativeLoadResult",
+    "InitiativeMeasure",
+    "InitiativeMeasureArchiveArgs",
+    "InitiativeMeasureCreateArgs",
+    "InitiativeMeasureCreateResult",
+    "InitiativeMeasureEntry",
+    "InitiativeMeasureProgress",
+    "InitiativeMeasureRemoveArgs",
+    "InitiativeMeasureRole",
+    "InitiativeMeasureUpdateArgs",
+    "InitiativeMeasureUpdateArgsRole",
+    "InitiativeMeasureUpdateArgsTarget",
+    "InitiativeMeasureUpdateResult",
+    "InitiativeMetricTarget",
+    "InitiativeMetricTargetKind",
+    "InitiativeProgressState",
     "InitiativeRemoveArgs",
+    "InitiativeShareTarget",
+    "InitiativeShareTargetKind",
+    "InitiativeSmartListTarget",
+    "InitiativeSmartListTargetKind",
     "InitiativeStatus",
     "InitiativeSummary",
+    "InitiativeTargetSide",
+    "InitiativeTimesTarget",
+    "InitiativeTimesTargetKind",
     "InitiativeUpdateArgs",
     "InitiativeUpdateArgsAspectRefId",
     "InitiativeUpdateArgsChapterRefId",

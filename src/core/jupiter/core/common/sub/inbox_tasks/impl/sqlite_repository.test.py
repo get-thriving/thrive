@@ -46,3 +46,8 @@ async def test_completed_tasks_are_found_in_a_range_of_days(
 async def test_the_owners_with_tasks_left_to_do_are_found(sqlite_world: World) -> None:
     """Archived and completed tasks do not count."""
     await repository_checks.the_owners_with_tasks_left_to_do_are_found(sqlite_world)
+
+
+async def test_how_tasks_turned_out_is_found(sqlite_world: World) -> None:
+    """By owner, in a range of due days, both included, archived ones too."""
+    await repository_checks.how_tasks_turned_out_is_found(sqlite_world)

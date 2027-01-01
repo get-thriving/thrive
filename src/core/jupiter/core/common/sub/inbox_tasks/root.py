@@ -13,6 +13,7 @@ from jupiter.core.common.email_address import EmailAddress
 from jupiter.core.common.sub.access.shareable import ALLOWED_SHARED_ACCESS_OWNER_TYPES
 from jupiter.core.common.sub.contacts.sub.contact.name import ContactName
 from jupiter.core.common.sub.inbox_tasks.name import InboxTaskName
+from jupiter.core.common.sub.inbox_tasks.outcome import InboxTaskOutcome
 from jupiter.core.common.sub.inbox_tasks.parent_link_namespace import (
     parent_link_namespace_allows_user_field_edits,
     parent_link_namespace_from_entity_link,
@@ -1297,3 +1298,15 @@ class InboxTaskRepository(LeafEntityRepository[InboxTask], abc.ABC):
         owner: EntityLink | list[EntityLink],
     ) -> frozenset[EntityId]:
         """Owner ref ids that have at least one unarchived, uncompleted inbox task."""
+
+    @abc.abstractmethod
+    async def find_outcomes_for_owners(
+        self,
+        owners: list[EntityLink],
+        filter_start_due_date: ADate,
+        filter_end_due_date: ADate,
+    ) -> list[InboxTaskOutcome]:
+        """How the tasks of owners due in a range of days turned out.
+
+        Archived ones too: garbage collection archives the finished ones.
+        """

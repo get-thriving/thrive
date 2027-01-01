@@ -92,6 +92,10 @@ class ADate(AtomicValue[Date]):
         """Add these number of days to this date."""
         return ADate.from_date(self.the_date.add(days=days_cnt))
 
+    def add_months(self, months_cnt: int) -> "ADate":
+        """Add these number of months, landing on the last day of a shorter month."""
+        return ADate.from_date(self.the_date.add(months=months_cnt))
+
     def add_years(self, years_cnt: int) -> "ADate":
         """Add these number of years to this date."""
         return ADate.from_date(self.the_date.add(years=years_cnt))
