@@ -38,6 +38,8 @@ export function workspaceFeatureName(feature: WorkspaceFeature): string {
       return "Chores";
     case WorkspaceFeature.BIG_PLANS:
       return "Big Plans";
+    case WorkspaceFeature.INITIATIVES:
+      return "Initiatives";
     case WorkspaceFeature.JOURNALS:
       return "Journals";
     case WorkspaceFeature.DOCS:

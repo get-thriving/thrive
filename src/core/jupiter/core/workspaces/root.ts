@@ -103,6 +103,11 @@ export function inferEntityTagsForEnabledFeatures(
     ) {
       inferredEntityTags.push(entityTag);
     } else if (
+      entityTag === NamedEntityTag.INITIATIVE &&
+      isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.INITIATIVES)
+    ) {
+      inferredEntityTags.push(entityTag);
+    } else if (
       entityTag === NamedEntityTag.JOURNAL &&
       isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.JOURNALS)
     ) {

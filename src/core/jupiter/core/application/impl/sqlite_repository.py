@@ -13,6 +13,7 @@ from jupiter.core.application.fast_info_repository import (
     FastInfoRepository,
     GoalSummary,
     HabitSummary,
+    InitiativeSummary,
     JournalSummary,
     MetricSummary,
     MilestoneSummary,
@@ -25,6 +26,7 @@ from jupiter.core.application.fast_info_repository import (
 from jupiter.core.apps.big_plans.name import BigPlanName
 from jupiter.core.apps.chores.name import ChoreName
 from jupiter.core.apps.habits.sub.habit.name import HabitName
+from jupiter.core.apps.initiatives.name import InitiativeName
 from jupiter.core.apps.life_plan.partial_date import PartialDateDatabaseDecoder
 from jupiter.core.apps.life_plan.sub.aspects.name import AspectName
 from jupiter.core.apps.life_plan.sub.chapters.name import ChapterName
@@ -70,6 +72,7 @@ _ADATE_DECODER = ADateDatabaseDecoder()
 _HABIT_NAME_DECODER = EntityNameDatabaseDecoder(HabitName)
 _CHORE_NAME_DECODER = EntityNameDatabaseDecoder(ChoreName)
 _BIG_PLAN_NAME_DECODER = EntityNameDatabaseDecoder(BigPlanName)
+_INITIATIVE_NAME_DECODER = EntityNameDatabaseDecoder(InitiativeName)
 _SMART_LIST_NAME_DECODER = EntityNameDatabaseDecoder(SmartListName)
 _METRIC_NAME_DECODER = EntityNameDatabaseDecoder(MetricName)
 _PERSON_NAME_DECODER = EntityNameDatabaseDecoder(ContactName)
@@ -562,6 +565,56 @@ class SqliteFastInfoRepository(SqliteRepository, FastInfoRepository):
                 aspect_ref_id=_ENTITY_ID_DECODER.decode(str(row["aspect_ref_id"])),
                 chapter_ref_id=_ENTITY_ID_DECODER.decode(str(row["chapter_ref_id"])),
                 goal_ref_id=_ENTITY_ID_DECODER.decode(str(row["goal_ref_id"])),
+                is_key=bool(row["is_key"]),
+            )
+            for row in result
+        ]
+
+    async def find_all_initiative_summaries(
+        self,
+        parent_ref_id: EntityId,
+        user_ref_id: EntityId,
+        allow_archived: bool,
+    ) -> list[InitiativeSummary]:
+        """Find all accessible summaries about initiatives."""
+        query = """
+            select initiative.ref_id, initiative.name, initiative.aspect_ref_id, initiative.chapter_ref_id, initiative.goal_ref_id, initiative.is_key
+            from initiative
+            join access_status on
+                access_status.entity = 'Initiative:std:' || initiative.ref_id
+                and access_status.user_ref_id = :user_ref_id
+            where initiative.initiative_collection_ref_id = :parent_ref_id
+        """
+        if not allow_archived:
+            query += " and initiative.archived=0"
+        result = (
+            (
+                await self._connection.execute(
+                    text(query),
+                    {
+                        "parent_ref_id": parent_ref_id.as_int(),
+                        "user_ref_id": user_ref_id.as_int(),
+                    },
+                )
+            )
+            .mappings()
+            .all()
+        )
+        return [
+            InitiativeSummary(
+                ref_id=_ENTITY_ID_DECODER.decode(str(row["ref_id"])),
+                name=_INITIATIVE_NAME_DECODER.decode(row["name"]),
+                aspect_ref_id=_ENTITY_ID_DECODER.decode(str(row["aspect_ref_id"])),
+                chapter_ref_id=(
+                    _ENTITY_ID_DECODER.decode(str(row["chapter_ref_id"]))
+                    if row["chapter_ref_id"] is not None
+                    else None
+                ),
+                goal_ref_id=(
+                    _ENTITY_ID_DECODER.decode(str(row["goal_ref_id"]))
+                    if row["goal_ref_id"] is not None
+                    else None
+                ),
                 is_key=bool(row["is_key"]),
             )
             for row in result

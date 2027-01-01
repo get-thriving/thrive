@@ -8,6 +8,8 @@ from jupiter.core.apps.chores.testing.builders import a_chore, a_chore_stack
 from jupiter.core.apps.habits.sub.habit.root import Habit
 from jupiter.core.apps.habits.sub.stack.root import HabitStack
 from jupiter.core.apps.habits.testing.builders import a_habit, a_habit_stack
+from jupiter.core.apps.initiatives.root import Initiative
+from jupiter.core.apps.initiatives.testing.builders import an_initiative
 from jupiter.core.apps.life_plan.sub.chapters.service.unlink_entities import (
     ChapterUnlinkEntitiesService,
 )
@@ -48,6 +50,7 @@ async def test_everything_linked_to_the_chapter_loses_it(world: World) -> None:
     rest = await a_chapter(world, health, "Rest")
     on_training = {"aspect_ref_id": health.ref_id, "chapter_ref_id": training.ref_id}
     big_plan = await a_big_plan(world, "Get fit", **on_training)
+    initiative = await an_initiative(world, "Be in shape", **on_training)
     chore = await a_chore(world, "Clean the gym bag", **on_training)
     chore_stack = await a_chore_stack(world, "Gym chores", **on_training)
     habit = await a_habit(world, "Stretch", **on_training)
@@ -78,6 +81,7 @@ async def test_everything_linked_to_the_chapter_loses_it(world: World) -> None:
 
     for kind, ref_id in (
         (BigPlan, big_plan.ref_id),
+        (Initiative, initiative.ref_id),
         (Chore, chore.ref_id),
         (ChoreStack, chore_stack.ref_id),
         (Habit, habit.ref_id),

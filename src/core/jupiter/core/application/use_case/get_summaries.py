@@ -11,6 +11,7 @@ from jupiter.core.application.fast_info_repository import (
     FastInfoRepository,
     GoalSummary,
     HabitSummary,
+    InitiativeSummary,
     JournalSummary,
     MetricSummary,
     MilestoneSummary,
@@ -25,6 +26,7 @@ from jupiter.core.apps.chores.collection import ChoreCollection
 from jupiter.core.apps.docs.root import DocCollection
 from jupiter.core.apps.docs.sub.dir.root import DirRepository
 from jupiter.core.apps.habits.collection import HabitCollection
+from jupiter.core.apps.initiatives.collection import InitiativeCollection
 from jupiter.core.apps.journals.collection import JournalCollection
 from jupiter.core.apps.life_plan.root import LifePlan
 from jupiter.core.apps.life_plan.sub.aspects.root import Aspect, AspectRepository
@@ -87,6 +89,7 @@ class GetSummariesArgs(JupiterFindCrownEntityArgs):
     include_habits: bool | None
     include_chores: bool | None
     include_big_plans: bool | None
+    include_initiatives: bool | None
     include_smart_lists: bool | None
     include_metrics: bool | None
     include_persons: bool | None
@@ -113,6 +116,7 @@ class GetSummariesResult(UseCaseResultBase):
     habits: list[HabitSummary] | None
     chores: list[ChoreSummary] | None
     big_plans: list[BigPlanSummary] | None
+    initiatives: list[InitiativeSummary] | None
     smart_lists: list[SmartListSummary] | None
     metrics: list[MetricSummary] | None
     persons: list[PersonSummary] | None
@@ -162,6 +166,9 @@ class GetSummariesUseCase(
             workspace.ref_id,
         )
         big_plan_collection = await uow.get_for(BigPlanCollection).load_by_parent(
+            workspace.ref_id,
+        )
+        initiative_collection = await uow.get_for(InitiativeCollection).load_by_parent(
             workspace.ref_id,
         )
         smart_list_collection = await uow.get_for(SmartListCollection).load_by_parent(
@@ -330,6 +337,16 @@ class GetSummariesUseCase(
                 user_ref_id=user_ref_id,
                 allow_archived=allow_archived,
             )
+        initiatives = None
+        if (
+            workspace.is_feature_available(WorkspaceFeature.INITIATIVES)
+            and args.include_initiatives
+        ):
+            initiatives = await fast_info.find_all_initiative_summaries(
+                parent_ref_id=initiative_collection.ref_id,
+                user_ref_id=user_ref_id,
+                allow_archived=allow_archived,
+            )
         smart_lists = None
         if (
             workspace.is_feature_available(WorkspaceFeature.SMART_LISTS)
@@ -388,6 +405,7 @@ class GetSummariesUseCase(
             habits=habits,
             chores=chores,
             big_plans=big_plans,
+            initiatives=initiatives,
             smart_lists=smart_lists,
             metrics=metrics,
             persons=persons,

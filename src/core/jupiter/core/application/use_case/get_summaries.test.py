@@ -10,6 +10,7 @@ from jupiter.core.application.use_case.get_summaries import (
 from jupiter.core.apps.big_plans.testing.builders import a_big_plan
 from jupiter.core.apps.chores.testing.builders import a_chore
 from jupiter.core.apps.habits.testing.builders import a_habit
+from jupiter.core.apps.initiatives.testing.builders import an_initiative
 from jupiter.core.apps.journals.testing.builders import a_journal
 from jupiter.core.apps.life_plan.testing.builders import (
     a_chapter,
@@ -42,6 +43,7 @@ _KINDS = (
     "habits",
     "chores",
     "big_plans",
+    "initiatives",
     "smart_lists",
     "metrics",
     "persons",
@@ -66,6 +68,7 @@ def _args(include: bool = True, **overrides: Any) -> GetSummariesArgs:
         "include_habits": include,
         "include_chores": include,
         "include_big_plans": include,
+        "include_initiatives": include,
         "include_smart_lists": include,
         "include_metrics": include,
         "include_persons": include,
@@ -90,6 +93,7 @@ async def _one_of_each(world: World, as_user: EntityId | None = None) -> None:
     await a_habit(world, as_user=as_user)
     await a_chore(world, as_user=as_user)
     await a_big_plan(world, as_user=as_user)
+    await an_initiative(world, as_user=as_user)
     await a_smart_list(world, as_user=as_user)
     await a_metric(world, as_user=as_user)
     await a_person(world, as_user=as_user)

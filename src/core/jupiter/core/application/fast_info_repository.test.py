@@ -10,6 +10,7 @@ from jupiter.core.application.use_case.get_summaries import (
 from jupiter.core.apps.big_plans.testing.builders import a_big_plan
 from jupiter.core.apps.chores.testing.builders import a_chore
 from jupiter.core.apps.habits.testing.builders import a_habit
+from jupiter.core.apps.initiatives.testing.builders import an_initiative
 from jupiter.core.apps.journals.testing.builders import a_journal
 from jupiter.core.apps.life_plan.testing.builders import a_chapter, a_goal, an_aspect
 from jupiter.core.apps.metrics.testing.builders import a_metric
@@ -35,6 +36,7 @@ _LISTS = (
     "habits",
     "chores",
     "big_plans",
+    "initiatives",
     "smart_lists",
     "metrics",
     "persons",
@@ -58,6 +60,7 @@ async def test_every_summary_goes_to_the_web_and_back(world: World) -> None:
     await a_habit(world)
     await a_chore(world)
     await a_big_plan(world)
+    await an_initiative(world)
     await a_smart_list(world)
     await a_metric(world)
     await a_person(world)

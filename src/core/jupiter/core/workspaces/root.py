@@ -7,6 +7,7 @@ from jupiter.core.apps.big_plans.collection import BigPlanCollection
 from jupiter.core.apps.chores.collection import ChoreCollection
 from jupiter.core.apps.docs.root import DocCollection
 from jupiter.core.apps.habits.collection import HabitCollection
+from jupiter.core.apps.initiatives.collection import InitiativeCollection
 from jupiter.core.apps.journals.collection import JournalCollection
 from jupiter.core.apps.life_plan.root import LifePlan
 from jupiter.core.apps.metrics.collection import MetricCollection
@@ -96,6 +97,9 @@ class Workspace(RootEntity):
     habit_collection = ContainsOne(HabitCollection, workspace_ref_id=IsRefId())
     chore_collection = ContainsOne(ChoreCollection, workspace_ref_id=IsRefId())
     big_plan_collection = ContainsOne(BigPlanCollection, workspace_ref_id=IsRefId())
+    initiative_collection = ContainsOne(
+        InitiativeCollection, workspace_ref_id=IsRefId()
+    )
     journal_collection = ContainsOne(JournalCollection, workspace_ref_id=IsRefId())
     doc_collection = ContainsOne(DocCollection, workspace_ref_id=IsRefId())
     vacation_collection = ContainsOne(VacationCollection, workspace_ref_id=IsRefId())
@@ -236,6 +240,10 @@ class Workspace(RootEntity):
             elif (
                 entity_tag is NamedEntityTag.BIG_PLAN_MILESTONE
                 and self.is_feature_available(WorkspaceFeature.BIG_PLANS)
+            ):
+                inferred_entity_tags.append(entity_tag)
+            elif entity_tag is NamedEntityTag.INITIATIVE and self.is_feature_available(
+                WorkspaceFeature.INITIATIVES
             ):
                 inferred_entity_tags.append(entity_tag)
             elif entity_tag is NamedEntityTag.JOURNAL and self.is_feature_available(

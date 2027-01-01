@@ -98,6 +98,7 @@ class WorkspaceFeature(EnumValue):
     HABITS = "habits"
     CHORES = "chores"
     BIG_PLANS = "big-plans"
+    INITIATIVES = "initiatives"
     JOURNALS = "journals"
     DOCS = "docs"
     VACATIONS = "vacations"
@@ -171,6 +172,7 @@ BASIC_WORKSPACE_FEATURE_FLAGS = {
     WorkspaceFeature.HABITS: True,
     WorkspaceFeature.CHORES: False,
     WorkspaceFeature.BIG_PLANS: False,
+    WorkspaceFeature.INITIATIVES: False,
     WorkspaceFeature.JOURNALS: False,
     WorkspaceFeature.DOCS: True,
     WorkspaceFeature.VACATIONS: False,
@@ -195,6 +197,8 @@ HOSTED_GLOBAL_WORKSPACE_FEATURE_FLAGS_CONTROLS = WorkspaceFeatureFlagsControls(
         WorkspaceFeature.HABITS: FeatureControl.USER,
         WorkspaceFeature.CHORES: FeatureControl.USER,
         WorkspaceFeature.BIG_PLANS: FeatureControl.USER,
+        # Until the app has pages (RFC 0002), only local instances can turn it on.
+        WorkspaceFeature.INITIATIVES: FeatureControl.ALWAYS_OFF_TECH,
         WorkspaceFeature.JOURNALS: FeatureControl.USER,
         WorkspaceFeature.DOCS: FeatureControl.USER,
         WorkspaceFeature.VACATIONS: FeatureControl.USER,
@@ -217,6 +221,7 @@ LOCAL_WORKSPACE_FEATURE_FLAGS_CONTROLS = WorkspaceFeatureFlagsControls(
         WorkspaceFeature.HABITS: FeatureControl.USER,
         WorkspaceFeature.CHORES: FeatureControl.USER,
         WorkspaceFeature.BIG_PLANS: FeatureControl.USER,
+        WorkspaceFeature.INITIATIVES: FeatureControl.USER,
         WorkspaceFeature.JOURNALS: FeatureControl.USER,
         WorkspaceFeature.DOCS: FeatureControl.USER,
         WorkspaceFeature.VACATIONS: FeatureControl.USER,

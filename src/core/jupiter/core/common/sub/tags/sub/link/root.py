@@ -36,6 +36,7 @@ ALLOWED_TAG_LINK_OWNER_TYPES: Final[frozenset[str]] = frozenset(
         NamedEntityTag.CHORE.value,
         NamedEntityTag.CHORE_STACK.value,
         NamedEntityTag.BIG_PLAN.value,
+        NamedEntityTag.INITIATIVE.value,
         NamedEntityTag.DOC.value,
         NamedEntityTag.DIR.value,
         NamedEntityTag.JOURNAL.value,

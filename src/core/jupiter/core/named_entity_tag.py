@@ -28,6 +28,7 @@ class NamedEntityTag(EnumValue):
     CHORE_STACK = "ChoreStack"  # ChoreStack.__name__
     BIG_PLAN = "BigPlan"  # BigPlan.__name__
     BIG_PLAN_MILESTONE = "BigPlanMilestone"  # BigPlanMilestone.__name__
+    INITIATIVE = "Initiative"  # Initiative.__name__
     DOC = "Doc"  # Doc.__name__
     DIR = "Dir"  # Dir.__name__
     JOURNAL = "Journal"  # Journal.__name__

@@ -6,6 +6,7 @@ from jupiter.core.apps.docs.root import DocCollection
 from jupiter.core.apps.docs.sub.dir.name import DirName
 from jupiter.core.apps.docs.sub.dir.root import Dir
 from jupiter.core.apps.habits.collection import HabitCollection
+from jupiter.core.apps.initiatives.collection import InitiativeCollection
 from jupiter.core.apps.journals.collection import JournalCollection
 from jupiter.core.apps.journals.generation_approach import JournalGenerationApproach
 from jupiter.core.apps.life_plan.root import LifePlan
@@ -367,6 +368,14 @@ class InitCreateWorkspaceUseCase(
             )
             new_big_plan_collection = await uow.get_for(BigPlanCollection).create(
                 new_big_plan_collection,
+            )
+
+            new_initiative_collection = InitiativeCollection.new_initiative_collection(
+                ctx=context.domain_context,
+                workspace_ref_id=new_workspace.ref_id,
+            )
+            new_initiative_collection = await uow.get_for(InitiativeCollection).create(
+                new_initiative_collection,
             )
 
             journal_collection = JournalCollection.new_journal_collection(

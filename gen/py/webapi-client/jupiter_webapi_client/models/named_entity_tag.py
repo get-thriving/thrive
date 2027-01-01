@@ -17,6 +17,7 @@ class NamedEntityTag(StrEnum):
     HABITSTACK = "HabitStack"
     HOMETAB = "HomeTab"
     HOMEWIDGET = "HomeWidget"
+    INITIATIVE = "Initiative"
     JOURNAL = "Journal"
     METRIC = "Metric"
     METRICENTRY = "MetricEntry"

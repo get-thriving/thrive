@@ -22,6 +22,7 @@ import { HomeService } from './services/HomeService';
 import { ImagesService } from './services/ImagesService';
 import { InboxTasksService } from './services/InboxTasksService';
 import { InfraService } from './services/InfraService';
+import { InitiativesService } from './services/InitiativesService';
 import { JournalsService } from './services/JournalsService';
 import { LicenseService } from './services/LicenseService';
 import { LifePlanService } from './services/LifePlanService';
@@ -66,6 +67,7 @@ export class ApiClient {
     public readonly images: ImagesService;
     public readonly inboxTasks: InboxTasksService;
     public readonly infra: InfraService;
+    public readonly initiatives: InitiativesService;
     public readonly journals: JournalsService;
     public readonly license: LicenseService;
     public readonly lifePlan: LifePlanService;
@@ -95,7 +97,7 @@ export class ApiClient {
     constructor(config?: Partial<OpenAPIConfig>, HttpRequest: HttpRequestConstructor = FetchHttpRequest) {
         this.request = new HttpRequest({
             BASE: config?.BASE ?? '',
-            VERSION: config?.VERSION ?? '1.3.3',
+            VERSION: config?.VERSION ?? '1.4.0',
             WITH_CREDENTIALS: config?.WITH_CREDENTIALS ?? false,
             CREDENTIALS: config?.CREDENTIALS ?? 'include',
             TOKEN: config?.TOKEN,
@@ -121,6 +123,7 @@ export class ApiClient {
         this.images = new ImagesService(this.request);
         this.inboxTasks = new InboxTasksService(this.request);
         this.infra = new InfraService(this.request);
+        this.initiatives = new InitiativesService(this.request);
         this.journals = new JournalsService(this.request);
         this.license = new LicenseService(this.request);
         this.lifePlan = new LifePlanService(this.request);

@@ -7,6 +7,7 @@ from jupiter.core.apps.big_plans.collection import BigPlanCollection
 from jupiter.core.apps.chores.collection import ChoreCollection
 from jupiter.core.apps.docs.root import DocCollection
 from jupiter.core.apps.habits.collection import HabitCollection
+from jupiter.core.apps.initiatives.collection import InitiativeCollection
 from jupiter.core.apps.journals.collection import JournalCollection
 from jupiter.core.apps.life_plan.root import LifePlan
 from jupiter.core.apps.life_plan.sub.aspects.name import AspectName
@@ -78,6 +79,7 @@ _OF_A_WORKSPACE: list[type[TrunkEntity] | type[StubEntity]] = [
     HabitCollection,
     ChoreCollection,
     BigPlanCollection,
+    InitiativeCollection,
     JournalCollection,
     DocCollection,
     SmartListCollection,

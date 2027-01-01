@@ -33,6 +33,7 @@ ALLOWED_CONTACT_LINK_OWNER_TYPES: Final[frozenset[str]] = frozenset(
         NamedEntityTag.CHORE.value,
         NamedEntityTag.CHORE_STACK.value,
         NamedEntityTag.BIG_PLAN.value,
+        NamedEntityTag.INITIATIVE.value,
         NamedEntityTag.VACATION.value,
         NamedEntityTag.TRAVEL_WISH.value,
         NamedEntityTag.SMART_LIST_ITEM.value,

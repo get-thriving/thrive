@@ -29,6 +29,7 @@ _NEEDS: dict[SyncTarget, WorkspaceFeature | UserFeature] = {
     SyncTarget.HABITS: WorkspaceFeature.HABITS,
     SyncTarget.CHORES: WorkspaceFeature.CHORES,
     SyncTarget.BIG_PLANS: WorkspaceFeature.BIG_PLANS,
+    SyncTarget.INITIATIVES: WorkspaceFeature.INITIATIVES,
     SyncTarget.JOURNALS: WorkspaceFeature.JOURNALS,
     SyncTarget.DOCS: WorkspaceFeature.DOCS,
     SyncTarget.VACATIONS: WorkspaceFeature.VACATIONS,

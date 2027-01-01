@@ -8,6 +8,8 @@ from jupiter.core.apps.chores.sub.stack.root import ChoreStack
 from jupiter.core.apps.habits.collection import HabitCollection
 from jupiter.core.apps.habits.sub.habit.root import Habit
 from jupiter.core.apps.habits.sub.stack.root import HabitStack
+from jupiter.core.apps.initiatives.collection import InitiativeCollection
+from jupiter.core.apps.initiatives.root import Initiative
 from jupiter.core.apps.life_plan.root import LifePlan
 from jupiter.core.apps.life_plan.sub.goals.root import Goal
 from jupiter.core.apps.time_plans.life_plan_links import TimePlanGoalLinkRepository
@@ -30,7 +32,7 @@ class GoalUnlinkEntitiesService:
         life_plan: LifePlan,
         goal: Goal,
     ) -> None:
-        """Unlink the goal from the todos, big plans, chores, habits and time plans."""
+        """Unlink the goal from the todos, big plans, initiatives, chores, habits and time plans."""
         # Unlink from TodoTasks
         todo_task_collection = await uow.get_for(TodoDomain).load_by_parent(
             life_plan.workspace.ref_id
@@ -78,6 +80,30 @@ class GoalUnlinkEntitiesService:
             )
             await uow.get_for(BigPlan).save(updated_big_plan)
             await progress_reporter.mark_updated(updated_big_plan)
+
+        # Unlink from Initiatives
+        initiative_collection = await uow.get_for(InitiativeCollection).load_by_parent(
+            life_plan.workspace.ref_id
+        )
+        initiatives = await uow.get_for(Initiative).find_all_generic(
+            parent_ref_id=initiative_collection.ref_id,
+            allow_archived=True,
+            goal_ref_id=goal.ref_id,
+        )
+        for initiative in initiatives:
+            updated_initiative = initiative.update(
+                ctx,
+                name=UpdateAction.do_nothing(),
+                status=UpdateAction.do_nothing(),
+                aspect_ref_id=UpdateAction.do_nothing(),
+                chapter_ref_id=UpdateAction.do_nothing(),
+                goal_ref_id=UpdateAction.change_to(None),
+                is_key=UpdateAction.do_nothing(),
+                start_date=UpdateAction.do_nothing(),
+                end_date=UpdateAction.do_nothing(),
+            )
+            await uow.get_for(Initiative).save(updated_initiative)
+            await progress_reporter.mark_updated(updated_initiative)
 
         # Unlink from Chores
         chore_collection = await uow.get_for(ChoreCollection).load_by_parent(

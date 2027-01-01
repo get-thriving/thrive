@@ -12,6 +12,7 @@ from jupiter.core.apps.chores.name import ChoreName
 from jupiter.core.apps.chores.testing.builders import chore_create_args
 from jupiter.core.apps.chores.use_case.create import ChoreCreateUseCase
 from jupiter.core.apps.chores.use_case.update import ChoreUpdateArgs, ChoreUpdateUseCase
+from jupiter.core.apps.initiatives.testing.builders import an_initiative
 from jupiter.core.apps.life_plan.testing.builders import a_milestone, an_aspect
 from jupiter.core.apps.metrics.testing.builders import a_metric, an_entry
 from jupiter.core.apps.prm.testing.builders import a_person, an_occasion
@@ -89,12 +90,14 @@ async def _record(
 async def test_what_is_not_indexed_is_indexed(world: World) -> None:
     """Of every kind, children of other entities included."""
     chore = await a_chore_named(world, "Books")
+    await an_initiative(world, "Read the famous plays")
     smart_list = await a_smart_list(world, "Movies")
     await a_smart_list_item(world, smart_list.ref_id, "Dune")
 
     await _backfill(world)
 
     assert names_in(await search_for(world, "Books")) == ["Books"]
+    assert names_in(await search_for(world, "plays")) == ["Read the famous plays"]
     assert names_in(await search_for(world, "Movies")) == ["Movies"]
     assert names_in(await search_for(world, "Dune")) == ["Dune"]
     record = await _record(world, "Chore", chore.ref_id)

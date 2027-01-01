@@ -54,6 +54,11 @@ export function inferSyncTargetsForEnabledFeatures(
     ) {
       inferredSyncTargets.push(syncTarget);
     } else if (
+      syncTarget === SyncTarget.INITIATIVES &&
+      isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.INITIATIVES)
+    ) {
+      inferredSyncTargets.push(syncTarget);
+    } else if (
       syncTarget === SyncTarget.JOURNALS &&
       isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.JOURNALS)
     ) {

@@ -27,6 +27,8 @@ export function noteOwnerEntityTagName(tag: NamedEntityTag): string {
       return "Chore Stack";
     case NamedEntityTag.BIG_PLAN:
       return "Big Plan";
+    case NamedEntityTag.INITIATIVE:
+      return "Initiative";
     case NamedEntityTag.DOC:
       return "Doc";
     case NamedEntityTag.JOURNAL:

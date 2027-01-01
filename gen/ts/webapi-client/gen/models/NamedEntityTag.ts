@@ -23,6 +23,7 @@ export enum NamedEntityTag {
     CHORE_STACK = 'ChoreStack',
     BIG_PLAN = 'BigPlan',
     BIG_PLAN_MILESTONE = 'BigPlanMilestone',
+    INITIATIVE = 'Initiative',
     DOC = 'Doc',
     DIR = 'Dir',
     JOURNAL = 'Journal',

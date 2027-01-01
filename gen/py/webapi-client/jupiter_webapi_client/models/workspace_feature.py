@@ -7,6 +7,7 @@ class WorkspaceFeature(StrEnum):
     DOCS = "docs"
     EMAIL_TASKS = "email-tasks"
     HABITS = "habits"
+    INITIATIVES = "initiatives"
     JOURNALS = "journals"
     LIFE_PLAN = "life-plan"
     METRICS = "metrics"

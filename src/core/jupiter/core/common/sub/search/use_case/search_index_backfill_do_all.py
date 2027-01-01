@@ -15,6 +15,8 @@ from jupiter.core.apps.docs.sub.doc.root import Doc
 from jupiter.core.apps.habits.collection import HabitCollection
 from jupiter.core.apps.habits.sub.habit.root import Habit
 from jupiter.core.apps.habits.sub.stack.root import HabitStack
+from jupiter.core.apps.initiatives.collection import InitiativeCollection
+from jupiter.core.apps.initiatives.root import Initiative
 from jupiter.core.apps.journals.collection import JournalCollection
 from jupiter.core.apps.journals.root import Journal
 from jupiter.core.apps.life_plan.root import LifePlan
@@ -189,6 +191,13 @@ async def _load_workspace_summaries_for_entity_tag(
             )
             return await uow.get_for(BigPlan).find_summary(
                 big_plan_collection.ref_id, allow_archived=True
+            )
+        case NamedEntityTag.INITIATIVE:
+            initiative_collection = await uow.get_for(
+                InitiativeCollection
+            ).load_by_parent(workspace.ref_id)
+            return await uow.get_for(Initiative).find_summary(
+                initiative_collection.ref_id, allow_archived=True
             )
         case NamedEntityTag.BIG_PLAN_MILESTONE:
             big_plan_collection = await uow.get_for(BigPlanCollection).load_by_parent(

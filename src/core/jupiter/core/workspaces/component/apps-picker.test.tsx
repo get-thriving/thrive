@@ -40,13 +40,16 @@ function posted(): string[] {
 }
 
 describe("WorkspaceAppsPicker", () => {
-  it("has a tile with an icon for the app of every feature", () => {
+  it("has a tile with an icon for the app of every feature on the rail", () => {
     show();
 
     const boxes = screen.getAllByRole<HTMLInputElement>("checkbox");
 
     expect(boxes.map((box) => box.value).sort()).toEqual(
-      Object.values(WorkspaceFeature).sort(),
+      Object.values(WorkspaceFeature)
+        // It has no pages yet (RFC 0002), so nobody can pick it.
+        .filter((feature) => feature !== WorkspaceFeature.INITIATIVES)
+        .sort(),
     );
     for (const box of boxes) {
       expect(box.closest("label")!.querySelector("svg")).not.toBeNull();

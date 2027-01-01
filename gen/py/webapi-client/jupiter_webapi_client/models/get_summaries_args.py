@@ -32,6 +32,7 @@ class GetSummariesArgs:
         include_habits (bool | None | Unset):
         include_chores (bool | None | Unset):
         include_big_plans (bool | None | Unset):
+        include_initiatives (bool | None | Unset):
         include_smart_lists (bool | None | Unset):
         include_metrics (bool | None | Unset):
         include_persons (bool | None | Unset):
@@ -53,6 +54,7 @@ class GetSummariesArgs:
     include_habits: bool | None | Unset = UNSET
     include_chores: bool | None | Unset = UNSET
     include_big_plans: bool | None | Unset = UNSET
+    include_initiatives: bool | None | Unset = UNSET
     include_smart_lists: bool | None | Unset = UNSET
     include_metrics: bool | None | Unset = UNSET
     include_persons: bool | None | Unset = UNSET
@@ -155,6 +157,12 @@ class GetSummariesArgs:
         else:
             include_big_plans = self.include_big_plans
 
+        include_initiatives: bool | None | Unset
+        if isinstance(self.include_initiatives, Unset):
+            include_initiatives = UNSET
+        else:
+            include_initiatives = self.include_initiatives
+
         include_smart_lists: bool | None | Unset
         if isinstance(self.include_smart_lists, Unset):
             include_smart_lists = UNSET
@@ -208,6 +216,8 @@ class GetSummariesArgs:
             field_dict["include_chores"] = include_chores
         if include_big_plans is not UNSET:
             field_dict["include_big_plans"] = include_big_plans
+        if include_initiatives is not UNSET:
+            field_dict["include_initiatives"] = include_initiatives
         if include_smart_lists is not UNSET:
             field_dict["include_smart_lists"] = include_smart_lists
         if include_metrics is not UNSET:
@@ -365,6 +375,15 @@ class GetSummariesArgs:
 
         include_big_plans = _parse_include_big_plans(d.pop("include_big_plans", UNSET))
 
+        def _parse_include_initiatives(data: object) -> bool | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(bool | None | Unset, data)
+
+        include_initiatives = _parse_include_initiatives(d.pop("include_initiatives", UNSET))
+
         def _parse_include_smart_lists(data: object) -> bool | None | Unset:
             if data is None:
                 return data
@@ -409,6 +428,7 @@ class GetSummariesArgs:
             include_habits=include_habits,
             include_chores=include_chores,
             include_big_plans=include_big_plans,
+            include_initiatives=include_initiatives,
             include_smart_lists=include_smart_lists,
             include_metrics=include_metrics,
             include_persons=include_persons,

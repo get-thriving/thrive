@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from ..models.dir_summary import DirSummary
     from ..models.goal_summary import GoalSummary
     from ..models.habit_summary import HabitSummary
+    from ..models.initiative_summary import InitiativeSummary
     from ..models.journal_summary import JournalSummary
     from ..models.life_plan import LifePlan
     from ..models.metric_summary import MetricSummary
@@ -59,6 +60,7 @@ class GetSummariesResult:
         habits (list[HabitSummary] | None | Unset):
         chores (list[ChoreSummary] | None | Unset):
         big_plans (list[BigPlanSummary] | None | Unset):
+        initiatives (list[InitiativeSummary] | None | Unset):
         smart_lists (list[SmartListSummary] | None | Unset):
         metrics (list[MetricSummary] | None | Unset):
         persons (list[PersonSummary] | None | Unset):
@@ -83,6 +85,7 @@ class GetSummariesResult:
     habits: list[HabitSummary] | None | Unset = UNSET
     chores: list[ChoreSummary] | None | Unset = UNSET
     big_plans: list[BigPlanSummary] | None | Unset = UNSET
+    initiatives: list[InitiativeSummary] | None | Unset = UNSET
     smart_lists: list[SmartListSummary] | None | Unset = UNSET
     metrics: list[MetricSummary] | None | Unset = UNSET
     persons: list[PersonSummary] | None | Unset = UNSET
@@ -286,6 +289,18 @@ class GetSummariesResult:
         else:
             big_plans = self.big_plans
 
+        initiatives: list[dict[str, Any]] | None | Unset
+        if isinstance(self.initiatives, Unset):
+            initiatives = UNSET
+        elif isinstance(self.initiatives, list):
+            initiatives = []
+            for initiatives_type_0_item_data in self.initiatives:
+                initiatives_type_0_item = initiatives_type_0_item_data.to_dict()
+                initiatives.append(initiatives_type_0_item)
+
+        else:
+            initiatives = self.initiatives
+
         smart_lists: list[dict[str, Any]] | None | Unset
         if isinstance(self.smart_lists, Unset):
             smart_lists = UNSET
@@ -364,6 +379,8 @@ class GetSummariesResult:
             field_dict["chores"] = chores
         if big_plans is not UNSET:
             field_dict["big_plans"] = big_plans
+        if initiatives is not UNSET:
+            field_dict["initiatives"] = initiatives
         if smart_lists is not UNSET:
             field_dict["smart_lists"] = smart_lists
         if metrics is not UNSET:
@@ -384,6 +401,7 @@ class GetSummariesResult:
         from ..models.dir_summary import DirSummary  # noqa: PLC0415
         from ..models.goal_summary import GoalSummary  # noqa: PLC0415
         from ..models.habit_summary import HabitSummary  # noqa: PLC0415
+        from ..models.initiative_summary import InitiativeSummary  # noqa: PLC0415
         from ..models.journal_summary import JournalSummary  # noqa: PLC0415
         from ..models.life_plan import LifePlan  # noqa: PLC0415
         from ..models.metric_summary import MetricSummary  # noqa: PLC0415
@@ -756,6 +774,28 @@ class GetSummariesResult:
 
         big_plans = _parse_big_plans(d.pop("big_plans", UNSET))
 
+        def _parse_initiatives(data: object) -> list[InitiativeSummary] | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, list):
+                    raise TypeError()
+                initiatives_type_0 = []
+                _initiatives_type_0 = data
+                for initiatives_type_0_item_data in _initiatives_type_0:
+                    initiatives_type_0_item = InitiativeSummary.from_dict(initiatives_type_0_item_data)
+
+                    initiatives_type_0.append(initiatives_type_0_item)
+
+                return initiatives_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(list[InitiativeSummary] | None | Unset, data)
+
+        initiatives = _parse_initiatives(d.pop("initiatives", UNSET))
+
         def _parse_smart_lists(data: object) -> list[SmartListSummary] | None | Unset:
             if data is None:
                 return data
@@ -842,6 +882,7 @@ class GetSummariesResult:
             habits=habits,
             chores=chores,
             big_plans=big_plans,
+            initiatives=initiatives,
             smart_lists=smart_lists,
             metrics=metrics,
             persons=persons,

@@ -11,6 +11,7 @@ import type { ChoreSummary } from './ChoreSummary';
 import type { DirSummary } from './DirSummary';
 import type { GoalSummary } from './GoalSummary';
 import type { HabitSummary } from './HabitSummary';
+import type { InitiativeSummary } from './InitiativeSummary';
 import type { JournalSummary } from './JournalSummary';
 import type { LifePlan } from './LifePlan';
 import type { MetricSummary } from './MetricSummary';
@@ -44,6 +45,7 @@ export type GetSummariesResult = {
     habits?: (Array<HabitSummary> | null);
     chores?: (Array<ChoreSummary> | null);
     big_plans?: (Array<BigPlanSummary> | null);
+    initiatives?: (Array<InitiativeSummary> | null);
     smart_lists?: (Array<SmartListSummary> | null);
     metrics?: (Array<MetricSummary> | null);
     persons?: (Array<PersonSummary> | null);

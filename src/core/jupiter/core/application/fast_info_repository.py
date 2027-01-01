@@ -7,6 +7,7 @@ from jupiter.core.apps.big_plans.name import BigPlanName
 from jupiter.core.apps.chores.name import ChoreName
 from jupiter.core.apps.docs.sub.dir.name import DirName
 from jupiter.core.apps.habits.sub.habit.name import HabitName
+from jupiter.core.apps.initiatives.name import InitiativeName
 from jupiter.core.apps.life_plan.partial_date import PartialDate
 from jupiter.core.apps.life_plan.sub.aspects.name import AspectName
 from jupiter.core.apps.life_plan.sub.chapters.name import ChapterName
@@ -150,6 +151,18 @@ class BigPlanSummary(CompositeValue):
 
 
 @value
+class InitiativeSummary(CompositeValue):
+    """Summary information about an initiative."""
+
+    ref_id: EntityId
+    name: InitiativeName
+    aspect_ref_id: EntityId
+    chapter_ref_id: EntityId | None
+    goal_ref_id: EntityId | None
+    is_key: bool
+
+
+@value
 class SmartListSummary(CompositeValue):
     """Summary information about a smart list."""
 
@@ -279,6 +292,15 @@ class FastInfoRepository(Repository, abc.ABC):
         allow_archived: bool,
     ) -> list[BigPlanSummary]:
         """Find all summaries about big plans accessible to the user."""
+
+    @abc.abstractmethod
+    async def find_all_initiative_summaries(
+        self,
+        parent_ref_id: EntityId,
+        user_ref_id: EntityId,
+        allow_archived: bool,
+    ) -> list[InitiativeSummary]:
+        """Find all summaries about initiatives accessible to the user."""
 
     @abc.abstractmethod
     async def find_all_smart_list_summaries(

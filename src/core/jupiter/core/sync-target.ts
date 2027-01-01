@@ -16,6 +16,8 @@ export function syncTargetName(syncTarget: SyncTarget): string {
       return "Chores";
     case SyncTarget.BIG_PLANS:
       return "Big Plans";
+    case SyncTarget.INITIATIVES:
+      return "Initiatives";
     case SyncTarget.JOURNALS:
       return "Journals";
     case SyncTarget.DOCS:

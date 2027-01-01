@@ -49,6 +49,7 @@ const TAGS_OF: [WorkspaceFeature, NamedEntityTag[]][] = [
     WorkspaceFeature.BIG_PLANS,
     [NamedEntityTag.BIG_PLAN, NamedEntityTag.BIG_PLAN_MILESTONE],
   ],
+  [WorkspaceFeature.INITIATIVES, [NamedEntityTag.INITIATIVE]],
   [WorkspaceFeature.JOURNALS, [NamedEntityTag.JOURNAL]],
   [WorkspaceFeature.DOCS, [NamedEntityTag.DOC]],
   [

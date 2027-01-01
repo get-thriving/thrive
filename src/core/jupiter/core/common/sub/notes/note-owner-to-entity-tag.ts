@@ -32,6 +32,8 @@ export function noteOwnerLinkToEntityTag(owner: string): NamedEntityTag {
       return NamedEntityTag.CHORE_STACK;
     case NamedEntityTag.BIG_PLAN:
       return NamedEntityTag.BIG_PLAN;
+    case NamedEntityTag.INITIATIVE:
+      return NamedEntityTag.INITIATIVE;
     case NamedEntityTag.DOC:
       return NamedEntityTag.DOC;
     case NamedEntityTag.JOURNAL:

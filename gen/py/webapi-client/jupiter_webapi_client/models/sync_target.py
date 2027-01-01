@@ -12,6 +12,7 @@ class SyncTarget(StrEnum):
     GAMIFICATION = "gamification"
     GOALS = "goals"
     HABITS = "habits"
+    INITIATIVES = "initiatives"
     JOURNALS = "journals"
     LIFE_PLAN_EVAL = "life-plan-eval"
     METRICS = "metrics"

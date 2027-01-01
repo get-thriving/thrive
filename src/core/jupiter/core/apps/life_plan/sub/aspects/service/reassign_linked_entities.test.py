@@ -8,6 +8,8 @@ from jupiter.core.apps.chores.testing.builders import a_chore, a_chore_stack
 from jupiter.core.apps.habits.sub.habit.root import Habit
 from jupiter.core.apps.habits.sub.stack.root import HabitStack
 from jupiter.core.apps.habits.testing.builders import a_habit, a_habit_stack
+from jupiter.core.apps.initiatives.root import Initiative
+from jupiter.core.apps.initiatives.testing.builders import an_initiative
 from jupiter.core.apps.life_plan.partial_date import PartialDate
 from jupiter.core.apps.life_plan.sub.aspects.service.reassign_linked_entities import (
     AspectReassignLinkedEntitiesService,
@@ -63,6 +65,7 @@ async def test_everything_on_the_old_aspect_moves_to_the_new_one(
     work = await an_aspect(world, "Work")
     on_health = {"aspect_ref_id": health.ref_id}
     big_plan = await a_big_plan(world, "Get fit", **on_health)
+    initiative = await an_initiative(world, "Be in shape", **on_health)
     chore = await a_chore(world, "Clean the gym bag", **on_health)
     chore_stack = await a_chore_stack(world, "Gym chores", **on_health)
     habit = await a_habit(world, "Stretch", **on_health)
@@ -109,6 +112,7 @@ async def test_everything_on_the_old_aspect_moves_to_the_new_one(
 
     for kind, ref_id in (
         (BigPlan, big_plan.ref_id),
+        (Initiative, initiative.ref_id),
         (Chore, chore.ref_id),
         (ChoreStack, chore_stack.ref_id),
         (Habit, habit.ref_id),

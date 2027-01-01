@@ -47,6 +47,10 @@ def infer_sync_targets_for_enabled_features(
             WorkspaceFeature.BIG_PLANS
         ):
             inferred_sync_targets.append(sync_target)
+        elif sync_target is SyncTarget.INITIATIVES and workspace.is_feature_available(
+            WorkspaceFeature.INITIATIVES
+        ):
+            inferred_sync_targets.append(sync_target)
         elif sync_target is SyncTarget.JOURNALS and workspace.is_feature_available(
             WorkspaceFeature.JOURNALS
         ):

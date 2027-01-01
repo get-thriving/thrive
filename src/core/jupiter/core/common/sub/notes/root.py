@@ -40,6 +40,7 @@ ALLOWED_NOTE_OWNER_TYPES: Final[frozenset[str]] = frozenset(
         NamedEntityTag.CHORE.value,
         NamedEntityTag.CHORE_STACK.value,
         NamedEntityTag.BIG_PLAN.value,
+        NamedEntityTag.INITIATIVE.value,
         NamedEntityTag.DOC.value,
         NamedEntityTag.JOURNAL.value,
         NamedEntityTag.VACATION.value,

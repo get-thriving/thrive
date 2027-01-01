@@ -21,6 +21,7 @@ const NEEDS: [WorkspaceFeature, SyncTarget[]][] = [
   [WorkspaceFeature.HABITS, [SyncTarget.HABITS]],
   [WorkspaceFeature.CHORES, [SyncTarget.CHORES]],
   [WorkspaceFeature.BIG_PLANS, [SyncTarget.BIG_PLANS]],
+  [WorkspaceFeature.INITIATIVES, [SyncTarget.INITIATIVES]],
   [WorkspaceFeature.JOURNALS, [SyncTarget.JOURNALS]],
   [WorkspaceFeature.DOCS, [SyncTarget.DOCS]],
   [WorkspaceFeature.VACATIONS, [SyncTarget.VACATIONS]],

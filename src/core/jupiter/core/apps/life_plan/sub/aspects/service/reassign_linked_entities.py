@@ -8,6 +8,8 @@ from jupiter.core.apps.chores.sub.stack.root import ChoreStack
 from jupiter.core.apps.habits.collection import HabitCollection
 from jupiter.core.apps.habits.sub.habit.root import Habit
 from jupiter.core.apps.habits.sub.stack.root import HabitStack
+from jupiter.core.apps.initiatives.collection import InitiativeCollection
+from jupiter.core.apps.initiatives.root import Initiative
 from jupiter.core.apps.life_plan.root import LifePlan
 from jupiter.core.apps.life_plan.sub.aspects.root import Aspect
 from jupiter.core.apps.life_plan.sub.chapters.root import Chapter
@@ -72,6 +74,30 @@ class AspectReassignLinkedEntitiesService:
             await uow.get_for(BigPlan).save(updated_big_plan)
             await progress_reporter.mark_updated(updated_big_plan)
             big_plans_by_ref_id[big_plan.ref_id] = updated_big_plan
+
+        # Unlink from Initiatives
+        initiative_collection = await uow.get_for(InitiativeCollection).load_by_parent(
+            workspace.ref_id
+        )
+        initiatives = await uow.get_for(Initiative).find_all_generic(
+            parent_ref_id=initiative_collection.ref_id,
+            allow_archived=True,
+            aspect_ref_id=old_aspect.ref_id,
+        )
+        for initiative in initiatives:
+            updated_initiative = initiative.update(
+                ctx,
+                name=UpdateAction.do_nothing(),
+                status=UpdateAction.do_nothing(),
+                aspect_ref_id=UpdateAction.change_to(new_aspect.ref_id),
+                chapter_ref_id=UpdateAction.do_nothing(),
+                goal_ref_id=UpdateAction.do_nothing(),
+                is_key=UpdateAction.do_nothing(),
+                start_date=UpdateAction.do_nothing(),
+                end_date=UpdateAction.do_nothing(),
+            )
+            await uow.get_for(Initiative).save(updated_initiative)
+            await progress_reporter.mark_updated(updated_initiative)
 
         # Unlink from Chores
         chore_collection = await uow.get_for(ChoreCollection).load_by_parent(

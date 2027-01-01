@@ -11,6 +11,8 @@ from jupiter.core.apps.habits.sub.habit.use_case.archive import (
     HabitArchiveUseCase,
 )
 from jupiter.core.apps.habits.testing.builders import a_habit
+from jupiter.core.apps.initiatives.collection import InitiativeCollection
+from jupiter.core.apps.initiatives.testing.builders import an_initiative
 from jupiter.core.apps.journals.collection import JournalCollection
 from jupiter.core.apps.journals.testing.builders import a_journal
 from jupiter.core.apps.life_plan.root import LifePlan
@@ -124,6 +126,13 @@ async def every_kind_is_summarized(world: World, allow_archived: bool) -> None:
     todo = (await a_todo(world)).new_todo_task
     chore = await a_chore(world)
     big_plan = await a_big_plan(world)
+    initiative = await an_initiative(world, is_key=True)
+    placed_initiative = await an_initiative(
+        world,
+        aspect_ref_id=aspect.ref_id,
+        chapter_ref_id=chapter.ref_id,
+        goal_ref_id=goal.ref_id,
+    )
     smart_list = await a_smart_list(world)
     metric = await a_metric(world)
     person = await a_person(world)
@@ -168,6 +177,11 @@ async def every_kind_is_summarized(world: World, allow_archived: bool) -> None:
             me,
             allow_archived,
         )
+        initiatives = await f.find_all_initiative_summaries(
+            (await uow.get_for(InitiativeCollection).load_by_parent(ws)).ref_id,
+            me,
+            allow_archived,
+        )
         smart_lists = await f.find_all_smart_list_summaries(
             (await uow.get_for(SmartListCollection).load_by_parent(ws)).ref_id,
             me,
@@ -200,6 +214,19 @@ async def every_kind_is_summarized(world: World, allow_archived: bool) -> None:
     ]
     assert [c.ref_id for c in chores] == [chore.ref_id]
     assert [(b.ref_id, b.is_key) for b in big_plans] == [(big_plan.ref_id, False)]
+    assert {
+        (i.ref_id, i.aspect_ref_id, i.chapter_ref_id, i.goal_ref_id, i.is_key)
+        for i in initiatives
+    } == {
+        (initiative.ref_id, root.ref_id, None, None, True),
+        (
+            placed_initiative.ref_id,
+            aspect.ref_id,
+            chapter.ref_id,
+            goal.ref_id,
+            False,
+        ),
+    }
     assert [s.ref_id for s in smart_lists] == [smart_list.ref_id]
     assert [(m.ref_id, m.is_key) for m in metrics] == [(metric.ref_id, False)]
     assert [p.ref_id for p in persons] == [person.ref_id]

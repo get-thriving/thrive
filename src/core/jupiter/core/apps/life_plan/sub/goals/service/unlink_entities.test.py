@@ -8,6 +8,8 @@ from jupiter.core.apps.chores.testing.builders import a_chore, a_chore_stack
 from jupiter.core.apps.habits.sub.habit.root import Habit
 from jupiter.core.apps.habits.sub.stack.root import HabitStack
 from jupiter.core.apps.habits.testing.builders import a_habit, a_habit_stack
+from jupiter.core.apps.initiatives.root import Initiative
+from jupiter.core.apps.initiatives.testing.builders import an_initiative
 from jupiter.core.apps.life_plan.sub.goals.service.unlink_entities import (
     GoalUnlinkEntitiesService,
 )
@@ -48,6 +50,7 @@ async def test_everything_linked_to_the_goal_loses_it(world: World) -> None:
     sleep = await a_goal(world, health, "Sleep eight hours")
     on_marathon = {"aspect_ref_id": health.ref_id, "goal_ref_id": marathon.ref_id}
     big_plan = await a_big_plan(world, "Get fit", **on_marathon)
+    initiative = await an_initiative(world, "Be in shape", **on_marathon)
     chore = await a_chore(world, "Clean the running shoes", **on_marathon)
     chore_stack = await a_chore_stack(world, "Gear chores", **on_marathon)
     habit = await a_habit(world, "Run", **on_marathon)
@@ -78,6 +81,7 @@ async def test_everything_linked_to_the_goal_loses_it(world: World) -> None:
 
     for kind, ref_id in (
         (BigPlan, big_plan.ref_id),
+        (Initiative, initiative.ref_id),
         (Chore, chore.ref_id),
         (ChoreStack, chore_stack.ref_id),
         (Habit, habit.ref_id),

@@ -611,6 +611,29 @@ from .init_create_workspace_result import InitCreateWorkspaceResult
 from .init_load_user_invite_args import InitLoadUserInviteArgs
 from .init_load_user_invite_result import InitLoadUserInviteResult
 from .init_result import InitResult
+from .initiative import Initiative
+from .initiative_archive_args import InitiativeArchiveArgs
+from .initiative_collection import InitiativeCollection
+from .initiative_create_args import InitiativeCreateArgs
+from .initiative_create_result import InitiativeCreateResult
+from .initiative_find_args import InitiativeFindArgs
+from .initiative_find_result import InitiativeFindResult
+from .initiative_find_result_entry import InitiativeFindResultEntry
+from .initiative_load_args import InitiativeLoadArgs
+from .initiative_load_result import InitiativeLoadResult
+from .initiative_remove_args import InitiativeRemoveArgs
+from .initiative_status import InitiativeStatus
+from .initiative_summary import InitiativeSummary
+from .initiative_update_args import InitiativeUpdateArgs
+from .initiative_update_args_aspect_ref_id import InitiativeUpdateArgsAspectRefId
+from .initiative_update_args_chapter_ref_id import InitiativeUpdateArgsChapterRefId
+from .initiative_update_args_end_date import InitiativeUpdateArgsEndDate
+from .initiative_update_args_goal_ref_id import InitiativeUpdateArgsGoalRefId
+from .initiative_update_args_is_key import InitiativeUpdateArgsIsKey
+from .initiative_update_args_name import InitiativeUpdateArgsName
+from .initiative_update_args_start_date import InitiativeUpdateArgsStartDate
+from .initiative_update_args_status import InitiativeUpdateArgsStatus
+from .initiative_update_result import InitiativeUpdateResult
 from .invite import Invite
 from .invite_status import InviteStatus
 from .invite_users_to_entity_args import InviteUsersToEntityArgs
@@ -2174,6 +2197,29 @@ __all__ = (
     "InitCreateUserOrLoginGoogleResult",
     "InitCreateWorkspaceArgs",
     "InitCreateWorkspaceResult",
+    "Initiative",
+    "InitiativeArchiveArgs",
+    "InitiativeCollection",
+    "InitiativeCreateArgs",
+    "InitiativeCreateResult",
+    "InitiativeFindArgs",
+    "InitiativeFindResult",
+    "InitiativeFindResultEntry",
+    "InitiativeLoadArgs",
+    "InitiativeLoadResult",
+    "InitiativeRemoveArgs",
+    "InitiativeStatus",
+    "InitiativeSummary",
+    "InitiativeUpdateArgs",
+    "InitiativeUpdateArgsAspectRefId",
+    "InitiativeUpdateArgsChapterRefId",
+    "InitiativeUpdateArgsEndDate",
+    "InitiativeUpdateArgsGoalRefId",
+    "InitiativeUpdateArgsIsKey",
+    "InitiativeUpdateArgsName",
+    "InitiativeUpdateArgsStartDate",
+    "InitiativeUpdateArgsStatus",
+    "InitiativeUpdateResult",
     "InitLoadUserInviteArgs",
     "InitLoadUserInviteResult",
     "InitResult",

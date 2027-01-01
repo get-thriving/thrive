@@ -36,6 +36,8 @@ export function entityTagName(entityTag: NamedEntityTag): string {
       return "Big Plan";
     case NamedEntityTag.BIG_PLAN_MILESTONE:
       return "Big Plan Milestone";
+    case NamedEntityTag.INITIATIVE:
+      return "Initiative";
     case NamedEntityTag.JOURNAL:
       return "Journal";
     case NamedEntityTag.CHAPTER:

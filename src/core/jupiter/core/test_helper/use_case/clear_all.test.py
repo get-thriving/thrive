@@ -7,8 +7,16 @@ from jupiter.core.application.use_case.login_local import (
     LoginLocalArgs,
     LoginLocalUseCase,
 )
+from jupiter.core.apps.initiatives.collection import InitiativeCollection
+from jupiter.core.apps.initiatives.root import Initiative
+from jupiter.core.apps.initiatives.testing.builders import an_initiative
 from jupiter.core.apps.life_plan.sub.aspects.name import AspectName
-from jupiter.core.apps.life_plan.testing.builders import an_aspect, the_root_aspect
+from jupiter.core.apps.life_plan.testing.builders import (
+    a_chapter,
+    a_goal,
+    an_aspect,
+    the_root_aspect,
+)
 from jupiter.core.apps.todo.domain import TodoDomain
 from jupiter.core.apps.todo.root import TodoTask
 from jupiter.core.apps.todo.testing.builders import a_todo
@@ -79,6 +87,27 @@ async def test_what_was_made_is_gone_and_settings_are_back(world: World) -> None
         ),
         as_user=AS_GUEST,
     )
+
+
+async def test_an_initiative_goes_with_the_life_plan_it_is_in(world: World) -> None:
+    """Though it points at an aspect, a chapter and a goal that go too."""
+    health = await an_aspect(world, "Health")
+    chapter = await a_chapter(world, health, "Training")
+    goal = await a_goal(world, health, "Run a marathon")
+    await an_initiative(
+        world,
+        aspect_ref_id=health.ref_id,
+        chapter_ref_id=chapter.ref_id,
+        goal_ref_id=goal.ref_id,
+    )
+
+    await world.execute(ClearAllUseCase, _args())
+
+    async with world.uow() as uow:
+        collection = await uow.get_for(InitiativeCollection).load_by_parent(
+            world.workspace_ref_id
+        )
+        assert await uow.get_for(Initiative).find_all(collection.ref_id) == []
 
 
 async def test_the_workspace_works_as_new_afterwards(world: World) -> None:

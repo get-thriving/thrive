@@ -5,6 +5,7 @@ import abc
 from jupiter.core.apps.big_plans.root import BigPlan
 from jupiter.core.apps.chores.root import Chore
 from jupiter.core.apps.habits.sub.habit.root import Habit
+from jupiter.core.apps.initiatives.root import Initiative
 from jupiter.core.apps.life_plan.sub.aspects.name import AspectName
 from jupiter.core.apps.life_plan.sub.chapters.root import Chapter
 from jupiter.core.apps.life_plan.sub.goals.root import Goal
@@ -48,6 +49,7 @@ class Aspect(LeafEntity):
     habits = RefsMany(Habit, aspect_ref_id=IsRefId())
     chores = RefsMany(Chore, aspect_ref_id=IsRefId())
     big_plans = RefsMany(BigPlan, aspect_ref_id=IsRefId())
+    initiatives = RefsMany(Initiative, aspect_ref_id=IsRefId())
 
     tag_link = OwnsAtMostOne(
         TagLink, owner=IsEntityLinkStd(NamedEntityTag.ASPECT.value)
