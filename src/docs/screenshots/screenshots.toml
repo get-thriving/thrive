@@ -22,9 +22,9 @@ features = ["gamification"]
 [workspace]
 # Everything, except the integrations that need an external service.
 features = [
-  "big-plans", "chores", "docs", "habits", "journals", "life-plan", "metrics",
-  "prm", "schedule", "smart-lists", "time-plans", "todo-task", "vacations",
-  "working-mem",
+  "big-plans", "chores", "docs", "habits", "initiatives", "journals",
+  "life-plan", "metrics", "prm", "schedule", "smart-lists", "time-plans",
+  "todo-task", "vacations", "working-mem",
 ]
 
 # ---------------------------------------------------------------------------
@@ -179,7 +179,7 @@ saves = [{ name = "metric_entry", path = "metric_entries.0.ref_id" }]
 
 [[seed]]
 op = "smart_lists.smart_list_create"
-foreach = [{ name = "Books to read" }, { name = "Movies to watch" }, { name = "Restaurants to try" }]
+foreach = [{ name = "Books to read" }, { name = "Movies to watch" }, { name = "Restaurants to try" }, { name = "Famous plays" }]
 args = "{{ item }}"
 save = "smart_list_{{ i }}"
 
@@ -196,6 +196,11 @@ args = "{{ item }}"
 [[seed]]
 op = "smart_lists.smart_list_item_create"
 foreach = "{{ [{'smart_list_ref_id': ref('smart_list_2'), 'name': n, 'is_done': j == 0} for j, n in enumerate(['Trattoria Sorrento', 'Ramen Ichi', 'Casa Maria'])] }}"
+args = "{{ item }}"
+
+[[seed]]
+op = "smart_lists.smart_list_item_create"
+foreach = "{{ [{'smart_list_ref_id': ref('smart_list_3'), 'name': n, 'is_done': j < 4} for j, n in enumerate(['Antigone', 'Hamlet', 'Tartuffe', 'The Cherry Orchard', 'A Doll\u2019s House', 'Faust', 'Waiting for Godot', 'Death of a Salesman'])] }}"
 args = "{{ item }}"
 
 [[seed]]
@@ -386,6 +391,47 @@ foreach = [
 ]
 args = "{{ item }}"
 
+# -- Initiatives: two going on, and one for later ----------------------------
+#
+# They start and end in a month (the first 7 characters of a day) or a quarter.
+# They come before the history below, which has the tasks that the efforts count.
+
+[[seed]]
+op = "initiatives.initiative_create"
+foreach = [
+  { name = "Health as a focus", is_key = true, start_date = "{{ day(-42)[:7] }}", end_date = "{{ day(270)[:7] }}", aspect_ref_id = "{{ ref('aspect_0') }}", goal_ref_id = "{{ ref('goal_0') }}" },
+  { name = "Read the famous plays", is_key = false, start_date = "{{ day(-42)[:7] }}", end_date = "{{ day(150)[:5] + 'Q' + str((int(day(150)[5:7]) + 2) // 3) }}", aspect_ref_id = "{{ ref('aspect_0') }}" },
+  { name = "Speak Spanish with the neighbors", is_key = false, start_date = "{{ day(60)[:7] }}", end_date = "{{ day(420)[:7] }}", aspect_ref_id = "{{ ref('aspect_2') }}", goal_ref_id = "{{ ref('goal_3') }}" },
+]
+args = "{{ item }}"
+save = "initiative_{{ i }}"
+
+[[seed]]
+op = "initiatives.initiative_update"
+fill_unchanged = true
+foreach = ["{{ ref('initiative_0') }}", "{{ ref('initiative_1') }}"]
+args = { ref_id = "{{ item }}", status = { should_change = true, value = "in-progress" } }
+
+[[seed]]
+op = "initiatives.initiative_measure_create"
+foreach = [
+  { initiative_ref_id = "{{ ref('initiative_0') }}", subject = "Metric:std:{{ ref('metric_0') }}", target = { kind = "metric", side = "at-most", checkpoints = [{ value = 80, date = "{{ day(25) }}" }, { value = 78, date = "{{ day(115) }}" }, { value = 76 }] } },
+  { initiative_ref_id = "{{ ref('initiative_0') }}", subject = "Habit:std:{{ ref('habit_5') }}", target = { kind = "share", checkpoints = [{ value = 50, date = "{{ day(25) }}" }, { value = 75, date = "{{ day(115) }}" }, { value = 90 }] } },
+  { initiative_ref_id = "{{ ref('initiative_0') }}", subject = "Habit:std:{{ ref('habit_0') }}", target = { kind = "share", checkpoints = [{ value = 90 }] } },
+  { initiative_ref_id = "{{ ref('initiative_0') }}", subject = "BigPlan:std:{{ ref('big_plan_0') }}", target = { kind = "big-plan", date = "{{ day(75) }}" } },
+  { initiative_ref_id = "{{ ref('initiative_1') }}", subject = "SmartList:std:{{ ref('smart_list_3') }}", target = { kind = "smart-list", checkpoints = [{ value = 50, date = "{{ day(40) }}" }, { value = 100 }] } },
+  { initiative_ref_id = "{{ ref('initiative_1') }}", subject = "Habit:std:{{ ref('habit_4') }}", target = { kind = "times", checkpoints = [{ value = 120 }] } },
+  { initiative_ref_id = "{{ ref('initiative_2') }}", subject = "BigPlan:std:{{ ref('big_plan_1') }}", target = { kind = "big-plan" } },
+]
+args = "{{ item }}"
+save = "initiative_measure_{{ i }}"
+
+[[seed]]
+op = "notes.note_create"
+[seed.args]
+owner = "Initiative:std:{{ ref('initiative_0') }}"
+content = [{ correlation_id = "n6", kind = "paragraph", text = "Get better at it bit by bit. Half of the gym days is fine to begin with." }]
+
 # The vision starts as a draft with an empty note. Write in it, then activate.
 [[seed]]
 op = "life_plan.vision_create_draft"
@@ -441,6 +487,19 @@ foreach = [
 ]
 args = { home_tab_ref_id = "{{ ref('home_tab') }}", the_type = "{{ item['the_type'] }}", row = "{{ item['row'] }}", col = "{{ item['col'] }}", dimension = "{{ item['dimension'] }}", properties = "{{ item['properties'] }}" }
 
+[[seed]]
+op = "home.home_tab_create"
+args = { target = "big-screen", name = "Initiatives", icon = "🧭" }
+save = "home_tab_initiatives"
+
+[[seed]]
+op = "home.home_widget_create"
+foreach = [
+  { the_type = "initiatives-in-progress", col = 0, dimension = "Dim-3x1", properties = "{{ None }}" },
+  { the_type = "initiative", col = 1, dimension = "Dim-3x2", properties = { kind = "initiative", initiative_ref_id = "{{ ref('initiative_0') }}" } },
+]
+args = { home_tab_ref_id = "{{ ref('home_tab_initiatives') }}", the_type = "{{ item['the_type'] }}", row = 0, col = "{{ item['col'] }}", dimension = "{{ item['dimension'] }}", properties = "{{ item['properties'] }}" }
+
 # -- Something published ----------------------------------------------------
 
 [[seed]]
@@ -489,6 +548,11 @@ saves = [
 name = "home-page"
 assets = ["assets/home-page.png", "assets/showcase/home-page.png"]
 path = "/app/workspace"
+
+[[shot]]
+name = "home-page-initiatives"
+assets = ["assets/home-page-initiatives.png"]
+path = "/app/workspace?tabRefId={{ ref('home_tab_initiatives') }}"
 
 # -- Inbox tasks ------------------------------------------------------------
 
@@ -596,6 +660,28 @@ path = "/app/workspace/apps/big-plans/{{ ref('big_plan_0') }}"
 name = "tags-and-notes-on-entity"
 assets = ["assets/tags-and-notes-on-entity.png"]
 path = "/app/workspace/apps/big-plans/{{ ref('big_plan_0') }}"
+
+# -- Initiatives ------------------------------------------------------------
+
+[[shot]]
+name = "initiatives-overview"
+assets = ["assets/initiatives-overview.png"]
+path = "/app/workspace/apps/initiatives"
+
+[[shot]]
+name = "initiatives-update"
+assets = ["assets/initiatives-update.png"]
+path = "/app/workspace/apps/initiatives/{{ ref('initiative_0') }}"
+
+[[shot]]
+name = "initiatives-target"
+assets = ["assets/initiatives-target.png"]
+path = "/app/workspace/apps/initiatives/{{ ref('initiative_0') }}/measures/{{ ref('initiative_measure_1') }}"
+
+[[shot]]
+name = "initiatives-time-plan"
+assets = ["assets/initiatives-time-plan.png"]
+path = "/app/workspace/apps/time-plans/{{ ref('time_plan') }}/add-from-initiatives"
 
 # -- Metrics ----------------------------------------------------------------
 

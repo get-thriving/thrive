@@ -95,6 +95,7 @@ Current topics include (non-exhaustive; browse the directory):
 | 0030 | Streaks are part of gamification |
 | 0031 | The devices of a user |
 | 0032 | Notifications: habits of the day and streak nudges, by push, hosted only (web and mobile built, desktop not yet) |
+| 0033 | Initiatives: outcomes, efforts, targets with checkpoints, progress worked out on read |
 
 ## Code layout
 

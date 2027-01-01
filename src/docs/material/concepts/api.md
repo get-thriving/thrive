@@ -62,6 +62,11 @@ dated vacation with `POST /v1/vacations/vacations/from-travel-wish`.
 Habits live under `/v1/habits`. Habit stacks — groups of habits done together —
 are at `/v1/habits/stacks`.
 
+Initiatives live under `/v1/initiatives`, and their outcomes and efforts under
+`/v1/initiatives/measures`. To see how each is going, load one initiative, or
+list them with `include_measures==true`. The initiatives something is in, such
+as the habit with id 3, are at `/v1/initiatives/for-subject?subject=Habit:std:3`.
+
 To retrieve all vacations you have defined, you can invoke the following:
 
 ```bash
@@ -167,4 +172,12 @@ x-jupiter-version: 1.3.2
             }
         },
         ... more output here
+```
+
+To filter by several values, repeat the parameter:
+
+```bash
+http get "https://api.get-thriving.com/v1/initiatives" \
+    filter_statuses==not-started filter_statuses==in-progress \
+    -A bearer -a "$YOUR_KEY_HERE"
 ```

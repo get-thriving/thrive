@@ -30,6 +30,8 @@ also be for a [goal](life-plan/goals.md) and a
 [chapter](life-plan/chapters.md). It can have tags, contacts, a location and a
 note.
 
+![An initiative open next to the timeline: its status, how far along it is, its dates, its place in the life plan, and its outcomes and efforts](../assets/initiatives-update.png "An initiative open next to the timeline: its status, how far along it is, its dates, its place in the life plan, and its outcomes and efforts")
+
 ## Outcomes and Efforts
 
 What you attach to an initiative is one of:
@@ -66,6 +68,8 @@ a value and a date. For example, a weight of 90 by the 1st of March, 87 by the
 checkpoint looks only at the time since the one before it, so that a slow start
 doesn't count against you later.
 
+![The target of a habit, with three checkpoints: 50 percent of the times, then 75, then 90](../assets/initiatives-target.png "The target of a habit, with three checkpoints: 50 percent of the times, then 75, then 90")
+
 ## Progress
 
 Thrive works out how each target is going from what you record elsewhere: metric
@@ -87,11 +91,15 @@ the checkpoints.
 You can look at initiatives on a timeline, by aspect or by goal, or as a plain
 list. Those in progress say how their targets are going.
 
+![Three initiatives on a timeline by aspect, with how each is going](../assets/initiatives-overview.png "Three initiatives on a timeline by aspect, with how each is going")
+
 When you plan a period, "From Initiatives" in the menu of a [time
 plan](time-plans.md)'s activities shows what you could do for each initiative
 that goes on in it, with what is behind first. Pick what you want to do, and add
 it to the plan. Big plans can go in any plan, and habits and chores only in daily
 and weekly ones.
+
+![Adding to a weekly plan from initiatives, with what is behind first](../assets/initiatives-time-plan.png "Adding to a weekly plan from initiatives, with what is behind first")
 
 They are also part of your [life plan](life-plan/overview.md). There each one
 shows under its goal, or under its aspect if it has no goal, and those that are
@@ -103,3 +111,5 @@ Two [home page](home-page.md) widgets show them too. _Initiatives In Progress_
 lists those in progress, key ones first, with a block for each outcome and effort
 in the color of how it is going. _One Initiative_ shows a single one you pick, with
 all its outcomes and efforts.
+
+![A tab of the home page with the initiatives in progress and one of them in full](../assets/home-page-initiatives.png "A tab of the home page with the initiatives in progress and one of them in full")

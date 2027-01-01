@@ -7,9 +7,9 @@ today?" or "add a habit to stretch every morning", and it works on your
 [workspace](workspaces.md) for you.
 
 The server covers most of what you can do in the application: todos, habits,
-chores, big plans, journals, time plans, the calendar, the life plan, vacations,
-people, metrics, smart lists, docs and notes. It is still young, and some
-things are rough, so expect to run into the occasional edge.
+chores, initiatives, big plans, journals, time plans, the calendar, the life
+plan, vacations, people, metrics, smart lists, docs and notes. It is still
+young, and some things are rough, so expect to run into the occasional edge.
 
 An assistant acts as you, in your workspace. It can read and change the same
 things you can. Only connect assistants you trust, and read what they are about
