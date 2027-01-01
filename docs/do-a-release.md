@@ -244,6 +244,10 @@ flowchart LR
    | Mac App Store | `mise run release:versioned:upload-appstore-macos X.Y.Z` |
    | Google Play | `mise run release:versioned:upload-playstore X.Y.Z` |
 
+   When the apps look different, make new pictures for the App Store and Google
+   Play with `mise run build:store-screenshots`, and upload them by hand. See
+   [which go where](../src/docs/screenshots/README.md#the-stores).
+
 8. **Update the manifest once a store has reviewed the app**, so the banner
    offers what can really be installed. For example, after the App Store
    approves the iOS app:
