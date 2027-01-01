@@ -307,7 +307,8 @@ resource "google_project_service" "storage_googleapis_com" {
 # organization, for whoever GCP_LOGIN_FILE belongs to.
 
 # The image store's key is how Render, which has no way to federate with Google,
-# reaches the buckets. The key of the push notifications is there for the same reason.
+# reaches the buckets. The key of the push notifications is there for the same reason,
+# and that of the Play Store uploads is for the machine that makes a release.
 resource "google_org_policy_policy" "allow_service_account_key_creation" {
   provider = google.org_policy
 
@@ -348,6 +349,23 @@ resource "google_service_account" "play_store_bundle_uploader" {
   account_id   = "play-store-bundle-uploader"
   description  = "Account that will be used to upload bundles to the Play Store"
   display_name = "Play Store Bundle Uploader"
+}
+
+resource "google_service_account_key" "play_store_bundle_uploader" {
+  service_account_id = google_service_account.play_store_bundle_uploader.name
+
+  depends_on = [google_org_policy_policy.allow_service_account_key_creation]
+}
+
+# What `mise run release:versioned:upload-playstore` uploads with. Put it in
+# secrets/play-store-bundle-uploader-key.json:
+# `mise run infra:output play_store_bundle_uploader_key`. What the account may do in
+# Google Play is not up to Google Cloud: it is invited by hand in the Play Console,
+# under "Users and permissions".
+output "play_store_bundle_uploader_key" {
+  description = "The key of the Play Store bundle uploader service account, as JSON"
+  value       = base64decode(google_service_account_key.play_store_bundle_uploader.private_key)
+  sensitive   = true
 }
 
 ## Image Storage

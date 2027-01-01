@@ -35,6 +35,14 @@ install`, `mise run prepare`). The release tasks read credentials from
 | `APPLE_ID`, `APPLE_NOTARIZATION_PASSWORD` | `release:versioned:upload-appstore-*` |
 | `ANDROID_UPLOAD_KEYSTORE_*`, `secrets/play-store-bundle-uploader-key.json` | `build:mobile-android`, `release:versioned:upload-playstore` |
 
+The key that uploads to Google Play comes from Terraform. Its service account also has to
+be invited in the Play Console, under **Users and permissions**, with the right to
+release Thrive to testing tracks:
+
+```bash
+mise run infra:output play_store_bundle_uploader_key > secrets/play-store-bundle-uploader-key.json
+```
+
 The Sentry DSNs come from Terraform (ADR 0026), by Render service name or app
 project slug. After `mise run infra:plan` has initialised `infra/`:
 
@@ -243,6 +251,10 @@ flowchart LR
    | App Store (iOS) | `mise run release:versioned:upload-appstore-ios X.Y.Z` |
    | Mac App Store | `mise run release:versioned:upload-appstore-macos X.Y.Z` |
    | Google Play | `mise run release:versioned:upload-playstore X.Y.Z` |
+
+   The Google Play one only adds the app to the library of the Play Console. Make a
+   release of it there, with **Add from library**: first under **Internal testing**,
+   to try it on a phone, and then promote that one to **Production**.
 
    When the apps look different, make new pictures for the App Store and Google
    Play with `mise run build:store-screenshots`, and upload them by hand. See
