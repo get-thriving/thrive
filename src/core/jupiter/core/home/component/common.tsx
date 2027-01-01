@@ -51,6 +51,7 @@ import {
   InboxTaskOptimisticState,
 } from "#/core/common/sub/inbox_tasks/root";
 import type { StreakInactivePeriodRange } from "#/core/apps/habits/streak-calendar";
+import type { InitiativesForHome } from "#/core/apps/initiatives/load-for-home.server";
 import type { HomeWidgetProperties } from "#/core/home/sub/widget/root";
 import {
   isWidgetDimensionFlex,
@@ -123,6 +124,7 @@ export interface WidgetProps {
   keyBigPlans?: {
     bigPlans: BigPlanEntry[];
   };
+  initiatives?: InitiativesForHome;
   calendar?: {
     period: RecurringTaskPeriod;
     periodStartDate: ADate;

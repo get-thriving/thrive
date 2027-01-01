@@ -24,3 +24,18 @@ it("leads from each to its target, with its checkpoints", async () => {
   );
   expect(screen.getByRole("list", { name: "Checkpoints" })).toBeTruthy();
 });
+
+it("leaves the checkpoints out where there is no room", async () => {
+  renderWithProviders(
+    <InitiativeMeasureList
+      initiativeRefId="1"
+      range={{ start: "2026-01-01", end: "2026-12-31" }}
+      entries={[aWeightEntry()]}
+      today={TODAY}
+      withoutCheckpoints
+    />,
+  );
+
+  expect(await screen.findByRole("link", { name: /Weight/u })).toBeTruthy();
+  expect(screen.queryByRole("list", { name: "Checkpoints" })).toBeNull();
+});

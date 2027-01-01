@@ -98,3 +98,8 @@ shows under its goal, or under its aspect if it has no goal, and those that are
 finished are only counted until you ask for them. The pages of aspects, chapters
 and goals have an "Initiatives" section, and the history of work lists
 initiatives before anything else.
+
+Two [home page](home-page.md) widgets show them too. _Initiatives In Progress_
+lists those in progress, key ones first, with a block for each outcome and effort
+in the color of how it is going. _One Initiative_ shows a single one you pick, with
+all its outcomes and efforts.

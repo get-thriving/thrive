@@ -1,13 +1,21 @@
 import {
+  InitiativeHomeWidgetProperties,
   KeyBigPlansProgressHomeWidgetProperties,
   KeyHabitsStreaksHomeWidgetProperties,
   WidgetType,
 } from "@jupiter/webapi-client";
-import type { BigPlan, EntityId, Habit } from "@jupiter/webapi-client";
+import type {
+  BigPlan,
+  EntityId,
+  Habit,
+  Initiative,
+} from "@jupiter/webapi-client";
 
 import { KeyBigPlansProgressPropertiesEditor } from "#/core/apps/big_plans/component/key-big-plans-progress-properties-editor";
 import { KeyHabitsStreaksPropertiesEditor } from "#/core/apps/habits/component/key-habits-streaks-properties-editor";
+import { InitiativeWidgetPropertiesEditor } from "#/core/apps/initiatives/component/widget-properties-editor";
 import {
+  initiativeWidgetInitiativeRefId,
   keyBigPlansProgressBigPlanRefIds,
   keyHabitsStreaksHabitRefIds,
   type HomeWidgetProperties,
@@ -20,6 +28,8 @@ interface WidgetPropertiesEditorProps {
   allHabits: Habit[];
   /** The big plans that can be picked, for the widgets that show big plans. */
   allBigPlans: BigPlan[];
+  /** The initiatives that can be picked, for the widget that shows one. */
+  allInitiatives: Initiative[];
   inputsEnabled: boolean;
   /** Called with the whole list each time it changes, to save it. */
   onChange?: (refIds: EntityId[]) => void;
@@ -35,6 +45,10 @@ export function widgetPropertiesRefIds(
       return keyHabitsStreaksHabitRefIds(properties);
     case WidgetType.KEY_BIG_PLANS_PROGRESS:
       return keyBigPlansProgressBigPlanRefIds(properties);
+    case WidgetType.INITIATIVE: {
+      const refId = initiativeWidgetInitiativeRefId(properties);
+      return refId === null ? [] : [refId];
+    }
     default:
       return [];
   }
@@ -50,6 +64,12 @@ export function widgetPropertiesFields(
       propertiesKind:
         KeyBigPlansProgressHomeWidgetProperties.kind.KEY_BIG_PLANS_PROGRESS,
       bigPlanRefIds: refIds.join(","),
+    };
+  }
+  if (widgetType === WidgetType.INITIATIVE) {
+    return {
+      propertiesKind: InitiativeHomeWidgetProperties.kind.INITIATIVE,
+      initiativeRefId: refIds.join(","),
     };
   }
   return {
@@ -104,6 +124,25 @@ export function WidgetPropertiesEditor(props: WidgetPropertiesEditorProps) {
           />
         </>
       );
+    case WidgetType.INITIATIVE: {
+      const { onChange } = props;
+      return (
+        <>
+          <input
+            type="hidden"
+            name="propertiesKind"
+            value={InitiativeHomeWidgetProperties.kind.INITIATIVE}
+          />
+          <InitiativeWidgetPropertiesEditor
+            name="initiativeRefId"
+            allInitiatives={props.allInitiatives}
+            defaultValue={initiativeWidgetInitiativeRefId(props.properties)}
+            inputsEnabled={props.inputsEnabled}
+            onChange={(refId) => onChange?.(refId === null ? [] : [refId])}
+          />
+        </>
+      );
+    }
     default:
       return null;
   }

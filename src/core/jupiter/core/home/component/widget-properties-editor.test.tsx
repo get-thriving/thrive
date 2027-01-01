@@ -1,6 +1,7 @@
 import type { EntityId } from "@jupiter/webapi-client";
 import {
   EmptyHomeWidgetProperties,
+  InitiativeHomeWidgetProperties,
   KeyBigPlansProgressHomeWidgetProperties,
   KeyHabitsStreaksHomeWidgetProperties,
   WidgetType,
@@ -10,11 +11,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { aBigPlan } from "#/core/apps/big_plans/testing/big-plan";
 import { aHabit } from "#/core/apps/habits/testing/habit";
+import { anInitiative } from "#/core/apps/initiatives/testing/initiative";
 import {
   WidgetPropertiesEditor,
   widgetPropertiesFields,
   widgetPropertiesRefIds,
 } from "#/core/home/component/widget-properties-editor";
+import { buildInitiativeWidgetProperties } from "#/core/home/sub/widget/root";
 import { renderWithProviders } from "#/core/testing/render";
 
 function field(name: string): HTMLInputElement | null {
@@ -32,6 +35,7 @@ describe("WidgetPropertiesEditor", () => {
         }}
         allHabits={[aHabit("5", "Run"), aHabit("6", "Read")]}
         allBigPlans={[]}
+        allInitiatives={[]}
         inputsEnabled
       />,
     );
@@ -56,6 +60,7 @@ describe("WidgetPropertiesEditor", () => {
         }}
         allHabits={[]}
         allBigPlans={[aBigPlan("3", "Move house")]}
+        allInitiatives={[]}
         inputsEnabled
       />,
     );
@@ -73,6 +78,7 @@ describe("WidgetPropertiesEditor", () => {
         properties={{ kind: EmptyHomeWidgetProperties.kind.EMPTY }}
         allHabits={[]}
         allBigPlans={[]}
+        allInitiatives={[]}
         inputsEnabled
       />,
     );
@@ -97,6 +103,18 @@ describe("widgetPropertiesRefIds", () => {
         big_plan_ref_ids: ["3" as EntityId],
       }),
     ).toEqual(["3"]);
+    expect(
+      widgetPropertiesRefIds(
+        WidgetType.INITIATIVE,
+        buildInitiativeWidgetProperties("2"),
+      ),
+    ).toEqual(["2"]);
+    expect(
+      widgetPropertiesRefIds(
+        WidgetType.INITIATIVE,
+        buildInitiativeWidgetProperties(null),
+      ),
+    ).toEqual([]);
     expect(
       widgetPropertiesRefIds(WidgetType.MOTD, {
         kind: EmptyHomeWidgetProperties.kind.EMPTY,
@@ -125,6 +143,13 @@ describe("widgetPropertiesFields", () => {
       propertiesKind:
         KeyBigPlansProgressHomeWidgetProperties.kind.KEY_BIG_PLANS_PROGRESS,
       bigPlanRefIds: "3",
+    });
+    expect(widgetPropertiesFields(WidgetType.INITIATIVE, ["2"])).toEqual({
+      propertiesKind: InitiativeHomeWidgetProperties.kind.INITIATIVE,
+      initiativeRefId: "2",
+    });
+    expect(widgetPropertiesFields(WidgetType.INITIATIVE, [])).toMatchObject({
+      initiativeRefId: "",
     });
   });
 });
@@ -158,6 +183,7 @@ describe("WidgetPropertiesEditor's changes", () => {
           properties={properties}
           allHabits={[aHabit("5", "Run")]}
           allBigPlans={[aBigPlan("3", "Move house")]}
+          allInitiatives={[]}
           inputsEnabled
           onChange={onChange}
         />,
@@ -167,4 +193,30 @@ describe("WidgetPropertiesEditor's changes", () => {
       expect(onChange).toHaveBeenLastCalledWith([]);
     },
   );
+});
+
+describe("the initiative of a widget", () => {
+  it("is handed on as a list of the one picked, or of none", async () => {
+    const onChange = vi.fn();
+    const { user } = renderWithProviders(
+      <WidgetPropertiesEditor
+        widgetType={WidgetType.INITIATIVE}
+        properties={buildInitiativeWidgetProperties(null)}
+        allHabits={[]}
+        allBigPlans={[]}
+        allInitiatives={[anInitiative("2", "Health")]}
+        inputsEnabled
+        onChange={onChange}
+      />,
+    );
+
+    expect(field("propertiesKind")!.value).toBe(
+      InitiativeHomeWidgetProperties.kind.INITIATIVE,
+    );
+    await user.click(await screen.findByRole("combobox"));
+    await user.click(await screen.findByRole("option", { name: "Health" }));
+    expect(onChange).toHaveBeenLastCalledWith(["2"]);
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+    expect(onChange).toHaveBeenLastCalledWith([]);
+  });
 });

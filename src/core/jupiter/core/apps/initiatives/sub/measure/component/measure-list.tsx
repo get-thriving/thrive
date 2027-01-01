@@ -12,6 +12,8 @@ interface InitiativeMeasureListProps {
   range: InitiativeRange;
   entries: InitiativeMeasureEntry[];
   today: ADate;
+  /** For where there is only room for how each is going. */
+  withoutCheckpoints?: boolean;
 }
 
 /** The outcomes or the efforts of an initiative, and how each is going. */
@@ -34,11 +36,13 @@ export function InitiativeMeasureList(props: InitiativeMeasureListProps) {
                   today={props.today}
                 />
               </EntityLink>
-              <InitiativeCheckpoints
-                entry={entry}
-                range={props.range}
-                today={props.today}
-              />
+              {!props.withoutCheckpoints && (
+                <InitiativeCheckpoints
+                  entry={entry}
+                  range={props.range}
+                  today={props.today}
+                />
+              )}
             </Stack>
           </EntityCard>
         ))}

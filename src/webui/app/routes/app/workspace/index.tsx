@@ -41,6 +41,7 @@ import {
   widgetDimensionRows,
   widgetDimensionCols,
   isAllowedForWidgetConstraints,
+  initiativeWidgetInitiativeRefId,
   keyBigPlansProgressBigPlanRefIds,
   keyHabitsStreaksHabitRefIds,
 } from "@jupiter/core/home/sub/widget/root";
@@ -89,6 +90,9 @@ import { GamificationOverviewWidget } from "@jupiter/core/gamification/component
 import { GamificationHistoryWeeklyWidget } from "@jupiter/core/gamification/component/history-weekly-widget";
 import { GamificationHistoryMonthlyWidget } from "@jupiter/core/gamification/component/history-monthly-widget";
 import { KeyBigPlansProgressWidget } from "@jupiter/core/apps/big_plans/component/key-big-plans-progress-widget";
+import { InitiativesInProgressWidget } from "@jupiter/core/apps/initiatives/component/in-progress-widget";
+import { InitiativeWidget } from "@jupiter/core/apps/initiatives/component/initiative-widget";
+import { loadInitiativesForHome } from "@jupiter/core/apps/initiatives/load-for-home.server";
 import { LifeWeeksWidget } from "@jupiter/core/apps/life_plan/component/life-weeks-widget";
 import { LifeVisionWidget } from "@jupiter/core/apps/life_plan/component/life-vision-widget";
 import { LifeChaptersWidget } from "@jupiter/core/apps/life_plan/component/life-chapters-widget";
@@ -177,6 +181,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
     ),
   ];
 
+  const chosenInitiativeRefIds = [
+    ...new Set(
+      homeConfigResponse.widgets.flatMap(
+        (widget) => initiativeWidgetInitiativeRefId(widget.properties) ?? [],
+      ),
+    ),
+  ];
+
   async function loadTimePlanForPeriod(period: RecurringTaskPeriod) {
     const timePlanForPeriodResponse =
       await apiClient.timePlans.timePlanLoadForTimeDateAndPeriod({
@@ -222,51 +234,64 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
       const earliestDate = DateTime.now().minus({ days: 365 }).toISODate();
 
-      const [keyHabitResults, keyBigPlansResults] = await Promise.all([
-        (async (): Promise<HabitFindStreaksResult | undefined> => {
-          if (
-            !needsKeyHabitStreaks ||
-            !isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.HABITS)
-          ) {
-            return undefined;
-          }
-          if (keyHabitRefIds.length === 0) {
-            return {
-              streak_mark_earliest_date: earliestDate,
-              streak_mark_latest_date: rightNow,
-              entries: [],
-            };
-          }
-          return apiClient.habits.habitFindStreaks({
-            filter_ref_ids: keyHabitRefIds,
-            // The last day is left to the API, which knows the day it is for
-            // the user. This server knows only its own.
-            include_streak_marks_earliest_date: earliestDate,
-          });
-        })(),
-        (async (): Promise<BigPlanFindResult | undefined> => {
-          if (
-            !needsKeyBigPlans ||
-            !isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.BIG_PLANS)
-          ) {
-            return undefined;
-          }
-          if (keyBigPlanRefIds.length === 0) {
-            return { entries: [] };
-          }
-          // One find rather than a load per big plan: it leaves out the ones
-          // that were archived or are no longer shared, where a load would fail
-          // the whole page.
-          return apiClient.bigPlans.bigPlanFind({
-            allow_archived: false,
-            include_milestones: true,
-            include_stats: true,
-            filter_ref_ids: keyBigPlanRefIds,
-          });
-        })(),
-      ]);
+      const [keyHabitResults, keyBigPlansResults, initiatives] =
+        await Promise.all([
+          (async (): Promise<HabitFindStreaksResult | undefined> => {
+            if (
+              !needsKeyHabitStreaks ||
+              !isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.HABITS)
+            ) {
+              return undefined;
+            }
+            if (keyHabitRefIds.length === 0) {
+              return {
+                streak_mark_earliest_date: earliestDate,
+                streak_mark_latest_date: rightNow,
+                entries: [],
+              };
+            }
+            return apiClient.habits.habitFindStreaks({
+              filter_ref_ids: keyHabitRefIds,
+              // The last day is left to the API, which knows the day it is for
+              // the user. This server knows only its own.
+              include_streak_marks_earliest_date: earliestDate,
+            });
+          })(),
+          (async (): Promise<BigPlanFindResult | undefined> => {
+            if (
+              !needsKeyBigPlans ||
+              !isWorkspaceFeatureAvailable(
+                workspace,
+                WorkspaceFeature.BIG_PLANS,
+              )
+            ) {
+              return undefined;
+            }
+            if (keyBigPlanRefIds.length === 0) {
+              return { entries: [] };
+            }
+            // One find rather than a load per big plan: it leaves out the ones
+            // that were archived or are no longer shared, where a load would fail
+            // the whole page.
+            return apiClient.bigPlans.bigPlanFind({
+              allow_archived: false,
+              include_milestones: true,
+              include_stats: true,
+              filter_ref_ids: keyBigPlanRefIds,
+            });
+          })(),
+          loadInitiativesForHome(apiClient, workspace, {
+            inProgress: widgetTypes.has(WidgetType.INITIATIVES_IN_PROGRESS),
+            chosenRefIds: chosenInitiativeRefIds,
+          }),
+        ]);
 
-      return { summaryResponse, keyHabitResults, keyBigPlansResults };
+      return {
+        summaryResponse,
+        keyHabitResults,
+        keyBigPlansResults,
+        initiatives,
+      };
     })(),
     needsMotd ? apiClient.motd.mOtdGetForToday({}) : Promise.resolve(undefined),
     needsHabitInbox
@@ -320,7 +345,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       : Promise.resolve(undefined),
   ]);
 
-  const { summaryResponse, keyHabitResults, keyBigPlansResults } =
+  const { summaryResponse, keyHabitResults, keyBigPlansResults, initiatives } =
     summariesAndKeys;
 
   return {
@@ -354,6 +379,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
           ]
         : [],
     ),
+    initiatives,
     calendarEntriesForToday: calendarForTodayResponse?.entries,
     timePlanForToday: fullTimePlanForToday
       ? {
@@ -629,6 +655,7 @@ export default function WorkspaceHome() {
           })),
         }
       : undefined,
+    initiatives: loaderData.initiatives,
     calendar: loaderData.calendarEntriesForToday
       ? {
           period: RecurringTaskPeriod.DAILY,
@@ -1082,6 +1109,10 @@ function ActualWidgetItself({ widget, widgetProps }: ActualWidgetItselfProps) {
       return <LifeVisionWidget {...widgetPropsWithGeometry} />;
     case WidgetType.LIFE_CHAPTERS:
       return <LifeChaptersWidget {...widgetPropsWithGeometry} />;
+    case WidgetType.INITIATIVES_IN_PROGRESS:
+      return <InitiativesInProgressWidget {...widgetPropsWithGeometry} />;
+    case WidgetType.INITIATIVE:
+      return <InitiativeWidget {...widgetPropsWithGeometry} />;
     case WidgetType.COLLABORATION:
       return <CollaborationWidget {...widgetPropsWithGeometry} />;
   }

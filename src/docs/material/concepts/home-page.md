@@ -30,6 +30,7 @@ examplesare:
 * Today's calendar or schedule
 * Quick links to time plans
 * A random chore to do
+* The [initiatives](initiatives.md) in progress, or one of them in full
 * Collaboration invites and access requests (see
   [Collaboration](collaboration.md))
 * And many more ...
@@ -71,14 +72,18 @@ the big plans it shows the progress of with the _Big plans to include_ field,
 and take one out with the cross next to it. The widget lays them out by how
 pressing they are, as it always has, so there is no order to set.
 
-Because the habits and big plans belong to the widget and not to your workspace,
-you can place a widget more than once, each time with its own. A morning tab
+The _One Initiative_ widget shows the initiative you pick with the _Initiative to
+show_ field: its outcomes, then its efforts, and how each is going.
+
+Because the habits, big plans and initiative belong to the widget and not to your
+workspace, you can place a widget more than once, each time with its own. A morning tab
 might show your morning habits, while the weekly review one shows the
 long-running ones.
 
 If a habit or big plan you picked is archived, or stops being shared with you,
 the widget quietly leaves it out. Opening the widget's settings lists how many
-were left out, and updating the widget removes them for good.
+were left out, and updating the widget removes them for good. A widget whose one
+initiative is gone asks you to pick another.
 
 A new widget starts with no properties set, and takes you straight to its
 settings so you can fill them in.

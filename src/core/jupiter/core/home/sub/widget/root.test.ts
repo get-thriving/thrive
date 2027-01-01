@@ -1,5 +1,6 @@
 import {
   EmptyHomeWidgetProperties,
+  InitiativeHomeWidgetProperties,
   KeyBigPlansProgressHomeWidgetProperties,
   KeyHabitsStreaksHomeWidgetProperties,
   WidgetType,
@@ -7,8 +8,10 @@ import {
 import { describe, expect, it } from "vitest";
 
 import {
+  buildInitiativeWidgetProperties,
   buildKeyBigPlansProgressProperties,
   buildKeyHabitsStreaksProperties,
+  initiativeWidgetInitiativeRefId,
   keyBigPlansProgressBigPlanRefIds,
   keyHabitsStreaksHabitRefIds,
   parseRefIdList,
@@ -21,6 +24,10 @@ describe("widgetTypeHasProperties", () => {
     expect(widgetTypeHasProperties(WidgetType.KEY_HABITS_STREAKS)).toBe(true);
     expect(widgetTypeHasProperties(WidgetType.KEY_BIG_PLANS_PROGRESS)).toBe(
       true,
+    );
+    expect(widgetTypeHasProperties(WidgetType.INITIATIVE)).toBe(true);
+    expect(widgetTypeHasProperties(WidgetType.INITIATIVES_IN_PROGRESS)).toBe(
+      false,
     );
     expect(widgetTypeHasProperties(WidgetType.MOTD)).toBe(false);
     expect(widgetTypeHasProperties(WidgetType.COLLABORATION)).toBe(false);
@@ -103,7 +110,36 @@ describe("buildKeyBigPlansProgressProperties", () => {
   });
 });
 
+describe("initiativeWidgetInitiativeRefId", () => {
+  it("is the initiative picked, if one was", () => {
+    expect(
+      initiativeWidgetInitiativeRefId(buildInitiativeWidgetProperties("3")),
+    ).toBe("3");
+    expect(
+      initiativeWidgetInitiativeRefId({
+        kind: InitiativeHomeWidgetProperties.kind.INITIATIVE,
+      }),
+    ).toBeNull();
+    expect(
+      initiativeWidgetInitiativeRefId(buildKeyHabitsStreaksProperties(["1"])),
+    ).toBeNull();
+  });
+});
+
 describe("widgetPropertiesFromForm", () => {
+  it.each([
+    ["3", "3"],
+    ["", null],
+    [undefined, null],
+  ])("builds the initiative from %o", (initiativeRefId, refId) => {
+    expect(
+      widgetPropertiesFromForm({
+        propertiesKind: InitiativeHomeWidgetProperties.kind.INITIATIVE,
+        initiativeRefId,
+      }),
+    ).toEqual(buildInitiativeWidgetProperties(refId));
+  });
+
   it("builds habit properties from what the habits editor submitted", () => {
     expect(
       widgetPropertiesFromForm({

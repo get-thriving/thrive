@@ -63,6 +63,7 @@ describe("a widget of a home tab", () => {
       widgets: [],
       allHabits: [],
       allBigPlans: [],
+      allInitiatives: [],
       propertiesUnavailableMessage: null,
     });
     expect(apiClient.application.getSummaries).not.toHaveBeenCalled();
@@ -92,15 +93,29 @@ describe("a widget of a home tab", () => {
     });
   });
 
+  it("loads the initiatives an initiative widget may show", async () => {
+    withWidget(WidgetType.INITIATIVE);
+    apiClient.initiatives.initiativeFind.mockResolvedValue({
+      entries: [{ initiative: { ref_id: "i" } }],
+    } as never);
+
+    expect(await page.loader(loaderArgs(PATH, PARAMS))).toMatchObject({
+      allInitiatives: [{ ref_id: "i" }],
+      propertiesUnavailableMessage: null,
+    });
+  });
+
   it.each([
     [WidgetType.KEY_HABITS_STREAKS, /habits feature is not enabled/],
     [WidgetType.KEY_BIG_PLANS_PROGRESS, /big plans feature is not enabled/],
+    [WidgetType.INITIATIVE, /initiatives feature is not enabled/],
   ])(
     "says why a %s widget cannot be set with its feature off",
     async (theType, message) => {
       withWidget(theType, [
         WorkspaceFeature.HABITS,
         WorkspaceFeature.BIG_PLANS,
+        WorkspaceFeature.INITIATIVES,
       ]);
 
       const result = await page.loader(loaderArgs(PATH, PARAMS));
@@ -108,6 +123,7 @@ describe("a widget of a home tab", () => {
       expect(result?.propertiesUnavailableMessage).toMatch(message);
       expect(apiClient.habits.habitFind).not.toHaveBeenCalled();
       expect(apiClient.bigPlans.bigPlanFind).not.toHaveBeenCalled();
+      expect(apiClient.initiatives.initiativeFind).not.toHaveBeenCalled();
     },
   );
 
@@ -200,6 +216,25 @@ describe("a widget of a home tab", () => {
     });
   });
 
+  it("sets the initiative it shows", async () => {
+    await expectPost(page.action, {
+      path: PATH,
+      params: PARAMS,
+      form: {
+        intent: "row",
+        row: "properties",
+        propertiesKind: "initiative",
+        initiativeRefId: "i1",
+      },
+      calls: "home.homeWidgetUpdateProperties",
+      with: {
+        ref_id: "w",
+        properties: { kind: "initiative", initiative_ref_id: "i1" },
+      },
+      to: null,
+    });
+  });
+
   it.each([
     ["archive", "home.homeWidgetArchive"],
     ["remove", "home.homeWidgetRemove"],
@@ -254,6 +289,7 @@ describe("a widget of a home tab, shown", () => {
         widgets: [widget],
         allHabits: [aHabit("5", "Run")],
         allBigPlans: [],
+        allInitiatives: [],
         propertiesUnavailableMessage: null,
         ...data,
       },

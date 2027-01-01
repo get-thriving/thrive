@@ -15,6 +15,12 @@ from jupiter_webapi_client.api.application.get_summaries import (
 from jupiter_webapi_client.api.habits.habit_create import (
     sync_detailed as habit_create_sync,
 )
+from jupiter_webapi_client.api.home.home_tab_create import (
+    sync_detailed as home_tab_create_sync,
+)
+from jupiter_webapi_client.api.home.home_widget_create import (
+    sync_detailed as home_widget_create_sync,
+)
 from jupiter_webapi_client.api.initiatives.initiative_create import (
     sync_detailed as initiative_create_sync,
 )
@@ -44,6 +50,14 @@ from jupiter_webapi_client.models.goal_create_result import GoalCreateResult
 from jupiter_webapi_client.models.habit import Habit
 from jupiter_webapi_client.models.habit_create_args import HabitCreateArgs
 from jupiter_webapi_client.models.habit_create_result import HabitCreateResult
+from jupiter_webapi_client.models.home_tab_create_args import HomeTabCreateArgs
+from jupiter_webapi_client.models.home_tab_create_result import HomeTabCreateResult
+from jupiter_webapi_client.models.home_tab_target import HomeTabTarget
+from jupiter_webapi_client.models.home_widget import HomeWidget
+from jupiter_webapi_client.models.home_widget_create_args import HomeWidgetCreateArgs
+from jupiter_webapi_client.models.home_widget_create_result import (
+    HomeWidgetCreateResult,
+)
 from jupiter_webapi_client.models.initiative import Initiative
 from jupiter_webapi_client.models.initiative_create_args import InitiativeCreateArgs
 from jupiter_webapi_client.models.initiative_create_result import (
@@ -59,11 +73,13 @@ from jupiter_webapi_client.models.metric_entry_create_args import (
 from jupiter_webapi_client.models.recurring_task_period import RecurringTaskPeriod
 from jupiter_webapi_client.models.time_plan_create_args import TimePlanCreateArgs
 from jupiter_webapi_client.models.time_plan_create_result import TimePlanCreateResult
+from jupiter_webapi_client.models.widget_dimension import WidgetDimension
+from jupiter_webapi_client.models.widget_type import WidgetType
 from jupiter_webapi_client.models.workspace_feature import WorkspaceFeature
 from jupiter_webapi_client.models.workspace_set_feature_args import (
     WorkspaceSetFeatureArgs,
 )
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 from itests.helpers import (
     click_entity_archive,
@@ -442,6 +458,75 @@ def test_webui_initiative_to_a_time_plan(
     expect(page.get_by_role("region", name="Health as a focus")).to_contain_text(
         "In this plan already: Go to the gym."
     )
+
+
+def test_webui_initiative_on_the_home_page(
+    page: Page,
+    create_initiative,
+    gym: Habit,
+    logged_in_client: AuthenticatedClient,
+) -> None:
+    initiative = create_initiative("Health as a focus")
+    tab = get_parsed_from_response(
+        HomeTabCreateResult,
+        home_tab_create_sync(
+            client=logged_in_client,
+            body=HomeTabCreateArgs(
+                target=HomeTabTarget.BIG_SCREEN, name="Initiatives Tab"
+            ),
+        ),
+    ).new_home_tab
+
+    def create_widget(the_type: WidgetType, col: int) -> HomeWidget:
+        result = home_widget_create_sync(
+            client=logged_in_client,
+            body=HomeWidgetCreateArgs(
+                home_tab_ref_id=tab.ref_id,
+                the_type=the_type,
+                row=0,
+                col=col,
+                dimension=WidgetDimension.DIM_3X1,
+                properties=None,
+            ),
+        )
+        return get_parsed_from_response(HomeWidgetCreateResult, result).new_widget
+
+    create_widget(WidgetType.INITIATIVES_IN_PROGRESS, 0)
+    one = create_widget(WidgetType.INITIATIVE, 1)
+
+    # It is not started yet, and no initiative was picked.
+    page.goto(f"/app/workspace?tabRefId={tab.ref_id}")
+    expect(page.get_by_text("No Initiatives In Progress", exact=True)).to_be_visible()
+    expect(page.get_by_text("No Initiative To Show", exact=True)).to_be_visible()
+
+    # Start it, with an effort.
+    page.goto(f"{_INITIATIVES}/{initiative.ref_id}")
+    wait_for_hydration(page)
+    page.get_by_role("button", name="Start it").click()
+    expect(page.get_by_role("button", name="Start it")).to_have_count(0)
+    page.get_by_role("link", name="Add effort").click()
+    page.get_by_role("link", name="Go to the gym").click()
+    page.get_by_role("button", name="Number of times").click()
+    page.get_by_label("Value 1").fill("20")
+    page.get_by_role("button", name="Add effort").click()
+    page.wait_for_url(f"**{_INITIATIVES}/{initiative.ref_id}")
+
+    # Picking it in the widget's settings saves it at once.
+    page.goto(f"/app/workspace/home/settings/tabs/{tab.ref_id}/widgets/{one.ref_id}")
+
+    def pick(_row: Locator) -> None:
+        page.get_by_label("Initiative to show").click()
+        page.get_by_role("option", name=initiative.name).click()
+
+    edit_inline_row_and_wait_for_save(page, "properties", pick)
+
+    page.goto(f"/app/workspace?tabRefId={tab.ref_id}")
+    expect(page.get_by_role("link", name="Health as a focus")).to_have_count(2)
+    expect(page.get_by_role("img", name=re.compile("^Efforts: "))).to_be_visible()
+    page.get_by_role("region", name="Efforts").get_by_role(
+        "link", name="Go to the gym"
+    ).click()
+    page.wait_for_url(f"**{_INITIATIVES}/{initiative.ref_id}/measures/*")
 
 
 def test_webui_initiative_archive(page: Page, create_initiative) -> None:

@@ -22,6 +22,12 @@ import {
   aRequest,
 } from "@jupiter/core/common/sub/access/testing/collaboration";
 import {
+  aGymEntry,
+  anInitiative,
+  anInitiativeFound,
+} from "@jupiter/core/apps/initiatives/testing/initiative";
+import { buildInitiativeWidgetProperties } from "@jupiter/core/home/sub/widget/root";
+import {
   aBigScreenTab,
   aSmallScreenTab,
   aWidget,
@@ -246,6 +252,34 @@ describe("the home page", () => {
     });
   });
 
+  it("loads the initiatives in progress, and each chosen one once", async () => {
+    const chosen = (refId: string | null) =>
+      widget(WidgetType.INITIATIVE, {
+        kind: "initiative",
+        initiative_ref_id: refId,
+      });
+    withWidgets([
+      widget(WidgetType.INITIATIVES_IN_PROGRESS),
+      chosen("i1"),
+      chosen("i1"),
+      chosen(null),
+    ]);
+    apiClient.initiatives.initiativeFind.mockResolvedValue({
+      entries: [{ initiative: { ref_id: "i1" } }],
+    } as never);
+
+    expect(await page.loader(loaderArgs(PATH))).toMatchObject({
+      initiatives: {
+        inProgress: [{ initiative: { ref_id: "i1" } }],
+        chosen: [{ initiative: { ref_id: "i1" } }],
+      },
+    });
+    expect(apiClient.initiatives.initiativeFind).toHaveBeenCalledTimes(2);
+    expect(apiClient.initiatives.initiativeFind).toHaveBeenCalledWith(
+      expect.objectContaining({ filter_ref_ids: ["i1"] }),
+    );
+  });
+
   it("loads today's and this week's time plans, where there are ones", async () => {
     withWidgets([widget(WidgetType.TIME_PLAN_VIEW)]);
     apiClient.timePlans.timePlanLoadForTimeDateAndPeriod.mockImplementation(
@@ -327,6 +361,8 @@ describe("the home page, shown", () => {
       [WidgetType.MOTD]: SIZES,
       [WidgetType.HABIT_INBOX_TASKS]: SIZES,
       [WidgetType.COLLABORATION]: SIZES,
+      [WidgetType.INITIATIVES_IN_PROGRESS]: SIZES,
+      [WidgetType.INITIATIVE]: SIZES,
     }),
     [WidgetType.RANDOM_CHORE]: {
       allowed_dimensions: {
@@ -509,6 +545,33 @@ describe("the home page, shown", () => {
     expect(await screen.findByText("No Collaboration Activity")).toBeTruthy();
   });
 
+  it("shows the initiatives in progress, and the chosen one", async () => {
+    const health = anInitiativeFound(anInitiative("4", "Health"), {
+      measures: [aGymEntry()],
+    });
+    show(
+      [aBigScreenTab("t1", [["list", "one"]])],
+      [
+        aWidget(
+          "list",
+          WidgetType.INITIATIVES_IN_PROGRESS,
+          WidgetDimension.DIM_1X1,
+        ),
+        {
+          ...aWidget("one", WidgetType.INITIATIVE, WidgetDimension.DIM_1X1, 1),
+          properties: buildInitiativeWidgetProperties("4"),
+        },
+      ],
+      { data: { initiatives: { inProgress: [health], chosen: [health] } } },
+    );
+
+    expect(
+      await screen.findAllByRole("link", { name: /Health/u }),
+    ).toHaveLength(2);
+    expect(screen.getByRole("img", { name: "Efforts: on track" })).toBeTruthy();
+    expect(screen.getByText("Go to the gym")).toBeTruthy();
+  });
+
   it("lays a phone tab out a widget a row", async () => {
     show(
       [
@@ -671,6 +734,7 @@ describe("the home page, shown", () => {
         allMilestones: [],
         keyHabitResults: [],
         keyBigPlansResults: [],
+        initiatives: { inProgress: [], chosen: [] },
         habitInboxTasks: [],
         choreInboxTasks: [],
         todoInboxTasks: [],

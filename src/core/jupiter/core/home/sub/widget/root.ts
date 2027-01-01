@@ -1,6 +1,7 @@
 import {
   EntityId,
   HomeWidget,
+  InitiativeHomeWidgetProperties,
   KeyBigPlansProgressHomeWidgetProperties,
   KeyHabitsStreaksHomeWidgetProperties,
   User,
@@ -50,6 +51,10 @@ export function widgetTypeName(type: WidgetType): string {
       return "Life Vision";
     case WidgetType.LIFE_CHAPTERS:
       return "Life Chapters";
+    case WidgetType.INITIATIVES_IN_PROGRESS:
+      return "Initiatives In Progress";
+    case WidgetType.INITIATIVE:
+      return "One Initiative";
     case WidgetType.COLLABORATION:
       return "Collaboration";
   }
@@ -164,7 +169,8 @@ export type HomeWidgetProperties = HomeWidget["properties"];
 export function widgetTypeHasProperties(type: WidgetType): boolean {
   return (
     type === WidgetType.KEY_HABITS_STREAKS ||
-    type === WidgetType.KEY_BIG_PLANS_PROGRESS
+    type === WidgetType.KEY_BIG_PLANS_PROGRESS ||
+    type === WidgetType.INITIATIVE
   );
 }
 
@@ -218,11 +224,34 @@ export function buildKeyBigPlansProgressProperties(
   };
 }
 
+/**
+ * The initiative an initiative widget is set up to show, if one was picked. Any
+ * other kind of properties has none.
+ */
+export function initiativeWidgetInitiativeRefId(
+  properties: HomeWidgetProperties,
+): EntityId | null {
+  if (properties.kind === InitiativeHomeWidgetProperties.kind.INITIATIVE) {
+    return properties.initiative_ref_id ?? null;
+  }
+  return null;
+}
+
+export function buildInitiativeWidgetProperties(
+  initiativeRefId: EntityId | null,
+): InitiativeHomeWidgetProperties {
+  return {
+    kind: InitiativeHomeWidgetProperties.kind.INITIATIVE,
+    initiative_ref_id: initiativeRefId,
+  };
+}
+
 /** What the properties editors submit, whichever widget they are editing. */
 export interface WidgetPropertiesForm {
   propertiesKind: HomeWidgetProperties["kind"];
   habitRefIds?: string;
   bigPlanRefIds?: string;
+  initiativeRefId?: string;
 }
 
 /** Turns what the properties editors submitted into properties to save. */
@@ -236,6 +265,8 @@ export function widgetPropertiesFromForm(
       return buildKeyBigPlansProgressProperties(
         parseRefIdList(form.bigPlanRefIds),
       );
+    case InitiativeHomeWidgetProperties.kind.INITIATIVE:
+      return buildInitiativeWidgetProperties(form.initiativeRefId || null);
     default:
       throw new Error(
         `Widgets with ${form.propertiesKind} properties cannot be edited`,

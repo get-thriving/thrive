@@ -1,5 +1,11 @@
-import type { BigPlan, EntityId, Habit } from "@jupiter/webapi-client";
+import type {
+  BigPlan,
+  EntityId,
+  Habit,
+  Initiative,
+} from "@jupiter/webapi-client";
 import {
+  InitiativeHomeWidgetProperties,
   KeyBigPlansProgressHomeWidgetProperties,
   KeyHabitsStreaksHomeWidgetProperties,
   NamedEntityTag,
@@ -80,10 +86,12 @@ const RowFormSchema = z.discriminatedUnion("row", [
       z.literal(
         KeyBigPlansProgressHomeWidgetProperties.kind.KEY_BIG_PLANS_PROGRESS,
       ),
+      z.literal(InitiativeHomeWidgetProperties.kind.INITIATIVE),
     ]),
     // Each kind sends its own field, so only one of these is ever there.
     habitRefIds: z.string().optional(),
     bigPlanRefIds: z.string().optional(),
+    initiativeRefId: z.string().optional(),
   }),
 ]);
 
@@ -124,11 +132,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       }),
     ]);
 
-    // Only the widgets that have properties to configure need the habits or big
-    // plans to pick from, and those can only be listed when the workspace has
+    // Only the widgets that have properties to configure need the habits, big
+    // plans or initiatives to pick from, and those can only be listed when the workspace has
     // the feature turned on.
     let allHabits: Habit[] = [];
     let allBigPlans: BigPlan[] = [];
+    let allInitiatives: Initiative[] = [];
     let propertiesUnavailableMessage: string | null = null;
     if (widgetTypeHasProperties(widget.widget.the_type)) {
       const summaries = await apiClient.application.getSummaries({
@@ -172,6 +181,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           ) as BigPlan[];
           break;
         }
+        case WidgetType.INITIATIVE: {
+          if (
+            !isWorkspaceFeatureAvailable(
+              workspace,
+              WorkspaceFeature.INITIATIVES,
+            )
+          ) {
+            propertiesUnavailableMessage =
+              "The initiatives feature is not enabled in this workspace, so the initiative this widget shows cannot be changed.";
+            break;
+          }
+          const initiativesResponse =
+            await apiClient.initiatives.initiativeFind({
+              allow_archived: false,
+            });
+          allInitiatives = initiativesResponse.entries.map(
+            (entry) => entry.initiative,
+          );
+          break;
+        }
       }
     }
 
@@ -182,6 +211,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       widgets: tab.widgets,
       allHabits,
       allBigPlans,
+      allInitiatives,
       propertiesUnavailableMessage,
     };
   } catch (error) {
@@ -369,6 +399,7 @@ export default function Widget() {
                 properties={loaderData.widget.properties}
                 allHabits={loaderData.allHabits}
                 allBigPlans={loaderData.allBigPlans}
+                allInitiatives={loaderData.allInitiatives}
                 inputsEnabled={inputsEnabled}
                 onChange={(refIds) => properties.commit(refIds)}
               />
