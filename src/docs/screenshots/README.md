@@ -158,9 +158,9 @@ they do not leak into the others.
 
 ## The stores
 
-[store.toml](store.toml) has the pictures of the mobile apps for the App Store and
-Google Play: the same demo workspace, as the apps show it, in the sizes the stores
-take.
+[store.toml](store.toml) has the pictures of the mobile and Mac apps for the App Store
+and Google Play: the same demo workspace, as the apps show it, in the sizes the
+stores take.
 
 ```bash
 mise run build:store-screenshots
@@ -171,14 +171,17 @@ file:
 
 | Pictures | Where |
 | -------- | ----- |
-| `showcase-iphone-*.png` | App Store Connect, iPhone 6.9" |
+| `showcase-iphone-<screen>.png` | App Store Connect, iPhone 6.9" |
+| `showcase-iphone-6-3-*.png` | App Store Connect, iPhone 6.1" or 6.3" |
 | `showcase-ipad-*.png` | App Store Connect, iPad 13" |
-| `showcase-android-*.png` | Play Console, phone |
+| `showcase-desktop-*.png` | App Store Connect, Mac (and the README of the repository) |
+| `showcase-android-<screen>.png` | Play Console, phone |
 | `showcase-android-7-inch-*.png` | Play Console, 7-inch tablet |
 | `showcase-android-10-inch-*.png` | Play Console, 10-inch tablet |
 | `showcase-android-feature.png` | Play Console, feature graphic |
 
-Take the ones of one screen with its name, as in `--only iphone-`, and one picture
+App Store Connect refuses a picture in the place for another size. Take the ones of one
+screen with its name, as in `--only iphone-6-3`, and one picture
 with `--only iphone-home`. The flags are those above, but for `--instance`, `--config` and
 `--seed-only`. Its instance is called `store-screenshots`.
 

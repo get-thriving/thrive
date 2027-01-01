@@ -15,10 +15,19 @@ assets_root = "assets"
 # browser of that size.
 # ---------------------------------------------------------------------------
 
-# The App Store takes 1320 x 2868 for an iPhone and 2064 x 2752 for an iPad.
+# The App Store takes 1320 x 2868 for an iPhone of 6.9 inches, 1206 x 2622 for one of
+# 6.3 and 2064 x 2752 for an iPad, each only in the place for its size.
 [profile.iphone]
 width = 440
 height = 984
+scale = 3
+mobile = true
+trim_bottom = 28
+front_door = { appShell = "mobile-capacitor", appPlatform = "mobile-ios", appDistribution = "app-store" }
+
+[profile.iphone-6-3]
+width = 402
+height = 902
 scale = 3
 mobile = true
 trim_bottom = 28
@@ -31,6 +40,14 @@ scale = 2
 mobile = true
 trim_bottom = 28
 front_door = { appShell = "mobile-capacitor", appPlatform = "tablet-ios", appDistribution = "app-store" }
+
+# The Mac App Store takes 2880 x 1800. This is in place of the docs' own desktop.
+[profile.desktop]
+width = 1440
+height = 928
+scale = 2
+trim_bottom = 28
+front_door = { appShell = "desktop-electron", appPlatform = "desktop-macos", appDistribution = "mac-store", initialWindowWidth = "1440" }
 
 # Google Play takes 9:16, with sides of at least 1080: these are 1080 x 1920 for a
 # phone, 1224 x 2176 for a 7 inch tablet and 1620 x 2880 for a 10 inch one.
@@ -128,37 +145,45 @@ args = {}
 [[shot]]
 name = "{profile}-home"
 assets = ["showcase-{profile}-home.png"]
-profiles = ["iphone", "ipad", "android", "android-7-inch", "android-10-inch"]
+profiles = ["iphone", "iphone-6-3", "ipad", "android", "android-7-inch", "android-10-inch", "desktop"]
 path = "/app/workspace"
 settle_ms = 2500
 
 [[shot]]
 name = "{profile}-habits"
 assets = ["showcase-{profile}-habits.png"]
-profiles = ["iphone", "ipad", "android", "android-7-inch", "android-10-inch"]
+profiles = ["iphone", "iphone-6-3", "ipad", "android", "android-7-inch", "android-10-inch", "desktop"]
 path = "/app/workspace/apps/habits/habits"
 settle_ms = 2500
 
 [[shot]]
 name = "{profile}-calendar"
 assets = ["showcase-{profile}-calendar.png"]
-profiles = ["iphone", "ipad", "android", "android-7-inch", "android-10-inch"]
+profiles = ["iphone", "iphone-6-3", "ipad", "android", "android-7-inch", "android-10-inch"]
 path = "/app/workspace/calendar?period=daily&view=calendar&date={{ day((2 - weekday(0)) % 7) }}"
 settle_ms = 2500
 # The hour itself goes under the header of the day, out of sight.
 steps = [{ scroll_to_top = "text=07:00" }, { wheel = 30, at = [220, 500], wait = 800 }]
 
 [[shot]]
+name = "desktop-calendar"
+assets = ["showcase-desktop-calendar.png"]
+profile = "desktop"
+path = "/app/workspace/calendar?period=weekly&view=calendar"
+settle_ms = 2500
+steps = [{ wheel = 420, at = [700, 500], wait = 800 }]
+
+[[shot]]
 name = "{profile}-inbox-tasks"
 assets = ["showcase-{profile}-inbox-tasks.png"]
-profiles = ["iphone", "ipad", "android", "android-7-inch", "android-10-inch"]
+profiles = ["iphone", "iphone-6-3", "ipad", "android", "android-7-inch", "android-10-inch", "desktop"]
 path = "/app/workspace/core/inbox-tasks"
 settle_ms = 2500
 
 [[shot]]
 name = "{profile}-timeplan"
 assets = ["showcase-{profile}-timeplan.png"]
-profiles = ["iphone", "ipad", "android", "android-7-inch", "android-10-inch"]
+profiles = ["iphone", "iphone-6-3", "ipad", "android", "android-7-inch", "android-10-inch", "desktop"]
 path = "/app/workspace/apps/time-plans/{{ ref('time_plan') }}"
 settle_ms = 2500
 steps = [{ scroll_to_top = "#activities", wait = 800 }]
@@ -166,14 +191,14 @@ steps = [{ scroll_to_top = "#activities", wait = 800 }]
 [[shot]]
 name = "{profile}-life-plan"
 assets = ["showcase-{profile}-life-plan.png"]
-profiles = ["iphone", "ipad", "android", "android-7-inch", "android-10-inch"]
+profiles = ["iphone", "iphone-6-3", "ipad", "android", "android-7-inch", "android-10-inch", "desktop"]
 path = "/app/workspace/apps/life-plan"
 settle_ms = 2500
 
 [[shot]]
 name = "{profile}-metrics"
 assets = ["showcase-{profile}-metrics.png"]
-profiles = ["iphone", "ipad", "android", "android-7-inch", "android-10-inch"]
+profiles = ["iphone", "iphone-6-3", "ipad", "android", "android-7-inch", "android-10-inch", "desktop"]
 path = "/app/workspace/apps/metrics/{{ ref('heart_rate') }}"
 settle_ms = 2500
 

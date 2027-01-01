@@ -160,6 +160,10 @@ class Capturer:
         for step in shot.get("steps", []):
             self._run_step(page, self._context.render(step))
 
+        # The app shows its own errors on a page that looks loaded.
+        if page.get_by_text("There was an error").count() > 0:
+            raise CaptureError("the page shows an error")
+
         clip = shot.get("clip") or {
             "x": 0,
             "y": 0,

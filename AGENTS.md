@@ -179,9 +179,9 @@ installs them under `src/docs/material/assets`. The demo data and the list of
 screens (desktop, mobile) live in `src/docs/screenshots/screenshots.toml`; see
 `src/docs/screenshots/README.md` before adding a picture to the docs.
 
-The pictures of the mobile apps for the App Store and Google Play come from the same
+The pictures of the mobile and Mac apps for the App Store and Google Play come from the same
 demo workspace, with `mise run build:store-screenshots`. They go to
-`assets/showcase-{iphone,ipad,android}-*.png`, and their screens are in
+`assets/showcase-{iphone,ipad,android,desktop}-*.png`, and their screens are in
 `src/docs/screenshots/store.toml`.
 
 ### Lint, fix & check commands
