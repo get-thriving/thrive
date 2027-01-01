@@ -5,6 +5,7 @@ const {
   rebuildConfig,
   plugins,
 } = require("./forge.config.common.cjs");
+const { APPLE_TEAM_ID, siteAppIdentity } = require("./forge/signing.js");
 
 module.exports = {
   outDir: outDir,
@@ -16,7 +17,7 @@ module.exports = {
           // No provisioning profile: ours is for the Mac App Store. With one, the app
           // is signed as asking for what the profile grants, and macOS does not
           // open an app from outside the store that asks with a store's profile.
-          identity: "Developer ID Application: Mike Bestcat",
+          identity: siteAppIdentity(),
           type: "distribution",
           verbose: true,
           hardenedRuntime: true,
@@ -26,7 +27,7 @@ module.exports = {
       ? undefined
       : {
           appleId: process.env.APPLE_ID,
-          teamId: process.env.APPLE_TEAM_ID,
+          teamId: APPLE_TEAM_ID,
           appleIdPassword: process.env.APPLE_NOTARIZATION_PASSWORD,
           verbose: true,
           wait: false,

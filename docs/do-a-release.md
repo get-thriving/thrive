@@ -32,7 +32,8 @@ install`, `mise run prepare`). The release tasks read credentials from
 | Docker Hub login, `DOCKER_REGISTRY_NAME` | `release:versioned:upload-docker` |
 | `SENTRY_AUTH_TOKEN` | `infra:check-sentry`, and source maps in the app builds |
 | `SENTRY_DSN_DESKTOP`, `SENTRY_DSN_MOBILE` | Production desktop and mobile builds, which fail without them |
-| `APPLE_ID`, `APPLE_NOTARIZATION_PASSWORD` | `release:versioned:upload-appstore-*` |
+| `APPLE_ID`, `APPLE_NOTARIZATION_PASSWORD` | `build:desktop`, `release:versioned:upload-appstore-*` |
+| `secrets/Thrive_MacOS.provisionprofile` and three certificates ([below](#signing-the-mac-apps)) | `build:desktop` |
 | `ANDROID_UPLOAD_KEYSTORE_*`, `secrets/play-store-bundle-uploader-key.json` | `build:mobile-android`, `release:versioned:upload-playstore` |
 
 The Sentry DSNs come from Terraform (ADR 0026), by Render service name or app
@@ -258,6 +259,24 @@ flowchart LR
 
    Each flag (`--mac-web`, `--mac-store`, `--app-store`,
    `--google-play-store`) takes `ready`, `in-review` or `not-available`.
+
+### Signing the Mac apps
+
+There are two: the one in the Mac App Store, and the one people download from our
+site. `mise run build:desktop` looks for what signs them before it builds, and lists
+all that is missing. Each is made once, for the team in `src/desktop/forge/signing.js`:
+
+- **Apple Distribution** (or Mac App Distribution), **Mac Installer Distribution** and
+  **Developer ID Application** certificates, in the keychain of the Mac that builds.
+  Xcode makes them: Settings, Accounts, the team, Manage Certificates. Only the
+  Account Holder of the team can make the last one.
+- **A Mac App Store profile** for the app's id, made at developer.apple.com (Profiles,
+  Mac App Store Connect) with the first of those certificates. It goes in
+  `secrets/Thrive_MacOS.provisionprofile`, and has to be made again when it or the
+  certificate expires, after a year.
+
+Open the built app before it is sent anywhere. The `.dmg` is the one that opens on any
+Mac; the one for the store only opens once the store has signed it.
 
 ## Checking a deploy
 

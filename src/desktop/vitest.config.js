@@ -5,7 +5,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["main.test.js", "src/**/*.test.js"],
+    include: ["main.test.js", "src/**/*.test.js", "forge/**/*.test.js"],
     restoreMocks: true,
   },
 });

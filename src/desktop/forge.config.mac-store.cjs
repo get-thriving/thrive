@@ -5,6 +5,11 @@ const {
   rebuildConfig,
   plugins,
 } = require("./forge.config.common.cjs");
+const {
+  STORE_PROFILE_PATH,
+  storeAppIdentity,
+  storeInstallerIdentity,
+} = require("./forge/signing.js");
 
 module.exports = {
   outDir: outDir,
@@ -13,9 +18,8 @@ module.exports = {
     osxSign: process.env.QUICK
       ? undefined
       : {
-          provisioningProfile: "../../secrets/Thrive_MacOS.provisionprofile",
-          identity:
-            "3rd Party Mac Developer Application: Mike Bestcat (BTZYJ9V34R)",
+          provisioningProfile: STORE_PROFILE_PATH,
+          identity: storeAppIdentity(process.env.BUNDLE_ID),
           type: "distribution",
           verbose: true,
           hardenedRuntime: false,
@@ -27,10 +31,7 @@ module.exports = {
   makers: [
     {
       name: "@electron-forge/maker-pkg",
-      config: {
-        identity:
-          "3rd Party Mac Developer Installer: Mike Bestcat (BTZYJ9V34R)",
-      },
+      config: process.env.QUICK ? {} : { identity: storeInstallerIdentity() },
     },
   ],
   plugins: plugins,
