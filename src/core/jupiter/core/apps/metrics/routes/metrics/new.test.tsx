@@ -82,6 +82,22 @@ describe("the new metric page", () => {
     });
   });
 
+  it("goes back to the initiative it was made for, to set its target", async () => {
+    await expectPost(page.action, {
+      path: `${PATH}?forInitiative=3&initiativeRole=outcome`,
+      form: {
+        name: "Weight",
+        metricDirection: MetricDirection.DOWN_IS_GOOD,
+        collectionPeriod: "none",
+        schedulability: Schedulability.NOT_SCHEDULABLE,
+      },
+      calls: "metrics.metricCreate",
+      with: expect.objectContaining({ name: "Weight" }),
+      returns: { new_metric: { ref_id: "7" } },
+      to: "/app/workspace/apps/initiatives/3/measures/new?role=outcome&subject=Metric%3Astd%3A7",
+    });
+  });
+
   it("comes back to make another", async () => {
     apiClient.metrics.metricCreate.mockResolvedValue({
       new_metric: { ref_id: "1" },

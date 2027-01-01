@@ -107,4 +107,28 @@ describe("EntityPanel", () => {
     await waitFor(() => expect(document.activeElement).toBe(name));
     expect(name.getAttribute("autocomplete")).toBe("off");
   });
+
+  it("leaves the keyboard to what is made inside of the entity it has", async () => {
+    renderWithProviders(
+      <EntityPanel
+        kind="leaf"
+        fakeKey="/app/workspace/habits/3"
+        inputsEnabled
+        entityType={NamedEntityTag.HABIT}
+        entityRefId={"3" as EntityId}
+        returnLocation="/app/workspace/habits"
+      >
+        <input name="name" aria-label="Name" />
+        <input aria-label="Of what is made" />
+      </EntityPanel>,
+      { path: "/app/workspace/habits/3/parts/new" },
+    );
+
+    const made = await screen.findByLabelText("Of what is made");
+    made.focus();
+    // The panel would take it within a frame or two.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(made).toHaveFocus();
+    expect(screen.getByLabelText("Name")).not.toHaveAttribute("autocomplete");
+  });
 });

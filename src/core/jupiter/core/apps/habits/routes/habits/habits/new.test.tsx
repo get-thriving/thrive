@@ -57,6 +57,17 @@ describe("the new habit page", () => {
     });
   });
 
+  it("goes back to the initiative it was made for, to set its target", async () => {
+    await expectPost(page.action, {
+      path: `${PATH}?forInitiative=3&initiativeRole=effort`,
+      form: FORM,
+      calls: "habits.habitCreate",
+      with: expect.objectContaining({ name: "Run" }),
+      returns: { new_habit: { ref_id: "7" } },
+      to: "/app/workspace/apps/initiatives/3/measures/new?role=effort&subject=Habit%3Astd%3A7",
+    });
+  });
+
   it("comes back to make another", async () => {
     apiClient.habits.habitCreate.mockResolvedValue({
       new_habit: { ref_id: "1" },

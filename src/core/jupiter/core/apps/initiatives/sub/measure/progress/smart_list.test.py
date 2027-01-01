@@ -101,3 +101,12 @@ def test_finishing_early_settles_it() -> None:
 
     assert progress.state.value == "missed"
     assert how_checkpoints_went(progress) == [("reached", 50), ("missed", 50)]
+
+
+def test_it_says_how_many_items_there_are() -> None:
+    """Unless there are none."""
+    some = _progress("2026-04-02", (_OLD, None), (_OLD, "2026-02-01"))
+    none = _progress("2026-04-02")
+
+    assert (some.done_cnt, some.total_cnt) == (1, 2)
+    assert (none.done_cnt, none.total_cnt) == (None, None)

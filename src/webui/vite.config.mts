@@ -91,6 +91,7 @@ export default defineConfig({
       "@mui/icons-material/DescriptionOutlined",
       "@mui/icons-material/EventAvailable",
       "@mui/icons-material/ExpandMore",
+      "@mui/icons-material/ExploreOutlined",
       "@mui/icons-material/Flag",
       "@mui/icons-material/FlagOutlined",
       "@mui/icons-material/Flare",

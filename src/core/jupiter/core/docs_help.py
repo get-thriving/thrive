@@ -17,6 +17,7 @@ class DocsHelpSubject(EnumValue):
     HABITS = "habits"
     CHORES = "chores"
     BIG_PLANS = "big-plans"
+    INITIATIVES = "initiatives"
     JOURNALS = "journals"
     DOCS = "docs"
     VACATIONS = "vacations"

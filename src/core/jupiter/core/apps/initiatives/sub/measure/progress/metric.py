@@ -6,6 +6,7 @@ from jupiter.core.apps.initiatives.sub.measure.progress.checkpoint_state import 
     InitiativeCheckpointState,
 )
 from jupiter.core.apps.initiatives.sub.measure.progress.judge import (
+    CheckpointResult,
     describe_checkpoints,
     nothing_yet,
     on_track_if,
@@ -84,6 +85,10 @@ def metric_progress(
             current=None,
             expected=None,
             checkpoints=described,
+            start_value=None,
+            since=None,
+            done_cnt=None,
+            total_cnt=None,
             holding_since=None,
             holding_until=None,
         )
@@ -104,8 +109,8 @@ def metric_progress(
     if state is None:
         following = next(
             c
-            for c, (result, _) in zip(checkpoints, results, strict=True)
-            if result is None
+            for c, result in zip(checkpoints, results, strict=True)
+            if result.state is None
         )
         state = on_track_if(
             side.is_met(latest.value, following.value)
@@ -133,6 +138,10 @@ def metric_progress(
         current=latest.value,
         expected=expected,
         checkpoints=described,
+        start_value=baseline.value,
+        since=None,
+        done_cnt=None,
+        total_cnt=None,
         holding_since=hold.since,
         holding_until=hold.until,
     )
@@ -144,26 +153,39 @@ def _checkpoint_result(
     walk: list[MetricReading],
     checkpoint: DatedCheckpoint,
     holds: bool,
-) -> tuple[InitiativeCheckpointState | None, float | None]:
+) -> CheckpointResult:
     in_time = [r for r in walk if r.date <= checkpoint.date]
     is_over = moment.is_settled or moment.has_passed(checkpoint.date)
-    actual = in_time[-1].value if is_over and in_time else None
+    last = in_time[-1] if is_over and in_time else None
 
     # One that was met from the start only asks to stay there. When the value is to
     # be held, staying there is what the hold asks for.
     if in_time and not holds and side.is_met(walk[0].value, checkpoint.value):
         if not is_over:
-            return None, None
-        return (
-            InitiativeCheckpointState.REACHED
-            if side.is_met(in_time[-1].value, checkpoint.value)
-            else InitiativeCheckpointState.MISSED
-        ), actual
+            return CheckpointResult()
+        return _what_there_was(
+            (
+                InitiativeCheckpointState.REACHED
+                if side.is_met(in_time[-1].value, checkpoint.value)
+                else InitiativeCheckpointState.MISSED
+            ),
+            last,
+        )
 
     for reading in in_time:
         if side.is_met(reading.value, checkpoint.value):
-            return InitiativeCheckpointState.REACHED, reading.value
-    return (InitiativeCheckpointState.MISSED if is_over else None), actual
+            return _what_there_was(InitiativeCheckpointState.REACHED, reading)
+    return _what_there_was(InitiativeCheckpointState.MISSED if is_over else None, last)
+
+
+def _what_there_was(
+    state: InitiativeCheckpointState | None, reading: MetricReading | None
+) -> CheckpointResult:
+    return CheckpointResult(
+        state,
+        reading.value if reading is not None else None,
+        reading.date if reading is not None else None,
+    )
 
 
 def _hold(

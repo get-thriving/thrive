@@ -1,5 +1,7 @@
 """Turning how each checkpoint went into progress."""
 
+from dataclasses import dataclass
+
 from jupiter.core.apps.initiatives.sub.measure.progress.checkpoint_progress import (
     InitiativeCheckpointProgress,
 )
@@ -15,11 +17,23 @@ from jupiter.core.apps.initiatives.sub.measure.progress.resolve_checkpoints impo
 from jupiter.core.apps.initiatives.sub.measure.progress.state import (
     InitiativeProgressState,
 )
+from jupiter.framework.base.adate import ADate
+
+
+@dataclass(frozen=True)
+class CheckpointResult:
+    """How a checkpoint went, without a state while there is time left for it."""
+
+    state: InitiativeCheckpointState | None = None
+    actual: float | None = None
+    actual_on: ADate | None = None
+    done_cnt: int | None = None
+    total_cnt: int | None = None
 
 
 def describe_checkpoints(
     checkpoints: list[DatedCheckpoint],
-    results: list[tuple[InitiativeCheckpointState | None, float | None]],
+    results: list[CheckpointResult],
 ) -> list[InitiativeCheckpointProgress]:
     """Say how each checkpoint went.
 
@@ -28,16 +42,19 @@ def describe_checkpoints(
     """
     described = []
     open_state = InitiativeCheckpointState.NEXT
-    for checkpoint, (state, actual) in zip(checkpoints, results, strict=True):
+    for checkpoint, result in zip(checkpoints, results, strict=True):
         described.append(
             InitiativeCheckpointProgress(
                 value=checkpoint.value,
                 date=checkpoint.date,
-                state=state or open_state,
-                actual=actual,
+                state=result.state or open_state,
+                actual=result.actual,
+                actual_on=result.actual_on,
+                done_cnt=result.done_cnt,
+                total_cnt=result.total_cnt,
             )
         )
-        if state is None:
+        if result.state is None:
             open_state = InitiativeCheckpointState.LATER
     return described
 
@@ -53,8 +70,12 @@ def nothing_yet(
         current=current,
         expected=None,
         checkpoints=describe_checkpoints(
-            checkpoints, [(None, None)] * len(checkpoints)
+            checkpoints, [CheckpointResult()] * len(checkpoints)
         ),
+        start_value=None,
+        since=None,
+        done_cnt=None,
+        total_cnt=None,
         holding_since=None,
         holding_until=None,
     )

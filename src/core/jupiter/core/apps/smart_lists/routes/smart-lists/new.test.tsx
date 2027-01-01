@@ -29,6 +29,17 @@ describe("the new smart list page", () => {
     });
   });
 
+  it("goes back to the initiative it was made for, to set its target", async () => {
+    await expectPost(page.action, {
+      path: `${PATH}?forInitiative=3&initiativeRole=outcome`,
+      form: { name: "Books", icon: "📚" },
+      calls: "smartLists.smartListCreate",
+      with: expect.objectContaining({ name: "Books" }),
+      returns: { new_smart_list: { ref_id: "7" } },
+      to: "/app/workspace/apps/initiatives/3/measures/new?role=outcome&subject=SmartList%3Astd%3A7",
+    });
+  });
+
   it("comes back to make another", async () => {
     apiClient.smartLists.smartListCreate.mockResolvedValue({
       new_smart_list: { ref_id: "1" },

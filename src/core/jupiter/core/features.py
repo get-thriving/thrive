@@ -197,8 +197,7 @@ HOSTED_GLOBAL_WORKSPACE_FEATURE_FLAGS_CONTROLS = WorkspaceFeatureFlagsControls(
         WorkspaceFeature.HABITS: FeatureControl.USER,
         WorkspaceFeature.CHORES: FeatureControl.USER,
         WorkspaceFeature.BIG_PLANS: FeatureControl.USER,
-        # Until the app has pages (RFC 0002), only local instances can turn it on.
-        WorkspaceFeature.INITIATIVES: FeatureControl.ALWAYS_OFF_TECH,
+        WorkspaceFeature.INITIATIVES: FeatureControl.USER,
         WorkspaceFeature.JOURNALS: FeatureControl.USER,
         WorkspaceFeature.DOCS: FeatureControl.USER,
         WorkspaceFeature.VACATIONS: FeatureControl.USER,

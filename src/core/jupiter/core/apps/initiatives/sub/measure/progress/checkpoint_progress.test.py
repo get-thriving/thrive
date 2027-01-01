@@ -20,6 +20,9 @@ def test_it_goes_to_the_apps() -> None:
         date=ADate.from_str("2026-03-01"),
         state=InitiativeCheckpointState.REACHED,
         actual=89.5,
+        actual_on=ADate.from_str("2026-02-22"),
+        done_cnt=None,
+        total_cnt=None,
     )
 
     assert encoded_in(progress, WebRealm) == {
@@ -27,4 +30,7 @@ def test_it_goes_to_the_apps() -> None:
         "date": datetime.date(2026, 3, 1),
         "state": "reached",
         "actual": 89.5,
+        "actual_on": datetime.date(2026, 2, 22),
+        "done_cnt": None,
+        "total_cnt": None,
     }

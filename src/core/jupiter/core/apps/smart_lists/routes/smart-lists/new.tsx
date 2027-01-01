@@ -1,3 +1,4 @@
+import { NamedEntityTag } from "@jupiter/webapi-client";
 import {
   FormControl,
   InputLabel,
@@ -16,6 +17,7 @@ import { z } from "zod";
 import { parseForm } from "zodix";
 import { useContext, useEffect, useRef, useState } from "react";
 
+import { madeForInitiativeLocation } from "#/core/apps/initiatives/sub/measure/for-initiative";
 import { IconSelector } from "#/core/infra/component/icon-selector";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
 import { FieldError, GlobalError } from "#/core/infra/component/errors";
@@ -62,6 +64,15 @@ export async function action({ request, url }: ActionFunctionArgs) {
       name: form.name,
       icon: form.icon,
     });
+
+    const forInitiative = madeForInitiativeLocation(
+      url,
+      NamedEntityTag.SMART_LIST,
+      result.new_smart_list.ref_id,
+    );
+    if (forInitiative !== null) {
+      return redirect(forInitiative);
+    }
 
     if (isCreateAndAnother(form.intent)) {
       return redirect(createAnotherLocation(url));

@@ -10,6 +10,7 @@ class DocsHelpSubject(StrEnum):
     GAMIFICATION = "gamification"
     HABITS = "habits"
     HOME = "home"
+    INITIATIVES = "initiatives"
     JOURNALS = "journals"
     LIFE_PLAN = "life-plan"
     LIFE_PLANASPECTS = "life-plan/aspects"

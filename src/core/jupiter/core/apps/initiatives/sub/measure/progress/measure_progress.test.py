@@ -22,6 +22,10 @@ def test_it_goes_to_the_apps() -> None:
         current=85,
         expected=None,
         checkpoints=[],
+        start_value=93,
+        since=None,
+        done_cnt=None,
+        total_cnt=None,
         holding_since=ADate.from_str("2026-03-01"),
         holding_until=ADate.from_str("2026-09-01"),
     )
@@ -33,6 +37,10 @@ def test_it_goes_to_the_apps() -> None:
         "current": 85,
         "expected": None,
         "checkpoints": [],
+        "start_value": 93,
+        "since": None,
+        "done_cnt": None,
+        "total_cnt": None,
         "holding_since": datetime.date(2026, 3, 1),
         "holding_until": datetime.date(2026, 9, 1),
     }

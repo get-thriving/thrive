@@ -59,6 +59,11 @@ export const NEW_ENTITY_CATALOG: NewEntityGroup[] = [
     ],
   },
   {
+    title: "Initiatives",
+    features: [WorkspaceFeature.INITIATIVES],
+    entries: [{ label: "Initiative", to: `${A}/initiatives/new` }],
+  },
+  {
     title: "Big plans",
     features: [WorkspaceFeature.BIG_PLANS],
     entries: [{ label: "Big plan", to: `${A}/big-plans/new` }],

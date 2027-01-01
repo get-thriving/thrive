@@ -130,3 +130,18 @@ def test_finishing_early_settles_it() -> None:
         ("missed", None),
     ]
     assert progress.current == 80
+
+
+def test_it_says_what_the_percents_are_of() -> None:
+    """The current one is of the stretch it is in."""
+    progress = _progress("2026-04-01", _FIRST, _due("2026-03-02", 8, 2))
+
+    assert str(progress.since) == "2026-03-02"
+    assert (progress.done_cnt, progress.total_cnt) == (8, 10)
+    assert [(c.done_cnt, c.total_cnt) for c in progress.checkpoints] == [
+        (5, 10),
+        (None, None),
+        (None, None),
+    ]
+    empty = _progress("2026-04-01")
+    assert (empty.since, empty.done_cnt, empty.total_cnt) == (None, None, None)

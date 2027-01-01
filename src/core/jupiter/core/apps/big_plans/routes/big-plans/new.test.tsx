@@ -49,6 +49,17 @@ describe("the new big plan page", () => {
     });
   });
 
+  it("goes back to the initiative it was made for, to set its target", async () => {
+    await expectPost(page.action, {
+      path: `${PATH}?forInitiative=3&initiativeRole=effort`,
+      form: FORM,
+      calls: "bigPlans.bigPlanCreate",
+      with: expect.objectContaining({ name: "Move house" }),
+      returns: { new_big_plan: { ref_id: "7" } },
+      to: "/app/workspace/apps/initiatives/3/measures/new?role=effort&subject=BigPlan%3Astd%3A7",
+    });
+  });
+
   it("comes back to make another", async () => {
     apiClient.bigPlans.bigPlanCreate.mockResolvedValue({
       new_big_plan: { ref_id: "3" },

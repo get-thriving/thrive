@@ -69,6 +69,8 @@ export function workspaceEntityPlace(
             "Big Plan Milestone",
           )
         : null;
+    case NamedEntityTag.INITIATIVE:
+      return at(`/app/workspace/apps/initiatives/${refId}`, "Initiative");
     case NamedEntityTag.JOURNAL:
       return at(`/app/workspace/apps/journals/${refId}`, "Journal");
     case NamedEntityTag.DIR:

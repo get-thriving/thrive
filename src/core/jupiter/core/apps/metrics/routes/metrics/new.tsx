@@ -3,6 +3,7 @@ import {
   Eisen,
   MetricDirection,
   RecurringTaskPeriod,
+  NamedEntityTag,
 } from "@jupiter/webapi-client";
 import type { SelectChangeEvent } from "@mui/material";
 import {
@@ -26,6 +27,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { CheckboxAsString, parseForm } from "zodix";
 
+import { madeForInitiativeLocation } from "#/core/apps/initiatives/sub/measure/for-initiative";
 import { periodName } from "#/core/common/recurring-task-period";
 import { DifficultySelect } from "#/core/common/component/difficulty-select";
 import { EisenhowerSelect } from "#/core/common/component/eisenhower-select";
@@ -139,6 +141,15 @@ export async function action({ request, url }: ActionFunctionArgs) {
             : parseInt(form.collectionDueAtMonth),
       ...schedulingParamsCreateArgs(form),
     });
+
+    const forInitiative = madeForInitiativeLocation(
+      url,
+      NamedEntityTag.METRIC,
+      result.new_metric.ref_id,
+    );
+    if (forInitiative !== null) {
+      return redirect(forInitiative);
+    }
 
     if (isCreateAndAnother(form.intent)) {
       return redirect(createAnotherLocation(url));

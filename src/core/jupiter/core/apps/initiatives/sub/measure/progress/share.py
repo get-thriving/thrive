@@ -7,6 +7,7 @@ from jupiter.core.apps.initiatives.sub.measure.progress.checkpoint_state import 
 )
 from jupiter.core.apps.initiatives.sub.measure.progress.due_task import DueTask
 from jupiter.core.apps.initiatives.sub.measure.progress.judge import (
+    CheckpointResult,
     describe_checkpoints,
     nothing_yet,
     on_track_if,
@@ -25,13 +26,21 @@ from jupiter.core.apps.initiatives.sub.measure.progress.state import (
     InitiativeProgressState,
 )
 from jupiter.core.apps.initiatives.sub.measure.target.share import InitiativeShareTarget
+from jupiter.framework.base.adate import ADate
 
 
 @dataclass(frozen=True)
 class _Stretch:
     checkpoint: DatedCheckpoint
-    percent: float | None  # None when nothing was due
+    from_day: ADate
+    done: int
+    due: int
     has_begun: bool
+
+    @property
+    def percent(self) -> float | None:
+        """The percent done, unless nothing was due."""
+        return percent_of(self.done, self.due) if self.due > 0 else None
 
 
 def share_progress(
@@ -55,11 +64,12 @@ def share_progress(
             if from_day <= t.due_on <= checkpoint.date
             and t.is_to_judge(moment.open_day)
         ]
-        done = sum(1 for t in to_judge if t.done_on is not None)
         stretches.append(
             _Stretch(
                 checkpoint,
-                percent_of(done, len(to_judge)) if to_judge else None,
+                from_day,
+                sum(1 for t in to_judge if t.done_on is not None),
+                len(to_judge),
                 from_day <= moment.day,
             )
         )
@@ -85,26 +95,33 @@ def share_progress(
         current=current,
         expected=expected,
         checkpoints=described,
+        start_value=None,
+        since=latest.from_day if latest is not None else None,
+        done_cnt=latest.done if latest is not None else None,
+        total_cnt=latest.due if latest is not None else None,
         holding_since=None,
         holding_until=None,
     )
 
 
-def _checkpoint_result(
-    moment: InitiativeMoment, stretch: _Stretch
-) -> tuple[InitiativeCheckpointState | None, float | None]:
+def _checkpoint_result(moment: InitiativeMoment, stretch: _Stretch) -> CheckpointResult:
     is_over = moment.has_passed(stretch.checkpoint.date)
     if not is_over and not moment.is_settled:
-        return None, None
+        return CheckpointResult()
     if stretch.percent is None:
         # Finishing early leaves the stretches that never came unreached.
-        return (
+        return CheckpointResult(
             InitiativeCheckpointState.SKIPPED
             if is_over
             else InitiativeCheckpointState.MISSED
-        ), None
-    return (
-        InitiativeCheckpointState.REACHED
-        if stretch.percent >= stretch.checkpoint.value
-        else InitiativeCheckpointState.MISSED
-    ), stretch.percent
+        )
+    return CheckpointResult(
+        (
+            InitiativeCheckpointState.REACHED
+            if stretch.percent >= stretch.checkpoint.value
+            else InitiativeCheckpointState.MISSED
+        ),
+        stretch.percent,
+        done_cnt=stretch.done,
+        total_cnt=stretch.due,
+    )

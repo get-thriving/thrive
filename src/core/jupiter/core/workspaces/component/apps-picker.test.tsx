@@ -46,10 +46,7 @@ describe("WorkspaceAppsPicker", () => {
     const boxes = screen.getAllByRole<HTMLInputElement>("checkbox");
 
     expect(boxes.map((box) => box.value).sort()).toEqual(
-      Object.values(WorkspaceFeature)
-        // It has no pages yet (RFC 0002), so nobody can pick it.
-        .filter((feature) => feature !== WorkspaceFeature.INITIATIVES)
-        .sort(),
+      Object.values(WorkspaceFeature).sort(),
     );
     for (const box of boxes) {
       expect(box.closest("label")!.querySelector("svg")).not.toBeNull();

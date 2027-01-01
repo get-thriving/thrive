@@ -7,6 +7,7 @@ from jupiter.core.apps.initiatives.sub.measure.progress.checkpoint_state import 
 )
 from jupiter.core.apps.initiatives.sub.measure.progress.due_task import DueTask
 from jupiter.core.apps.initiatives.sub.measure.progress.judge import (
+    CheckpointResult,
     describe_checkpoints,
     nothing_yet,
     on_track_if,
@@ -60,6 +61,10 @@ def times_progress(
         current=current,
         expected=expected,
         checkpoints=described,
+        start_value=None,
+        since=None,
+        done_cnt=None,
+        total_cnt=None,
         holding_since=None,
         holding_until=None,
     )
@@ -67,13 +72,13 @@ def times_progress(
 
 def _checkpoint_result(
     moment: InitiativeMoment, tasks: list[DueTask], checkpoint: DatedCheckpoint
-) -> tuple[InitiativeCheckpointState | None, float | None]:
+) -> CheckpointResult:
     times = _times_done(tasks, min(checkpoint.date, moment.day))
     if times >= checkpoint.value:
-        return InitiativeCheckpointState.REACHED, times
+        return CheckpointResult(InitiativeCheckpointState.REACHED, times)
     if moment.is_settled or moment.has_passed(checkpoint.date):
-        return InitiativeCheckpointState.MISSED, times
-    return None, None
+        return CheckpointResult(InitiativeCheckpointState.MISSED, times)
+    return CheckpointResult()
 
 
 def _times_done(tasks: list[DueTask], day: ADate) -> int:

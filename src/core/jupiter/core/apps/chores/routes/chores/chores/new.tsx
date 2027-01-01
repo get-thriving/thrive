@@ -6,6 +6,7 @@ import type {
   MilestoneSummary,
   ChoreStack,
 } from "@jupiter/webapi-client";
+import { NamedEntityTag } from "@jupiter/webapi-client";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -21,6 +22,7 @@ import {
   ChoreCreateFormSchema,
   choreCreateArgs,
 } from "#/core/apps/chores/create-form";
+import { madeForInitiativeLocation } from "#/core/apps/initiatives/sub/measure/for-initiative";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
@@ -80,6 +82,15 @@ export async function action({ request, url }: ActionFunctionArgs) {
 
   try {
     const result = await apiClient.chores.choreCreate(choreCreateArgs(form));
+
+    const forInitiative = madeForInitiativeLocation(
+      url,
+      NamedEntityTag.CHORE,
+      result.new_chore.ref_id,
+    );
+    if (forInitiative !== null) {
+      return redirect(forInitiative);
+    }
 
     if (isCreateAndAnother(form.intent)) {
       return redirect(createAnotherLocation(url));

@@ -6,6 +6,7 @@ import type {
   MilestoneSummary,
   HabitStack,
 } from "@jupiter/webapi-client";
+import { NamedEntityTag } from "@jupiter/webapi-client";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -21,6 +22,7 @@ import {
   HabitCreateFormSchema,
   habitCreateArgs,
 } from "#/core/apps/habits/create-form";
+import { madeForInitiativeLocation } from "#/core/apps/initiatives/sub/measure/for-initiative";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
@@ -80,6 +82,15 @@ export async function action({ request, url }: ActionFunctionArgs) {
 
   try {
     const result = await apiClient.habits.habitCreate(habitCreateArgs(form));
+
+    const forInitiative = madeForInitiativeLocation(
+      url,
+      NamedEntityTag.HABIT,
+      result.new_habit.ref_id,
+    );
+    if (forInitiative !== null) {
+      return redirect(forInitiative);
+    }
 
     if (isCreateAndAnother(form.intent)) {
       return redirect(createAnotherLocation(url));

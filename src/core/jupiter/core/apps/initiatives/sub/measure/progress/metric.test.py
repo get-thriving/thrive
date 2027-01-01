@@ -241,3 +241,15 @@ def test_one_that_was_there_before_is_held_from_the_start() -> None:
     assert progress.state.value == "holding"
     assert progress.holding_since == ADate.from_str("2026-01-01")
     assert progress.holding_until == ADate.from_str("2026-04-01")
+
+
+def test_it_says_where_it_began_and_when_each_checkpoint_was_met() -> None:
+    """Or what there was on the last day there was anything, for one missed."""
+    progress = _progress(
+        "2026-06-10", ("2025-12-20", 94), ("2026-02-22", 90), ("2026-05-30", 88)
+    )
+
+    assert progress.start_value == 94
+    assert [
+        str(c.actual_on) if c.actual_on else None for c in progress.checkpoints
+    ] == ["2026-02-22", "2026-05-30", None]

@@ -6,6 +6,7 @@ from jupiter.core.apps.initiatives.sub.measure.progress.checkpoint_state import 
     InitiativeCheckpointState,
 )
 from jupiter.core.apps.initiatives.sub.measure.progress.judge import (
+    CheckpointResult,
     describe_checkpoints,
     nothing_yet,
     on_track_if,
@@ -45,7 +46,8 @@ def smart_list_progress(
 ) -> InitiativeMeasureProgress:
     """Work out how much of a list is done, out of what was on it at the time."""
     checkpoints = resolve_checkpoints(target.checkpoints, moment.end)
-    current = _percent_done(entries, moment.day)
+    counts = _done_out_of(entries, moment.day)
+    current = percent_of(*counts) if counts else None
     if moment.is_before_the_start:
         return nothing_yet(checkpoints, current)
 
@@ -67,6 +69,10 @@ def smart_list_progress(
         current=current,
         expected=expected,
         checkpoints=described,
+        start_value=None,
+        since=None,
+        done_cnt=counts[0] if counts else None,
+        total_cnt=counts[1] if counts else None,
         holding_since=None,
         holding_until=None,
     )
@@ -74,19 +80,22 @@ def smart_list_progress(
 
 def _checkpoint_result(
     moment: InitiativeMoment, entries: list[SmartListEntry], checkpoint: DatedCheckpoint
-) -> tuple[InitiativeCheckpointState | None, float | None]:
-    done = _percent_done(entries, min(checkpoint.date, moment.day))
+) -> CheckpointResult:
+    counts = _done_out_of(entries, min(checkpoint.date, moment.day))
+    done = percent_of(*counts) if counts else None
     if done is not None and done >= checkpoint.value:
-        return InitiativeCheckpointState.REACHED, done
+        return CheckpointResult(InitiativeCheckpointState.REACHED, done)
     if moment.is_settled or moment.has_passed(checkpoint.date):
-        return InitiativeCheckpointState.MISSED, done
-    return None, None
+        return CheckpointResult(InitiativeCheckpointState.MISSED, done)
+    return CheckpointResult()
 
 
-def _percent_done(entries: list[SmartListEntry], day: ADate) -> float | None:
+def _done_out_of(entries: list[SmartListEntry], day: ADate) -> tuple[int, int] | None:
+    """The items done by a day, and all there were, if there were any."""
     there = [e for e in entries if e.added_on <= day]
     if not there:
         return None
-    return percent_of(
-        sum(1 for e in there if e.done_on is not None and e.done_on <= day), len(there)
+    return (
+        sum(1 for e in there if e.done_on is not None and e.done_on <= day),
+        len(there),
     )

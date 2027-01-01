@@ -57,6 +57,17 @@ describe("the new chore page", () => {
     });
   });
 
+  it("goes back to the initiative it was made for, to set its target", async () => {
+    await expectPost(page.action, {
+      path: `${PATH}?forInitiative=3&initiativeRole=effort`,
+      form: FORM,
+      calls: "chores.choreCreate",
+      with: expect.objectContaining({ name: "Sweep the porch" }),
+      returns: { new_chore: { ref_id: "7" } },
+      to: "/app/workspace/apps/initiatives/3/measures/new?role=effort&subject=Chore%3Astd%3A7",
+    });
+  });
+
   it("comes back to make another", async () => {
     apiClient.chores.choreCreate.mockResolvedValue({
       new_chore: { ref_id: "1" },

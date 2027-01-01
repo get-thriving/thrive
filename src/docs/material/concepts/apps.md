@@ -19,6 +19,9 @@ Docs, which are picked for you, and add others when you need them.
   home insurance". They make tasks the same way habits do.
 * [**Big Plans**](big-plans.md): larger pieces of work with several steps, which
   take from a week to several months, like "Plan a family vacation".
+* [**Initiatives**](initiatives.md): what you want to get done over months or
+  years, like "Focus on my health this year", with a target for each of the
+  metrics, habits and big plans which are part of it.
 
 ## Planning Your Time
 

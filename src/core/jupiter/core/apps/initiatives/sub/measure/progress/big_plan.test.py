@@ -102,3 +102,15 @@ def test_finishing_the_initiative_early_settles_it() -> None:
     )
 
     assert progress.state.value == "missed"
+
+
+def test_it_says_how_many_of_its_tasks_are_done() -> None:
+    """Unless it has none."""
+    moment = a_moment("2026-03-01")
+    some = big_plan_progress(_BY_JUNE, moment, _GOING)
+    none = big_plan_progress(
+        _BY_JUNE, moment, _standing(BigPlanStatus.IN_PROGRESS, tasks_cnt=0)
+    )
+
+    assert (some.done_cnt, some.total_cnt) == (1, 4)
+    assert (none.done_cnt, none.total_cnt) == (None, None)

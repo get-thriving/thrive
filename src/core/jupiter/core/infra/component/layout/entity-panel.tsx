@@ -369,8 +369,11 @@ export function EntityPanel(props: PropsWithChildren<EntityPanelProps>) {
   const [searchParams] = useSearchParams();
   const createAnother = createAnotherNonce(searchParams);
   const freshFormKey = leaf?.freshFormKey;
+  // A page with an entity makes nothing itself: what is being made is in the
+  // column after it, which has a name of its own, or nothing to go into.
   const makesEntity =
     isLeaf &&
+    props.entityRefId === undefined &&
     (scrollKey.endsWith("/new") || /\/new(-[a-z-]+)?$/.test(location.pathname));
   const nameWaiting = useRef(false);
   useEffect(() => {

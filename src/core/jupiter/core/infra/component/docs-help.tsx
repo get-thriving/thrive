@@ -55,6 +55,8 @@ function subjectToUrl(subject: DocsHelpSubject) {
       return "concepts/docs";
     case DocsHelpSubject.BIG_PLANS:
       return "concepts/big-plans";
+    case DocsHelpSubject.INITIATIVES:
+      return "concepts/initiatives";
     case DocsHelpSubject.JOURNALS:
       return "concepts/journals";
     case DocsHelpSubject.VACATIONS:

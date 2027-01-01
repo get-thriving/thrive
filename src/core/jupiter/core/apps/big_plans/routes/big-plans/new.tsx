@@ -6,6 +6,7 @@ import type {
   MilestoneSummary,
   BigPlanSummary,
 } from "@jupiter/webapi-client";
+import { NamedEntityTag } from "@jupiter/webapi-client";
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -21,6 +22,7 @@ import {
   BigPlanCreateFormSchema,
   bigPlanCreateArgs,
 } from "#/core/apps/big_plans/create-form";
+import { madeForInitiativeLocation } from "#/core/apps/initiatives/sub/measure/for-initiative";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
 import { DisplayType } from "#/core/infra/component/use-nested-entities";
@@ -72,6 +74,15 @@ export async function action({ request, url }: ActionFunctionArgs) {
     const result = await apiClient.bigPlans.bigPlanCreate(
       bigPlanCreateArgs(form),
     );
+
+    const forInitiative = madeForInitiativeLocation(
+      url,
+      NamedEntityTag.BIG_PLAN,
+      result.new_big_plan.ref_id,
+    );
+    if (forInitiative !== null) {
+      return redirect(forInitiative);
+    }
 
     if (isCreateAndAnother(form.intent)) {
       return redirect(createAnotherLocation(url));

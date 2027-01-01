@@ -51,6 +51,10 @@ def big_plan_progress(
         current=percent,
         expected=None,
         checkpoints=[],
+        start_value=None,
+        since=None,
+        done_cnt=standing.done_tasks_cnt if standing.tasks_cnt > 0 else None,
+        total_cnt=standing.tasks_cnt or None,
         holding_since=None,
         holding_until=None,
     )

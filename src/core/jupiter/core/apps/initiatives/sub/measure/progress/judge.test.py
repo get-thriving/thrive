@@ -5,6 +5,7 @@ from jupiter.core.apps.initiatives.sub.measure.progress.checkpoint_state import 
     InitiativeCheckpointState,
 )
 from jupiter.core.apps.initiatives.sub.measure.progress.judge import (
+    CheckpointResult,
     describe_checkpoints,
     nothing_yet,
     on_track_if,
@@ -18,6 +19,7 @@ from jupiter.core.apps.initiatives.sub.measure.progress.state import (
 )
 from jupiter.framework.base.adate import ADate
 
+_DAY = ADate.from_str("2026-02-25")
 _THREE = [
     DatedCheckpoint(90, ADate.from_str("2026-03-01")),
     DatedCheckpoint(87, ADate.from_str("2026-06-01")),
@@ -28,7 +30,14 @@ _THREE = [
 def test_the_first_open_checkpoint_is_next() -> None:
     """And the ones after it are later."""
     described = describe_checkpoints(
-        _THREE, [(InitiativeCheckpointState.MISSED, 91), (None, None), (None, None)]
+        _THREE,
+        [
+            CheckpointResult(
+                InitiativeCheckpointState.MISSED, 91, _DAY, done_cnt=1, total_cnt=2
+            ),
+            CheckpointResult(),
+            CheckpointResult(),
+        ],
     )
 
     assert [(c.value, c.state.value, c.actual) for c in described] == [
@@ -36,6 +45,8 @@ def test_the_first_open_checkpoint_is_next() -> None:
         (87, "next", None),
         (85, "later", None),
     ]
+    missed = described[0]
+    assert (missed.actual_on, missed.done_cnt, missed.total_cnt) == (_DAY, 1, 2)
 
 
 def test_before_the_start_there_is_only_where_it_is() -> None:

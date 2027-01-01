@@ -1,6 +1,7 @@
 import type { RouteConfig } from "@react-router/dev/routes";
 import { index, prefix, route } from "@react-router/dev/routes";
 import { bigPlansRoutes } from "@jupiter/core/apps/big_plans/routes";
+import { initiativesRoutes } from "@jupiter/core/apps/initiatives/routes";
 import { choresRoutes } from "@jupiter/core/apps/chores/routes";
 import { docsRoutes } from "@jupiter/core/apps/docs/routes";
 import { habitsRoutes } from "@jupiter/core/apps/habits/routes";
@@ -450,6 +451,7 @@ export default [
         route("gc", "routes/app/workspace/tools/gc.tsx"),
       ]),
       ...prefix("apps", bigPlansRoutes),
+      ...prefix("apps", initiativesRoutes),
       ...prefix("apps", choresRoutes),
       ...prefix("apps", docsRoutes),
       ...prefix("apps", habitsRoutes),

@@ -9,6 +9,7 @@ import CheckBoxOutlinedIcon from "@mui/icons-material/CheckBoxOutlined";
 import ContactsOutlinedIcon from "@mui/icons-material/ContactsOutlined";
 import DeleteSweepOutlinedIcon from "@mui/icons-material/DeleteSweepOutlined";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
+import ExploreOutlinedIcon from "@mui/icons-material/ExploreOutlined";
 import FlagOutlinedIcon from "@mui/icons-material/FlagOutlined";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
 import GpsFixedIcon from "@mui/icons-material/GpsFixed";
@@ -76,6 +77,12 @@ export const RAIL_ENTRIES: Array<RailEntry> = [
     to: `${W}/apps/chores`,
     icon: RepeatIcon,
     features: [WorkspaceFeature.CHORES],
+  },
+  {
+    label: "Initiatives",
+    to: `${W}/apps/initiatives`,
+    icon: ExploreOutlinedIcon,
+    features: [WorkspaceFeature.INITIATIVES],
   },
   {
     label: "Big Plans",
