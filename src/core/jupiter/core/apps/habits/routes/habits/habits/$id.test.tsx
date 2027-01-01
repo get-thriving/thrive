@@ -30,6 +30,10 @@ import { anAccessStatus } from "#/core/common/sub/access/testing/access-status";
 import { aNote } from "#/core/common/sub/notes/testing/note";
 import { aRun } from "#/core/gamification/testing/streak";
 import { aWorkspace } from "#/core/workspaces/testing/workspace";
+import {
+  aGymEntry,
+  anInitiative,
+} from "#/core/apps/initiatives/testing/initiative";
 import * as page from "#/core/apps/habits/routes/habits/habits/$id";
 
 vi.mock(
@@ -44,6 +48,9 @@ const CHORES = "/app/workspace/apps/habits/habits";
 function withHabit(closed: WorkspaceFeature[], stack: unknown = null) {
   withSummaries(closed);
   noTagsOrContacts();
+  apiClient.initiatives.initiativeMeasureFindForSubject.mockResolvedValue({
+    entries: [{ initiative: { ref_id: "4" } }],
+  } as never);
   apiClient.habits.habitStackFind.mockResolvedValue({
     entries: [{ habit_stack: { ref_id: "s1" } }],
   } as never);
@@ -75,12 +82,16 @@ describe("the habit page's loader", () => {
     expect(
       apiClient.timePlans.timePlanActivityFindForTarget,
     ).toHaveBeenCalledWith(expect.objectContaining({ target: "Habit:std:1" }));
+    expect(
+      apiClient.initiatives.initiativeMeasureFindForSubject,
+    ).toHaveBeenCalledWith({ subject: "Habit:std:1" });
     expect(data).toMatchObject({
       habit: { ref_id: "1" },
       allStacks: [{ ref_id: "s1" }],
       contacts: [],
       location: null,
       timePlanActivities: [{ ref_id: "7" }],
+      initiatives: [{ initiative: { ref_id: "4" } }],
     });
   });
 
@@ -287,6 +298,12 @@ describe("the habit page, shown", () => {
       pattern: PATTERN,
       loaderData: {
         habit: HABIT,
+        initiatives: [
+          {
+            initiative: anInitiative("1", "Year of health"),
+            measure: aGymEntry(),
+          },
+        ],
         tags: [],
         note: null,
         streak: { current_run: null, best_run: aRun(12) },
@@ -409,6 +426,19 @@ describe("the habit page, shown", () => {
     await screen.findByText("Task 7");
     expect(screen.queryByRole("link", { name: "Add" })).toBeNull();
     expect(screen.queryByText("Time Events")).toBeNull();
+  });
+
+  it("says which initiatives it is in, and can go in another", async () => {
+    show();
+
+    const row = await screen.findByRole("link", { name: /Year of health/u });
+    expect(row).toHaveAttribute("href", "/app/workspace/apps/initiatives/1");
+    expect(row).toHaveTextContent("On track");
+    expect(
+      screen
+        .getByRole("link", { name: "Add To Initiative" })
+        .getAttribute("href"),
+    ).toMatch("/app/workspace/apps/initiatives/add?subject=");
   });
 
   itExplainsLoadErrors(page, {

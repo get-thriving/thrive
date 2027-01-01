@@ -25,6 +25,8 @@ export interface InitiativeSubjectKind {
   bias: InitiativeMeasureRole;
   /** Where its pages are. */
   path: string;
+  /** What is after its id, when its properties are on a page under its own. */
+  propertiesPath?: string;
 }
 
 const KINDS: Record<InitiativeSubjectTag, InitiativeSubjectKind> = {
@@ -33,12 +35,14 @@ const KINDS: Record<InitiativeSubjectTag, InitiativeSubjectKind> = {
     feature: WorkspaceFeature.METRICS,
     bias: InitiativeMeasureRole.OUTCOME,
     path: "/app/workspace/apps/metrics",
+    propertiesPath: "/details",
   },
   [NamedEntityTag.SMART_LIST]: {
     name: "Smart list",
     feature: WorkspaceFeature.SMART_LISTS,
     bias: InitiativeMeasureRole.OUTCOME,
     path: "/app/workspace/apps/smart-lists",
+    propertiesPath: "/details",
   },
   [NamedEntityTag.BIG_PLAN]: {
     name: "Big plan",
@@ -69,6 +73,14 @@ export function initiativeSubjectKind(
 export interface InitiativeSubjectLink {
   tag: InitiativeSubjectTag;
   refId: string;
+}
+
+/** The page with the properties of one of these, which says what initiatives it is in. */
+export function initiativeSubjectLocation(
+  subject: InitiativeSubjectLink,
+): string {
+  const { path, propertiesPath } = initiativeSubjectKind(subject.tag);
+  return `${path}/${subject.refId}${propertiesPath ?? ""}`;
 }
 
 /** What a link is to, or null when it is not to one of these. */

@@ -5,7 +5,10 @@
  */
 import { InitiativeMeasureRole } from "@jupiter/webapi-client";
 
-import type { InitiativeSubjectTag } from "#/core/apps/initiatives/sub/measure/subject";
+import type {
+  InitiativeSubjectLink,
+  InitiativeSubjectTag,
+} from "#/core/apps/initiatives/sub/measure/subject";
 import { initiativeSubjectKind } from "#/core/apps/initiatives/sub/measure/subject";
 import { entityLinkStd } from "#/core/common/entity-link";
 
@@ -16,7 +19,7 @@ const ROLE_PARAM = "initiativeRole";
 export function newMeasureLocation(
   initiativeRefId: string,
   role: InitiativeMeasureRole | null,
-  subject?: { tag: InitiativeSubjectTag; refId: string },
+  subject?: InitiativeSubjectLink,
 ): string {
   const query = new URLSearchParams();
   if (role !== null) {
@@ -29,6 +32,16 @@ export function newMeasureLocation(
   return `/app/workspace/apps/initiatives/${initiativeRefId}/measures/new${
     search === "" ? "" : `?${search}`
   }`;
+}
+
+/** Where to pick the initiative to add something to. */
+export function addToInitiativeLocation(
+  subject: InitiativeSubjectLink,
+): string {
+  const query = new URLSearchParams({
+    subject: entityLinkStd(subject.tag, subject.refId),
+  });
+  return `/app/workspace/apps/initiatives/add?${query}`;
 }
 
 /** The page that makes a new one of a kind, for an initiative. */

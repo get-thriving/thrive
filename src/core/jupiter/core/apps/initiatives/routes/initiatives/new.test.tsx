@@ -30,7 +30,11 @@ describe("the new initiative page", () => {
     expect(await page.loader(loaderArgs(PATH))).toMatchObject({
       allAspects: [{ ref_id: "1" }],
       lifePlan: null,
+      place: null,
     });
+    expect(
+      await page.loader(loaderArgs(`${PATH}?aspect=1&goal=2`)),
+    ).toMatchObject({ place: { aspectRefId: "1", goalRefId: "2" } });
   });
 
   it("makes the initiative and opens it", async () => {
@@ -41,6 +45,17 @@ describe("the new initiative page", () => {
       with: expect.objectContaining({ name: "Health", end_date: "2026-Q4" }),
       returns: { new_initiative: { ref_id: "3" } },
       to: "/app/workspace/apps/initiatives/3",
+    });
+  });
+
+  it("goes on to the target of what it was made for", async () => {
+    await expectPost(page.action, {
+      path: `${PATH}?subject=Habit:std:4`,
+      form: FORM,
+      calls: "initiatives.initiativeCreate",
+      with: expect.objectContaining({ name: "Health" }),
+      returns: { new_initiative: { ref_id: "3" } },
+      to: "/app/workspace/apps/initiatives/3/measures/new?subject=Habit%3Astd%3A4",
     });
   });
 
@@ -72,6 +87,7 @@ describe("the new initiative page", () => {
     const { user } = renderRoute(page, {
       path: PATH,
       loaderData: {
+        place: null,
         rootAspect: root,
         lifePlan: aLifePlan(),
         allAspects: [root],

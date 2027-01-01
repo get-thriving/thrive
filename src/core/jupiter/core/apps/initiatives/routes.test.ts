@@ -9,5 +9,5 @@ it("names modules that are there, with ids that say where", () => {
     `${import.meta.dirname}/routes`,
   );
 
-  expect(rows.length).toBe(5);
+  expect(rows.length).toBe(6);
 });

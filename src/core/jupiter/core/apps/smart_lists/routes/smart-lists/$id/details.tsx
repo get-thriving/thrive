@@ -16,6 +16,8 @@ import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 import { useContext } from "react";
 
+import { InInitiativesSection } from "#/core/apps/initiatives/sub/measure/component/in-initiatives-section";
+import { loadInitiativesForSubject } from "#/core/apps/initiatives/sub/measure/load-for-subject.server";
 import { noErrorNoData } from "#/core/infra/action-result";
 import { InlineRowField } from "#/core/infra/component/inline-row";
 import {
@@ -86,17 +88,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { id } = parseParams(params, ParamsSchema);
 
   try {
-    const response = await apiClient.smartLists.smartListLoad({
-      ref_id: id,
-      include_item_tags_and_notes: false,
-      allow_archived: true,
-      allow_archived_items: false,
-      allow_archived_tags: false,
-    });
-
-    const allTags = await apiClient.tags.tagFind({
-      allow_archived: false,
-    });
+    const [response, allTags, initiatives] = await Promise.all([
+      apiClient.smartLists.smartListLoad({
+        ref_id: id,
+        include_item_tags_and_notes: false,
+        allow_archived: true,
+        allow_archived_items: false,
+        allow_archived_tags: false,
+      }),
+      apiClient.tags.tagFind({
+        allow_archived: false,
+      }),
+      apiClient.application
+        .getSummaries({ include_workspace: true })
+        .then(({ workspace }) =>
+          loadInitiativesForSubject(apiClient, workspace!, {
+            tag: NamedEntityTag.SMART_LIST,
+            refId: id,
+          }),
+        ),
+    ]);
 
     return {
       smartList: response.smart_list,
@@ -105,6 +116,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       allTags: allTags.tags as Array<Tag>,
       owner: response.owner,
       accessStatus: response.access_status ?? null,
+      initiatives,
     };
   } catch (error) {
     handleLoaderApiError(error);
@@ -257,6 +269,16 @@ export default function SmartListDetails() {
           />
         </InlineRowField>
       </StrataSection>
+
+      <InInitiativesSection
+        id="smart-list-initiatives"
+        subject={{
+          tag: NamedEntityTag.SMART_LIST,
+          refId: loaderData.smartList.ref_id,
+        }}
+        entries={loaderData.initiatives}
+        canAdd={!loaderData.smartList.archived}
+      />
 
       <StrataSection
         id="smart-list-note-section"

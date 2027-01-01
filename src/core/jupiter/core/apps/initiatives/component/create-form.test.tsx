@@ -5,7 +5,12 @@ import { describe, expect, it } from "vitest";
 
 import type { InitiativeCreateFormData } from "#/core/apps/initiatives/component/create-form";
 import { InitiativeCreateForm } from "#/core/apps/initiatives/component/create-form";
-import { aLifePlan, anAspect } from "#/core/apps/life_plan/testing/life-plan";
+import {
+  aChapter,
+  aGoal,
+  aLifePlan,
+  anAspect,
+} from "#/core/apps/life_plan/testing/life-plan";
 import { renderWithProviders } from "#/core/testing/render";
 import { makeTopLevelInfo } from "#/core/testing/top-level-info";
 import { aWorkspace } from "#/core/workspaces/testing/workspace";
@@ -22,6 +27,7 @@ function show(
       topLevelInfo={topLevelInfo}
       inputsEnabled={true}
       actionResult={undefined}
+      place={null}
       rootAspect={ROOT}
       lifePlan={aLifePlan()}
       allAspects={[ROOT]}
@@ -45,6 +51,28 @@ describe("InitiativeCreateForm", () => {
     expect(field("startDate")).toBe("2026-06");
     expect(field("endDate")).toBe("2026-12");
     expect(field("aspect")).toBe("1");
+  });
+
+  it("goes where it was asked for from", async () => {
+    show({
+      place: { aspectRefId: "2", chapterRefId: "3", goalRefId: "4" },
+      allAspects: [ROOT, anAspect("2", "Health", "1")],
+      allChapters: [
+        aChapter(
+          "3",
+          "The fit years",
+          "2",
+          "absolute-year 2020",
+          "absolute-year 2030",
+        ),
+      ],
+      allGoals: [aGoal("4", "Run far", "2")],
+    });
+
+    await screen.findByLabelText("Name");
+    expect(field("aspect")).toBe("2");
+    expect(field("chapter")).toBe("3");
+    expect(field("goal")).toBe("4");
   });
 
   it("can't be made with an end before the start", async () => {

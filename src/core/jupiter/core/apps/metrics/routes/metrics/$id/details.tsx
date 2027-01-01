@@ -14,6 +14,8 @@ import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams, parseQuery } from "zodix";
 
+import { InInitiativesSection } from "#/core/apps/initiatives/sub/measure/component/in-initiatives-section";
+import { loadInitiativesForSubject } from "#/core/apps/initiatives/sub/measure/load-for-subject.server";
 import { MetricInlineEditor } from "#/core/apps/metrics/component/inline-editor";
 import type { MetricRow } from "#/core/apps/metrics/inline-rows";
 import {
@@ -91,16 +93,25 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const query = parseQuery(request, QuerySchema);
 
   try {
-    const allTags = await apiClient.tags.tagFind({
-      allow_archived: false,
-    });
-
-    const response = await apiClient.metrics.metricLoad({
-      ref_id: id,
-      allow_archived: true,
-      allow_archived_entries: false,
-      collection_task_retrieve_offset: query.collectionTasksRetrieveOffset,
-    });
+    const [allTags, response, initiatives] = await Promise.all([
+      apiClient.tags.tagFind({
+        allow_archived: false,
+      }),
+      apiClient.metrics.metricLoad({
+        ref_id: id,
+        allow_archived: true,
+        allow_archived_entries: false,
+        collection_task_retrieve_offset: query.collectionTasksRetrieveOffset,
+      }),
+      apiClient.application
+        .getSummaries({ include_workspace: true })
+        .then(({ workspace }) =>
+          loadInitiativesForSubject(apiClient, workspace!, {
+            tag: NamedEntityTag.METRIC,
+            refId: id,
+          }),
+        ),
+    ]);
 
     return {
       metric: response.metric,
@@ -112,6 +123,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       allTags: allTags.tags,
       owner: response.owner,
       accessStatus: response.access_status ?? null,
+      initiatives,
     };
   } catch (error) {
     handleLoaderApiError(error);
@@ -260,6 +272,16 @@ export default function MetricDetails() {
         inputsEnabled={inputsEnabled}
         pendingSince={loaderData.metric.sync_pending_since ?? null}
         changes={metricSyncChanges(loaderData.metric)}
+      />
+
+      <InInitiativesSection
+        id="metric-initiatives"
+        subject={{
+          tag: NamedEntityTag.METRIC,
+          refId: loaderData.metric.ref_id,
+        }}
+        entries={loaderData.initiatives}
+        canAdd={!loaderData.metric.archived}
       />
 
       <StrataSection

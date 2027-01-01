@@ -11,11 +11,7 @@ import type {
   UserLight,
 } from "@jupiter/webapi-client";
 import { NamedEntityTag, WorkspaceFeature } from "@jupiter/webapi-client";
-import {
-  FormControl,
-  OutlinedInput,
-  Stack,
-} from "@mui/material";
+import { FormControl, OutlinedInput, Stack } from "@mui/material";
 import { useRef } from "react";
 
 import { LifePlanAssociations } from "#/core/apps/life_plan/components/life-plan-associations";

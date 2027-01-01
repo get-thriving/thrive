@@ -4,6 +4,7 @@ import {
   Goal,
   Milestone,
   MilestoneSummary,
+  WorkspaceFeature,
 } from "@jupiter/webapi-client";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
@@ -45,6 +46,10 @@ import {
   shiftAspectUpInListOfChildren,
   sortAspectsByTreeOrder,
 } from "#/core/apps/life_plan/sub/aspects/root";
+import { InitiativeLifePlanList } from "#/core/apps/initiatives/component/life-plan-list";
+import type { InitiativesInLifePlan } from "#/core/apps/initiatives/life-plan";
+import { placeInLifePlan } from "#/core/apps/initiatives/life-plan";
+import { loadInitiativesForLifePlan } from "#/core/apps/initiatives/load-for-life-plan.server";
 import { EntityNameComponent } from "#/core/common/component/entity-name";
 import { EntityCard, EntityLink } from "#/core/infra/component/entity-card";
 import { EntityStack } from "#/core/infra/component/entity-stack";
@@ -95,17 +100,23 @@ export const handle = {
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
+  const summaryPromise = apiClient.application.getSummaries({
+    include_workspace: true,
+    include_life_plan: true,
+  });
   const [
     summaryResponse,
+    initiatives,
     activeVision,
     aspectsResponse,
     chaptersResponse,
     goalsResponse,
     milestonesResponse,
   ] = await Promise.all([
-    apiClient.application.getSummaries({
-      include_life_plan: true,
-    }),
+    summaryPromise,
+    summaryPromise.then(({ workspace }) =>
+      loadInitiativesForLifePlan(apiClient, workspace!),
+    ),
     apiClient.lifePlan.visionLoadActive({}),
     apiClient.lifePlan.aspectFind({
       allow_archived: false,
@@ -136,6 +147,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     chapters: chaptersResponse.entries,
     goals: goalsResponse.entries,
     milestones: milestonesResponse.entries,
+    initiatives,
   };
 }
 
@@ -210,6 +222,10 @@ export default function LifePlanView() {
     }
     allGoalsByAspectRefId.get(entry.goal.aspect_ref_id)!.push(entry.goal);
   }
+  const initiatives = placeInLifePlan(
+    loaderData.initiatives,
+    new Set(loaderData.goals.map((entry) => entry.goal.ref_id)),
+  );
   const sortedMilestones = sortMilestonesNaturally(
     loaderData.milestones.map((entry) => entry.milestone),
   );
@@ -270,6 +286,12 @@ export default function LifePlanView() {
                   text: "New Milestone",
                   link: `/app/workspace/apps/life-plan/milestones/new`,
                   icon: <AddIcon />,
+                }),
+                NavSingle({
+                  text: "New Initiative",
+                  link: `/app/workspace/apps/initiatives/new`,
+                  icon: <AddIcon />,
+                  gatedOn: WorkspaceFeature.INITIATIVES,
                 }),
               ],
             }),
@@ -633,9 +655,22 @@ export default function LifePlanView() {
                               }}
                             >
                               {buildGoalForest(goals).map((node) =>
-                                renderGoalRoot(node),
+                                renderGoalRoot(node, initiatives),
                               )}
                             </Stack>
+                          </>
+                        )}
+
+                        {initiatives.byAspect.has(aspect.ref_id) && (
+                          <>
+                            <Divider />
+                            <Box sx={{ paddingX: "1rem", paddingY: "0.5rem" }}>
+                              <InitiativeLifePlanList
+                                entries={initiatives.byAspect.get(
+                                  aspect.ref_id,
+                                )!}
+                              />
+                            </Box>
                           </>
                         )}
                       </Stack>
@@ -1116,7 +1151,10 @@ function buildGoalForest(goals: Goal[]): GoalNode[] {
   return roots;
 }
 
-function renderGoalRoot(node: GoalNode): JSX.Element {
+function renderGoalRoot(
+  node: GoalNode,
+  initiatives: InitiativesInLifePlan,
+): JSX.Element {
   return (
     <Box
       key={`goal-root-${node.goal.ref_id}`}
@@ -1132,16 +1170,27 @@ function renderGoalRoot(node: GoalNode): JSX.Element {
       >
         <EntityNameComponent name={`🎯 ${node.goal.name}`} />
       </EntityLink>
+      {initiatives.byGoal.has(node.goal.ref_id) && (
+        <Box sx={{ paddingLeft: "1rem", paddingTop: "0.25rem" }}>
+          <InitiativeLifePlanList
+            entries={initiatives.byGoal.get(node.goal.ref_id)!}
+          />
+        </Box>
+      )}
       {node.children.length > 0 && (
         <Box sx={{ paddingTop: "0.25rem" }}>
-          {node.children.map((child) => renderGoalNode(child, 1))}
+          {node.children.map((child) => renderGoalNode(child, 1, initiatives))}
         </Box>
       )}
     </Box>
   );
 }
 
-function renderGoalNode(node: GoalNode, depth: number): JSX.Element {
+function renderGoalNode(
+  node: GoalNode,
+  depth: number,
+  initiatives: InitiativesInLifePlan,
+): JSX.Element {
   return (
     <Box
       key={`goal-${node.goal.ref_id}`}
@@ -1160,8 +1209,17 @@ function renderGoalNode(node: GoalNode, depth: number): JSX.Element {
       >
         <EntityNameComponent name={`🎯 ${node.goal.name}`} />
       </EntityLink>
+      {initiatives.byGoal.has(node.goal.ref_id) && (
+        <Box sx={{ paddingLeft: "1rem", paddingTop: "0.25rem" }}>
+          <InitiativeLifePlanList
+            entries={initiatives.byGoal.get(node.goal.ref_id)!}
+          />
+        </Box>
+      )}
       {node.children.length > 0 &&
-        node.children.map((child) => renderGoalNode(child, depth + 1))}
+        node.children.map((child) =>
+          renderGoalNode(child, depth + 1, initiatives),
+        )}
     </Box>
   );
 }

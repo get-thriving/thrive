@@ -9,11 +9,17 @@ from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 
 import pytest
+from jupiter_webapi_client.api.application.get_summaries import (
+    sync_detailed as get_summaries_sync,
+)
 from jupiter_webapi_client.api.habits.habit_create import (
     sync_detailed as habit_create_sync,
 )
 from jupiter_webapi_client.api.initiatives.initiative_create import (
     sync_detailed as initiative_create_sync,
+)
+from jupiter_webapi_client.api.life_plan.goal_create import (
+    sync_detailed as goal_create_sync,
 )
 from jupiter_webapi_client.api.metrics.metric_create import (
     sync_detailed as metric_create_sync,
@@ -27,6 +33,11 @@ from jupiter_webapi_client.api.test_helper.workspace_set_feature import (
 from jupiter_webapi_client.client import AuthenticatedClient
 from jupiter_webapi_client.models.difficulty import Difficulty
 from jupiter_webapi_client.models.eisen import Eisen
+from jupiter_webapi_client.models.get_summaries_args import GetSummariesArgs
+from jupiter_webapi_client.models.get_summaries_result import GetSummariesResult
+from jupiter_webapi_client.models.goal import Goal
+from jupiter_webapi_client.models.goal_create_args import GoalCreateArgs
+from jupiter_webapi_client.models.goal_create_result import GoalCreateResult
 from jupiter_webapi_client.models.habit import Habit
 from jupiter_webapi_client.models.habit_create_args import HabitCreateArgs
 from jupiter_webapi_client.models.habit_create_result import HabitCreateResult
@@ -61,6 +72,7 @@ from itests.helpers import (
 
 _FEATURES = [
     WorkspaceFeature.INITIATIVES,
+    WorkspaceFeature.LIFE_PLAN,
     WorkspaceFeature.METRICS,
     WorkspaceFeature.SMART_LISTS,
 ]
@@ -143,6 +155,25 @@ def gym(logged_in_client: AuthenticatedClient) -> Habit:
         ),
     )
     return get_parsed_from_response(HabitCreateResult, result).new_habit
+
+
+@pytest.fixture()
+def goal(logged_in_client: AuthenticatedClient) -> Goal:
+    """A goal of the aspect at the root of the life plan."""
+    summaries = get_parsed_from_response(
+        GetSummariesResult,
+        get_summaries_sync(
+            client=logged_in_client, body=GetSummariesArgs(include_aspects=True)
+        ),
+    )
+    assert summaries.root_aspect
+    result = goal_create_sync(
+        client=logged_in_client,
+        body=GoalCreateArgs(
+            name="Get in great shape", aspect_ref_id=summaries.root_aspect.ref_id
+        ),
+    )
+    return get_parsed_from_response(GoalCreateResult, result).new_goal
 
 
 def _pick_date(page: Page, which: str, year: int, name: str) -> None:
@@ -310,6 +341,59 @@ def test_webui_initiative_famous_plays_with_a_new_list(
     outcomes = page.locator("#initiative-outcomes")
     expect(outcomes).to_contain_text("Plays")
     expect(outcomes).to_contain_text("100% by")
+
+
+def test_webui_initiative_of_a_habit_from_its_page(
+    page: Page, create_initiative, gym: Habit
+) -> None:
+    initiative = create_initiative("Health as a focus")
+    page.goto(f"/app/workspace/apps/habits/habits/{gym.ref_id}")
+    wait_for_hydration(page)
+
+    page.locator("#habit-initiatives").get_by_role(
+        "link", name="Add To Initiative"
+    ).click()
+    page.wait_for_url(f"**{_INITIATIVES}/add?*")
+    picker = page.locator("#leaf-panel")
+    expect(picker).to_contain_text("Go to the gym")
+    picker.get_by_role("link", name="Health as a focus").click()
+
+    # A habit is an effort unless said otherwise.
+    page.wait_for_url(f"**{_INITIATIVES}/{initiative.ref_id}/measures/new?*")
+    page.get_by_role("button", name="Add effort").click()
+    page.wait_for_url(f"**{_INITIATIVES}/{initiative.ref_id}")
+    expect(page.locator("#initiative-efforts")).to_contain_text("Go to the gym")
+
+    page.goto(f"/app/workspace/apps/habits/habits/{gym.ref_id}")
+    wait_for_hydration(page)
+    row = page.locator(f"#in-initiative-{initiative.ref_id}")
+    expect(row).to_contain_text("Health as a focus")
+    expect(row).to_contain_text("Effort: Weekly")
+    row.get_by_role("link").click()
+    page.wait_for_url(f"**{_INITIATIVES}/{initiative.ref_id}")
+
+
+def test_webui_initiative_of_a_goal_in_the_life_plan(page: Page, goal: Goal) -> None:
+    page.goto(f"/app/workspace/apps/life-plan/goals/{goal.ref_id}")
+    wait_for_hydration(page)
+
+    # It goes under the goal it was made from.
+    page.locator("#goal-initiatives").get_by_role("link", name="New Initiative").click()
+    page.wait_for_url(f"**{_INITIATIVES}/new?*")
+    fill_after_hydration(page.locator('input[name="name"]'), "Health as a focus")
+    page.locator("#initiative-create").get_by_role(
+        "button", name="Create", exact=True
+    ).click()
+    page.wait_for_url(re.compile(rf"{_INITIATIVES}/\d+$"))
+
+    page.goto(f"/app/workspace/apps/life-plan/goals/{goal.ref_id}")
+    expect(page.locator("#goal-initiatives")).to_contain_text("Health as a focus")
+    expect(page.locator("#trunk-panel")).to_contain_text("🧭 Health as a focus")
+
+    page.goto("/app/workspace/apps/life-plan/history-of-work")
+    history = page.locator("#branch-panel-content")
+    expect(history).to_contain_text("🎯 Get in great shape")
+    expect(history).to_contain_text("Health as a focus")
 
 
 def test_webui_initiative_archive(page: Page, create_initiative) -> None:

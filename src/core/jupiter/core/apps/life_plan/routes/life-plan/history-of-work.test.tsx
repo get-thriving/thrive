@@ -12,6 +12,10 @@ import { aBigPlan } from "#/core/apps/big_plans/testing/big-plan";
 import { aChore } from "#/core/apps/chores/testing/chore";
 import { aHabit } from "#/core/apps/habits/testing/habit";
 import { aGoal, anAspect } from "#/core/apps/life_plan/testing/life-plan";
+import {
+  anInitiative,
+  anInitiativeFound,
+} from "#/core/apps/initiatives/testing/initiative";
 import * as page from "#/core/apps/life_plan/routes/life-plan/history-of-work";
 
 vi.mock(
@@ -22,6 +26,9 @@ vi.mock(
 const PATH = "/app/workspace/apps/life-plan/history-of-work";
 
 function withWork() {
+  apiClient.initiatives.initiativeFind.mockResolvedValue({
+    entries: [{ initiative: { ref_id: "i" } }],
+  } as never);
   apiClient.bigPlans.bigPlanFind.mockResolvedValue({
     entries: [{ big_plan: { ref_id: "b" } }],
   } as never);
@@ -34,13 +41,14 @@ function withWork() {
 }
 
 describe("the history of work page", () => {
-  it("loads the big plans, habits and chores with the life plan", async () => {
+  it("loads the initiatives, big plans, habits and chores with the life plan", async () => {
     withSummaries([], { aspects: [{ ref_id: "1" }], goals: [{ ref_id: "g" }] });
     withWork();
 
     expect(await page.loader(loaderArgs(PATH))).toEqual({
       aspects: [{ ref_id: "1" }],
       goals: [{ ref_id: "g" }],
+      initiativeEntries: [{ initiative: { ref_id: "i" } }],
       bigPlanEntries: [{ big_plan: { ref_id: "b" } }],
       habitEntries: [{ habit: { ref_id: "h" } }],
       choreEntries: [{ chore: { ref_id: "c" } }],
@@ -49,6 +57,7 @@ describe("the history of work page", () => {
 
   it("asks only for the work the workspace has on", async () => {
     withSummaries([
+      WorkspaceFeature.INITIATIVES,
       WorkspaceFeature.BIG_PLANS,
       WorkspaceFeature.HABITS,
       WorkspaceFeature.CHORES,
@@ -56,10 +65,12 @@ describe("the history of work page", () => {
     withWork();
 
     expect(await page.loader(loaderArgs(PATH))).toMatchObject({
+      initiativeEntries: [],
       bigPlanEntries: [],
       habitEntries: [],
       choreEntries: [],
     });
+    expect(apiClient.initiatives.initiativeFind).not.toHaveBeenCalled();
     expect(apiClient.bigPlans.bigPlanFind).not.toHaveBeenCalled();
     expect(apiClient.habits.habitFind).not.toHaveBeenCalled();
     expect(apiClient.chores.choreFind).not.toHaveBeenCalled();
@@ -75,6 +86,7 @@ describe("the history of work page, shown", () => {
     aGoal("g1", "Run far", "2"),
     aGoal("g2", "A marathon", "2", "g1"),
     aGoal("g3", "Sleep well", "2"),
+    aGoal("g4", "Rest more", "2"),
   ];
 
   function show(path = PATH) {
@@ -83,6 +95,20 @@ describe("the history of work page, shown", () => {
       loaderData: {
         aspects: ASPECTS,
         goals: GOALS,
+        initiativeEntries: [
+          anInitiativeFound(
+            anInitiative("i1", "Year of health", {
+              aspect_ref_id: "2",
+              goal_ref_id: "g1",
+            }),
+          ),
+          anInitiativeFound(
+            anInitiative("i2", "Year of sleep", {
+              aspect_ref_id: "2",
+              goal_ref_id: "g4",
+            }),
+          ),
+        ],
         bigPlanEntries: [
           {
             big_plan: aBigPlan("b1", "Spring race", {
@@ -143,6 +169,25 @@ describe("the history of work page, shown", () => {
     expect(screen.getByText("Tidy the garage")).toBeTruthy();
     expect(screen.getByText("Read")).toBeTruthy();
     expect(screen.getByText("Water the plants")).toBeTruthy();
+  });
+
+  it("has the initiatives first, and a goal with nothing else", async () => {
+    show();
+
+    const initiative = await screen.findByRole("link", {
+      name: /Year of health/u,
+    });
+    expect(initiative).toHaveAttribute(
+      "href",
+      "/app/workspace/apps/initiatives/i1",
+    );
+    expect(initiative).toHaveTextContent("Jan to Dec 2026");
+    expect(
+      initiative.compareDocumentPosition(
+        screen.getByRole("link", { name: /Stretch/u }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByText("🎯 Rest more")).toBeTruthy();
   });
 
   it("shows only the work with a goal", async () => {

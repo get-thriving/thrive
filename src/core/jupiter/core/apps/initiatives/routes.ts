@@ -24,6 +24,7 @@ export const initiativesRoutes: RouteConfigEntry[] = [
         { id: "apps/initiatives/$id/measures/$measureId" },
       ),
     ]),
+    route("add", "routes/initiatives/add.tsx", { id: "apps/initiatives/add" }),
     route("new", "routes/initiatives/new.tsx", { id: "apps/initiatives/new" }),
   ]),
 ];

@@ -14,6 +14,10 @@ import {
 import { aNote } from "#/core/common/sub/notes/testing/note";
 import { aTag } from "#/core/common/sub/tags/testing/tag";
 import { anAspect } from "#/core/apps/life_plan/testing/life-plan";
+import {
+  anInitiative,
+  anInitiativeFound,
+} from "#/core/apps/initiatives/testing/initiative";
 import * as page from "#/core/apps/life_plan/routes/life-plan/aspects/$id";
 
 vi.mock(
@@ -32,6 +36,9 @@ describe("the aspect page's loader", () => {
       aspects: [{ ref_id: "1" }],
     });
     apiClient.tags.tagFind.mockResolvedValue({ tags: [] } as never);
+    apiClient.initiatives.initiativeFind.mockResolvedValue({
+      entries: [{ initiative: { ref_id: "4" } }],
+    } as never);
     apiClient.lifePlan.aspectLoad.mockResolvedValue({
       aspect: { ref_id: "5" },
       tags: [{ ref_id: "t" }],
@@ -43,12 +50,19 @@ describe("the aspect page's loader", () => {
       aspect: { ref_id: "5" },
       tags: [{ ref_id: "t" }],
       note: { ref_id: "n" },
+      initiatives: [{ initiative: { ref_id: "4" } }],
     });
+    expect(apiClient.initiatives.initiativeFind).toHaveBeenCalledWith(
+      expect.objectContaining({ filter_aspect_ref_ids: ["5"] }),
+    );
   });
 
   it("is not found for a aspect that is not there", async () => {
     withSummaries();
     apiClient.tags.tagFind.mockResolvedValue({ tags: [] } as never);
+    apiClient.initiatives.initiativeFind.mockResolvedValue({
+      entries: [{ initiative: { ref_id: "4" } }],
+    } as never);
     apiClient.lifePlan.aspectLoad.mockRejectedValue(makeApiError(404));
 
     await expect(page.loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
@@ -154,6 +168,7 @@ describe("the aspect page, shown", () => {
         },
         tags: [TAG],
         note,
+        initiatives: [anInitiativeFound(anInitiative("1", "Year of health"))],
         allTags: [TAG],
       },
       action: posts.action,
@@ -229,6 +244,17 @@ describe("the aspect page, shown", () => {
     show({ archived: true });
 
     expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
+  });
+
+  it("lists its initiatives, and can have a new one", async () => {
+    show();
+
+    expect(
+      await screen.findByRole("link", { name: /Year of health/u }),
+    ).toHaveAttribute("href", "/app/workspace/apps/initiatives/1");
+    expect(
+      screen.getByRole("link", { name: "New Initiative" }),
+    ).toHaveAttribute("href", "/app/workspace/apps/initiatives/new?aspect=5");
   });
 
   itExplainsLoadErrors(page, {

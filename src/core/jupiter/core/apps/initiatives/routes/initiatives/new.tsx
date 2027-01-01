@@ -20,6 +20,10 @@ import {
   InitiativeCreateFormSchema,
   initiativeCreateArgs,
 } from "#/core/apps/initiatives/create-form";
+import {
+  initiativePlaceOf,
+  madeInitiativeLocation,
+} from "#/core/apps/initiatives/new-initiative";
 import { getLoggedInApiClient } from "#/core/infra/api-clients.server";
 import { makeLeafErrorBoundary } from "#/core/infra/component/error-boundary";
 import { EntityPanel } from "#/core/infra/component/layout/entity-panel";
@@ -40,7 +44,7 @@ export const handle = {
   label: "New initiative",
 };
 
-export async function loader({ request }: LoaderFunctionArgs) {
+export async function loader({ request, url }: LoaderFunctionArgs) {
   const apiClient = await getLoggedInApiClient(request);
   const summaries = await apiClient.application.getSummaries({
     include_life_plan: true,
@@ -51,6 +55,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   });
 
   return {
+    place: initiativePlaceOf(url),
     rootAspect: summaries.root_aspect as AspectSummary | null,
     lifePlan: summaries.life_plan as LifePlan | null,
     allAspects: summaries.aspects as Array<AspectSummary> | null,
@@ -73,9 +78,7 @@ export async function action({ request, url }: ActionFunctionArgs) {
       return redirect(createAnotherLocation(url));
     }
 
-    return redirect(
-      `/app/workspace/apps/initiatives/${result.new_initiative.ref_id}`,
-    );
+    return redirect(madeInitiativeLocation(url, result.new_initiative.ref_id));
   } catch (error) {
     return handleActionApiError(error);
   }

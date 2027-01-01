@@ -28,6 +28,8 @@ import { z } from "zod";
 import { parseForm, parseParams, parseQuery } from "zodix";
 import { DateTime } from "luxon";
 
+import { InInitiativesSection } from "#/core/apps/initiatives/sub/measure/component/in-initiatives-section";
+import { loadInitiativesForSubject } from "#/core/apps/initiatives/sub/measure/load-for-subject.server";
 import { noErrorNoData, noErrorSomeData } from "#/core/infra/action-result";
 import { useMarkInboxTask } from "#/core/common/sub/inbox_tasks/use-mark-inbox-task";
 import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
@@ -184,6 +186,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       stacksResponse,
       result,
       timePlanActivities,
+      initiatives,
     ] = await Promise.all([
       summaryPromise,
       apiClient.tags.tagFind({
@@ -207,6 +210,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         include_streak_marks_latest_date: latestDate,
       }),
       timePlanActivitiesPromise,
+      summaryPromise.then(({ workspace }) =>
+        loadInitiativesForSubject(apiClient, workspace!, {
+          tag: NamedEntityTag.HABIT,
+          refId: id,
+        }),
+      ),
     ]);
 
     return {
@@ -242,6 +251,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       publishEntity: result.publish_entity ?? null,
       owner: result.owner,
       accessStatus: result.access_status ?? null,
+      initiatives,
       timePlanActivities,
     };
   } catch (error) {
@@ -459,6 +469,16 @@ export default function Habit() {
           inputsEnabled={inputsEnabled}
           pendingSince={loaderData.habit.sync_pending_since ?? null}
           changes={habitSyncChanges(loaderData.habit)}
+        />
+
+        <InInitiativesSection
+          id="habit-initiatives"
+          subject={{
+            tag: NamedEntityTag.HABIT,
+            refId: loaderData.habit.ref_id,
+          }}
+          entries={loaderData.initiatives}
+          canAdd={!loaderData.habit.archived}
         />
 
         <StrataSection

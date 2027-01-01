@@ -15,6 +15,8 @@ import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 
+import { InitiativeLifePlanSection } from "#/core/apps/initiatives/component/life-plan-section";
+import { loadInitiativesForLifePlan } from "#/core/apps/initiatives/load-for-life-plan.server";
 import { noErrorNoData } from "#/core/infra/action-result";
 import { InlineRowField } from "#/core/infra/component/inline-row";
 import {
@@ -84,19 +86,28 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { id } = parseParams(params, ParamsSchema);
 
   try {
-    const [summaryResponse, allTags, response] = await Promise.all([
-      apiClient.application.getSummaries({
-        include_aspects: true,
-        include_goals: true,
-      }),
-      apiClient.tags.tagFind({
-        allow_archived: false,
-      }),
-      apiClient.lifePlan.goalLoad({
-        ref_id: id,
-        allow_archived: true,
-      }),
-    ]);
+    const summaryPromise = apiClient.application.getSummaries({
+      include_workspace: true,
+      include_aspects: true,
+      include_goals: true,
+    });
+    const [summaryResponse, initiatives, allTags, response] = await Promise.all(
+      [
+        summaryPromise,
+        summaryPromise.then(({ workspace }) =>
+          loadInitiativesForLifePlan(apiClient, workspace!, {
+            filter_goal_ref_ids: [id],
+          }),
+        ),
+        apiClient.tags.tagFind({
+          allow_archived: false,
+        }),
+        apiClient.lifePlan.goalLoad({
+          ref_id: id,
+          allow_archived: true,
+        }),
+      ],
+    );
 
     return {
       allAspects: summaryResponse.aspects as Array<AspectSummary>,
@@ -106,6 +117,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       tags: response.tags,
       note: response.note ?? null,
       allTags: allTags.tags,
+      initiatives,
     };
   } catch (error) {
     handleLoaderApiError(error);
@@ -290,6 +302,16 @@ export default function GoalView() {
           </Stack>
         </InlineRowField>
       </StrataSection>
+
+      <InitiativeLifePlanSection
+        id="goal-initiatives"
+        place={{
+          aspectRefId: loaderData.goal.aspect_ref_id,
+          goalRefId: loaderData.goal.ref_id,
+        }}
+        entries={loaderData.initiatives}
+        inputsEnabled={inputsEnabled}
+      />
 
       <StrataSection
         id="goal-note-section"

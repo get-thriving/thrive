@@ -11,10 +11,14 @@ import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
-import { expectPost } from "#/core/testing/route-cases";
+import { expectPost, withSummaries } from "#/core/testing/route-cases";
 import { aMetric } from "#/core/apps/metrics/testing/metric";
 import { anAccessStatus } from "#/core/common/sub/access/testing/access-status";
 import { anInboxTask } from "#/core/common/sub/inbox_tasks/testing/inbox-task";
+import {
+  aWeightEntry,
+  anInitiative,
+} from "#/core/apps/initiatives/testing/initiative";
 import * as page from "#/core/apps/metrics/routes/metrics/$id/details";
 
 vi.mock(
@@ -28,6 +32,10 @@ const METRIC = "/app/workspace/apps/metrics/1";
 
 describe("the metric details", () => {
   it("loads the metric and the page of its collection tasks asked for", async () => {
+    withSummaries();
+    apiClient.initiatives.initiativeMeasureFindForSubject.mockResolvedValue({
+      entries: [{ initiative: { ref_id: "4" } }],
+    } as never);
     apiClient.tags.tagFind.mockResolvedValue({ tags: [] } as never);
     apiClient.metrics.metricLoad.mockResolvedValue({
       metric: { ref_id: "1" },
@@ -50,7 +58,11 @@ describe("the metric details", () => {
       collectionTasksTotalCnt: 30,
       collectionTasksPageSize: 10,
       accessStatus: null,
+      initiatives: [{ initiative: { ref_id: "4" } }],
     });
+    expect(
+      apiClient.initiatives.initiativeMeasureFindForSubject,
+    ).toHaveBeenCalledWith({ subject: "Metric:std:1" });
   });
 
   it("saves one row, changing only its fields, and stays on the details", async () => {
@@ -181,6 +193,12 @@ describe("the metric details, shown", () => {
       pattern: PATTERN,
       loaderData: {
         metric: aMetric("1"),
+        initiatives: [
+          {
+            initiative: anInitiative("1", "Year of health"),
+            measure: aWeightEntry(),
+          },
+        ],
         note: null,
         tags: [],
         collectionTasks: [anInboxTask("5", { name: "Weigh in" } as never)],
@@ -262,6 +280,19 @@ describe("the metric details, shown", () => {
     show({ accessStatus: anAccessStatus("Metric:1", AccessLevel.READER) });
 
     expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
+  });
+
+  it("says which initiatives it is in, and can go in another", async () => {
+    show();
+
+    const row = await screen.findByRole("link", { name: /Year of health/u });
+    expect(row).toHaveAttribute("href", "/app/workspace/apps/initiatives/1");
+    expect(row).toHaveTextContent("On track");
+    expect(
+      screen
+        .getByRole("link", { name: "Add To Initiative" })
+        .getAttribute("href"),
+    ).toMatch("/app/workspace/apps/initiatives/add?subject=");
   });
 
   itExplainsLoadErrors(page, {

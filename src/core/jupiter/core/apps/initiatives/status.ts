@@ -30,6 +30,22 @@ export function initiativeStatusOrder(status: InitiativeStatus): number {
   }
 }
 
+/** How many there are of each status: `1 in progress, 2 finished`, or `none`. */
+export function initiativeStatusesSummary(
+  statuses: InitiativeStatus[],
+): string {
+  const counted = Object.values(InitiativeStatus)
+    .sort((a, b) => initiativeStatusOrder(a) - initiativeStatusOrder(b))
+    .map((status) => ({
+      count: statuses.filter((it) => it === status).length,
+      name: initiativeStatusName(status).toLowerCase(),
+    }))
+    .filter(({ count }) => count > 0);
+  return counted.length === 0
+    ? "none"
+    : counted.map(({ count, name }) => `${count} ${name}`).join(", ");
+}
+
 /** A change of status to offer, and why. */
 export interface InitiativeStatusOffer {
   why: string;

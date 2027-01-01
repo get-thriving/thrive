@@ -44,6 +44,11 @@ as efforts. You can change any of them to the other.
 To add one, press "Add outcome" or "Add effort", and find what you want to
 attach by its name. You can also make a new one from there.
 
+You can start from the other side too. The pages of metrics, smart lists,
+habits, chores and big plans have an "Initiatives" section, with the initiatives
+each is in and how it is going there. Press "Add To Initiative" in it to pick
+one, or to make one.
+
 ## Targets
 
 Each outcome and effort has a target, which depends on what it is:
@@ -81,3 +86,9 @@ the checkpoints.
 
 You can look at initiatives on a timeline, by aspect or by goal, or as a plain
 list. Those in progress say how their targets are going.
+
+They are also part of your [life plan](life-plan/overview.md). There each one
+shows under its goal, or under its aspect if it has no goal, and those that are
+finished are only counted until you ask for them. The pages of aspects, chapters
+and goals have an "Initiatives" section, and the history of work lists
+initiatives before anything else.

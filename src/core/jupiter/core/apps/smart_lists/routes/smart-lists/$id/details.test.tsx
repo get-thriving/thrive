@@ -7,9 +7,13 @@ import { makeApiError, validationErrorBody } from "#/core/testing/api-error";
 import { actionArgs, loaderArgs } from "#/core/testing/route-args";
 import { renderRoute } from "#/core/testing/render";
 import { itExplainsLoadErrors, recordPosts } from "#/core/testing/route-page";
-import { expectPost } from "#/core/testing/route-cases";
+import { expectPost, withSummaries } from "#/core/testing/route-cases";
 import { aSmartList } from "#/core/apps/smart_lists/testing/smart-list";
 import { anAccessStatus } from "#/core/common/sub/access/testing/access-status";
+import {
+  aPlaysEntry,
+  anInitiative,
+} from "#/core/apps/initiatives/testing/initiative";
 import * as page from "#/core/apps/smart_lists/routes/smart-lists/$id/details";
 
 vi.mock(
@@ -23,6 +27,10 @@ const LIST = "/app/workspace/apps/smart-lists/1";
 
 describe("the smart list details", () => {
   it("loads the list, its note and its tags", async () => {
+    withSummaries();
+    apiClient.initiatives.initiativeMeasureFindForSubject.mockResolvedValue({
+      entries: [{ initiative: { ref_id: "4" } }],
+    } as never);
     apiClient.smartLists.smartListLoad.mockResolvedValue({
       smart_list: { ref_id: "1" },
       note: null,
@@ -35,7 +43,11 @@ describe("the smart list details", () => {
       tags: [],
       allTags: [],
       accessStatus: null,
+      initiatives: [{ initiative: { ref_id: "4" } }],
     });
+    expect(
+      apiClient.initiatives.initiativeMeasureFindForSubject,
+    ).toHaveBeenCalledWith({ subject: "SmartList:std:1" });
   });
 
   it.each([
@@ -130,6 +142,12 @@ describe("the smart list details, shown", () => {
       pattern: PATTERN,
       loaderData: {
         smartList: aSmartList("1"),
+        initiatives: [
+          {
+            initiative: anInitiative("1", "Year of health"),
+            measure: aPlaysEntry(),
+          },
+        ],
         note: null,
         tags: [],
         allTags: [],
@@ -170,6 +188,19 @@ describe("the smart list details, shown", () => {
     show(anAccessStatus("SmartList:1", AccessLevel.READER));
 
     expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
+  });
+
+  it("says which initiatives it is in, and can go in another", async () => {
+    show();
+
+    const row = await screen.findByRole("link", { name: /Year of health/u });
+    expect(row).toHaveAttribute("href", "/app/workspace/apps/initiatives/1");
+    expect(row).toHaveTextContent("On track");
+    expect(
+      screen
+        .getByRole("link", { name: "Add To Initiative" })
+        .getAttribute("href"),
+    ).toMatch("/app/workspace/apps/initiatives/add?subject=");
   });
 
   itExplainsLoadErrors(page, {

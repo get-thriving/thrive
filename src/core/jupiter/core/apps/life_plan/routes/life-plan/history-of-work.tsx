@@ -7,6 +7,7 @@ import type {
   Habit,
   RecurringTaskPeriod,
   HabitFindResultEntry,
+  Initiative,
   AspectSummary,
 } from "@jupiter/webapi-client";
 import { WorkspaceFeature } from "@jupiter/webapi-client";
@@ -20,6 +21,9 @@ import { useContext, type PropsWithChildren } from "react";
 import { z } from "zod";
 import { Box, styled } from "@mui/material";
 
+import { InitiativeMetaText } from "#/core/apps/initiatives/component/meta-text";
+import { initiativeDatesName } from "#/core/apps/initiatives/initiative-date";
+import { sortInitiativesNaturally } from "#/core/apps/initiatives/root";
 import { sortAspectsByTreeOrder } from "#/core/apps/life_plan/sub/aspects/root";
 import {
   computeGoalHierarchicalNameFromRoot,
@@ -77,7 +81,22 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   const workspace = summaryResponse.workspace;
 
-  const [bigPlansResponse, habitsResponse, choresResponse] = await Promise.all([
+  const [
+    initiativesResponse,
+    bigPlansResponse,
+    habitsResponse,
+    choresResponse,
+  ] = await Promise.all([
+    workspace &&
+    isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.INITIATIVES)
+      ? apiClient.initiatives.initiativeFind({
+          allow_archived: true,
+          include_measures: false,
+          include_tags: false,
+          include_life_plan: false,
+          include_notes: false,
+        })
+      : null,
     workspace &&
     isWorkspaceFeatureAvailable(workspace, WorkspaceFeature.BIG_PLANS)
       ? apiClient.bigPlans.bigPlanFind({
@@ -113,6 +132,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return {
     aspects: (summaryResponse.aspects ?? []) as AspectSummary[],
     goals: (summaryResponse.goals ?? []) as GoalSummary[],
+    initiativeEntries: initiativesResponse?.entries ?? [],
     bigPlanEntries: (bigPlansResponse?.entries ??
       []) as BigPlanFindResultEntry[],
     habitEntries: (habitsResponse?.entries ?? []) as HabitFindResultEntry[],
@@ -138,6 +158,9 @@ export default function LifePlanHistoryOfWork() {
   const sortedGoals = sortGoalsNaturally(loaderData.goals);
   const goalsByRefId = new Map(sortedGoals.map((g) => [g.ref_id, g]));
 
+  const allInitiatives = sortInitiativesNaturally(
+    loaderData.initiativeEntries,
+  ).map((e) => e.initiative);
   const allBigPlans = loaderData.bigPlanEntries.map((e) => e.big_plan);
   const allHabits = loaderData.habitEntries.map((e) => e.habit);
   const allChores = loaderData.choreEntries.map((e) => e.chore);
@@ -150,6 +173,7 @@ export default function LifePlanHistoryOfWork() {
       work.aspect_ref_id === aspectRefId &&
       (work.goal_ref_id ?? null) === goalRefId;
     return {
+      initiatives: allInitiatives.filter(isUnder),
       habits: allHabits.filter(isUnder),
       chores: allChores.filter(isUnder),
       bigPlans: allBigPlans.filter(isUnder),
@@ -195,6 +219,7 @@ export default function LifePlanHistoryOfWork() {
               {(showGoals ? aspectGoals : []).map((goal) => {
                 const work = workOf(aspect.ref_id, goal.ref_id);
                 if (
+                  work.initiatives.length === 0 &&
                   work.habits.length === 0 &&
                   work.chores.length === 0 &&
                   work.bigPlans.length === 0
@@ -236,10 +261,12 @@ export const ErrorBoundary = makeBranchErrorBoundary(
   },
 );
 
-// The work under a goal, or under none: its habits, its chores, and its
-// big plans by the year they started, the latest first.
+// The work under a goal, or under none: its initiatives, which the rest may be a
+// part of, its habits, its chores, and its big plans by the year they started, the
+// latest first.
 function WorkUnder(props: {
   title: string;
+  initiatives: Initiative[];
   habits: Habit[];
   chores: Chore[];
   bigPlans: BigPlan[];
@@ -254,6 +281,26 @@ function WorkUnder(props: {
   return (
     <Box>
       <StandardDivider title={props.title} size="medium" />
+
+      {props.initiatives.length > 0 && (
+        <>
+          <StandardDivider title="🧭 Initiatives" size="small" />
+          <DenseLinksContainer>
+            {props.initiatives.map((it) => (
+              <DenseLinksItem key={`initiative-${it.ref_id}`} wide>
+                <DenseSingleLineLink
+                  to={`/app/workspace/apps/initiatives/${it.ref_id}`}
+                >
+                  <EntityNameComponent name={it.name} />
+                  <InitiativeMetaText>
+                    {initiativeDatesName(it.start_date, it.end_date)}
+                  </InitiativeMetaText>
+                </DenseSingleLineLink>
+              </DenseLinksItem>
+            ))}
+          </DenseLinksContainer>
+        </>
+      )}
 
       {props.habits.length > 0 && (
         <>
@@ -362,13 +409,13 @@ function DenseLinksContainer(props: PropsWithChildren) {
   );
 }
 
-function DenseLinksItem(props: PropsWithChildren) {
+function DenseLinksItem(props: PropsWithChildren<{ wide?: boolean }>) {
   const isBigScreen = useBigScreen();
 
   return (
     <Box
       sx={{
-        flexBasis: isBigScreen ? "18%" : "100%",
+        flexBasis: !isBigScreen ? "100%" : props.wide ? "auto" : "18%",
         flexGrow: 0,
         flexShrink: 0,
         minWidth: 0,

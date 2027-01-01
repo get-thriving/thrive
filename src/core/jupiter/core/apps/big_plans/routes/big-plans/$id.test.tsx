@@ -35,6 +35,10 @@ import { saveScoreAction } from "#/core/gamification/scores.server";
 import { anActivity } from "#/core/apps/time_plans/testing/activity";
 import { aTimePlan } from "#/core/apps/time_plans/testing/time-plan";
 import { anInDayBlock } from "#/core/common/sub/time_events/testing/in-day-entry";
+import {
+  aCheckEntry,
+  anInitiative,
+} from "#/core/apps/initiatives/testing/initiative";
 import * as page from "#/core/apps/big_plans/routes/big-plans/$id";
 import { aScoreOverview } from "#/core/gamification/testing/score";
 
@@ -57,6 +61,9 @@ const BIG_PLANS = "/app/workspace/apps/big-plans";
 function withBigPlan(closed: WorkspaceFeature[]) {
   withSummaries(closed, { big_plans: [] });
   noTagsOrContacts();
+  apiClient.initiatives.initiativeMeasureFindForSubject.mockResolvedValue({
+    entries: [{ initiative: { ref_id: "4" } }],
+  } as never);
   apiClient.bigPlans.bigPlanLoad.mockResolvedValue({
     big_plan: { ref_id: "3" },
     contacts: [],
@@ -80,6 +87,7 @@ describe("the big plan page's loader", () => {
       contacts: [],
       location: null,
       timePlanEntries: [{ ref_id: "7" }],
+      initiatives: [{ initiative: { ref_id: "4" } }],
       publishEntity: null,
     });
     expect(
@@ -87,6 +95,9 @@ describe("the big plan page's loader", () => {
     ).toHaveBeenCalledWith(
       expect.objectContaining({ target: "BigPlan:std:3" }),
     );
+    expect(
+      apiClient.initiatives.initiativeMeasureFindForSubject,
+    ).toHaveBeenCalledWith({ subject: "BigPlan:std:3" });
   });
 
   it("asks for no time plans when the workspace has none", async () => {
@@ -315,6 +326,12 @@ describe("the big plan page, shown", () => {
       phone: options.phone,
       loaderData: {
         bigPlan: PLAN,
+        initiatives: [
+          {
+            initiative: anInitiative("1", "Year of health"),
+            measure: aCheckEntry(),
+          },
+        ],
         stats: someBigPlanStats("3", 1, 0),
         aspect: anAspect("1", "Life", null),
         chapter: null,
@@ -468,6 +485,19 @@ describe("the big plan page, shown", () => {
     await screen.findByText("Task 7");
     expect(screen.queryByRole("link", { name: "Add" })).toBeNull();
     expect(screen.queryByText("Time Events")).toBeNull();
+  });
+
+  it("says which initiatives it is in, and can go in another", async () => {
+    show();
+
+    const row = await screen.findByRole("link", { name: /Year of health/u });
+    expect(row).toHaveAttribute("href", "/app/workspace/apps/initiatives/1");
+    expect(row).toHaveTextContent("On track");
+    expect(
+      screen
+        .getByRole("link", { name: "Add To Initiative" })
+        .getAttribute("href"),
+    ).toMatch("/app/workspace/apps/initiatives/add?subject=");
   });
 
   itExplainsLoadErrors(page, {

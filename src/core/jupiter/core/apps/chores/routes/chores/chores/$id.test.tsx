@@ -20,6 +20,10 @@ import { aLifePlan, anAspect } from "#/core/apps/life_plan/testing/life-plan";
 import { anAccessStatus } from "#/core/common/sub/access/testing/access-status";
 import { aNote } from "#/core/common/sub/notes/testing/note";
 import { aWorkspace } from "#/core/workspaces/testing/workspace";
+import {
+  aMealsEntry,
+  anInitiative,
+} from "#/core/apps/initiatives/testing/initiative";
 import * as page from "#/core/apps/chores/routes/chores/chores/$id";
 
 vi.mock(
@@ -34,6 +38,9 @@ const CHORES = "/app/workspace/apps/chores/chores";
 function withChore(closed: WorkspaceFeature[], stack: unknown = null) {
   withSummaries(closed);
   noTagsOrContacts();
+  apiClient.initiatives.initiativeMeasureFindForSubject.mockResolvedValue({
+    entries: [{ initiative: { ref_id: "4" } }],
+  } as never);
   apiClient.chores.choreStackFind.mockResolvedValue({
     entries: [{ chore_stack: { ref_id: "s1" } }],
   } as never);
@@ -65,12 +72,16 @@ describe("the chore page's loader", () => {
     expect(
       apiClient.timePlans.timePlanActivityFindForTarget,
     ).toHaveBeenCalledWith(expect.objectContaining({ target: "Chore:std:1" }));
+    expect(
+      apiClient.initiatives.initiativeMeasureFindForSubject,
+    ).toHaveBeenCalledWith({ subject: "Chore:std:1" });
     expect(data).toMatchObject({
       chore: { ref_id: "1" },
       allStacks: [{ ref_id: "s1" }],
       contacts: [],
       location: null,
       timePlanActivities: [{ ref_id: "7" }],
+      initiatives: [{ initiative: { ref_id: "4" } }],
     });
   });
 
@@ -243,6 +254,12 @@ describe("the chore page, shown", () => {
       pattern: PATTERN,
       loaderData: {
         chore: CHORE,
+        initiatives: [
+          {
+            initiative: anInitiative("1", "Year of health"),
+            measure: aMealsEntry(),
+          },
+        ],
         tags: [],
         note: null,
         aspect: anAspect("1", "Life", null),
@@ -363,6 +380,19 @@ describe("the chore page, shown", () => {
     await screen.findByText("Task 7");
     expect(screen.queryByRole("link", { name: "Add" })).toBeNull();
     expect(screen.queryByText("Time Events")).toBeNull();
+  });
+
+  it("says which initiatives it is in, and can go in another", async () => {
+    show();
+
+    const row = await screen.findByRole("link", { name: /Year of health/u });
+    expect(row).toHaveAttribute("href", "/app/workspace/apps/initiatives/1");
+    expect(row).toHaveTextContent("On track");
+    expect(
+      screen
+        .getByRole("link", { name: "Add To Initiative" })
+        .getAttribute("href"),
+    ).toMatch("/app/workspace/apps/initiatives/add?subject=");
   });
 
   itExplainsLoadErrors(page, {

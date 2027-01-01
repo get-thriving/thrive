@@ -16,6 +16,8 @@ import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 
+import { InitiativeLifePlanSection } from "#/core/apps/initiatives/component/life-plan-section";
+import { loadInitiativesForLifePlan } from "#/core/apps/initiatives/load-for-life-plan.server";
 import { noErrorNoData } from "#/core/infra/action-result";
 import { InlineRowField } from "#/core/infra/component/inline-row";
 import {
@@ -89,20 +91,29 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { id } = parseParams(params, ParamsSchema);
 
   try {
-    const [summaryResponse, allTags, response] = await Promise.all([
-      apiClient.application.getSummaries({
-        include_life_plan: true,
-        include_aspects: true,
-        include_milestones: true,
-      }),
-      apiClient.tags.tagFind({
-        allow_archived: false,
-      }),
-      apiClient.lifePlan.chapterLoad({
-        ref_id: id,
-        allow_archived: true,
-      }),
-    ]);
+    const summaryPromise = apiClient.application.getSummaries({
+      include_workspace: true,
+      include_life_plan: true,
+      include_aspects: true,
+      include_milestones: true,
+    });
+    const [summaryResponse, initiatives, allTags, response] = await Promise.all(
+      [
+        summaryPromise,
+        summaryPromise.then(({ workspace }) =>
+          loadInitiativesForLifePlan(apiClient, workspace!, {
+            filter_chapter_ref_ids: [id],
+          }),
+        ),
+        apiClient.tags.tagFind({
+          allow_archived: false,
+        }),
+        apiClient.lifePlan.chapterLoad({
+          ref_id: id,
+          allow_archived: true,
+        }),
+      ],
+    );
 
     return {
       lifePlan: summaryResponse.life_plan as LifePlan,
@@ -113,6 +124,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       tags: response.tags,
       note: response.note ?? null,
       allTags: allTags.tags,
+      initiatives,
     };
   } catch (error) {
     handleLoaderApiError(error);
@@ -313,6 +325,16 @@ export default function Chapter() {
           </Stack>
         </InlineRowField>
       </StrataSection>
+
+      <InitiativeLifePlanSection
+        id="chapter-initiatives"
+        place={{
+          aspectRefId: loaderData.chapter.aspect_ref_id,
+          chapterRefId: loaderData.chapter.ref_id,
+        }}
+        entries={loaderData.initiatives}
+        inputsEnabled={inputsEnabled}
+      />
 
       <StrataSection
         id="chapter-note-section"

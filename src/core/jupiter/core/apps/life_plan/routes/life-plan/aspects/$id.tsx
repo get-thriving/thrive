@@ -11,6 +11,8 @@ import { useContext } from "react";
 import { z } from "zod";
 import { parseForm, parseParams } from "zodix";
 
+import { InitiativeLifePlanSection } from "#/core/apps/initiatives/component/life-plan-section";
+import { loadInitiativesForLifePlan } from "#/core/apps/initiatives/load-for-life-plan.server";
 import { noErrorNoData } from "#/core/infra/action-result";
 import { InlineRowField } from "#/core/infra/component/inline-row";
 import {
@@ -76,18 +78,27 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { id } = parseParams(params, ParamsSchema);
 
   try {
-    const [summaryResponse, allTags, response] = await Promise.all([
-      apiClient.application.getSummaries({
-        include_aspects: true,
-      }),
-      apiClient.tags.tagFind({
-        allow_archived: false,
-      }),
-      apiClient.lifePlan.aspectLoad({
-        ref_id: id,
-        allow_archived: true,
-      }),
-    ]);
+    const summaryPromise = apiClient.application.getSummaries({
+      include_workspace: true,
+      include_aspects: true,
+    });
+    const [summaryResponse, initiatives, allTags, response] = await Promise.all(
+      [
+        summaryPromise,
+        summaryPromise.then(({ workspace }) =>
+          loadInitiativesForLifePlan(apiClient, workspace!, {
+            filter_aspect_ref_ids: [id],
+          }),
+        ),
+        apiClient.tags.tagFind({
+          allow_archived: false,
+        }),
+        apiClient.lifePlan.aspectLoad({
+          ref_id: id,
+          allow_archived: true,
+        }),
+      ],
+    );
 
     return {
       rootAspect: summaryResponse.root_aspect as AspectSummary,
@@ -96,6 +107,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       tags: response.tags,
       note: response.note,
       allTags: allTags.tags,
+      initiatives,
     };
   } catch (error) {
     handleLoaderApiError(error);
@@ -244,6 +256,13 @@ export default function Aspect() {
           </InlineRowField>
         )}
       </StrataSection>
+
+      <InitiativeLifePlanSection
+        id="aspect-initiatives"
+        place={{ aspectRefId: loaderData.aspect.ref_id }}
+        entries={loaderData.initiatives}
+        inputsEnabled={inputsEnabled}
+      />
 
       <StrataSection
         id="aspect-note-section"

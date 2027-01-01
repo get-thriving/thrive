@@ -98,7 +98,8 @@ export function SectionHeader(props: SectionHeaderProps) {
             fontFamily: theme.typography.caption.fontFamily,
             fontSize: strataType.meta.size,
             color: theme.palette.text.secondary,
-            flex: "0 1 auto",
+            // It gives way before the title does, which has no room to spare.
+            flex: "0 1000 auto",
             minWidth: 0,
             overflow: "hidden",
             textOverflow: "ellipsis",

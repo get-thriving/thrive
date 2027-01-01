@@ -18,6 +18,10 @@ import {
   aLifePlan,
   anAspect,
 } from "#/core/apps/life_plan/testing/life-plan";
+import {
+  anInitiative,
+  anInitiativeFound,
+} from "#/core/apps/initiatives/testing/initiative";
 import * as page from "#/core/apps/life_plan/routes/life-plan/chapters/$id";
 
 vi.mock(
@@ -36,6 +40,9 @@ describe("the chapter page's loader", () => {
       aspects: [{ ref_id: "1" }],
     });
     apiClient.tags.tagFind.mockResolvedValue({ tags: [] } as never);
+    apiClient.initiatives.initiativeFind.mockResolvedValue({
+      entries: [{ initiative: { ref_id: "4" } }],
+    } as never);
     apiClient.lifePlan.chapterLoad.mockResolvedValue({
       chapter: { ref_id: "5" },
       tags: [{ ref_id: "t" }],
@@ -47,12 +54,19 @@ describe("the chapter page's loader", () => {
       chapter: { ref_id: "5" },
       tags: [{ ref_id: "t" }],
       note: { ref_id: "n" },
+      initiatives: [{ initiative: { ref_id: "4" } }],
     });
+    expect(apiClient.initiatives.initiativeFind).toHaveBeenCalledWith(
+      expect.objectContaining({ filter_chapter_ref_ids: ["5"] }),
+    );
   });
 
   it("is not found for a chapter that is not there", async () => {
     withSummaries();
     apiClient.tags.tagFind.mockResolvedValue({ tags: [] } as never);
+    apiClient.initiatives.initiativeFind.mockResolvedValue({
+      entries: [{ initiative: { ref_id: "4" } }],
+    } as never);
     apiClient.lifePlan.chapterLoad.mockRejectedValue(makeApiError(404));
 
     await expect(page.loader(loaderArgs(PATH, PARAMS))).rejects.toMatchObject({
@@ -172,6 +186,7 @@ describe("the chapter page, shown", () => {
         },
         tags: [TAG],
         note,
+        initiatives: [anInitiativeFound(anInitiative("1", "Year of health"))],
         allTags: [TAG],
       },
       action: posts.action,
@@ -262,6 +277,20 @@ describe("the chapter page, shown", () => {
     show({ archived: true });
 
     expect(await screen.findByRole("textbox", { name: "Name" })).toBeDisabled();
+  });
+
+  it("lists its initiatives, and can have a new one", async () => {
+    show();
+
+    expect(
+      await screen.findByRole("link", { name: /Year of health/u }),
+    ).toHaveAttribute("href", "/app/workspace/apps/initiatives/1");
+    expect(
+      screen.getByRole("link", { name: "New Initiative" }),
+    ).toHaveAttribute(
+      "href",
+      "/app/workspace/apps/initiatives/new?aspect=2&chapter=5",
+    );
   });
 
   itExplainsLoadErrors(page, {

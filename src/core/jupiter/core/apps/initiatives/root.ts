@@ -1,7 +1,4 @@
-import type {
-  Initiative,
-  InitiativeFindResultEntry,
-} from "@jupiter/webapi-client";
+import type { Initiative } from "@jupiter/webapi-client";
 
 import {
   initiativeDateFirstDay,
@@ -13,10 +10,10 @@ import { initiativeStatusOrder } from "#/core/apps/initiatives/status";
  * Those in progress first and the finished ones last, and then by when they start,
  * when they end and their name.
  */
-export function sortInitiativesNaturally(
-  entries: InitiativeFindResultEntry[],
-): InitiativeFindResultEntry[] {
-  const keyOf = ({ initiative }: { initiative: Initiative }) =>
+export function sortInitiativesNaturally<E extends { initiative: Initiative }>(
+  entries: E[],
+): E[] {
+  const keyOf = ({ initiative }: E) =>
     [
       initiativeStatusOrder(initiative.status),
       initiativeDateFirstDay(initiative.start_date),

@@ -14,6 +14,10 @@ import {
   aMilestone,
   anAspect,
 } from "#/core/apps/life_plan/testing/life-plan";
+import {
+  anInitiative,
+  anInitiativeFound,
+} from "#/core/apps/initiatives/testing/initiative";
 import * as page from "#/core/apps/life_plan/routes/life-plan";
 import { makeIntent } from "#/core/infra/intent";
 
@@ -30,6 +34,9 @@ describe("the life plan page's loader", () => {
     apiClient.lifePlan.visionLoadActive.mockResolvedValue({
       vision: { ref_id: "v" },
       note: { ref_id: "n" },
+    } as never);
+    apiClient.initiatives.initiativeFind.mockResolvedValue({
+      entries: [{ initiative: { ref_id: "i" } }],
     } as never);
     for (const [method, key] of [
       ["aspectFind", "a"],
@@ -50,6 +57,7 @@ describe("the life plan page's loader", () => {
       chapters: [{ ref_id: "c" }],
       goals: [{ ref_id: "g" }],
       milestones: [{ ref_id: "m" }],
+      initiatives: [{ initiative: { ref_id: "i" } }],
     });
   });
 });
@@ -107,6 +115,7 @@ describe("the life plan page, shown", () => {
       milestones?: object[];
       chapters?: object[];
       goals?: object[];
+      initiatives?: object[];
     } = {},
     phone = false,
   ) {
@@ -122,6 +131,7 @@ describe("the life plan page, shown", () => {
         chapters: loaded.chapters ?? [],
         goals: loaded.goals ?? [],
         milestones: loaded.milestones ?? [],
+        initiatives: loaded.initiatives ?? [],
       },
       action: posts.action,
     });
@@ -178,6 +188,40 @@ describe("the life plan page, shown", () => {
     expect(screen.getByText("lived so far")).toBeTruthy();
     expect(screen.getByText("1990")).toBeTruthy();
     expect(screen.getByText("2000 (10s)")).toBeTruthy();
+  });
+
+  it("shows the initiatives under their goal, or their aspect without one", async () => {
+    const found = (refId: string, name: string, goal: string | null) =>
+      anInitiativeFound(
+        anInitiative(refId, name, { aspect_ref_id: "2", goal_ref_id: goal }),
+      );
+    show({
+      goals: [
+        { goal: aGoal("g1", "Run far", "2"), tags: [] },
+        { goal: aGoal("g2", "A marathon", "2", "g1"), tags: [] },
+      ],
+      initiatives: [
+        found("1", "No sofa", null),
+        found("2", "Race", "g2"),
+        found("3", "Shape", "g1"),
+      ],
+    });
+
+    await screen.findByText("🎯 Run far");
+    expect(
+      screen
+        .getAllByText(/^(🎯|🧭|⭐)/u)
+        .map((it) => it.textContent)
+        .slice(1, 7),
+    ).toEqual([
+      "⭐ Health",
+      "🎯 Run far",
+      "🧭 Shape",
+      "🎯 A marathon",
+      "🧭 Race",
+      "🧭 No sofa",
+    ]);
+    expect(screen.getByRole("link", { name: "New Initiative" })).toBeTruthy();
   });
 
   it("asks for milestones when there are none", async () => {

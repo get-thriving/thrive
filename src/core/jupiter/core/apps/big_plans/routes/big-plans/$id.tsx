@@ -37,6 +37,8 @@ import { parseForm, parseParams } from "zodix";
 import ViewKanbanIcon from "@mui/icons-material/ViewKanban";
 import ViewListIcon from "@mui/icons-material/ViewList";
 
+import { InInitiativesSection } from "#/core/apps/initiatives/sub/measure/component/in-initiatives-section";
+import { loadInitiativesForSubject } from "#/core/apps/initiatives/sub/measure/load-for-subject.server";
 import { kanbanMoveOf } from "#/core/common/sub/inbox_tasks/kanban-move";
 import { eisenIcon, eisenName } from "#/core/common/eisen";
 import { InboxTaskKanbanBoard } from "#/core/common/sub/inbox_tasks/component/kanban-board";
@@ -184,21 +186,33 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       },
     );
 
-    const [summaryResponse, allTags, allContacts, result, timePlanEntries] =
-      await Promise.all([
-        summaryPromise,
-        apiClient.tags.tagFind({
-          allow_archived: false,
+    const [
+      summaryResponse,
+      allTags,
+      allContacts,
+      result,
+      timePlanEntries,
+      initiatives,
+    ] = await Promise.all([
+      summaryPromise,
+      apiClient.tags.tagFind({
+        allow_archived: false,
+      }),
+      apiClient.contacts.contactFind({
+        allow_archived: false,
+      }),
+      apiClient.bigPlans.bigPlanLoad({
+        ref_id: id,
+        allow_archived: true,
+      }),
+      timePlanEntriesPromise,
+      summaryPromise.then(({ workspace }) =>
+        loadInitiativesForSubject(apiClient, workspace!, {
+          tag: NamedEntityTag.BIG_PLAN,
+          refId: id,
         }),
-        apiClient.contacts.contactFind({
-          allow_archived: false,
-        }),
-        apiClient.bigPlans.bigPlanLoad({
-          ref_id: id,
-          allow_archived: true,
-        }),
-        timePlanEntriesPromise,
-      ]);
+      ),
+    ]);
 
     return {
       bigPlan: result.big_plan,
@@ -228,6 +242,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       publishEntity: result.publish_entity ?? null,
       owner: result.owner,
       accessStatus: result.access_status ?? null,
+      initiatives,
     };
   } catch (error) {
     handleLoaderApiError(error);
@@ -553,6 +568,16 @@ export default function BigPlan() {
               ]}
             />
           }
+        />
+
+        <InInitiativesSection
+          id="big-plan-initiatives"
+          subject={{
+            tag: NamedEntityTag.BIG_PLAN,
+            refId: loaderData.bigPlan.ref_id,
+          }}
+          entries={loaderData.initiatives}
+          canAdd={!loaderData.bigPlan.archived}
         />
 
         <StrataSection

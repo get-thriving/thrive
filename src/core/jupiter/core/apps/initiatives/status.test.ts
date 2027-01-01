@@ -5,6 +5,7 @@ import {
   initiativeStatusName,
   initiativeStatusOffer,
   initiativeStatusOrder,
+  initiativeStatusesSummary,
 } from "#/core/apps/initiatives/status";
 
 const YEAR = { start_date: "2026-01", end_date: "2026-12" };
@@ -15,6 +16,17 @@ it("names every status, and orders what is going on first", () => {
       .sort((a, b) => initiativeStatusOrder(a) - initiativeStatusOrder(b))
       .map(initiativeStatusName),
   ).toEqual(["In progress", "Not started", "Finished"]);
+});
+
+it("counts the statuses there are", () => {
+  expect(initiativeStatusesSummary([])).toBe("none");
+  expect(
+    initiativeStatusesSummary([
+      InitiativeStatus.FINISHED,
+      InitiativeStatus.IN_PROGRESS,
+      InitiativeStatus.FINISHED,
+    ]),
+  ).toBe("1 in progress, 2 finished");
 });
 
 describe("initiativeStatusOffer", () => {

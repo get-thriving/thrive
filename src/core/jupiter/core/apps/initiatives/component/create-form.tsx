@@ -23,6 +23,7 @@ import {
   initiativeMonthOf,
 } from "#/core/apps/initiatives/initiative-date";
 import { initiativeDatesProblem } from "#/core/apps/initiatives/inline-rows";
+import type { InitiativePlace } from "#/core/apps/initiatives/new-initiative";
 import { LifePlanAssociations } from "#/core/apps/life_plan/components/life-plan-associations";
 import { lifePlanBirthdayDate } from "#/core/apps/life_plan/root";
 import { aDateToDate } from "#/core/common/adate";
@@ -46,6 +47,8 @@ import { isWorkspaceFeatureAvailable } from "#/core/workspaces/root";
 
 /** What the form needs loaded before it can show. */
 export interface InitiativeCreateFormData {
+  /** Where it goes in the life plan, when it is made from there. */
+  place: InitiativePlace | null;
   rootAspect: AspectSummary | null;
   lifePlan: LifePlan | null;
   allAspects: Array<AspectSummary> | null;
@@ -175,7 +178,11 @@ export function InitiativeCreateForm(props: InitiativeCreateFormProps) {
               <LifePlanAssociations
                 inputsEnabled={inputsEnabled}
                 allAspects={props.allAspects ?? []}
-                aspectDefaultValue={props.rootAspect?.ref_id ?? ""}
+                aspectDefaultValue={
+                  props.place?.aspectRefId ?? props.rootAspect?.ref_id ?? ""
+                }
+                chapterDefaultValue={props.place?.chapterRefId}
+                goalDefaultValue={props.place?.goalRefId}
                 allChapters={props.allChapters ?? []}
                 allGoals={props.allGoals ?? []}
                 birthday={lifePlanBirthdayDate(props.lifePlan)}

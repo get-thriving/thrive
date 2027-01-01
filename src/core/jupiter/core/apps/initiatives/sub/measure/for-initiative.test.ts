@@ -2,6 +2,7 @@ import { InitiativeMeasureRole, NamedEntityTag } from "@jupiter/webapi-client";
 import { describe, expect, it } from "vitest";
 
 import {
+  addToInitiativeLocation,
   madeForInitiativeLocation,
   newMeasureLocation,
   newSubjectLocation,
@@ -17,6 +18,12 @@ it("says where to add something", () => {
       refId: "4",
     }),
   ).toBe(`${NEW}?role=effort&subject=Habit%3Astd%3A4`);
+});
+
+it("says where to pick an initiative for something", () => {
+  expect(
+    addToInitiativeLocation({ tag: NamedEntityTag.HABIT, refId: "4" }),
+  ).toBe("/app/workspace/apps/initiatives/add?subject=Habit%3Astd%3A4");
 });
 
 describe("something new for an initiative", () => {
