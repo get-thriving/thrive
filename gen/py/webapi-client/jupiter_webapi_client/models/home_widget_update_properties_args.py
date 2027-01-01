@@ -8,6 +8,7 @@ from attrs import field as _attrs_field
 
 if TYPE_CHECKING:
     from ..models.empty_home_widget_properties import EmptyHomeWidgetProperties
+    from ..models.initiative_home_widget_properties import InitiativeHomeWidgetProperties
     from ..models.key_big_plans_progress_home_widget_properties import KeyBigPlansProgressHomeWidgetProperties
     from ..models.key_habits_streaks_home_widget_properties import KeyHabitsStreaksHomeWidgetProperties
 
@@ -21,17 +22,21 @@ class HomeWidgetUpdatePropertiesArgs:
 
     Attributes:
         ref_id (str): A generic entity id.
-        properties (EmptyHomeWidgetProperties | KeyBigPlansProgressHomeWidgetProperties |
-            KeyHabitsStreaksHomeWidgetProperties):
+        properties (EmptyHomeWidgetProperties | InitiativeHomeWidgetProperties | KeyBigPlansProgressHomeWidgetProperties
+            | KeyHabitsStreaksHomeWidgetProperties):
     """
 
     ref_id: str
     properties: (
-        EmptyHomeWidgetProperties | KeyBigPlansProgressHomeWidgetProperties | KeyHabitsStreaksHomeWidgetProperties
+        EmptyHomeWidgetProperties
+        | InitiativeHomeWidgetProperties
+        | KeyBigPlansProgressHomeWidgetProperties
+        | KeyHabitsStreaksHomeWidgetProperties
     )
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        from ..models.initiative_home_widget_properties import InitiativeHomeWidgetProperties  # noqa: PLC0415
         from ..models.key_big_plans_progress_home_widget_properties import KeyBigPlansProgressHomeWidgetProperties  # noqa: PLC0415
         from ..models.key_habits_streaks_home_widget_properties import KeyHabitsStreaksHomeWidgetProperties  # noqa: PLC0415
 
@@ -41,6 +46,8 @@ class HomeWidgetUpdatePropertiesArgs:
         if isinstance(self.properties, KeyHabitsStreaksHomeWidgetProperties):
             properties = self.properties.to_dict()
         elif isinstance(self.properties, KeyBigPlansProgressHomeWidgetProperties):
+            properties = self.properties.to_dict()
+        elif isinstance(self.properties, InitiativeHomeWidgetProperties):
             properties = self.properties.to_dict()
         else:
             properties = self.properties.to_dict()
@@ -59,6 +66,7 @@ class HomeWidgetUpdatePropertiesArgs:
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
         from ..models.empty_home_widget_properties import EmptyHomeWidgetProperties  # noqa: PLC0415
+        from ..models.initiative_home_widget_properties import InitiativeHomeWidgetProperties  # noqa: PLC0415
         from ..models.key_big_plans_progress_home_widget_properties import KeyBigPlansProgressHomeWidgetProperties  # noqa: PLC0415
         from ..models.key_habits_streaks_home_widget_properties import KeyHabitsStreaksHomeWidgetProperties  # noqa: PLC0415
 
@@ -67,7 +75,12 @@ class HomeWidgetUpdatePropertiesArgs:
 
         def _parse_properties(
             data: object,
-        ) -> EmptyHomeWidgetProperties | KeyBigPlansProgressHomeWidgetProperties | KeyHabitsStreaksHomeWidgetProperties:
+        ) -> (
+            EmptyHomeWidgetProperties
+            | InitiativeHomeWidgetProperties
+            | KeyBigPlansProgressHomeWidgetProperties
+            | KeyHabitsStreaksHomeWidgetProperties
+        ):
             try:
                 if not isinstance(data, dict):
                     raise TypeError()
@@ -84,11 +97,19 @@ class HomeWidgetUpdatePropertiesArgs:
                 return properties_type_1
             except (TypeError, ValueError, AttributeError, KeyError):
                 pass
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                properties_type_2 = InitiativeHomeWidgetProperties.from_dict(data)
+
+                return properties_type_2
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
             if not isinstance(data, dict):
                 raise TypeError()
-            properties_type_2 = EmptyHomeWidgetProperties.from_dict(data)
+            properties_type_3 = EmptyHomeWidgetProperties.from_dict(data)
 
-            return properties_type_2
+            return properties_type_3
 
         properties = _parse_properties(d.pop("properties"))
 

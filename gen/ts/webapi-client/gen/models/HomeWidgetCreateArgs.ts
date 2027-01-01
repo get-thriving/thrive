@@ -4,6 +4,7 @@
 /* eslint-disable */
 import type { EmptyHomeWidgetProperties } from './EmptyHomeWidgetProperties';
 import type { EntityId } from './EntityId';
+import type { InitiativeHomeWidgetProperties } from './InitiativeHomeWidgetProperties';
 import type { KeyBigPlansProgressHomeWidgetProperties } from './KeyBigPlansProgressHomeWidgetProperties';
 import type { KeyHabitsStreaksHomeWidgetProperties } from './KeyHabitsStreaksHomeWidgetProperties';
 import type { WidgetDimension } from './WidgetDimension';
@@ -17,6 +18,6 @@ export type HomeWidgetCreateArgs = {
     row: number;
     col: number;
     dimension: WidgetDimension;
-    properties: (KeyHabitsStreaksHomeWidgetProperties | KeyBigPlansProgressHomeWidgetProperties | EmptyHomeWidgetProperties | null);
+    properties: (KeyHabitsStreaksHomeWidgetProperties | KeyBigPlansProgressHomeWidgetProperties | InitiativeHomeWidgetProperties | EmptyHomeWidgetProperties | null);
 };
 

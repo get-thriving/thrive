@@ -115,6 +115,8 @@ class WidgetType(EnumValue):
     LIFE_WEEKS = "life-weeks"
     LIFE_VISION = "life-vision"
     LIFE_CHAPTERS = "life-chapters"
+    INITIATIVES_IN_PROGRESS = "initiatives-in-progress"
+    INITIATIVE = "initiative"
     COLLABORATION = "collaboration"
 
 
@@ -404,6 +406,45 @@ WIDGET_CONSTRAINTS = {
             ],
         },
         only_for_workspace_features=[WorkspaceFeature.LIFE_PLAN],
+        only_for_user_features=None,
+    ),
+    WidgetType.INITIATIVES_IN_PROGRESS: WidgetTypeConstraints(
+        allowed_dimensions={
+            HomeTabTarget.BIG_SCREEN: [
+                WidgetDimension.DIM_2x1,
+                WidgetDimension.DIM_3x1,
+                WidgetDimension.DIM_kx1,
+            ],
+            HomeTabTarget.SMALL_SCREEN: [
+                WidgetDimension.DIM_2x1,
+                WidgetDimension.DIM_2x1_SMALL_SCREEN_FLEX,
+                WidgetDimension.DIM_3x1,
+                WidgetDimension.DIM_3x1_SMALL_SCREEN_FLEX,
+                WidgetDimension.DIM_kx1,
+            ],
+        },
+        only_for_workspace_features=[WorkspaceFeature.INITIATIVES],
+        only_for_user_features=None,
+    ),
+    WidgetType.INITIATIVE: WidgetTypeConstraints(
+        allowed_dimensions={
+            HomeTabTarget.BIG_SCREEN: [
+                WidgetDimension.DIM_2x1,
+                WidgetDimension.DIM_2x2,
+                WidgetDimension.DIM_3x1,
+                WidgetDimension.DIM_3x2,
+                WidgetDimension.DIM_kx1,
+                WidgetDimension.DIM_kx2,
+            ],
+            HomeTabTarget.SMALL_SCREEN: [
+                WidgetDimension.DIM_2x1,
+                WidgetDimension.DIM_2x1_SMALL_SCREEN_FLEX,
+                WidgetDimension.DIM_3x1,
+                WidgetDimension.DIM_3x1_SMALL_SCREEN_FLEX,
+                WidgetDimension.DIM_kx1,
+            ],
+        },
+        only_for_workspace_features=[WorkspaceFeature.INITIATIVES],
         only_for_user_features=None,
     ),
     WidgetType.COLLABORATION: WidgetTypeConstraints(

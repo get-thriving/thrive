@@ -5,6 +5,7 @@
 import type { EmptyHomeWidgetProperties } from './EmptyHomeWidgetProperties';
 import type { EntityId } from './EntityId';
 import type { EntityName } from './EntityName';
+import type { InitiativeHomeWidgetProperties } from './InitiativeHomeWidgetProperties';
 import type { KeyBigPlansProgressHomeWidgetProperties } from './KeyBigPlansProgressHomeWidgetProperties';
 import type { KeyHabitsStreaksHomeWidgetProperties } from './KeyHabitsStreaksHomeWidgetProperties';
 import type { Timestamp } from './Timestamp';
@@ -25,6 +26,6 @@ export type HomeWidget = {
     home_tab_ref_id: string;
     the_type: WidgetType;
     geometry: WidgetGeometry;
-    properties: (KeyHabitsStreaksHomeWidgetProperties | KeyBigPlansProgressHomeWidgetProperties | EmptyHomeWidgetProperties);
+    properties: (KeyHabitsStreaksHomeWidgetProperties | KeyBigPlansProgressHomeWidgetProperties | InitiativeHomeWidgetProperties | EmptyHomeWidgetProperties);
 };
 

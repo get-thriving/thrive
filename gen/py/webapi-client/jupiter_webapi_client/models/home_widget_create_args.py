@@ -11,6 +11,7 @@ from ..models.widget_type import WidgetType
 
 if TYPE_CHECKING:
     from ..models.empty_home_widget_properties import EmptyHomeWidgetProperties
+    from ..models.initiative_home_widget_properties import InitiativeHomeWidgetProperties
     from ..models.key_big_plans_progress_home_widget_properties import KeyBigPlansProgressHomeWidgetProperties
     from ..models.key_habits_streaks_home_widget_properties import KeyHabitsStreaksHomeWidgetProperties
 
@@ -28,8 +29,8 @@ class HomeWidgetCreateArgs:
         row (int):
         col (int):
         dimension (WidgetDimension): A dimension of a widget.
-        properties (EmptyHomeWidgetProperties | KeyBigPlansProgressHomeWidgetProperties |
-            KeyHabitsStreaksHomeWidgetProperties | None):
+        properties (EmptyHomeWidgetProperties | InitiativeHomeWidgetProperties | KeyBigPlansProgressHomeWidgetProperties
+            | KeyHabitsStreaksHomeWidgetProperties | None):
     """
 
     home_tab_ref_id: str
@@ -39,6 +40,7 @@ class HomeWidgetCreateArgs:
     dimension: WidgetDimension
     properties: (
         EmptyHomeWidgetProperties
+        | InitiativeHomeWidgetProperties
         | KeyBigPlansProgressHomeWidgetProperties
         | KeyHabitsStreaksHomeWidgetProperties
         | None
@@ -47,6 +49,7 @@ class HomeWidgetCreateArgs:
 
     def to_dict(self) -> dict[str, Any]:
         from ..models.empty_home_widget_properties import EmptyHomeWidgetProperties  # noqa: PLC0415
+        from ..models.initiative_home_widget_properties import InitiativeHomeWidgetProperties  # noqa: PLC0415
         from ..models.key_big_plans_progress_home_widget_properties import KeyBigPlansProgressHomeWidgetProperties  # noqa: PLC0415
         from ..models.key_habits_streaks_home_widget_properties import KeyHabitsStreaksHomeWidgetProperties  # noqa: PLC0415
 
@@ -64,6 +67,8 @@ class HomeWidgetCreateArgs:
         if isinstance(self.properties, KeyHabitsStreaksHomeWidgetProperties):
             properties = self.properties.to_dict()
         elif isinstance(self.properties, KeyBigPlansProgressHomeWidgetProperties):
+            properties = self.properties.to_dict()
+        elif isinstance(self.properties, InitiativeHomeWidgetProperties):
             properties = self.properties.to_dict()
         elif isinstance(self.properties, EmptyHomeWidgetProperties):
             properties = self.properties.to_dict()
@@ -88,6 +93,7 @@ class HomeWidgetCreateArgs:
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
         from ..models.empty_home_widget_properties import EmptyHomeWidgetProperties  # noqa: PLC0415
+        from ..models.initiative_home_widget_properties import InitiativeHomeWidgetProperties  # noqa: PLC0415
         from ..models.key_big_plans_progress_home_widget_properties import KeyBigPlansProgressHomeWidgetProperties  # noqa: PLC0415
         from ..models.key_habits_streaks_home_widget_properties import KeyHabitsStreaksHomeWidgetProperties  # noqa: PLC0415
 
@@ -106,6 +112,7 @@ class HomeWidgetCreateArgs:
             data: object,
         ) -> (
             EmptyHomeWidgetProperties
+            | InitiativeHomeWidgetProperties
             | KeyBigPlansProgressHomeWidgetProperties
             | KeyHabitsStreaksHomeWidgetProperties
             | None
@@ -131,13 +138,22 @@ class HomeWidgetCreateArgs:
             try:
                 if not isinstance(data, dict):
                     raise TypeError()
-                properties_type_2 = EmptyHomeWidgetProperties.from_dict(data)
+                properties_type_2 = InitiativeHomeWidgetProperties.from_dict(data)
 
                 return properties_type_2
             except (TypeError, ValueError, AttributeError, KeyError):
                 pass
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                properties_type_3 = EmptyHomeWidgetProperties.from_dict(data)
+
+                return properties_type_3
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
             return cast(
                 EmptyHomeWidgetProperties
+                | InitiativeHomeWidgetProperties
                 | KeyBigPlansProgressHomeWidgetProperties
                 | KeyHabitsStreaksHomeWidgetProperties
                 | None,

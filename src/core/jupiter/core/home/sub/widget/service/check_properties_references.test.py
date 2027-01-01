@@ -7,12 +7,20 @@ from jupiter.core.apps.big_plans.use_case.archive import (
     BigPlanArchiveUseCase,
 )
 from jupiter.core.apps.habits.testing.builders import a_habit, habit_link
+from jupiter.core.apps.initiatives.testing.builders import an_initiative
+from jupiter.core.apps.initiatives.use_case.archive import (
+    InitiativeArchiveArgs,
+    InitiativeArchiveUseCase,
+)
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.status.root import (
     UserNotAllowedAccessToEntityError,
 )
 from jupiter.core.common.sub.access.testing.builders import another_user, invite
 from jupiter.core.home.sub.widget.properties.empty import EmptyHomeWidgetProperties
+from jupiter.core.home.sub.widget.properties.initiative import (
+    InitiativeHomeWidgetProperties,
+)
 from jupiter.core.home.sub.widget.properties.key_big_plans_progress import (
     KeyBigPlansProgressHomeWidgetProperties,
 )
@@ -58,6 +66,24 @@ async def test_what_the_user_can_read_is_fine(world: World) -> None:
         KeyBigPlansProgressHomeWidgetProperties.new([big_plan.ref_id]),
         world.user_ref_id,
     )
+
+
+async def test_an_initiative_is_checked_when_one_is_chosen(world: World) -> None:
+    """It is one that the user can read, and is not archived."""
+    bob = await another_user(world, "Bob")
+    initiative = await an_initiative(world)
+    properties = InitiativeHomeWidgetProperties.new(initiative.ref_id)
+
+    await _check(world, InitiativeHomeWidgetProperties.new(None), bob)
+    await _check(world, properties, world.user_ref_id)
+    with pytest.raises(UserNotAllowedAccessToEntityError):
+        await _check(world, properties, bob)
+
+    await world.execute(
+        InitiativeArchiveUseCase, InitiativeArchiveArgs(ref_id=initiative.ref_id)
+    )
+    with pytest.raises(InputValidationError, match="is archived"):
+        await _check(world, properties, world.user_ref_id)
 
 
 async def test_what_the_user_cannot_read_is_refused(world: World) -> None:

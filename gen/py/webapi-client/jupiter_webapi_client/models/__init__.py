@@ -624,6 +624,8 @@ from .initiative_create_result import InitiativeCreateResult
 from .initiative_find_args import InitiativeFindArgs
 from .initiative_find_result import InitiativeFindResult
 from .initiative_find_result_entry import InitiativeFindResultEntry
+from .initiative_home_widget_properties import InitiativeHomeWidgetProperties
+from .initiative_home_widget_properties_kind import InitiativeHomeWidgetPropertiesKind
 from .initiative_load_args import InitiativeLoadArgs
 from .initiative_load_result import InitiativeLoadResult
 from .initiative_measure import InitiativeMeasure
@@ -2240,6 +2242,8 @@ __all__ = (
     "InitiativeFindArgs",
     "InitiativeFindResult",
     "InitiativeFindResultEntry",
+    "InitiativeHomeWidgetProperties",
+    "InitiativeHomeWidgetPropertiesKind",
     "InitiativeLoadArgs",
     "InitiativeLoadResult",
     "InitiativeMeasure",

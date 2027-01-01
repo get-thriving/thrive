@@ -2,9 +2,13 @@
 
 from jupiter.core.apps.big_plans.root import BigPlan
 from jupiter.core.apps.habits.sub.habit.root import Habit
+from jupiter.core.apps.initiatives.root import Initiative
 from jupiter.core.common.sub.access.access_level import AccessLevel
 from jupiter.core.common.sub.access.sub.status.service.check_for_acl import (
     CheckForAclService,
+)
+from jupiter.core.home.sub.widget.properties.initiative import (
+    InitiativeHomeWidgetProperties,
 )
 from jupiter.core.home.sub.widget.properties.key_big_plans_progress import (
     KeyBigPlansProgressHomeWidgetProperties,
@@ -41,6 +45,13 @@ class CheckHomeWidgetPropertiesReferencesService:
         elif isinstance(properties, KeyBigPlansProgressHomeWidgetProperties):
             await self._check_entities(
                 uow, user_ref_id, BigPlan, properties.big_plan_ref_ids
+            )
+        elif (
+            isinstance(properties, InitiativeHomeWidgetProperties)
+            and properties.initiative_ref_id is not None
+        ):
+            await self._check_entities(
+                uow, user_ref_id, Initiative, [properties.initiative_ref_id]
             )
 
     async def _check_entities(

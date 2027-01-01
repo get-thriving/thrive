@@ -25,5 +25,7 @@ export enum WidgetType {
     LIFE_WEEKS = 'life-weeks',
     LIFE_VISION = 'life-vision',
     LIFE_CHAPTERS = 'life-chapters',
+    INITIATIVES_IN_PROGRESS = 'initiatives-in-progress',
+    INITIATIVE = 'initiative',
     COLLABORATION = 'collaboration',
 }

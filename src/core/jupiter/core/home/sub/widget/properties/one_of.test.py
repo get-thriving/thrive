@@ -5,6 +5,9 @@ from typing import Any, cast
 import jupiter.core
 import pytest
 from jupiter.core.home.sub.widget.properties.empty import EmptyHomeWidgetProperties
+from jupiter.core.home.sub.widget.properties.initiative import (
+    InitiativeHomeWidgetProperties,
+)
 from jupiter.core.home.sub.widget.properties.key_big_plans_progress import (
     KeyBigPlansProgressHomeWidgetProperties,
 )
@@ -70,6 +73,8 @@ def _decoder(
         _habits(),
         _big_plans("3", "1", "2"),
         _big_plans(),
+        InitiativeHomeWidgetProperties.new(EntityId("3")),
+        InitiativeHomeWidgetProperties.new(None),
         EmptyHomeWidgetProperties.new(),
     ],
 )
@@ -121,6 +126,13 @@ def test_key_big_plans_progress_start_with_no_big_plans() -> None:
     )
 
 
+def test_an_initiative_widget_starts_with_none_chosen() -> None:
+    """A fresh initiative widget has nothing to show yet."""
+    assert build_default_home_widget_properties(
+        WidgetType.INITIATIVE
+    ) == InitiativeHomeWidgetProperties.new(None)
+
+
 @pytest.mark.parametrize(
     ("the_type", "properties"),
     [
@@ -130,6 +142,11 @@ def test_key_big_plans_progress_start_with_no_big_plans() -> None:
         (WidgetType.KEY_HABITS_STREAKS, _big_plans("1")),
         (WidgetType.KEY_BIG_PLANS_PROGRESS, EmptyHomeWidgetProperties.new()),
         (WidgetType.KEY_BIG_PLANS_PROGRESS, _habits("1")),
+        (WidgetType.INITIATIVE, _big_plans("1")),
+        (
+            WidgetType.INITIATIVES_IN_PROGRESS,
+            InitiativeHomeWidgetProperties.new(EntityId("1")),
+        ),
     ],
 )
 def test_properties_of_another_type_are_refused(

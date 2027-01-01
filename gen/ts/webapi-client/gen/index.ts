@@ -540,6 +540,7 @@ export type { InitiativeDate } from './models/InitiativeDate';
 export type { InitiativeFindArgs } from './models/InitiativeFindArgs';
 export type { InitiativeFindResult } from './models/InitiativeFindResult';
 export type { InitiativeFindResultEntry } from './models/InitiativeFindResultEntry';
+export { InitiativeHomeWidgetProperties } from './models/InitiativeHomeWidgetProperties';
 export type { InitiativeLoadArgs } from './models/InitiativeLoadArgs';
 export type { InitiativeLoadResult } from './models/InitiativeLoadResult';
 export type { InitiativeMeasure } from './models/InitiativeMeasure';
