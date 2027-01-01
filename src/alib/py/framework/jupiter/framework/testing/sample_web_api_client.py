@@ -141,6 +141,7 @@ class FindBooksArgs:
             genre=Genre(d.pop("genre")),
             limit=cast(int | Unset, d.pop("limit", UNSET)),
             title=cast(str | None | Unset, d.pop("title", UNSET)),
+            keywords=cast(list[str] | Unset, d.pop("keywords", UNSET)),
         )
 
 

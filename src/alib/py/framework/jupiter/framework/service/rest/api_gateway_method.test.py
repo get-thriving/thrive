@@ -448,6 +448,23 @@ def test_a_get_takes_its_arguments_from_the_query_and_the_path(
     assert body == FindBooksArgs(ref_id="7", genre=Genre.FICTION, title="Dune")
 
 
+def test_a_get_takes_a_list_as_the_same_argument_several_times(
+    ports: _GatewayPorts, finder: TestClient
+) -> None:
+    """All of them, as the schema says, and a list of one from a single one."""
+    ports.answers["find_books"] = _ok(FindBooksResult(books=[], counts=ShelfCounts()))
+
+    finder.get(
+        "/shelves/7/books?genre=fiction&keywords=sand&keywords=worms", headers=_AUTH
+    )
+    finder.get("/shelves/7/books?genre=fiction&keywords=sand", headers=_AUTH)
+
+    assert [body for _, body, _ in ports.calls] == [
+        FindBooksArgs(ref_id="7", genre=Genre.FICTION, keywords=["sand", "worms"]),
+        FindBooksArgs(ref_id="7", genre=Genre.FICTION, keywords=["sand"]),
+    ]
+
+
 def test_a_get_with_missing_arguments_is_a_bad_request(finder: TestClient) -> None:
     """The genre is required."""
     response = finder.get("/shelves/7/books", headers=_AUTH)

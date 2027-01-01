@@ -3,7 +3,7 @@
 import json
 from contextvars import ContextVar
 from http import HTTPStatus
-from typing import Any
+from typing import Any, cast
 
 import attr
 import httpx
@@ -249,6 +249,59 @@ async def _untyped_call(  # type: ignore[explicit-any]
     *, client: SampleClient, body: _Untyped | Unset
 ) -> Response[ErrorResponse | Any]:
     raise AssertionError("not called")
+
+
+@attr.define
+class _ShelveArgs:
+    """Arguments with an object, and with a change to one."""
+
+    size: Dimensions
+    box: "_BoxUpdate"
+
+    @classmethod
+    def from_dict(cls, src: dict[str, Any]) -> "_ShelveArgs":  # type: ignore[explicit-any]
+        return cls(size=Dimensions(**src["size"]), box=_BoxUpdate(**src["box"]))
+
+
+@attr.define
+class _BoxUpdate:
+    should_change: bool
+    value: Dimensions | Unset = attr.field(factory=Unset)
+
+
+async def _shelve(
+    *, client: SampleClient, body: _ShelveArgs | Unset
+) -> Response[ErrorResponse | BookCard]:
+    return cast(
+        Response[ErrorResponse | BookCard], await client.backend("shelve", body)
+    )
+
+
+async def test_a_tool_takes_objects_as_what_they_are_made_of() -> None:
+    """And not as text, which the call could not use."""
+    api = ScriptedApi(answers={"shelve": _ok(_DUNE)})
+    server = _server(api, "token-1", _Tool.tool("shelve", "Shelve.", _shelve))
+
+    (tool,) = await server.list_tools()
+    await _call(
+        server,
+        "shelve",
+        {
+            "size": {"width_mm": 1, "height_mm": 2},
+            "box": {"width_mm": 3, "height_mm": 4},
+        },
+    )
+
+    assert set(tool.input_schema["$defs"]["Dimensions"]["required"]) == {
+        "width_mm",
+        "height_mm",
+    }
+    ((_, body, _),) = api.calls
+    assert isinstance(body, _ShelveArgs)
+    assert body.size == Dimensions(width_mm=1, height_mm=2)
+    assert body.box.should_change
+    with pytest.raises(ToolError, match="height_mm"):
+        await server.call_tool("shelve", {"size": {"width_mm": 1}})
 
 
 async def test_a_field_with_no_type_is_taken_as_a_string() -> None:

@@ -306,6 +306,17 @@ def _decompose_union(  # type: ignore[explicit-any]
     return has_unset, has_none, Union[tuple(rest)]
 
 
+def _list_fields(  # type: ignore[explicit-any]
+    args_type: type[Any], unset_marker: type[WebApiUnsetMarker]
+) -> set[str]:
+    """The fields that are lists, which a query has once for each of their items."""
+    return {
+        name
+        for name, hint in _resolve_attrs_hints(args_type).items()
+        if get_origin(_decompose_union(hint, unset_marker)[2]) is list
+    }
+
+
 def _build_openapi_schemas_for_type(  # type: ignore[explicit-any]
     root_type: type[Any] | None,
     unset_marker: type[WebApiUnsetMarker],
@@ -714,7 +725,13 @@ class RestApiGatewayMethod(
         ) -> _ApiArgsT | None:
             """Parse query params from the request into the args type, or None on error."""
             try:
-                query_dict = dict(request.query_params)
+                lists = _list_fields(args_type, self.unset_marker_type())
+                query_dict: dict[str, object] = {
+                    name: (
+                        request.query_params.getlist(name) if name in lists else value
+                    )
+                    for name, value in request.query_params.items()
+                }
                 query_dict.update(_reduce_path_params(request))
                 return args_type.from_dict(query_dict)  # type: ignore[no-any-return]
             except (KeyError, ValueError, TypeError):

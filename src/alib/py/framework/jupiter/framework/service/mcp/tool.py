@@ -19,9 +19,7 @@ import httpx
 from jupiter.framework.base.trace_id import TraceId
 from jupiter.framework.global_properties import GlobalProperties
 from jupiter.framework.ports import Ports
-from jupiter.framework.service.mcp.resource import (
-    _to_primitive_type,
-)
+from jupiter.framework.service.mcp.argument_type import argument_type
 from jupiter.framework.service.mcp.service import McpItem
 from jupiter.framework.service.mcp.webapi_error import describe_webapi_error
 from jupiter.framework.service.rest.api_gateway_method import (
@@ -181,7 +179,7 @@ class McpApiGatewayTool(
                     _, value_has_none, value_clean = _decompose_union(
                         value_hint, unset_marker
                     )
-                    value_prim = _to_primitive_type(value_clean)
+                    value_prim = argument_type(value_clean, unset_marker)
                     doc = "Omit to leave unchanged."
                     if value_has_none:
                         value_prim = Optional[value_prim]
@@ -198,7 +196,7 @@ class McpApiGatewayTool(
                     continue
 
                 has_unset, has_none, clean = _decompose_union(ft, unset_marker)
-                prim_clean = _to_primitive_type(clean)
+                prim_clean = argument_type(clean, unset_marker)
 
                 if has_none:
                     prim_final: Any = Optional[prim_clean]  # type: ignore[explicit-any]
