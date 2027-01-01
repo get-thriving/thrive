@@ -47,7 +47,7 @@ export function BarControls(props: PropsWithChildren<BarControlsProps>) {
     if (element === null || content === null || columnKey === null) {
       return;
     }
-    function check() {
+    function check(settled: boolean) {
       if (element === null || content === null) {
         return;
       }
@@ -58,15 +58,19 @@ export function BarControls(props: PropsWithChildren<BarControlsProps>) {
         if (folded < MAX_FOLDED) {
           setFolded(folded + 1);
         }
-      } else if (folded > 0) {
+      } else if (folded > 0 && settled) {
         const before = needed.current[folded - 1];
         if (before === undefined || element.clientWidth >= before) {
           setFolded(folded - 1);
         }
       }
     }
-    check();
-    const observer = new ResizeObserver(check);
+    // The `⋯` button comes and goes with what is folded, and takes room from the
+    // bar, but only after this effect. So the room to unfold is measured once the
+    // page is laid out with it, which the observer does first thing. Measured here
+    // it could be enough without the button and not with it, back and forth.
+    check(false);
+    const observer = new ResizeObserver(() => check(true));
     // The room changes with the bar, and what they need with their own text.
     observer.observe(element);
     observer.observe(content);

@@ -30,7 +30,9 @@ source tasks/_common.sh
 
 # Python runs from the itests environment, which has the WebAPI client and Playwright.
 run_screenshots() {
-    uv run --project itests python src/docs/screenshots/run.py --config "$usage_config" "$@"
+    uv run --project itests python src/docs/screenshots/run.py --config "$usage_config" \
+        --out-dir ".build-cache/${usage_instance}/out" --state-file ".build-cache/${usage_instance}/state.json" \
+        --client-version "${VERSION}" "$@"
 }
 
 if [[ -n "${usage_list}" ]]; then
