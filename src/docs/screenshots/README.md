@@ -12,6 +12,9 @@ mise run build:docs-screenshots
 Then look at the result with `git status src/docs assets` and `git diff`, and
 commit the pictures that changed.
 
+The pictures of the apps in the stores come from here too, see
+[The stores](#the-stores).
+
 ## What it does
 
 1. Starts a **separate, fresh instance** called `docs-screenshots` (its own
@@ -53,6 +56,16 @@ A kind of screen: `width`, `height`, `scale` (device pixel ratio), `mobile`
 (touch device) and `trim_bottom` (the dev builds show a banner along the bottom
 of the page, which is cut off; 26 by default). The config has `desktop`,
 `mobile` and `form` (small window for the logged-out forms).
+
+With a `front_door` (`appShell`, `appPlatform`, `appDistribution`), Thrive is
+opened as one of our apps opens it, and lays itself out as it does there.
+
+### `assets_root` and `extends`
+
+`assets_root` is the folder the `assets` of the shots are in, from the root of the
+repository. With `extends = "other.toml"` a config takes the user, the workspace,
+the profiles and the data of another one, and adds its own data after them. The
+shots are only its own.
 
 ### `[[seed]]`: the data
 
@@ -109,6 +122,8 @@ steps = [{ press = "f" }, { type = "dent", wait = 4000 }]
   picture of a logged-out page. `settle_ms` waits longer after loading.
   `clip = { x, y, width, height }` crops (the page, minus the dev banner, by
   default). `retries` is the number of attempts (2 by default).
+* `profiles = ["iphone", "ipad"]`, in place of `profile`, takes the picture on each
+  of these screens. `{profile}` in the `name` and the `assets` is the screen's name.
 * `continue_from_previous = true` stays on the page that the previous shot ended
   on, instead of loading `path`. With `--only` the previous shot runs too.
 * `steps` is a list. Each one does one thing, then waits `wait` milliseconds
@@ -124,6 +139,7 @@ steps = [{ press = "f" }, { type = "dent", wait = 4000 }]
 | `click = "#account-menu"` (`nth`) | Click a CSS selector. |
 | `fill = "form input"`, `value = "text"` | Fill an input. |
 | `scroll_to_text = "Occasions"` (`exact`, `nth`) | Scroll to some text. |
+| `scroll_to_top = "#activities"` | Scroll until a CSS selector is at the top. |
 | `wheel = 900` | Scroll the page by pixels. |
 | `focus_editor = true` | Click into the first rich text editor. |
 | `wait_until_button_enabled = "Run Report"` | Wait for a button to be usable. |
@@ -139,6 +155,35 @@ they do not leak into the others.
    look at `.build-cache/docs-screenshots/out/my-shot.png`. Use `--keep` and
    then `--reuse` to iterate without recreating the data every time.
 3. Run it without `--no-install` and reference the new file from the docs page.
+
+## The stores
+
+[store.toml](store.toml) has the pictures of the mobile and Mac apps for the App Store
+and Google Play: the same demo workspace, as the apps show it, in the sizes the
+stores take.
+
+```bash
+mise run build:store-screenshots
+```
+
+They go to `assets`. Look at them, commit them, and upload them in the order of the
+file:
+
+| Pictures | Where |
+| -------- | ----- |
+| `showcase-iphone-<screen>.png` | App Store Connect, iPhone 6.9" |
+| `showcase-iphone-6-3-*.png` | App Store Connect, iPhone 6.1" or 6.3" |
+| `showcase-ipad-*.png` | App Store Connect, iPad 13" |
+| `showcase-desktop-*.png` | App Store Connect, Mac (and the README of the repository) |
+| `showcase-android-<screen>.png` | Play Console, phone |
+| `showcase-android-7-inch-*.png` | Play Console, 7-inch tablet |
+| `showcase-android-10-inch-*.png` | Play Console, 10-inch tablet |
+| `showcase-android-feature.png` | Play Console, feature graphic |
+
+App Store Connect refuses a picture in the place for another size. Take the ones of one
+screen with its name, as in `--only iphone-6-3`, and one picture
+with `--only iphone-home`. The flags are those above, but for `--instance`, `--config` and
+`--seed-only`. Its instance is called `store-screenshots`.
 
 ## Not covered
 
