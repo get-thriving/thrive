@@ -308,6 +308,7 @@ _ONE_TO_ONE_SOURCES = (
     "src/shell/pages/**/*.js",
     "src/desktop/main.js",
     "src/desktop/src/**/*.js",
+    "src/desktop/forge/**/*.js",
     "src/mobile/src/**/*.js",
 )
 _ONE_TO_ONE_SKIPPED = (
