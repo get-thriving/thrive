@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from dataclasses import dataclass, field
+from typing import assert_never
 
 from jupiter.core.apps.big_plans.root import BigPlan
 from jupiter.core.apps.big_plans.stats import BigPlanStats
@@ -266,6 +267,8 @@ class InitiativeProgressService:
                 return times_progress(
                     target, moment, self._due_tasks(user, moment, measure, facts)
                 )
+            case _:
+                assert_never(measure.target)
 
     def _standing(
         self, user: User, moment: InitiativeMoment, big_plan: BigPlan, facts: _Facts
