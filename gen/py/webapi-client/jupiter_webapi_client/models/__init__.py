@@ -631,6 +631,9 @@ from .initiative_measure_archive_args import InitiativeMeasureArchiveArgs
 from .initiative_measure_create_args import InitiativeMeasureCreateArgs
 from .initiative_measure_create_result import InitiativeMeasureCreateResult
 from .initiative_measure_entry import InitiativeMeasureEntry
+from .initiative_measure_find_for_subject_args import InitiativeMeasureFindForSubjectArgs
+from .initiative_measure_find_for_subject_result import InitiativeMeasureFindForSubjectResult
+from .initiative_measure_find_for_subject_result_entry import InitiativeMeasureFindForSubjectResultEntry
 from .initiative_measure_progress import InitiativeMeasureProgress
 from .initiative_measure_remove_args import InitiativeMeasureRemoveArgs
 from .initiative_measure_role import InitiativeMeasureRole
@@ -2244,6 +2247,9 @@ __all__ = (
     "InitiativeMeasureCreateArgs",
     "InitiativeMeasureCreateResult",
     "InitiativeMeasureEntry",
+    "InitiativeMeasureFindForSubjectArgs",
+    "InitiativeMeasureFindForSubjectResult",
+    "InitiativeMeasureFindForSubjectResultEntry",
     "InitiativeMeasureProgress",
     "InitiativeMeasureRemoveArgs",
     "InitiativeMeasureRole",

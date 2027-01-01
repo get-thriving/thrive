@@ -547,6 +547,9 @@ export type { InitiativeMeasureArchiveArgs } from './models/InitiativeMeasureArc
 export type { InitiativeMeasureCreateArgs } from './models/InitiativeMeasureCreateArgs';
 export type { InitiativeMeasureCreateResult } from './models/InitiativeMeasureCreateResult';
 export type { InitiativeMeasureEntry } from './models/InitiativeMeasureEntry';
+export type { InitiativeMeasureFindForSubjectArgs } from './models/InitiativeMeasureFindForSubjectArgs';
+export type { InitiativeMeasureFindForSubjectResult } from './models/InitiativeMeasureFindForSubjectResult';
+export type { InitiativeMeasureFindForSubjectResultEntry } from './models/InitiativeMeasureFindForSubjectResultEntry';
 export type { InitiativeMeasureProgress } from './models/InitiativeMeasureProgress';
 export type { InitiativeMeasureRemoveArgs } from './models/InitiativeMeasureRemoveArgs';
 export { InitiativeMeasureRole } from './models/InitiativeMeasureRole';
