@@ -66,6 +66,10 @@ that don't fit as neatly into the activities format.
 
 An activity has a _target_, which is either an inbox task or a big plan.
 
+If you use [initiatives](initiatives.md), "From Initiatives" in the menu of the
+activities gathers the big plans, habits and chores of each one that goes on in
+the period, with those that are behind first.
+
 Activities also have a _kind_, which can be:
 
 * _Finish_: you plan on finishing this activity during the period.

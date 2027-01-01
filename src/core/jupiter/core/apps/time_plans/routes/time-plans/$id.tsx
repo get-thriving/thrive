@@ -1173,6 +1173,14 @@ function TimePlanViewContent() {
                       : []),
                     NavSeparator(),
                     NavSingle({
+                      text: "From Initiatives",
+                      link: withTimePlanDisplay(
+                        `/app/workspace/apps/time-plans/${loaderData.timePlan.ref_id}/add-from-initiatives`,
+                        query,
+                      ),
+                      gatedOn: WorkspaceFeature.INITIATIVES,
+                    }),
+                    NavSingle({
                       text: "From Time Plans",
                       link: withTimePlanDisplay(
                         `/app/workspace/apps/time-plans/${loaderData.timePlan.ref_id}/add-from-current-time-plans/${loaderData.timePlan.ref_id}`,

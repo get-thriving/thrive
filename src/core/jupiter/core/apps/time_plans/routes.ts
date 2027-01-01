@@ -166,6 +166,11 @@ export const timePlansRoutes: RouteConfigEntry[] = [
         { id: "apps/time-plans/$id/add-from-current-todo-tasks" },
       ),
       route(
+        "add-from-initiatives",
+        "routes/time-plans/$id/add-from-initiatives.tsx",
+        { id: "apps/time-plans/$id/add-from-initiatives" },
+      ),
+      route(
         "calendar-event/:kind/:refId",
         "routes/time-plans/$id/calendar-event/$kind/$refId.tsx",
         { id: "apps/time-plans/$id/calendar-event/$kind/$refId" },

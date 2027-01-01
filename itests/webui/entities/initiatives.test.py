@@ -30,6 +30,9 @@ from jupiter_webapi_client.api.metrics.metric_entry_create import (
 from jupiter_webapi_client.api.test_helper.workspace_set_feature import (
     sync_detailed as workspace_set_feature_sync,
 )
+from jupiter_webapi_client.api.time_plans.time_plan_create import (
+    sync_detailed as time_plan_create_sync,
+)
 from jupiter_webapi_client.client import AuthenticatedClient
 from jupiter_webapi_client.models.difficulty import Difficulty
 from jupiter_webapi_client.models.eisen import Eisen
@@ -54,6 +57,8 @@ from jupiter_webapi_client.models.metric_entry_create_args import (
     MetricEntryCreateArgs,
 )
 from jupiter_webapi_client.models.recurring_task_period import RecurringTaskPeriod
+from jupiter_webapi_client.models.time_plan_create_args import TimePlanCreateArgs
+from jupiter_webapi_client.models.time_plan_create_result import TimePlanCreateResult
 from jupiter_webapi_client.models.workspace_feature import WorkspaceFeature
 from jupiter_webapi_client.models.workspace_set_feature_args import (
     WorkspaceSetFeatureArgs,
@@ -75,6 +80,7 @@ _FEATURES = [
     WorkspaceFeature.LIFE_PLAN,
     WorkspaceFeature.METRICS,
     WorkspaceFeature.SMART_LISTS,
+    WorkspaceFeature.TIME_PLANS,
 ]
 
 _INITIATIVES = "/app/workspace/apps/initiatives"
@@ -394,6 +400,48 @@ def test_webui_initiative_of_a_goal_in_the_life_plan(page: Page, goal: Goal) -> 
     history = page.locator("#branch-panel-content")
     expect(history).to_contain_text("🎯 Get in great shape")
     expect(history).to_contain_text("Health as a focus")
+
+
+def test_webui_initiative_to_a_time_plan(
+    page: Page, logged_in_client: AuthenticatedClient, create_initiative, gym: Habit
+) -> None:
+    initiative = create_initiative("Health as a focus")
+    page.goto(
+        f"{_INITIATIVES}/{initiative.ref_id}/measures/new?subject=Habit:std:{gym.ref_id}"
+    )
+    wait_for_hydration(page)
+    page.get_by_role("button", name="Add effort").click()
+    page.wait_for_url(f"**{_INITIATIVES}/{initiative.ref_id}")
+    time_plan = get_parsed_from_response(
+        TimePlanCreateResult,
+        time_plan_create_sync(
+            client=logged_in_client,
+            body=TimePlanCreateArgs(
+                right_now=datetime.now(UTC).date().isoformat(),
+                period=RecurringTaskPeriod.WEEKLY,
+            ),
+        ),
+    ).new_time_plan
+
+    page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}")
+    wait_for_hydration(page)
+    page.locator("#section-action-nav-multiple-compact-button").click()
+    page.get_by_role("menuitem", name="From Initiatives").click()
+    page.wait_for_url(
+        re.compile(rf"/time-plans/{time_plan.ref_id}/add-from-initiatives")
+    )
+    health = page.get_by_role("region", name="Health as a focus")
+    health.get_by_text("Go to the gym").click()
+    page.get_by_role("button", name="Add 1").click()
+
+    page.wait_for_url(re.compile(rf"/time-plans/{time_plan.ref_id}(\?.*)?$"))
+    expect(page.locator("#time-plan-activities")).to_contain_text("Go to the gym")
+
+    # What is in the plan is not offered again.
+    page.goto(f"/app/workspace/apps/time-plans/{time_plan.ref_id}/add-from-initiatives")
+    expect(page.get_by_role("region", name="Health as a focus")).to_contain_text(
+        "In this plan already: Go to the gym."
+    )
 
 
 def test_webui_initiative_archive(page: Page, create_initiative) -> None:

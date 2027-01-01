@@ -87,6 +87,12 @@ the checkpoints.
 You can look at initiatives on a timeline, by aspect or by goal, or as a plain
 list. Those in progress say how their targets are going.
 
+When you plan a period, "From Initiatives" in the menu of a [time
+plan](time-plans.md)'s activities shows what you could do for each initiative
+that goes on in it, with what is behind first. Pick what you want to do, and add
+it to the plan. Big plans can go in any plan, and habits and chores only in daily
+and weekly ones.
+
 They are also part of your [life plan](life-plan/overview.md). There each one
 shows under its goal, or under its aspect if it has no goal, and those that are
 finished are only counted until you ask for them. The pages of aspects, chapters

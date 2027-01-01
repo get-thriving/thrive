@@ -1,6 +1,7 @@
 import {
   InitiativeCheckpointState as State,
   InitiativeTargetSide,
+  InitiativeTimesTarget,
 } from "@jupiter/webapi-client";
 import { describe, expect, it } from "vitest";
 
@@ -53,6 +54,17 @@ describe("targetWords", () => {
     [aPlaysEntry(), "Next 50% by 30 Jun 2026"],
     [aGymEntry(), "3x weekly, 90% by 31 Dec 2026"],
     [aMealsEntry(), "Weekly, 30 times by 31 Dec 2026"],
+    [
+      aMealsEntry({
+        measure: {
+          target: {
+            kind: InitiativeTimesTarget.kind.TIMES,
+            checkpoints: [{ value: 1, date: null }],
+          },
+        },
+      }),
+      "Weekly, 1 time by 31 Dec 2026",
+    ],
     [{ ...aMealsEntry(), chore: null }, "30 times by 31 Dec 2026"],
     [aCheckEntry(), "Done by 30 Jun 2026"],
     [

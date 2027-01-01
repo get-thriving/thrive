@@ -60,9 +60,13 @@ export function targetWords(
   const { value, date } = target.checkpoints[index];
   const isOneOfMany = target.checkpoints.length > 1;
   const isLast = index === target.checkpoints.length - 1;
-  const goal = `${targetValueName(target.kind, value)}${
-    target.kind === InitiativeTimesTarget.kind.TIMES ? " times" : ""
-  } by ${dayName(date ?? initiativeEnd)}`;
+  const unit =
+    target.kind === InitiativeTimesTarget.kind.TIMES
+      ? value === 1
+        ? " time"
+        : " times"
+      : "";
+  const goal = `${targetValueName(target.kind, value)}${unit} by ${dayName(date ?? initiativeEnd)}`;
   const nextGoal = isOneOfMany && !isLast ? `next ${goal}` : goal;
   const facts = measureEntryFacts(entry);
   switch (target.kind) {

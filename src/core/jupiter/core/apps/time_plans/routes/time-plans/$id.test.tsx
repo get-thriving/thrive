@@ -707,6 +707,27 @@ describe("the page", () => {
     );
   });
 
+  it.each([
+    [[], 1],
+    [[WorkspaceFeature.INITIATIVES], 0],
+  ])("adds from initiatives, unless without %o", async (without, count) => {
+    const { user } = showPlan({ without });
+
+    await user.click(
+      (await screen.findAllByRole("button", { name: "More places" }))[0],
+    );
+    expect(
+      await screen.findByRole("menuitem", { name: "From Time Plans" }),
+    ).toBeTruthy();
+    const items = screen.queryAllByRole("menuitem", {
+      name: "From Initiatives",
+    });
+    expect(items).toHaveLength(count);
+    for (const item of items) {
+      expect(item.getAttribute("href")).toMatch("/9/add-from-initiatives");
+    }
+  });
+
   it("neither groups nor filters by the life plan without it", async () => {
     showPlan({
       query: "?time-plan%5Bview%5D=list",
