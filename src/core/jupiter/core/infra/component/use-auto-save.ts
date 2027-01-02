@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { Fetcher } from "react-router";
 
 import { useIsomorphicLayoutEffect } from "#/core/infra/component/use-isomorphic-layout-effect";
@@ -19,39 +25,45 @@ export interface AutoSave {
   saved: boolean;
 }
 
+/** Where the last save sent is: `answered` is before the page shows its answer. */
+type Sent = "no" | "away" | "answered";
+
 /**
- * Saves an editor's changes as they are made, with the fetcher `save` submits
- * to. A save is back when the fetcher, busy with it, is idle again: an idle
- * fetcher right after the submit has not started yet, and its data, from the
- * save before, says nothing about this one.
+ * Saves an editor's changes as they are made. `save` submits them to a fetcher,
+ * whose state this takes, and returns the promise of that submit.
+ *
+ * A save is back when its promise is, and the fetcher is idle. The state alone
+ * won't do: the router changes it in a transition, so a save answered quickly
+ * goes from idle to idle and is never seen busy. Nor will the promise: it is back
+ * before the page shows the answer, which the next save may need.
  */
 export function useAutoSave(
   state: Fetcher["state"],
-  save: () => void,
+  save: () => Promise<void>,
 ): AutoSave {
   const saveRef = useRef(save);
   useIsomorphicLayoutEffect(() => {
     saveRef.current = save;
   });
   const [dirty, setDirty] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<Sent>("no");
   const [saved, setSaved] = useState(false);
-  const previous = useRef(state);
 
   useEffect(() => {
-    const was = previous.current;
-    previous.current = state;
-    if (sent && was !== "idle" && state === "idle") {
-      setSent(false);
+    if (sent === "answered" && state === "idle") {
+      setSent("no");
       setSaved(!dirty);
     }
   }, [state, sent, dirty]);
 
   useEffect(() => {
-    if (dirty && !sent) {
+    if (dirty && sent === "no") {
       setDirty(false);
-      setSent(true);
-      saveRef.current();
+      setSent("away");
+      // In a transition, as the router's own, so it does not overtake the answer.
+      void saveRef
+        .current()
+        .finally(() => startTransition(() => setSent("answered")));
     }
   }, [dirty, sent]);
 
@@ -68,5 +80,5 @@ export function useAutoSave(
     setSaved(false);
   }, []);
 
-  return { changed, saving: dirty || sent, saved };
+  return { changed, saving: dirty || sent !== "no", saved };
 }

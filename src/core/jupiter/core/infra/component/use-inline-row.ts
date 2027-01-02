@@ -82,7 +82,7 @@ export function useInlineRow<V>(options: InlineRowOptions<V>): InlineRow<V> {
 
   const autoSave = useAutoSave(fetcher.state, () => {
     const { action, row, toFields } = optionsRef.current;
-    fetcher.submit(
+    return fetcher.submit(
       { intent: "row", row, ...toFields(valueRef.current) },
       { method: "post", action },
     );

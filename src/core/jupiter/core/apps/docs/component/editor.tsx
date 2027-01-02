@@ -62,7 +62,7 @@ export function DocEditor({
       "utf-8",
     ).toString("base64");
     if (docId && noteId) {
-      cardActionFetcher.submit(
+      return cardActionFetcher.submit(
         {
           docId: docId,
           noteId: noteId,
@@ -75,7 +75,7 @@ export function DocEditor({
         },
       );
     } else {
-      cardActionFetcher.submit(
+      return cardActionFetcher.submit(
         {
           idempotencyKey: key,
           name: noteName || "Untitled",

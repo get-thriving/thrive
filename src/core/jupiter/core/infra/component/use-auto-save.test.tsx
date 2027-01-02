@@ -1,6 +1,7 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, renderHook, screen, waitFor } from "@testing-library/react";
+import type { Fetcher } from "react-router";
 import { useFetcher } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useAutoSave } from "#/core/infra/component/use-auto-save";
 import { renderWithProviders } from "#/core/testing/render";
@@ -8,12 +9,12 @@ import { renderWithProviders } from "#/core/testing/render";
 // A field that saves what is typed into it, to an action the test answers.
 function Field() {
   const fetcher = useFetcher();
-  const autoSave = useAutoSave(fetcher.state, () => {
-    void fetcher.submit(
+  const autoSave = useAutoSave(fetcher.state, () =>
+    fetcher.submit(
       { text: document.querySelector("input")!.value },
       { method: "post", action: "/save" },
-    );
-  });
+    ),
+  );
   return (
     <>
       <input aria-label="Text" onChange={() => autoSave.changed()} />
@@ -45,6 +46,22 @@ async function answer() {
   const next = answers[0];
   answers = [];
   act(() => next());
+}
+
+// The hook alone, with the fetcher's state as the page shows it up to the test.
+function hook(initialProps: Fetcher["state"]) {
+  const back: Array<() => void> = [];
+  const save = vi.fn(() => new Promise<void>((resolve) => back.push(resolve)));
+  const { result, rerender } = renderHook(
+    (state: Fetcher["state"]) => useAutoSave(state, save),
+    { initialProps },
+  );
+  return {
+    result,
+    rerender,
+    save,
+    answer: () => act(async () => back.shift()!()),
+  };
 }
 
 describe("useAutoSave", () => {
@@ -95,5 +112,33 @@ describe("useAutoSave", () => {
     await answer();
     expect(screen.queryByText("saved")).toBeNull();
     expect(screen.getByText("saving")).toBeTruthy();
+  });
+
+  // A quick answer: React goes from idle to idle, and never shows it busy.
+  it("is back from a save the page never showed on its way", async () => {
+    const { result, save, answer } = hook("idle");
+
+    act(() => result.current.changed());
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(result.current.saving).toBe(true);
+    await answer();
+    expect(result.current).toMatchObject({ saving: false, saved: true });
+
+    act(() => result.current.changed());
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it("is not back until the page shows the answer", async () => {
+    const { result, save, answer, rerender } = hook("idle");
+    act(() => result.current.changed());
+    rerender("loading");
+    act(() => result.current.changed());
+
+    await answer();
+    expect(result.current.saving).toBe(true);
+    expect(save).toHaveBeenCalledTimes(1);
+
+    rerender("idle");
+    expect(save).toHaveBeenCalledTimes(2);
   });
 });
