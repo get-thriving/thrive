@@ -44,11 +44,13 @@ ENV=production BUILD_TARGET=ios npx vite build --mode production --config vite.c
 # The shell's source maps go to Sentry and are deleted, so they are not packaged
 # with the app (ADR 0026). With no SENTRY_AUTH_TOKEN there are none to send.
 (cd ../.. && ./tasks/release/versioned/upload-app-sourcemaps.sh mobile src/mobile/dist)
-ENV=production BUILD_TARGET=ios npx cap copy
+# Not just a copy, which would leave in the SDKs that capacitor.config.ts turns off. This
+# runs CocoaPods too, which fails without a UTF-8 locale.
+export LANG="${LANG:-en_US.UTF-8}"
+export LC_ALL="${LC_ALL:-en_US.UTF-8}"
+ENV=production BUILD_TARGET=ios npx cap sync ios
 
 log info "Building iOS mobile app"
-
-(cd ios/App && pod install)
 
 xcodebuild clean \
     -workspace "$workspace" \

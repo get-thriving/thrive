@@ -27,6 +27,12 @@ const config: CapacitorConfig = {
       // Show them while the app is open too, as when it is not.
       presentationOptions: ["banner", "list", "sound"],
     },
+    SocialLogin: {
+      // We sign in with Google and Apple only. Facebook's SDK would also ask for the
+      // advertising id, which Google Play wants declared, and we have no use for it.
+      // `cap sync` is what takes it out.
+      providers: { google: true, apple: true, facebook: false, twitter: false },
+    },
     SplashScreen: {
       launchAutoHide: false,
     },
