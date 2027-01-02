@@ -214,8 +214,8 @@ flowchart LR
    | Android (.aab) | `mise run build:mobile-android` | `.build-cache/mobile/android/vX.Y.Z/` |
 
    A production build stops if its Sentry DSN (`SENTRY_DSN_DESKTOP`,
-   `SENTRY_DSN_MOBILE`) is not set. The iOS build runs `pod install`, so it
-   needs a Mac with CocoaPods.
+   `SENTRY_DSN_MOBILE`) is not set. The iOS build installs its
+   pods, so it needs a Mac with the CocoaPods of our `Gemfile` (`bundle install`).
 
 4. **Check that the source maps went to Sentry.** Each app build sends the
    source maps of its shell pages to its Sentry project (`desktop` or `mobile`)
