@@ -32,8 +32,17 @@ install`, `mise run prepare`). The release tasks read credentials from
 | Docker Hub login, `DOCKER_REGISTRY_NAME` | `release:versioned:upload-docker` |
 | `SENTRY_AUTH_TOKEN` | `infra:check-sentry`, and source maps in the app builds |
 | `SENTRY_DSN_DESKTOP`, `SENTRY_DSN_MOBILE` | Production desktop and mobile builds, which fail without them |
-| `APPLE_ID`, `APPLE_NOTARIZATION_PASSWORD` | `release:versioned:upload-appstore-*` |
+| `APPLE_ID`, `APPLE_NOTARIZATION_PASSWORD` | `build:desktop`, `release:versioned:upload-appstore-*` |
+| `secrets/Thrive_MacOS.provisionprofile` and three certificates ([below](#signing-the-mac-apps)) | `build:desktop` |
 | `ANDROID_UPLOAD_KEYSTORE_*`, `secrets/play-store-bundle-uploader-key.json` | `build:mobile-android`, `release:versioned:upload-playstore` |
+
+The key that uploads to Google Play comes from Terraform. Its service account also has to
+be invited in the Play Console, under **Users and permissions**, with the right to
+release Thrive to testing tracks:
+
+```bash
+mise run infra:output play_store_bundle_uploader_key > secrets/play-store-bundle-uploader-key.json
+```
 
 The Sentry DSNs come from Terraform (ADR 0026), by Render service name or app
 project slug. After `mise run infra:plan` has initialised `infra/`:
@@ -206,8 +215,8 @@ flowchart LR
    | Android (.aab) | `mise run build:mobile-android` | `.build-cache/mobile/android/vX.Y.Z/` |
 
    A production build stops if its Sentry DSN (`SENTRY_DSN_DESKTOP`,
-   `SENTRY_DSN_MOBILE`) is not set. The iOS build runs `pod install`, so it
-   needs a Mac with CocoaPods.
+   `SENTRY_DSN_MOBILE`) is not set. The iOS build installs its
+   pods, so it needs a Mac with the CocoaPods of our `Gemfile` (`bundle install`).
 
 4. **Check that the source maps went to Sentry.** Each app build sends the
    source maps of its shell pages to its Sentry project (`desktop` or `mobile`)
@@ -244,6 +253,14 @@ flowchart LR
    | Mac App Store | `mise run release:versioned:upload-appstore-macos X.Y.Z` |
    | Google Play | `mise run release:versioned:upload-playstore X.Y.Z` |
 
+   The Google Play one only adds the app to the library of the Play Console. Make a
+   release of it there, with **Add from library**: first under **Internal testing**,
+   to try it on a phone, and then promote that one to **Production**.
+
+   When the apps look different, make new pictures for the App Store and Google
+   Play with `mise run build:store-screenshots`, and upload them by hand. See
+   [which go where](../src/docs/screenshots/README.md#the-stores).
+
 8. **Update the manifest once a store has reviewed the app**, so the banner
    offers what can really be installed. For example, after the App Store
    approves the iOS app:
@@ -254,6 +271,24 @@ flowchart LR
 
    Each flag (`--mac-web`, `--mac-store`, `--app-store`,
    `--google-play-store`) takes `ready`, `in-review` or `not-available`.
+
+### Signing the Mac apps
+
+There are two: the one in the Mac App Store, and the one people download from our
+site. `mise run build:desktop` looks for what signs them before it builds, and lists
+all that is missing. Each is made once, for the team in `src/desktop/forge/signing.js`:
+
+- **Apple Distribution** (or Mac App Distribution), **Mac Installer Distribution** and
+  **Developer ID Application** certificates, in the keychain of the Mac that builds.
+  Xcode makes them: Settings, Accounts, the team, Manage Certificates. Only the
+  Account Holder of the team can make the last one.
+- **A Mac App Store profile** for the app's id, made at developer.apple.com (Profiles,
+  Mac App Store Connect) with the first of those certificates. It goes in
+  `secrets/Thrive_MacOS.provisionprofile`, and has to be made again when it or the
+  certificate expires, after a year.
+
+Open the built app before it is sent anywhere. The `.dmg` is the one that opens on any
+Mac; the one for the store only opens once the store has signed it.
 
 ## Checking a deploy
 

@@ -3,7 +3,7 @@ DESCRIPTION="Thrive is a tool for life planning"
 UNIVERSE=dev
 ENV=local
 INSTANCE=TO-FILL
-VERSION=1.4.0
+VERSION=1.4.1
 BUNDLE_ID=io.jupiter.app
 GLOBAL_HOSTED_INFRA_ROOT=onrender.com
 HOSTED_GLOBAL_LANDING_URL=https://get-thriving.com
@@ -57,4 +57,4 @@ WEBAPI_IMAGE_STORE=local
 LOCATION_RESOLVER=noop
 WEBAPI_EMAIL_SENDER=noop
 # Postgres Docker image tag for dev PM2 sidecar and compose (not WebAPI app config).
-POSTGRES_VERSION=1.4.0
+POSTGRES_VERSION=1.4.1

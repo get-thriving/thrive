@@ -1,5 +1,6 @@
 """Tests for the SQLite connection."""
 
+import asyncio
 from pathlib import Path
 
 import pytest
@@ -94,6 +95,42 @@ async def test_a_failed_transaction_keeps_nothing_done_in_a_savepoint(
         count = (await conn.execute(select(func.count()).select_from(shelf))).scalar()
     await connection.dispose()
     assert count == 0
+
+
+async def test_a_transaction_that_read_waits_for_another_to_write(
+    tmp_path: Path,
+) -> None:
+    """Two services share the database, and one writes between another's read and write."""
+    ours = _connection(tmp_path)
+    await ours.prepare()
+    theirs = _connection(tmp_path)
+    shelf = Table("shelf", MetaData(), Column("ref_id", Integer, primary_key=True))
+    count = select(func.count()).select_from(shelf)
+    they_wrote = asyncio.Event()
+    we_read = asyncio.Event()
+
+    async def they_write() -> None:
+        async with theirs.sql_engine.begin() as conn:
+            await conn.execute(insert(shelf).values(ref_id=1))
+            they_wrote.set()
+            await we_read.wait()
+            # Long enough for our write to find the database taken.
+            await asyncio.sleep(0.2)
+
+    async def we_read_and_write() -> None:
+        await they_wrote.wait()
+        async with ours.sql_engine.begin() as conn:
+            await conn.execute(count)
+            we_read.set()
+            await conn.execute(insert(shelf).values(ref_id=2))
+
+    await asyncio.gather(they_write(), we_read_and_write())
+
+    async with ours.sql_engine.connect() as conn:
+        rows = (await conn.execute(count)).scalar()
+    await ours.dispose()
+    await theirs.dispose()
+    assert rows == 2
 
 
 async def test_nuke_deletes_the_database_file(tmp_path: Path) -> None:

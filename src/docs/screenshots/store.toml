@@ -1,0 +1,214 @@
+# The pictures of the apps for the stores: the same demo workspace as the docs, as
+# the apps show it, in the sizes the stores take. Read README.md first.
+#
+# Run it with `mise run build:store-screenshots`.
+
+extends = "screenshots.toml"
+assets_root = "assets"
+
+# ---------------------------------------------------------------------------
+# The screens, each 28 taller than its picture, for the banner that `trim_bottom`
+# cuts off.
+#
+# They come in through the front door as the apps do, because Thrive lays itself
+# out for the app it is in: on a tablet the apps are like on a phone, not like a
+# browser of that size.
+# ---------------------------------------------------------------------------
+
+# The App Store takes 1320 x 2868 for an iPhone of 6.9 inches, 1206 x 2622 for one of
+# 6.3 and 2064 x 2752 for an iPad, each only in the place for its size.
+[profile.iphone]
+width = 440
+height = 984
+scale = 3
+mobile = true
+trim_bottom = 28
+front_door = { appShell = "mobile-capacitor", appPlatform = "mobile-ios", appDistribution = "app-store" }
+
+[profile.iphone-6-3]
+width = 402
+height = 902
+scale = 3
+mobile = true
+trim_bottom = 28
+front_door = { appShell = "mobile-capacitor", appPlatform = "mobile-ios", appDistribution = "app-store" }
+
+[profile.ipad]
+width = 1032
+height = 1404
+scale = 2
+mobile = true
+trim_bottom = 28
+front_door = { appShell = "mobile-capacitor", appPlatform = "tablet-ios", appDistribution = "app-store" }
+
+# The Mac App Store takes 2880 x 1800. This is in place of the docs' own desktop.
+[profile.desktop]
+width = 1440
+height = 928
+scale = 2
+trim_bottom = 28
+front_door = { appShell = "desktop-electron", appPlatform = "desktop-macos", appDistribution = "mac-store", initialWindowWidth = "1440" }
+
+# Google Play takes 9:16, with sides of at least 1080: these are 1080 x 1920 for a
+# phone, 1224 x 2176 for a 7 inch tablet and 1620 x 2880 for a 10 inch one.
+[profile.android]
+width = 432
+height = 796
+scale = 2.5
+mobile = true
+trim_bottom = 28
+front_door = { appShell = "mobile-capacitor", appPlatform = "mobile-android", appDistribution = "google-play-store" }
+
+[profile.android-7-inch]
+width = 612
+height = 1116
+scale = 2
+mobile = true
+trim_bottom = 28
+front_door = { appShell = "mobile-capacitor", appPlatform = "tablet-android", appDistribution = "google-play-store" }
+
+[profile.android-10-inch]
+width = 810
+height = 1468
+scale = 2
+mobile = true
+trim_bottom = 28
+front_door = { appShell = "mobile-capacitor", appPlatform = "tablet-android", appDistribution = "google-play-store" }
+
+# The feature graphic of Google Play is a part of a browser's page, 1024 x 500.
+[profile.feature]
+width = 1500
+height = 926
+scale = 1
+
+# ---------------------------------------------------------------------------
+# More data: what the screens of the apps show, and the docs do not need.
+# ---------------------------------------------------------------------------
+
+# -- The home screen of a phone ---------------------------------------------
+
+[[seed]]
+op = "home.home_tab_create"
+args = { target = "small-screen", name = "Today", icon = "☀️" }
+save = "small_home_tab"
+
+[[seed]]
+op = "home.home_widget_create"
+foreach = [
+  { the_type = "key-habits-streaks", row = 0, dimension = "Dim-2x1-small-screen-flex", properties = { kind = "key-habits-streaks", habit_ref_ids = ["{{ ref('habit_0') }}", "{{ ref('habit_4') }}"] } },
+  { the_type = "habit-inbox-tasks", row = 2, dimension = "Dim-3x1-small-screen-flex", properties = "{{ None }}" },
+  { the_type = "todo-inbox-tasks", row = 5, dimension = "Dim-3x1-small-screen-flex", properties = "{{ None }}" },
+]
+args = { home_tab_ref_id = "{{ ref('small_home_tab') }}", the_type = "{{ item['the_type'] }}", row = "{{ item['row'] }}", col = 0, dimension = "{{ item['dimension'] }}", properties = "{{ item['properties'] }}" }
+
+# -- What the week is for ---------------------------------------------------
+
+[[seed]]
+op = "time_plans.time_plan_associate_with_big_plans"
+args = { ref_id = "{{ ref('time_plan') }}", big_plan_ref_ids = ["{{ ref('big_plan_0') }}", "{{ ref('big_plan_1') }}"], override_existing_dates = false, kind = "make-progress", feasability = "must-do" }
+
+[[seed]]
+op = "time_plans.time_plan_associate_with_todo_tasks"
+args = { ref_id = "{{ ref('time_plan') }}", todo_task_ref_ids = ["{{ ref('todo_1') }}", "{{ ref('todo_0') }}", "{{ ref('todo_2') }}"], override_existing_dates = false, kind = "finish", feasability = "must-do" }
+
+[[seed]]
+op = "time_plans.time_plan_associate_with_habits"
+args = { ref_id = "{{ ref('time_plan') }}", habit_ref_ids = ["{{ ref('habit_5') }}", "{{ ref('habit_4') }}"], kind = "make-progress", feasability = "nice-to-have" }
+
+# -- A metric over more than a year: the chart then marks each quarter, rather
+#    than each month, whose dates do not fit next to each other on a phone.
+
+[[seed]]
+op = "metrics.metric_create"
+args = { name = "Resting heart rate", icon = "❤️", metric_unit = "count", metric_direction = "down_is_good", collection_period = "monthly", is_key = true, collection_eisen = "regular", collection_difficulty = "easy" }
+save = "heart_rate"
+
+[[seed]]
+op = "metrics.metric_entry_create"
+foreach = "{{ [{'metric_ref_id': ref('heart_rate'), 'value': v, 'collection_time': day(-(13 - k) * 31)} for k, v in enumerate([72, 71, 72, 69, 68, 66, 67, 65, 63, 64, 61, 60, 59, 58])] }}"
+args = "{{ item }}"
+
+# -- Tidy up ----------------------------------------------------------------
+
+# The past left many finished tasks, and the inbox would open on a hint to do this.
+[[seed]]
+op = "gc.g_c_do"
+args_model = "gc_do_args"
+args_class = "GCDoArgs"
+args = {}
+
+# ---------------------------------------------------------------------------
+# The shots, in the order they make sense in a store. Each is taken on all the
+# screens, in place of `{profile}`.
+# ---------------------------------------------------------------------------
+
+[[shot]]
+name = "{profile}-home"
+assets = ["showcase-{profile}-home.png"]
+profiles = ["iphone", "iphone-6-3", "ipad", "android", "android-7-inch", "android-10-inch", "desktop"]
+path = "/app/workspace"
+settle_ms = 2500
+
+[[shot]]
+name = "{profile}-habits"
+assets = ["showcase-{profile}-habits.png"]
+profiles = ["iphone", "iphone-6-3", "ipad", "android", "android-7-inch", "android-10-inch", "desktop"]
+path = "/app/workspace/apps/habits/habits"
+settle_ms = 2500
+
+[[shot]]
+name = "{profile}-calendar"
+assets = ["showcase-{profile}-calendar.png"]
+profiles = ["iphone", "iphone-6-3", "ipad", "android", "android-7-inch", "android-10-inch"]
+path = "/app/workspace/calendar?period=daily&view=calendar&date={{ day((2 - weekday(0)) % 7) }}"
+settle_ms = 2500
+# The hour itself goes under the header of the day, out of sight.
+steps = [{ scroll_to_top = "text=07:00" }, { wheel = 30, at = [220, 500], wait = 800 }]
+
+[[shot]]
+name = "desktop-calendar"
+assets = ["showcase-desktop-calendar.png"]
+profile = "desktop"
+path = "/app/workspace/calendar?period=weekly&view=calendar"
+settle_ms = 2500
+steps = [{ wheel = 420, at = [700, 500], wait = 800 }]
+
+[[shot]]
+name = "{profile}-inbox-tasks"
+assets = ["showcase-{profile}-inbox-tasks.png"]
+profiles = ["iphone", "iphone-6-3", "ipad", "android", "android-7-inch", "android-10-inch", "desktop"]
+path = "/app/workspace/core/inbox-tasks"
+settle_ms = 2500
+
+[[shot]]
+name = "{profile}-timeplan"
+assets = ["showcase-{profile}-timeplan.png"]
+profiles = ["iphone", "iphone-6-3", "ipad", "android", "android-7-inch", "android-10-inch", "desktop"]
+path = "/app/workspace/apps/time-plans/{{ ref('time_plan') }}"
+settle_ms = 2500
+steps = [{ scroll_to_top = "#activities", wait = 800 }]
+
+[[shot]]
+name = "{profile}-life-plan"
+assets = ["showcase-{profile}-life-plan.png"]
+profiles = ["iphone", "iphone-6-3", "ipad", "android", "android-7-inch", "android-10-inch", "desktop"]
+path = "/app/workspace/apps/life-plan"
+settle_ms = 2500
+
+[[shot]]
+name = "{profile}-metrics"
+assets = ["showcase-{profile}-metrics.png"]
+profiles = ["iphone", "iphone-6-3", "ipad", "android", "android-7-inch", "android-10-inch", "desktop"]
+path = "/app/workspace/apps/metrics/{{ ref('heart_rate') }}"
+settle_ms = 2500
+
+# -- The feature graphic of Google Play -------------------------------------
+
+[[shot]]
+name = "android-feature"
+assets = ["showcase-android-feature.png"]
+profile = "feature"
+path = "/app/workspace/calendar?period=weekly&view=calendar"
+settle_ms = 2500
+steps = [{ wheel = 590, at = [700, 500], wait = 800 }]
+clip = { x = 264, y = 99, width = 1024, height = 500 }

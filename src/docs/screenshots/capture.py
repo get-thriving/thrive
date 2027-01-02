@@ -5,6 +5,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 from playwright.sync_api import Browser, BrowserContext, Page, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
@@ -21,6 +22,9 @@ class Profile:
     mobile: bool = False
     # The dev builds show a banner along the bottom of the page, cut it away.
     trim_bottom: int = 26
+    # What one of our apps says of itself when it opens Thrive (the query of
+    # `/frontdoor`). Without it the page is opened as in a browser.
+    front_door: dict[str, str] | None = None
 
     @staticmethod
     def from_config(config: dict[str, Any]) -> "Profile":
@@ -31,6 +35,7 @@ class Profile:
             scale=config.get("scale", 2.0),
             mobile=config.get("mobile", False),
             trim_bottom=config.get("trim_bottom", 26),
+            front_door=config.get("front_door"),
         )
 
 
@@ -49,6 +54,7 @@ class Capturer:
         out_dir: Path,
         context: Context,
         headed: bool = False,
+        client_version: str = "0.0.0",
     ) -> None:
         """Set up the capturer for one web UI."""
         self._webui_url = webui_url.rstrip("/")
@@ -57,6 +63,7 @@ class Capturer:
         self._out_dir = out_dir
         self._context = context
         self._headed = headed
+        self._client_version = client_version
         self._pages: dict[tuple[str, bool], Page] = {}
         self._last_key: tuple[str, bool] | None = None
 
@@ -112,10 +119,18 @@ class Capturer:
         page = context.new_page()
         # The dev web UI compiles pages on the first visit, which can take a while.
         page.set_default_timeout(60000)
+        if profile.front_door is not None:
+            self._enter_front_door(page, profile.front_door)
         if login:
             self._login(page)
         self._pages[key] = page
         return page
+
+    def _enter_front_door(self, page: Page, front_door: dict[str, str]) -> None:
+        query = urlencode({"clientVersion": self._client_version, **front_door})
+        page.goto(f"{self._webui_url}/frontdoor?{query}")
+        # It remembers the app in a cookie, then sends the page on by itself.
+        page.wait_for_url("**/app/**")
 
     def _login(self, page: Page) -> None:
         page.goto(f"{self._webui_url}/app/lifecycle/login/local/login")
@@ -144,6 +159,10 @@ class Capturer:
 
         for step in shot.get("steps", []):
             self._run_step(page, self._context.render(step))
+
+        # The app shows its own errors on a page that looks loaded.
+        if page.get_by_text("There was an error").count() > 0:
+            raise CaptureError("the page shows an error")
 
         clip = shot.get("clip") or {
             "x": 0,
@@ -201,6 +220,10 @@ class Capturer:
             page.get_by_text(step["scroll_to_text"], exact=step.get("exact", True)).nth(
                 step.get("nth", 0)
             ).scroll_into_view_if_needed()
+        elif "scroll_to_top" in step:
+            page.locator(step["scroll_to_top"]).first.evaluate(
+                "element => element.scrollIntoView({ block: 'start' })"
+            )
         elif "goto" in step:
             self._goto(page, step["goto"], step.get("settle_ms", 1200))
         elif "wheel" in step:

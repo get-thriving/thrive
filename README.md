@@ -12,7 +12,7 @@ The current version is both a [webapp](https://get-thriving.com) and a CLI appli
 
 Here's a picture from the "home page" view:
 
-![Home Page](assets/showcase-desktop-home-page.png)
+![Home Page](assets/showcase-desktop-home.png)
 
 Here's a picture from the "inbox" view:
 

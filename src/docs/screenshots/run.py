@@ -1,7 +1,7 @@
-"""Regenerate the pictures of the docs against a running Thrive instance.
+"""Regenerate the pictures of the docs, or of the stores, against a running Thrive.
 
-Normally run through ``mise run build:docs-screenshots``, which starts a fresh
-instance first. See README.md next to this file.
+Normally run through ``mise run build:docs-screenshots`` or ``mise run
+build:store-screenshots``, which start a fresh instance first. See README.md next to this file.
 """
 
 import argparse
@@ -32,7 +32,11 @@ def _parse_arguments() -> argparse.Namespace:
         type=Path,
         default=Path(".build-cache/docs-screenshots/state.json"),
     )
-    parser.add_argument("--docs-root", type=Path, default=Path("src/docs/material"))
+    parser.add_argument(
+        "--client-version",
+        default="0.0.0",
+        help="The version the apps say they are, for profiles with a front door",
+    )
     parser.add_argument(
         "--only",
         action="append",
@@ -55,6 +59,48 @@ def _parse_arguments() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def _load_config(path: Path) -> dict[str, Any]:
+    """Read a config, on top of the one it extends, if it does.
+
+    The shots and where they are installed are its own. The user, the workspace
+    and the data are those of the other config, with its own data added.
+    """
+    config: dict[str, Any] = tomllib.loads(path.read_text())
+    if "extends" not in config:
+        return config
+    base = _load_config(path.parent / config["extends"])
+    return {
+        **base,
+        **config,
+        "profile": {**base["profile"], **config.get("profile", {})},
+        "seed": [*base.get("seed", []), *config.get("seed", [])],
+    }
+
+
+def _for_each_profile(shots: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Make one shot for each of the ``profiles`` of a shot that has them.
+
+    ``{profile}`` in its name and its assets is the name of the profile.
+    """
+    result = []
+    for shot in shots:
+        if "profiles" not in shot:
+            result.append(shot)
+            continue
+        for profile in shot["profiles"]:
+            result.append(
+                {
+                    **shot,
+                    "profile": profile,
+                    "name": shot["name"].replace("{profile}", profile),
+                    "assets": [
+                        asset.replace("{profile}", profile) for asset in shot["assets"]
+                    ],
+                }
+            )
+    return result
+
+
 def _selected(shots: list[dict[str, Any]], only: list[str]) -> list[dict[str, Any]]:
     wanted = [part for chunk in only for part in chunk.split(",") if part]
     if not wanted:
@@ -75,8 +121,8 @@ def _selected(shots: list[dict[str, Any]], only: list[str]) -> list[dict[str, An
 def main() -> int:
     """Seed, capture and install."""
     args = _parse_arguments()
-    config: dict[str, Any] = tomllib.loads(args.config.read_text())
-    shots: list[dict[str, Any]] = config["shot"]
+    config = _load_config(args.config)
+    shots = _for_each_profile(config["shot"])
 
     if args.list:
         for shot in shots:
@@ -108,7 +154,13 @@ def main() -> int:
     profiles = {name: Profile.from_config(p) for name, p in config["profile"].items()}
     print(f"Taking {len(chosen)} screenshots", file=sys.stderr)
     capturer = Capturer(
-        args.webui_url, config["user"], profiles, args.out_dir, context, args.headed
+        args.webui_url,
+        config["user"],
+        profiles,
+        args.out_dir,
+        context,
+        args.headed,
+        args.client_version,
     )
     results = capturer.capture_all(chosen)
 
@@ -118,7 +170,7 @@ def main() -> int:
             if shot["name"] in failed:
                 continue
             for asset in shot["assets"]:
-                target = args.docs_root / asset
+                target = Path(config["assets_root"]) / asset
                 target.parent.mkdir(parents=True, exist_ok=True)
                 # copyfile writes through symlinks, which keeps the README's copies in sync.
                 shutil.copyfile(args.out_dir / f"{shot['name']}.png", target)

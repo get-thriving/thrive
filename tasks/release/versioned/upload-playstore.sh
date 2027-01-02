@@ -31,33 +31,52 @@ source src/Config.global
 # shellcheck disable=SC1091
 source secrets/Config.secrets
 
-export GOOGLE_APPLICATION_CREDENTIALS=./secrets/play-store-bundle-uploader-key.json
+bundle_path=".build-cache/mobile/android/v${usage_version}/app-${usage_version}.aab"
+key_path="secrets/play-store-bundle-uploader-key.json"
 
-access_token=$(gcloud auth application-default print-access-token --scopes=https://www.googleapis.com/auth/androidpublisher)
+for path in "$bundle_path" "$key_path"
+do
+    if [ ! -f "$path" ]
+    then
+        log error "${path} does not exist"
+        exit 1
+    fi
+done
+
+access_token=$(GOOGLE_APPLICATION_CREDENTIALS="$key_path" gcloud auth application-default print-access-token --scopes=https://www.googleapis.com/auth/androidpublisher)
+
+# Send one request to Google Play and print what it answers. What it refuses stops
+# the script, with its reason.
+google_play() {
+    local response
+    if ! response=$(curl --silent --show-error --fail-with-body -X POST -H "Authorization: Bearer $access_token" "$@")
+    then
+        log error "Google Play refused it: ${response}"
+        return 1
+    fi
+    echo "$response"
+}
+
+edits_path="androidpublisher/v3/applications/${BUNDLE_ID}/edits"
 
 # Start the edit
 
-log info "Authenticating with Google Play Store"
+log info "Starting an edit on Google Play Store as $(jq -r .client_email "$key_path")"
 
-edit_id=$(curl -X POST \
-    -H "Authorization: Bearer $access_token" \
-    -H "Content-Type: application/json" \
-    https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${BUNDLE_ID}/edits | jq -r '.id')
+edit=$(google_play -H "Content-Type: application/json" "https://androidpublisher.googleapis.com/${edits_path}")
+edit_id=$(jq -er .id <<< "$edit")
 
 # Upload the bundle
 
 log info "Uploading Android app to Google Play Store"
 
-curl -X POST \
-    -T .build-cache/mobile/android/v"${usage_version}"/app-"${usage_version}".aab \
-    -H "Authorization: Bearer $access_token" \
-    -H "Content-Type: application/octet-stream" \
-    "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${BUNDLE_ID}/edits/${edit_id}/bundles"
+bundle=$(google_play -T "$bundle_path" -H "Content-Type: application/octet-stream" "https://androidpublisher.googleapis.com/upload/${edits_path}/${edit_id}/bundles")
+version_code=$(jq -er .versionCode <<< "$bundle")
 
 # Close the edit
 
 log info "Closing edit"
 
-curl -X POST \
-    -H "Authorization: Bearer $access_token" \
-    https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${BUNDLE_ID}/edits/"${edit_id}":commit
+google_play "https://androidpublisher.googleapis.com/${edits_path}/${edit_id}:commit" > /dev/null
+
+log info "Uploaded with version code ${version_code}. Now make a release of it in the Play Console, with \"Add from library\""

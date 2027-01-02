@@ -45,7 +45,7 @@ export default defineConfig({
         "src/published/app/**/*.{ts,tsx}",
         "src/landing/app/**/*.{ts,tsx}",
         "src/shell/{lib,pages}/**/*.js",
-        "src/desktop/{main.js,src/**/*.js}",
+        "src/desktop/{main.js,src/**/*.js,forge/**/*.js}",
         "src/mobile/src/**/*.js",
       ],
       exclude: [

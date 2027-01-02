@@ -1,9 +1,15 @@
 import { act, render, screen } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BarControls } from "#/core/infra/component/layout/bar-controls";
 import { useStrataBar } from "#/core/infra/component/layout/strata-bar-context";
 import { StrataColumnKeyContext } from "#/core/infra/component/layout/strata-column-key-context";
+import {
+  strataClearMenuActions,
+  strataSetMenuActions,
+  useStrataMenuActions,
+} from "#/core/infra/component/layout/strata-menu-actions";
 
 // Each control takes 100px; the bar has `room`.
 let room = 1000;
@@ -24,6 +30,25 @@ function Controls() {
       ))}
     </>
   );
+}
+
+// The same, with what is folded put in the menu, as the actions of a section do.
+// The column gets a little wider once it has folded, as a page does as it loads.
+function ControlsWithMenu() {
+  const folded = useStrataBar()?.folded ?? 0;
+  useLayoutEffect(() => {
+    if (folded === 0) {
+      strataClearMenuActions("inbox", "filters");
+      return;
+    }
+    room = 407;
+    strataSetMenuActions("inbox", { id: "filters", commands: [] });
+  }, [folded]);
+  return <Controls />;
+}
+
+function MenuButton() {
+  return useStrataMenuActions("inbox").length > 0 ? <i data-menu /> : null;
 }
 
 function resize(to: number) {
@@ -49,7 +74,7 @@ describe("BarControls", () => {
       },
     );
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(
-      () => room,
+      () => room - (document.querySelector("[data-menu]") === null ? 0 : 24),
     );
   });
 
@@ -80,6 +105,23 @@ describe("BarControls", () => {
 
     resize(1000);
     expect(screen.getByText("folded 0 in Notes")).toBeTruthy();
+  });
+
+  it("settles when the controls fit without the menu button and not with it", () => {
+    room = 395;
+    render(
+      <StrataColumnKeyContext.Provider value="inbox">
+        <BarControls>
+          <ControlsWithMenu />
+        </BarControls>
+        <MenuButton />
+      </StrataColumnKeyContext.Provider>,
+    );
+    resize(407);
+    expect(screen.getByText("folded 1 in the column")).toBeTruthy();
+
+    resize(424);
+    expect(screen.getByText("folded 0 in the column")).toBeTruthy();
   });
 
   it("folds nothing outside a column, which has no menu to fold into", () => {

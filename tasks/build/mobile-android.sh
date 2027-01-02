@@ -40,6 +40,8 @@ cd src/mobile
 log info "Generating Android mobile app"
 
 npx @capacitor/assets generate --iconBackgroundColor '#eeeeee' --iconBackgroundColorDark '#222222' --splashBackgroundColor '#eeeeee' --splashBackgroundColorDark '#111111'  --ios --android
+# It writes these with no newline at the end, which the linter does not take.
+npx prettier --write --log-level warn ios/App/App/Assets.xcassets
 npx trapeze run config.yaml --diff
 ENV=production BUILD_TARGET=android npx vite build --mode production --config vite.config.ts
 # The shell's source maps go to Sentry and are deleted, so they are not packaged
