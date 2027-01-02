@@ -2,6 +2,16 @@
 
 This is the Thrive Desktop app.
 
+## Packaging
+
+`mise run build:desktop` makes the app for the Mac App Store and the one for our site.
+Two things happen around Electron Forge, both in `forge/`:
+
+- What the main process imports is copied into the app (`runtime-modules.js`). It is
+  hoisted to the workspace's `node_modules`, which Forge does not package.
+- The certificates are found by our team at Apple (`signing.js`). What they are and how
+  they are made is in [do-a-release.md](../../docs/do-a-release.md#signing-the-mac-apps).
+
 ## Error reporting
 
 The app reports errors from the main process and native crashes to its own Sentry project, while it

@@ -132,13 +132,13 @@ if [ "${desktop_macos}" = true ]; then
     log info "Uploading desktop macOS releases ${usage_version} on GitHub"
 
     # if the releases don't exist
-    if [ ! -f ".build-cache/desktop/mac-store/v${usage_version}/make/Thrive-${usage_version}-universal.pkg" ] || [ ! -f ".build-cache/desktop/mac-web/v${usage_version}/make/Thrive-${usage_version}-universal.dmg" ]; then
+    if [ ! -f ".build-cache/desktop/mac-store/v${usage_version}/make/pkg/universal/Thrive-${usage_version}-universal.pkg" ] || [ ! -f ".build-cache/desktop/mac-web/v${usage_version}/make/dmg/universal/Thrive-${usage_version}-universal.dmg" ]; then
         log info "Desktop macOS releases do not exist"
         exit 1
     fi
 
-    gh release upload "${release_tag}" --clobber ".build-cache/desktop/mac-store/v${usage_version}/make/Thrive-${usage_version}-universal.pkg"
-    gh release upload "${release_tag}" --clobber ".build-cache/desktop/mac-web/v${usage_version}/make/Thrive-${usage_version}-universal.dmg"
+    gh release upload "${release_tag}" --clobber ".build-cache/desktop/mac-store/v${usage_version}/make/pkg/universal/Thrive-${usage_version}-universal.pkg"
+    gh release upload "${release_tag}" --clobber ".build-cache/desktop/mac-web/v${usage_version}/make/dmg/universal/Thrive-${usage_version}-universal.dmg"
 fi
 
 if [ "${mobile_ios}" = true ]; then

@@ -27,18 +27,6 @@ revert_package_json() {
   rm -f src/desktop/LICENSE
   rm -f src/desktop/Config.global
 
-  # if node_modules/@jupiter/webapi-client is not a link, then we should revert it
-  if [ ! -L rsc/desktop/node_modules/@jupiter/webapi-client ]; then
-    rm -rf src/desktop/node_modules/@jupiter/webapi-client
-    mv src/desktop/node_modules/@jupiter/webapi-client.bak src/desktop/node_modules/@jupiter/webapi-client
-  fi
-
-  # if we swapped in a copy of node_modules/@jupiter/shell, put the link back
-  if [ -d src/desktop/node_modules/@jupiter/shell.bak ]; then
-    rm -rf src/desktop/node_modules/@jupiter/shell
-    mv src/desktop/node_modules/@jupiter/shell.bak src/desktop/node_modules/@jupiter/shell
-  fi
-
   # if src/assets/jupiter.icns is not a link, then we should revert it
   if [ ! -L src/desktop/assets/jupiter.icns ]; then
     rm -f src/desktop/assets/jupiter.icns
@@ -62,6 +50,11 @@ source src/Config.global
 # shellcheck disable=SC1091
 source secrets/Config.secrets
 
+if ! (cd src/desktop && node forge/check-signing.js); then
+    log error "The Mac apps can't be signed until the above is there. See docs/do-a-release.md"
+    exit 1
+fi
+
 sudo rm -rf .build-cache/desktop/mac-store/v${VERSION}
 sudo rm -rf .build-cache/desktop/mac-web/v${VERSION}
 
@@ -81,17 +74,7 @@ cp LICENSE src/desktop/LICENSE
 # with the app (ADR 0026). With no SENTRY_AUTH_TOKEN there are none to send.
 ./tasks/release/versioned/upload-app-sourcemaps.sh desktop src/desktop/dist
 
-# Electron forge is exceedinly stupid wrt symlinks going out of it. So
-# before the build we fix this.
-mv src/desktop/node_modules/@jupiter/webapi-client src/desktop/node_modules/@jupiter/webapi-client.bak
-cp -r gen/ts/webapi-client src/desktop/node_modules/@jupiter/webapi-client
-
-# The main process imports the server check from @jupiter/shell at runtime,
-# and only needs its package.json and lib/.
-mv src/desktop/node_modules/@jupiter/shell src/desktop/node_modules/@jupiter/shell.bak
-mkdir -p src/desktop/node_modules/@jupiter/shell
-cp -r src/shell/package.json src/shell/lib src/desktop/node_modules/@jupiter/shell/
-
+# Electron forge does not follow symlinks going out of its folder.
 mv src/desktop/assets/jupiter.icns .build-cache/jupiter.icns.bak
 cp assets/jupiter.icns src/desktop/assets/jupiter.icns
 
@@ -110,5 +93,5 @@ cp src/desktop/forge.config.mac-web.cjs src/desktop/forge.config.cjs
 cp src/Config.global src/desktop/Config.global
 (cd src/desktop && ENV=production DISTRIBUTION=mac-web npx electron-forge make --platform darwin --arch universal)
 
-log info "Desktop app for macOS AppStore built in .build-cache/desktop/mac-store/v${VERSION}/make/Thrive-${VERSION}-universal.pkg"
-log info "Desktop app for macOS Web built in .build-cache/desktop/mac-web/v${VERSION}/make/Thrive-${VERSION}-universal.dmg"
+log info "Desktop app for macOS AppStore built in .build-cache/desktop/mac-store/v${VERSION}/make/pkg/universal/Thrive-${VERSION}-universal.pkg"
+log info "Desktop app for macOS Web built in .build-cache/desktop/mac-web/v${VERSION}/make/dmg/universal/Thrive-${VERSION}-universal.dmg"

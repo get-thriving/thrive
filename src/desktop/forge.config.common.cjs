@@ -1,8 +1,9 @@
 const { FusesPlugin } = require("@electron-forge/plugin-fuses");
 const { FuseV1Options, FuseVersion } = require("@electron/fuses");
 const fs = require("fs").promises;
-const plist = require("plist");
 const path = require("path");
+
+const { copyRuntimeModules } = require("./forge/runtime-modules.js");
 
 require("dotenv").config({
   path: ["Config.project", "../Config.global", "../../secrets/Config.secrets"],
@@ -24,42 +25,24 @@ module.exports = {
     extraResource: ["README.md", "LICENSE"],
     derefSymlinks: true,
     prune: false,
+    // What the app needs of node_modules is put there by the hook below.
+    ignore: [/^\/node_modules($|\/)/, /^\/forge($|\/|\.)/, /\.(test\.js|bak)$/],
   },
   rebuildConfig: {},
   hooks: {
-    packageAfterCopy: async (
-      config,
-      buildPath,
-      electronVersion,
-      platform,
-      arch,
-    ) => {
-      if (platform !== "darwin" && platform !== "mas") {
-        return; // Only modify Info.plist on macOS
-      }
+    packageAfterCopy: async (config, buildPath) => {
+      copyRuntimeModules(__dirname, buildPath);
 
-      const plistPath = path.join(buildPath, "..", "..", "Info.plist");
-
-      try {
-        // Check if the plist file exists
-        await fs.access(plistPath);
-        console.log(`Found Info.plist at ${plistPath}`);
-
-        // Read the plist file
-        const plistContent = await fs.readFile(plistPath, "utf8");
-        const plistData = plist.parse(plistContent);
-
-        // Add the allow-jit entitlement
-        plistData["com.apple.security.cs.allow-jit"] = true;
-
-        // Write back the modified plist
-        await fs.writeFile(plistPath, plist.build(plistData));
-        console.log("Modified Info.plist successfully.");
-      } catch (err) {
-        console.error(`Error modifying Info.plist: ${err.message}`);
-        // Throw the error to prevent hanging
-        throw err;
-      }
+      // The app reads which of the two it is from here.
+      const projectPath = path.join(buildPath, "Config.project");
+      const project = await fs.readFile(projectPath, "utf8");
+      await fs.writeFile(
+        projectPath,
+        project.replace(
+          /^DISTRIBUTION=.*$/m,
+          `DISTRIBUTION=${process.env.DISTRIBUTION}`,
+        ),
+      );
     },
   },
   plugins: [
