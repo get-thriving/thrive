@@ -167,7 +167,7 @@ export function useLocationsLinkEditor({
     initialSelected.map((option) => option.location.ref_id).join(","),
   );
   const autoSave = useAutoSave(cardActionFetcher.state, () => {
-    cardActionFetcher.submit(
+    return cardActionFetcher.submit(
       {
         owner: owner ?? "",
         locations: locationsHiddenValue,

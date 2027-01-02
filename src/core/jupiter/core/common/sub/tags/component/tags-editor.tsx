@@ -88,7 +88,7 @@ export function TagsEditor({
     initialDefaultValue.join(","),
   );
   const autoSave = useAutoSave(cardActionFetcher.state, () => {
-    cardActionFetcher.submit(
+    return cardActionFetcher.submit(
       {
         owner,
         tags: tagsHiddenValue,

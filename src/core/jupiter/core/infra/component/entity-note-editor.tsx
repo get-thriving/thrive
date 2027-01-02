@@ -40,7 +40,7 @@ export function EntityNoteEditor({
       JSON.stringify(noteContent),
       "utf-8",
     ).toString("base64");
-    cardActionFetcher.submit(
+    return cardActionFetcher.submit(
       {
         id: initialNote.ref_id,
         content: base64Content,
